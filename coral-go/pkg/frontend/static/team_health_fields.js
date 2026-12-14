@@ -30,7 +30,7 @@ const RULES = ['claim_nudge', 'status_nudge', 'mention_renudge', 'held_notice', 
 
 /** The health object as the flat values of the fields. */
 export function healthToValues(h) {
-    const v = { goal_done_action: h.goal_done_action || 'nothing', on: !!h.on, interval_min: h.interval_min, heartbeat_min: h.heartbeat_min ?? 0, recipient: h.recipient || '', all_clear: !!h.all_clear, default_reviewers: (h.default_reviewers || []).join(', '), reviewer_pool: (h.reviewer_pool || []).join(', '), auto_delegate_on: !!(h.auto_delegate && h.auto_delegate.on) };
+    const v = { goal_done_action: h.goal_done_action || 'nothing', on: !!h.on, interval_min: h.interval_min, heartbeat_min: h.heartbeat_min ?? 0, recipient: h.recipient || '', all_clear: !!h.all_clear, default_reviewers: (h.default_reviewers || []).join(', '), reviewer_pool: (h.reviewer_pool || []).join(', '), auto_delegate_on: !!(h.auto_delegate && h.auto_delegate.on), review_required: !!(h.review && h.review.required) };
     for (const k of RULES) if (h[k]) for (const [p, val] of Object.entries(h[k])) v[`${k}_${p}`] = val;
     if (h.assign_limit !== undefined) v.assign_limit = h.assign_limit;
     if (h.stale_sweep_hours !== undefined) v.stale_sweep_hours = h.stale_sweep_hours;
@@ -50,6 +50,7 @@ export function valuesToHealth(v, base) {
     h.default_reviewers = String(v.default_reviewers || '').split(',').map(s => s.trim()).filter((s, i, a) => s && a.indexOf(s) === i);
     h.reviewer_pool = String(v.reviewer_pool || '').split(',').map(s => s.trim()).filter((s, i, a) => s && a.indexOf(s) === i);
     h.auto_delegate = { ...h.auto_delegate, on: !!v.auto_delegate_on };
+    h.review = { ...h.review, required: !!v.review_required };
     if (h.assign_limit !== undefined && v.assign_limit !== undefined) h.assign_limit = Number.isInteger(v.assign_limit) ? v.assign_limit : h.assign_limit;
     if (h.stale_sweep_hours !== undefined && v.stale_sweep_hours !== undefined) h.stale_sweep_hours = Number.isInteger(v.stale_sweep_hours) ? v.stale_sweep_hours : h.stale_sweep_hours;
     if (h.park_limit !== undefined && v.park_limit !== undefined) h.park_limit = Number.isInteger(v.park_limit) ? v.park_limit : h.park_limit;
@@ -101,6 +102,7 @@ export function healthFields(ctx) {
         { key: 'goal_done_action', type: 'select', label: "When a goal's tasks are all done", help: 'The driver or orchestrator can add more planned work first. Close and Tell me replace the automatic Goal looks done item.', options: [{ value: 'nothing', label: 'Do nothing; Coral shows it in Needs you (default)' }, { value: 'close', label: 'Close the goal with a short result' }, { value: 'ask', label: 'Tell me; ask once' }] },
         { key: 'health_reviews', type: 'heading', level: 1, label: 'Reviews and assignment' },
         { key: 'auto_delegate_on', type: 'toggle', label: 'Hand reviews to the default reviewers', help: 'When a task is submitted for review and nobody is assigned, Coral delegates it to the default reviewers; with none named, reviews wait for the orchestrator. Works whether or not the health check is on.' },
+        { key: 'review_required', type: 'toggle', label: 'Require a review before code is closed', help: 'Off by default. When on, completing a task whose result names commits or patches is refused: the author submits it for review instead. The Operator or the orchestrator can still complete it, with a reason.' },
         { key: 'default_reviewers', type: 'text', label: 'Default reviewers', wide: true, help: `Names of agents on this team, up to ${HEALTH_LIMITS.reviewers}, separated by commas.`, placeholder: `Agent names (up to ${HEALTH_LIMITS.reviewers})`,
             validate: v => (new Set(String(v).split(',').map(s => s.trim()).filter(Boolean)).size > HEALTH_LIMITS.reviewers ? `at most ${HEALTH_LIMITS.reviewers} names.` : '') },
         { key: 'reviewer_pool', type: 'text', label: 'Reviewer pool', wide: true, help: 'Each submitted task also goes to the one of these with the fewest open reviews (not its author, not a sleeping agent). A member of the pool cannot claim a build task by typing claim with no number: that gives them reviews only, so they name the number of the task.', placeholder: 'Agent names, such as the QA engineers',

@@ -354,3 +354,6 @@ func (m *BoardHealthMonitor) nudgeRuleMember(ctx context.Context, project, orch 
 	m.nudgeMember(ctx, project, orch, hs, who, "to-offbooks:"+target+":", detail, bySession, subs)
 	_ = m.store.RecordHealthAction(ctx, project, "to-offbooks", target, now)
 }
+
+// CommitMention is commitMention for the routes: whether a line of text offers a commit (a SHA) or a patch (task #26306, the review.required rule reads a completion's message the way the off-the-books check reads a post).
+func CommitMention(content string) (what string, ok bool) { return commitMention(content) }

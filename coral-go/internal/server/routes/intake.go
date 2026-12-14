@@ -215,6 +215,9 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	prepared := ""
 	prepare := func(pctx context.Context, boardID string, members []string) error {
 		prepared = boardID
+		if rerr := pb.Review.CheckReviewMembers(members); rerr != nil { // the playbook's review: block names who reviews: they must be the team's members (task #26306)
+			return errors.New(rerr.Error())
+		}
 		g, gerr := h.bs.CreateGoal(pctx, boardID, board.GoalInput{
 			Title: ask.Title, Outcome: truncateRunes(pb.Brief(ask), board.MaxGoalOutcome), DoneWhen: intakeDoneWhen, CreatedBy: who,
 		})
@@ -231,6 +234,10 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 		on := true
 		if _, uerr := h.bs.UpdateBoardSettings(pctx, boardID, board.BoardSettingsUpdate{RequireGoal: &on}); uerr != nil {
 			slog.Warn("[intake] the team's require-a-goal setting was not turned on", "board", boardID, "error", uerr)
+		}
+		if rerr := h.applyPlaybookReview(pctx, boardID, pb.Review); rerr != nil { // the playbook's review: block becomes the team's own review settings (task #26306)
+			slog.Warn("[intake] the team's review settings were not applied", "board", boardID, "error", rerr)
+			return errors.New("the playbook's review settings could not be applied")
 		}
 		// The members have not joined yet, so their names are added to the board's own: the "Name:" form of a mention in the ask's text is defused for them too.
 		names := append(h.bs.BoardMentionNames(pctx, boardID), members...)

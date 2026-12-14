@@ -66,6 +66,8 @@ type Playbook struct {
 	// WorkflowText is the workflow: list as YAML, kept so the team's Orchestrator can edit its steps; WorkflowOpenSet is workflow_open when the file says it (nil: the default, see IsWorkflowOpen).
 	WorkflowText    string
 	WorkflowOpenSet *bool
+	// Review is the review: block (task #26306): the team's review settings, applied as the team's own when the playbook starts a team. Nil when the file has none.
+	Review *Review
 	// Hash is the SHA-256 of the file's bytes: each ask records it, so a later edit never changes a running ask.
 	Hash string
 	// File is the path it was read from; Dir is the repository folder it belongs to ("" for a file in Coral's own playbooks folder).
@@ -74,6 +76,23 @@ type Playbook struct {
 	// Notes say what the file has that this version of Coral does not act on yet.
 	Notes []string
 }
+
+// Review is the review: block of a playbook: what the team's health settings review.required, default_reviewers, reviewer_pool and auto_delegate are set to when the playbook starts the team. A field the file leaves out is left as the team has it.
+type Review struct {
+	Required         *bool    `json:"required,omitempty"`
+	AutoDelegate     *bool    `json:"auto_delegate,omitempty"`
+	DefaultReviewers []string `json:"default_reviewers,omitempty"`
+	ReviewerPool     []string `json:"reviewer_pool,omitempty"`
+	// ReviewersSet and PoolSet say the file named that list (an empty list clears the team's).
+	ReviewersSet bool `json:"-"`
+	PoolSet      bool `json:"-"`
+}
+
+// Most names a team's default reviewers and its reviewer pool hold: the same limits as the health settings (8 and 12).
+const (
+	MaxDefaultReviewers = 8
+	MaxReviewerPool     = 12
+)
 
 // Intake is the match: a posted ask is taken when its source is the one named (if any) and every match field is met.
 type Intake struct {
@@ -295,9 +314,16 @@ type rawPlaybook struct {
 	Tasks    yaml.Node `yaml:"tasks"`
 	Workflow yaml.Node `yaml:"workflow"`
 	// WorkflowOpen: may the team's Orchestrator add and remove steps (coral-board playbook step)? Default: yes for a playbook in Coral's own folder, no for a file in a repository (#25149).
-	WorkflowOpen *bool                `yaml:"workflow_open"`
-	CloseOut     yaml.Node            `yaml:"close_out"`
-	Extra        map[string]yaml.Node `yaml:",inline"`
+	WorkflowOpen *bool     `yaml:"workflow_open"`
+	CloseOut     yaml.Node `yaml:"close_out"`
+	Review       *struct {
+		Required         *bool                `yaml:"required"`
+		AutoDelegate     *bool                `yaml:"auto_delegate"`
+		DefaultReviewers *[]string            `yaml:"default_reviewers"`
+		ReviewerPool     *[]string            `yaml:"reviewer_pool"`
+		Extra            map[string]yaml.Node `yaml:",inline"`
+	} `yaml:"review"`
+	Extra map[string]yaml.Node `yaml:",inline"`
 }
 
 // Parse reads and checks one file's bytes. name is the file's name without its extension: the playbook's name must be the same.
@@ -404,7 +430,14 @@ func Parse(name string, data []byte) (*Playbook, error) {
 	}
 
 	if len(raw.Extra) > 0 {
-		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, tasks, workflow, workflow_open and close_out)", firstKey(raw.Extra))
+		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, review, tasks, workflow, workflow_open and close_out)", firstKey(raw.Extra))
+	}
+	if raw.Review != nil {
+		rv, err := parseReview(raw.Review.Required, raw.Review.AutoDelegate, raw.Review.DefaultReviewers, raw.Review.ReviewerPool, raw.Review.Extra)
+		if err != nil {
+			return nil, err
+		}
+		p.Review = rv
 	}
 	if raw.WorkflowOpen != nil && raw.Workflow.IsZero() {
 		return nil, errors.New("workflow_open is for a playbook with a workflow: list")
@@ -1105,6 +1138,73 @@ func (p *Playbook) CheckRoles(templateRoles []string, members []Member) error {
 			}
 			if !given {
 				return fmt.Errorf("team.workers.%s: allows %q, which no member of the template is given; a playbook in a repository can only define roles that do no more than the template's members (Coral's own playbooks folder can)", clip(w.Name), clip(want))
+			}
+		}
+	}
+	return nil
+}
+
+// parseReview checks the review: block: only the four settings, each list's names well formed and within the health settings' limits (8 default reviewers, 12 in the pool). Whether the names are members of the team is
+// checked when the team starts, when its members are known (CheckReviewMembers).
+func parseReview(required, auto *bool, reviewers, pool *[]string, extra map[string]yaml.Node) (*Review, error) {
+	if len(extra) > 0 {
+		return nil, fmt.Errorf("review has no field %q (it has required, default_reviewers, reviewer_pool and auto_delegate)", firstKey(extra))
+	}
+	rv := &Review{Required: required, AutoDelegate: auto}
+	clean := func(field string, in *[]string, max int) ([]string, bool, error) {
+		if in == nil {
+			return nil, false, nil
+		}
+		var out []string
+		seen := map[string]bool{}
+		for _, n := range *in {
+			n = strings.TrimSpace(n)
+			if n == "" {
+				return nil, false, fmt.Errorf("review.%s: a name is empty", field)
+			}
+			if len(n) > 80 || strings.ContainsAny(n, "\n\r\t") {
+				return nil, false, fmt.Errorf("review.%s: a name is too long or has a line break", field)
+			}
+			if seen[strings.ToLower(n)] {
+				return nil, false, fmt.Errorf("review.%s: %q is listed twice", field, n)
+			}
+			seen[strings.ToLower(n)] = true
+			out = append(out, n)
+		}
+		if len(out) > max {
+			return nil, false, fmt.Errorf("review.%s: at most %d names (it has %d)", field, max, len(out))
+		}
+		return out, true, nil
+	}
+	var err error
+	if rv.DefaultReviewers, rv.ReviewersSet, err = clean("default_reviewers", reviewers, MaxDefaultReviewers); err != nil {
+		return nil, err
+	}
+	if rv.ReviewerPool, rv.PoolSet, err = clean("reviewer_pool", pool, MaxReviewerPool); err != nil {
+		return nil, err
+	}
+	if rv.Required == nil && rv.AutoDelegate == nil && !rv.ReviewersSet && !rv.PoolSet {
+		return nil, errors.New("review names no setting (required, default_reviewers, reviewer_pool or auto_delegate)")
+	}
+	return rv, nil
+}
+
+// CheckReviewMembers says whether every name the review: block lists is one of the team's members (the same rule the health settings keep for these lists); the names are compared without regard to case.
+func (r *Review) CheckReviewMembers(members []string) error {
+	if r == nil {
+		return nil
+	}
+	have := map[string]bool{}
+	for _, m := range members {
+		have[strings.ToLower(strings.TrimSpace(m))] = true
+	}
+	for _, f := range []struct {
+		field string
+		names []string
+	}{{"default_reviewers", r.DefaultReviewers}, {"reviewer_pool", r.ReviewerPool}} {
+		for _, n := range f.names {
+			if !have[strings.ToLower(n)] {
+				return fmt.Errorf("review.%s names %q, who is not a member of this team", f.field, n)
 			}
 		}
 	}
