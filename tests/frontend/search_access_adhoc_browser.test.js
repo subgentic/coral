@@ -20,6 +20,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             if (method === 'PUT' && /\\/api\\/board-search-access$/.test(url)) { const b = JSON.parse(o.body); window.__puts.push(b); window.__rows = b.level === 'own' ? [] : [{ session_id: b.session_id, board: ${JSON.stringify(B)}, agent: 'Orchestrator', level: b.level }]; return json({ ok: true, session_id: b.session_id, level: b.level }); }
             if (method === 'GET' && /\\/api\\/sessions\\/live\\/[^/]+\\/info/.test(url)) return json({ agent_name: 'Orchestrator', agent_type: 'claude', working_directory: '/w', log_path: '/l' });
             return real(u, o); }; return true; })()`;
+const shoot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } };
     const dlg = js => ev(`(() => { const d = document.getElementById('search-access-dialog'); return d && d.open ? (${js}) : null; })()`);
     const tall = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const a = (${TOUCH_AREA})(e); return { w: Math.round(a.w), h: Math.round(a.h) }; })()`);
     try {
@@ -43,12 +44,12 @@ const { removeBoards } = require('./helpers/board_cleanup');
             assert.ok(await dlg(`/this board only/.test(d.querySelector('input[value=team]').closest('label').textContent)`), `${w}: Its team says a joined board is its board only`);
             const rowsTall = await dlg(`[...d.querySelectorAll('label.search-access-level')].every(l => l.getBoundingClientRect().height >= 43.5)`);
             assert.ok(!mobile || rowsTall, `${w}: each level is a 44 px target on a phone`);
-            await ev(`document.querySelector('#search-access-dialog input[value=all]').click(); document.querySelector('#search-access-dialog .modal-footer .btn-primary').click(); true`);
+            await ev(`document.querySelector('#search-access-dialog input[value=all]').click(); true`); await shoot(`dialog-${w}`);
+            await ev(`document.querySelector('#search-access-dialog .modal-footer .btn-primary').click(); true`);
             await waitFor(`!document.getElementById('search-access-dialog').open && window.__puts.length === 1`, `${w}: Save closes it`, 4000);
             assert.deepEqual(await ev(`window.__puts[0]`), { session_id: SID, level: 'all' }, `${w}: saved against the session, not a member id`);
             await waitFor(`/Search: all teams/.test(document.querySelector('.team-agent-page')?.textContent || '')`, `${w}: the page shows the new level`, 6000);
-            const shot = process.env.CORAL_SCREENSHOT_DIR;
-            if (shot) { require('node:fs').mkdirSync(shot, { recursive: true }); require('node:fs').writeFileSync(`${shot}/search-access-adhoc-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
+            await shoot(`agent-page-${w}`);
             // the agent's Info tab: the same control where the Operator manages the agent
             await ev(`window.__m.add('Orchestrator', 'O', 12, { sleeping: false, session_id: ${JSON.stringify(SID)}, board_project: ${JSON.stringify(B)} }); true`);
             await waitFor(`(window.__qaState.liveSessions || []).some(s => s.session_id === ${JSON.stringify(SID)})`, `${w}: the live agent`, 10000);
@@ -58,6 +59,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
             assert.match(await ev(`document.getElementById('info-search-level').textContent`), /All teams/, `${w}: the Info tab says the level`);
             const info = await tall('#info-search-open');
             assert.ok(info && (!mobile || (info.h >= 43.5 && info.w >= 43.5)), `${w}: the Info control is a 44 px target on a phone: ${JSON.stringify(info)}`);
+            await waitFor(`document.getElementById('info-search-open').getBoundingClientRect().height > 0`, `${w}: the Info tab is the open one`, 6000).catch(async () => { await ev(`document.getElementById('agentic-tab-info').click(); true`); await waitFor(`document.getElementById('info-search-open').getBoundingClientRect().height > 0`, `${w}: the Info tab, by its button`, 6000); });
+            await ev(`document.getElementById('info-row-search').scrollIntoView({ block: 'center' }); true`);
+            await shoot(`info-tab-${w}`);
             await ev(`document.getElementById('info-search-open').click(); true`);
             await waitFor(`document.getElementById('search-access-dialog')?.open`, `${w}: the dialog from the Info tab`, 4000);
             assert.equal(await dlg(`d.querySelector('input[value=all]').checked`), true, `${w}: it opens at the saved level`);
