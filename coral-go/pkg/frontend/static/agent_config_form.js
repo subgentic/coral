@@ -332,7 +332,7 @@ function acfAutoPermissionsHtml(container, opts, { showAutoPermissions, agentTyp
         autoPermissionsHTML = `
             <label>Permission mode
                 <select class="acf-permission-mode" data-on-change="perm-mode-describe" data-initial="${escapeAttr(permModeVal)}">
-                    <option value="default"${permModeVal === 'default' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'default'))}">Default</option>
+                    <option value="default"${permModeVal === 'default' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'default'))}">${String(v.agentType).toLowerCase() === 'codex' ? 'Default (Auto: full access)' : 'Default'}</option>
                     <option value="plan"${permModeVal === 'plan' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'plan'))}">Plan</option>
                     <option value="acceptEdits"${permModeVal === 'acceptEdits' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'acceptEdits'))}">Accept edits</option>
                     <option value="auto"${permModeVal === 'auto' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'auto'))}">Auto</option>
