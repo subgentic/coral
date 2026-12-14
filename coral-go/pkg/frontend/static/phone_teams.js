@@ -8,13 +8,13 @@ import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_ba
 import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity } from './session_state.js';
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
-let teamActivity, teamActivityText, activityLoading = false;
+let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
 function activityReady() {
     const activity = loadedModule('./team_activity.js');
     if (activity) { ({teamActivity, teamActivityText} = activity); return true; }
-    if (!activityLoading) {
+    if (!activityLoading && !activityFailed) {
         activityLoading = true;
-        importOnce('./team_activity.js').then(() => syncPhoneTeams()).catch(() => {}).finally(() => { activityLoading = false; });
+        importOnce('./team_activity.js').then(() => { activityLoading = false; syncPhoneTeams(); }, () => { activityLoading = false; activityFailed = true; syncPhoneTeams(); });
     }
     return false;
 }
@@ -89,10 +89,19 @@ export function syncPhoneTeams() {
         host.querySelector('.phone-teams-tools')?.remove();
         syncPhoneTeamHeader(null);return;
     }
-    if (!activityReady()) return;
+    host.setAttribute('data-phone-teams', browserLocal.get('coral-phone-agents-view') === 'agents' ? 'agents' : 'teams');
+    if (!activityReady()) {
+        if (activityFailed) {
+            host.classList.remove('phone-teams-no-cards');
+            let list = host.querySelector('.phone-teams-list');
+            if (!list) { list = document.createElement('section'); list.className = 'phone-teams-list'; host.append(list); }
+            const error = '<div class="notice notice-error" role="alert">Could not load team counts. <button type="button" class="btn btn-small" data-on-click="phone-teams-retry">Retry</button></div>';
+            if (list.innerHTML !== error) list.innerHTML = error;
+        }
+        return;
+    }
     const solo = collect();
     host.classList.toggle('phone-teams-no-cards', !teams.size && !solo.length);
-    host.setAttribute('data-phone-teams', browserLocal.get('coral-phone-agents-view') === 'agents' ? 'agents' : 'teams');
     if (teams.size && host.dataset.phoneTeams === 'teams' && host.getClientRects().length) refreshAttention();
     const bar = host.querySelector('.phone-bar');
     if (bar && !bar.querySelector('.phone-teams-toggle')) {
@@ -150,6 +159,7 @@ function showSheet() {
     document.body.append(d);d.showModal();
 }
 registerActions({
+    'phone-teams-retry': () => {activityFailed=false;syncPhoneTeams();},
     'phone-teams-mode': el => {browserLocal.set('coral-phone-agents-view',el.dataset.mode);syncPhoneTeams();},
     'phone-teams-search': () => {const h=document.getElementById('mobile-agent-list');h.classList.toggle('phone-teams-searching');h.querySelector('.mobile-search-input')?.focus();},
     'phone-team-open': el => {const t=teams.get(el.dataset.teamKey);if(t?.lead)return openAgent(t.lead);if(t)return openPage(t);},

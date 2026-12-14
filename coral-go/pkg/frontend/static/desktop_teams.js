@@ -15,13 +15,13 @@ import {_sortByOrder} from './list_order.js';
 import {registerActions} from './actions.js';
 import {redrawLiveList,liveListEl} from './list_hooks.js';
 import {importOnce,loadedModule} from './import_once.js';
-let teamActivity, teamActivityText, activityLoading = false;
+let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
 function activityReady() {
     const activity = loadedModule('./team_activity.js');
     if (activity) { ({teamActivity, teamActivityText} = activity); return true; }
-    if (!activityLoading) {
+    if (!activityLoading && !activityFailed) {
         activityLoading = true;
-        importOnce('./team_activity.js').then(() => syncDesktopTeams()).catch(() => {}).finally(() => { activityLoading = false; });
+        importOnce('./team_activity.js').then(() => { activityLoading = false; syncDesktopTeams(); }, () => { activityLoading = false; activityFailed = true; syncDesktopTeams(); });
     }
     return false;
 }
@@ -43,7 +43,10 @@ function row(t){const lead=t.lead||t.agents[0],open=folds.has(t.key),selected=st
 /** An open team's members are the Agents view's own team body (task #26436, the Operator): its rows (mark, name, activity, model, task, time), On a task / No task, the asleep folded, the archived left out. */
 function members(t){const m=loadedModule('./status_groups.js');return m?m.teamList(_sortByOrder(t.agents),t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),s=>_renderSessionItem(s,t.key,true,false,'')):t.agents.map(s=>_renderSessionItem(s,t.key,true,false,'')).join('');}
 export function syncDesktopTeams(rows=shown){shown=rows;const panel=document.getElementById('display-panel');if(panel&&!panel.querySelector('[data-desktop-view]')){const choice=document.createElement('div');choice.className='desktop-team-choice';choice.setAttribute('role','group');choice.setAttribute('aria-label','List view');choice.innerHTML='View <button type="button" data-on-click="desktop-team-view" data-desktop-view="agents">Agents</button><button type="button" data-on-click="desktop-team-view" data-desktop-view="teams">Teams</button>';panel.prepend(choice);}panel?.querySelectorAll('[data-desktop-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.desktopView===(enabled()?'teams':'agents'))));
- const list=liveListEl();if(!list)return;list.classList.toggle('desktop-teams-list',enabled());if(!enabled()){renderedHTML=null;syncHeader(null);return;}if(!activityReady())return;const compare=getListComparator();if(compare)rows=[...rows].sort(compare);build(rows);
+ const list=liveListEl();if(!list)return;list.classList.toggle('desktop-teams-list',enabled());if(!enabled()){renderedHTML=null;syncHeader(null);return;}if(!activityReady()){
+     if(activityFailed){const error='<li class="notice notice-error" role="alert">Could not load team counts. <button type="button" class="btn btn-small" data-on-click="desktop-teams-retry">Retry</button></li>';if(list.innerHTML!==error)list.innerHTML=error;renderedHTML=null;syncHeader(null);}
+     return true;
+ }const compare=getListComparator();if(compare)rows=[...rows].sort(compare);build(rows);
  const selected=state.currentSession, memberId=selected?.type==='live'&&!state.selectedTeam&&!state.atWelcome?sessionServer(selected)+':'+selected.session_id:null;
  if(memberId!==revealedMember){revealedMember=memberId;const key=selected&&sessionTeamKey(selected);if(memberId&&!orch(selected)&&teams.has(key))folds.add(key);} // a jump opens its team; shared status_groups reveals and scrolls the selected row
  refreshAttention();
@@ -54,6 +57,7 @@ async function openAgent(s){if(s)await (await importOnce('./sessions.js')).selec
 async function openPage(key,tab){await (await importOnce('./team_page.js')).openTeamPage(key,tab?{tab}:{});}
 export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTeamKey(s));current=t||null;const input=document.getElementById('command-input');if(!t){document.getElementById('desktop-team-needs')?.remove();if(input?.dataset.desktopTeamPlaceholder!==undefined){input.placeholder=input.dataset.desktopTeamPlaceholder;delete input.dataset.desktopTeamPlaceholder;}return;}const count=attention.get(t.key);let needs=document.getElementById('desktop-team-needs');if(count?.value){if(!needs){needs=document.createElement('button');needs.id='desktop-team-needs';needs.type='button';needs.setAttribute('data-on-click','desktop-team-needs');document.querySelector('#live-session-view .terminal-header')?.after(needs);}needs.textContent=`${count.value} ${count.value===1?'item':'items'} waiting on you${count.firstReviewName?' · '+count.firstReviewName:''} · Review ›`;}else needs?.remove();if(input){if(input.dataset.desktopTeamPlaceholder===undefined)input.dataset.desktopTeamPlaceholder=input.placeholder;input.placeholder=`Message ${t.name}…`;}}
 registerActions({
+    'desktop-teams-retry':()=>{activityFailed=false;syncDesktopTeams();},
     'desktop-team-view':el=>{browserLocal.set(KEY,el.dataset.desktopView);redrawLiveList();},
     'desktop-team-open':el=>{const t=teams.get(el.dataset.team);if(t?.lead)openAgent(t.lead);else if(t)openPage(t.key);},
     'desktop-team-fold':el=>{const k=el.dataset.team;folds.has(k)?folds.delete(k):folds.add(k);syncDesktopTeams();},
