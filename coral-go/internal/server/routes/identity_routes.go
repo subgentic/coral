@@ -339,6 +339,8 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/board/{project}/field-images":                               "add a picture to a task, chat or instruction field as the Operator",
 	"POST /api/field-images":                                               "add a picture to a task, chat or instruction field as the Operator",
 	"PUT /api/board/{project}/subscribers/{subscriberID}/review-settings":  "set an agent's Reviews only switch and review areas",
+	"POST /api/team-templates/{slug}/approve":                              "approve a team template an agent made: the Operator's one-time approval of its exact agents (task #26535)",
+	"GET /api/team-templates":                                              "read every team template an agent made, with its approval (task #26535)",
 	"PUT /api/artifacts/{id}/keep":                                         "keep an artifact",
 	"POST /api/artifacts/{id}/gdoc/share":                                  "share an artifact to a Google Doc with the owner's own Google sign-in (#19996)",
 	"DELETE /api/artifacts/{id}/gdoc/share":                                "the owner stops sharing a file to a Google Doc (#20010): Coral forgets the Doc and stops syncing it",

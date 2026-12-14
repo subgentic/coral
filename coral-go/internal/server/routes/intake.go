@@ -626,6 +626,10 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_folder_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb), "error": "the playbook's folder is not there" + pathNote(r, dir)}
 	}
 	agents, ok := h.templateAgents(r.Context(), pb.Team.Template, pb.Brief(ask))
+	if t, made := h.AgentMadeTemplate(r.Context(), pb.Team.Template); !ok && made && !t.Approved { // an agent-made template starts nothing until the Operator approves its exact agents (task #26535)
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_template_unapproved", "playbook": pb.Name, "playbook_file": playbookLabel(pb),
+			"error": "team.template names a template an agent made, and the Operator has not approved it yet: approve it on the Playbooks page, then ask again"}
+	}
 	if !ok {
 		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_template_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb),
 			"error": "team.template names a team template this computer no longer has; it has: " + strings.Join(h.templateSlugs(r.Context()), ", ")}

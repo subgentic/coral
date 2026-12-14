@@ -62,7 +62,48 @@ func (h *IntakeHandler) templateNames(ctx context.Context) []string {
 	for _, t := range teamtemplates.Builtins() {
 		names = append(names, t.Name)
 	}
+	taken := map[string]bool{}
+	for _, n := range names {
+		taken[teamtemplates.Slug(n)] = true
+	}
+	for _, t := range h.agentMade(ctx) { // made by a board's Orchestrator (task #26535): the Operator's and the built-in ones of a name win
+		if !taken[t.Slug] {
+			names = append(names, t.Name)
+		}
+	}
 	return names
+}
+
+// agentMade are the templates agents made on this computer (task #26535), approved or not.
+func (h *IntakeHandler) agentMade(ctx context.Context) []board.AgentTemplate {
+	if h.bs == nil {
+		return nil
+	}
+	out, err := h.bs.ListAgentTemplates(ctx, "")
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+// AgentMadeTemplate is the agent-made template a playbook's team.template names, when no Operator template or built-in one has that name (those win).
+func (h *IntakeHandler) AgentMadeTemplate(ctx context.Context, name string) (*board.AgentTemplate, bool) {
+	slug := teamtemplates.Slug(name)
+	for _, t := range h.saved(ctx) {
+		if teamtemplates.Slug(t.Name) == slug && len(t.Agents) > 0 {
+			return nil, false
+		}
+	}
+	if _, ok := teamtemplates.Builtin(slug); ok {
+		return nil, false
+	}
+	for _, t := range h.agentMade(ctx) {
+		if t.Slug == slug {
+			t := t
+			return &t, true
+		}
+	}
+	return nil, false
 }
 
 func (h *IntakeHandler) templateSlugs(ctx context.Context) []string {
@@ -95,6 +136,17 @@ func (h *IntakeHandler) templateAgents(ctx context.Context, name, brief string) 
 	}
 	if t, ok := teamtemplates.Builtin(slug); ok {
 		return askTeam(builtinMembers(t), brief), true
+	}
+	if t, ok := h.AgentMadeTemplate(ctx, name); ok && t.Approved { // an agent-made template launches only once the Operator approved these exact agents (task #26535)
+		var members []launchTeamAgent
+		for _, a := range t.Agents {
+			m := launchTeamAgent{Name: a.Name, Prompt: a.Prompt, AgentType: a.AgentType, Model: a.Model, Knowledge: a.Knowledge} // no capabilities, tools, hooks or flags: the caller's limits apply
+			for _, rm := range a.Reminders {
+				m.Reminders = append(m.Reminders, templateReminder{Text: rm.Text, Kind: rm.Kind, At: rm.At})
+			}
+			members = append(members, m)
+		}
+		return askTeam(members, brief), true
 	}
 	return nil, false
 }

@@ -510,6 +510,11 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	r.With(routes.RefuseSignInLink).Post("/api/sessions/launch-team", sessHandler.LaunchTeam)
 	intakeH := routes.NewIntakeHandler(sessHandler, s.boardStore)
 	r.Get("/api/playbooks", intakeH.Playbooks)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/team-templates", intakeH.CreateAgentTemplate)          // the board's Orchestrator makes a team template (task #26535): not the Operator's saved ones, launches only once approved
+	r.Get("/api/board/{project}/team-templates", intakeH.ListBoardAgentTemplates)                                     // the board's own agent-made templates
+	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/team-templates/{slug}", intakeH.DeleteAgentTemplate) // its Orchestrator removes its own; the Operator any
+	r.Get("/api/team-templates", intakeH.ListAgentTemplates)                                                          // the Operator's list of every agent-made template, with approval
+	r.With(routes.RefuseSignInLink).Post("/api/team-templates/{slug}/approve", intakeH.ApproveAgentTemplate)          // the Operator's approval of the exact agents shown
 	r.Get("/api/playbooks/{id}", intakeH.Playbook)
 	r.Get("/api/intakes", intakeH.List)                                                             // Automations > Asks: every ask, newest first (task #24794)
 	r.Get("/api/intakes/{id}", intakeH.Get)                                                         // one ask's page: its team, tasks with evidence, rule warnings and close-out

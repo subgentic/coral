@@ -13,31 +13,34 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/playbook"
 )
 
 type playbookView struct {
-	ID         string              `json:"id"`
-	Name       string              `json:"name"`
-	Group      string              `json:"group"`
-	Folder     string              `json:"folder"`
-	Path       string              `json:"path"`
-	FileLabel  string              `json:"file_label"`
-	Order      int                 `json:"order"`
-	State      string              `json:"state"`
-	Reason     string              `json:"reason,omitempty"`
-	Source     string              `json:"source"`
-	Any        bool                `json:"any"`
-	Match      map[string][]string `json:"match"`
-	Template   string              `json:"template"`
-	Models     map[string]string   `json:"models"`
-	Workflow   *playbook.Workflow  `json:"workflow,omitempty"`
-	Rules      playbook.Rules      `json:"rules"`
-	Notes      []string            `json:"notes"`
-	AskCount   *int                `json:"ask_count"`
-	LastAsk    string              `json:"last_ask"`
-	Hash       string              `json:"hash,omitempty"`
-	definition *playbook.Playbook
+	ID        string              `json:"id"`
+	Name      string              `json:"name"`
+	Group     string              `json:"group"`
+	Folder    string              `json:"folder"`
+	Path      string              `json:"path"`
+	FileLabel string              `json:"file_label"`
+	Order     int                 `json:"order"`
+	State     string              `json:"state"`
+	Reason    string              `json:"reason,omitempty"`
+	Source    string              `json:"source"`
+	Any       bool                `json:"any"`
+	Match     map[string][]string `json:"match"`
+	Template  string              `json:"template"`
+	Models    map[string]string   `json:"models"`
+	Workflow  *playbook.Workflow  `json:"workflow,omitempty"`
+	Rules     playbook.Rules      `json:"rules"`
+	Notes     []string            `json:"notes"`
+	AskCount  *int                `json:"ask_count"`
+	LastAsk   string              `json:"last_ask"`
+	Hash      string              `json:"hash,omitempty"`
+	// WaitingApproval is set when the playbook's team.template is one an agent made that the Operator has not approved yet (task #26535): the playbook loads, but starts nothing until they approve it.
+	WaitingApproval *board.AgentTemplate `json:"waiting_approval,omitempty"`
+	definition      *playbook.Playbook
 }
 
 type playbookMemberView struct {
@@ -77,6 +80,9 @@ func (h *IntakeHandler) playbookRows(r *http.Request) ([]playbookView, int, erro
 		v.Notes = p.Notes
 		v.Hash = p.Hash
 		v.definition = p
+		if t, ok := h.AgentMadeTemplate(r.Context(), p.Team.Template); ok && !t.Approved {
+			v.WaitingApproval = t
+		}
 		rows = append(rows, v)
 	}
 	for _, p := range problems {
