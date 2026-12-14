@@ -794,7 +794,7 @@ type SlotHeldError struct {
 }
 
 func (e *SlotHeldError) Error() string {
-	return fmt.Sprintf("%s: #%d %q is still in progress (finish it with task complete or submit-review; if it waits on someone use task wait-on; the Orchestrator can park or release it)", errSlotHeld.Error(), e.TaskID, e.Title)
+	return fmt.Sprintf("%s: #%d %q is still in progress (finish it with task complete or submit-review; to take this one first, put #%d back as still yours with task release %d --keep, then claim again; a task wait-on does not free the slot; the Orchestrator can park it)", errSlotHeld.Error(), e.TaskID, e.Title, e.TaskID, e.TaskID)
 }
 
 func (e *SlotHeldError) Is(target error) bool { return target == errSlotHeld }
