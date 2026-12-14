@@ -71,7 +71,7 @@ func checkKnownFlags(args []string) error {
 	case "heavy":
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout"}, Positional: -1} // everything after -- is the command
 	case "ask":
-		spec = clihelp.FlagSpec{Values: []string{"--note", "--board"}, Positional: 4}
+		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--note", "--board"}, Positional: 4}
 	case "playbook":
 		if len(rest) < 2 || rest[0] != "step" {
 			return nil

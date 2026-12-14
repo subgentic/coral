@@ -583,6 +583,7 @@ func printMessages(messages []map[string]any) {
 		}
 		content, _ := m["content"].(string)
 		fmt.Printf("[%s] %s: %s\n", ts, role, content)
+		printOperatorDecision(m)
 		printAskLines(m)
 		if line, _ := m["reply_with"].(string); line != "" { // a message from another board: how to answer it, as the server built it (#9054)
 			fmt.Printf("  (%s)\n", clitext.Clean(line))

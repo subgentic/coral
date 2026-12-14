@@ -369,6 +369,12 @@ func (a *CodexAgent) launchCommandBefore4845(params LaunchParams) (string, error
 
 	// Action prompt as separate positional argument
 	actionPrompt := BuildBoardActionPrompt(params.boardPromptName(), params.Role, params.Prompt, params.PromptOverrides, params.BoardType)
+	// #26554: posting instructions already live in the system prompt; avoid
+	// duplicating them on the Windows command line. Other oracle behavior stays.
+	if params.BoardName != "" {
+		posting := strings.TrimSuffix(DefaultBoardPostingGuidance, " "+OperatorAnswerGuidance)
+		actionPrompt = strings.Replace(actionPrompt, posting+" ", "", 1)
+	}
 	if actionPrompt == "" {
 		actionPrompt = params.Prompt
 	}

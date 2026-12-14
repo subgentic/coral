@@ -156,6 +156,15 @@ func (s *Store) execEnsuringBoard(ctx context.Context, key, query string, args .
 			return nil, err
 		}
 	}
+	if strings.HasPrefix(query, "INSERT INTO board_messages ") {
+		id, e := res.LastInsertId()
+		if e != nil {
+			return nil, e
+		}
+		if e = noteOperatorMessage(ctx, tx, key, id); e != nil {
+			return nil, e
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}

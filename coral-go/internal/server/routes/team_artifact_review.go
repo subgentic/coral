@@ -224,7 +224,11 @@ func (h *BoardHandler) ReviewArtifact(w http.ResponseWriter, r *http.Request) {
 			return // refused or answered again: nothing is recorded here
 		}
 	}
-	change, tags, err := h.bs.DecideArtifactReview(r.Context(), project, id, state, time.Now())
+	uploader := ""
+	if item.SessionID != nil {
+		uploader = *item.SessionID
+	}
+	change, tags, err := h.bs.DecideArtifactReview(board.WithOperatorReview(r.Context(), operatorDecisionProvenance(r), uploader), project, id, state, time.Now())
 	switch {
 	case errors.Is(err, board.ErrAlreadyDecided):
 		commentRefuse(w, http.StatusConflict, "already_decided", alreadyDecidedWords)
@@ -384,7 +388,7 @@ func (h *BoardHandler) ReviewArtifact(w http.ResponseWriter, r *http.Request) {
 			notice = strings.Replace(notice, "@"+title+" [Coral]", "@"+title+" @"+cleanAgentName(orch)+" [Coral]", 1)
 		}
 	}
-	if err := h.postReviewNotice(r.Context(), project, notice); err != nil {
+	if err := h.postReviewNotice(board.WithOperatorReviewNotice(r.Context(), h.bs.CurrentArtifactOperatorDecision(r.Context(), project, id)), project, notice); err != nil {
 		slog.Warn("[artifact review] message not posted", "board", project, "error", err)
 		_ = h.bs.UndoArtifactReview(r.Context(), change) // not approved: the button can be pressed again
 		errInternalServer(w, "the agent could not be told, so the artifact is still waiting")

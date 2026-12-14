@@ -61,6 +61,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26563: Orchestrator approved +20 gz start JS on 2026-12-14 21:12Z (394927 -> 394947, go1.26.11) for retained artifact previews and deletion notices; start CSS unchanged. Remove once main carries it.
 // v2148 merged: #26540 and #26563 together re-measured (Orchestrator 2026-12-14 21:25Z: set to the merged value). Remove once main carries it.
 // Task #26588 (agent list Up/Down): Orchestrator approved raising to 395100 for the v2148 batch (2026-12-15 00:47Z), covering its +117 gz (394927 -> 395044 on release/v2148, go1.26.11) and the #26554 re-pick; CSS unchanged. Remove once main carries it.
+// Task #26554: Orchestrator-approved +10 gz start JS (2026-12-14 21:06Z),
+// 394927 -> 394937 on go1.26.11: dedicated Needs you dashboard answer route; CSS unchanged.
 export const ACCEPTED_START_APP = 395100;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {

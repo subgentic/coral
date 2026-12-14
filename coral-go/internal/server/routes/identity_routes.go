@@ -328,6 +328,7 @@ var operatorOnlyRoutes = map[string]string{
 	"PUT /api/board/{project}/artifacts/{id}/review":                       "send a file for review",
 	"DELETE /api/board/{project}/artifacts/{id}/review":                    "take a file out of review",
 	"POST /api/board/{project}/artifacts/{id}/review":                      "approve, deny or ignore an artifact or ask changes of it",
+	"POST /api/board/{project}/asks/{messageID}/answer":                    "answer a question from the dashboard Needs you",
 	"POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim":  "use a button an agent put on a question to the Operator",
 	"POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle": "use a button an agent put on a question to the Operator",
 	"POST /api/board/{project}/operator-artifacts":                         "share a file with an agent as the Operator",

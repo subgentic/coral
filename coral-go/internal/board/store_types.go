@@ -125,13 +125,14 @@ type TaskDep struct {
 // Message represents a board message.
 // SubscriberID is the stable poster identity (role name).
 type Message struct {
-	ID            int64   `db:"id" json:"id"`
-	Project       string  `db:"project" json:"project"`
-	SubscriberID  string  `db:"subscriber_id" json:"subscriber_id"`
-	Content       string  `db:"content" json:"content"`
-	CreatedAt     string  `db:"created_at" json:"created_at"`
-	JobTitle      string  `db:"job_title" json:"job_title,omitempty"`
-	TargetGroupID *string `db:"target_group_id" json:"target_group_id,omitempty"`
+	OperatorDecision *OperatorDecision `db:"-" json:"operator_decision,omitempty"`
+	ID               int64             `db:"id" json:"id"`
+	Project          string            `db:"project" json:"project"`
+	SubscriberID     string            `db:"subscriber_id" json:"subscriber_id"`
+	Content          string            `db:"content" json:"content"`
+	CreatedAt        string            `db:"created_at" json:"created_at"`
+	JobTitle         string            `db:"job_title" json:"job_title,omitempty"`
+	TargetGroupID    *string           `db:"target_group_id" json:"target_group_id,omitempty"`
 	// External is the origin envelope of a cross-team message (inbound on the
 	// receiving board, outbound on the sender's mirror copy); absent otherwise.
 	External RawJSON `db:"external_json" json:"external,omitempty"`

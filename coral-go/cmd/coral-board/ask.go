@@ -16,7 +16,9 @@ import (
 // coral-board ask close <message-id> --note "answered in ..." (#11417): a question (post --ask) the Operator answered somewhere the board did not see, in chat or in an artifact comment. Only their own reply
 // on the board closed one, so the board still counted it open and the health check repeated it. The asker, the Operator or the board's orchestrator closes it, and the note says where it was answered.
 
-const askUsageText = `Usage: coral-board ask close <message-id> --note "where it was answered" [--board <project>]
+const askUsageText = `coral-board ask show <message-id> [--board TEAM] [--json]  Read an answer and its server provenance.
+
+Usage: coral-board ask close <message-id> --note "where it was answered" [--board <project>]
        coral-board ask withdraw <message-id> [--note "why"] [--board <project>]
        coral-board ask clash <task:N|goal:N|artifact:DIGEST> <message-id> <message-id> [--board <project>]
 
@@ -36,6 +38,10 @@ func cmdAsk() {
 	if sub == "--help" || sub == "-h" || sub == "help" {
 		fmt.Println(askUsageText)
 		os.Exit(0)
+	}
+	if sub == "show" {
+		cmdAskShow(args)
+		return
 	}
 	if sub == "clash" {
 		cmdAskClash(args)

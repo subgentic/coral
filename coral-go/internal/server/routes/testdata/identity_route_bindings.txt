@@ -227,8 +227,9 @@ POST /api/board/{project}/agents/{subscriber}/wake | board-claims +token-session
 POST /api/board/{project}/archive | board-claims | operator-only
 POST /api/board/{project}/artifacts/{digest}/edit | board-claims | operator-only
 POST /api/board/{project}/artifacts/{digest}/edit/send | board-claims +token-session | operator-only
-POST /api/board/{project}/artifacts/{id}/review | board-claims | operator-only
-POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim | board-claims | operator-only
+POST /api/board/{project}/artifacts/{id}/review | board-claims +token-session | operator-only
+POST /api/board/{project}/asks/{messageID}/answer | board-claims +token-session | operator-only
+POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim | board-claims +token-session | operator-only
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle | board-claims | operator-only
 POST /api/board/{project}/asks/{messageID}/close | board-claims
 POST /api/board/{project}/automation/post | board-claims | operator-only

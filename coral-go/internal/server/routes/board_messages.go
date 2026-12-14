@@ -548,12 +548,16 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	if reply != nil {
 		taskID = &reply.taskID
 	}
+	postCtx := r.Context()
+	if r.Context().Value(dashboardAnswerKey{}) == true && body.ReplyTo > 0 && board.SameIdentity(subscriberID, board.OperatorName) && !isGuide {
+		postCtx = board.WithOperatorAnswer(postCtx, operatorDecisionProvenance(r), "typed", body.ReplyTo)
+	}
 	if isGuide {
-		msg, err = h.bs.PostGuideMessage(r.Context(), project, guide.Label, body.Content)
+		msg, err = h.bs.PostGuideMessage(postCtx, project, guide.Label, body.Content)
 	} else if hubUser != "" {
-		msg, err = h.bs.PostHubMessageForTask(r.Context(), project, hubUser, body.Content, body.TargetGroupID, hubOperator, taskID)
+		msg, err = h.bs.PostHubMessageForTask(postCtx, project, hubUser, body.Content, body.TargetGroupID, hubOperator, taskID)
 	} else {
-		msg, err = h.bs.PostMessageForTask(r.Context(), project, subscriberID, body.Content, body.TargetGroupID, origin, taskID)
+		msg, err = h.bs.PostMessageForTask(postCtx, project, subscriberID, body.Content, body.TargetGroupID, origin, taskID)
 	}
 	if err != nil {
 		errInternalServer(w, err.Error())
