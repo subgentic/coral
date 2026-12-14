@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -26,6 +27,7 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/playbook"
+	"github.com/subgentic/coral/internal/safefs"
 )
 
 // POST /api/intake (goal #382, task #24680, slice 1a): one plain form an outside source (the Operator, a script with an API key, later a connector) posts an ask to. The ask is matched against the playbooks of
@@ -508,6 +510,10 @@ func (h *IntakeHandler) loadPlaybooks(ctx context.Context) ([]*playbook.Playbook
 	var all []*playbook.Playbook
 	var problems []playbook.Problem
 	add := func(dir, repo string) {
+		if playbooksFolderLeaves(dir, repo) { // a link in the folder's path that leads out of the repository (or the data folder) reads nothing (Security's MUST, task #26443)
+			problems = append(problems, playbook.Problem{File: dir, Reason: "the playbooks folder is a link that leaves the repository"})
+			return
+		}
 		pbs, probs := playbook.Load(dir)
 		for _, p := range pbs {
 			if err := p.CheckTemplate(h.templateNames(ctx)); err != nil { // an unknown team.template makes the file invalid, naming the valid ones (#25118)
@@ -555,6 +561,29 @@ func (h *IntakeHandler) loadPlaybooks(ctx context.Context) ([]*playbook.Playbook
 		add(filepath.Join(d, filepath.FromSlash(playbook.SubDir)), d)
 	}
 	return all, problems
+}
+
+// playbooksFolderLeaves reports a playbooks folder whose real place is not where its path says: it resolves the folder and its base with safefs.Resolve (EvalSymlinks, and Windows junctions too) and requires the folder to be exactly <resolved base>/<the folder's path under the base>, compared as cleaned
+// paths and not by prefix, so a link in .coral or in playbooks itself, or in any part above it, cannot lead the loader out. base is the repository, or "" for Coral's own folder, whose base is its data folder (the folder above playbooks).
+// A folder that is not there is not a link (nothing is read from it), so it passes; any other resolve error refuses.
+func playbooksFolderLeaves(dir, repo string) bool {
+	base := repo
+	if base == "" {
+		base = filepath.Dir(dir)
+	}
+	rel, err := filepath.Rel(base, dir)
+	if err != nil {
+		return true
+	}
+	realDir, err := safefs.Resolve(dir)
+	if err != nil {
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	realBase, err := safefs.Resolve(base)
+	if err != nil {
+		return true
+	}
+	return filepath.Clean(realDir) != filepath.Join(filepath.Clean(realBase), rel)
 }
 
 // captureWriter takes a handler's answer so a route can read what another route said.
