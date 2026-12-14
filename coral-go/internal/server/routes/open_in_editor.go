@@ -21,9 +21,9 @@ var (
 
 // revealCaller is who may show a file of an agent's folder in this computer's file manager (task #26423): the artifact reveal's rule (artifact_reveal.go: a person's own input,
 // never through Coral Hub's tunnel) and a browser on this computer (a loopback peer with no proxy header: a phone or another computer reaching this one is not). Unlike IsDirectLocal it
-// holds while require_auth_on_loopback is on, where the Operator's own signed-in dashboard is a person's input like any other, so their Mac offers Open in Finder on agent files too.
+// holds while require_auth_on_loopback is on (it keeps IsDirectLocal's peer-user check: a connection of another OS user on this computer gets no reveal), where the Operator's own signed-in dashboard is a person's input like any other, so their Mac offers Open in Finder on agent files too.
 func revealCaller(r *http.Request) bool {
-	return !cloud.Tunneled(r) && humanInputCaller(r) && auth.IsDirectLocalPeer(r)
+	return !cloud.Tunneled(r) && humanInputCaller(r) && auth.IsDirectLocalPeer(r) && auth.PeerReason(r) == "" // the connection is Coral's own user's: Finder opens in that user's session (task #26500)
 }
 
 // ListEditors returns the desktop editors installed on this machine.
