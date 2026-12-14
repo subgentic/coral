@@ -312,7 +312,7 @@
     .artifact-viewer:not(.av-draft-document).vc-on .artifact-viewer-header { row-gap: 0; }
     .artifact-viewer:not(.av-draft-document).vc-on .artifact-viewer-chips > .artifact-review-state { display: none; } /* the status is on the toolbar's row */
     .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-approve, .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-changes { min-height: 36px; position: relative; } /* the document review keeps its own 44 px bar (#21851); this bar is drawn 36 px (the mock); a finger still gets 44 px: an invisible ::after, as the phone's other dense controls have it (task #26218) */
-    .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-approve::after, .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-changes::after { content: ''; position: absolute; left: -2px; top: 50%; width: calc(100% + 4px); height: 44px; transform: translateY(-50%); }
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-approve::after, .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-changes::after { content: ''; position: absolute; left: 0; top: 50%; width: 100%; height: 44px; transform: translateY(-50%); }
     .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot { padding-block: 4px; }
     .artifact-viewer:not(.av-draft-document) .artifact-viewer-header .artifact-viewer-more { background: none; border-color: transparent; } /* the mock's ⋯ and × are plain */
 }
