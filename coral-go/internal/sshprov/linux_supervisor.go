@@ -11,7 +11,7 @@ import "strings"
 // the tmux server and the agents of a tmux backend alive when Coral itself is restarted.
 //
 // Mac: launchd KeepAlive (SuccessfulExit false). A Mac that starts Coral before anybody logs in needs a LaunchDaemon, which needs an administrator: not built; the docs say so.
-// Windows: the scheduled task restarts after a failure (3 tries, 1 minute apart) and starts at logon; an at-startup trigger needs the account's password, which this hub never holds, so there is none.
+// Windows: the scheduled task starts at logon and does not restart Coral after a crash (task #26615 replaces the claim of task #26600); an at-startup trigger needs the account's password, which this hub never holds, so there is none.
 
 const (
 	// SupervisorSystemd is a Linux computer where Coral runs under a systemd user unit with lingering: it restarts after a crash and starts at boot.
@@ -20,7 +20,7 @@ const (
 	SupervisorNohup = "nohup"
 	// SupervisorLaunchd is a Mac: a LaunchAgent that restarts Coral after a crash and starts it at login.
 	SupervisorLaunchd = "launchd"
-	// SupervisorTask is a Windows PC: a scheduled task that restarts Coral after a failure and starts it at logon.
+	// SupervisorTask is a Windows PC: a scheduled task that starts Coral at logon. It does NOT restart Coral after a crash: frontier showed (task #26615) that the Task Scheduler restart setting does not act on a program that exits after starting.
 	SupervisorTask = "task"
 )
 
@@ -34,7 +34,7 @@ func SupervisorNote(kind string) string {
 	case SupervisorLaunchd:
 		return "Coral restarts by itself after a crash and starts when you log in to this Mac."
 	case SupervisorTask:
-		return "Coral restarts by itself after a crash and starts when you log in to this PC."
+		return "Coral starts when you log in to this PC; it does not restart by itself after a crash, so start it again from here."
 	}
 	return ""
 }
