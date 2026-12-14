@@ -135,7 +135,7 @@ export async function showFeedback(opener = document.activeElement) {
     addBtn.setAttribute('aria-describedby', 'feedback-images-hint');
     const thumbs = el('ul', 'feedback-thumbs'); thumbs.id = 'feedback-thumbs'; thumbs.setAttribute('aria-labelledby', 'feedback-images-label');
     const picsHint = el('p', 'feedback-hint', `Up to ${limits.max} images, ${Math.floor(limits.max_bytes / 1048576)} MB each. You can paste or drop them here.`); picsHint.id = 'feedback-images-hint';
-    const picsNote = el('p', 'feedback-hint feedback-images-note', 'Location details are removed. Check them for anything private first.');
+    const picsNote = el('p', 'feedback-hint feedback-images-note', 'Hidden photo data (location, camera) is removed. Check them for anything private first.');
     const picsMsg = el('p', 'feedback-hint feedback-error feedback-images-msg'); picsMsg.id = 'feedback-images-msg'; picsMsg.setAttribute('role', 'alert'); // why a file was not added, next to the images
     const picsRow = el('div', 'feedback-images-row'); picsRow.append(addBtn, picker);
     picsBox.append(picsLabel, picsRow, thumbs, picsMsg, picsHint, picsNote);
@@ -149,7 +149,7 @@ export async function showFeedback(opener = document.activeElement) {
         const li = el('li'); li.append(el('span', 'feedback-included-name', label + ': '), el('span', 'feedback-included-value', value)); list.append(li);
     }
     what.append(summary, list,
-        el('p', 'feedback-hint', 'Nothing else: no IDs, file paths, agent content or logs.'),
+        el('p', 'feedback-hint', 'Nothing else: no IDs, file paths, agent or board messages, or logs.'),
         el('p', 'feedback-hint', 'Sent only when you press Send, even with telemetry off.'));
 
     const status = el('p', 'feedback-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
