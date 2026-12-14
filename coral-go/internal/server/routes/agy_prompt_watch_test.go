@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -326,4 +328,41 @@ func TestWatcherCountIsCapped(t *testing.T) {
 	r.h.watchForPrompt(r.sid, r.name, r.pendTool("view_file", "after"))
 	assert.Equal(t, 1, running(), "a new watch starts once there is room")
 	require.Eventually(t, func() bool { return running() == 0 }, 5*time.Second, 20*time.Millisecond)
+}
+
+// #26422: agy fires no event for a declined call, so the wait Coral recorded from the screen stayed open after "No, cancel": the card came
+// back without its options, Needs you kept the row and typed messages stayed held. A decline made from Coral that the screen confirms
+// (the prompt is gone) closes the wait.
+func TestAgyDeclineFromCoralClosesTheRecordedWait(t *testing.T) {
+	r := newAgyWatchRig(t, at.Agy)
+	fastPromptChecks(t)
+	r.event("prompt_submit", "User submitted prompt", "", "")
+	tool := r.pendTool("run_command", "agy-step-2")
+	r.term.setOutput(r.name, agyPermissionScreen)
+	require.True(t, r.h.confirmPromptWait(r.sid, r.name, at.Agy, "agy-tester", tool, 1))
+	require.True(t, r.state().NeedsInput)
+	require.True(t, r.waitingInList())
+
+	selected := func(n int) string { // the menu with option n selected
+		out := agyPermissionScreen
+		out = strings.Replace(out, "> 1.", "  1.", 1)
+		return strings.Replace(out, "  "+strconv.Itoa(n)+".", "> "+strconv.Itoa(n)+".", 1)
+	}
+	r.term.onArrow = func(string) {
+		r.term.mu.Lock()
+		n := len(r.term.arrows[r.name]) + 1
+		r.term.mu.Unlock()
+		r.term.setOutput(r.name, selected(n))
+	}
+	r.term.onEnter = func(string) { r.term.setOutput(r.name, "User declined the tool call\nInterrupted\n\n> ") } // agy: no hook, no event
+
+	b, _ := json.Marshal(map[string]any{"n": 4, "label": "No, cancel", "session_id": r.sid, "agent_type": "agy"})
+	resp, err := postAsDashboard(r.server+"/api/sessions/live/"+r.name+"/answer-prompt", "application/json", bytes.NewReader(b))
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	st := r.state()
+	assert.False(t, st.NeedsInput, "the declined prompt is gone from the screen: nothing is pending")
+	assert.False(t, r.waitingInList(), "so the live list, Needs you and the held-message gate stop waiting")
 }
