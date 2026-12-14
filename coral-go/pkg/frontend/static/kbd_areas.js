@@ -236,7 +236,11 @@ function prepareComposite(a, target) {
         for (const button of root.querySelectorAll('button')) { const label = button.getAttribute('aria-label') || button.textContent; const key = keys.find(([pattern]) => pattern.test(label)); if (key) { button.dataset.kbdKey = key[1]; button.setAttribute('aria-keyshortcuts', key[1]); } }
     }
     const stops = stopsOf(a), focused = stops.find(s => s === target || s.contains(target));
-    for (const stop of stops) stop.tabIndex = stop === focused ? 0 : -1;
+    for (const stop of stops) {
+        // Buttons and links remain reachable by Tab; roving applies to the row itself.
+        if (stop.matches('button, a[href], input, select, textarea')) continue;
+        stop.tabIndex = stop === focused ? 0 : -1;
+    }
 }
 
 let wired = false;

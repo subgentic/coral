@@ -13,6 +13,7 @@ const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { Input } = client;
+    const shot = require('./helpers/scene_shots')(Page, 'kbd26359');
     const problems = [];
     const check = (ok, msg) => { if (!ok) problems.push(msg); };
     const VK = { Tab: 9, Shift: 16, Control: 17, F6: 117, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Escape: 27, Home: 36, End: 35, '.': 190, ',': 188, j: 74, k: 75 };
@@ -91,6 +92,7 @@ const BASE = require('./test_base').BASE;
         await key('ArrowLeft');
         await waitWhere(/^(top|side):/, 'Left goes back');
 
+        await shot('agents-area');
         console.log('2. Ctrl+. and Ctrl+Shift+. walk the same areas, and work from a text box');
         await ev(`document.getElementById('command-input').focus(); true`);
         await key('.', CTRL);
@@ -159,6 +161,7 @@ const BASE = require('./test_base').BASE;
         await key('ArrowRight');
         await waitWhere(/^list:/, 'Right on a folder opens it and goes into the list');
         check(/List/.test(await markName()), `the list is named: ${await markName()}`);
+        await shot('inbox-list');
         const first = await where();
         await key('ArrowDown');
         check(await where() !== first, 'Down moves to the next row');
@@ -212,7 +215,7 @@ const BASE = require('./test_base').BASE;
             await key('.');await waitFor(`!!document.querySelector('[role=menu]:not([hidden])')`,kind+': the row menu opens');await key('Escape');
             if(kind==='Inbox') {
                 await ev(`document.querySelector('.ir-row').focus();true`);
-                await key('a');check(await ev(`!window.__keyCalls.includes('approve:1') && !!document.querySelector('.kbd-row-confirm')`),'A only asks');
+                await key('a');check(await ev(`!window.__keyCalls.includes('approve:1') && !!document.querySelector('.kbd-row-confirm')`),'A only asks');await shot('shared-approval-confirm');
                 await key('Escape');check(await ev(`!window.__keyCalls.includes('approve:1')`),'Esc cancels approval');
                 await key('a');await key('Enter');check(await ev(`window.__keyCalls.includes('approve:1')`),'Enter confirms approval once');
                 for(const [letter,result] of [['d','changes'],['r','reply'],['s','star']]) {await key(letter);check(await ev(`window.__keyCalls.includes('${result}:1')`),'Inbox '+letter+' invokes the same row callback');}
@@ -225,6 +228,7 @@ const BASE = require('./test_base').BASE;
         await ev(`window.__kbdModule.setLetters(false);true`);const offPage=await page();await key('g');await key('a');check(await page()===offPage,'G-jumps switch off with row letters');await key('j');check(await ev(`document.activeElement.dataset.rowKey==='Automations-1'`),'J is off');await key('ArrowDown');check(await ev(`document.activeElement.dataset.rowKey==='Automations-2'`),'arrows remain on');
         await ev(`window.__kbdModule.setLetters(true);true`);
         await key('?');await waitFor(`document.getElementById('shortcuts-modal').getClientRects().length>0`, 'help opens');
+        await shot('help');
         const help=await ev(`document.getElementById('shortcuts-body').textContent`);
         for(const words of ['G then','Inbox rows','Approve','Agents','Sleep','Terminal','Review','row’s menu']) check(help.includes(words),'help includes '+words);
         await key('Escape');
