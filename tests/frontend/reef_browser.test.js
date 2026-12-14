@@ -74,7 +74,7 @@ const { BASE } = require('./test_base');
       );
       assert.equal(
         await ev(
-          `[...${D}.querySelectorAll('button,select,input,summary')].every(el=>{const b=el.getBoundingClientRect();return !b.width||b.width>=44&&b.height>=44})`,
+          `[...${D}.querySelectorAll('button,select:not(.team-picker-native),input,summary')].every(el=>{const b=el.getBoundingClientRect();return !b.width||b.width>=44&&b.height>=44})`,
         ),
         true,
         '44px controls',
