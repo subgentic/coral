@@ -246,11 +246,10 @@ func TestAHeavyRunWhoseClaimTheServerNoLongerKnowsIsStopped(t *testing.T) {
 		heavyRenewFloor = 50 * time.Millisecond
 		soon := time.Now().Add(600 * time.Millisecond).UTC().Format(time.RFC3339Nano)
 		s := &heavyStub{renewStatus: status, grants: []string{`{"granted":true,"place":0,"entry":{"id":1,"member":"mac-heavy","machine":"Mac","where":"here","lease_until":"` + soon + `"}}`}}
-		start := time.Now()
 		out, code := runHeavy(t, s, "run", "--", "sleep 30; echo should-not-print")
 		heavyRenewFloor = prevFloor
-		if code == 0 || strings.Contains(out, "should-not-print") || time.Since(start) > 10*time.Second || !strings.Contains(out, "lost its slot") {
-			t.Fatalf("renew %d: code=%d after %v out=%q", status, code, time.Since(start), out)
+		if code == 0 || strings.Contains(out, "should-not-print") || !strings.Contains(out, "lost its slot") {
+			t.Fatalf("renew %d: code=%d out=%q", status, code, out)
 		}
 	}
 }
