@@ -3,6 +3,7 @@
 package routes
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"mime"
@@ -16,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/safefs"
+	"github.com/subgentic/coral/pkg/hubproxy"
 )
 
 // GetFileContent returns the raw content of a file in the agent's working tree.
@@ -50,11 +52,18 @@ func (h *SessionsHandler) GetFileContent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"filepath":          fp,
-		"content":           string(content),
-		"working_directory": workdir,
-	})
+	writeJSON(w, http.StatusOK, fileContentJSON(fp, content, workdir))
+}
+
+// fileContentJSON is a file's text read for the preview and the diffs. A binary file (a NUL in its first 8000 bytes, git's own test) is said to be binary and its bytes are not sent as
+// text: the preview shows what it can (an image, media, a PDF's pages from the raw route) or shows the error, which says it cannot be previewed, never "%PDF-1.4 ... obj ... stream" (task #26424).
+func fileContentJSON(fp string, content []byte, workdir string) map[string]any {
+	out := map[string]any{"filepath": fp, "content": string(content), "working_directory": workdir}
+	if bytes.IndexByte(content[:min(len(content), 8000)], 0) >= 0 {
+		out["content"], out["binary"] = "", true
+		out["error"] = filepath.Base(fp) + " is a binary file, so it cannot be previewed here. Download it to open it." // every reader shows its error: the preview, search, a task's result files
+	}
+	return out
 }
 
 // readWorkFile reads the file fp of an agent's working tree under the bounds of GetFileContent (the folder, the tunnel's strict roots, the denylist, a folder held open); it answers the
@@ -227,8 +236,34 @@ func writeRawMedia(w http.ResponseWriter, fp string, data []byte) {
 	writeRawPreview(w, ct, data, false)
 }
 
+// previewPDFCSP is the policy of a PDF the preview draws in its frame: the artifact route's (untrusted_content.go, nothing loads and no script), and only Coral's own page may frame it.
+// No sandbox: a browser's PDF viewer does not draw a sandboxed document.
+const previewPDFCSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"
+
+// writeRawPDF serves a PDF for the preview's frame (task #26424): only bytes that are a PDF (%PDF-), inline under its name, never sniffed or cached; a file named .pdf that is something
+// else is refused, never served as a PDF or as what it is.
+func writeRawPDF(w http.ResponseWriter, fp string, data []byte) {
+	if !bytes.HasPrefix(data, []byte("%PDF-")) {
+		errBadRequest(w, "this file is named .pdf but is not a PDF")
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/pdf")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Disposition", hubproxy.Disposition("inline", filepath.Base(fp)))
+	h.Set("Content-Security-Policy", previewPDFCSP)
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Length", strconv.Itoa(len(data)))
+	w.WriteHeader(http.StatusOK)
+	w.Write(data)
+}
+
 func writeRawFilePreview(w http.ResponseWriter, fp string, data []byte) {
 	ext := strings.ToLower(filepath.Ext(fp))
+	if ext == ".pdf" {
+		writeRawPDF(w, fp, data)
+		return
+	}
 	if _, ok := previewImageTypes[ext]; ok {
 		writeRawImage(w, fp, data)
 		return
@@ -306,11 +341,7 @@ func (h *SessionsHandler) GetFileOriginal(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"filepath":          fp,
-		"content":           string(out),
-		"working_directory": workdir,
-	})
+	writeJSON(w, http.StatusOK, fileContentJSON(fp, out, workdir))
 }
 
 // SaveFileContent writes content to a file in the agent's working tree.

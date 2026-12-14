@@ -462,6 +462,7 @@ async function _render(tab) {
         return;
     }
 
+    if (/\.pdf$/i.test(tab.filepath)) return (await importOnce('./pdf_panes.js')).renderPdfTab(body, tab, _fileUrl, current, _renderToolbar);
     const binaryKind = isImagePath(tab.filepath) ? 'image' : isMediaPath(tab.filepath) ? 'media' : null;
     if (binaryKind) {
         const render = binaryKind === 'image' ? renderImagePanes : renderMediaPanes;
