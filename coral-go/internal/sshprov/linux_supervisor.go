@@ -20,6 +20,8 @@ const (
 	SupervisorNohup = "nohup"
 	// SupervisorLaunchd is a Mac: a LaunchAgent that restarts Coral after a crash and starts it at login.
 	SupervisorLaunchd = "launchd"
+	// SupervisorTaskRestart is a Windows PC whose task runs the launcher (task #26615): Coral restarts after a crash (3 times, a minute apart) and starts at logon.
+	SupervisorTaskRestart = "task-restart"
 	// SupervisorTask is a Windows PC: a scheduled task that starts Coral at logon. It does NOT restart Coral after a crash: frontier showed (task #26615) that the Task Scheduler restart setting does not act on a program that exits after starting.
 	SupervisorTask = "task"
 )
@@ -33,6 +35,8 @@ func SupervisorNote(kind string) string {
 		return "Coral does not restart by itself here (no systemd user service or lingering): start it again after a crash or a reboot."
 	case SupervisorLaunchd:
 		return "Coral restarts by itself after a crash and starts when you log in to this Mac."
+	case SupervisorTaskRestart:
+		return "Coral restarts by itself after a crash (up to 3 times) and starts when you log in to this PC."
 	case SupervisorTask:
 		return "Coral starts when you log in to this PC; it does not restart by itself after a crash, so start it again from here."
 	}

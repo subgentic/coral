@@ -232,6 +232,9 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	} else if chk.ExitCode != 0 && t.OS == OSWindows {
 		return &StartError{ExitCode: chk.ExitCode} // a check that failed some other way is not a go-ahead
 	}
+	if t.OS == OSWindows { // the launcher the task runs (task #26615); a failure here only means the task keeps the earlier shape (no restart after a crash)
+		_, _ = r.Run(ctx, t, CmdWriteLauncher)
+	}
 	res, err := r.Run(ctx, t, CmdStartDaemon, version, backend, dataDir, strconv.Itoa(port))
 	if err != nil {
 		return err
@@ -242,6 +245,13 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	if t.OS == OSWindows {
 		if err := winStartError(res.ExitCode); err != nil {
 			return err
+		}
+	}
+	if t.OS == OSWindows && res.ExitCode == 0 { // the start no longer waits for Coral to appear: its own command does
+		if w, err := r.Run(ctx, t, CmdWaitStarted, version); err != nil {
+			return err
+		} else if w.ExitCode != 0 {
+			return &StartError{ExitCode: w.ExitCode}
 		}
 	}
 	if t.OS == OSDarwin && res.ExitCode == 8 {
@@ -259,14 +269,18 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	return nil
 }
 
-// Supervisor is what keeps Coral up on the computer (SupervisorSystemd, SupervisorNohup, SupervisorLaunchd or SupervisorTask), for the one line on its page (SupervisorNote): a Mac and a Windows PC are known from
+// Supervisor is what keeps Coral up on the computer (SupervisorSystemd, SupervisorNohup, SupervisorLaunchd, SupervisorTaskRestart or SupervisorTask), for the one line on its page (SupervisorNote): a Mac and a Windows PC are known from
 // the system; a Linux computer is read from what its last start recorded. "" when that was never recorded (a Coral set up before task #26600).
 func (r Runner) Supervisor(ctx context.Context, t Target) string {
 	switch t.OS {
 	case OSDarwin:
 		return SupervisorLaunchd
 	case OSWindows:
-		return SupervisorTask
+		res, err := r.Run(ctx, t, CmdReadSupervisor)
+		if err == nil && res.ExitCode == 0 && strings.TrimSpace(res.Stdout) == SupervisorTaskRestart {
+			return SupervisorTaskRestart
+		}
+		return SupervisorTask // the earlier task (or nothing recorded): it starts at logon and does not restart
 	}
 	res, err := r.Run(ctx, t, CmdReadSupervisor)
 	if err != nil || res.ExitCode != 0 {

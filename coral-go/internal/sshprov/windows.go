@@ -162,10 +162,12 @@ const (
 	winProcs = `$procs=@(Get-CimInstance Win32_Process -Filter "Name='coral.exe'"|Where-Object{$_.ExecutablePath -imatch ` + winOurExe + `});`
 	// winTask reads the scheduled task of the name, and $ours is true only for a task that carries THIS install's marker (its description holds the instance id), has one action whose program is a release of this
 	// install, and runs at RunLevel Limited. Stop, Start, Upgrade and Remove act on no other task.
-	winTask = `$n='` + WindowsTaskName + `';$t=Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;$id='';$g=Join-Path $I 'instance-id';` +
-		`if(Test-Path -LiteralPath $g -PathType Leaf){$id=(Get-Content -LiteralPath $g -Raw).Trim()};$ours=$false;` +
-		`if($t -and $id.Length -eq 32 -and $t.Description -ceq ('coral-instance:'+$id) -and @($t.Actions).Count -eq 1 -and $t.Actions[0].Execute -imatch ` + winOurExe + ` -and $t.Principal.RunLevel -eq 'Limited'){$ours=$true};`
-	winNoReparse = `[IO.FileAttributes]::ReparsePoint`
+	winTask = `$n='` + WindowsTaskName + `';$t=Get-ScheduledTask -TaskName $n -EA 0;$id='';$g=Join-Path $I 'instance-id';` +
+		`if(Test-Path -LiteralPath $g -PathType Leaf){$id=(Get-Content -LiteralPath $g -Raw).Trim()};$ours=$false;$L=Join-Path $I 'run-coral.ps1';$ps="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe";$ap='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "';$a=$t.Actions[0];` +
+		`if($t -and $id.Length -eq 32 -and $t.Description -ceq ('coral-instance:'+$id) -and @($t.Actions).Count -eq 1 -and ($t.Actions[0].Execute -imatch ` + winOurExe + ` -or ` + winOurLauncher + `) -and $t.Principal.RunLevel -eq 'Limited'){$ours=$true};`
+	// winOurLauncher is the other shape of our task's action (task #26615): the System32 powershell.exe, arguments that start with the fixed prefix naming this install's run-coral.ps1, and that file a regular file, no link.
+	winOurLauncher = `($a.Execute -ieq $ps -and $a.Arguments.StartsWith($ap+$L+'" ',5) -and ($f=Get-Item -LiteralPath $L -Force -EA 0) -and -not $f.PSIsContainer -and -not($f.Attributes -band 1024))`
+	winNoReparse   = `[IO.FileAttributes]::ReparsePoint`
 )
 
 // Exit codes of the Windows start command, besides 0: 7 tmux was chosen, 8 nobody is logged on as this user, 9 no instance id yet, 10 a task of the name that is not this install's, 11 the install folder is open to
@@ -203,23 +205,30 @@ var winSpecs = map[Command]spec{
 	CmdEnsureInstanceID: {template: winHead + winSecure + `$f=Join-Path $I 'instance-id';if(-not(Test-Path -LiteralPath $f -PathType Leaf) -or (Get-Item -LiteralPath $f).Length -eq 0){[IO.File]::WriteAllText($f,[guid]::NewGuid().ToString('N'))};` +
 		`[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())`},
 	CmdReadInstalledSum: {template: winHead + `$f=Join-Path (Join-Path $I '%[1]s') 'package.sha256';if(Test-Path -LiteralPath $f -PathType Leaf){[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())}`, args: []*regexp.Regexp{versionRe}},
-	CmdReadBackend:      {template: winHead + `$f=Join-Path $I 'backend';if(Test-Path -LiteralPath $f -PathType Leaf){[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())}`},
+	// The launcher file (task #26615), written by its own command because the script would not fit one command line with the start: only when the install folder is made of plain characters (else a stale one is deleted
+	// and the start keeps the earlier task). Exit 9: no instance id yet.
+	CmdWriteLauncher: {template: winHead + winSecure + `$id='';$g=Join-Path $I 'instance-id';if(Test-Path -LiteralPath $g -PathType Leaf){$id=(Get-Content -LiteralPath $g -Raw).Trim()};if($id -notmatch '^[0-9a-f]{32}$'){exit 9};` + winPlain +
+		`Remove-Item -LiteralPath (Join-Path $I 'stopped') -Force -ErrorAction SilentlyContinue;$lf=Join-Path $I 'run-coral.ps1';if(-not $plain){Remove-Item -LiteralPath $lf -Force -ErrorAction SilentlyContinue;exit 0};` + winLauncherScript() + `exit 0`, timeout: 60 * time.Second},
+	CmdReadSupervisor: {template: winHead + `$f=Join-Path $I 'supervisor';if(Test-Path -LiteralPath $f -PathType Leaf){[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())}`},
+	CmdReadBackend:    {template: winHead + `$f=Join-Path $I 'backend';if(Test-Path -LiteralPath $f -PathType Leaf){[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())}`},
 	CmdListInstalled: {template: winHead + `Get-ChildItem -LiteralPath $I -Directory -ErrorAction SilentlyContinue|Where-Object{$_.Name -match '^[0-9]+\.[0-9]+\.[0-9]+' -and -not($_.Attributes -band ` + winNoReparse + `) -and ` +
 		`(Test-Path -LiteralPath (Join-Path $_.FullName 'root\coral.exe') -PathType Leaf)}|ForEach-Object{[Console]::Out.Write($_.Name+[char]10)}`},
 	// The start: the same refusals as a Mac. Exit 7 tmux chosen, 8 nobody logged on as this user, 9 no instance id, 10 a task of that name that is not this install's (nothing is changed), 12 Coral did not appear in 25 s.
 	CmdStartDaemon: {template: winHead + `$v='%[1]s';$b='%[2]s';$port='%[4]s';if($b -eq 'tmux'){exit 7};` + winCoralPath + `if(-not(Test-Path -LiteralPath $c -PathType Leaf)){exit 1};` +
-		`$id='';$g=Join-Path $I 'instance-id';if(Test-Path -LiteralPath $g -PathType Leaf){$id=(Get-Content -LiteralPath $g -Raw).Trim()};if($id -notmatch '^[0-9a-f]{32}$'){exit 9};` +
-		winProcs + `if($procs.Count -gt 0){exit 0};` +
-		`$q=@(quser 2>$null);if(-not($q -match ('^[ >]*'+[regex]::Escape($env:USERNAME)+'\s'))){exit 8};` + winTask + `if($t -and -not $ours){exit 10};` +
+		winTask + `if($id -notmatch '^[0-9a-f]{32}$'){exit 9};` + winProcs + `if($procs.Count -gt 0){exit 0};` +
+		`$q=@(quser 2>$null);if(-not($q -match ('^[ >]*'+[regex]::Escape($env:USERNAME)+'\s'))){exit 8};if($t -and -not $ours){exit 10};` +
 		`New-Item -ItemType Directory -Force -Path $h|Out-Null;[IO.File]::WriteAllText((Join-Path $I 'backend'),'pty');$me=[Security.Principal.WindowsIdentity]::GetCurrent().Name;` +
-		`$act=New-ScheduledTaskAction -Execute $c -WorkingDirectory (Split-Path $c) -Argument ('--host 127.0.0.1 --port '+$port+' --no-browser --no-prompt --cloud-url off --backend pty --home "'+$h+'"');` +
+		`if((Test-Path -LiteralPath $L -PathType Leaf) -and (Get-Content -LiteralPath $L -TotalCount 1) -ceq ('# coral-instance:'+$id)){$act=New-ScheduledTaskAction -Execute $ps -WorkingDirectory $I -Argument ($ap+$L+'" "'+$c+'" '+$port+' "'+$h+'"');$sup='` + SupervisorTaskRestart + `'}` +
+		`else{$act=New-ScheduledTaskAction -Execute $c -WorkingDirectory (Split-Path $c) -Argument ('--host 127.0.0.1 --port '+$port+' --no-browser --no-prompt --cloud-url off --backend pty --home "'+$h+'"');$sup='` + SupervisorTask + `'};[IO.File]::WriteAllText((Join-Path $I 'supervisor'),$sup);` +
 		`$trg=New-ScheduledTaskTrigger -AtLogOn -User $me;$pri=New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited;` +
-		`$set=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1);` +
-		`Register-ScheduledTask -TaskName $n -Action $act -Trigger $trg -Principal $pri -Settings $set -Description ('coral-instance:'+$id) -Force|Out-Null;Start-ScheduledTask -TaskName $n;` +
-		`for($k=0;$k -lt 25;$k++){Start-Sleep 1;if(@(Get-CimInstance Win32_Process -Filter "Name='coral.exe'"|Where-Object{$_.ExecutablePath -ieq $c}).Count -gt 0){exit 0}};exit 12`,
+		`$set=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew;` +
+		`Register-ScheduledTask -TaskName $n -Action $act -Trigger $trg -Principal $pri -Settings $set -Description ('coral-instance:'+$id) -Force|Out-Null;Start-ScheduledTask -TaskName $n;exit 0`,
 		args: []*regexp.Regexp{versionRe, backendArgRe, winDataDirRe, portArgRe}, timeout: 90 * time.Second},
+	// The wait after a start (it had to leave the start's command line room for the launcher): exit 0 when this release's coral.exe is running within 25 s, 12 when it did not appear.
+	CmdWaitStarted: {template: winHead + `$v='%[1]s';` + winCoralPath + `for($k=0;$k -lt 25;$k++){if(@(Get-CimInstance Win32_Process -Filter "Name='coral.exe'"|Where-Object{$_.ExecutablePath -ieq $c}).Count -gt 0){exit 0};Start-Sleep 1};exit 12`,
+		args: []*regexp.Regexp{versionRe}, timeout: 60 * time.Second},
 	// The stop ends the task (when it is this install's) and turns it off, then ends this install's Coral processes: by the image path, never by a number.
-	CmdStopDaemon: {template: winHead + winTask + winProcs + `if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue};` +
+	CmdStopDaemon: {template: winHead + winTask + winProcs + `if($ours){` + winStoppedOff + `};` +
 		`foreach($x in $procs){Stop-Process -Id $x.ProcessId -ErrorAction SilentlyContinue};exit 0`},
 	CmdKillStuck: {template: winHead + winProcs + `foreach($x in $procs){Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue};exit 0`},
 	// 0 stopped, 2 a Coral of this install still runs, 3 it could not be asked.
@@ -236,7 +245,7 @@ var winSpecs = map[Command]spec{
 	CmdRemoveAll: {template: winHead + winTask + winProcs + `if(-not(Test-Path -LiteralPath $I)){exit 0};$e=Get-Item -LiteralPath $I -Force;` +
 		`if(($e.Attributes -band ` + winNoReparse + `) -or -not $e.PSIsContainer -or -not(Test-Path -LiteralPath (Join-Path $I 'instance-id') -PathType Leaf)){exit 7};` +
 		`if(@(Get-ChildItem -LiteralPath $I -Recurse -Force|Where-Object{$_.Attributes -band ` + winNoReparse + `}).Count -gt 0){exit 7};` +
-		`if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Unregister-ScheduledTask -TaskName $n -Confirm:$false};` +
+		`if($ours){` + winStoppedOff + `;Unregister-ScheduledTask -TaskName $n -Confirm:$false};` +
 		`foreach($x in $procs){Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue};Start-Sleep -Seconds 1;Remove-Item -LiteralPath $I -Recurse -Force`},
 	// What the far Coral is asked. Its API key, the terms and the owner secret never reach a command line: the two JSON texts are read from STDIN, and nothing is run with -Verbose.
 	CmdReadAPIKey:         {template: winHead + `$ErrorActionPreference='Continue';$v='%[1]s';` + winCoralPath + `& $c api-key --home $h 2>$null`, args: []*regexp.Regexp{versionRe}},

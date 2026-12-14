@@ -108,6 +108,12 @@ const (
 // CmdReadSupervisor prints what keeps Coral up on a Linux computer (task #26600): "systemd" or "nohup" (<install>/supervisor, written by the start), nothing when it was never recorded. Supervisor reads it.
 const CmdReadSupervisor Command = CmdCreateLinkKey + 3
 
+// CmdWriteLauncher writes the Windows launcher file the task runs (task #26615); a Windows command only.
+const CmdWriteLauncher Command = CmdCreateLinkKey + 4
+
+// CmdWaitStarted waits (25 s at most) for this release's Coral to run after a Windows start: exit 12 when it did not appear.
+const CmdWaitStarted Command = CmdCreateLinkKey + 5
+
 // ourCoralPids lists, one per line, the PIDs of this user's processes that run a Coral from the install folder: the program is the first word of the command line and is exactly <install>/<version>/root/coral (the version folder is one name that does not start with a dot, so "." and ".." are not one, #16041).
 // It is what the stop and the check mean by "this install's Coral", whatever coral.pid says: a Coral that restarted itself runs under a PID the file never learned (#15997, the Operator's upgrade to v2.0.67).
 // The program is read as a word of its own, so the shell that runs this very command (its text is in its arguments) is never taken for one.

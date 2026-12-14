@@ -150,8 +150,10 @@ func TestEveryWindowsCommandIsOneEncodedScriptThatFitsAndHoldsNoPercent(t *testi
 		if got := decodeWinLine(t, line); got != text {
 			t.Errorf("command %d: the encoding does not round-trip", c)
 		}
+		// -ExecutionPolicy appears in one place only: the fixed arguments of the launcher task (task #26615, Security's condition 5: per-process Bypass for this one file); never for a command the hub runs
+		checked := strings.ReplaceAll(text, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File", "")
 		for _, bad := range []string{"-Verbose", "Expand-Archive", "Invoke-Expression", "iex ", "-ExecutionPolicy"} {
-			if strings.Contains(text, bad) {
+			if strings.Contains(checked, bad) {
 				t.Errorf("command %d: the script holds %q", c, bad)
 			}
 		}
@@ -284,11 +286,11 @@ func TestTheScheduledTaskIsLimitedMarkedAndActedOnOnlyWhenItIsOurs(t *testing.T)
 	}
 	stop, _ := remoteTextFor(OSWindows, CmdStopDaemon)
 	// the task is turned off BEFORE it is ended: a task that is stopped while it is still on would be restarted by its restart-on-failure setting (task #26600)
-	if !strings.Contains(stop, "if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask") {
-		t.Error("the stop does not disable and then end an owned task")
+	if !strings.Contains(stop, "if($ours){[IO.File]::WriteAllText((Join-Path $I 'stopped'),'1');Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask") {
+		t.Error("the stop does not mark, disable and then end an owned task")
 	}
 	rm, _ := remoteTextFor(OSWindows, CmdRemoveAll)
-	if !strings.Contains(rm, "if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Unregister-ScheduledTask") {
+	if !strings.Contains(rm, "if($ours){[IO.File]::WriteAllText((Join-Path $I 'stopped'),'1');Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Unregister-ScheduledTask") {
 		t.Error("the remove deletes a task that is not checked as ours")
 	}
 	// processes are ended by the image path of this install, never by a number from a file
@@ -657,25 +659,113 @@ func TestWinBase64Lines(t *testing.T) {
 	}
 }
 
-// Task #26600 set the Windows task's restart-on-failure (3 tries, a minute apart); frontier showed (task #26615) that it does not restart a program that exits after it started, so the page says Coral does not restart there until the launcher of #26615 lands. The task starts at logon. An at-startup trigger would need the account's password (a task that runs without a logon
-// session cannot be Interactive), which this hub never holds: so there is none, and the principal stays the logged-on user with no password and no elevation.
-func TestTheWindowsTaskRestartsAfterAFailureAndHasNoAtStartupTrigger(t *testing.T) {
+// Task #26615: the Task Scheduler never starts a program again that ran and exited (frontier, the Windows team's probe), so the task runs a fixed launcher that restarts coral.exe after a non-zero exit. An at-startup
+// trigger would need the account's password: there is none, and the principal stays the logged-on user with no password and no elevation.
+func TestTheWindowsTaskRunsAFixedLauncherAndNeedsNoPasswordOrElevation(t *testing.T) {
 	start, _ := remoteTextFor(OSWindows, CmdStartDaemon, "2.1.28", "pty", "@keep", "8420")
-	for _, want := range []string{"-RestartCount 3", "-RestartInterval (New-TimeSpan -Minutes 1)", "New-ScheduledTaskTrigger -AtLogOn", "-LogonType Interactive"} {
+	for _, want := range []string{"New-ScheduledTaskTrigger -AtLogOn", "-LogonType Interactive", "-RunLevel Limited",
+		"-Execute $ps", "-ExecutionPolicy Bypass -File", "$L+'\" \"'+$c+'\" '+$port+' \"'+$h+'\"'", "WriteAllText((Join-Path $I 'supervisor'),$sup)"} {
 		if !strings.Contains(start, want) {
 			t.Errorf("the start script lacks %q", want)
 		}
 	}
-	for _, bad := range []string{"-AtStartup", "-LogonType Password", "-LogonType S4U", "-Password", "-RunLevel Highest"} {
+	for _, bad := range []string{"-AtStartup", "-LogonType Password", "-LogonType S4U", "-Password", "-RunLevel Highest", "-RestartCount"} {
 		if strings.Contains(start, bad) {
-			t.Errorf("the start script holds %q: it needs the account's password or more rights", bad)
+			t.Errorf("the start script holds %q", bad)
 		}
 	}
-	if n := SupervisorNote(SupervisorTask); n == "" || strings.Contains(n, "restarts by itself") || !strings.Contains(n, "does not restart") {
-		// frontier (task #26615): the Task Scheduler setting did not restart a killed coral.exe, so the page must not say it does
-		t.Errorf("the Windows line claims a restart: %q", n)
+	// the launcher file is written by its own command, from a fixed text, only for an install folder of plain characters; the start deletes the stop marker there, before it enables the task
+	w, _ := remoteTextFor(OSWindows, CmdWriteLauncher)
+	for _, want := range []string{`[\x27;$]`, "[string][char]96", "Remove-Item -LiteralPath (Join-Path $I 'stopped')", "exit 9"} {
+		if !strings.Contains(w, want) {
+			t.Errorf("the launcher command lacks %q", want)
+		}
 	}
-	if SupervisorNote(SupervisorTask) == "" {
-		t.Error("no line for a Windows PC")
+	if strings.Index(w, "Remove-Item -LiteralPath (Join-Path $I 'stopped')") > strings.Index(w, "WriteAllText($lf") {
+		t.Error("the stop marker must be deleted before the launcher is written")
+	}
+}
+
+func TestTheWindowsLauncherIsFixedTextThatRunsOnlyThisInstallsCoralAndRestartsOnlyAfterAFailure(t *testing.T) {
+	text := WinLauncherText("0123456789abcdef0123456789abcdef")
+	if !strings.HasPrefix(text, "# coral-instance:0123456789abcdef0123456789abcdef\n") {
+		t.Errorf("the first line must name the install: %.60s", text)
+	}
+	// values arrive as parameters only
+	if !strings.Contains(text, "param([string]$Exe,[string]$Port,[string]$Data)") {
+		t.Error("the launcher takes no parameters")
+	}
+	for _, want := range []string{
+		`$Exe -notmatch ('^'+[regex]::Escape($I)+'\\[0-9][^\\]*\\root\\coral\.exe$')`, // only this install's coral.exe, never an arbitrary path
+		`ReparsePoint`,                                    // a regular file, no link
+		`if($p.ExitCode -eq 0){exit 0}`,                   // never after a clean exit
+		`if($n -ge 3){exit 1}`, `Start-Sleep -Seconds 60`, // at most 3 restarts, a minute apart
+		`Test-Path -LiteralPath $stop`, `$t.State -eq 'Disabled'`, // the marker and the task's state are looked at again after the wait
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the launcher lacks %q", want)
+		}
+	}
+	if strings.Count(text, "Test-Path -LiteralPath $stop") < 2 {
+		t.Error("the stop marker must be checked before the first start and again after each wait")
+	}
+	for _, bad := range []string{"Invoke-Expression", "iex ", "-Verb RunAs", "Set-ExecutionPolicy", "Register-ScheduledTask", "HKLM", "Set-ItemProperty"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("the launcher holds %q", bad)
+		}
+	}
+	if strings.Contains(text, "%") {
+		t.Error("the launcher holds a %")
+	}
+	// the page line follows what is recorded
+	if SupervisorNote(SupervisorTaskRestart) == "" || !strings.Contains(SupervisorNote(SupervisorTaskRestart), "restarts by itself") {
+		t.Error("no restart line for a task that runs the launcher")
+	}
+	if n := SupervisorNote(SupervisorTask); !strings.Contains(n, "does not restart") {
+		t.Errorf("the earlier task must not claim a restart: %q", n)
+	}
+}
+
+// The ownership of the task: the earlier shape (a release's coral.exe) or the launcher shape (the System32 powershell.exe, this install's run-coral.ps1 as a regular file, no link); never another task of that name.
+func TestTheLauncherTaskIsOursOnlyWithThisInstallsLauncher(t *testing.T) {
+	for _, c := range []Command{CmdStopDaemon, CmdRemoveAll, CmdStartDaemon} {
+		text, _ := remoteTextFor(OSWindows, c, winSampleFor(t, c)...)
+		for _, want := range []string{`$a.Execute -ieq $ps`, `$ps="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"`, `$a.Arguments.StartsWith($ap+$L+'" ',5)`,
+			`$L=Join-Path $I 'run-coral.ps1'`, `$f.PSIsContainer`, `$f.Attributes -band 1024`, "$t.Description -ceq ('coral-instance:'+$id)", "@($t.Actions).Count -eq 1"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("command %d: the ownership test lacks %q", c, want)
+			}
+		}
+	}
+}
+
+// Task #26615: a Windows start writes the launcher first, then registers and starts the task, then waits for Coral to appear (its own command); the wait failing is a failed start, the launcher failing is not.
+func TestTheWindowsStartWritesTheLauncherThenStartsThenWaits(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "argv")
+	ssh := newStandIn(t, "ssh", standCfg{Log: log})
+	tg, _ := ParseTarget("Chris@pc.example.com")
+	tg.OS = OSWindows
+	if err := (Runner{SSH: ssh}).StartOn(context.Background(), tg, "2.1.28", "pty", "", 8420); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(log)
+	var kinds []string
+	for _, line := range strings.Split(string(b), "\n") {
+		i := strings.Index(line, "powershell -NoProfile -NonInteractive -EncodedCommand ")
+		if i < 0 {
+			continue
+		}
+		script := decodeWinLine(t, strings.TrimSpace(line[i:]))
+		switch {
+		case strings.Contains(script, "WriteAllText($lf"):
+			kinds = append(kinds, "launcher")
+		case strings.Contains(script, "Register-ScheduledTask"):
+			kinds = append(kinds, "start")
+		case strings.Contains(script, "Start-Sleep 1"):
+			kinds = append(kinds, "wait")
+		}
+	}
+	if got := strings.Join(kinds, ","); got != "launcher,start,wait" {
+		t.Errorf("the order of the Windows start: %s\n%s", got, b)
 	}
 }
