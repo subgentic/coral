@@ -74,6 +74,9 @@ const KINDS = {
     approvals: { title: 'Set up Approve through this hub', go: 'Set up approvals', intro: 'This hub will make a secret for that computer and have the Coral running there store it, so Approve, Request changes and Send to agent work from this hub for it. Nothing else on the computer is changed, and Coral is not restarted.' },
 };
 
+/** What the hub is doing to a computer, by the kind of plan it named in its answer (task #26559). */
+const BUSY_WORDS = { setup: 'Setting up', upgrade: 'Upgrading Coral on', stop: 'Stopping Coral on', remove: 'Removing Coral from', start: 'Starting Coral on', approvals: 'Setting up approvals on' };
+
 // The kinds, by their KINDS keys in this order (the names the hub's plan uses). They are taken from the keys so no quoted word here is read as an icon's name (the icon census counts any whole string that is one).
 const [SETUP, UPGRADE, STOP, REMOVE] = Object.keys(KINDS); // approvals and start are the fifth and sixth keys and need no name here: they have no gate of their own
 
@@ -82,7 +85,7 @@ const [SETUP, UPGRADE, STOP, REMOVE] = Object.keys(KINDS); // approvals and star
  * onClose() is called when the person leaves it; onChanged() when the server list changed (a server was added or removed, or upgraded). Returns { unmount }.
  */
 export function mountSshSetup(host, { mode = 'setup', server = null, action = null, deleteData = false, resume = '', pollMs = POLL_MS, onClose = () => {}, onChanged = () => {} } = {}) {
-    const st = { step: 'loading', options: null, plan: null, error: '', busy: false, keysOk: false, typed: '', backend: 'pty', dataDir: '', port: '', allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
+    const st = { step: 'loading', options: null, plan: null, other: null, error: '', busy: false, keysOk: false, typed: '', backend: 'pty', dataDir: '', port: '', allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
 
     const kind = () => (st.plan ? st.plan.kind : mode === 'manage' ? action : 'setup');
     const words = () => KINDS[kind()] || KINDS.setup;
@@ -110,24 +113,44 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (st.dead) return;
         if (!o.ok) { st.error = sayError(o, 'Could not read the setup options.'); st.step = 'failed'; return draw(); }
         st.options = o.data;
-        if (resume) { // a stop, upgrade or uninstall that was left while it ran (#12372): the hub still has the plan, so this shows where it is and goes on watching it
-            const r = await api('GET', `/api/servers/provision/${encodeURIComponent(resume)}`);
-            if (st.dead) return;
-            if (!apply(r, 'That setup is no longer on the hub.')) { st.step = 'failed'; return draw(); }
-            st.step = st.plan.phase === 'done' ? 'done' : st.plan.phase === 'failed' ? 'failed' : 'running';
-            draw();
-            if (st.step === 'running') poll();
-            return;
-        }
-        if (mode === 'manage') {
-            const body = { server_id: server.id, action };
-            if (action === REMOVE) body.delete_data = !!deleteData;
-            const r = await api('POST', '/api/servers/provision/plan', body);
-            if (st.dead) return;
-            if (!apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
-            st.step = 'plan';
-        } else st.step = 'target';
+        if (resume) return watch(resume); // a stop, upgrade or uninstall that was left while it ran (#12372): the hub still has the plan, so this shows where it is and goes on watching it
+        if (mode === 'manage') return planManage();
+        st.step = 'target';
         draw();
+    }
+
+    /** Show the plan the hub has, where it is, and keep watching it while it runs. */
+    async function watch(id) {
+        st.other = null; st.step = 'loading'; st.busy = true; draw();
+        const r = await api('GET', `/api/servers/provision/${encodeURIComponent(id)}`);
+        if (st.dead) return;
+        if (!apply(r, 'That setup is no longer on the hub.')) { st.step = 'failed'; return draw(); }
+        st.step = st.plan.phase === 'done' ? 'done' : st.plan.phase === 'failed' ? 'failed' : 'running';
+        draw();
+        if (st.step === 'running') poll();
+    }
+
+    /** Ask the hub for this action's plan. When it is already doing something on that computer (task #26559) the hub names it: that is shown, with Watch it and Cancel it, not an error. */
+    async function planManage() {
+        const body = { server_id: server.id, action };
+        if (action === REMOVE) body.delete_data = !!deleteData;
+        const r = await api('POST', '/api/servers/provision/plan', body);
+        if (st.dead) return;
+        if (r.status === 409 && r.data && r.data.code === 'in_progress' && r.data.plan) { st.other = r.data; st.step = 'busy'; st.busy = false; st.error = ''; return draw(); }
+        if (!apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
+        st.step = 'plan';
+        draw();
+    }
+
+    /** Cancel what the hub is doing on that computer, then make this action's plan. */
+    async function cancelOther() {
+        const o = st.other;
+        st.busy = true; st.error = ''; draw();
+        const r = await api('DELETE', `/api/servers/provision/${encodeURIComponent(o.plan)}`);
+        if (st.dead) return;
+        if (!r.ok && r.status !== 404) { st.busy = false; st.error = sayError(r, 'Could not cancel it. Try again.'); return draw(); } // 404: it ended meanwhile, so there is nothing to cancel
+        st.other = null;
+        planManage();
     }
 
     async function makePlan() {
@@ -570,13 +593,31 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         }
     }
 
+    /** A Details expander holding one help sentence: shown on a click, never removed (Operator 2026-12-14: the least text that works, every detail still reachable). */
+    function details(text) {
+        const d = el('details', 'ssh-more ssh-details');
+        d.append(el('summary', '', 'Details'), el('p', 'ssh-help', text));
+        return d;
+    }
+
+    function drawBusy(root) {
+        const o = st.other, doing = BUSY_WORDS[o.kind] || 'Working on', t = new Date(o.started);
+        const since = Number.isNaN(t.getTime()) ? '' : ` since ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        const line = el('p', 'ssh-busy', `${doing} this computer${since}.`);
+        line.setAttribute('role', 'status');
+        root.append(line, details('One thing runs on a computer at a time. Watch it to see each step as it goes, or cancel it to do this instead.'));
+        const bar = el('div', 'servers-form-actions');
+        bar.append(button('Watch it', 'btn-primary', () => watch(o.plan), st.busy), button('Cancel it', '', cancelOther, st.busy), button('Close', '', close));
+        root.append(bar);
+    }
+
     function drawFailed(root) {
         const p = st.plan;
         if (p && p.steps) root.append(stepList(p.steps));
         const msg = (p && p.error) || st.error || 'It did not finish.';
         const e = el('div', 'servers-form-error', msg); e.setAttribute('role', 'alert');
         root.append(e);
-        root.append(el('p', 'ssh-help', 'Nothing more was done. You can start again; a setup that already finished its earlier steps skips them.'));
+        root.append(details('Nothing more was done. You can start again; a setup that already finished its earlier steps skips them.')); // the least text that works, the rest one click away (Operator 2026-12-14)
         const bar = el('div', 'servers-form-actions');
         if (p && p.key_changed) { // the computer's key is not the one Coral saved: forgetting the saved one is the way on when the change is expected (a rebuilt machine), and the next connect shows the new key to confirm
             root.append(el('p', 'ssh-help', 'If you expected this (the computer was rebuilt or reinstalled), forget the saved key: Coral removes only this computer\'s key from its own list, then shows you the key it finds now to confirm. If you did not expect it, do not: it may be a different computer.'));
@@ -597,6 +638,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (st.step === 'loading') root.append(el('p', 'ssh-help', 'Loading...'));
         else if (st.step === 'target') drawTarget(root);
         else if (st.step === 'plan') drawPlan(root);
+        else if (st.step === 'busy') drawBusy(root);
         else if (st.step === 'ready') drawReady(root);
         else if (st.step === 'running') drawRunning(root, false);
         else if (st.step === 'done') drawRunning(root, true);

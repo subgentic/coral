@@ -12,6 +12,7 @@ import (
 
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/semverorder"
 	"github.com/subgentic/coral/internal/sshprov"
 	"github.com/subgentic/coral/internal/store"
@@ -78,12 +79,36 @@ func (pr *Provisioner) planManage(w http.ResponseWriter, r *http.Request, req pl
 	p := &provisionPlan{ID: newPlanID(), Target: t, ServerID: row.ID, Label: row.Label, Mode: "daemon", Kind: req.Action, Delete: req.DeleteData, phase: phasePlanned, created: time.Now(), steps: manageSteps(req.Action)}
 	pr.mu.Lock()
 	pr.expireLocked()
-	for _, o := range pr.plans {
-		if o.ServerID == row.ID && !o.finished() { // a plan that is Done holds nothing: the next one starts at once (#12263)
-			pr.mu.Unlock()
-			errConflict(w, "something is already in progress for that server")
-			return
+	// Only a plan that is acting on the computer holds it (task #26559): a plan that is Done or Failed holds nothing (#12263), and one that was planned but never run (a closed tab, a dialog left open, a
+	// failed page) is replaced by this one, so a person is never locked out by a setup that is not doing anything. One that is connecting or running is named in the answer: which action, since when, its id.
+	var replaced []*provisionPlan
+	var busy *provisionPlan
+	for id, o := range pr.plans {
+		if o.ServerID != row.ID {
+			continue
 		}
+		if o.retireIfWaiting() { // one check and move under the plan's lock: a plan cannot start connecting between the two
+			replaced = append(replaced, o)
+			delete(pr.plans, id)
+		} else if takeOver(req.Action) {
+			if ended, ok := o.stopForTakeover(req.Action); ok { // Stop and Remove are always the way out (task #26559): what was acting there is cancelled, and this plan's run waits for it to end
+				replaced = append(replaced, o)
+				delete(pr.plans, id)
+				if ended != nil {
+					p.after = append(p.after, ended)
+				}
+			}
+		} else if o.actingOnComputer() {
+			busy = o
+		}
+	}
+	if busy != nil {
+		pr.mu.Unlock()
+		for _, o := range replaced {
+			safego.Go("hub provision removes a replaced plan's uploads", o.removeUploads)
+		}
+		busyConflict(w, busy)
+		return
 	}
 	if len(pr.plans) >= provisionMaxPlans {
 		pr.mu.Unlock()
@@ -92,6 +117,9 @@ func (pr *Provisioner) planManage(w http.ResponseWriter, r *http.Request, req pl
 	}
 	pr.plans[p.ID] = p
 	pr.mu.Unlock()
+	for _, o := range replaced {
+		safego.Go("hub provision removes a replaced plan's uploads", o.removeUploads)
+	}
 	if req.Action == kindUpgrade { // what that computer runs now, for the page to show beside this hub's own; best effort, and the run reads it again before it decides anything
 		if key, kerr := pr.store.DecryptedKey(r.Context(), row.ID); kerr == nil {
 			hctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
@@ -156,11 +184,57 @@ func (pr *Provisioner) runPlan(ctx context.Context, p *provisionPlan) {
 // removeRefusedExit is CmdRemoveAll's exit when the folder is a link or not a Coral's (sshprov): nothing was deleted.
 const removeRefusedExit = 7
 
-// finished is whether the plan has reached Done: it no longer holds its server's lock.
-func (p *provisionPlan) finished() bool {
+// actingOnComputer is whether the plan is connecting to, trusting the keys of, or running steps on its computer: only such a plan holds that computer (task #26559).
+func (p *provisionPlan) actingOnComputer() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.phase == phaseDone
+	return p.phase == phaseConnecting || p.phase == phaseTrusting || p.phase == phaseRunning
+}
+
+// retireIfWaiting ends a plan that is waiting for its owner (planned, keys shown, or connected and not run) because a newer plan for the same computer replaces it, and says whether it did. The phase moves
+// under the plan's own lock, so a connect or run of the old plan that comes after it finds a failed plan and does nothing. A Done or Failed plan is left alone (it holds nothing); one that is acting is
+// never retired.
+func (p *provisionPlan) retireIfWaiting() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.phase != phasePlanned && p.phase != phaseKeys && p.phase != phaseConnected {
+		return false
+	}
+	p.phase, p.failure = phaseFailed, planReplaced
+	if p.cancel != nil {
+		p.cancel()
+	}
+	return true
+}
+
+// takeOver is whether an action takes a computer from a plan that is acting on it: Stop and Remove do (task #26559), so a stuck or failing start or upgrade never locks a person out of stopping it.
+func takeOver(action string) bool { return action == kindStop || action == kindRemove }
+
+// stopForTakeover ends a plan that is acting on its computer because a Stop or Remove takes it: the phase moves to failed and its run is cancelled under the plan's lock, so a connect, trust or run that
+// comes after finds a failed plan and does nothing. It returns the plan's run's end (nil when no run started) and whether it was acting.
+func (p *provisionPlan) stopForTakeover(action string) (chan struct{}, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.phase != phaseConnecting && p.phase != phaseTrusting && p.phase != phaseRunning {
+		return nil, false
+	}
+	p.phase, p.failure = phaseFailed, planTakenOver[action]
+	if p.cancel != nil {
+		p.cancel()
+	}
+	return p.ended, true
+}
+
+var planTakenOver = map[string]string{kindStop: "You chose Stop Coral, so this was cancelled.", kindRemove: "You chose Remove, so this was cancelled."}
+
+const planReplaced = "A newer action for this computer replaced this one, so nothing was done."
+
+// busyConflict answers a plan for a computer that another plan is acting on: a 409 that names it (its id, action, phase and start), so the page shows what is happening and offers to watch or cancel it.
+func busyConflict(w http.ResponseWriter, o *provisionPlan) {
+	o.mu.Lock()
+	extra := map[string]any{"code": "in_progress", "plan": o.ID, "kind": o.kind(), "phase": o.phase, "started": o.created.UTC().Format(time.RFC3339)}
+	o.mu.Unlock()
+	writeErrorWith(w, http.StatusConflict, "Coral is already doing something on this computer.", extra)
 }
 
 func (pr *Provisioner) done(p *provisionPlan) {

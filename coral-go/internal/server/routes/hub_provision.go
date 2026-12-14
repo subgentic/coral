@@ -112,10 +112,14 @@ type provisionPlan struct {
 	steps         []provisionStep
 	keys          []sshprov.HostKey // held here: what is trusted is THIS, never a key from a request
 	// acceptance is what the far Coral is given on stdin: this hub's own terms version and digest and who. It is made by the server from the hub's own marker, never from the request; nil on a tier that skips the EULA.
-	acceptance   []byte
-	system       string
-	created      time.Time
-	cancel       context.CancelFunc
+	acceptance []byte
+	system     string
+	created    time.Time
+	cancel     context.CancelFunc
+	// ended is closed when this plan's run is over (nil before it starts); after is the runs of the plans a Stop or Remove took the computer from (task #26559): this plan's run waits for them to end
+	// first, so two runs never act on one computer at once.
+	ended        chan struct{}
+	after        []chan struct{}
 	failure      string
 	keyChanged   bool           // the failure was a host key that no longer matches: the owner may forget the saved one (#12056)
 	ownerVersion string         // an approvals plan: the release the far computer runs, whose own `hub-owner-secret` takes the secret
@@ -727,16 +731,28 @@ func (pr *Provisioner) Run(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		if _, ok := p.moveFrom(phaseTrusting, phaseTrusting, phaseRunning); !ok { // a Stop or Remove took the computer meanwhile (task #26559): this plan runs nothing
+			writeJSON(w, http.StatusOK, p.view())
+			return
+		}
 		p.mu.Lock()
-		p.keys, p.phase = nil, phaseRunning
+		p.keys = nil
 		p.mu.Unlock()
 		p.setStep("connect", stepOK, "Host key saved.")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	p.mu.Lock()
-	p.cancel = cancel
+	if p.phase != phaseRunning { // a Stop or Remove took the computer between the move to running and here (task #26559)
+		p.mu.Unlock()
+		cancel()
+		writeJSON(w, http.StatusOK, p.view())
+		return
+	}
+	p.cancel, p.ended = cancel, make(chan struct{})
+	ended, after := p.ended, p.after
 	p.mu.Unlock()
 	safego.Go("provision run", func() {
+		defer close(ended)
 		defer cancel()
 		defer p.removeUploads() // the uploaded package is not kept once the run is over
 		// A panic in a step must not leave the plan "running" until it expires (15 minutes): the plan fails with one fixed sentence, then the panic goes on to safego, which logs it and keeps the server up.
@@ -746,6 +762,14 @@ func (pr *Provisioner) Run(w http.ResponseWriter, r *http.Request) {
 				panic(r)
 			}
 		}()
+		for _, prev := range after { // the run a Stop or Remove took the computer from ends first: it was cancelled, so this is the time its current command takes to stop
+			select {
+			case <-prev:
+			case <-ctx.Done():
+				pr.fail(p, "connect", "The action this one replaced did not stop in time, so nothing was done. Try again.")
+				return
+			}
+		}
 		pr.runSteps(ctx, p)
 	})
 	writeJSON(w, http.StatusAccepted, p.view())
