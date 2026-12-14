@@ -18,7 +18,7 @@ import { isPhoneLayout } from './phone_layout.js';
 const { taskLabel, taskText } = await importOnce('./task_label.js');
 import { refreshTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
 const { openRemindDialog, REPEATS } = await importOnce('./team_remind_dialog.js');
-const { searchChip, readSearchLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
+const { searchChip, readSearchLevels, readBoardLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
 const { isArchived: archivedTeam } = await importOnce('./archived_teams.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const { el } = await importOnce('./team_table.js');
@@ -104,6 +104,8 @@ async function load() {
         if (!data || !Array.isArray(data.agents)) throw new Error('no answer');
         model.data = data; model.failed = '';
         model.levels = await readSearchLevels(team);
+        const adHoc = data.agents.filter(a => a.session_id && !model.levels.has(a.name) && a.availability !== 'archived'); // agents that joined a board have no member row: their level is a row of their session (task #26557)
+        if (adHoc.length) { const byRow = await readBoardLevels(team); if (team !== model.team) return; for (const a of adHoc) model.levels.set(a.name, { sessionId: a.session_id, level: byRow.get(a.session_id) || 'own' }); }
         hooks.onCount?.(data.agents.filter(a => includeArchived() || !isArchived(a)).length); // the sidebar group lists a team's live agents and keeps an archived one in its own section: the tab says the same number (#10164); the Archived chip still finds it
     } catch (e) {
         if (team !== model.team) return;

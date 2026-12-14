@@ -148,6 +148,15 @@ func (h *SessionsHandler) SearchAgentBoard(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
+	if sources["artifacts"] { // only when named: files are not in the default mix (task #26557)
+		files, filesMore, ferr := h.searchArtifactHits(r, who, requested, boardKey, boards, strings.TrimSpace(vals.Get("q")), workLimit, q.Since, q.Until)
+		if ferr != nil {
+			errInternalServer(w, "could not search the artifacts")
+			return
+		}
+		chats = append(chats, files...)
+		chatsMore = chatsMore || filesMore
+	}
 	results, more, found, err := searchWorkResultsFound(r.Context(), h.bs, boardKey, vals, workLimit, q.Since, q.Until, res.Messages, chats, sources)
 	more = more || chatsMore
 	if err != nil {
@@ -217,10 +226,10 @@ func boardTargets(keys []string) string {
 }
 
 // searchSources are the sources of the one search (#19161, #19236): the board's messages, its tasks and its goals, and the past chats of the caller's reach (the history search's own reach and access levels).
-var searchSources = map[string]bool{"messages": true, "tasks": true, "goals": true, "history": true}
+var searchSources = map[string]bool{"messages": true, "tasks": true, "goals": true, "history": true, "artifacts": true}
 
 // searchSourceNames are the singular and other names a person types for a source (#19448): each is read as the source it means.
-var searchSourceNames = map[string]string{"message": "messages", "msg": "messages", "board": "messages", "task": "tasks", "goal": "goals", "chat": "history", "chats": "history", "past": "history"}
+var searchSourceNames = map[string]string{"message": "messages", "msg": "messages", "board": "messages", "task": "tasks", "goal": "goals", "chat": "history", "chats": "history", "past": "history", "artifact": "artifacts", "file": "artifacts", "files": "artifacts"}
 
 // searchStates are the states --state takes: a task's status or a goal's state (#19448). One that is neither is refused with the list, so a typo is not read as "nothing matches".
 var searchStates = []string{"pending", "in_progress", "review_pending", "blocked", "draft", "completed", "skipped", "proposed", "active", "done", "dropped"}
@@ -263,7 +272,7 @@ func parseSearchSources(vals url.Values) (map[string]bool, error) {
 				name = one
 			}
 			if !searchSources[name] {
-				return nil, errors.New("unknown source " + strconv.Quote(name) + ": use messages, tasks, goals or history (one or several, comma-separated)")
+				return nil, errors.New("unknown source " + strconv.Quote(name) + ": use messages, tasks, goals, history or artifacts (one or several, comma-separated)")
 			}
 			out[name] = true
 		}

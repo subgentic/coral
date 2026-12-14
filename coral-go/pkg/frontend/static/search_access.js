@@ -8,9 +8,9 @@ import { el as mk } from './dom_el.js';
 const { stateChip } = await importOnce('./team_table.js');
 
 export const LEVELS = [
-    ['own', 'Own board only', "its own board's messages (the default)"],
-    ['team', 'Its team', "every board of its team"],
-    ['all', 'All teams', "every team's boards on this Coral"],
+    ['own', 'Own board only', "its own board's messages and files (the default)"],
+    ['team', 'Its team', "every board of its team: messages and files (on a board that is on no launched team, this board only)"],
+    ['all', 'All teams', "every team's boards on this Coral: messages and chats, and files (artifacts)"],
     ['operator', 'All + operator history', 'also your own boards and your own Claude/Codex conversations on this computer'],
 ];
 const WORD = { team: 'team', all: 'all teams', operator: 'all + operator history' };
@@ -28,9 +28,31 @@ export async function readSearchLevels(team) {
     try {
         const r = await teamFetch(team, n => `/api/teams/detail/${encodeURIComponent(n)}`);
         const d = r.ok ? await r.json() : null;
-        for (const m of (d && d.members) || []) if (m && m.agent_name && Number.isFinite(m.id)) out.set(m.agent_name, { id: m.id, level: m.search_reach || 'own' });
+        for (const m of (d && d.members) || []) if (m && m.agent_name && Number.isFinite(m.id)) { const e = { id: m.id, level: m.search_reach || 'own' }; out.set(m.agent_name, e); if (m.session_id) out.set('sid:' + m.session_id, e); }
     } catch { /* no levels: no chip and no control */ }
     return out;
+}
+
+/** The levels of the agents on a board that are on no launched team (they joined it), by session id; an empty map when the read fails. */
+export async function readBoardLevels(team) {
+    const out = new Map();
+    try {
+        const { server, name } = splitKey(team);
+        const r = await serverFetch(server, `/api/board-search-access?board=${encodeURIComponent(name)}`);
+        const d = r.ok ? await r.json() : null;
+        for (const a of (d && d.agents) || []) if (a && a.session_id) out.set(a.session_id, a.level || 'own');
+    } catch { /* no levels: they are shown as own */ }
+    return out;
+}
+
+/** The level and the way to change it for one agent of a team: its member row when the team is a launched one, else (it joined a board) its running session. null when neither: an agent with no running session. */
+export async function agentSearchAccess(team, agent) {
+    const members = await readSearchLevels(team);
+    const row = members.get(agent.name) || (agent.session_id && members.get('sid:' + agent.session_id));
+    if (row) return row;
+    if (!agent.session_id || agent.availability === 'archived') return null;
+    const levels = await readBoardLevels(team);
+    return { sessionId: agent.session_id, level: levels.get(agent.session_id) || 'own' };
 }
 
 /** One line of the access log: a raise (who, from and to) or a read above own (the level asked, the outcome, how many results); never any text. */
@@ -86,7 +108,7 @@ export function openSearchAccess(member, opts = {}) {
         err.hidden = true; go.disabled = cancel.disabled = true; dialog.dataset.busy = '1';
         let res = null, msg = '';
         try {
-            const r = await serverFetch(splitKey(member.team).server, `/api/team-members/${encodeURIComponent(member.id)}/search-access`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(confirm ? { level, confirm: 'operator' } : { level }) });
+            const r = await serverFetch(splitKey(member.team).server, member.sessionId ? '/api/board-search-access' : `/api/team-members/${encodeURIComponent(member.id)}/search-access`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(member.sessionId ? { session_id: member.sessionId } : {}), level, ...(confirm ? { confirm: 'operator' } : {}) }) });
             res = r.ok ? await r.json().catch(() => ({ ok: true })) : null;
             if (!r.ok) msg = (await r.json().catch(() => ({}))).error || `HTTP ${r.status}`;
         } catch (e) { msg = (e && e.message) || 'Could not save.'; }

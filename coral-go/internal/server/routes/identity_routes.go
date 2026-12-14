@@ -563,6 +563,8 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/teams/detail/{name}/uncommitted":                  "read the files a team left uncommitted in its folders",
 	"POST /api/teams/detail/{name}/commit":                      "make one local commit of the files a team left in its folder",
 	"PUT /api/team-members/{memberID}/search-access":            "change how far an agent's chat search reaches",
+	"PUT /api/board-search-access":                              "change how far the chat search of an agent on a joined board reaches",
+	"GET /api/board-search-access":                              "read how far the chat search of the agents on a joined board reaches",
 	"GET /api/search-access/log":                                "read the log of search access (raises and reads above own)",
 	"GET /api/people":                                           "read the names of the people who post here",
 	"GET /api/record-actors":                                    "read who sent an input to an agent or decided a file (#25364): opaque keys, never a name",

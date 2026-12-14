@@ -83,12 +83,18 @@ func (h *SessionsHandler) searchWho(r *http.Request, sessionID string) searchCal
 	if h.teamStore == nil || h.ss == nil {
 		return c
 	}
-	m, err := h.teamStore.SearchMemberBySession(r.Context(), sessionID)
-	if err != nil || m == nil {
+	ls, err := h.ss.GetLiveSession(r.Context(), sessionID)
+	if err != nil || ls == nil {
 		return c
 	}
-	ls, err := h.ss.GetLiveSession(r.Context(), sessionID)
-	if err != nil || ls == nil || ls.TeamID == nil || *ls.TeamID != m.TeamID {
+	m, err := h.teamStore.SearchMemberBySession(r.Context(), sessionID)
+	if err != nil {
+		return c
+	}
+	if m == nil {
+		return h.searchWhoOnBoard(r, c, ls, sessionID)
+	}
+	if ls.TeamID == nil || *ls.TeamID != m.TeamID {
 		return c
 	}
 	t, err := h.teamStore.GetTeamByID(r.Context(), m.TeamID)
@@ -100,8 +106,27 @@ func (h *SessionsHandler) searchWho(r *http.Request, sessionID string) searchCal
 	return c
 }
 
+// searchWhoOnBoard is the caller that is on no launched team (it joined a board): its level is the row of this session on this board (task #26557), and "team" reaches its board alone. A live row that says it is on a team,
+// or that has no board, is own.
+func (h *SessionsHandler) searchWhoOnBoard(r *http.Request, c searchCaller, ls *store.LiveSession, sessionID string) searchCaller {
+	if ls.TeamID != nil || ls.BoardName == nil || *ls.BoardName == "" {
+		return c
+	}
+	level, err := h.teamStore.BoardSearchReachOf(r.Context(), sessionID, *ls.BoardName)
+	if err != nil {
+		return c
+	}
+	agent := ls.AgentName
+	if ls.DisplayName != nil && *ls.DisplayName != "" {
+		agent = *ls.DisplayName
+	}
+	c.agent, c.level, c.team = agent, level, *ls.BoardName
+	c.key = "board:" + *ls.BoardName + "/" + sessionID
+	return c
+}
+
 // searchBoards is the board set of a level, by board KEY, always an explicit set (never "every board"): own is the caller's launch board; team adds the launch boards of its team's members (the live rows' boards,
-// joined by team_id: never the team's name); all is the boards of every team Coral launched; operator adds the boards no team owns (the Operator's own, ad hoc ones). A job's board and a relayed (remote)
+// joined by team_id: never the team's name); all is the boards of every team (a launched team's and a joined board's, task #26557); operator adds the boards no team owns (the Operator's own, ad hoc ones). A job's board and a relayed (remote)
 // board are in no level but the caller's own.
 func (h *SessionsHandler) searchBoards(r *http.Request, c searchCaller, launchKey, level string) ([]string, error) {
 	ctx := r.Context()
@@ -113,7 +138,7 @@ func (h *SessionsHandler) searchBoards(r *http.Request, c searchCaller, launchKe
 			more, err = h.ss.TeamBoardKeys(ctx, c.teamID)
 		}
 	case store.SearchReachAll:
-		more, err = h.ss.LaunchedTeamBoardKeys(ctx)
+		more, err = h.ss.LaunchedBoardKeys(ctx) // a launched team's board and a joined board's alike (task #26557)
 	case store.SearchReachOperator:
 		more, err = h.bs.BoardKeys(ctx)
 	}
@@ -206,6 +231,81 @@ func (h *SessionsHandler) SetMemberSearchAccess(w http.ResponseWriter, r *http.R
 	}
 	_ = h.teamStore.PruneSearchAccess(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "member_id": memberID, "from": from, "level": level})
+}
+
+// SetBoardSearchAccess is PUT /api/board-search-access {"session_id", "level": "own|team|all|operator", "confirm": "operator"}: the Operator's way to raise an agent that is on no launched team (it joined a board). The level belongs to
+// that one running session on its one board, so an agent that later takes the same name starts at own. The Operator's alone, like SetMemberSearchAccess, and logged in the same step. An agent on a launched team is raised on its member row.
+func (h *SessionsHandler) SetBoardSearchAccess(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		SessionID string `json:"session_id"`
+		Level     string `json:"level"`
+		Confirm   string `json:"confirm"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	level := strings.ToLower(strings.TrimSpace(body.Level))
+	if store.SearchReachRank(level) < 0 {
+		errBadRequest(w, "level must be own, team, all or operator")
+		return
+	}
+	if level == store.SearchReachOperator && body.Confirm != "operator" {
+		writeError(w, http.StatusBadRequest, "confirm_required", "Giving an agent the Operator's own CLI history needs confirm: \"operator\".")
+		return
+	}
+	if h.teamStore == nil || h.ss == nil {
+		errInternalServer(w, "teams are not available")
+		return
+	}
+	ls, err := h.ss.GetLiveSession(r.Context(), strings.TrimSpace(body.SessionID))
+	if err != nil {
+		errInternalServer(w, err.Error())
+		return
+	}
+	if ls == nil || ls.Status != "active" || ls.BoardName == nil || *ls.BoardName == "" {
+		errNotFound(w, "no running agent on a board has that session id")
+		return
+	}
+	if ls.TeamID != nil {
+		errBadRequest(w, "that agent is on a launched team: change its level on the team's member row")
+		return
+	}
+	agent := ls.AgentName
+	if ls.DisplayName != nil && *ls.DisplayName != "" {
+		agent = *ls.DisplayName
+	}
+	from, err := h.teamStore.SetBoardSearchReach(r.Context(), ls.SessionID, *ls.BoardName, agent, level, "operator", "dashboard")
+	if err != nil {
+		errInternalServer(w, err.Error())
+		return
+	}
+	_ = h.teamStore.PruneSearchAccess(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "session_id": ls.SessionID, "from": from, "level": level})
+}
+
+// BoardSearchAccess is GET /api/board-search-access?board=KEY: the levels above own of the agents on a board that are on no launched team, { session_id, agent, level }. The Operator's alone (an agent's own level is in its refusal).
+func (h *SessionsHandler) BoardSearchAccess(w http.ResponseWriter, r *http.Request) {
+	if refuseNonOwner(w, r) {
+		return
+	}
+	boardKey := strings.TrimSpace(r.URL.Query().Get("board"))
+	if boardKey == "" {
+		errBadRequest(w, "board is required")
+		return
+	}
+	if h.teamStore == nil {
+		errInternalServer(w, "teams are not available")
+		return
+	}
+	rows, err := h.teamStore.ListBoardSearchReach(r.Context(), boardKey)
+	if err != nil {
+		errInternalServer(w, err.Error())
+		return
+	}
+	if rows == nil {
+		rows = []store.BoardSearchReach{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"board": boardKey, "agents": rows})
 }
 
 // SearchAccessLog is GET /api/search-access/log?limit=: the raises and the reads above own, newest first (no text). The Operator's.

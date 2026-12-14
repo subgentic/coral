@@ -763,6 +763,13 @@ func (s *SessionStore) LaunchedTeamBoardKeys(ctx context.Context) ([]string, err
 	return keys, err
 }
 
+// LaunchedBoardKeys are the boards of every team in the Teams view, by key: the launch board of some agent, of a launched team or of agents that joined a board (task #26557). No job's board and no remote one.
+func (s *SessionStore) LaunchedBoardKeys(ctx context.Context) ([]string, error) {
+	var keys []string
+	err := s.db.SelectContext(ctx, &keys, `SELECT DISTINCT board_name FROM live_sessions WHERE `+teamBoardWhere)
+	return keys, err
+}
+
 // JobAndRelayedBoardKeys are the boards a job runs on or a remote (relayed) server's agent joined: no search level reads them.
 func (s *SessionStore) JobAndRelayedBoardKeys(ctx context.Context) ([]string, error) {
 	var keys []string

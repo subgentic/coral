@@ -1059,6 +1059,16 @@ CREATE TABLE IF NOT EXISTS search_access_log (
 );
 CREATE INDEX IF NOT EXISTS idx_search_access_log_at ON search_access_log(at);
 
+-- The search level of an agent that is on no launched team (it joined a board): the level belongs to that one session on that one board, so a new agent that reuses its name starts at own (task #26557). Only the Operator's route writes it.
+CREATE TABLE IF NOT EXISTS board_search_reach (
+    session_id   TEXT PRIMARY KEY,
+    board        TEXT NOT NULL,
+    agent        TEXT NOT NULL DEFAULT '',
+    search_reach TEXT NOT NULL DEFAULT 'own',
+    updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_board_search_reach_board ON board_search_reach(board);
+
 -- Subagents launched by a main agent. Kept separate from live_sessions: a
 -- subagent is not a Coral-managed agent (no tmux session, board, or prompt),
 -- it is work a main agent delegated. session_id is the relational tie back to
