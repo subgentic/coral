@@ -257,6 +257,8 @@ node review_counts_cloud.test.mjs
 node personal_inbox_policy.test.mjs
 node artifact_review_words.test.mjs
 node inbox_reviews_cloud.test.mjs
+node inbox_reviews_slow_body.test.mjs
+node inbox_reviews_one_bad_source.test.mjs
 node task_list_data.test.mjs
 node template_browser_data.test.mjs
 node chat_search_unit.test.js
