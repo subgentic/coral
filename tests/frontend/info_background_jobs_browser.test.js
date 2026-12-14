@@ -93,6 +93,9 @@ const BASE = require('./test_base').BASE;
                 const clip=await ev(`(() => {const p=document.querySelector(${JSON.stringify(width===1280?'.page:not(.ph)':'.page.ph')});const r=p.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
                 const shot=await Page.captureScreenshot({format:'png',clip,captureBeyondViewport:true});
                 fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-mock.png',Buffer.from(shot.data,'base64'));
+                const openedClip=await ev(`(() => {const sec=document.querySelectorAll('main>section')[1];const p=sec.querySelector(${JSON.stringify(width===1280?'.page:not(.ph)':'.page.ph')});const r=p.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
+                const openedShot=await Page.captureScreenshot({format:'png',clip:openedClip,captureBeyondViewport:true});
+                fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-mock-opened.png',Buffer.from(openedShot.data,'base64'));
             }
         }
         console.log('PASS Background jobs 1280/390, states, expiry, text-only bounded output, one open, Codex/agy and empty state');
