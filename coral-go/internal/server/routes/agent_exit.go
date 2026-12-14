@@ -47,7 +47,8 @@ var autoResumeDelays = []time.Duration{2 * time.Minute, 5 * time.Minute, 15 * ti
 
 type exitWatch struct {
 	mu      sync.Mutex
-	pending map[string][]string // team ("" = no board) -> the burst's session IDs
+	pending map[string][]string  // team ("" = no board) -> the burst's session IDs
+	firstAt map[string]time.Time // team -> when the burst's first death was found (#26404)
 	// lastRecover is when the terminal server's loss was last recovered from (#12592).
 	lastRecover time.Time
 	// seen is what each session's last notice said (#15062).
@@ -103,6 +104,12 @@ func (h *SessionsHandler) AgentsSlept(ctx context.Context, sessionIDs []string) 
 			h.exits.pending = map[string][]string{}
 		}
 		first := len(h.exits.pending[team]) == 0
+		if first {
+			if h.exits.firstAt == nil {
+				h.exits.firstAt = map[string]time.Time{}
+			}
+			h.exits.firstAt[team] = time.Now()
+		}
 		h.exits.pending[team] = append(h.exits.pending[team], sid)
 		h.exits.mu.Unlock()
 		if first {
@@ -123,6 +130,8 @@ func (h *SessionsHandler) flushExits(ctx context.Context, team string) {
 	h.exits.mu.Lock()
 	ids := h.exits.pending[team]
 	delete(h.exits.pending, team)
+	stoppedAt := h.exits.firstAt[team]
+	delete(h.exits.firstAt, team)
 	h.exits.mu.Unlock()
 
 	settings, _ := h.ss.GetSettings(ctx)
@@ -169,7 +178,22 @@ func (h *SessionsHandler) flushExits(ctx context.Context, team string) {
 	if len(agents) == 0 {
 		return
 	}
-	h.postExitNotice(ctx, team, agents)
+	h.postExitNotice(ctx, team, agents, stoppedAt)
+}
+
+// allRunningAgain: every one of these agents is awake (or gone) now, so a notice that it stopped
+// would be read as news (#26404). An error reading one keeps the notice.
+func (h *SessionsHandler) allRunningAgain(ids []string) bool {
+	for _, sid := range ids {
+		ls, err := h.ss.GetLiveSession(context.Background(), sid)
+		if err != nil {
+			return false
+		}
+		if ls != nil && ls.IsSleeping == 1 && ls.IsArchived != 1 {
+			return false
+		}
+	}
+	return true
 }
 
 func exitNoticeLines(agents []exitedAgent) []string {
@@ -184,7 +208,7 @@ func exitNoticeLines(agents []exitedAgent) []string {
 	return lines
 }
 
-func (h *SessionsHandler) postExitNotice(ctx context.Context, team string, agents []exitedAgent) {
+func (h *SessionsHandler) postExitNotice(ctx context.Context, team string, agents []exitedAgent, stopped time.Time) {
 	head := "1 agent stopped"
 	if len(agents) > 1 {
 		head = fmt.Sprintf("%d agents stopped", len(agents))
@@ -195,7 +219,17 @@ func (h *SessionsHandler) postExitNotice(ctx context.Context, team string, agent
 		if t := cleanAgentName(team); t != "" {
 			msg = "On " + t + ": " + msg
 		}
-		h.notifications.Push(Notification{Title: head, Message: msg, Level: "warning"})
+		// Said with when it happened, and dropped before delivery when every agent is running again
+		// (#26404): a dashboard that was away or reconnecting got "stopped" for an agent a person had
+		// already restarted, and read it as a new exit.
+		if !stopped.IsZero() {
+			msg += " (stopped at " + stopped.Format("15:04") + ")"
+		}
+		ids := make([]string, 0, len(agents))
+		for _, a := range agents {
+			ids = append(ids, a.ls.SessionID)
+		}
+		h.notifications.Push(Notification{Title: head, Message: msg, Level: "warning", Stale: func() bool { return h.allRunningAgain(ids) }})
 	}
 	if team != "" && h.bs != nil {
 		content := head + ":\n- " + strings.Join(lines, "\n- ")

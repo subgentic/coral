@@ -74,6 +74,9 @@ type Notification struct {
 	Level     string            `json:"level"` // "info", "success", "warning", "error"
 	Link      *NotificationLink `json:"link,omitempty"`
 	CreatedAt string            `json:"created_at"`
+	// Stale, when set, is asked again as the notification is about to be delivered: true drops it
+	// (#26404: "an agent stopped" said after the agent was running again). Never sent to a dashboard.
+	Stale func() bool `json:"-"`
 }
 
 // NotificationStore holds UI notifications for the /ws/coral connections.
@@ -132,14 +135,28 @@ func (ns *NotificationStore) Push(n Notification) Notification {
 // continues from.
 func (ns *NotificationStore) Connect() (backlog []Notification, cursor int64) {
 	ns.mu.Lock()
-	defer ns.mu.Unlock()
 	ns.prune()
 	for _, item := range ns.items {
 		if !item.delivered {
 			backlog = append(backlog, item.n)
 		}
 	}
-	return backlog, ns.nextID
+	cursor = ns.nextID
+	ns.mu.Unlock()
+	return dropStale(backlog), cursor
+}
+
+// dropStale removes the notifications whose Stale says they no longer hold. It runs outside the
+// store's lock: a check may read the database.
+func dropStale(in []Notification) []Notification {
+	out := in[:0:0]
+	for _, n := range in {
+		if n.Stale != nil && n.Stale() {
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 // Since returns the live notifications after cursor, oldest first, and the
@@ -147,7 +164,6 @@ func (ns *NotificationStore) Connect() (backlog []Notification, cursor int64) {
 // they have been written.
 func (ns *NotificationStore) Since(cursor int64) ([]Notification, int64) {
 	ns.mu.Lock()
-	defer ns.mu.Unlock()
 	ns.prune()
 	var out []Notification
 	for _, item := range ns.items {
@@ -158,7 +174,8 @@ func (ns *NotificationStore) Since(cursor int64) ([]Notification, int64) {
 	if ns.nextID > cursor {
 		cursor = ns.nextID
 	}
-	return out, cursor
+	ns.mu.Unlock()
+	return dropStale(out), cursor
 }
 
 // Ack marks notifications delivered after a connection wrote them.
