@@ -2,7 +2,7 @@
 import { el } from './dom_el.js';
 import { tabKeysOn } from './terminal_leave_key.js';
 import { importOnce } from './import_once.js';
-const SHORTCUT_GROUPS = ['Move between areas', 'Move in a list', 'Inbox rows', 'Agents', 'Chat', 'Terminal', 'Review', 'Navigation', 'Search', 'Dialogs'];
+const SHORTCUT_GROUPS = ['Move between areas', 'Move in a list', 'Inbox rows', 'Agents', 'Chat', 'Terminal', 'Review', 'Search and more'];
 const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 
 // The list is the one place that names the keys, in the person's own: a Mac shows Cmd and Option, any other computer Ctrl and Alt (#10579). Each row is [keys, what, group]; the group is the heading it sits under in the dialog (#11246).
@@ -39,7 +39,7 @@ function buildShortcuts(mac = onMac()) {
     for (const group of SHORTCUT_GROUPS) {
         const sec = el('section', 'kbd-group'), h = el('h4', 'group-head', group), dl = el('dl', 'kbd-list');
         for (const [keys, what, g] of rows) {
-            if (g !== group) continue;
+            if ((['Navigation', 'Search', 'Dialogs'].includes(g) ? 'Search and more' : g) !== group) continue;
             const row = el('div', 'kbd-row'), dt = el('dt', 'kbd-keys');
             if (keys.includes(' then ')) {
                 keys.split(' then ').forEach((key, i) => { if (i) dt.append(el('span', 'kbd-or', ' then ')); const combo = el('span', 'kbd-combo'); combo.append(el('kbd', 'kbd-key', key)); dt.append(combo); });

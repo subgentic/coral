@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
-const GROUPS = ['Move between areas', 'Move in a list', 'Inbox rows', 'Agents', 'Chat', 'Terminal', 'Review', 'Navigation', 'Search', 'Dialogs']; // the first two are the keyboard areas' (task #26358)
+const GROUPS = ['Move between areas', 'Move in a list', 'Inbox rows', 'Agents', 'Chat', 'Terminal', 'Review', 'Search and more']; // the first two are the keyboard areas' (task #26358)
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
