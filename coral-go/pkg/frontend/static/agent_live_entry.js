@@ -25,12 +25,11 @@ function hideSlot(slot) {
 const ring = on => el('i', on ? 'agent-live-dot' : 'agent-live-dot agent-live-dot-off');
 
 /** The line under the header: why Go live is off, or what Stop did. `kind` 'why' or 'ok'. */
-function say(text, kind = 'why', connect = false) {
+function say(text, kind = 'why') {
     const wrap = document.querySelector('#capture-wrapper .terminal-header');
     if (!note?.isConnected) { note = el('div', 'agent-live-note'); note.id = 'agent-live-note'; note.setAttribute('role', 'status'); wrap?.after(note); }
     note.className = kind === 'ok' ? 'notice agent-live-note agent-live-note-ok' : 'agent-live-note agent-live-why';
     note.replaceChildren(el('span', '', text));
-    if (connect) { const a = el('button', 'agent-live-link', 'Connect'); a.type = 'button'; a.onclick = () => importOnce('./settings_modal.js').then(m => m.openSettings?.('hub')).catch(() => {}); note.append(' ', a); }
     note.hidden = !text;
 }
 
@@ -79,10 +78,10 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
     if (!link || link.state === 'draft') {
         hub = await hubConnected();
         if (mine !== generation) return;
+        if (!hub) { hideSlot(slot); if (stopped !== null) showStopped(stopped); return; } // no Coral Hub connected: no Go live, no line, no Connect (Operator, task #26536); a Stop just made still says so
     }
-    await paint(slot, t, link, { off: !hub });
+    await paint(slot, t, link, { off: false });
     if (mine !== generation) return;
-    if (!hub) say('Go live needs Coral Hub.', 'why', true);
     if (stopped !== null) showStopped(stopped);
 }
 

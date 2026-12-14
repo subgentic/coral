@@ -1,7 +1,7 @@
 // Task #25884: the one-agent Coral Live button and page, built from the Operator-approved mock of task #25840 with Security's conditions (board message #328108).
 // Every state at 1280 and 390, against a FAKE server answered in the page (never the real Hub, ~/.coral or :8420): the header's Go live / Live / Stop sharing / Live paused, the page as it opens
 // (link made, the Hub's list read, kept names offered), the preview and the box, Go live, a person added and confirmed, Pause and confirm again, Stop with no confirm, the Needs you row, the Hub
-// down or refusing (never looks live), the list changing on the Hub before Go live, a Hub that cannot make the link (paste step), not at this computer, no Hub connection, and emails as text only.
+// down or refusing (never looks live), the list changing on the Hub before Go live, a Hub that cannot make the link (paste step), not at this computer, no Hub connection (no Go live at all), and emails as text only.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -281,10 +281,12 @@ const FAKE = `(() => {
             await shot(`live-13-paste-${tag}`);
             await ev(`document.querySelector('dialog.alp').close(); window.__lh.links.forEach(l => { l.state = 'stopped'; }); true`);
 
-            // 14. No Hub connection: Go live off, and the line says why with Connect.
+            // 14. No Hub connection (task #26536, the Operator): no Go live at all: no button, no line, no Connect, and the slot takes no room.
             await ev(`window.__lh.hub = false; window.__le.syncLiveEntry(window.__rs.currentSession); true`);
-            await waitFor(`document.querySelector('.agent-live-go')?.disabled === true && /needs Coral Hub/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'no hub');
-            assert.equal(await text('#agent-live-note'), 'Go live needs Coral Hub. Connect');
+            await waitFor(`document.getElementById('agent-live-slot').hidden && !document.querySelector('#agent-live-slot > *')`, 'no hub: no Go live');
+            assert.deepEqual(await ev(`(() => { const n = document.getElementById('agent-live-note'), r = document.getElementById('agent-live-slot').getBoundingClientRect();
+                return { note: !!n && !n.hidden && n.getClientRects().length > 0, connect: !!document.querySelector('.agent-live-link'), needs: /needs Coral Hub/.test(document.body.innerText), w: r.width, h: r.height }; })()`),
+                { note: false, connect: false, needs: false, w: 0, h: 0 }, 'no line, no Connect, no empty space');
             await shot(`live-14-no-hub-${tag}`);
 
             // 15. Not at this computer (an agent shown through Coral Hub or from another server): Go live off with the reason; nothing local is read.
