@@ -13,6 +13,7 @@ export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
     if (pane && close) {
         tab.onPreviewClose = tab.options.onClose || (() => { if (tab.opener?.isConnected) tab.opener.focus({ preventScroll: true }); });
         pane.onArtifactEscape = e => {
+            if (e.key !== 'Escape') return false;
             if (document.querySelector('.preview-tab.active')?.dataset.tabId !== String(tab.id) || !pane.getClientRects().length || e.target.closest?.('.xterm')) return false;
             return closeEscapeLayer(e, pane, close);
         };
