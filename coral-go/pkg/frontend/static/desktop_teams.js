@@ -73,9 +73,9 @@ document.addEventListener('coral:team-needs-count', e => {
 // Keep the original controls and their handlers; only their desktop placement changes.
 function closeMore(restoreFocus=false) {
     const open=document.body.classList.contains('desktop-team-more-open');
-    document.body.classList.remove('desktop-team-more-open');
+    if(open)document.body.classList.remove('desktop-team-more-open'); // a write of the same value is still a page write: a message that changes nothing must write nothing (perf_budgets, #26381)
     const button=document.querySelector('[data-on-click="desktop-team-more"]');
-    button?.setAttribute('aria-expanded','false');
+    if(button&&button.getAttribute('aria-expanded')!=='false')button.setAttribute('aria-expanded','false');
     if(open&&restoreFocus)button?.focus();
 }
 function toggleMore(button) {
