@@ -37,5 +37,6 @@ func TestSlotRefusalNamesReleaseKeepAndAWaitDoesNotFreeTheSlot(t *testing.T) {
 	back, err := s.GetTask(ctx, "team", first.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "pending", back.Status)
-	assert.Equal(t, "Worker", back.AssignedTo, "released with --keep: still the worker's")
+	require.NotNil(t, back.AssignedTo)
+	assert.Equal(t, "Worker", *back.AssignedTo, "released with --keep: still the worker's")
 }
