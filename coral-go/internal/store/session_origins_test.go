@@ -14,7 +14,7 @@ func originFixture(t *testing.T) (*SessionStore, context.Context) {
 	ctx := context.Background()
 	stamp := "2026-12-14T10:00:00Z"
 	for _, id := range []string{"mine", "job-run", "api-run", "wf-step", "other"} {
-		require.NoError(t, s.UpsertSessionIndex(ctx, &SessionIndex{SessionID: id, SourceType: "claude", SourceFile: "/fixture/" + id, FirstTimestamp: &stamp, LastTimestamp: &stamp, MessageCount: 2, DisplaySummary: "needle " + id}))
+		require.NoError(t, s.UpsertSessionIndex(ctx, &SessionIndex{SessionID: id, SourceType: "claude", SourceFile: "/fixture/" + id, FirstTimestamp: &stamp, LastTimestamp: &stamp, MessageCount: 2, AgentName: id}))
 	}
 	return s, ctx
 }
@@ -40,13 +40,14 @@ func TestAutomatedSessionsAreLeftOutOfTheListOnRequest(t *testing.T) {
 
 	assert.Len(t, listIDs(t, s, ctx, SessionListParams{}), 5, "nothing is left out unless asked")
 	assert.ElementsMatch(t, []string{"mine", "other"}, listIDs(t, s, ctx, SessionListParams{ExcludeAutomated: true}))
-	assert.ElementsMatch(t, []string{"mine"}, listIDs(t, s, ctx, SessionListParams{ExcludeAutomated: true, Search: "needle mine"}), "a search leaves them out too")
+	assert.ElementsMatch(t, []string{"job-run", "api-run"}, listIDs(t, s, ctx, SessionListParams{Search: "-run"}))
+	assert.Empty(t, listIDs(t, s, ctx, SessionListParams{ExcludeAutomated: true, Search: "-run"}), "a search by name leaves them out too")
 	n, err := s.CountAutomatedSessions(ctx, SessionListParams{ExcludeAutomated: true})
 	require.NoError(t, err)
 	assert.Equal(t, 3, n)
-	n, err = s.CountAutomatedSessions(ctx, SessionListParams{ExcludeAutomated: true, Search: "needle"})
+	n, err = s.CountAutomatedSessions(ctx, SessionListParams{ExcludeAutomated: true, Search: "-run"})
 	require.NoError(t, err)
-	assert.Equal(t, 3, n, "the count follows the search")
+	assert.Equal(t, 2, n, "the count follows the search")
 
 	for id, want := range map[string][2]string{"job-run": {OriginJob, "11"}, "api-run": {OriginOneshot, "12"}, "wf-step": {OriginWorkflow, "13"}, "mine": {"", ""}} {
 		o, ref, err := s.SessionOrigin(ctx, id)
