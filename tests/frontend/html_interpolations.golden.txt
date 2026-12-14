@@ -197,6 +197,7 @@
 1	desktop_teams.js	members(t)
 1	desktop_teams.js	mine.map(row).join('')
 1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul><button type="button" class="desktop
+1	desktop_teams.js	teamKebab(t.key,t.agents,'Team actions for ')
 1	editions.js	ASK_MODES.map(([value, name, text]) => `<label class="editions-ask-opt"><input type="radio" name="editions-mod
 1	editions.js	switchRow({ label: 'Allow Hub auto-accept', labelClass: 'editions-auto-accept', attrs: ' data-cloud="allow-aut
 1	emoji_picker.js	EMOJI_CATEGORIES.map(cat => ` <div class="emoji-picker-category">${escapeHtml(cat.name)}</div> <div class="emo

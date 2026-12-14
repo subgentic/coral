@@ -38,8 +38,8 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             assert.ok(p.iconLeft < p.foldLeft, at + 'the Team page icon is left of the chevron ' + JSON.stringify(p));
             assert.ok(p.area.w >= 43.5 && p.area.h >= 43.5, at + 'the Team page icon is a 44 px target ' + JSON.stringify(p));
             // keyboard order: the row, then the Team page, then the chevron
-            const order = await ev(`[...document.querySelector('.desktop-team-line').querySelectorAll('button')].map(b => b.dataset.onClick)`);
-            assert.deepEqual(order.slice(0, 3), ['desktop-team-open', 'desktop-team-page', 'desktop-team-fold'], at + 'Tab order ' + JSON.stringify(order));
+            const order = await ev(`[...document.querySelector('.desktop-team-line').querySelectorAll(':scope > button, .desktop-team-tools > button, .desktop-team-tools .sidebar-kebab-btn')].map(b => b.dataset.onClick)`);
+            assert.deepEqual(order.filter(a => a !== 'kebab-toggle'), ['desktop-team-open', 'desktop-team-page', 'desktop-team-fold'], at + 'Tab order (the team menu, task #26538, sits between the Team page and the chevron) ' + JSON.stringify(order));
         }
     } finally { await client.close(); }
     console.log('PASS desktop Teams row: the icons on the name line, the lines under it full width (1280, 310 px sidebar)');

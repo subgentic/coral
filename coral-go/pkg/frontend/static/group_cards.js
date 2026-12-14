@@ -19,18 +19,14 @@ const _mk1 = "<rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"1.5\"/><poly
 const _mk2 = "<path d=\"M8 13V3\"/><path d=\"M4 9l4 4 4-4\"/></svg>\n                    Move Down\n                </button>\n                ";
 const _mk3 = "<rect x=\"5.5\" y=\"5.5\" width=\"8\" height=\"8\" rx=\"1.5\"/><path d=\"M5.5 10.5h-1a1.5 1.5 0 0 1-1.5-1.5v-5a1.5 1.5 0 0 1 1.5-1.5h5a1.5 1.5 0 0 1 1.5 1.5v1\"/></svg></button>";
 
-// Team-first mode: one team as a card: its header, its menu and its agents.
-function _renderTeamCard(boardName, boardSessions) {
-    let html = '';
-        const accentStyle = _boardAccentStyle(boardName);
-        const boardCollapsed = _isGroupCollapsed(boardName);
+// A team's menu (Team settings, Link, Add agent, Sleep or Wake, Reset, Save as template, More...): the Agents view's team card and the desktop Teams row (task #26538) draw this one.
+export function teamKebab(boardName, boardSessions, label = 'More actions for ') {
         const boardWorkDir = pickTeamFolder('', boardSessions);
         const boardIsSleeping = boardSessions.every(s => s.sleeping);
-        const boardSleepIcon = boardIsSleeping ? ' <span class="agent-icon material-icons" role="img" aria-label="Team is sleeping" title="Team is sleeping">bedtime</span>' : '';
         const sleepLabel = boardIsSleeping ? 'Wake team' : 'Sleep team';
         const sleepAction = boardIsSleeping ? 'wake' : 'sleep';
-        const bKebab = `<div class="sidebar-kebab-wrapper group-kebab">
-            <button class="btn btn-quiet btn-icon btn-xs sidebar-kebab-btn group-kebab-btn" data-coral-hook="sidebar-kebab-button" data-on-click="kebab-toggle" title="Group actions" aria-label="More actions for ${escapeAttr(keyLabel(boardName))}" aria-haspopup="menu" aria-expanded="false" aria-controls="${escapeAttr(kebabId('team', boardName))}">${MORE_DOTS_SVG}</button>
+        return `<div class="sidebar-kebab-wrapper group-kebab">
+            <button class="btn btn-quiet btn-icon btn-xs sidebar-kebab-btn group-kebab-btn" data-coral-hook="sidebar-kebab-button" data-on-click="kebab-toggle" title="Group actions" aria-label="${escapeAttr(label + keyLabel(boardName))}" aria-haspopup="menu" aria-expanded="false" aria-controls="${escapeAttr(kebabId('team', boardName))}">${MORE_DOTS_SVG}</button>
             <div class="menu sidebar-kebab-menu" data-coral-hook="sidebar-kebab-menu" id="${escapeAttr(kebabId('team', boardName))}" style="display:none" role="menu" aria-label="Actions for ${escapeAttr(keyLabel(boardName))}">
                 <button class="menu-item overflow-menu-item" data-on-click="team-working-mode" data-board="${escapeAttr(boardName)}"><span class="material-icons" style="font-size:var(--fs-lg);vertical-align:-2px" aria-hidden="true">settings</span> Team settings</button>
                 ${loadedModule('./active_teams.js')?.needsItem(boardName) || ''}${teamHealthItem(boardName, boardSessions)}
@@ -89,6 +85,17 @@ function _renderTeamCard(boardName, boardSessions) {
                 ${deleteTeamItem(boardName)}
             </div>
         </div>`;
+}
+
+// Team-first mode: one team as a card: its header, its menu and its agents.
+function _renderTeamCard(boardName, boardSessions) {
+    let html = '';
+        const accentStyle = _boardAccentStyle(boardName);
+        const boardCollapsed = _isGroupCollapsed(boardName);
+        const boardWorkDir = pickTeamFolder('', boardSessions);
+        const boardIsSleeping = boardSessions.every(s => s.sleeping);
+        const boardSleepIcon = boardIsSleeping ? ' <span class="agent-icon material-icons" role="img" aria-label="Team is sleeping" title="Team is sleeping">bedtime</span>' : '';
+        const bKebab = teamKebab(boardName, boardSessions);
         const sleepingClass = boardIsSleeping ? ' team-sleeping' : '';
         html += `<li class="session-board-card session-team-group session-board-card-toplevel${sleepingClass}"${accentStyle}>
             <div class="session-group-header board-card-header${escapeAttr(state.selectedTeam === boardName ? ' team-selected' : '')}"${state.selectedTeam === boardName ? ' aria-current="true"' : ''} data-group-name="${escapeAttr(boardName)}" data-on-click="team-name-open" data-board="${escapeAttr(boardName)}" data-group="${escapeAttr(boardName)}"${_teamHeaderAttrs(boardName)}>${_chevron(boardName, boardCollapsed)}
