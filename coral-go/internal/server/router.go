@@ -948,6 +948,7 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	r.Put("/api/team-members/{memberID}/search-access", sessHandler.SetMemberSearchAccess)
 	r.Put("/api/board-search-access", sessHandler.SetBoardSearchAccess)
 	r.Get("/api/board-search-access", sessHandler.BoardSearchAccess)
+	r.Get("/api/jump-search", sessHandler.JumpSearch) // the Cmd/Ctrl+K box over every team (task #26571): Operator only
 	r.Get("/api/search-access/log", sessHandler.SearchAccessLog)
 
 	// Worktrees Coral made and kept (#6736)
