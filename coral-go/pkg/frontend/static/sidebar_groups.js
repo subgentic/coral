@@ -244,7 +244,7 @@ export function openGroupTable(kind, key, { focus = false } = {}) {
     showView('group-table-view');
     // a group opened by the person: the keyboard starts at the first row, else the heading, as on Needs you, not in the search box (task #24555)
     // On a phone the search box is not where the keyboard starts: focusing a text field raises the screen keyboard over the page that just opened (Mobile tester, #9985); the first row, else the heading, takes it there.
-    if (focus) (document.querySelector('#group-table-view .inbox-frame') || document.querySelector('#group-table-view .dt-primary') || document.getElementById('group-table-title'))?.focus({ preventScroll: true }); // a Hub page in a frame (the native Inbox): the keyboard starts in the frame
+    if (focus) (document.querySelector('#group-table-view .inbox-frame') || document.querySelector('#group-table-view .ir-row, #group-table-view .dt-primary') || document.getElementById('group-table-title'))?.focus({ preventScroll: true }); // a Hub page in a frame (the native Inbox): the keyboard starts in the frame
     document.querySelectorAll('.sidebar-pane .session-list > li.active').forEach(li => { li.classList.remove('active'); li.querySelector('[aria-current]')?.removeAttribute('aria-current'); });
     return true;
 }

@@ -346,6 +346,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     d.addEventListener('av-hold', () => { syncHold(); paintApprove(); }, { signal: lifetime.signal }); // an older version is shown in the version picker: its decisions are off (task #23425)
     d.addEventListener('av-content', () => { syncHold(); syncSend(); }, { signal: lifetime.signal }); // the form's own Approve (approveWith, #15545) waits for the new content too
     const show = (s) => {
+        const hadFocus = d.contains(document.activeElement), focused = document.activeElement;
         cur = s; draftWarned = false;
         d.toggleAttribute('data-document-review', !!s); d.dispatchEvent(new Event('av-review-layout'));
         form.querySelector('label').textContent = 'What should change?'; // Delivery names the actual routed recipient after sending; the uploader can differ.
@@ -362,6 +363,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         d.toggleAttribute('data-review-form-open', !form.hidden);
         bar.hidden = !s || (slotted && form.hidden); // on the header row the strip under it is the change-request form: there only while it is open
         const rw = (s?.row?.tags || []).includes('read') ? 'Read, waiting for your decision' : 'Waiting for your review'; // an opened plan is read: the badge dropped, so the words say it is read and still waiting (#16670)
+        if (!d.hidden && (document.activeElement === document.body || (hadFocus && (!focused.isConnected || focused.closest('[hidden]'))))) d.querySelector('.artifact-viewer-close')?.focus({ preventScroll: true });
         stateEl.textContent = !s ? '' : s.newer && s.state !== 'approved' ? (s.state === 'changes' ? 'Changes were asked for on this one.' : '') : s.state === 'approved' && s.newer ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}.` : s.state === 'approved' ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}` : s.state === 'reviewed' ? 'Reviewed' : s.state === 'denied' ? 'Refused' : s.state === 'changes' ? `Changes requested${s.row.produced_by ? `: waiting for a new version from ${shown(s.row.produced_by)}` : ''}. Approving now approves this version as it is.` : rw;
         paintEarlier(s);
         paintBy(s);
