@@ -104,6 +104,8 @@ func main() {
 		cmdWorkingMode(os.Args[2:])
 	case "reviewer":
 		cmdReviewer(os.Args[2:])
+	case "template":
+		cmdTemplate(os.Args[2:])
 	case "leave":
 		if len(os.Args) > 2 { // --board and --as: the Operator removes another's seat (#11112)
 			if err := runLeaveAs(os.Args[2:], os.Stdout); err != nil {
