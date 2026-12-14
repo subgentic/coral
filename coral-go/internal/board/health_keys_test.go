@@ -57,3 +57,22 @@ func TestTheNewDefaultsAreTheFixedNumbersTheyReplace(t *testing.T) {
 	assert.Equal(t, 5, stored.Clamp().OffBooks.MaxLines)
 	assert.Equal(t, TextNormal, stored.Clamp().Landing.Level())
 }
+
+// Task #26306: review.required is listed as an on/off key, off by default.
+func TestReviewRequiredIsAListedBoolKeyOffByDefault(t *testing.T) {
+	var found *HealthKey
+	for _, k := range HealthKeys(DefaultHealthSettings()) {
+		if k.Key == "review.required" {
+			k := k
+			found = &k
+		}
+	}
+	require.NotNil(t, found, "the key is listed")
+	assert.Equal(t, "bool", found.Kind)
+	assert.Equal(t, false, found.Default)
+	assert.Contains(t, found.Range, "on or off")
+	p, err := HealthPatchFor("review.required", "on")
+	require.NoError(t, err)
+	raw, _ := json.Marshal(p)
+	assert.JSONEq(t, `{"review":{"required":true}}`, string(raw))
+}

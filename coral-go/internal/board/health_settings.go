@@ -23,7 +23,9 @@ type HealthSettings struct {
 	HeartbeatMin     int      `json:"heartbeat_min"` // 0 (the default): a check goes out only when something changed, never to say "no change"; else it also goes out at least this often (#11431)
 	DefaultReviewers []string `json:"default_reviewers"`
 	// ReviewerPool (#17612): "pick one from": each submit also goes to the ONE of these with the fewest open reviews (DefaultReviewers are the ones who always review). Its members take review tasks on a bare claim.
-	ReviewerPool   []string           `json:"reviewer_pool"`
+	ReviewerPool []string `json:"reviewer_pool"`
+	// Review (task #26306): with Required on, `task complete` of a task whose result names commits or patches is refused and the author is told to use `task submit-review`. Off by default.
+	Review         HealthReview       `json:"review"`
 	AutoDelegate   HealthRuleOn       `json:"auto_delegate"`
 	ClaimNudge     HealthClaimNudge   `json:"claim_nudge"`
 	StatusNudge    HealthStatusNudge  `json:"status_nudge"`
@@ -293,6 +295,11 @@ func (o HealthOperatorWait) Exempt(subscriberID string) bool {
 const DeviationFactorDefault = 100
 
 // HealthRuleOn is a rule that is only on or off.
+// HealthReview is the team's review rule (task #26306): Required sends a code result through a review. It is a switch the Operator or the Orchestrator sets (health settings set review.required true, the team settings page, or a playbook); a worker cannot.
+type HealthReview struct {
+	Required bool `json:"required"`
+}
+
 type HealthRuleOn struct {
 	RuleRoute
 	On bool `json:"on"`

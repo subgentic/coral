@@ -159,6 +159,20 @@ Any other field is refused. The 201 reply has `intake_id`, `team` (and `board_id
 
 Coral creates a new board named from the playbook and the ask's id (`feature-eng-42`), starts the members of `team.template` (with any `team.models` and `team.capabilities` applied) in the Task queue working mode in the playbook's folder, and seeds any template or `team.workers` roles onto the board (turning `roles_only` on when at least one role was seeded). A **goal** is opened with the ask's title and the brief as its outcome. The roles, `roles_only`, the goal, the board's `require_goal` setting, the ask's task rules, `team_led`, and the Coral note naming the playbook and rules are all written **before the first member starts**, so an Orchestrator that runs `coral-board goal list`, `coral-board worker list`, or `coral-board task add` immediately sees them. If the launch then fails, the board, goal, and intake are rolled back (`goal_dropped: true`) so the same ask can be posted again. As for any team launch, Coral does not trust a folder it has not been told to trust.
 
+## Review settings: `review:`
+
+A playbook can set the team's review settings. The block is applied as the team's own health settings when the ask starts the team (the same settings `coral-board health settings set` and the team settings page change, with the same limits), before the first member starts:
+
+```yaml
+review:
+  required: true              # review.required: task complete of code is refused; use task submit-review
+  auto_delegate: true         # hand reviews to the default reviewers
+  default_reviewers: [Security Reviewer, QA Engineer]   # at most 8 names
+  reviewer_pool: [QA Engineer, QA Engineer 2]           # at most 12 names
+```
+
+Every field is optional, but the block must name at least one, and a field the file leaves out stays as the team has it. An empty list clears that list. Names must be members of the team the playbook starts (compared without regard to case): a name that is not one refuses the start with the reason, and the board, goal and intake are rolled back so the same ask can be posted again. More than 8 default reviewers or 12 pool names makes the file invalid. Other keys under `review:` are refused.
+
 ## Task rules: `workflow:` steps and `tasks:`
 
 Coral supports two spellings for a playbook's task rules — **`workflow:`** (recommended) and **`tasks:`** (the earlier fixed shape). **A playbook may have `workflow:` or `tasks:`, not both** (having both is refused). Both map onto the same rule engine and store their rules on the ask at intake.

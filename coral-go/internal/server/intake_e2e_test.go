@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -862,4 +863,46 @@ team:
 	assert.Equal(t, http.StatusUnprocessableEntity, code, out)
 	problems, _ := json.Marshal(out["playbook_problems"])
 	assert.Contains(t, string(problems), `team.workers.Root: allows \"shell\"`)
+}
+
+// Task #26306: a playbook's review: block becomes the team's own review settings when an ask starts the team. A name that is no member of the team refuses the start, and a file with no review: block leaves the settings as they were.
+func TestIntakeAppliesAPlaybooksReviewBlockAsTheTeamsSettings(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	pbDir := filepath.Join(e.srv.cfg.CoralDir(), "playbooks")
+	write := func(name, review string) {
+		body := strings.NewReplacer("%DIR%", e.work, "%NAME%", name).Replace(`name: %NAME%
+intake: { source: rv, match: { label: %NAME% } }
+team:
+  template: bug-sweep
+  agent_type: terminal
+  dir: %DIR%
+` + review)
+		require.NoError(t, os.WriteFile(filepath.Join(pbDir, name+".yaml"), []byte(body), 0o600))
+	}
+	write("withreview", "review:\n  required: true\n  auto_delegate: false\n  default_reviewers: [Fixer]\n  reviewer_pool: [Reproducer, Fixer]\n")
+	code, out := e.post(t, `{"source":"rv","id":"R-1","title":"One","labels":["withreview"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	hs := e.srv.boardStore.GetHealthSettings(ctx, out["board_id"].(string))
+	assert.True(t, hs.Review.Required)
+	assert.False(t, hs.AutoDelegate.On)
+	assert.Equal(t, []string{"Fixer"}, hs.DefaultReviewers)
+	assert.Equal(t, []string{"Reproducer", "Fixer"}, hs.ReviewerPool)
+
+	write("plain", "")
+	code, out = e.post(t, `{"source":"rv","id":"R-2","title":"Two","labels":["plain"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	hs = e.srv.boardStore.GetHealthSettings(ctx, out["board_id"].(string))
+	assert.False(t, hs.Review.Required, "no review: block, no change: off by default")
+	assert.True(t, hs.AutoDelegate.On)
+
+	write("ghost", "review: { default_reviewers: [Nobody] }\n")
+	code, out = e.post(t, `{"source":"rv","id":"R-3","title":"Three","labels":["ghost"]}`, e.withKey)
+	assert.GreaterOrEqual(t, code, 400, out)
+	assert.Contains(t, fmt.Sprint(out), "who is not a member of this team")
+	boards, err := e.srv.boardStore.ListProjects(ctx)
+	require.NoError(t, err)
+	for _, b := range boards {
+		assert.NotContains(t, b.Project, "ghost-r-3", "a start that is refused leaves no team behind")
+	}
 }

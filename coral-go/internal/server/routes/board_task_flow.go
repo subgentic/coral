@@ -104,6 +104,7 @@ func (h *BoardHandler) CompleteTaskByID(w http.ResponseWriter, r *http.Request) 
 		CandidateRevision string               `json:"candidate_revision,omitempty"`
 		Images            map[string][]string  `json:"images,omitempty"` // the Operator's pictures by field: completion_message (#20731)
 		ImagesDraft       string               `json:"images_draft,omitempty"`
+		SkipReview        string               `json:"skip_review,omitempty"` // the reason a manager completes code without a review (review.required, task #26306)
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -117,6 +118,11 @@ func (h *BoardHandler) CompleteTaskByID(w http.ResponseWriter, r *http.Request) 
 		errBadRequest(w, "subscriber_id required")
 		return
 	}
+	msg, gateOK := h.reviewRequiredGate(w, r.Context(), project, taskID, body.SubscriberID, body.Message, body.Outcome, body.Artifacts, body.SkipReview, humanInputCaller(r))
+	if !gateOK {
+		return
+	}
+	body.Message = msg
 	pictures, ok := h.fieldPictures(w, r, project, "task", body.ImagesDraft, body.Images, h.recordedFieldImages(r, project, board.FieldImagesTask, board.TaskFieldImagesOwner(taskID)), "completion_message")
 	if !ok {
 		return

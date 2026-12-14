@@ -116,6 +116,7 @@ func cmdTaskComplete(st *boardState, args []string) {
 	expectedRevision := fs.Int("revision", 0, "Expected task revision after amendments")
 	candidateRevision := fs.String("candidate-revision", "", "Exact source/build revision represented by completion evidence")
 	skipRules := fs.String("skip-test-rules", "", skipFlagHelp)
+	skipReview := fs.String("skip-review", "", `Complete a task whose result names code without a review, when the team requires one (review.required): the Operator's or an Orchestrator's call, with the reason, which is added to the note`)
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 	*message = flagText(*message, "completion message")
 	if *outcome == "success" {
@@ -136,6 +137,9 @@ func cmdTaskComplete(st *boardState, args []string) {
 	}
 	if *candidateRevision != "" {
 		body["candidate_revision"] = *candidateRevision
+	}
+	if strings.TrimSpace(*skipReview) != "" {
+		body["skip_review"] = flagText(*skipReview, "skip-review reason")
 	}
 	// given: each output name the caller sent, with its --output value (or the manifest row's), so a refusal's command keeps what was right
 	given := map[string]string{}
