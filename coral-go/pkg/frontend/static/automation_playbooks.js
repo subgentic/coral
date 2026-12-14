@@ -117,7 +117,7 @@ function memberRow(m) { const row = t('div', 'pb-member'); row.append(t('b', nul
 function approvalNotice(p) {
     const w = p.waiting_approval, box = t('div', 'notice notice-info'), body = t('div', 'notice-body');
     body.append(t('b', null, `${w.created_by || 'An agent'} made the team template ${w.name}. It starts no team until you approve it.`), t('p', 'pb-muted', 'Each member starts with the limits of whoever launches it: the template cannot give more. Read the members and their prompts, then approve.'));
-    for (const m of w.agents || []) { const row = t('div', 'pb-member'); row.append(t('b', null, m.name), t('span', null, `${m.agent_type}${m.model ? ' · ' + m.model : ''}`)); body.append(row); if (m.prompt) body.append(t('pre', 'pb-yaml', m.prompt)); }
+    for (const m of w.agents || []) { const row = t('div', 'pb-member'); row.append(t('b', null, m.name), t('span', null, `${m.agent_type}${m.model ? ' · ' + m.model : ''}`)); body.append(row); if (m.prompt) body.append(t('pre', 'pb-yaml', m.prompt)); if (m.knowledge) body.append(t('p', 'pb-muted', `${m.name} also reads this as knowledge:`), t('pre', 'pb-yaml', m.knowledge)); for (const r of m.reminders || []) body.append(t('p', 'pb-muted', `${m.name} is woken with this reminder${r.kind || r.at ? ' (' + [r.kind, r.at].filter(Boolean).join(', ') + ')' : ''}:`), t('pre', 'pb-yaml', r.text)); }
     const approve = button('Approve this template', () => {
         approve.disabled = true;
         fetch(`/api/team-templates/${encodeURIComponent(w.slug)}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hash: w.hash }) })
