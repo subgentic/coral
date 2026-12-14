@@ -36,6 +36,18 @@ const { install: installNA, stubModels, stubCliChecks } = require('./helpers/new
         await why('Full access kept', 'codex', 'plan', true, { allow: ['shell'], deny: ['git_write'] }, 'Full access is kept for this agent');
         await why('Bypass as chosen: no reason line', 'codex', 'bypassPermissions', false, null, '');
         await why('Another agent: no reason line', 'claude', 'plan', false, null, '');
+        // #26415: Default on Codex is Auto (full access, no approval prompts): the pick and the recap line say so in words, and another CLI's Default stays plain.
+        const sayDefault = async (name, type, want) => {
+            try {
+                await pick(type, 'default', false);
+                await waitFor(`(document.querySelector('#launch-recap')?.textContent || '').includes(${JSON.stringify(want)})`, 'the recap: ' + name, 6000);
+                const opt = await ev(`document.querySelector('#launch-agent-acf .acf-permission-mode option[value="default"]').textContent.trim()`);
+                assert.equal(opt, want, name + ': the option text');
+                console.log('   ok ' + name + ': ' + opt);
+            } catch (e) { problems.push(name + ': ' + e.message.slice(0, 300) + ' / got ' + JSON.stringify(await ev(`document.getElementById('launch-recap')?.textContent`))); }
+        };
+        await sayDefault('Codex Default says Auto and full access', 'codex', 'Default (Auto: full access)');
+        await sayDefault('Claude Default stays Default', 'claude', 'Default');
         assert.deepEqual(problems, [], problems.join('\n'));
         console.log('PASS New agent step 3 says why the flags differ from the pick');
     } finally { await client.close(); }
