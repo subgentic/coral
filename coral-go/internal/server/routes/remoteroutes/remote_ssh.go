@@ -98,6 +98,8 @@ func CheckTargetHealth(ctx context.Context, t proxy.Target, timeout time.Duratio
 		return RemoteHealth{Status: store.RemoteStatusUnauthorized, Err: "remote rejected API key"}
 	case errors.Is(err, proxy.ErrHostRefused):
 		return RemoteHealth{Status: store.RemoteStatusHostRefused, Err: proxy.ErrHostRefused.Error()}
+	case errors.Is(err, sshprov.ErrStreamUnreachable): // SSH itself did not connect: its fixed sentence, which sshOfflineCause reads (task #26560)
+		return RemoteHealth{Status: store.RemoteStatusUnreachable, Err: sshprov.ErrStreamUnreachable.Error()}
 	case err != nil:
 		return RemoteHealth{Status: store.RemoteStatusUnreachable, Err: "could not connect"}
 	}
@@ -175,4 +177,17 @@ func (h *RemoteServersHandler) testSSH(ctx context.Context, cur *store.RemoteSer
 	}
 	defer t.Close()
 	return CheckTargetHealth(ctx, t, h.healthTimeout)
+}
+
+// sshOfflineCause is why a computer reached over SSH does not answer (task #26560), for its page to lead with the one thing to do: "ssh" when SSH itself did not connect (the stream's warm-up, or Test's,
+// failed: sshprov.ErrStreamUnreachable's fixed sentence is in the error), else "coral" (SSH connected and nothing answered at Coral's port, as when Coral there crashed or was stopped). "" while it answers or
+// is refused for a reason of its own (a key, a host), and for a computer reached by its address.
+func sshOfflineCause(s *store.RemoteServer) string {
+	if s.Transport != store.RemoteTransportSSH || s.Status != store.RemoteStatusUnreachable {
+		return ""
+	}
+	if s.LastError != nil && strings.Contains(*s.LastError, sshprov.ErrStreamUnreachable.Error()) {
+		return "ssh"
+	}
+	return "coral"
 }

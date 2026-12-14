@@ -1,6 +1,6 @@
 // Start Coral (#15998) on the page of a computer set up over SSH whose Coral does not answer, in a real page at 1280 and 390 px, light and dark. The page's own modules run; only the hub's /api/servers routes are
-// answered by a script in the page (a fake hub, as server_ssh_setup_browser does). Checks: the button is there for an unreachable or offline computer and for no other status, it is the primary one; it opens a plan
-// named "start" for that server alone (no target, no package, no terms asked); the plan says what it will do and starts nothing until the press; what the run sends holds no terms and no keys; the steps and the end
+// answered by a script in the page (a fake hub, as server_ssh_setup_browser does). Checks: the button is there for an unreachable or offline computer and for no other status, it is the primary one; it makes a plan
+// named "start" for that server alone (no target, no package, no terms asked) and runs it in that one press, stopping on the way only for a host key to confirm (task #26560); what the run sends holds no terms; the steps and the end
 // ("Coral is running.") are in a live region; nothing is wider than the page. Screenshots with CORAL_SCREENSHOT_DIR (the page before, the plan, the end). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +21,7 @@ const HUB = `(() => {
     if (!u.startsWith('/api/servers/provision')) return real(url, init);
     if (u.endsWith('/options')) return json({ hosts: [], acceptance_label: 'hub-owner@my-mac', records_acceptance: true });
     if (u.endsWith('/plan')) { world.plans.push(body); return json({ plan: 'p1', target: 'user@box.example.com:22', server_id: body.server_id, label: 'Build box', kind: body.action, phase: 'planned', steps: steps() }, 201); }
-    if (u.endsWith('/connect')) return json({ plan: 'p1', target: 'user@box.example.com:22', server_id: 'ssh-box', label: 'Build box', kind: 'start', phase: 'connected', system: 'Linux x86_64', host_keys: [], steps: steps() });
+    if (u.endsWith('/connect')) return json({ plan: 'p1', target: 'user@box.example.com:22', server_id: 'ssh-box', label: 'Build box', kind: 'start', phase: 'connected', system: 'Linux x86_64', host_keys: world.keys || [], steps: steps() });
     if (u.endsWith('/run')) { world.runBody = body; world.runs++; world.polls = 0; return json({ plan: 'p1', kind: 'start', phase: 'running', steps: steps({ connect: 'ok', identity: 'ok' }) }, 202); }
     if (method === 'DELETE') return json({ status: 'cancelled' });
     if (method === 'GET') { world.polls++; const done = world.polls >= 2;
@@ -53,7 +53,7 @@ const HUB = `(() => {
                 await showServers(status);
                 await waitFor(`!!document.getElementById('server-row-ssh-box')`, 'the computer row', 10000);
                 await ev(`document.getElementById('server-row-ssh-box').querySelector('[data-action="open"]').click(); true`);
-                await waitFor(`!!document.querySelector('[data-action="ssh-stop"]')`, 'the computer page', 8000);
+                await waitFor(`!!document.querySelector('.servers-page [data-action="test"]')`, 'the computer page', 8000);
             };
             const startBtn = `document.querySelector('[data-action="ssh-start"]')`;
             // no Start Coral for a Coral that answers or whose key cannot be read; one for a computer that does not answer
@@ -65,24 +65,30 @@ const HUB = `(() => {
             for (const theme of ['light', 'dark']) {
                 await setTheme(ev, theme);
                 await openPage('unreachable');
-                check(`${label}/${theme}: Start Coral is on the page of an unreachable computer, the primary button, before Upgrade`, await ev(`(() => { const b = ${startBtn}; return !!b && b.classList.contains('btn-primary') && b.textContent.trim() === 'Start Coral' && b.compareDocumentPosition(document.querySelector('[data-action="ssh-upgrade"]')) & Node.DOCUMENT_POSITION_FOLLOWING; })()`));
+                check(`${label}/${theme}: Start Coral on this computer leads the page of an unreachable computer, the primary button; Upgrade and Stop wait under a closed Options while Coral is down`, await ev(`(() => { const b = ${startBtn}; return !!b && b.classList.contains('btn-primary') && b.textContent.trim() === 'Start Coral on this computer' && !!b.closest('.servers-down') && [...document.querySelectorAll('[data-action="ssh-upgrade"], [data-action="ssh-stop"]')].every(e => !!e.closest('details.servers-bar-more:not([open])')); })()`));
                 check(`${label}/${theme}: the page fits`, await ev(noOverflow));
                 await shot(`start-coral-before-${label}-${theme}`);
+                // light: the computer's host key is the saved one, so the press connects and starts at once (task #26560: one press, not Start Coral, Connect, Start Coral); dark: a host key to confirm stops it on the way
+                const keys = theme === 'dark';
+                await ev(`window.__hub.keys = ${keys ? `[{ host: 'box.example.com', type: 'ssh-ed25519', fingerprint: 'SHA256:abc' }]` : '[]'}; true`);
+                const runsBefore = await ev(`window.__hub.runs`);
                 await ev(`${startBtn}.click(); true`);
-                await waitFor(`!!${btn('Connect')}`, 'the plan', 8000); await settle(200);
-                check(`${label}/${theme}: the plan is for that server alone, action start`, await ev(`JSON.stringify(window.__hub.plans.at(-1)) === JSON.stringify({ server_id: 'ssh-box', action: 'start' })`), await ev(`JSON.stringify(window.__hub.plans.at(-1))`));
-                check(`${label}/${theme}: it says what it will do, and asks for no terms and no package`, await ev(`(() => { const t = document.querySelector('.ssh-setup').textContent; return /Start Coral on that computer/.test(t) && /Nothing is downloaded or installed/.test(t) && !document.querySelector('.ssh-terms') && !document.querySelector('.ssh-source'); })()`));
-                check(`${label}/${theme}: the plan fits`, await ev(noOverflow));
-                await ev(`${btn('Connect')}.click(); true`);
                 const go = `[...document.querySelectorAll('.ssh-setup button')].find(b => b.textContent.trim() === 'Start Coral')`;
-                await waitFor(`!!${go}`, 'the Start Coral press', 8000);
-                check(`${label}/${theme}: nothing has run before the press`, await ev(`window.__hub.runs === ${theme === 'light' ? 0 : 1}`));
-                await shot(`start-coral-plan-${label}-${theme}`);
-                await ev(`${go}.click(); true`);
+                if (keys) {
+                    await waitFor(`!!${go} && !!document.getElementById('ssh-keys-ok')`, 'the host key to confirm', 8000); await settle(200);
+                    check(`${label}/${theme}: with a host key to confirm, nothing has run, and Start Coral waits for the tick`, await ev(`window.__hub.runs === ${runsBefore} && ${go}.disabled`));
+                    await shot(`start-coral-plan-${label}-${theme}`);
+                    await ev(`document.getElementById('ssh-keys-ok').click(); true`);
+                    await waitFor(`!${go}.disabled`, 'Start Coral open', 4000);
+                    await ev(`${go}.click(); true`);
+                }
                 await waitFor(`!!document.querySelector('.ssh-progress[role="status"]')`, 'the progress', 8000);
+                check(`${label}/${theme}: the plan is for that server alone, action start`, await ev(`JSON.stringify(window.__hub.plans.at(-1)) === JSON.stringify({ server_id: 'ssh-box', action: 'start' })`), await ev(`JSON.stringify(window.__hub.plans.at(-1))`));
+                check(`${label}/${theme}: ${keys ? 'one run, after the tick and the press' : 'the one press ran it: no Connect press was asked for'}`, await ev(`window.__hub.runs === ${runsBefore} + 1 && !${btn('Connect')}`));
+                check(`${label}/${theme}: it says what it does, and asks for no terms and no package`, await ev(`(() => { const t = document.querySelector('.ssh-setup').textContent; return /Start Coral on that computer/.test(t) && !document.querySelector('.ssh-terms') && !document.querySelector('.ssh-source'); })()`));
                 await waitFor(`document.querySelector('.ssh-setup').textContent.includes('Coral is running.')`, 'the end', 12000); await settle(200);
                 const sent = await ev(`JSON.stringify(window.__hub.runBody)`);
-                check(`${label}/${theme}: the run sent no terms, no keys and no package source`, !/accept_terms|terms_sha256|accept_keys|key_fingerprints|package_source|data_dir|backend|port/.test(sent), sent);
+                check(`${label}/${theme}: the run sent no terms, no package source${keys ? ', and the confirmed key' : ' and no keys'}`, !/accept_terms|terms_sha256|package_source|data_dir|backend|port/.test(sent) && (keys ? /SHA256:abc/.test(sent) : !/accept_keys|key_fingerprints/.test(sent)), sent);
                 check(`${label}/${theme}: the steps are all done`, await ev(`[...document.querySelectorAll('.ssh-step')].every(li => li.classList.contains('ssh-step-ok'))`));
                 check(`${label}/${theme}: the end fits the page`, await ev(noOverflow));
                 await shot(`start-coral-after-${label}-${theme}`);

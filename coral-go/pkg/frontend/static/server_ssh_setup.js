@@ -78,7 +78,7 @@ const KINDS = {
 const BUSY_WORDS = { setup: 'Setting up', upgrade: 'Upgrading Coral on', stop: 'Stopping Coral on', remove: 'Removing Coral from', start: 'Starting Coral on', approvals: 'Setting up approvals on' };
 
 // The kinds, by their KINDS keys in this order (the names the hub's plan uses). They are taken from the keys so no quoted word here is read as an icon's name (the icon census counts any whole string that is one).
-const [SETUP, UPGRADE, STOP, REMOVE] = Object.keys(KINDS); // approvals and start are the fifth and sixth keys and need no name here: they have no gate of their own
+const [SETUP, UPGRADE, STOP, REMOVE, START] = Object.keys(KINDS); // approvals is the sixth key and needs no name here: it has no gate of its own; start is named for its one-press run (task #26560)
 
 /**
  * Mount the flow into `host`. mode 'setup' starts from a host; mode 'manage' acts on `server` (a registered server set up over SSH) with `action` (upgrade, stop or remove).
@@ -139,6 +139,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (r.status === 409 && r.data && r.data.code === 'in_progress' && r.data.plan) { st.other = r.data; st.step = 'busy'; st.busy = false; st.error = ''; return draw(); }
         if (!apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
         st.step = 'plan';
+        if (action === START) { draw(); return connect(true); } // Start Coral is one press (task #26560): it connects and starts at once, and stops on the way only for a host key to confirm
         draw();
     }
 
@@ -177,12 +178,13 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         draw();
     }
 
-    async function connect() {
+    async function connect(onePress = false) {
         st.busy = true; st.error = ''; draw();
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/connect`);
         if (st.dead) return;
         if (!apply(r, 'Could not connect.')) return draw();
         st.step = st.plan.phase === 'failed' ? 'failed' : 'ready';
+        if (onePress === true && kind() === START && st.step === 'ready' && !(st.plan.host_keys || []).length && !goClosed()) return run(); // nothing to confirm: the press that opened Start Coral was the start (strictly true: the Connect button passes its click event here)
         draw();
     }
 
@@ -498,7 +500,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         root.append(el('p', 'ssh-help', 'Nothing has connected yet. The next press connects, and checks the host key.'));
         if ((p.forgotten_keys || []).length) { const old = el('p', 'ssh-help'); old.append('The key Coral had saved for this computer, now forgotten: '); for (const k of p.forgotten_keys) old.append(el('code', 'ssh-key-fp', `${k.type} ${k.fingerprint} `)); old.append('The next step shows the key the computer has now, to set beside it.'); root.append(old); }
         const bar = el('div', 'servers-form-actions');
-        bar.append(button('Cancel', '', cancelPlan), button(st.busy ? 'Connecting...' : 'Connect', 'btn-primary', connect, st.busy));
+        bar.append(button('Cancel', '', cancelPlan), button(st.busy ? 'Connecting...' : 'Connect', 'btn-primary', () => connect(), st.busy));
         root.append(bar);
     }
 
