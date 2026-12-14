@@ -54,7 +54,8 @@ const SESSIONS = [
             await open(w, mobile);
             for (const theme of ['dark', 'light']) {
                 await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
-                await render({}, '');
+                // the all-asleep team is behind the Asleep row unless the person opened it (task #26576)
+                await render({ 'coral-teams-show-all': 'true' }, '');
                 const m = await ev(`(() => {
                     const head = n => document.querySelector('[data-group-name="' + n + '"]')?.closest('.session-board-card, li') || document.querySelector('[data-group-name="' + n + '"]');
                     const sleep = head('team-b'), awake = head('team-a');

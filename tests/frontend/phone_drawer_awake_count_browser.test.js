@@ -22,7 +22,10 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.__realFetch = window.__realFetch || window.fetch; window.fetch = (u, o) => String(u).includes('/api/board/projects') ? Promise.resolve(new Response(JSON.stringify([{ board_id: 'lantern-crew' }, { board_id: 'nova-pilot' }]), { status: 200, headers: { 'Content-Type': 'application/json' } })) : window.__realFetch(u, o); true`);
         await waitFor(`[...document.querySelectorAll('.phone-menu-btn')].some(b => b.getClientRects().length > 0)`, 'the ☰ is on screen', 8000);
         await ev(`[...document.querySelectorAll('.phone-menu-btn')].find(b => b.getClientRects().length > 0).click(); true`);
-        await waitFor(`document.querySelectorAll('#nav-more-menu:not([hidden]) .nav-drawer-teams .nav-drawer-folder').length === 2`, 'the two teams in the drawer', 8000);
+        // lantern-crew, all asleep, is behind the Asleep row (task #26576): one tap lists it
+        await waitFor(`!!document.querySelector('#nav-more-menu:not([hidden]) .nav-drawer-teams-all')`, 'the Asleep row in the drawer', 8000);
+        await ev(`document.querySelector('#nav-more-menu .nav-drawer-teams-all').click(); true`);
+        await waitFor(`document.querySelectorAll('#nav-more-menu:not([hidden]) .nav-drawer-teams .nav-drawer-folder').length === 3`, 'the two teams and the row in the drawer', 8000);
         const rows = await ev(`Object.fromEntries([...document.querySelectorAll('#nav-more-menu .nav-drawer-teams .nav-drawer-folder')].map(b => [b.querySelector('.nav-drawer-label').textContent.trim(), { count: b.querySelector('.nav-drawer-count')?.textContent || '', name: b.getAttribute('aria-label') || '' }]))`);
         assert.equal(rows['lantern-crew']?.count, '', 'lantern-crew, all four asleep, shows no count: ' + JSON.stringify(rows));
         assert.equal(rows['nova-pilot']?.count, '2', 'nova-pilot counts its awake agent and its Ended one, not the two folded asleep: ' + JSON.stringify(rows));

@@ -39,7 +39,7 @@ const BASE = require('./test_base').BASE;
             // Show all teams is drawn once active_teams.js is in: the list asks for it after its first paint (group_cards.js, phone_drawer.js), so wait for the row, not the first draw (task #23953)
             await waitFor(`!!document.querySelector('${list} [data-on-click="teams-show-all"]')`, `${width}: Show all teams is drawn`, 8000);
             await ev(`document.querySelector('${list} [data-on-click="teams-show-all"]').click(); true`);
-            await waitFor(`/Show active teams only/.test(document.querySelector('${list}').innerText)`, `${width}: Show all teams opens`, 4000);
+            await waitFor(`/Hide asleep teams/.test(document.querySelector('${list}').innerText)`, `${width}: Show all teams opens`, 4000);
             v = await seen();
             assert.ok(v.ids.includes('idle1-lead-id') && v.ids.includes('idle2-lead-id') || v.teams.length >= 6, `${width}: the idle teams are listed with Show all teams ` + JSON.stringify(v));
             assert.ok(!v.fold && !v.text && gone.every(id => !v.ids.includes(id)) && !v.teams.some(t => /gone/i.test(t)), `${width}: Show all teams lists no archived team or agent ` + JSON.stringify(v));

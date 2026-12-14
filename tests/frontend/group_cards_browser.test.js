@@ -35,11 +35,15 @@ const SESSIONS = [
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`(() => { localStorage.removeItem('coral_collapsed_groups'); localStorage.removeItem('coral-group-by-team'); window.switchNavTab('agents'); window._coralSetLiveSessions(${JSON.stringify(SESSIONS)}); return true; })()`);
-        await waitFor(`document.querySelectorAll('.session-board-card').length >= 4`, 'the cards', 10000);
+        await waitFor(`document.querySelectorAll('.session-board-card').length >= 3`, 'the cards', 10000);
 
-        await run('team first: the teams come first, an all-sleeping team after the active one, then the workflows, then the folders', async () => {
+        await run('team first: the teams come first, an all-sleeping team behind the Asleep row (task #26576), then the workflows, then the folders', async () => {
             const order = await ev(`[...document.querySelectorAll('li.session-board-card, li.session-group-header[data-group-name]')].filter(li => !li.closest('.board-card-agents')).map(li => li.dataset.groupName || li.querySelector('.board-card-header').dataset.groupName)`);
-            assert.deepEqual(order, ['alpha', 'abacus', 'wf:Nightly', 'wf:Weekly', 'folder-a', 'folder-b'], JSON.stringify(order));
+            assert.deepEqual(order, ['alpha', 'wf:Nightly', 'wf:Weekly', 'folder-a', 'folder-b'], JSON.stringify(order));
+            await waitFor(`!!document.querySelector('li.teams-asleep-row button')`, 'the Asleep row (the module loads, then the list is drawn again)', 8000);
+            assert.equal(await ev(`document.querySelector('li.teams-asleep-row button').textContent.trim()`), 'Asleep · 1');
+            await ev(`document.querySelector('li.teams-asleep-row button').click(); true`); // one click opens it: the sleeping team follows the active one
+            await waitFor(`document.querySelectorAll('li.session-team-group').length === 2`, 'the Asleep group opens', 5000);
         });
         await run('a team card: its name, the team menu in its order, the Orchestrator first among its agents', async () => {
             const c = await ev(`(${CARD})(document.querySelector('li.session-team-group'))`);

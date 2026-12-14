@@ -1,6 +1,6 @@
 // The phone's page drawer lists every team in its Teams group, drawn and visible at 390 px (#17840, QA4 on #17457). The Inbox's Boards group (#17457) is drawn on no screen, so its code is gone; this pin is on what the person
 // sees today: the ☰ drawer from the Inbox, its Teams rows (seven boards from a stubbed /api/board/projects, two with an awake agent), each a visible touch target inside the page. Since #18744 the list follows the agent
-// list's active-teams rule: the two active teams, then Show all teams (5 idle), which lists all seven. Isolated dev server; found by name.
+// list's active-teams rule: the two active teams, then Asleep · 5, which lists all seven. Isolated dev server; found by name.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -28,7 +28,7 @@ const PROJECTS = NAMES.map(n => ({ project: n, board_id: n, board_label: n }));
         await waitFor(`${ROWS}.length === 3`, 'the active teams and the Show all row in the open drawer', 15000);
         await waitFor(`${ROWS}.every(e => e.getBoundingClientRect().height >= 40)`, 'the rows are drawn (the drawer has slid in)', 8000);
         let rows = await ev(ROW_OF);
-        assert.deepEqual(rows.map(r => r.name), ['alpha', 'gamma', 'Show all teams (5 idle)'], 'the active teams, then the row for the idle ones: ' + JSON.stringify(rows.map(r => r.name)));
+        assert.deepEqual(rows.map(r => r.name), ['alpha', 'gamma', 'Asleep · 5'], 'the active teams, then the row for the idle ones: ' + JSON.stringify(rows.map(r => r.name)));
         for (const r of rows) assert.ok(r.shown && r.w > 0 && r.h >= 40 && r.left >= 0 && r.right <= 390, 'a team row is drawn, visible and a touch target inside the page: ' + JSON.stringify(r));
         await ev(`document.querySelector('#nav-more-menu .nav-drawer-teams .nav-drawer-group').scrollIntoView({ block: 'start' }); true`);
         await shot('drawer-teams-active-390');
@@ -36,7 +36,7 @@ const PROJECTS = NAMES.map(n => ({ project: n, board_id: n, board_label: n }));
         await waitFor(`${ROWS}.length === ${NAMES.length + 1}`, 'every team after Show all teams', 8000);
         await waitFor(`${ROWS}.every(e => e.getBoundingClientRect().height >= 40)`, 'the rows are drawn', 8000);
         rows = await ev(ROW_OF);
-        assert.deepEqual(rows.map(r => r.name).filter(n => !/^Show/.test(n)).sort(), NAMES.slice().sort(), 'Show all teams lists every team: ' + JSON.stringify(rows.map(r => r.name)));
+        assert.deepEqual(rows.map(r => r.name).filter(n => !/^(Show|Asleep|Hide)/.test(n)).sort(), NAMES.slice().sort(), 'Show all teams lists every team: ' + JSON.stringify(rows.map(r => r.name)));
         for (const r of rows) assert.ok(r.shown && r.w > 0 && r.h >= 40 && r.left >= 0 && r.right <= 390, 'a team row is drawn, visible and a touch target inside the page: ' + JSON.stringify(r));
         assert.equal(await ev(`!!document.querySelector('#nav-more-menu .nav-drawer-teams .nav-drawer-group')`), true, 'under its Teams heading');
         await ev(`document.querySelector('#nav-more-menu .nav-drawer-teams .nav-drawer-group').scrollIntoView({ block: 'start' }); true`);

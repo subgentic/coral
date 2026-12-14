@@ -33,7 +33,7 @@ const IDLE = ['cli-msg-1', 'cli-msg-2', 'orch-notify-1', 'orch-notify-2', 'old-b
             await waitFor(`document.querySelectorAll('li.session-team-group').length >= 3`, at + 'the team cards', 10000);
             await waitFor(`${ROW}.length > 0`, at + 'the Show all teams row (the module loads, then the list is drawn again)', 10000);
             assert.deepEqual(await ev(NAMES), ['beta', 'alpha', 'gamma'], at + 'only the active teams, the newest message first');
-            assert.equal(await ev(ROW), 'Show all teams (5 idle)', at + 'the row says how many are left out');
+            assert.equal(await ev(ROW), 'Asleep · 5', at + 'the row says how many are left out');
             assert.equal(await ev(`document.querySelector('li.teams-show-all button').getAttribute('aria-expanded')`), 'false');
             // open team: listed even when idle
             await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(m => { m.state.selectedTeam = 'old-board'; return window._coralSetLiveSessions(${JSON.stringify(SESSIONS)}); }).then(() => true)`);
@@ -42,25 +42,25 @@ const IDLE = ['cli-msg-1', 'cli-msg-2', 'orch-notify-1', 'orch-notify-2', 'old-b
             await draw(SESSIONS);
             // Show all teams
             await ev(`document.querySelector('li.teams-show-all button').click(); true`);
-            await waitFor(`${ROW} === 'Show active teams only'`, at + 'every team after the click', 5000);
+            await waitFor(`${ROW} === 'Hide asleep teams'`, at + 'every team after the click', 5000);
             assert.equal((await ev(NAMES)).length, 8, at + 'all eight teams: ' + JSON.stringify(await ev(NAMES)));
             assert.equal(await ev(`localStorage.getItem('coral-teams-show-all')`), 'true', at + 'remembered in this browser');
-            // a reload keeps it, and "Show active teams only" undoes it
+            // a reload keeps it, and "Hide asleep teams" undoes it
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`window.switchNavTab('agents'); true`); await draw(SESSIONS);
-            await waitFor(`${ROW} === 'Show active teams only'`, at + 'the choice kept after a reload', 10000);
+            await waitFor(`${ROW} === 'Hide asleep teams'`, at + 'the choice kept after a reload', 10000);
             await ev(`document.querySelector('li.teams-show-all button').click(); true`);
-            await waitFor(`${ROW} === 'Show all teams (5 idle)'`, at + 'back to the active teams', 5000);
+            await waitFor(`${ROW} === 'Asleep · 5'`, at + 'back to the active teams', 5000);
             assert.deepEqual(await ev(NAMES), ['beta', 'alpha', 'gamma']);
             // searching lists every team that matches, idle or not
             await ev(`(() => { const i = document.getElementById('agent-search-input'); i.value = 'cli-msg'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await waitFor(`(${NAMES}).includes('cli-msg-1')`, at + 'a searched-for idle team is listed', 5000);
             assert.equal(await ev(ROW), '', at + 'no Show all row while searching');
-            // four teams or fewer: nothing hidden
+            // at any count a team of only asleep agents is behind the Asleep row (task #26576)
             await ev(`(() => { const i = document.getElementById('agent-search-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await draw(SESSIONS.filter(s => ['cli-msg-1', 'alpha', 'beta', 'gamma'].includes(s.board_project)));
-            assert.equal((await ev(NAMES)).length, 4, at + 'four teams are all listed');
-            assert.equal(await ev(ROW), '', at + 'and no row');
+            await waitFor(`${ROW} === 'Asleep · 1'`, at + 'four teams: the idle one is behind the Asleep row', 5000);
+            assert.equal((await ev(NAMES)).length, 3, at + 'the three active teams are listed');
             await ev(`localStorage.removeItem('coral-teams-show-all'); true`);
             console.log('PASS ' + at + 'active teams first, idle ones behind Show all teams, kept per browser, open and searched teams listed');
         }

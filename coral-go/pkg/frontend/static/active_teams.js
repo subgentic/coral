@@ -6,6 +6,7 @@ import { registerActions } from './actions.js';
 import { redrawLiveList } from './list_hooks.js';
 import { escapeHtml } from './utils.js';
 import { state } from './state.js';
+import { sessionTeamKey } from './server_base.js';
 import { _getGroupOrder } from './list_order.js';
 import { importOnce } from './import_once.js';
 
@@ -14,20 +15,18 @@ let needs = null; // team_row_needs.js, once it is in: it draws the Needs you ch
 importOnce('./team_row_needs.js').then(m => { needs = m; }).catch(() => {});
 /** The team menu's Needs you item ("" until team_row_needs.js is in; it draws the list again itself). */
 export const needsItem = team => needs ? needs.menuItem(team) : '';
-export const FEW = 4; // up to this many teams are all listed: nothing to hide
 const asleepOnly = list => list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0);
 const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
 const showingAll = () => browserLocal.get(KEY) === 'true';
 const searching = () => !!(document.getElementById('agent-search-input')?.value || '').trim();
 
-/** The row under the teams: Show all teams (n idle), or Show active teams only once they are all listed. */
-const row = (hide, n) => `<li class="teams-show-all" style="list-style:none;padding:var(--space-2, 8px) var(--space-3, 12px)"><button type="button" class="btn btn-quiet btn-small" data-on-click="teams-show-all" aria-expanded="${hide ? "false" : "true"}">${escapeHtml(hide ? `Show all teams (${n} idle)` : 'Show active teams only')}</button></li>`;
+/** The row under the teams: one folded "Asleep · n" (the teams whose agents are all asleep), or Hide asleep teams once they are listed (task #26576, the Operator: asleep teams sat among the working ones). A 44 px target. */
+const row = (hide, n) => `<li class="teams-show-all teams-asleep-row" style="list-style:none;padding:var(--space-2, 8px) var(--space-3, 12px)"><button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="teams-show-all" aria-expanded="${hide ? "false" : "true"}">${escapeHtml(hide ? `Asleep · ${n}` : 'Hide asleep teams')}</button></li>`;
 
-/** The entries ([key, sessions]) to draw: active first, newest message first when the person set no order; the array carries the row under it (.row). */
+/** The entries ([key, sessions]) to draw: active first, newest message first when the person set no order; the array carries the row under it (.row). A team of only asleep agents is behind the Asleep row at any number of teams. */
 export function pick(entries) {
-    if (entries.length <= FEW) return Object.assign([...entries], { row: '' }); // a few teams are all listed, in the order given: nothing to rank or hide
-    const open = state.selectedTeam, ordered = _getGroupOrder().length > 0;
-    const idle = entries.length <= FEW ? [] : entries.filter(([k, list]) => asleepOnly(list) && k !== open);
+    const open = state.selectedTeam, here = state.currentSession && sessionTeamKey(state.currentSession), ordered = _getGroupOrder().length > 0;
+    const idle = entries.filter(([k, list]) => asleepOnly(list) && k !== open && k !== here);
     const ranked = ordered ? entries : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (newest(b[1]) - newest(a[1])));
     const hide = !(showingAll() || searching()) && idle.length > 0, shown = hide ? ranked.filter(e => !idle.includes(e)) : ranked;
     shown.row = idle.length && !searching() ? row(hide, idle.length) : '';
