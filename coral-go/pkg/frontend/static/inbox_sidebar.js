@@ -1915,7 +1915,8 @@ for (const q of [PHONE_QUERY, '(pointer: coarse)']) matchMedia(q).addEventListen
 registerGroupSource('hub-inbox', {
     holdRedraw: true, // not redrawn under a held pointer (#12636): a row answered elsewhere would move the one under the finger
     newCount: () => document.querySelector('.inbox-needs-results:not(.saved-files-wrap)') ? needsListSpec().rows.filter(r => !drawnNeedsKeys.has(`${sessionServer(r)}:${r.session_id}`)).length : undefined, // rows that arrived while a pointer rested on the list (#15339, walk 23 M9)
-    signature: () => JSON.stringify([state.hub, state.servers, claudeSignedIn()]),
+    // Artifacts owns its live rows and preview. Inventory revisions must not replace that component.
+    signature: () => group === 'artifacts' ? '' : JSON.stringify([state.hub, state.servers, claudeSignedIn()]),
     toolbar: key => hubFrame(key) ? null : key === 'needs' ? inboxNeedsToolbar() : key === 'tasks' ? inboxTaskToolbar() : key === 'goals' ? inboxGoalsToolbar() : key === 'saved' ? inboxSavedToolbar() : key === 'activity' ? inboxActivityToolbar() : CH.CHAT_KEY.test(key) ? inboxChatsToolbar(key) : key === 'artifacts' ? IA.artifactsToolbar(() => renderFolderCounts()) : ({ search: { id: 'inbox-search', label: 'Search the Inbox' } }), // the page's toolbar line, the same shape for Needs you, Tasks and Saved (#7723)
     keys: () => GROUPS.map(g => g.key),
     redraw: () => renderInboxNav(true),
