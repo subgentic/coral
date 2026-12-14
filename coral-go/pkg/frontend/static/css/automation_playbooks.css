@@ -13,7 +13,6 @@
 .pb-group > .group-head .pb-folder { margin-left: 0; font-weight: var(--fw-regular); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pb-summary { min-width: 0; }
 .pb-summary-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.pb-summary-top > .dt-primary { flex: none; width: auto; }
 .pb-summary-top > .pb-muted { min-width: 0; white-space: normal; }
 .pb-summary > .pb-muted, .pb-summary > .pb-problem { font-size: var(--fs-md); margin-top: 4px; white-space: normal; }
 .pb-problem { color: var(--error-text); overflow-wrap: anywhere; }
@@ -44,7 +43,6 @@
     .pb-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 12px; }
     .pb-groups { border-inline: 0; border-radius: 0; }
     .pb-intro { margin-inline: 12px; }
-    .pb-group > .group-head { padding-inline: 12px; }
     .pb-group > .pb-table { margin-inline: 0; }
     .pb-toolbar .list-bar-search-row { display: contents; }
     .pb-toolbar .inbox-folder-head { grid-column: 1; grid-row: 1; gap: 6px; min-width: max-content; }
@@ -54,7 +52,7 @@
     .pb-show select, .pb-doc { min-height: 44px; }
     .pb-show select { width: 5rem; }
     .pb-toolbar .inbox-folder-head h2 { flex: none; width: auto; max-width: none; white-space: nowrap; }
-    .pb-group > .group-head { flex-wrap: wrap; gap: 4px 8px; }
+    .pb-group > .group-head { padding-inline: 12px; flex-wrap: wrap; gap: 4px 8px; }
     .pb-group > .group-head .pb-folder { flex-basis: 100%; order: 2; }
     .pb-group > .group-head > .pb-first { flex-basis: 100%; order: 3; margin-left: 0; }
     #group-table-view[data-group="automations:playbooks"] { --space-2xl: 12px; }
@@ -84,4 +82,4 @@ body[data-nav-tab=automations].playbooks-open #phone-fab-menu { display: none; }
 .pb-yaml mark { color: inherit; background: color-mix(in srgb, var(--warning-text) 16%, transparent); }
 
 
-.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row { grid-template-columns: 18px minmax(0, 1fr) auto minmax(104px, max-content); min-height: 64px; background: var(--bg-secondary); }
+

@@ -150,7 +150,7 @@
 
 .pb-summary .dt-primary { font-size: var(--fs-lg); }
 
-.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) 12rem 7rem; gap: 12px; padding: 9px 12px; align-items: start; }
+.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto minmax(104px, max-content); gap: 12px; padding: 9px 12px; align-items: start; min-height: 64px; }
 
 .pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row::after,
 .pb-table.dt-mode-normal .ir-native-title > .ir-kind,
@@ -183,3 +183,6 @@
     .pb-table.dt-mail-on .dt-mail-kind > .dt-mail-extra { grid-column: 1 / -1; padding: 0 12px 8px; }
     .pb-table.dt-mail-on .dt-row { background: var(--bg-secondary); }
 }
+
+.pb-summary-top > .dt-primary { flex: none; width: auto; }
+.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row:not(.pb-invalid) { background: var(--bg-secondary); }
