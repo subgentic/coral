@@ -426,6 +426,7 @@ node operator_ask_wake_source.test.mjs
 
 node guide_roster_source.test.mjs
 node artifact_source.test.mjs
+node artifact_preview_availability.test.mjs
 
 node artifact_viewer_callers.test.mjs
 
