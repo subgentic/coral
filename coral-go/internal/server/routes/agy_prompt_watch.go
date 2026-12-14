@@ -210,7 +210,7 @@ const (
 // derivation, so a request raised again (its menu drawn) opens it again. Only the exact line counts, so other output cannot close a wait.
 func (h *SessionsHandler) agyDeclinedFromScreen(input *SessionStateInput, name, agentType, sessionID string) {
 	n := len(input.Events)
-	if n == 0 || input.Events[n-1].Type != "permission_request" || h.backend == nil {
+	if n == 0 || input.Events[n-1].Type != "permission_request" || h.terminal == nil {
 		return
 	}
 	screen := h.hermesScreen(name, agentType, sessionID) // the cached, stamp-keyed read the Hermes fallback uses: an unchanged terminal costs nothing
