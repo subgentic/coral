@@ -512,9 +512,9 @@ export function applyReviewDecision(row, decision) {
 }
 
 /** The Operator decided a review (Approve): the row is out of the list at once, and a read that was already in flight cannot put it back. */
-export function settleReview(row) {
+export function settleReview(row, clearedEarlier = earlierVersions(row)) {
     revision++; invalidateArtifactReads();
-    const gone = new Set([row.reviewKey || `${row.team}:${row.id}`, ...earlierVersions(row).map(a => a.reviewKey)]); // the versions before it were settled with it (settleEarlierVersions)
+    const gone = new Set([row.reviewKey || `${row.team}:${row.id}`, ...clearedEarlier.map(a => a.reviewKey)]); // the versions before it were settled with it (settleEarlierVersions)
     reviewPager.remove(a => gone.has(a.reviewKey)); savedPager.remove(a => gone.has(a.reviewKey));
     for (const k of gone) { settledAt.set(k, revision); linkedReviews.delete(k); }
     items = items.filter(a => !gone.has(a.reviewKey)); saved = saved.filter(a => !gone.has(a.reviewKey));

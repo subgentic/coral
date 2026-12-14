@@ -107,7 +107,7 @@ async function decisionEarlier(m, row) {
     return [...found.values()];
 }
 
-async function settleEarlierVersions(m, row) {
+async function settleEarlierVersions(m, row, onCleared = () => {}) {
     let settled = 0, failed = 0;
     let earlier;
     try { earlier = await decisionEarlier(m, row); }
@@ -125,7 +125,7 @@ async function settleEarlierVersions(m, row) {
                     if (!r.ok) throw new Error(`HTTP ${r.status}`);
                 }
             }
-            settled++;
+            settled++; onCleared(e);
         } catch (e) { if (isCloud() && e.status === 404) continue; if (e.status === 409 && e.code === 'not_for_review') settled++; else failed++; }
     }
     return { settled, failed };
@@ -137,7 +137,7 @@ export async function approveRow(team, row, note = '', pictures = {}) { // note 
     let out; try { out = await decide(team, row, 'approve', undefined, String(note || '').replace(/\s+/g, ' ').trim(), false, '', false, pictures); } catch (error) { feedback.fail(error); throw error; }
     document.dispatchEvent(new CustomEvent('coral:review-approved', { detail: { team, id: row.id, at: out.review?.at || new Date().toISOString() } })); // an open viewer of this file says Approved at once, whoever approved it (the Inbox row, the viewer, a note)
     const m = await importOnce('./inbox_reviews.js').catch(() => null);
-    if (m) { out.earlier = await settleEarlierVersions(m, row).catch(e => ({ settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) })); m.settleReview(row); } feedback.done(); // the versions before the approved one are settled with it (#11533)
+    if (m) { const cleared = []; out.earlier = await settleEarlierVersions(m, row, e => cleared.push(e)).catch(e => ({ settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) })); m.settleReview(row, cleared); if (out.earlier.failed) await m.refreshReviews(true); } feedback.done(); // the versions before the approved one are settled with it (#11533)
     return out;
 }
 
