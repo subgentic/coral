@@ -70,9 +70,9 @@ function empty(q) {
 }
 function askLink(p) { if (p.state === 'invalid') return t('span'); return p.ask_count ? link(asksWord(p), () => showAsks(p)) : t('span', 'pb-muted', asksWord(p)); }
 function summary(p) {
-    const box = t('div', 'pb-summary'); box.append(DT.primaryButton(p.name, `Open ${p.name}`));
-    if (p.state === 'invalid') { box.append(t('div', 'pb-muted', 'takes no asks until the file loads'), t('div', 'pb-problem', p.reason)); }
-    else box.append(t('div', 'pb-muted', `Takes ${takes(p)}`), t('div', 'pb-muted', `${starts(p)} · ${ruleSummary(p)}`));
+    const box = t('div', 'pb-summary'), first = t('div', 'pb-summary-top');
+    first.append(DT.primaryButton(p.name, `Open ${p.name}`), t('span', 'pb-muted', p.state === 'invalid' ? 'takes no asks until the file loads' : `Takes ${takes(p)}`));
+    box.append(first, p.state === 'invalid' ? t('div', 'pb-problem', p.reason) : t('div', 'pb-muted', `${starts(p)} · ${ruleSummary(p)}`));
     return box;
 }
 function phoneExtra(p) {
@@ -87,15 +87,16 @@ export function table({ rows: shown, q, state, open }) {
         if (!shown.length) { root.append(empty(q)); return root; }
         if (failed) root.append(t('p', 'notice notice-error', 'These are the last playbooks read. The refresh failed.'), button('Try again', refresh));
         root.append(t('p', 'pb-intro', "An ask goes to the first playbook that takes it, in this order: this Coral's folder, then each repository. Read only: to change a playbook, edit its file."));
+        const frame = t('div', 'pane pane-frame pb-groups'); root.append(frame);
         const groups = new Map(); for (const p of shown) { if (!groups.has(p.folder)) groups.set(p.folder, []); groups.get(p.folder).push(p); }
         for (const [folder, items] of groups) {
             const group = t('section', 'pb-group'), h = t('div', 'group-head'); h.append(t('b', null, items[0].group), t('code', 'pb-folder', folder)); if (items[0].group === 'This Coral') h.append(t('span', 'pb-muted pb-first', 'checked first')); group.append(h);
-            const table = DT.dataTable({ label: `Playbooks in ${items[0].group}`, rows: items, rowKey: p => p.id, rowName: p => `${p.name}, ${p.state === 'invalid' ? 'Does not load' : 'Ready'}`, state, keepOrder: true, oneLine: true, resize: true,
+            const table = DT.dataTable({ label: `Playbooks in ${items[0].group}`, rows: items, rowKey: p => p.id, rowName: p => `${p.name}, ${p.state === 'invalid' ? 'Does not load' : 'Ready'}`, state, keepOrder: true, oneLine: true, resize: true, bare: true,
                 decorate: (p, tr) => tr.classList.toggle('pb-invalid', p.state === 'invalid'),
                 rowModes: { kind: 'item', file: 'code', kindLabel: 'Playbook', normalReviewed: true }, open,
                 columns: [{ key: 'order', label: 'Order', width: '2.5rem', cell: p => p.order ? String(p.order) : '–' }, { key: 'playbook', label: 'Playbook', width: 'grow', primary: true, cell: summary }, { key: 'asks', label: 'Asks', width: '12rem', cell: askLink }, { key: 'load', label: 'State', width: '8rem', cell: p => { const c = t('span', 'pb-last'); c.append(status(p)); const note = notes(p); if (note) c.append(note); return c; } }],
                 mail: p => ({ lead: { text: p.name }, kindIcon: t('b', 'pb-order', p.order ? String(p.order) : '–'), title: p.name, snippet: '', time: p.ask_count && p.last_ask ? shortWhen(p.last_ask) : '', extra: phoneExtra(p) }),
-            }).el; table.classList.add('pb-table'); group.append(table); root.append(group);
+            }).el; table.classList.add('pb-table'); group.append(table); frame.append(group);
         }
         return root;
     } };
