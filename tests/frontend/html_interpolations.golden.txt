@@ -195,7 +195,6 @@
 1	desktop_teams.js	closed?'':(allGroups.has(key)?own:own.slice(0,2)).map(s=>worker(s)).join('')
 1	desktop_teams.js	dot(s)
 1	desktop_teams.js	dot({...lead,working:t.agents.some(s=>s.working),waiting_for_input:!!attention.get(t.key)?.value})
-1	desktop_teams.js	groups(current,true)
 1	desktop_teams.js	groups(t)
 1	desktop_teams.js	mine.map(row).join('')
 1	desktop_teams.js	name

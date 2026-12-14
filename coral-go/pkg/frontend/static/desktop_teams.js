@@ -2,7 +2,6 @@
 import {loadStyles} from './lazy_styles.js';
 await loadStyles('desktop_teams.css');
 import {state} from './state.js';
-import {toggleAgentSleep} from './agent_actions.js';
 import {getListComparator} from './agent_filter.js';
 import {browserLocal} from './safe_storage.js';
 import {escapeHtml as esc,escapeAttr} from './html_escape.js';
@@ -38,27 +37,20 @@ export function syncDesktopTeams(rows=shown){shown=rows;const panel=document.get
  const html=isGroupedByServer()?serversShown().map(e=>{const own=rows.filter(s=>sessionServer(s)===e.id),collapsed=_isServerCollapsed(e.id);return serverGroupHeaderHtml(e,own.length,collapsed,_openServerDetails.has(e.id))+(collapsed?'':draw(own));}).join(''):draw(rows);
  if(renderedHTML!==html){renderedHTML=html;const active=document.activeElement,focus=active&&list.contains(active)?['data-on-click','data-team','data-session-id','data-server','data-group'].filter(k=>active.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(active.getAttribute(k))}"]`).join(''):'';list.innerHTML=html;if(focus)list.querySelector(focus)?.focus({preventScroll:true});}syncHeader(state.currentSession);return true;}
 async function openAgent(s){if(s)await (await importOnce('./sessions.js')).selectLiveSession(s.name,s.agent_type,s.session_id,sessionServer(s));syncHeader(s);}
-async function openPage(key,tab){closeRoster();await (await importOnce('./team_page.js')).openTeamPage(key,tab?{tab}:{});}
-function closeRoster(){document.querySelector('.desktop-team-roster')?.remove();document.querySelector('[data-desktop-roster]')?.setAttribute('aria-expanded','false');}
-export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTeamKey(s));current=t||null;document.body.classList.toggle('desktop-team-chat',!!t);const identity=document.getElementById('terminal-header-identity'),input=document.getElementById('command-input');if(!t){closeMore();document.getElementById('desktop-team-existing-actions')?.removeAttribute('id');document.getElementById('desktop-team-needs')?.remove();document.getElementById('desktop-team-identity')?.remove();document.querySelector('.desktop-team-header-actions')?.remove();if(input?.dataset.desktopTeamPlaceholder!==undefined){input.placeholder=input.dataset.desktopTeamPlaceholder;delete input.dataset.desktopTeamPlaceholder;}closeRoster();return;}if(!identity)return;let el=document.getElementById('desktop-team-identity');if(!el){el=document.createElement('span');el.id='desktop-team-identity';identity.after(el);}el.innerHTML=`<strong>${esc(t.name)}</strong><small>${esc(pulse(t).split(' · ')[0])} · Orchestrator${isRowLineShown('model')?' · '+esc(model(s)):''}</small>`;let actions=document.querySelector('.desktop-team-header-actions');if(!actions){actions=document.createElement('span');actions.className='desktop-team-header-actions';identity.parentElement.after(actions);}const extras=document.querySelector('#live-session-view .terminal-header-actions');if(extras)extras.id='desktop-team-existing-actions';const actionHTML=`<button type="button" class="btn btn-quiet" data-on-click="desktop-team-page" data-team="${escapeAttr(t.key)}">Team page</button><button type="button" class="btn btn-quiet" data-on-click="desktop-team-roster" data-desktop-roster aria-expanded="false" aria-label="Show ${Number(t.agents.length)} team agents"><span class="material-icons" aria-hidden="true">group</span> ${t.agents.length}</button><button type="button" class="btn btn-quiet" data-on-click="desktop-team-sleep">${s.sleeping?'Wake':'Sleep'}</button><button type="button" class="btn btn-quiet" data-on-click="desktop-team-more" aria-label="More team chat controls" aria-expanded="false" aria-controls="desktop-team-existing-actions"><span aria-hidden="true">⋯</span></button>`;if(actions.dataset.content!==actionHTML){actions.innerHTML=actionHTML;actions.dataset.content=actionHTML;}const count=attention.get(t.key);let needs=document.getElementById('desktop-team-needs');if(count?.value){if(!needs){needs=document.createElement('button');needs.id='desktop-team-needs';needs.type='button';needs.setAttribute('data-on-click','desktop-team-needs');document.querySelector('#live-session-view .terminal-header')?.after(needs);}needs.textContent=`${count.value} ${count.value===1?'item':'items'} waiting on you${count.firstReviewName?' · '+count.firstReviewName:''} · Review ›`;}else needs?.remove();if(input){if(input.dataset.desktopTeamPlaceholder===undefined)input.dataset.desktopTeamPlaceholder=input.placeholder;input.placeholder=`Message ${t.name}…`;}}
-function showRoster(){closeMore();if(document.querySelector('.desktop-team-roster')){closeRoster();return;}if(!current)return;const box=document.createElement('section');box.className='desktop-team-roster';box.setAttribute('aria-label',current.name+' agents');box.innerHTML=`<header><strong>${esc(current.name)}</strong><small>${current.agents.length} agents · ${current.agents.filter(s=>s.working).length} working</small><button type="button" class="btn btn-quiet" data-on-click="desktop-team-page" data-team="${escapeAttr(current.key)}">Team page</button></header>${groups(current,true)}`;document.querySelector('.terminal-header')?.after(box);document.querySelector('[data-desktop-roster]')?.setAttribute('aria-expanded','true');}
+async function openPage(key,tab){await (await importOnce('./team_page.js')).openTeamPage(key,tab?{tab}:{});}
+export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTeamKey(s));current=t||null;const input=document.getElementById('command-input');if(!t){document.getElementById('desktop-team-needs')?.remove();if(input?.dataset.desktopTeamPlaceholder!==undefined){input.placeholder=input.dataset.desktopTeamPlaceholder;delete input.dataset.desktopTeamPlaceholder;}return;}const count=attention.get(t.key);let needs=document.getElementById('desktop-team-needs');if(count?.value){if(!needs){needs=document.createElement('button');needs.id='desktop-team-needs';needs.type='button';needs.setAttribute('data-on-click','desktop-team-needs');document.querySelector('#live-session-view .terminal-header')?.after(needs);}needs.textContent=`${count.value} ${count.value===1?'item':'items'} waiting on you${count.firstReviewName?' · '+count.firstReviewName:''} · Review ›`;}else needs?.remove();if(input){if(input.dataset.desktopTeamPlaceholder===undefined)input.dataset.desktopTeamPlaceholder=input.placeholder;input.placeholder=`Message ${t.name}…`;}}
 registerActions({
     'desktop-team-view':el=>{browserLocal.set(KEY,el.dataset.desktopView);redrawLiveList();},
     'desktop-team-open':el=>{const t=teams.get(el.dataset.team);if(t?.lead)openAgent(t.lead);else if(t)openPage(t.key);},
     'desktop-team-fold':el=>{const k=el.dataset.team;folds.has(k)?folds.delete(k):folds.add(k);syncDesktopTeams();},
-    'desktop-team-show-all':el=>{allGroups.add(el.dataset.group);const roster=!!document.querySelector('.desktop-team-roster');closeRoster();syncDesktopTeams();if(roster)showRoster();},
-    'desktop-team-group':el=>{const k=el.dataset.group;closedGroups.has(k)?closedGroups.delete(k):closedGroups.add(k);const roster=!!document.querySelector('.desktop-team-roster');closeRoster();syncDesktopTeams();if(roster)showRoster();},
-    'desktop-worker-open':el=>{const s=state.liveSessions.find(s=>s.session_id===el.dataset.sessionId&&sessionServer(s)===el.dataset.server);closeRoster();openAgent(s);},
+    'desktop-team-show-all':el=>{allGroups.add(el.dataset.group);syncDesktopTeams();},
+    'desktop-team-group':el=>{const k=el.dataset.group;closedGroups.has(k)?closedGroups.delete(k):closedGroups.add(k);syncDesktopTeams();},
+    'desktop-worker-open':el=>{const s=state.liveSessions.find(s=>s.session_id===el.dataset.sessionId&&sessionServer(s)===el.dataset.server);openAgent(s);},
     'desktop-team-page':el=>openPage(el.dataset.team),
-    'desktop-team-needs':()=>current&&openPage(current.key,'needs'),
-    'desktop-team-sleep':()=>{const s=current?.lead;if(s){closeMore();toggleAgentSleep(s.name,s.agent_type,s.session_id,s.sleeping?'wake':'sleep');}},
-    'desktop-team-more':toggleMore,
-    'desktop-team-roster':showRoster
+    'desktop-team-needs':()=>current&&openPage(current.key,'needs')
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.desktop-team-roster')){closeRoster();document.querySelector('[data-desktop-roster]')?.focus();}});
 
 matchMedia('(min-width: 640px)').addEventListener('change',()=>{syncHeader(state.currentSession);redrawLiveList();});
-document.addEventListener('click',e=>{if(!e.target.closest('.desktop-team-roster, [data-desktop-roster]'))closeRoster();});
 
 // The shared Inbox count changes after reads and review actions as well as polls.
 document.addEventListener('coral:team-needs-count', e => {
@@ -69,21 +61,3 @@ document.addEventListener('coral:team-needs-count', e => {
         if (enabled()) syncDesktopTeams();
     });
 });
-
-// Keep the original controls and their handlers; only their desktop placement changes.
-function closeMore(restoreFocus=false) {
-    const open=document.body.classList.contains('desktop-team-more-open');
-    if(open)document.body.classList.remove('desktop-team-more-open'); // a write of the same value is still a page write: a message that changes nothing must write nothing (perf_budgets, #26381)
-    const button=document.querySelector('[data-on-click="desktop-team-more"]');
-    if(button&&button.getAttribute('aria-expanded')!=='false')button.setAttribute('aria-expanded','false');
-    if(open&&restoreFocus)button?.focus();
-}
-function toggleMore(button) {
-    if(document.body.classList.contains('desktop-team-more-open')){closeMore();return;}
-    closeRoster();
-    document.body.classList.add('desktop-team-more-open');
-    button.setAttribute('aria-expanded','true');
-    [...document.querySelectorAll('#desktop-team-existing-actions button, #desktop-team-existing-actions a')].find(el=>el.getClientRects().length)?.focus();
-}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMore(true);});
-document.addEventListener('click',e=>{if(!e.target.closest('.terminal-header-actions,[data-on-click="desktop-team-more"]'))closeMore();});

@@ -1,5 +1,5 @@
 /* #26271: desktop opt-in team rows, scoped away from the phone. */
-.desktop-team-choice, #desktop-team-identity, .desktop-team-header-actions, .desktop-team-roster, #desktop-team-needs { display: none; }
+.desktop-team-choice, #desktop-team-needs { display: none; }
 @media (min-width: 640px) {
  #desktop-team-needs { display: block; width: 100%; text-align: left; padding: 8px 16px; border: 0; background: var(--bg-tertiary); color: var(--warning); cursor: pointer; }
  .desktop-team-choice { display: flex; align-items: center; gap: 8px; padding: 8px 0; color: var(--text-muted); }
@@ -33,19 +33,4 @@
  .desktop-worker-group > button { padding: 6px 10px; color: var(--text-muted); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
  .desktop-team-workers { padding: 0 8px 4px 16px; }
  .desktop-team-page { padding: 8px 12px; color: var(--link-text); }
- .desktop-team-chat #terminal-header-identity { display: none; }
- #desktop-team-identity { display: flex; flex-direction: column; min-width: 0; }
- #desktop-team-identity strong { font-size: var(--fs-lg); }
- #desktop-team-identity small { color: var(--text-muted); font-size: var(--fs-sm); }
- .desktop-team-header-actions { display: flex; gap: 8px; margin-left: auto; }
- .desktop-team-header-actions button { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
- .desktop-team-header-actions .material-icons { font-size: var(--fs-xl); }
- .desktop-team-roster { display: block; position: absolute; top: 66px; right: 16px; z-index: 30; width: min(360px, calc(100vw - 32px)); max-height: 75vh; overflow: auto; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-secondary); box-shadow: var(--shadow-lg); }
- .desktop-team-roster header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 0 0 8px; border-bottom: 1px solid var(--border-color); }
- .desktop-team-roster header small { width: 100%; color: var(--text-muted); }
-}
-
-@media (min-width: 640px) {
- body.desktop-team-chat #live-session-view .terminal-header-actions { display: none !important; }
- body.desktop-team-chat.desktop-team-more-open #live-session-view .terminal-header-actions { display: flex !important; position: absolute; top: 100%; right: 8px; z-index: 35; max-width: calc(100% - 16px); flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
 }
