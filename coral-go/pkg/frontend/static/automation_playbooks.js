@@ -94,7 +94,7 @@ export function table({ rows: shown, q, state, open }) {
             const table = DT.dataTable({ label: `Playbooks in ${items[0].group}`, rows: items, rowKey: p => p.id, rowName: p => `${p.name}, ${p.state === 'invalid' ? 'Does not load' : 'Ready'}`, state, keepOrder: true, oneLine: true, resize: true, bare: true,
                 decorate: (p, tr) => tr.classList.toggle('pb-invalid', p.state === 'invalid'),
                 rowModes: { kind: 'item', file: 'code', kindLabel: 'Playbook', normalReviewed: true }, open,
-                columns: [{ key: 'order', label: 'Order', width: '2.5rem', cell: p => p.order ? String(p.order) : '–' }, { key: 'playbook', label: 'Playbook', width: 'grow', primary: true, cell: summary }, { key: 'asks', label: 'Asks', width: '12rem', cell: askLink }, { key: 'load', label: 'State', width: '8rem', cell: p => { const c = t('span', 'pb-last'); c.append(status(p)); const note = notes(p); if (note) c.append(note); return c; } }],
+                columns: [{ key: 'order', label: 'Order', width: '2.5rem', cell: p => p.order ? String(p.order) : '–' }, { key: 'playbook', label: 'Playbook', width: 'grow', primary: true, cell: summary }, { key: 'asks', label: 'Asks', width: '12rem', cell: askLink }, { key: 'load', label: 'State', width: '8rem', cell: p => { const c = t('span', 'pb-last'); const note = notes(p); if (note) c.append(note); c.append(status(p)); return c; } }],
                 mail: p => ({ lead: { text: p.name }, kindIcon: t('b', 'pb-order', p.order ? String(p.order) : '–'), title: p.name, snippet: '', time: p.ask_count && p.last_ask ? shortWhen(p.last_ask) : '', extra: phoneExtra(p) }),
             }).el; table.classList.add('pb-table'); group.append(table); frame.append(group);
         }
