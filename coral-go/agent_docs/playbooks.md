@@ -310,6 +310,24 @@ Open a row to read its location and matching order, team members' models and cap
 
 The playbook name on an Ask row and page opens its file. **See its asks** narrows Asks before the page limit, using the file as well as its visible search name. Changing the search or opening Asks normally clears that file scope. An ask no playbook took offers **See the playbooks**.
 
+### Team templates an Orchestrator makes
+
+A playbook's `team.template` may name a template your board's **Orchestrator** made with `coral-board template add`. Example for a one-member alert team:
+
+```bash
+coral-board template add pagerduty-solo --member Orchestrator --prompt-file solo.md
+coral-board template list           # this board's agent-made templates and whether the Operator approved each
+coral-board template show pagerduty-solo
+coral-board template remove pagerduty-solo
+```
+
+Trust rules (these are not the Operator's saved templates):
+
+- Only the board's launched Orchestrator (the seat Coral recorded, never a title a request names) can make, list or remove its own board's templates. The Hub cannot. `created_by` is the verified token's name, not text in the request.
+- A member has a name, `agent_type`, `model`, prompt, knowledge and reminders only. There is no field for permissions, tools, hooks or flags, so every member starts with the limits of whoever launches it (never above the caller's, never Bypass). Agent type and model must be ones Coral knows.
+- The name is unique on this computer and cannot be a built-in template's or one the Operator saved; the Operator's and built-in ones win on every lookup. At most 20 templates per board, 12 members each, bounded prompt and knowledge text.
+- The playbook loads at once (no restart), but an agent-made template starts no team until the **Operator approves** its exact agents on the Playbooks page or in New team. The approval is of a hash of the agents: any edit takes it back. Until then the playbook shows "Waiting for approval", and an ask for it is refused with `playbook_template_unapproved`.
+
 ### Local read API
 
 - `GET /api/playbooks` returns `{ playbooks: [...], matching_total, own_folder }`. A row has an opaque `id`, name, group, folder, path, file_label, order (0 for invalid), state (`ready` or `invalid`), reason, intake source/match/any, template/model overrides, workflow/rules, notes, ask_count and last_ask.
