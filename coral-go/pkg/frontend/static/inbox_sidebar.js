@@ -809,7 +809,11 @@ function goalDoneActions(g) {
         renderInboxNav(true);
     };
     const btn = (label, aria, cls, run) => { const b = DT.el('button', `btn btn-small ${cls}`, label); b.type = 'button'; b.setAttribute('aria-label', aria); b.addEventListener('click', e => { e.stopPropagation(); run(); }); return b; };
-    box.append(btn('Close goal', `Close goal ${g.id}: ${title}`, 'inbox-main-action inbox-approve-action', () => openGoalDone(g, true)), btn('Not yet', `Not yet for goal ${g.id}: ${title}`, '', () => hide('not-yet', 'Hidden until a task is added')));
+    const close = async () => {
+        const feedback = beginInboxAction(box.closest('.nl-row,tr'), `Opening goal: ${title}…`, { leave: false, minDuration: 150 });
+        try { await paintInboxAction(); openGoalDone(g, true); feedback.done(); } catch (error) { feedback.fail(error); }
+    };
+    box.append(btn('Close goal', `Close goal ${g.id}: ${title}`, 'inbox-main-action inbox-approve-action', close), btn('Not yet', `Not yet for goal ${g.id}: ${title}`, '', () => hide('not-yet', 'Hidden until a task is added')));
     const menu = [];
     box.append(btn('Dismiss', `Dismiss goal ${g.id}: ${title}`, 'btn-quiet inbox-goaldone-dismiss', () => hide('ignore', 'Dismissed')));
     if (!isGoalDoneRead(team, g)) menu.push({ label: 'Mark read', title: 'Keep it listed, out of the count', run: async () => { try { await markGoalDoneRead(team, g); said(`Goal ${g.id} is marked read.`); } catch (e) { said(`Not saved: ${e && e.message ? e.message : 'try again'}.`); } syncGoalDoneCount(); renderInboxNav(true); } }); // A sole read-state action is direct at the footer's right (#20203).
