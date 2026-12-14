@@ -243,6 +243,26 @@ const BASE = require('./test_base').BASE;
             check(await ev(`document.activeElement.dataset.rowKey==='remove-${at===3?2:at+1}'`),label+': removing row '+at+' focuses its next row, or the previous at the end');
             check(await ev(`document.activeElement!==document.body`),label+': focus never lands on body');
         }
+        // #26410: question answers are owned DOM, as on the Needs you ledger,
+        // rather than hover actions. Keys and the complete menu must click those controls.
+        await ev(`(() => {
+            const IR=window.__IR, root=document.getElementById('group-table-view');root.dataset.group='hub-inbox:needs';
+            const choices=document.createElement('div');choices.className='inbox-yesno-actions';window.__answerCalls=[];
+            for(const label of ['Approve','Deny','Write an answer']) {const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-label',label+', reply to the question');b.onclick=()=>window.__answerCalls.push(label);choices.append(b);}
+            const list=IR.rowList({label:'Questions'}), row=IR.rowOf({kind:'question',key:'question-owned',title:'Ship this?',choices,
+                open:{run(){}},more:[{label:'Dismiss',run(){}}]}).row;
+            list.append(row);root.replaceChildren(list);row.focus();return true;
+        })()`);
+        await key('a');check(await ev(`!!document.querySelector('.kbd-row-confirm')`),'owned question A asks for confirmation');
+        await key('Escape');check(await ev(`window.__answerCalls.length===0`),'owned question approval cancel sends nothing');
+        await key('a');await key('Enter');check(await ev(`window.__answerCalls.join()==='Approve'`),'owned question A confirms through existing button');
+        await key('r');check(await ev(`window.__answerCalls.join()==='Approve,Write an answer'`),'owned question R clicks Write an answer');
+        await key('.');await waitFor(`!!document.querySelector('[role=menu]:not([hidden])')`,'question actions menu');
+        for(const label of ['Approve','Deny','Write an answer','Dismiss']) check(await ev(`[...document.querySelectorAll('[role=menu]:not([hidden]) [role=menuitem]')].some(b=>b.textContent.trim()===${JSON.stringify(label)})`),'question menu includes '+label);
+        await key('Home');await key('ArrowDown');await key('ArrowDown');await key('Enter');
+        check(await ev(`window.__answerCalls.join()==='Approve,Write an answer,Deny'`),'question menu Deny clicks the same answer control');
+        await ev(`document.querySelector('.ir-row').focus();document.querySelector('.ir-choices button').disabled=true;true`);
+        await key('a');check(await ev(`!document.querySelector('.kbd-row-confirm') && window.__answerCalls.length===3`),'disabled question approval does not run or ask');
         console.log('9. Letter switch, fields and the grouped help');
         await ev(`window.__mountKeys('Automations');true`);
         await ev(`window.__kbdModule.setLetters(false);true`);const offPage=await page();await key('g');await key('a');check(await page()===offPage,'G-jumps switch off with row letters');await key('j');check(await ev(`document.activeElement.dataset.rowKey==='Automations-1'`),'J is off');await key('ArrowDown');check(await ev(`document.activeElement.dataset.rowKey==='Automations-2'`),'arrows remain on');

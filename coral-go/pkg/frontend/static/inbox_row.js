@@ -430,16 +430,20 @@ export function rowHeader(o) {
 function keyboardRowAction(row, key) {
     const rec = models.get(row); if (!rec) return null;
     const { m, x } = rec;
+    // Answer controls belong to the view (Needs you passes a DOM node). Reuse
+    // their clicks, including the view's read/claim/disabled guards, for keys too.
+    const choices = m.choices instanceof Node ? [...m.choices.querySelectorAll('button')]
+        .filter(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[hidden], .inbox-row-more'))
+        .map(b => ({ label: b.textContent.trim(), run: () => b.click() })) : m.choices?.actions || [];
+    const actions = [...(m.actions || []), ...choices, ...(m.more || [])].flatMap(a => a.menu || [a]);
     if (key === '.') return () => {
         const anchor = row.querySelector('[data-ir-ctl="menu"]') || row;
         if (!anchor.hasAttribute('data-kbd-all-actions')) { document.getElementById(anchor.getAttribute('aria-controls'))?.remove(); anchor.removeAttribute('aria-controls'); anchor.setAttribute('data-kbd-all-actions', ''); }
-        const flat = a => a.menu || [a];
-        openMenu(anchor, [...(m.open ? [{ label: 'Open', run: () => m.open.run ? m.open.run(row) : row.querySelector('.ir-name')?.click() }] : []), ...(m.actions || []).flatMap(flat), ...(m.more || []).flatMap(flat), ...(m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: () => m.star.run(anchor) }] : [])], x);
+        openMenu(anchor, [...(m.open ? [{ label: 'Open', run: () => m.open.run ? m.open.run(row) : row.querySelector('.ir-name')?.click() }] : []), ...actions, ...(m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: () => m.star.run(anchor) }] : [])], x);
     };
     if (key === 's' && m.star) return () => m.star.run(row.querySelector('[data-ir-ctl="star"]') || row);
-    const labels = { a: /^(Approve|Allow|Accept)$/, d: /^(Deny|Request changes)$/, r: /^(Reply|Answer)$/, e: /^(Done|Dismiss)$/ };
+    const labels = { a: /^(Approve|Allow|Accept)$/, d: /^(Deny|Request changes)$/, r: /^(Reply|Answer|Write an answer)$/, e: /^(Done|Dismiss)$/ };
     const match = labels[key]; if (!match) return null;
-    const actions = [...(m.actions || []), ...(m.more || [])].flatMap(a => a.menu || [a]);
     const action = actions.find(a => match.test(a.label));
     return action && (() => action.run(row));
 }
