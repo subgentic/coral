@@ -58,6 +58,8 @@ export const ACCEPTED_START_CSS = 106343;
 // #26440 other-account card +81 (lazy follow-up for v2.1.48), #26424 PDF preview +39, #26423 Open in Finder +10, #26411 focus back to Inbox rows +6. Start CSS +20 (#26473) stays under ACCEPTED_START_CSS. Remove once main carries it.
 // Task #26538 (desktop Teams row menu, the Operator): Orchestrator approved +76 gz start JS (2026-12-14 18:13Z) on the v2.1.47 gate-fix head (394851 -> 394927, go1.26.11).
 // #26540: Orchestrator authorized up to ~100 gz bytes for live large-text updates (2026-12-14); measured +73 against 45d1ecdfe2 (394927 + 73 = 395000 on release/v2148). Remove once main carries it.
+// Task #26563: Orchestrator approved +20 gz start JS on 2026-12-14 21:12Z (394927 -> 394947, go1.26.11) for retained artifact previews and deletion notices; start CSS unchanged. Remove once main carries it.
+// v2148 merged: #26540 and #26563 together re-measured (Orchestrator 2026-12-14 21:25Z: set to the merged value). Remove once main carries it.
 export const ACCEPTED_START_APP = 395000;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
