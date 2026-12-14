@@ -1022,3 +1022,34 @@ func TestHelpAndUsageErrorsMakeNoRequest(t *testing.T) {
 		}
 	}
 }
+
+// #26607: a server that answers the wait poll at once with a status that is not "resolved" does not make `wait --block` spin: it pauses between looks and gives up after a few.
+func TestWaitBlockGivesUpOnAServerThatNeverResolvesAtOnce(t *testing.T) {
+	isolateBoardEnv(t)
+	saveState(&boardState{Project: "wait-proj", JobTitle: "Dev"})
+	prevR, prevP, prevL := waitFastReturn, waitFastPause, waitFastLimit
+	waitFastReturn, waitFastPause, waitFastLimit = time.Minute, time.Millisecond, 5
+	defer func() { waitFastReturn, waitFastPause, waitFastLimit = prevR, prevP, prevL }()
+	polls := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/waits/poll") {
+			polls++
+			w.Write([]byte(`{"status":"expired"}`))
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		w.Write([]byte(`{"id":1,"status":"active"}`))
+	}))
+	defer ts.Close()
+	oldURL := serverURL
+	serverURL = ts.URL
+	defer func() { serverURL = oldURL }()
+	oldArgs := os.Args
+	os.Args = []string{"coral-board", "wait", "--from", "Orchestrator", "--block"}
+	defer func() { os.Args = oldArgs }()
+	exited := captureExit(t, cmdWait)
+	if !exited || polls != 5 {
+		t.Fatalf("exited=%v polls=%d (want an exit after 5 quick answers)", exited, polls)
+	}
+}

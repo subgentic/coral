@@ -211,7 +211,7 @@ retry:
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				if _, status, err := resourceCall("POST", "/"+*pool+"/renew", map[string]any{"subscriber_id": me}); err == nil && status == http.StatusConflict {
+				if _, status, err := resourceCall("POST", "/"+*pool+"/renew", map[string]any{"subscriber_id": me}); err == nil && renewMeansLost(status) {
 					close(lost) // not ours any more: kicked, or the lease ran out
 					cancelRun()
 					return

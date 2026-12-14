@@ -210,10 +210,19 @@ func registerWait(w waitArgs, subscriberID, sessionName string) {
 
 // blockUntilResolved long-polls the wait until it resolves. A non-2xx (a key-protected Coral answering 401, a 500)
 // makes the 30 s long-poll return at once: it exits instead of spinning against the server with no delay (#3589).
+// A poll that comes back in under waitFastReturn without resolving is not a long-poll doing its work (it holds 30 s): a server that answers at once with some other status would make this loop spin (#26607). The loop pauses waitFastPause between such answers and gives up after waitFastLimit in a row. Tests shorten them.
+var (
+	waitFastReturn = 5 * time.Second
+	waitFastPause  = 2 * time.Second
+	waitFastLimit  = 30
+)
+
 func blockUntilResolved(project, subscriberID string) {
 	fmt.Println("\nBlocking until wait resolves...")
 	pollClient := clihttp.Client(65 * time.Second)
+	fast := 0
 	for {
+		began := time.Now()
 		req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/board/%s/waits/poll?subscriber_id=%s&timeout=30", serverURL, url.PathEscape(project), url.QueryEscape(subscriberID)), nil)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Poll error:", err)
@@ -236,6 +245,16 @@ func blockUntilResolved(project, subscriberID string) {
 		if s, _ := pollResult["status"].(string); s == "resolved" {
 			fmt.Println("Wait resolved.")
 			return
+		}
+		if time.Since(began) < waitFastReturn {
+			fast++
+			if fast >= waitFastLimit {
+				fmt.Fprintln(os.Stderr, "The server keeps answering the wait poll at once without resolving it: giving up. Run the wait again.")
+				clierr.Exit1()
+			}
+			time.Sleep(waitFastPause) // sleep-ok: a server that answers at once must not be asked in a tight loop
+		} else {
+			fast = 0
 		}
 	}
 }

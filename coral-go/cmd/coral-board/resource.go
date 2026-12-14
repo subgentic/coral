@@ -55,6 +55,23 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
 // resourcePoll is how often a waiting claim looks again; a test shortens it.
 var resourcePoll = 3 * time.Second
 
+// waitNoProgress is how long a claim --wait may see its place in line stay the same before it gives up (#26607: a wait whose claim was gone sat 6 hours). A test shortens it.
+var waitNoProgress = 2 * time.Hour
+
+// waitPollAfter is the pause before the next look when the place has not changed for `same` looks: the poll slows down to five times its base, so a long wait is not a tight loop.
+func waitPollAfter(same int) time.Duration {
+	d := resourcePoll + resourcePoll*time.Duration(same)/10
+	if max := 5 * resourcePoll; d > max {
+		d = max
+	}
+	return d
+}
+
+// renewMeansLost: the server says the slot is not this run's any more (409 not holder), or knows no such claim at all (404, 410).
+func renewMeansLost(status int) bool {
+	return status == http.StatusConflict || status == http.StatusNotFound || status == http.StatusGone
+}
+
 func resourceFail(what string, err error, status int, data []byte) {
 	fmt.Fprintln(os.Stderr, what+": "+clierr.Describe(err, status, data))
 	exitFn(1)
@@ -513,8 +530,10 @@ func resourceClaim(rest []string) {
 	if res.Entry.ID > 0 {
 		body["poll_entry"] = res.Entry.ID // the place this wait queued: if it is released or kicked, the wait ends instead of queueing again (#20345)
 	}
+	same, unplaced := 0, 0 // looks since the place last changed; looks in a row that found no place in line at all
+	movedAt := time.Now()
 	for {
-		time.Sleep(resourcePoll) // sleep-ok: the poll between looks at the line while waiting for a turn
+		time.Sleep(waitPollAfter(same)) // sleep-ok: the poll between looks at the line while waiting for a turn
 		data, status, err = resourceCall("POST", "/"+name+"/claim", body)
 		if status == http.StatusGone {
 			fmt.Fprintln(os.Stderr, "Your place in line for "+plainText(rest[0])+" was cancelled (released or removed): nothing was claimed and the command was not run.")
@@ -541,6 +560,26 @@ func resourceClaim(rest []string) {
 		if res.Place != last {
 			fmt.Printf("You are number %d in line.\n", res.Place)
 			last = res.Place
+			same, movedAt = 0, time.Now()
+		} else {
+			same++
+		}
+		// #26607: a server that no longer knows the claim answers "not granted" with no place in line; waiting on is waiting forever
+		if res.Place <= 0 {
+			unplaced++
+		} else {
+			unplaced = 0
+		}
+		if unplaced >= 3 || time.Since(movedAt) >= waitNoProgress {
+			_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me})
+			why := "the server no longer has it"
+			if unplaced < 3 {
+				why = "your place in line did not change for " + waitNoProgress.Round(time.Second).String()
+			}
+			fmt.Fprintln(os.Stderr, "Your claim on "+plainText(rest[0])+" is gone ("+why+"): nothing was run. Run the command again.")
+			notQueued("the claim on " + plainText(rest[0]) + " was gone")
+			exitFn(4)
+			return
 		}
 		if !until.IsZero() && time.Now().After(until) {
 			_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "keep_place": true}) // the place is kept for a few minutes (#13706); a slot that comes to it waits two minutes for the agent, then passes on
@@ -624,7 +663,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				if data, status, err := renewCall("/"+name+"/renew", map[string]any{"subscriber_id": me}); err == nil && status == http.StatusConflict {
+				if data, status, err := renewCall("/"+name+"/renew", map[string]any{"subscriber_id": me}); err == nil && renewMeansLost(status) {
 					lostWhy = lostReason(data)
 					close(lost)
 					cancelRun()
