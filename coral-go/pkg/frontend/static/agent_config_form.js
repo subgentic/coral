@@ -332,7 +332,7 @@ function acfAutoPermissionsHtml(container, opts, { showAutoPermissions, agentTyp
         autoPermissionsHTML = `
             <label>Permission mode
                 <select class="acf-permission-mode" data-on-change="perm-mode-describe" data-initial="${escapeAttr(permModeVal)}">
-                    <option value="default"${permModeVal === 'default' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'default'))}">${String(v.agentType).toLowerCase() === 'codex' ? 'Default (Auto: full access)' : 'Default'}</option>
+                    <option value="default"${permModeVal === 'default' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'default'))}">Default</option>
                     <option value="plan"${permModeVal === 'plan' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'plan'))}">Plan</option>
                     <option value="acceptEdits"${permModeVal === 'acceptEdits' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'acceptEdits'))}">Accept edits</option>
                     <option value="auto"${permModeVal === 'auto' ? ' selected' : ''} title="${escapeAttr(permissionDescription(v.agentType, 'auto'))}">Auto</option>
@@ -527,8 +527,15 @@ function placeAcfCliLine(container, opts) {
     _checkAgentCLI(container.querySelector('.acf-agent-type')?.value || 'claude', cliWarningOf(container));
 }
 
+/** Codex's Default is Auto: full access, no approval prompts (the Operator's #21335 ruling), so its pick says so (#26415); every other CLI's stays Default. Follows the provider, which can change after the form is built. */
+export function labelCodexDefault(container, agentType) {
+    const o = container.querySelector('.acf-permission-mode option[value="default"]');
+    if (o) o.textContent = String(agentType).toLowerCase() === 'codex' ? 'Default (Auto: full access)' : 'Default';
+}
+
 function wireAcfAgentType(container) {
     container._acfLastType = container.querySelector('.acf-agent-type')?.value || 'claude';
+    labelCodexDefault(container, container._acfLastType);
     container.querySelector('.acf-agent-type')?.addEventListener('change', () => {
         const agentType = container.querySelector('.acf-agent-type')?.value || 'claude';
         keepModelPerProvider(container, agentType);
@@ -537,6 +544,7 @@ function wireAcfAgentType(container) {
         setThinking(container, undefined); // a provider has its own levels: the choice goes back to Default and is not sent (#7391; only a provider resets the Model and Thinking)
         // Still showing the default (nobody picked a mode here): it follows the agent type, Auto for Claude and the other CLIs' own default (#5836)
         syncDefaultPermissionMode(container.querySelector('.acf-permission-mode'), _settingsFor(_acfServer(container)), agentType);
+        labelCodexDefault(container, agentType);
         const permMode = container.querySelector('.acf-permission-mode')?.value || 'default';
         const flagsEl = container.querySelector('.acf-flags');
         if (flagsEl) flagsEl.value = _stripPermFlags(_normalizePermFlagsForAgent(flagsEl.value, agentType, permMode));

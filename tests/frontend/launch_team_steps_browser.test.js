@@ -93,7 +93,7 @@ const { coralReady } = require('./helpers/wait');
             m._syncTeamMembers(); return true; })()`);
         assert.equal(await modeOf('Plain'), 'default mode'); assert.equal(await modeOf('Planner'), 'Plan mode');
         // the rule (#6425): an explicit Mode (the member's own, else the team's) is applied and capabilities only narrow it; with no Mode the capabilities decide
-        assert.equal(await modeOf('Open'), 'default mode', 'team Mode Default is Auto for Codex (#21335): four chips narrow nothing');
+        assert.equal(await modeOf('Open'), 'Default (Auto: full access) mode', 'team Mode Default is Auto for Codex (#21335): four chips narrow nothing');
         assert.equal(await modeOf('Careful'), 'Read-only sandbox');
         const setTeamMode = v => ev(`(() => { const e = document.getElementById('team-permission-mode'); e.value = ${JSON.stringify(v)}; import((window.__coralStatic || '/static/') + 'team_dialogs.js').then(m => m._syncTeamMembers()); return true; })()`);
         await setTeamMode('plan'); await waitFor(`${roleRow('Open')}.querySelector('.team-agent-summary').lastElementChild.textContent.startsWith('Plan')`, 'Plan');
