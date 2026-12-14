@@ -1,0 +1,89 @@
+// Task #26436 (the Operator on the 2.1.46-rc1 DMG, 07:50Z): with the Teams view, an open team's members were drawn in a narrow column beside its header line (the list's `.session-list li`,
+// display: flex, out-ranked `.desktop-team-row`), cut to about six letters; asleep members looked awake and "7/71 working · 64 ready" read as everyone woken. Now, at 1280 and with a narrow
+// (310 px) sidebar: an open team lists its members under its line, full width, with the Agents view's own rows and grouping (the asleep folded, the archived left out); the team row is its
+// name and count, the Orchestrator's activity and model, and "1 working · 6 ready · 4 asleep", with no time; a Team page icon button sits left of the chevron (44 px, "Open team page", not
+// the row's click); the Teams heading is "Teams · N" alone. Isolated dev server, the harness's stand-in agents.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const BASE = require('./test_base').BASE;
+const { framesJs } = require('./helpers/wait');
+const { TOUCH_AREA } = require('./helpers/touch_area');
+const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const shot = require('./helpers/browser_shot')(Page);
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const [width, side] of [[1280, null], [1280, 310], [1024, 310]]) {
+            const at = `${width} px, sidebar ${side || 'default'}: `;
+            await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: false });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+            await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'true'); localStorage.removeItem('coral-status-folded'); ${side ? `localStorage.setItem('coral-sidebar-width', '${side}');` : `localStorage.removeItem('coral-sidebar-width');`} return true; })()`);
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+            await ev(`(() => { window.__m.agents = {};
+                const names = ['Orchestrator', 'Backend Dev', 'DevOps', 'Frontend Dev', 'Security', 'UI Accessibility', 'Docs Writer', 'Waiting One', 'Lead Developer', 'QA Engineer', 'UI UX', 'Beta Tester', 'Old Worker'];
+                const asleep = ['Lead Developer', 'QA Engineer', 'UI UX', 'Beta Tester'];
+                for (const [i, name] of names.entries()) window.__m.add(name, name[0], 3, { board_project: 'coral-go-team', display_name: name, board_is_orchestrator: i === 0, sleeping: false });
+                T.state.liveSessions = Object.values(window.__m.agents).map(a => ({ ...window.__m.entry(a), model: 'claude-opus-5-5', working: a.name === 'Backend Dev', waiting_for_input: a.name === 'Waiting One', sleeping: asleep.includes(a.name), archived: a.name === 'Old Worker', board_task: ['Backend Dev', 'DevOps', 'Frontend Dev'].includes(a.name) ? { id: 1, title: 'Work' } : null }));
+                T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            await ev(`(() => { document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); return true; })()`); // the harness's Agents section starts folded (no agents at load): open it, so the rows have a size
+            await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, at + 'one team row, on screen', 8000);
+            await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(), true`);
+            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item')`, at + 'the team opens with the Agents view rows', 4000);
+            await ev(framesJs(4));
+
+            // the members under the line, full width
+            const p = await ev(`(() => { const r = e => e.getBoundingClientRect(), row = document.querySelector('.desktop-team-row'), line = row.querySelector('.desktop-team-line'), body = row.querySelector('.desktop-team-agents');
+                const rows = [...body.querySelectorAll('.session-group-item')].filter(e => e.getClientRects().length);
+                return { row: [Math.round(r(row).left), Math.round(r(row).width)], line: [Math.round(r(line).left), Math.round(r(line).bottom), Math.round(r(line).width)], body: [Math.round(r(body).left), Math.round(r(body).top), Math.round(r(body).width)],
+                    n: rows.length, narrowest: Math.min(...rows.map(e => Math.round(r(e).width))), display: getComputedStyle(row).display }; })()`);
+            assert.ok(p.row[1] > 150 && p.body[2] > 0 && p.n >= 3, at + 'the boxes are on screen ' + JSON.stringify(p));
+            assert.equal(p.display, 'block', at + 'the team row is a block, not a flex row ' + JSON.stringify(p));
+            assert.ok(p.body[1] >= p.line[1] - 1, at + 'the members are under the header line, not beside it ' + JSON.stringify(p));
+            assert.ok(p.body[2] >= p.row[1] * 0.85 && p.narrowest >= p.row[1] * 0.8, at + 'and about as wide as the row ' + JSON.stringify(p));
+
+            // the Agents view's grouping: the asleep folded, the archived never a row, the groups count the awake
+            const g = await ev(`(() => { const body = document.querySelector('.desktop-team-agents'); return {
+                subs: [...body.querySelectorAll('.status-sub')].map(s => [s.querySelector('.status-name').textContent.trim(), Number(s.querySelector('.session-group-count').textContent)]),
+                fold: [...body.querySelectorAll('.sleeping-summary-row:not(.archived-summary-row)')].map(f => f.textContent.replace(/\\s+/g, ' ').trim()),
+                rows: [...body.querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId) }; })()`);
+            assert.ok(g.fold.some(f => /^4 sleeping agents/.test(f)), at + 'the four asleep are the sleeping line ' + JSON.stringify(g));
+            const ids = await ev(`Object.fromEntries(T.state.liveSessions.map(s => [s.display_name, s.session_id]))`);
+            assert.ok(!g.rows.some(id => ['Lead Developer', 'QA Engineer', 'UI UX', 'Beta Tester', 'Old Worker'].map(n => ids[n]).includes(id)), at + 'no asleep or archived row while folded ' + JSON.stringify(g));
+            assert.deepEqual(g.subs.find(x => x[0] === 'No task'), ['No task', 4], at + 'No task counts the awake ' + JSON.stringify(g));
+            // the same rows as the Agents view's card for this team (the Operator: "the way the Agents view does")
+            await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'agents'); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            await waitFor(`!document.querySelector('.desktop-team-row') && !!document.querySelector('.board-card-agents .session-group-item')`, at + 'the Agents view draws the team card', 4000);
+            await shot(shotName(width, side, 'agents-view'));
+            const agentsView = await ev(`[...document.querySelector('.board-card-agents').querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId)`);
+            const agentsCount = await ev(`document.querySelector('.board-card-header .session-group-count').textContent.trim()`);
+            await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item')`, at + 'back to Teams, the team still open', 4000);
+            await shot(shotName(width, side, 'teams-view'));
+            assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), agentsCount, at + 'the team count is the Agents view card\'s count (the asleep are not counted)');
+            assert.deepEqual(g.rows, agentsView, at + 'the open team lists the Agents view card\'s rows, in its order');
+
+            // the team row: no time, the model line, the pulse, the Team page icon left of the chevron
+            const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.children].map(c => c.dataset.onClick) }; })()`);
+            assert.equal(line.times, 0, at + 'the team row has no time ' + JSON.stringify(line));
+            assert.match(line.smalls.at(-1), /^1 working · (6 ready|1 needs you) · 4 asleep$/, at + 'the pulse counts awake idle agents as ready (Waiting One becomes "1 needs you" once the Needs you count arrives) and says how many are asleep ' + JSON.stringify(line));
+            assert.ok(line.smalls.some(x => /Opus 5\.5/.test(x)), at + "the Orchestrator's model is on the team row " + JSON.stringify(line));
+            assert.deepEqual(line.order, ['desktop-team-open', 'desktop-team-page', 'desktop-team-fold'], at + 'the Team page icon sits just left of the chevron ' + JSON.stringify(line));
+            const icon = await ev(`(() => { const b = document.querySelector('.desktop-team-row .desktop-team-page-icon'); const a = (${TOUCH_AREA})(b); return { label: b.getAttribute('aria-label'), title: b.title, w: a.w, h: a.h, glyph: b.querySelector('.material-icons')?.textContent }; })()`);
+            assert.deepEqual([icon.label, icon.title, icon.glyph], ['Open team page', 'Open team page', 'group'], at + 'the icon is named ' + JSON.stringify(icon));
+            assert.ok(icon.w >= 43.5 && icon.h >= 43.5, at + 'and a 44 px target ' + JSON.stringify(icon));
+
+            const head = await ev(`[...document.querySelectorAll('.desktop-teams-section')][0].textContent.replace(/\\s+/g, ' ').trim()`);
+            assert.equal(head, 'Teams · 1', at + 'the heading is "Teams · N" alone');
+            assert.equal(await ev(`document.body.textContent.includes('Click to open Orchestrator')`), false, at + 'no "Click to open Orchestrator" hint');
+
+            // the icon opens the Team page and not the Orchestrator; the row still opens the Orchestrator
+            await ev(`document.querySelector('.desktop-team-row .desktop-team-page-icon').click(), true`);
+            await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length && T.state.selectedTeam === 'coral-go-team'`, at + 'the icon opens the Team page', 6000);
+            assert.equal(await ev(`!!document.querySelector('#live-session-view')?.getClientRects().length`), false, at + 'and not the Orchestrator');
+            await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click(), true`);
+            await waitFor(`!!document.querySelector('#live-session-view')?.getClientRects().length && document.querySelector('#terminal-header-identity')?.textContent.includes('Orchestrator')`, at + 'a click on the team row still opens its Orchestrator', 6000);
+        }
+        console.log('desktop_teams_row_layout_browser: ok');
+    } finally { try { client.close(); } catch {} }
+})().catch(e => { console.error(e); process.exit(1); });
