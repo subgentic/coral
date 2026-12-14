@@ -1,7 +1,7 @@
 // Reef fixtures use the Backend Dev's #22935 contract. No real agent is woken or mutated.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 const { BASE } = require('./test_base');
 (async () => {
   const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -9,9 +9,16 @@ const { BASE } = require('./test_base');
   // Observe the scheduler in the isolated frame, including visibility changes.
   const trace = `(()=>{
  if(!location.pathname.includes('/reef/'))return;
- const raf=window.requestAnimationFrame.bind(window);
+ // Count paints of the visible tank only. The iframe can schedule unrelated callbacks.
+ const proto=CanvasRenderingContext2D.prototype,draw=proto.drawImage;
  window.__reefFrames=0;
- window.requestAnimationFrame=cb=>raf(t=>{window.__reefFrames++;cb(t)});
+ proto.drawImage=function(...args){
+ if(this.canvas.id==='tank')window.__reefFrames++;
+ return draw.apply(this,args)
+ };
+ const cancel=window.cancelAnimationFrame.bind(window);
+ window.__cancelled=0;
+ window.cancelAnimationFrame=id=>{if(id)window.__cancelled++;cancel(id)};
  window.__setHidden=hidden=>{
  Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
  document.dispatchEvent(new Event('visibilitychange'));
@@ -73,10 +80,17 @@ const { BASE } = require('./test_base');
         '44px controls',
       );
       assert.equal(await ev(`${D}.querySelector('[data-agent-name="Builder"]').dataset.state`), 'idle');
-      await waitFor(`${W}.__reefFrames>1`, 'visible tank animates', 5000);
+      const initialPaint = await ev(`${W}.__reefFrames`);
+      await waitFor(`${W}.__reefFrames>${initialPaint}`, 'visible tank animates', 5000);
       if (width === 390 && theme === 'dark') {
-        const frozen = await ev(`(()=>{const w=${W};w.__setHidden(true);return w.__reefFrames})()`);
-        await ev(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))`);
+        const frozen = await ev(
+          `(()=>{const w=${W};w.__cancelled=0;w.__setHidden(true);return w.__reefFrames})()`,
+        );
+        assert.ok(
+          await ev(`${D}.hidden && ${W}.__cancelled>0`),
+          'visibility handler cancelled a scheduled frame',
+        );
+        await ev(framesJs(8, 1000));
         assert.equal(await ev(`${W}.__reefFrames`), frozen, 'hidden frame cancels animation');
         await ev(`${W}.__setHidden(false);true`);
         await waitFor(`${W}.__reefFrames>${frozen}`, 'visible frame restarts', 5000);
@@ -208,7 +222,10 @@ const { BASE } = require('./test_base');
       'reduced motion snapshot',
       5000,
     );
-    assert.equal(await ev(`${W}.__reefFrames`), 0, 'reduced motion never starts a frame loop');
+    const still = await ev(`${W}.__reefFrames`);
+    assert.ok(still > 0, 'still scene painted');
+    await ev(framesJs(8, 1000));
+    assert.equal(await ev(`${W}.__reefFrames`), still, 'reduced motion has no continuous paints');
     assert.equal(await ev(`${D}.getElementById('motion').hidden`), true);
     assert.ok(
       await ev(
