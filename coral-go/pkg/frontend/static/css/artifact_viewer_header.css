@@ -321,3 +321,10 @@
    and the content kind are known. The file name and Close remain usable. */
 .artifact-viewer.av-toolbar-pending .artifact-viewer-header > :not(.artifact-viewer-titlewrap):not(.artifact-viewer-closewrap),
 .artifact-viewer.av-toolbar-pending .artifact-viewer-titlewrap .artifact-viewer-details { visibility: hidden; }
+
+/* #26321: unresolved parts keep their toolbar space after the settle cap. */
+.artifact-viewer [data-toolbar-wait] { display: inline-flex !important; align-items: center; }
+.artifact-viewer [data-toolbar-wait] > :not(.av-toolbar-placeholder) { display: none !important; }
+.artifact-viewer .av-bar[data-toolbar-slot] { min-width: 230px; }
+.artifact-viewer .artifact-viewer-actions[data-toolbar-slot] { min-width: 230px; }
+.artifact-viewer .artifact-viewer-sharewrap[data-toolbar-slot] { min-width: 44px; }
