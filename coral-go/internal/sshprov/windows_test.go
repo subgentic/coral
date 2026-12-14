@@ -657,7 +657,7 @@ func TestWinBase64Lines(t *testing.T) {
 	}
 }
 
-// Task #26600: the Windows task restarts Coral after a failure (3 tries, a minute apart) and starts it at logon. An at-startup trigger would need the account's password (a task that runs without a logon
+// Task #26600 set the Windows task's restart-on-failure (3 tries, a minute apart); frontier showed (task #26615) that it does not restart a program that exits after it started, so the page says Coral does not restart there until the launcher of #26615 lands. The task starts at logon. An at-startup trigger would need the account's password (a task that runs without a logon
 // session cannot be Interactive), which this hub never holds: so there is none, and the principal stays the logged-on user with no password and no elevation.
 func TestTheWindowsTaskRestartsAfterAFailureAndHasNoAtStartupTrigger(t *testing.T) {
 	start, _ := remoteTextFor(OSWindows, CmdStartDaemon, "2.1.28", "pty", "@keep", "8420")
@@ -670,6 +670,10 @@ func TestTheWindowsTaskRestartsAfterAFailureAndHasNoAtStartupTrigger(t *testing.
 		if strings.Contains(start, bad) {
 			t.Errorf("the start script holds %q: it needs the account's password or more rights", bad)
 		}
+	}
+	if n := SupervisorNote(SupervisorTask); n == "" || strings.Contains(n, "restarts by itself") || !strings.Contains(n, "does not restart") {
+		// frontier (task #26615): the Task Scheduler setting did not restart a killed coral.exe, so the page must not say it does
+		t.Errorf("the Windows line claims a restart: %q", n)
 	}
 	if SupervisorNote(SupervisorTask) == "" {
 		t.Error("no line for a Windows PC")
