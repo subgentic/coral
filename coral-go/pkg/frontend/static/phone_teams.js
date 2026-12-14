@@ -8,7 +8,16 @@ import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_ba
 import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity } from './session_state.js';
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
-const { teamActivity, teamActivityText } = await importOnce('./team_activity.js');
+let teamActivity, teamActivityText, activityLoading = false;
+function activityReady() {
+    const activity = loadedModule('./team_activity.js');
+    if (activity) { ({teamActivity, teamActivityText} = activity); return true; }
+    if (!activityLoading) {
+        activityLoading = true;
+        importOnce('./team_activity.js').then(() => syncPhoneTeams()).catch(() => {}).finally(() => { activityLoading = false; });
+    }
+    return false;
+}
 
 const phone = () => window.matchMedia('(max-width: 639px)').matches;
 const esc = escapeHtml;
@@ -80,6 +89,7 @@ export function syncPhoneTeams() {
         host.querySelector('.phone-teams-tools')?.remove();
         syncPhoneTeamHeader(null);return;
     }
+    if (!activityReady()) return;
     const solo = collect();
     host.classList.toggle('phone-teams-no-cards', !teams.size && !solo.length);
     host.setAttribute('data-phone-teams', browserLocal.get('coral-phone-agents-view') === 'agents' ? 'agents' : 'teams');
