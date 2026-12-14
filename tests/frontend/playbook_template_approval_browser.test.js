@@ -4,7 +4,7 @@ const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
 const { BASE } = require('./test_base');
 const own = '/Users/sam/.coral/playbooks';
-const waiting = { slug: 'pagerduty-solo', name: 'pagerduty-solo', created_by: 'Orchestrator', hash: 'h1', approved: false, agents: [{ name: 'Orchestrator', agent_type: 'claude', model: 'opus', prompt: 'Take the alert <img src=x onerror=alert(1)> and fix it.' }] };
+const waiting = { slug: 'pagerduty-solo', name: 'pagerduty-solo', created_by: 'Orchestrator', hash: 'h1', approved: false, agents: [{ name: 'Orchestrator', agent_type: 'claude', model: 'opus', prompt: 'Take the alert <img src=x onerror=alert(1)> and fix it.', knowledge: 'Runbook: restart the <b>queue</b> first.', reminders: [{ text: 'Check the pager <i>again</i>', kind: 'daily', at: '09:00' }] }] };
 const base = { id: 'pb-' + '1'.padStart(24, '0'), name: 'pagerduty-alert', folder: own, path: own + '/pagerduty-alert.yaml', file_label: 'Coral playbooks folder: pagerduty-alert.yaml', group: 'This Coral', order: 1, state: 'ready', source: 'pagerduty', match: {}, any: true, template: 'pagerduty-solo', models: {}, rules: {}, notes: [], ask_count: 0, last_ask: '' };
 (async () => {
   const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -30,6 +30,10 @@ const base = { id: 'pb-' + '1'.padStart(24, '0'), name: 'pagerduty-alert', folde
       assert.match(notice, /Orchestrator made the team template pagerduty-solo/);
       assert.match(notice, /Take the alert <img src=x onerror=alert\(1\)> and fix it\./, 'the prompt is shown as text');
       assert.equal(await ev(`document.querySelectorAll('#playbook-detail .notice-info img').length`), 0, 'no markup from the prompt');
+      assert.match(notice, /Runbook: restart the <b>queue<\/b> first\./, 'the knowledge is shown as text');
+      assert.match(notice, /Check the pager <i>again<\/i>/, 'the reminder text is shown as text');
+      assert.match(notice, /daily, 09:00/, 'the reminder kind and time are shown');
+      assert.equal(await ev(`document.querySelectorAll('#playbook-detail .notice-info pre b, #playbook-detail .notice-info pre i').length`), 0, 'no markup from the knowledge or reminder');
       await ev(`[...document.querySelectorAll('#playbook-detail .notice-info button')].find(b=>b.textContent==='Approve this template').click();true`);
       await waitFor(`window.__posts.length===1`, 'the approval is sent');
       assert.deepEqual(await ev(`window.__posts[0]`), { hash: 'h1' }, 'the approval carries the hash of what was shown');
