@@ -638,11 +638,11 @@ func (h *SessionsHandler) WSTerminal(w http.ResponseWriter, r *http.Request) {
 	// after the initial pane dimensions.
 	wsWriteJSON(ctx, conn, map[string]any{"type": "terminal_hello", "input_acks": true})
 	if cut && redrawNudges.allow(name, time.Now()) { // a cut tail may hold only the lines an app changed last: ask it to paint its whole screen again, once per attach and at most every 5 s per session; the repaint comes on the live stream below, at the size the pane has (no resize)
-		go func() { // tmux may be slow (two commands): the stream does not wait for it
+		safego.Go("server/routes/websocket:redraw_after_cut", func() { // tmux may be slow (two commands): the stream does not wait for it
 			if err := rr.Redraw(name); err != nil && debugEnabled() {
 				slog.Info("[debug] ws/terminal redraw after a cut replay failed", "name", name, "error", err)
 			}
-		}()
+		})
 	}
 
 	var sizeTick <-chan time.Time
