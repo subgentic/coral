@@ -660,6 +660,7 @@ export function openArtifactViewer(hex, opts = {}) {
             slot.settled = true;
             if (gen !== _gen) return;
             el?.removeAttribute('data-toolbar-wait');
+            el?.removeAttribute('data-toolbar-slot');
             slot.placeholder?.remove();
         });
         return slot;
