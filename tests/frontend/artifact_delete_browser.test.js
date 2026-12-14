@@ -87,7 +87,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         await until(`!(${row})`, 'the row gone');
         st = await ev(`fetch('/api/artifacts/${hex}').then(r => r.status)`);
         const note = await ev(`((document.querySelector('#agentic-panel-artifacts .team-artifacts-status-live') || {}).textContent || '')`); // said in the panel's live region
-        check('Delete removes the row, closes the sheet, says so, and the artifact is gone (404)', !(await ev(`!!(${row})`)) && st === 404 && note === 'Deleted delete-me.txt.' && (await ev(`document.getElementById('agentic-detail-pane').hidden`)), JSON.stringify({ st, note }));
+        check('Delete removes the row, explains the missing file in its retained preview (#26563 Operator requirement), and the artifact is gone (404)', !(await ev(`!!(${row})`)) && st === 404 && note === 'Deleted delete-me.txt.' && (await ev(`!document.getElementById('agentic-detail-pane').hidden && /no longer available/.test(document.querySelector('#agentic-detail-pane .detail-doc').textContent) && document.querySelector('#agentic-detail-pane .detail-foot').hidden`)), JSON.stringify({ st, note }));
 
         // Not offered in the pop-out (its page is the agent, not the Operator's console).
         await ev(`document.body.classList.add('popout-mode'); true`);

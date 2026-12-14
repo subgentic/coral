@@ -269,9 +269,10 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             if (selectedBefore && detailKey() === itemKey(selectedBefore) && !model.items.some(it => itemKey(it) === itemKey(selectedBefore))) {
                 const hex = managedHex(selectedBefore);
                 if (hex) {
-                    const check = await serverFetch(inbox ? serverOf(selectedBefore) : server(), `/api/artifacts/${hex}/meta`, { signal: ctrl.signal }).catch(() => null);
+                    const { artifactMissing } = await importOnce('./artifact_preview_availability.js');
+                    const missing = await artifactMissing(hex, inbox ? serverOf(selectedBefore) : server(), { signal: ctrl.signal }).catch(() => false);
                     if (gen !== model.gen || key !== model.key) return;
-                    if (check?.status === 404) detailUnavailable(itemKey(selectedBefore));
+                    if (missing) detailUnavailable(itemKey(selectedBefore));
                 }
             }
             hooks.onCount?.(model.counts.all, false);

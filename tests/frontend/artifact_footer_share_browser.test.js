@@ -18,6 +18,8 @@ const WORLD = `(() => {
     const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } }));
     window.fetch = (u, o = {}) => {
         const url = new URL(String(u), location.origin), p = url.pathname, m = (o.method || 'GET').toUpperCase();
+        // #26563: existing fixture files have metadata; a real 404 means deleted.
+        if (p.endsWith('/meta')) return json({});
         if (p === '/api/team-artifacts' && m === 'GET') {
             window.__ta.push(url.search);
             const teams = url.searchParams.getAll('team'), q = (url.searchParams.get('q') || '').toLowerCase();
