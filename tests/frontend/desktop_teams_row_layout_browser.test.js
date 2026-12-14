@@ -63,8 +63,8 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), agentsCount, at + 'the team count is the Agents view card\'s count (the asleep are not counted)');
             assert.deepEqual(g.rows, agentsView, at + 'the open team lists the Agents view card\'s rows, in its order');
 
-            // the team row: no time, the model line, the pulse, the Team page icon left of the chevron
-            const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.children].map(c => c.dataset.onClick) }; })()`);
+            // the team row: no time, the model line, the pulse, the Team page icon left of the chevron (both in the row's tools on the name line since task #26532)
+            const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.querySelectorAll(':scope > button, :scope > .desktop-team-tools > button')].map(c => c.dataset.onClick) }; })()`);
             assert.equal(line.times, 0, at + 'the team row has no time ' + JSON.stringify(line));
             assert.match(line.smalls.at(-1), /^1 working · (6 ready|1 needs you) · 4 asleep$/, at + 'the pulse counts awake idle agents as ready (Waiting One becomes "1 needs you" once the Needs you count arrives) and says how many are asleep ' + JSON.stringify(line));
             assert.ok(line.smalls.some(x => /Opus 5\.5/.test(x)), at + "the Orchestrator's model is on the team row " + JSON.stringify(line));

@@ -12,7 +12,10 @@
  .desktop-teams-list .desktop-team-row { display: block; margin: 0 0 4px; } /* the list's own .session-list li (display: flex) out-ranked a bare .desktop-team-row: an open team's members sat in a column beside its line (task #26436) */
  .desktop-team-agents { padding: 0; margin: 0; list-style: none; }
  .desktop-team-row.is-selected { background: var(--chat-human-bg); }
- .desktop-team-line { display: flex; align-items: center; width: 100%; }
+ .desktop-team-line { position: relative; display: flex; align-items: center; width: 100%; --dt-tools: 72px; }
+ .desktop-team-tools { position: absolute; top: 0; right: 0; display: flex; } /* the Team page icon and the fold sit on the name's line; the lines under the name run the row's full width beneath them (task #26532, the Operator) */
+ .desktop-team-tools > button { align-items: flex-start; padding-top: calc(8px + (var(--fs-md) * var(--lh-ui) - var(--fs-xl)) / 2); }
+ .desktop-team-head { display: block; padding-right: var(--dt-tools); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
  .desktop-team-line > [data-on-click="desktop-team-open"] { display: flex; align-items: flex-start; flex: 1; gap: 8px; padding: 8px; min-width: 0; text-align: left; }
  .desktop-team-line button, .desktop-team-page { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
  .desktop-team-line button:hover, .desktop-team-page:hover { background: var(--bg-tertiary); border-radius: var(--radius-md); }
@@ -23,7 +26,7 @@
  .desktop-team-count { margin-left: 4px; }
  .desktop-team-count, .desktop-team-computer { color: var(--text-muted); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
  .desktop-team-computer { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0 3px; }
- .desktop-team-fold { flex: none; width: 28px; min-height: 32px; padding: 0; color: var(--text-muted); }
+ .desktop-team-fold { flex: none; display: inline-flex; justify-content: center; width: 28px; min-height: 44px; padding: 0; color: var(--text-muted); }
  .desktop-team-page-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; color: var(--text-muted); } /* the Team page, a 44 px icon button at the row's right (task #26436, the Operator) */
  .desktop-team-page-icon .material-icons { font-size: var(--fs-xl); }
  .desktop-team-dot { width: 8px; height: 8px; border: 1px solid var(--success); border-radius: 50%; flex: none; margin-top: 7px; }
