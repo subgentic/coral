@@ -1,5 +1,6 @@
-// #4204: "Name each agent's goal" (auto_goals) is on by default. Both Settings loaders
-// (modals.js and settings_core.js) show it checked when unset and as saved otherwise (the server
+// #4204, #26370: "Name each agent's goal" (auto_goals) is OFF by default (each goal is a claude --print
+// call on the person's account). Both Settings loaders (modals.js and settings_core.js) show it unchecked
+// when unset and as saved otherwise (the server
 // stores "true"/"false"; older Corals stored a JSON false as "False"); Apply saves a boolean; the
 // real Settings dialog has it; the server refuses anything but a boolean.
 const assert = require('node:assert/strict');
@@ -43,25 +44,25 @@ const BASE = require('./test_base').BASE;
     assert.equal(await put({ auto_goals: true }), 200, 'and back on');
 
     for (const mod of ['modals.js', 'settings_core.js']) {
-      for (const settings of [{}, { auto_goals: '' }, { auto_goals: 'true' }]) {
+      for (const settings of [{}, { auto_goals: '' }, { auto_goals: 'false' }, { auto_goals: 'False' }]) {
         await setup(settings);
         await ev(`import(${MOD}+'${mod}').then(m=>m.loadSettings())`);
-        assert.equal(await checked(), true, `${mod}: on (${JSON.stringify(settings)})`);
+        assert.equal(await checked(), false, `${mod}: off (${JSON.stringify(settings)})`);
       }
-      for (const off of ['false', 'False']) {
-        await setup({ auto_goals: off });
+      for (const on of ['true', 'True']) {
+        await setup({ auto_goals: on });
         await ev(`import(${MOD}+'${mod}').then(m=>m.loadSettings())`);
-        assert.equal(await checked(), false, `${mod}: a saved ${off} is off`);
+        assert.equal(await checked(), true, `${mod}: a saved ${on} is on (a stored value keeps working)`);
       }
     }
 
-    // Apply on a Coral that never set it sends true; turning it off sends false.
+    // Apply on a Coral that never set it sends false; turning it on sends true.
     await setup({});
     await ev(`import(${MOD}+'modals.js').then(m=>m.loadSettings())`);
     await ev(`Promise.resolve(window.applySettings())`);
-    assert.equal(await ev(`window.__settingsPut[0].auto_goals`), true, 'saved as on');
-    await ev(`(async()=>{document.getElementById('settings-auto-goals').checked=false;await Promise.resolve(window.applySettings())})()`);
-    assert.equal(await ev(`window.__settingsPut[1].auto_goals`), false, 'turned off');
+    assert.equal(await ev(`window.__settingsPut[0].auto_goals`), false, 'saved as off');
+    await ev(`(async()=>{document.getElementById('settings-auto-goals').checked=true;await Promise.resolve(window.applySettings())})()`);
+    assert.equal(await ev(`window.__settingsPut[1].auto_goals`), true, 'turned on');
 
     // The real dialog has the switch, off, with its label.
     await Page.navigate({ url: BASE }); await Page.loadEventFired();
@@ -73,9 +74,9 @@ const BASE = require('./test_base').BASE;
       const label = box && document.getElementById(box.getAttribute('aria-labelledby'));
       return box ? { checked: box.checked, label: label && label.textContent.trim() } : 'missing';
     })()`);
-    assert.deepEqual(row, { checked: true, label: "Name each agent's goal" }, 'the Settings dialog');
+    assert.deepEqual(row, { checked: false, label: "Name each agent's goal" }, 'the Settings dialog');
 
-    console.log('PASS auto-goals setting: on by default, shown as saved, saved as a boolean, validated');
+    console.log('PASS auto-goals setting: off by default, shown as saved, saved as a boolean, validated');
   } finally {
     await guard.restore().catch(e => console.error('settings restore: ' + (e && e.message)));
     await client.close();

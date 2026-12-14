@@ -57,7 +57,7 @@ const CASES = [
     ['usage statistics switched on (telemetry_consent yes, #25263)', [chk('settings-telemetry-enabled')], 'ok'],
     ['board auto attach', [chk('settings-board-auto-attach')], 'ok'],
     ['auto resume after an API error', [chk('settings-auto-resume')], 'ok'],
-    ['auto goals off', [chk('settings-auto-goals')], 'ok'],
+    ['auto goals on (off by default, #26370)', [chk('settings-auto-goals')], 'ok'],
     ['team health checks off (all teams)', [chk('settings-board-health-monitor')], 'ok'],
     ['reminders to use Coral artifacts off (#6583)', [chk('settings-nudge-claude-artifacts')], 'ok'],
     ['launch into git worktree on (#12746, experimental)', [chk('settings-launch-in-worktree')], 'ok'],

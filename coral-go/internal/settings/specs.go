@@ -189,7 +189,7 @@ func init() {
 	register(Spec{Key: TurnEndHandoff, Kind: KindEnum, Values: []string{"off", "on"}, Default: "on", Apply: ApplyLive, Doc: "Hand the turn on at its end."})
 	boolOn(UpdateAutoInstall, ApplyLive, "Install a downloaded, verified update by itself once Coral has been idle for a few minutes: no agent working, no automated input in flight and nobody typing in the dashboard. It restarts Coral the way the Update and relaunch button does (agents in tmux keep running); a failed install starts the old Coral again and is tried at most once a day. Off: only the button installs. Windows installs stay click-to-install.")
 	boolOn(RefusePatternKill, ApplyLive, "Refuse an agent's pkill, killall and kill of a pgrep result: a pattern matches the command lines of other agents too (#11157).")
-	boolOn(AutoGoals, ApplyLive, "Run the goals service.")
+	boolOff(AutoGoals, ApplyLive, "Run the goals service: Coral asks your own Claude Code (a short claude --print call on your account) to name each agent's goal. Off by default; an install that already stored a value keeps it (#26370).")
 	ownCheck(AutoGoals)
 	boolOff(AutoResumeAfterAPIError, ApplyLive, "Resume an agent after an API error.")
 	ownCheck(AutoResumeAfterAPIError)

@@ -64,7 +64,7 @@ export function readSettingsForm(all = false) {
     // Whole minutes inside the server's range (#12111): what is typed outside it is sent as the nearest end, never as text.
     const autoSleepRaw = Number.parseInt(document.getElementById("settings-auto-sleep-minutes")?.value ?? state.settings?.auto_sleep_idle_minutes ?? "60", 10);
     const autoSleepMinutes = String(Number.isFinite(autoSleepRaw) ? Math.min(1440, Math.max(15, autoSleepRaw)) : 60);
-    const autoGoals = document.getElementById("settings-auto-goals")?.checked ?? settingBool(state.settings?.auto_goals || undefined, true);
+    const autoGoals = document.getElementById("settings-auto-goals")?.checked ?? settingBool(state.settings?.auto_goals || undefined, false);
     // When CORAL_DEBUG_INPUT/--debug-input force the log on, the checkbox is shown checked and
     // disabled: keep the saved setting rather than saving that forced state (#3256).
     const debugInputBox = document.getElementById("settings-debug-input-log");

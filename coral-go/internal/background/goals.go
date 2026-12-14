@@ -36,8 +36,9 @@ const (
 	GoalSourceUser = "user" // typed by the operator; never overwritten
 )
 
-// GoalSettingKey disables the generator when set to "false" (any case: PUT /api/settings
-// stores a JSON false as "False").
+// GoalSettingKey turns the generator on when set to "true" (any case: PUT /api/settings
+// stores a JSON true as "True"). It is off by default (#26370): each goal is a claude --print
+// call on the person's account, so Coral makes none until they turn it on. A stored value wins.
 const GoalSettingKey = setreg.AutoGoals
 
 // GoalsDisabled reports whether the auto_goals setting turns the generator off.
