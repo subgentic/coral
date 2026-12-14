@@ -259,6 +259,26 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	return nil
 }
 
+// Supervisor is what keeps Coral up on the computer (SupervisorSystemd, SupervisorNohup, SupervisorLaunchd or SupervisorTask), for the one line on its page (SupervisorNote): a Mac and a Windows PC are known from
+// the system; a Linux computer is read from what its last start recorded. "" when that was never recorded (a Coral set up before task #26600).
+func (r Runner) Supervisor(ctx context.Context, t Target) string {
+	switch t.OS {
+	case OSDarwin:
+		return SupervisorLaunchd
+	case OSWindows:
+		return SupervisorTask
+	}
+	res, err := r.Run(ctx, t, CmdReadSupervisor)
+	if err != nil || res.ExitCode != 0 {
+		return ""
+	}
+	switch k := strings.TrimSpace(res.Stdout); k {
+	case SupervisorSystemd, SupervisorNohup:
+		return k
+	}
+	return ""
+}
+
 // ErrPortUnknown is a Mac whose listeners could not be listed (no netstat answer), so the start is refused (the design of #23896, Security's MUST 2).
 var ErrPortUnknown = errors.New("sshprov: could not tell whether the port is free on that Mac")
 
