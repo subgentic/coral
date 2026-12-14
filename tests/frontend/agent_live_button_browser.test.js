@@ -69,6 +69,27 @@ const FAKE = `(() => {
         const out = await ev(`(() => { const page = document.querySelector('dialog.alp'); const outside = [...document.body.querySelectorAll('*')].filter(n => !page || !page.contains(n)).filter(n => n.children.length === 0 && /@example\\.com/.test(n.textContent)); const attrs = [...document.querySelectorAll('[title],[aria-label]')].filter(n => /@example\.com/.test((n.title || '') + (n.getAttribute('aria-label') || ''))); return { outside: outside.map(n => n.textContent), attrs: attrs.length, title: /@/.test(document.title) }; })()`);
         assert.deepEqual(out, { outside: [], attrs: 0, title: false }, `${label}: no email outside the Live page, in a title or an aria-label`);
     };
+    // Task #26421: the phone's two-row viewer header keeps Go live (or Live + Stop sharing) as its own item; at 390, 360 and 200% text every item stays inside the phone, none overlaps.
+    const headerFits = async label => {
+        const m = await ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header'); const vis = e => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 1;
+            const box = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; };
+            const items = [['identity', h.querySelector('.terminal-header-left')]].concat([...h.querySelectorAll('.terminal-header-actions > *')].map(e => [e.id || e.className, e])).filter(([, e]) => vis(e)).map(([n, e]) => [n, box(e)]);
+            return { items, live: vis(document.getElementById('agent-live-slot')), sideways: document.documentElement.scrollWidth - innerWidth, w: innerWidth }; })()`);
+        assert.ok(m.live, `${label}: the Live item is in the header`);
+        assert.ok(m.sideways <= 0 && m.items.every(([, b]) => b.l >= 0 && b.r <= m.w), `${label}: every header item inside the phone: ${JSON.stringify(m)}`);
+        const over = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
+        for (let i = 0; i < m.items.length; i++) for (let j = i + 1; j < m.items.length; j++) assert.ok(!over(m.items[i][1], m.items[j][1]), `${label}: ${m.items[i][0]} and ${m.items[j][0]} overlap: ${JSON.stringify(m.items)}`);
+    };
+    const phoneSizes = async label => {
+        for (const [w, fs] of [[390, 16], [360, 16], [360, 32]]) {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+            await ev(`document.documentElement.style.fontSize = '${fs}px'; true`);
+            await new Promise(r => setTimeout(r, 300)); // sleep-ok: the header reflows over frames after a resize; no event marks it settled
+            await headerFits(`${label} ${w}@${fs}`);
+        }
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
+        await ev(`document.documentElement.style.fontSize = ''; true`);
+    };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const width of [1280, 390]) {
@@ -98,6 +119,7 @@ const FAKE = `(() => {
             assert.ok(box.w > 0 && box.right <= width && box.top, `${tag}: Go live is visible and reachable: ${JSON.stringify(box)}`);
             if (width === 390) assert.ok(box.h >= 44, `${tag}: a 44px target on a phone`);
             await shot(`live-1-header-off-${tag}`);
+            if (width === 390) await phoneSizes('Go live');
 
             // 2. The page as it opens: the link is made here (a Coral-made id, scoped to this agent), the Hub's list is read, the kept name is offered with its own Add, nothing is ticked.
             await ev(`window.__lh.viewers = [{ id: 'v-m', email: 'maya@example.com', added_by: 'owner' }, { id: 'v-j', email: 'jonas@example.com', added_by: 'owner' }]; true`);
@@ -160,6 +182,7 @@ const FAKE = `(() => {
             assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-card .alp-acts button')].map(b => b.textContent)`), ['Stop sharing now', 'Pause'], 'Stop and Pause (no copy link until the Hub page exists)');
             assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-vrow .alp-watched')].map(n => n.textContent)`), ['named last time'], 'no per-person watch time: the Hub rows carry none');
             await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-chip') && /Stop sharing/.test(document.querySelector('#agent-live-slot').textContent)`, 'header Live + Stop sharing');
+            if (width === 390) await phoneSizes('Live + Stop sharing');
             await shot(`live-6-live-page-${tag}`);
 
             // 7. A person added while live can watch at once (the Hub holds nobody back): the row says "added since last confirm" and Confirm, which reads the Hub's list again first, records the check.
