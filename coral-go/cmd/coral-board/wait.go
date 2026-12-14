@@ -250,7 +250,8 @@ func blockUntilResolved(project, subscriberID string) {
 			fast++
 			if fast >= waitFastLimit {
 				fmt.Fprintln(os.Stderr, "The server keeps answering the wait poll at once without resolving it: giving up. Run the wait again.")
-				clierr.Exit1()
+				exitFn(1)
+				return
 			}
 			time.Sleep(waitFastPause) // sleep-ok: a server that answers at once must not be asked in a tight loop
 		} else {
