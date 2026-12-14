@@ -1,6 +1,6 @@
 // Task #26358 (the keyboard map of task #26355, part 1): the five areas by keys only (Input.dispatchKeyEvent), at 1280. (1) The Agents walk: F6 starts on the top tabs, Right moves along them without
 // opening a page (manual activation), Down goes into the agent list on the open agent, Down / J move the ring and open nothing, Enter opens and the message box takes the keyboard, F6 goes to the right
-// sidebar's tabs, Down into its page, Shift+F6 back, Esc in the empty box goes back to the agent's row, Left goes back up to the tabs. (2) The Mac-friendly pair Ctrl+. and Ctrl+, walk the same areas.
+// sidebar's tabs, Down into its page, Shift+F6 back, Esc in the empty box goes back to the agent's row, Left goes back up to the tabs. (2) The Mac-friendly pair Ctrl+. and Ctrl+Shift+. walk the same areas.
 // (3) The Inbox walk: folders, then the list, Down / K between rows, Left back. (4) Typing in a box and in a terminal never fires a key; the first-use hint shows once and Esc closes it without going back.
 // (5) The letters can be turned off. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
@@ -86,12 +86,12 @@ const BASE = require('./test_base').BASE;
         await key('ArrowLeft');
         await waitWhere(/^(top|side):/, 'Left goes back');
 
-        console.log('2. Ctrl+. and Ctrl+, walk the same areas, and work from a text box');
+        console.log('2. Ctrl+. and Ctrl+Shift+. walk the same areas, and work from a text box');
         await ev(`document.getElementById('command-input').focus(); true`);
         await key('.', CTRL);
         await waitWhere(/^right:/, 'Ctrl+. goes to the next area from the message box');
-        await key(',', CTRL);
-        await waitWhere(/^item:/, 'Ctrl+, goes back');
+        await key('.', CTRL | SHIFT);
+        await waitWhere(/^item:/, 'Ctrl+Shift+. goes back');
 
         console.log('3. Typing never fires a key');
         await ev(`document.getElementById('command-input').focus(); true`);
