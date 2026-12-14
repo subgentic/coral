@@ -57,9 +57,10 @@ const shoot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { 
             await ev(`window.toggleAgenticPanel?.(true); window.switchAgenticTab?.('info', 'top'); true`);
             await waitFor(`!document.getElementById('info-row-search')?.hidden`, `${w}: Search access in the Info tab`, 10000);
             assert.match(await ev(`document.getElementById('info-search-level').textContent`), /All teams/, `${w}: the Info tab says the level`);
+            // Measure only once the Info tab is the open one: at 390 under load it was still hidden ({w:0,h:0}) when measured.
+            await waitFor(`document.getElementById('info-search-open').getBoundingClientRect().height > 0`, `${w}: the Info tab is the open one`, 6000).catch(async () => { await ev(`document.getElementById('agentic-tab-info').click(); true`); await waitFor(`document.getElementById('info-search-open').getBoundingClientRect().height > 0`, `${w}: the Info tab, by its button`, 6000); });
             const info = await tall('#info-search-open');
             assert.ok(info && (!mobile || (info.h >= 43.5 && info.w >= 43.5)), `${w}: the Info control is a 44 px target on a phone: ${JSON.stringify(info)}`);
-            await waitFor(`document.getElementById('info-search-open').getBoundingClientRect().height > 0`, `${w}: the Info tab is the open one`, 6000).catch(async () => { await ev(`document.getElementById('agentic-tab-info').click(); true`); await waitFor(`document.getElementById('info-search-open').getBoundingClientRect().height > 0`, `${w}: the Info tab, by its button`, 6000); });
             await ev(`document.getElementById('info-row-search').scrollIntoView({ block: 'center' }); true`);
             await shoot(`info-tab-${w}`);
             await ev(`document.getElementById('info-search-open').click(); true`);
