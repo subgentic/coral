@@ -60,7 +60,7 @@ const BAD_TEXT="name: hotfix\nintake:\n  source: linear\n  match:\n    label: ho
    await ev(`history.pushState(null,'','/automations/playbooks');window.dispatchEvent(new PopStateEvent('popstate'));true`);
    await waitFor(`document.querySelector('.playbooks-list')?.textContent.includes('No playbook yet.')`,'empty library');
    assert.match(await ev(`document.querySelector('.playbooks-list').textContent`),/How to write a playbook/);
-   await shot(Page)('playbooks-empty-'+width);await fullShot('empty',width);
+   await shot(Page)('playbooks-empty-'+width);await ev(`document.documentElement.setAttribute('data-theme','dark');true`);await fullShot('empty',width);
    await ev(`window.__pbFail=true;history.pushState(null,'','/automations/jobs');window.dispatchEvent(new PopStateEvent('popstate'));true`);
    await waitFor(`document.querySelector('#group-table-view')?.dataset.group==='automations:jobs'`,'leave before a failed read');
    await ev(`history.pushState(null,'','/automations/playbooks');window.dispatchEvent(new PopStateEvent('popstate'));true`);
