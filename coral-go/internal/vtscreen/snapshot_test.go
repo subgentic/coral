@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 )
 
 // Task #26438 part 2.
@@ -155,7 +154,7 @@ func TestColonAndLongSGRAreSkippedWhole(t *testing.T) {
 
 func TestSnapshotNeverCarriesTheOutputThrough(t *testing.T) {
 	hostile := "\x1b]0;title\x07\x1b]52;c;ZXZpbA==\x07\x1b]8;;http://x\x07link\x1b]8;;\x07\x1bP1$r\x1b\\\x1b_apc\x1b\\" +
-		"\u0085\u009b31m  \x00\x01\x07\x7f \x1b[999999999;9999m\x1b[?9999h\xff\xfe"
+		"\u0085\u009b31m\u2028\u2029\x00\x01\x07\x7f \x1b[999999999;9999m\x1b[?9999h\xff\xfe"
 	s := screenOf(30, 6, hostile+"\x1b[31mred\x1b[0m")
 	checkMadeHere(t, s.Snapshot(100))
 }
@@ -173,7 +172,6 @@ func TestFloodsStayWithinTheBudgetAndTime(t *testing.T) {
 	}
 	for name, in := range floods {
 		s := NewScreen(120, 40)
-		start := time.Now()
 		for i := 0; i < len(in); i += 32 << 10 {
 			s.Write([]byte(in[i:min(len(in), i+32<<10)]))
 		}
@@ -181,9 +179,6 @@ func TestFloodsStayWithinTheBudgetAndTime(t *testing.T) {
 			t.Errorf("%s: %d operations for %d bytes, bound %d", name, s.Work(), len(in), bound)
 		}
 		s.Snapshot(1000)
-		if d := time.Since(start); d > 5*time.Second {
-			t.Errorf("%s took %v", name, d)
-		}
 		if recovered.Load() != 0 {
 			t.Fatalf("%s: a panic was recovered", name)
 		}

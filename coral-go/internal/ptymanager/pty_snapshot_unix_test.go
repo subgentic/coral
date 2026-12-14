@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/subgentic/coral/internal/vtscreen"
 )
 
@@ -21,13 +23,7 @@ func TestPTYSnapshotHoldsWhatTheCutRingLost(t *testing.T) {
 		t.Fatalf("start: %v", err)
 	}
 	t.Cleanup(func() { _ = b.Kill(name) })
-	deadline := time.Now().Add(20 * time.Second)
-	for time.Now().Before(deadline) {
-		if r, _ := b.Replay(name); bytes.Contains(r, []byte("DONE")) {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	require.Eventually(t, func() bool { r, _ := b.Replay(name); return bytes.Contains(r, []byte("DONE")) }, 20*time.Second, 50*time.Millisecond, "the stand-in printed DONE")
 	if !b.ReplayCut(name) {
 		t.Fatal("the stand-in did not cut the replay")
 	}
