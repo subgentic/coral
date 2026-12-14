@@ -31,10 +31,11 @@ function note(slot, text, tone) {
 async function readTexts(file, context) {
     const key = `${context?.mode || ''}|${context?.server || currentServer()}|${context?.session.session_id || apiQs('')}|${file.filepath}|${file.status}|${file.additions || 0}|${file.deletions || 0}`;
     if (reads.has(key)) return reads.get(key);
-    const get = async endpoint => { const resp = await retryOnce(() => fetch(url(endpoint, file.filepath, context))); const data = await resp.json(); return data.error ? '' : (data.content || ''); };
+    let binary = false; // a side the server says is binary is not text (task #26424)
+    const get = async endpoint => { const resp = await retryOnce(() => fetch(url(endpoint, file.filepath, context))); const data = await resp.json(); binary ||= !!data.binary; return data.error ? '' : (data.content || ''); };
     const [original, content] = await Promise.all([get('file-original'), get('file-content')]);
     if (reads.size > 200) reads.clear();
-    const both = { original, content };
+    const both = { original, content, binary };
     reads.set(key, both);
     return both;
 }
@@ -80,14 +81,15 @@ export async function showFileDiff(slot, file, force = false, context = null) {
     slot.hidden = false;
     if (slot.dataset.shown === `${file.filepath}|${file.status}|${file.additions || 0}|${file.deletions || 0}|${force ? 1 : 0}` && (views.has(slot) || slot.querySelector('.file-diff-note'))) return; // drawn already, and the file has not moved
     drop(slot);
-    if (isImagePath(file.filepath) || isMediaPath(file.filepath)) { note(slot, 'A binary file has no text diff. Open it to see it before and after.'); slot.dataset.shown = `${file.filepath}|${file.status}|${file.additions || 0}|${file.deletions || 0}|${force ? 1 : 0}`; return; }
+    if (isImagePath(file.filepath) || isMediaPath(file.filepath) || /\.pdf$/i.test(file.filepath)) { note(slot, 'A binary file has no text diff. Open it to see it before and after.'); slot.dataset.shown = `${file.filepath}|${file.status}|${file.additions || 0}|${file.deletions || 0}|${force ? 1 : 0}`; return; }
     note(slot, 'Loading the changes…');
     const drawing = String(Date.now() + Math.random()); // a slot hidden, or redrawn for another file, while the texts are read is not written to
     slot.dataset.drawing = drawing;
     try {
         const texts = await readTexts(file, context);
         if (slot.dataset.drawing !== drawing || slot.hidden) return;
-        if (texts.original === texts.content) { note(slot, 'No changes to show.'); }
+        if (texts.binary) note(slot, 'A binary file has no text diff.');
+        else if (texts.original === texts.content) { note(slot, 'No changes to show.'); }
         else if (!force && Math.max(lines(texts.original), lines(texts.content)) > BIG_LINES) {
             const p = note(slot, `A long file (${Math.max(lines(texts.original), lines(texts.content)).toLocaleString()} lines): its diff is not drawn until you ask. `);
             const b = document.createElement('button');
