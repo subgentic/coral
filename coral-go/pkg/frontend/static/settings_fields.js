@@ -2,8 +2,8 @@ import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
-import { drawPicker as drawTextSizePicker } from './text_size_picker.js'; // drawn with the rows (task #26252)
 const { TERMINAL_BACKEND_IDS, backendHint } = await importOnce('./terminal_backend.js');
+const { drawPicker: drawTextSizePicker } = await importOnce('./text_size_picker.js', 'the text size control'); // drawn with the rows (task #26252); a lazy module is loaded through importOnce (import_hygiene)
 export { TERMINAL_BACKEND_IDS, backendHint };
 /* The main Settings' rows as fields (#7744, #7838): each group of the Settings dialog is a list of fields drawn by settings_view (the same rows as the team Settings), into the pane's own host. The ids are the contract
  * the dialog (settings_dialog.js) and the suites read and fill by, so each field keeps its id; the dialog's own load and Apply read the controls by id as before (the view has no load and no bar here). A group moves here

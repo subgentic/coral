@@ -10,7 +10,6 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const shot = require('./helpers/browser_shot')(Page);
-    const pause = ms => new Promise(r => setTimeout(r, ms));
     // what is drawn: each part's box (null when not drawn), and the words "Defaults" as drawn text in the open section
     const look = () => ev(`(() => { const m = document.getElementById('settings-modal'), drawn = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !(e.closest('[hidden]')),
         box = e => { if (!drawn(e) || (e.getBoundingClientRect().width <= 1 && e.getBoundingClientRect().height <= 1)) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) }; },
@@ -27,7 +26,7 @@ const { coralReady } = require('./helpers/wait');
     const open = async group => {
         await ev(`(m => { if (m && getComputedStyle(m).display !== 'none') window.hideSettingsModal(); })(document.getElementById('settings-modal')); window.showSettingsModal(${group ? JSON.stringify(group) : ''}); true`);
         await waitFor(`(m => !!m && getComputedStyle(m).display !== 'none' && m.querySelectorAll('.settings-tab').length >= 6)(document.getElementById('settings-modal'))`, 'Settings open', 10000);
-        await pause(400); // sleep-ok: the dialog fills
+        await waitFor(`(m => !!m.querySelector('.settings-pane-tools') && !!m.dataset.screen && ${group ? `!!m.querySelector('.settings-pane:not([hidden]) .sv-row')` : 'true'})(document.getElementById('settings-modal'))`, 'Settings filled', 10000); // the bar's ⋯ and ✕ come with the dialog (settings_pane_bar.js)
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -48,7 +47,8 @@ const { coralReady } = require('./helpers/wait');
                 check(!s.sideways, 'no sideways scroll', s);
                 if (w === 390) await shot('settings-chrome-list-390'); else await shot('settings-chrome-list-360');
                 // a section: one bar with ←, ⋯, ✕
-                await tap('#settings-modal #settings-tab-agents'); await pause(300); // sleep-ok: the section opens
+                await tap('#settings-modal #settings-tab-agents');
+                await waitFor(`(m => m.dataset.screen === 'pane' && !!m.querySelector('.settings-pane[data-group="agents"]:not([hidden]) .sv-row'))(document.getElementById('settings-modal'))`, where + ': the section opens', 10000);
                 s = await look();
                 check(s.screen === 'pane' && !s.footer && !s.close, 'a section has no Close footer', s);
                 check(s.bar && s.bar.h <= 56 && s.bar.t <= s.content.t + 1, 'a section has one bar, 56 px, at the top', s);
@@ -61,25 +61,29 @@ const { coralReady } = require('./helpers/wait');
                 if (w === 390) await shot('settings-chrome-defaults-390'); else await shot('settings-chrome-defaults-360');
                 if (w === 390) {
                     // the ⋯ holds Copy for an agent, and it copies
-                    await tap('#settings-modal .settings-pane-more'); await pause(200); // sleep-ok: the menu opens
+                    await tap('#settings-modal .settings-pane-more');
+                    await waitFor(`!!document.querySelector('#settings-modal .settings-pane-menu:not([hidden])')`, 'the menu opens', 5000);
                     const items = await ev(`[...document.querySelectorAll('#settings-modal .settings-pane-menu [role="menuitem"]')].filter(e => e.getClientRects().length).map(e => e.textContent.trim())`);
                     check(JSON.stringify(items) === JSON.stringify(['Copy for an agent']), 'the ⋯ holds Copy for an agent', items);
                     await shot('settings-chrome-defaults-390-menu');
                     await ev(`window.__copied = []; const o = navigator.clipboard && navigator.clipboard.writeText; try { navigator.clipboard.writeText = t => { window.__copied.push(t); return Promise.resolve(); }; } catch (e) {} (document.querySelector('#settings-modal .settings-pane-menu [role="menuitem"]') || { click() {} }).click(); true`);
-                    await pause(300); // sleep-ok: the copy runs
+                    await waitFor(`(window.__copied || []).length > 0 || /Copied|Could not copy/.test([...document.querySelectorAll('.toast, [role="status"]')].map(e => e.textContent).join(' '))`, 'the copy runs', 5000).catch(() => {}); // the check below says what was missing
                     const copied = await ev(`(window.__copied || []).join('\\n')`), toast = await ev(`[...document.querySelectorAll('.toast, [role="status"]')].map(e => e.textContent).join(' ')`);
                     check(/Defaults/.test(copied) || /Copied|Could not copy/.test(toast), 'Copy for an agent copies the section\'s line', { copied, toast });
                     check(await ev(`!document.querySelector('#settings-modal .settings-pane-menu:not([hidden])')`), 'the menu closes after the pick');
                     // ✕ closes Settings in one tap
-                    await tap('#settings-modal .settings-pane-close'); await pause(300); // sleep-ok: the dialog closes
+                    await tap('#settings-modal .settings-pane-close');
+                    await waitFor(`getComputedStyle(document.getElementById('settings-modal')).display === 'none'`, 'the dialog closes', 5000).catch(() => {});
                     s = await look();
                     check(!s.open, '✕ closes Settings from a section', s);
                     // ← in a section goes back to the list; ← on the list closes
                     await open('agents');
-                    await tap('#settings-modal .settings-back'); await pause(300); // sleep-ok: back to the list
+                    await tap('#settings-modal .settings-back');
+                    await waitFor(`document.getElementById('settings-modal').dataset.screen === 'sections'`, 'back to the list', 5000).catch(() => {});
                     s = await look();
                     check(s.screen === 'sections' && s.open, '← in a section goes back to the list', s);
-                    await tap('#settings-modal .settings-bar-back'); await pause(300); // sleep-ok: the dialog closes
+                    await tap('#settings-modal .settings-bar-back');
+                    await waitFor(`getComputedStyle(document.getElementById('settings-modal')).display === 'none'`, 'the dialog closes', 5000).catch(() => {});
                     s = await look();
                     check(!s.open, '← on the list closes Settings', s);
                     // another section: its own name once, the ⋯ there too (Appearance has a labelled copy button, not a robot)
@@ -90,7 +94,8 @@ const { coralReady } = require('./helpers/wait');
             } else {
                 check(s.footer && s.close, 'the Close footer stays on a desktop', s);
                 check(!s.bar && !s.more && !s.x, 'no section bar, ⋯ or ✕ on a desktop', s);
-                await ev(`window.showSettingsModal('agents'); true`); await pause(400); // sleep-ok: the section shows
+                await ev(`window.showSettingsModal('agents'); true`);
+                await waitFor(`!!document.querySelector('#settings-modal .settings-pane[data-group="agents"]:not([hidden]) .sv-row')`, 'the section shows', 10000);
                 s = await look();
                 check(s.title && s.robot && s.footer && !s.more && !s.x, 'a desktop section keeps its title with the robot and the Close footer', s);
                 await shot('settings-chrome-desktop');

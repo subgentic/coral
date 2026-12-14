@@ -605,7 +605,7 @@
   "settings_model_pick_browser.test.js": 1,
   "settings_network_order_browser.test.js": 1,
   "settings_phone_info_browser.test.js": 2,
-  "settings_phone_list_browser.test.js": 4,
+  "settings_phone_list_browser.test.js": 3,
   "settings_pi_account_browser.test.js": 1,
   "settings_security_phone_browser.test.js": 1,
   "settings_servers_polish_browser.test.js": 1,

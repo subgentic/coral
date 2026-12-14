@@ -7,7 +7,6 @@ await loadStyles('text_size.css');
 const size = () => window.__coralTextSize;
 window.addEventListener('coral:text-size', () => applySettingsFont()); // an open terminal is drawn again at the new size
 
-export { drawPicker } from './text_size_picker.js'; // the Settings picker (task #26252)
 
 // The sign-in notice on a phone at 150% and 175%: one line that opens on a tap (or Enter / Space), so the notices do not take the screen from the page (the stylesheet draws the one line).
 const foldNotice = () => {
