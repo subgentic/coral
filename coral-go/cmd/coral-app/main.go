@@ -127,6 +127,7 @@ func main() {
 	installViewMenu() // View: Actual Size, Zoom In, Zoom Out for the dashboard's Text size (the Mac window zooms)
 	installAppMenus() // the Mac's App menu (Hide Cmd+H, Quit Cmd+Q) and Window menu (Minimize Cmd+M, Close Cmd+W), task #25902
 	log.Println("[WEBVIEW] Edit menu dispatched")
+	installQuietKeys() // a key nothing in the window uses makes no system beep (#26580)
 
 	// DevTools give script access to the signed-in dashboard: only a dev build opens them, whatever --debug or CORAL_DEBUG
 	// say (they switch the debug LOG on in every build, #78 W2).
