@@ -8,7 +8,7 @@
     body.phone-detail-active:not(#_):not(._) .detail-pane { padding-bottom: 0; }
     .goal-main .goal-detail-head { flex-wrap: nowrap; gap: 8px; min-height: 56px; }
     .goal-main .goal-detail-head > .phone-title-row { flex: 1 1 0; min-width: 0; padding-block: 0; }
-    .goal-main .goal-detail-head .phone-title-row > .goals-detail-title { display: block; white-space: nowrap; font-size: var(--fs-xl); }
+    .goal-main .goal-detail-head .phone-title-row > .goals-detail-title { display: block; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-xl); } /* one line at normal text size; a long goal number at 200% text wraps instead of being cut (#26383) */
     .goal-main .goals-detail-title[data-goal-id]::before { content: attr(data-phone-title); color: var(--text-primary); }
     .goal-title-words, .goal-add-words, .goal-more-words { display: none; }
     .goal-phone-add, .goal-more-phone { display: inline; }
