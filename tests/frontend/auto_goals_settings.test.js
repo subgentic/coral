@@ -64,7 +64,7 @@ const BASE = require('./test_base').BASE;
     await ev(`(async()=>{document.getElementById('settings-auto-goals').checked=true;await Promise.resolve(window.applySettings())})()`);
     assert.equal(await ev(`window.__settingsPut[1].auto_goals`), true, 'turned on');
 
-    // The real dialog has the switch, off, with its label.
+    // The real dialog has the switch, with its label, as the real server saved it (the step above saved true).
     await Page.navigate({ url: BASE }); await Page.loadEventFired();
     const row = await ev(`(async () => {
       const m = await import(${MOD}+'modals.js');
@@ -74,7 +74,7 @@ const BASE = require('./test_base').BASE;
       const label = box && document.getElementById(box.getAttribute('aria-labelledby'));
       return box ? { checked: box.checked, label: label && label.textContent.trim() } : 'missing';
     })()`);
-    assert.deepEqual(row, { checked: false, label: "Name each agent's goal" }, 'the Settings dialog');
+    assert.deepEqual(row, { checked: true, label: "Name each agent's goal" }, 'the Settings dialog shows the saved value');
 
     console.log('PASS auto-goals setting: off by default, shown as saved, saved as a boolean, validated');
   } finally {
