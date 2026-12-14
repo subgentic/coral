@@ -106,10 +106,15 @@
     .phone-teams-tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 }
 
-/* Team identity gets the first header row; quick actions wrap below, so a short team name and its awake/asleep counts stay readable. */
+/* The team lead's header stays the one approved 48 px row (task #26514): the identity takes the room between the buttons and its counts line ellipsizes (the Team page has them in full). */
 @media (max-width: 639px) {
- body:not(.popout-mode) #live-session-view.phone-team-chat .terminal-header { flex-wrap: wrap !important; }
- body:not(.popout-mode) #live-session-view.phone-team-chat .terminal-header-left { flex-basis: 100% !important; }
+ body:not(.popout-mode) #live-session-view.phone-team-chat [data-phone-team-roster], body:not(.popout-mode) #live-session-view.phone-team-chat #phone-team-chat-identity .phone-team-avatar { display: none; } /* the name (it opens the same roster sheet) takes the room */
+}
+@media (max-width: 639px) {
+ body:not(.popout-mode) #live-session-view.phone-team-chat #agent-live-slot .agent-live-go { box-sizing: border-box; width: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); max-width: var(--control-touch-height, 44px); padding: 0; justify-content: center; } /* the lead's header shows Go live as its dot; the word stays for screen readers */
+ body:not(.popout-mode) #live-session-view.phone-team-chat #agent-live-slot .agent-live-go > span:not(.agent-live-dot) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 639px) {
+ body:not(.popout-mode) #live-session-view.phone-team-chat .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { flex: 1 1 0; max-width: none; } /* the name takes all the room between Back and the buttons */
  body:not(.popout-mode) #live-session-view.phone-team-chat #phone-team-chat-identity { flex: 1 1 0; }
- body:not(.popout-mode) #live-session-view.phone-team-chat #phone-team-chat-identity small { white-space: normal; overflow: visible; text-overflow: clip; }
 }
