@@ -27,6 +27,7 @@ func setupAgentTools(coralDir string) {
 	case dir != "":
 		log.Printf("[tools] agents get coral-board and the Coral hooks from %s (%s)", logsafe.Path(dir), source)
 		warnWritableTools(dir)
+		warnFromDiskImage()
 	case testServer:
 		log.Printf("[tools] WARNING: no coral-board or coral-hook-* binaries next to this build, and a dev or test server " +
 			"never uses the installed app's: agents launched here run whatever is on their PATH, or none, so their " +
@@ -53,4 +54,15 @@ func warnWritableTools(dir string) {
 		log.Printf("[tools] WARNING: the tools folder %s can be changed by %s, not only by an administrator, and your agents run the tools in it. "+
 			"To fix it, use the installer (Program Files), or move this folder somewhere only you can write.", logsafe.Path(dir), strings.Join(who, ", "))
 	}
+}
+
+// warnFromDiskImage says, once at startup, when this Coral runs from a mounted disk image (/Volumes/Coral/Coral.app): ejecting it stops the app, and drag Coral to Applications
+// first, since the update and the agents' hooks are meant to come from the installed copy (task #26534).
+func warnFromDiskImage() {
+	exe, err := os.Executable()
+	if err != nil || !agent.OnRemovableVolume(exe) {
+		return
+	}
+	log.Printf("[tools] WARNING: Coral is running from a disk image or another removable volume (%s). Drag Coral to the Applications folder, eject the image and open it from there: "+
+		"agents started now use the installed copy's tools when there is one, and ones started from the image lose their hooks when it is ejected.", logsafe.Path(exe))
 }

@@ -250,6 +250,13 @@ type toolsResult struct {
 
 func findCoralTools(key toolsKey) (dir, source string) {
 	if d := appBundleBinDir(); d != "" {
+		// Coral run from a mounted disk image (/Volumes/Coral 4/Coral.app): the volume is ejected one day, and every agent started now would keep a hook path under it
+		// that fails with "No such file or directory" (task #26534). The installed app is the folder to give them, when this server may use it.
+		if OnRemovableVolume(d) && key.fallback {
+			if _, err := os.Stat(filepath.Join(key.installed, "coral-board")); err == nil && !OnRemovableVolume(key.installed) {
+				return key.installed, "the installed Coral app, because this Coral runs from a disk image"
+			}
+		}
 		return d, "this build"
 	}
 	if dir, ok := executableDir(); ok {
@@ -531,4 +538,33 @@ func ToolsFolderWriters() (dir string, who []string) {
 	toolsWriters.Lock()
 	defer toolsWriters.Unlock()
 	return toolsWriters.dir, append([]string(nil), toolsWriters.who...)
+}
+
+// removableVolumes are the folders whose children are mounted volumes (a disk image, a USB stick): an agent's hook path must not point into one, since the volume goes away.
+// A test changes it to a temporary folder.
+var removableVolumes = defaultRemovableVolumes()
+
+func defaultRemovableVolumes() []string {
+	if runtime.GOOS == "darwin" {
+		return []string{"/Volumes"}
+	}
+	return nil
+}
+
+// OnRemovableVolume reports whether path is inside a mounted volume that can be ejected (macOS: /Volumes/<name>/...), as a disk image Coral was opened from is. The boot volume's
+// own entry in /Volumes is a link to "/" and is not one.
+func OnRemovableVolume(path string) bool {
+	clean := filepath.Clean(path)
+	for _, root := range removableVolumes {
+		rest, ok := strings.CutPrefix(clean, root+string(os.PathSeparator))
+		if !ok || rest == "" {
+			continue
+		}
+		name, _, _ := strings.Cut(rest, string(os.PathSeparator))
+		if target, err := filepath.EvalSymlinks(filepath.Join(root, name)); err == nil && target == string(os.PathSeparator) {
+			continue // the startup disk
+		}
+		return true
+	}
+	return false
 }
