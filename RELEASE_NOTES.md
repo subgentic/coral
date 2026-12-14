@@ -1,6 +1,6 @@
 # Release Notes
 
-## v2.1.46 — Phone Teams home and Inbox, two-row phone viewer header, Share by email switched on
+## v2.1.46 — Teams home on phone and desktop, Playbooks, keyboard areas, background jobs in Info, phone Inbox, Share by email switched on
 
 Task numbers in brackets. Built on v2.1.45. A prerelease until the Operator approves it.
 
@@ -9,6 +9,7 @@ Task numbers in brackets. Built on v2.1.45. A prerelease until the Operator appr
 #### What you will notice first
 
 - **A phone has a Teams home and a compact team page**: the Agents tab lists your teams, and a team opens with its tabs kept whole at narrow widths and at enlarged text (#26217, #26219).
+- **A desktop has a Teams view too**: Group and filter > Teams lists your teams with their task groups and roster, and a team opens its own page. Agents stays the default (#26271).
 - **Needs you on a phone is slimmer**: one top for every Inbox view, 44 px touch areas, Select inside a ⋯ menu, a question's meta on one line, a file row with no ⋯, a goal with its title and status, and a 56 px bottom bar everywhere (#26221).
 - **The artifact viewer's phone header is two rows**: the pencil Edit stays in the top row while a review waits, and Full screen is not offered on a phone (#26218, #26226).
 - **Needs you, Compact**: a question's buttons show on hover or focus, and the Updated time stays at rest (#26216).
@@ -22,6 +23,20 @@ Task numbers in brackets. Built on v2.1.45. A prerelease until the Operator appr
 - **The artifact viewer opens on the right header row**, and its toolbar waits at most three seconds to settle (#26303, #26321, #26332).
 - **The older-version banner says "Go to latest (vN)"**, with the version in brackets (#26267).
 - **A plain question no longer shows "Could not load answer choices"** in Needs you (#26312).
+- **Playbooks**: a read-only library of the playbooks on this computer (Coral's own folder, then each team folder's `.coral/playbooks`), with the team each one starts, its rules and its members, on a phone and a desktop. A folder that is a link leading out of the repository is refused and shown as one problem (#26302, #26443, #26444).
+- **Keyboard areas**: five areas of the page with F6 and Ctrl+. to move between them, focus marks, a first-use hint, and a "?" sheet with the whole map. Row actions are in a keyboard menu, `/` searches the focused panel, Ctrl+backtick focuses the terminal input, and focus stays on a row after you remove one. On a fresh load the first-letter keys work at once (R replies, A approves), Escape closes the dialog it belongs to, and a list or menu inside a panel keeps its own arrow keys (#26358, #26359, #26371, #26395, #26412, #26470, #26487).
+- **Background jobs show in an agent's Info tab**, with 44 px rows on a phone (#26351).
+- **Reef is a layered scene with animated 3D agents**, loaded only when you open it, and it stops painting when the tab is hidden (#26352).
+- **Live, one agent**: the one-agent Live header, page and Needs you row. On a phone Go live is its own 44 px item in the viewer header, and More stays on the first row at 320 px. Where Live is not available its entry does nothing and says so briefly (#25884, #26421, #26483, #26485).
+- **A .diff or .patch opens in the diff viewer** in every artifact preview, at most 200 files as diffs, with 44 px View text on a phone (#26349, #26366).
+- **Pictures in Markdown**: an unreadable artifact shows a quiet placeholder, at most 24 images, a card for other media, and a picture on another computer works through the Hub (#26397, #26420).
+- **Needs you answers at once**: Approve, Dismiss and answers paint feedback on the row before the server replies, a refused one rolls back, and the question's answer controls are reachable by the row hotkeys. A file approved while an earlier version could not be cleared keeps that version in the list. After an Answer dialog opens, Answer is usable again at once, so closing and reopening a question works without a wait (#26353, #26486, #26502, #26515).
+- **A desktop team lists its members under its line**, with the Agents view's rows: asleep folded, archived out, honest counts ("1 working · 6 ready · 4 asleep"). The team row shows the Orchestrator's model and no time, and a Team page button opens the team's page. The team's Orchestrator chat uses the regular agent header, and the Agents and Teams view buttons have a 3:1 border and follow the text size. The Teams list is there after a reload, its counts match on a phone and a desktop, and the open agent stays in the sidebar when it is asleep (#26436, #26437, #26313, #26381, #26402, #26468, #26472).
+- **On a phone a team's chat header stays one 48 px row**: the name takes the room and opens the roster, and Go live shows as its dot (#26514).
+- **The goal page redraws when the window crosses the phone breakpoint**, and its heading wraps at 200% text (#26347, #26383, #26393).
+- **New terms**: free and open source under Apache 2.0, your own CLIs and logins, work you schedule. They say they cover the Coral app and that Coral Hub has its own. An install that accepted the earlier terms keeps its acceptance (EULAVersion 2026-12-14, #26369).
+- **Coral names goals only once you turn auto_goals on**: it is off by default (#26370).
+- **The exit notice is dropped at delivery** once every agent runs again, and says when it stopped (#26404).
 
 ### Under the hood
 
@@ -29,7 +44,9 @@ Task numbers in brackets. Built on v2.1.45. A prerelease until the Operator appr
 - Background jobs: Coral records an agent's background tasks (Claude, Codex and agy transcripts) with list and output routes, the output path pinned and read through safefs (#26260, #26268).
 - Live: the Hub makes a link's id and the create carries a request key (#26273).
 - Coral Hub: a Hub owner can read the resource spread and the Deploys queue as owner-only View rows (#26297).
-- The docs say `default_reviewers` is settable from the CLI (#26307).
+- The docs say `default_reviewers` is settable from the CLI (#26307), and the agent docs show how to put an uploaded image in Markdown with its coral:// link (#26398).
+- Static size budget raised to 9,783,296 bytes for the Reef, Live, keyboard, Playbooks, patch-view and background-jobs code (#26399). The reviewed file-open list names `readPlaybookText`.
+- The cloud census classes the local Playbooks routes as local-only reads, and the Info background-jobs read is listed in the Hub census.
 - The test runner takes `--only-file <list>` for a long suite list, gives its private network a dummy interface so Chrome is online, and the submit gate says `--stress --runs 10` (#26233).
 
 ### Test and gate fixes in this release
@@ -37,13 +54,13 @@ Task numbers in brackets. Built on v2.1.45. A prerelease until the Operator appr
 - Suites wait for their state under the CPU x4 stress run instead of reading once: `phone_pass`, `phone_model_b`, `hub_first_run`, `list_bars_themes`, `inbox_header`, `two_rows`, `inbox_answer_keyboard`, `team_page_goals`, the census scenes (#26238, #26243, #26247, #26264). `inbox_server_columns` waits for the Filters button (#26232). `analytics_tables_vs_routes` draws at 1600 px so Linux Chrome fits all twelve columns (#26233).
 - The first-run walkthrough's stand-in CLI draws an empty box after each line, as a real one does (#26329); `hub_user_ui` uses a new board name on each run (#26326); `ended_one_word` follows the Teams home (#26301); `phone_pass`, `inbox_answer_row_leaves_fast` and `ui_consistency` wait for their state (#26246, #26254, #26279).
 - The phone suites that failed the first gate are fixed: a Teams-home phone starts on the Agents view, the Approve button keeps within its 44 px control on a phone, the artifact menu keeps focus on the visible compact header controls, and a terminal's attribution stays clear of the viewport edge (#26291, #26292, #26294, #26295, #26318).
+- The join census lists the Playbooks folder check's compare-only path join as reviewed (#26512).
 
 ### Known issues
 
 - Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.46 or restore the data folder from before the upgrade.
 - Share to Google is experimental and off by default.
 - On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
-
 
 ## v2.1.45 — Phone terminal opens clean, steady sidebar rows, quicker Restart
 
