@@ -9,7 +9,7 @@ const BASE = require('./test_base').BASE;
     const { client, Page, ev, waitFor, PRELOAD, install } = await connect();
     const { Fetch } = client;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-teams-show-all', 'true');` });
         let held = null, hold = true;
         await Fetch.enable({ patterns: [{ urlPattern: '*/css/sidebar_status.css*', requestStage: 'Request' }] });
         safePaused(client, e => { if (hold && !held) held = e.requestId; else Fetch.continueRequest({ requestId: e.requestId }); });
