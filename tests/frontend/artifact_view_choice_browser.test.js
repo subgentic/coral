@@ -1,7 +1,7 @@
 // Task #23845: a review document reopens on the view the person last chose, File or Changes, every time (close and reopen, and after a new version arrives). Task #23889 (the Operator on v2.1.25: 'still
 // defaulting to changes over file view'): a person who never chose opens a v2 document from the Inbox (Needs you, the row's Open) and sees File; they pick Changes, reopen it from the Inbox, and see Changes. Fixture from artifact_version_changes_browser (task #23425).
 // Task #23425 (the Operator-approved mock of task #23417): the shared review dialog shows a Version picker, File / Changes, the source-line changes of a text or Markdown file against an earlier version
-// (old and new line numbers, + and − signs, counts computed from the diff), an older-version guard (decisions off, Back to latest), and the no-text, first-version and unavailable states.
+// (old and new line numbers, + and − signs, counts computed from the diff), an older-version guard (decisions off, Go to latest), and the no-text, first-version and unavailable states.
 // Real files uploaded by a stood-in terminal session of a real board on the isolated dev server (the second upload names the first with X-Artifact-New-Version-Of); the real versions route; the real review
 // route. 1280 and 390, light and dark.
 const os = require('node:os');

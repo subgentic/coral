@@ -2,7 +2,7 @@ import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 /* The review dialog's version changes view (task #23425, the Operator-approved mock of task #23417): under the header, a Version picker, File / Changes, the earlier version to compare with, and what changed in the
  * text or Markdown source of the file since it: old and new line numbers, + and − signs, counts computed from the diff (never the uploader's own words). Every file opens on File, a resubmission too; Changes, against the
- * version before it, only when the person picks it, and their last pick wins on every open (task #23889, the Operator). An older version says so, turns the review decisions off and offers Back to latest; the baseline never changes the version being reviewed. A file with no text, an equal text, a
+ * version before it, only when the person picks it, and their last pick wins on every open (task #23889, the Operator). An older version says so, turns the review decisions off and offers Go to latest (vN), task #26267; the baseline never changes the version being reviewed. A file with no text, an equal text, a
  * missing earlier version and a text too long to compare each say so in words. All text is set with textContent. The list is the one GET /api/artifacts/{digest}/versions the version bar already read:
  * nothing is written here. Loaded lazily by the viewer. */
 import { el } from './dom_el.js';
@@ -107,7 +107,7 @@ export function attachVersionChanges(dialog, hooks) {
         versionSelect.value = String(shown.version); chipFace.textContent = `v${shown.version}`;
         fileBtn.setAttribute('aria-pressed', String(st.mode === 'file')); changesBtn.setAttribute('aria-pressed', String(st.mode === 'changes'));
         older.hidden = !isOlder;
-        if (isOlder) { olderText.textContent = `Viewing v${shown.version}. Review decisions apply to the latest version.`; latestBtn.textContent = `Back to latest v${latest.version}`; }
+        if (isOlder) { olderText.textContent = `Viewing v${shown.version}. Review decisions apply to the latest version.`; latestBtn.textContent = `Go to latest (v${latest.version})`; }
         const earlier = rows.filter(r => r.version < shown.version);
         baseline.hidden = st.mode !== 'changes' || !earlier.length;
         if (earlier.length) {

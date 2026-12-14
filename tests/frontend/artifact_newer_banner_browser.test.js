@@ -1,5 +1,5 @@
 // A viewer open on an older version says so where it cannot be missed (#18767, the Operator's ask; the notice is the approved mock's, task #23425): v2 is open, a comment is sent on it, v3 is uploaded; the viewer then shows a full-width notice above the
-// content, "Viewing v2. Review decisions apply to the latest version.", with a "Back to latest v3" button, with no reload; the comment thread stays visible; the header pill no longer says the same thing; Open v3 switches.
+// content, "Viewing v2. Review decisions apply to the latest version.", with a "Go to latest (v3)" button, with no reload; the comment thread stays visible; the header pill no longer says the same thing; Open v3 switches.
 // Real files uploaded by a stood-in terminal session of a real board on the isolated dev server (the next upload names the one before with X-Artifact-New-Version-Of), the real comment route, the Inbox's own re-read. 1440 and 390.
 const os = require('node:os');
 const { connect } = require('./agent_view_harness');
@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); true`);
             let ok = true; try { await waitFor(`(() => { const b = document.querySelector('#artifact-viewer .vc-older'); return !!b && !b.hidden; })()`, at + 'the banner', 15000); } catch { ok = false; }
             const b = await banner();
-            check(ok && b && b.text.startsWith('Viewing v2. Review decisions apply to the latest version.') && b.btn === 'Back to latest v3', at + 'the notice says v2 is an older version, with Back to latest v3, with no reload: ' + JSON.stringify(b));
+            check(ok && b && b.text.startsWith('Viewing v2. Review decisions apply to the latest version.') && b.btn === 'Go to latest (v3)', at + 'the notice says v2 is an older version, with Go to latest (v3), with no reload: ' + JSON.stringify(b));
             if (b) {
                 check(b.above, at + 'the banner is above the content');
                 check(b.w >= b.dlg - 4, at + 'the banner is the full width of the viewer: ' + b.w + ' of ' + b.dlg);
