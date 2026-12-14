@@ -33,7 +33,7 @@ func TestAJobRunWithNoConversationIsAChatRow(t *testing.T) {
 	list := func(query string) (int, map[string]string) {
 		t.Helper()
 		rec := httptest.NewRecorder()
-		h.ListSessions(rec, httptest.NewRequest("GET", "/api/sessions/history?"+query, nil))
+		h.ListSessions(rec, httptest.NewRequest("GET", "/api/sessions/history?show_automated=1&"+query, nil))
 		var out struct {
 			Total    int              `json:"total"`
 			Sessions []map[string]any `json:"sessions"`

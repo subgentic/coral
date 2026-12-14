@@ -162,6 +162,7 @@ func TestListSessionsAgreesWithBefore4713(t *testing.T) {
 			withoutFlags := func(raw string) string {
 				var body map[string]any
 				require.NoError(t, json.Unmarshal([]byte(raw), &body))
+				delete(body, "automated_hidden") // #26579 adds the hidden count
 				if rows, ok := body["sessions"].([]any); ok {
 					for _, row := range rows {
 						if item, ok := row.(map[string]any); ok {
