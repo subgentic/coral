@@ -179,6 +179,11 @@ export async function showInfoTab() {
         return;
     }
     if (!sid || isCloud() || !isLocalServer(server)) return; // the three sections are this computer's own agents' only
+    const jobsReady = importOnce('./info_background_jobs.js').then(m => {
+        if (!current()) return;
+        backgroundJobs = m;
+        return m.showBackgroundJobs({ name, sid, server, current, type: s.agent_type });
+    });
     const { loadAgentSections } = await importOnce('./agent_info_sections.js'); // a lazy module loads the others through importOnce, so a failed load is retried
     if (!current()) return;
     if (s.agent_type !== 'terminal') await importOnce('./agent_reminders.js').then(async m => {
@@ -194,9 +199,7 @@ export async function showInfoTab() {
             }
         }
     }).catch(() => {});
-    backgroundJobs = await importOnce('./info_background_jobs.js');
-    if (!current()) return;
-    await Promise.all([backgroundJobs.showBackgroundJobs({ name, sid, server, current, type: s.agent_type }), loadMcp(name, sid, server, current), loadAgentSections({ name, sid, server, current, fetchJson: getJson, rows: { skills: ROWS.skills } })]);
+    await Promise.all([jobsReady, loadMcp(name, sid, server, current), loadAgentSections({ name, sid, server, current, fetchJson: getJson, rows: { skills: ROWS.skills } })]);
     if (current()) { updateInstrSub(); showFiles(false); }
 }
 
