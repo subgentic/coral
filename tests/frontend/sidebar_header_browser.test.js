@@ -59,7 +59,7 @@ const SERVERS = [
             assert.equal(await isOpen(), false, `${dev}: the Display panel starts shut`);
             await ev(`(${DM}).click(); true`);
             assert.equal(await isOpen(), true, `${dev}: the Display button opens it`);
-            assert.equal(await ev(`document.activeElement === (${PANEL}).querySelector('select, input')`), true, `${dev}: opening puts the keyboard in its first control`);
+            assert.equal(await ev(`document.activeElement === (${PANEL}).querySelector(':is(select, input, button):not([hidden])')`), true, `${dev}: opening puts the keyboard in its first control`);
             await ev(`(${PANEL}).dispatchEvent(new MouseEvent('click', { bubbles: true })); true`);
             assert.equal(await isOpen(), true, `${dev}: a click inside leaves it open`);
             await ev(`(document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list')).closest('.sidebar-section, .mobile-agent-list, body').dispatchEvent(new MouseEvent('click', { bubbles: true })); true`);
