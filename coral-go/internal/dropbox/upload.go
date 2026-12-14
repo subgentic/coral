@@ -293,6 +293,9 @@ type Meta struct {
 	FileID      string
 	Rev         string
 	ContentHash string
+	// PathDisplay is the file's path as the asking app sees it: below its own folder for an App Folder app, from the Dropbox root for an app that sees
+	// it whole (task #26567: the share app reads the sync app's folder name from it).
+	PathDisplay string
 }
 
 // Metadata reads a file's id, rev and content hash. ErrNotFound when there is none.
@@ -302,6 +305,7 @@ func (c *Client) Metadata(ctx context.Context, access, path string) (Meta, error
 		ID          string `json:"id"`
 		Rev         string `json:"rev"`
 		ContentHash string `json:"content_hash"`
+		PathDisplay string `json:"path_display"`
 	}
 	if err := c.rpc(ctx, access, "files/get_metadata", map[string]string{"path": path}, &out); err != nil {
 		return Meta{}, err
@@ -309,7 +313,7 @@ func (c *Client) Metadata(ctx context.Context, access, path string) (Meta, error
 	if out.Tag != "file" {
 		return Meta{}, ErrNotFound
 	}
-	return Meta{FileID: out.ID, Rev: out.Rev, ContentHash: out.ContentHash}, nil
+	return Meta{FileID: out.ID, Rev: out.Rev, ContentHash: out.ContentHash, PathDisplay: out.PathDisplay}, nil
 }
 
 // SpaceUsage reads how much of the account is used and how much it has (bytes).

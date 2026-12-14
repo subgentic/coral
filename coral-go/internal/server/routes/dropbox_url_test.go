@@ -15,17 +15,20 @@ import (
 // Task #26181: the link of an artifact's synced copy in the Operator's Dropbox, for an agent to send beside the coral:// link. Mutants: the link names
 // an item_data sidecar or a file that is not there (removed, retained out); it outlives a Disconnect; a row that is no stored artifact gets one.
 
-var dropboxFileURL = `^https://www\.dropbox\.com/home/Apps/coralhub/v1/[0-9a-f]{3}/[0-9a-f]{32}/v1-[0-9a-f]{8}\.md$`
+var dropboxFileURLRe = `^https://www\.dropbox\.com/home/Apps/coralhub/v1/[0-9a-f]{3}/[0-9a-f]{32}/v1-[0-9a-f]{8}\.md$`
+
+const coralhubPrefix = "https://www.dropbox.com/home/Apps/coralhub"
 
 func TestTheDropboxLinkIsTheSyncedVersionFileAndGoesWithIt(t *testing.T) {
 	be, ds := newRemovalEnv(t, 3)
+	be.b.findAppFolder = folderIs("coralhub") // the name Dropbox gave the app's folder in this account (task #26567)
 	ctx := context.Background()
 	dir := be.b.coralDir
 	urls := dropboxURLs(ctx, dir, append(append([]string(nil), ds...), "not-a-digest", "0000000000000000000000000000000000000000000000000000000000000000"))
 	require.Len(t, urls, 3, "each synced artifact, nothing else: %v", urls)
 	for _, d := range ds {
-		assert.Regexp(t, dropboxFileURL, urls[d])
-		row, err := be.b.outbox.ByPath(ctx, urls[d][len(dropboxFileURLPrefix):])
+		assert.Regexp(t, dropboxFileURLRe, urls[d])
+		row, err := be.b.outbox.ByPath(ctx, urls[d][len(coralhubPrefix):])
 		require.NoError(t, err, "the link is the ledger's own path")
 		assert.Equal(t, store.DropboxKindVersion, row.Kind)
 		assert.Equal(t, d, row.Digest)
@@ -45,7 +48,7 @@ func TestTheDropboxLinkIsTheSyncedVersionFileAndGoesWithIt(t *testing.T) {
 	// removed from Dropbox by the Operator, and taken out by retention: no link
 	code, _ := be.removeCall("remove", ds[0], `{"confirm": true}`, true)
 	require.Equal(t, http.StatusOK, code)
-	lr, err := be.b.outbox.ByPath(ctx, urls[ds[1]][len(dropboxFileURLPrefix):])
+	lr, err := be.b.outbox.ByPath(ctx, urls[ds[1]][len(coralhubPrefix):])
 	require.NoError(t, err)
 	require.NoError(t, be.b.outbox.MarkRetention(ctx, lr.ID, store.DropboxOutboxRetainedOut))
 	after := dropboxURLs(ctx, dir, ds)

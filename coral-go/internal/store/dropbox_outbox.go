@@ -279,6 +279,18 @@ func (o *DropboxOutbox) Done(ctx context.Context, path string) (DropboxOutboxDon
 	return d, err
 }
 
+// AStoredFile is one file the account holds now, by Dropbox's file id and its path as the sync app sees it (the newest), or ErrNoRows when it holds none:
+// what the app's folder under /Apps is learned from (task #26567).
+func (o *DropboxOutbox) AStoredFile(ctx context.Context, accountID string) (fileID, path string, err error) {
+	var r struct {
+		F string `db:"file_id"`
+		P string `db:"path"`
+	}
+	err = o.db.GetContext(ctx, &r, `SELECT file_id, path FROM dropbox_outbox WHERE account_id = ? AND state = ? AND file_id LIKE 'id:%' AND path LIKE '/v1/%'
+		ORDER BY id DESC LIMIT 1`, accountID, DropboxOutboxDoneS)
+	return r.F, r.P, err
+}
+
 // PathRow is a ledger row found by its path, for stage 5a's listing (#14714): by the outbox's unique path index (Security's SHOULD H).
 type PathRow struct {
 	ID          int64  `db:"id"`

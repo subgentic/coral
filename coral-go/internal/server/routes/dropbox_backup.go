@@ -67,6 +67,11 @@ type DropboxBackup struct {
 	outbox   *store.DropboxOutbox
 	coralDir string
 	shares   *share.Registry // the share providers (registerShareProviders); Stop sharing asks the Dropbox one to take the people off (task #25474)
+	// findAppFolder reads the sync app's folder name under /Apps (task #26567); nil asks the Dropbox share provider (tests set it).
+	findAppFolder func(ctx context.Context, account, fileID, inAppPath string) (string, error)
+	folderMu      sync.Mutex // one lookup at a time; folderTried is when the last one that could ask Dropbox failed, for that account
+	folderTried   time.Time
+	folderFor     string
 
 	private    func(ctx context.Context, ids []string) (map[string]bool, error)            // the private marks; nil reads none (tests set it)
 	references func(ctx context.Context) (map[string]bool, error)                          // stage 6b: the digests a running task or an open session names (SetReferences); unset frees nothing

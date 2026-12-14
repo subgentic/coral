@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/share"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -193,12 +194,17 @@ func TestTheDecisionRoutesAreTheOperatorsOnThisComputer(t *testing.T) {
 // Security's SHOULD E. Mutant: the Settings row's next version or Dropbox link is wrong.
 func TestHeldEditsAreListedInSettings(t *testing.T) {
 	be, _, _ := heldEdit(t)
-	st, _ := be.status()["edits"].(map[string]any)
-	rows, _ := st["items"].([]any)
-	require.Len(t, rows, 1)
-	row := rows[0].(map[string]any)
-	assert.EqualValues(t, 2, row["next_version"], "the version Promote would make now")
-	assert.True(t, strings.HasPrefix(row["dropbox_url"].(string), "https://www.dropbox.com/home/Apps/coralhub/v1/"), row["dropbox_url"])
+	row := func() map[string]any {
+		st, _ := be.status()["edits"].(map[string]any)
+		rows, _ := st["items"].([]any)
+		require.Len(t, rows, 1)
+		return rows[0].(map[string]any)
+	}
+	be.b.findAppFolder = folderIs("", share.ErrNotConnected) // task #26567: the folder cannot be learned: the Apps folder, never a guessed path
+	assert.Equal(t, "https://www.dropbox.com/home/Apps", row()["dropbox_url"])
+	be.b.findAppFolder = folderIs("coralhub2.0")
+	assert.EqualValues(t, 2, row()["next_version"], "the version Promote would make now")
+	assert.True(t, strings.HasPrefix(row()["dropbox_url"].(string), "https://www.dropbox.com/home/Apps/coralhub2.0/v1/"), row()["dropbox_url"])
 }
 
 // Mutant: Promote of a file of no team writes something half-done or answers 500.

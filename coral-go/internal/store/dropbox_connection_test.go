@@ -233,3 +233,63 @@ func refuseTheKey(t *testing.T, rs *RemoteServerStore, dir string) {
 	require.NoError(t, err)
 	require.Equal(t, "refused", st.State, st.Message)
 }
+
+// Task #26567: the sync app's folder under /Apps is stored only for the account connected now and forgotten by anything that may change it (a new
+// sign-in, which may be another account or another app key; a disconnect; a re-key). Mutants: a learn for an account that is no longer connected is kept;
+// a new sign-in keeps the old folder.
+func TestTheAppFolderBelongsToTheSignInItWasLearnedFor(t *testing.T) {
+	rs, db, dir, _ := newRemoteStore(t)
+	ds := NewDropboxStore(db, rs)
+	ctx := context.Background()
+	f, err := ds.AppFolder(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, f, "nothing learned on a new database")
+
+	require.NoError(t, ds.Save(ctx, "dbid:AAA", fakeRefresh, "fp"))
+	require.NoError(t, ds.SetAppFolder(ctx, "dbid:OTHER", "coralhub"))
+	f, _ = ds.AppFolder(ctx)
+	assert.Empty(t, f, "a folder learned for an account that is not connected is not kept")
+	require.NoError(t, ds.SetAppFolder(ctx, "dbid:AAA", "coralhub (1)"))
+	f, _ = ds.AppFolder(ctx)
+	assert.Equal(t, "coralhub (1)", f)
+	assert.Error(t, ds.SetAppFolder(ctx, "dbid:AAA", ""))
+
+	for name, forget := range map[string]func(){
+		"a new sign-in": func() { require.NoError(t, ds.Save(ctx, "dbid:AAA", fakeRefresh, "fp")) },
+		"a disconnect":  func() { require.NoError(t, ds.Disconnect(ctx)) },
+		"a re-key":      func() { refuseTheKey(t, rs, dir); require.NoError(t, rs.Rekey(ctx)) },
+	} {
+		require.NoError(t, ds.Save(ctx, "dbid:AAA", fakeRefresh, "fp"))
+		require.NoError(t, ds.SetAppFolder(ctx, "dbid:AAA", "coralhub2.0"))
+		forget()
+		f, err := ds.AppFolder(ctx)
+		require.NoError(t, err)
+		assert.Empty(t, f, name+" forgets the folder: it is learned again")
+	}
+}
+
+// Task #26567: one stored file of the account, by id and path, for the folder to be learned from; none for another account or a file not stored.
+func TestAStoredFileIsOneTheAccountHoldsNow(t *testing.T) {
+	db := openTestDB(t)
+	o := NewDropboxOutbox(db)
+	ctx := context.Background()
+	_, _, err := o.AStoredFile(ctx, "dbid:AAA")
+	assert.ErrorIs(t, err, sql.ErrNoRows)
+	add := func(path, digest, acct, fileID string, done bool) {
+		_, err := o.Enqueue(ctx, outboxRow(path, digest, "2026-11-08T10:00:00Z"))
+		require.NoError(t, err)
+		r, err := o.ByPath(ctx, path)
+		require.NoError(t, err)
+		if done {
+			require.NoError(t, o.MarkDoneBy(ctx, r.ID, acct, 10, fileID, "rev1", "h"))
+		}
+	}
+	add("/v1/012/doc/v1-aaaaaaaa.md", "d1", "dbid:AAA", "id:ONE", true)
+	add("/v1/012/doc/v2-bbbbbbbb.md", "d2", "dbid:OTHER", "id:OTHERS", true) // another account's
+	add("/v1/012/doc/v3-cccccccc.md", "d3", "", "", false)                   // queued: not there yet
+	id, path, err := o.AStoredFile(ctx, "dbid:AAA")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"id:ONE", "/v1/012/doc/v1-aaaaaaaa.md"}, []string{id, path})
+	_, _, err = o.AStoredFile(ctx, "dbid:NONE")
+	assert.ErrorIs(t, err, sql.ErrNoRows)
+}

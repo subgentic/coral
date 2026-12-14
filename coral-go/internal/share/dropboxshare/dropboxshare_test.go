@@ -13,6 +13,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/subgentic/coral/internal/dropbox"
 	"github.com/subgentic/coral/internal/share"
 	"github.com/subgentic/coral/internal/store"
@@ -95,7 +98,7 @@ type fakeDropbox struct {
 	calls   []string
 	args    []map[string]any
 	forms   []url.Values
-	files   map[string]map[string]string // path or id -> {id, hash}
+	files   map[string]map[string]string // path or id -> {id, hash, path (its path_display)}
 	folders []string                     // under /Apps
 	grant   string                       // "" ok, or the token endpoint's error
 	addErr  string                       // "" ok, or add_file_member's answer summary
@@ -135,7 +138,7 @@ func (f *fakeDropbox) serve(w http.ResponseWriter, r *http.Request) {
 	case "files/get_metadata":
 		p, _ := arg["path"].(string)
 		if m, ok := f.files[p]; ok {
-			_, _ = io.WriteString(w, `{".tag":"file","id":"`+m["id"]+`","rev":"r1","content_hash":"`+m["hash"]+`"}`)
+			_, _ = io.WriteString(w, `{".tag":"file","id":"`+m["id"]+`","rev":"r1","content_hash":"`+m["hash"]+`","path_display":"`+m["path"]+`"}`)
 			return
 		}
 		w.WriteHeader(http.StatusConflict)
@@ -490,4 +493,47 @@ func TestDisconnectRevokesAndForgetsOnlyTheShareSignIn(t *testing.T) {
 	if fd.seen("auth/token/revoke") != 1 {
 		t.Errorf("calls %v: the token was not revoked at Dropbox", fd.calls)
 	}
+}
+
+// Task #26567: the sync app's folder under /Apps is read from a file it stored, never guessed: Dropbox names it per account and app (coralhub, coralhub2.0,
+// "coralhub (1)", a rename). Mutants: the name is taken from a file with another id, from a path that is not /Apps/<one folder><the file's path>, from
+// another account's share sign-in, or a default is returned when nothing is found.
+func TestTheAppFolderIsReadFromAFileTheSyncAppStored(t *testing.T) {
+	const inApp = "/v1/0ab/0123456789abcdef0123456789abcdef/v1-0a1b2c3d.md"
+	ctx := context.Background()
+	for _, name := range []string{"coralhub", "coralhub2.0", "coralhub (1)", "Coral Hub"} {
+		fd := newFakeDropbox(t)
+		fd.files["id:SYNCED"] = map[string]string{"id": "id:SYNCED", "hash": "h", "path": "/Apps/" + name + inApp}
+		got, err := fd.provider("SHAREKEY", connected(t), nil).AppFolder(ctx, "dbid:ME", "id:SYNCED", inApp)
+		require.NoError(t, err, name)
+		assert.Equal(t, name, got, "read by the file's id")
+	}
+
+	// the id is not found by this app: each folder under /Apps is tried, and only the very file (same id) names one
+	fd := newFakeDropbox(t)
+	fd.folders = []string{"Other app", "coralhub", "coralhub2.0"}
+	fd.files["/Apps/coralhub"+inApp] = map[string]string{"id": "id:SOMETHING-ELSE", "hash": "h"}
+	fd.files["/Apps/coralhub2.0"+inApp] = map[string]string{"id": "id:SYNCED", "hash": "h"}
+	got, err := fd.provider("SHAREKEY", connected(t), nil).AppFolder(ctx, "dbid:ME", "id:SYNCED", inApp)
+	require.NoError(t, err)
+	assert.Equal(t, "coralhub2.0", got)
+
+	// a path that is not /Apps/<one folder><the file's path> names nothing, and nothing found is an error, never a default
+	for _, path := range []string{"/Elsewhere/coralhub" + inApp, "/Apps/a/b" + inApp, "/Apps/coralhub/v1/other.md", "/Apps" + inApp} {
+		fd := newFakeDropbox(t)
+		fd.files["id:SYNCED"] = map[string]string{"id": "id:SYNCED", "hash": "h", "path": path}
+		_, err := fd.provider("SHAREKEY", connected(t), nil).AppFolder(ctx, "dbid:ME", "id:SYNCED", inApp)
+		assert.ErrorIs(t, err, share.ErrFileNotFound, path)
+	}
+
+	// it cannot look: no share key, no share sign-in, or the share app signed in to another Dropbox (it is never asked)
+	fd = newFakeDropbox(t)
+	fd.files["id:SYNCED"] = map[string]string{"id": "id:SYNCED", "hash": "h", "path": "/Apps/coralhub2.0" + inApp}
+	_, err = fd.provider("", connected(t), nil).AppFolder(ctx, "dbid:ME", "id:SYNCED", inApp)
+	assert.ErrorIs(t, err, share.ErrUnavailable)
+	_, err = fd.provider("SHAREKEY", newTokens(), nil).AppFolder(ctx, "dbid:ME", "id:SYNCED", inApp)
+	assert.ErrorIs(t, err, share.ErrNotConnected)
+	_, err = fd.provider("SHAREKEY", connected(t), nil).AppFolder(ctx, "dbid:SOMEONE-ELSE", "id:SYNCED", inApp)
+	assert.ErrorIs(t, err, share.ErrOtherAccount)
+	assert.Zero(t, fd.seen("files/get_metadata"), "nothing was asked of Dropbox")
 }
