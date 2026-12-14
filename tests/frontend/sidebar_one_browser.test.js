@@ -64,6 +64,7 @@ const STUB = `(() => {
             assert.deepEqual(await ev(`[...document.querySelectorAll('${pane('history')} .sgroup-header .session-group-count')].map(e => e.textContent)`), ['2', '1'], at + 'with their counts');
             await openTab('automations');
             await waitFor(`document.querySelectorAll('#group-table-view tbody tr[data-key]').length === 3`, at + 'three jobs', 10000);
+            await waitFor(`[...document.querySelectorAll('${pane('automations')} .view-list-item')].some(b => /Playbooks0$/.test(b.textContent.trim()))`, at + 'the Playbooks count has loaded', 8000);
             assert.deepEqual(await ev(`[...document.querySelectorAll('${pane('automations')} .view-list-item')].map(b => ((() => { const c = b.cloneNode(true); c.querySelectorAll('.view-list-icon').forEach(i => i.remove()); return c.textContent; })()).trim().replace(/\\s+/g, ' '))`), ['Running now0', 'Failed0', 'Recent runs0', 'Jobs3', 'Workflows0', 'Asks0', 'Playbooks0'], at + 'Automations holds its folders with their counts (Playbooks after Asks, task #26302)');
 
             // no sideways scroll
