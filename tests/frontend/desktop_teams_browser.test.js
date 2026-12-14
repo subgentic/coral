@@ -18,7 +18,7 @@ const BASE=require('./test_base').BASE;
    await shot('desktop-team-view-choice-'+width);
    await ev(`document.querySelector('#display-panel [data-desktop-view="teams"]').click();true`);
    await waitFor(`document.querySelectorAll('.desktop-team-row').length===1`,'one team row');
-   assert.equal(await ev(`document.querySelectorAll('.desktop-solo-row').length`),1);
+   assert.equal(await ev(`document.querySelectorAll('#live-sessions-list > .session-group-item').length`),1);
    await shot('desktop-teams-'+width);
    await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click();true`);
    await waitFor(`!!document.querySelector('#terminal-header-identity')?.getClientRects().length&&document.querySelector('#terminal-header-identity').textContent.includes('Orchestrator')`,'the regular agent header names the Orchestrator');
@@ -40,7 +40,7 @@ const BASE=require('./test_base').BASE;
     await waitFor(`!!document.querySelector('#live-session-view')?.getClientRects().length`,'return to team chat');
    }
    await ev(`(async()=>{const f=await import((window.__coralStatic||'/static/')+'agent_filter.js');f.setAgentFilter('solo research');T.render.renderLiveSessions(T.state.liveSessions);return true})()`);
-   await waitFor(`document.querySelectorAll('.desktop-team-row').length===0&&document.querySelectorAll('.desktop-solo-row').length===1`,'Teams uses agent search');
+   await waitFor(`document.querySelectorAll('.desktop-team-row').length===0&&document.querySelectorAll('#live-sessions-list > .session-group-item').length===1`,'Teams uses agent search');
    await ev(`(async()=>{const f=await import((window.__coralStatic||'/static/')+'agent_filter.js');f.setAgentFilter('');T.render.renderLiveSessions(T.state.liveSessions);return true})()`);
    await waitFor(`document.querySelectorAll('.desktop-team-row').length===1`,'clearing search restores Teams');
    await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:false});
