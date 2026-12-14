@@ -1,0 +1,8 @@
+/* A Markdown image of an artifact that could not be shown, and the card for one that is not a picture (task #26397). Loaded with artifact_image_fallback.js. */
+.artifact-image-missing { display: inline-flex; flex-wrap: wrap; gap: var(--space-xs); align-items: baseline; color: var(--text-muted); font-size: var(--fs-base); text-decoration: none; }
+.artifact-image-missing:hover .artifact-image-note, .artifact-image-missing:focus-visible .artifact-image-note { text-decoration: underline; }
+.artifact-image-alt { color: var(--text-secondary); }
+.artifact-image-note { font-style: italic; }
+.artifact-card-ref { display: inline-flex; gap: var(--space-md); align-items: baseline; padding: var(--space-xs) var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-primary); font-size: var(--fs-md); text-decoration: none; }
+.artifact-card-ref:hover, .artifact-card-ref:focus-visible { background: var(--bg-hover); }
+.artifact-card-kind { color: var(--text-muted); font-size: var(--fs-base); }

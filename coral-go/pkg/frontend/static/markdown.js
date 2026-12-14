@@ -3,6 +3,7 @@ import { parseCoralRef } from './coral_ref.js';
 import { parse, normalize, build as buildRoute } from './routes.js';
 import { loadHighlight } from './vendor_loader.js';
 import { escapeHtml, escapeAttr } from './html_escape.js';
+import { importOnce } from './import_once.js';
 
 // options is passed through to marked.parse for this call only, e.g.
 export const DOMPURIFY_CONFIG = {
@@ -30,7 +31,7 @@ const CONTENT_FORBID_TAGS = ['button', 'label', 'fieldset', 'legend', 'dialog', 
 const CONTENT_ATTRS = new Set(['href', 'title', 'alt', 'src', 'width', 'height', 'colspan', 'rowspan', 'align', 'start', 'reversed',
     'type', 'value', 'lang', 'dir', 'datetime', 'cite', 'abbr', 'scope', 'target', 'rel', 'referrerpolicy',
     // Set by Coral's own sanitizer hook on images (artifact and blocked-image markers).
-    'data-artifact', 'data-blocked-src']);
+    'data-artifact', 'data-blocked-src', 'loading', 'decoding']);
 
 const CODE_CLASS = /^(?:language-[\w+#.-]+|hljs(?:-[\w-]+)?)$/;
 
@@ -100,6 +101,7 @@ const DOC_IMAGE_SRC = /^\/static\/(?:(?:b|bb)\/[A-Za-z0-9_-]+\/)?docs-img\/[a-z0
 // or blob: image; any other (remote or relative) becomes a plain link to it. Every link gets
 // rel="noopener noreferrer", and web links open in a new tab.
 let _sanitizerHooks = false;
+let _imgs = 0; // the artifact pictures in the document being rendered: the first 24 show, the rest stay links (task #26397)
 let _artifactSrc = null; // renderMarkdownStrict's artifactSrc while it sanitizes: the sanitized fragment is already this page's, so the src it is given is the one the browser asks for (task #26204)
 
 function installSanitizerHooks() {
@@ -110,8 +112,9 @@ function installSanitizerHooks() {
             const src = node.getAttribute('src') || '';
             const hex = artifactRefHex(src);
             if (hex) {
-                node.setAttribute('src', _artifactSrc ? _artifactSrc(hex) : `/api/artifacts/${hex}?v=2`);
+                node.setAttribute('src', ++_imgs > 24 ? 'data:,' : _artifactSrc ? _artifactSrc(hex) : `/api/artifacts/${hex}?v=2`); // past the 24th picture the source is empty: it fails at once and the lazy code turns it into a link
                 node.setAttribute('data-artifact', hex);
+                node.setAttribute('loading', 'lazy'); node.setAttribute('decoding', 'async');
             } else if (!/^(?:data:image\/|blob:)/i.test(src) && !DOC_IMAGE_SRC.test(src)) {
                 node.removeAttribute('src');
                 node.setAttribute('data-blocked-src', src);
@@ -125,6 +128,8 @@ function installSanitizerHooks() {
 }
 
 installSanitizerHooks();
+
+if (typeof document !== 'undefined') document.addEventListener('error', e => { const i = e.target; if (i && i.tagName === 'IMG' && i.dataset.artifact) importOnce('./artifact_image_fallback.js').then(f => f.fallback(i)); }, true);
 
 /** Replace, inside the sanitized fragment, each <img> whose source was refused with a plain
  *  link to that source (text when it isn't a web address). Done on DOMPurify's own DOM, so the
@@ -394,7 +399,7 @@ export function renderMarkdownStrict(md, links = 'file', artifactSrc = null) {
             _strictMarked.use({ renderer: { html({ text }) { return escapeHtml(text); } } });
         }
         if (!_strictMarked) return escapeHtml(md);
-        _artifactSrc = artifactSrc;
+        _artifactSrc = artifactSrc; _imgs = 0;
         return sanitizeHtml(_strictMarked.parse(String(md)), DOMPURIFY_CONFIG, { links, headings: 2 }); // the file's h1 sits below its dialog's h2
     } catch {
         return escapeHtml(md);

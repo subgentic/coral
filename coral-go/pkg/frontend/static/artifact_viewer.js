@@ -148,7 +148,7 @@ function escapeViewer() {
 /** Render an artifact's text: Markdown through the strict renderer, anything else as plain text. */
  function renderArtifactText(el, content, path, server) {
     if (/\.(?:md|markdown|mdown)$/i.test(path || '')) {
-        el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'artifact')}</div>`;
+        el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'artifact', server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null)}</div>`;
         highlightCodeIn(el);
         linkArtifactRefsIn(el, { asWritten: true, server });
         const markdown = el.firstElementChild, opts = { server, board: _lastOpts.board };

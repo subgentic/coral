@@ -93,6 +93,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     for (const img of whole.querySelectorAll('img[data-artifact]')) { // a picture in the question is read from the computer that asked, not this page's origin (on the Hub that was a broken image, task #26032); one that cannot be read is its alt text
         const hex = artifactRefHex(`coral://artifacts/${img.dataset.artifact}`), alt = () => img.replaceWith(img.getAttribute('alt') || 'image');
         if (!hex) { alt(); continue; }
+        img.dataset.fallback = '1'; // this dialog turns an unreadable picture into its alt text itself: the lazy placeholder (task #26397) leaves it
         img.addEventListener('error', alt, { once: true });
         if (img.getAttribute('src') !== picture(hex)) img.src = picture(hex);
     }
