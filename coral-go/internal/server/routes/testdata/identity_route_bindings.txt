@@ -18,6 +18,7 @@ DELETE /api/board/{project}/seats/{subscriberID} | board-claims | operator-only
 DELETE /api/board/{project}/subscribe | board-claims
 DELETE /api/board/{project}/tasks/{taskID}/park | board-claims +token-session
 DELETE /api/board/{project}/tasks/{taskID}/reminder | board-claims
+DELETE /api/board/{project}/team-templates/{slug} | board-claims
 DELETE /api/board/{project}/waits | board-claims
 DELETE /api/board/{project}/workers/{name} | board-claims | operator-only
 DELETE /api/launch-disclosure/ack | token-session | operator-only
@@ -111,6 +112,7 @@ GET /api/board/{project}/tasks/{taskID}/cost | board-claims
 GET /api/board/{project}/tasks/{taskID}/history | board-claims
 GET /api/board/{project}/tasks/{taskID}/review-size | board-claims
 GET /api/board/{project}/tasks/{taskID}/steps | board-claims
+GET /api/board/{project}/team-templates | board-claims
 GET /api/board/{project}/waits | board-claims
 GET /api/board/{project}/waits/poll | board-claims
 GET /api/board/{project}/workers | board-claims
@@ -296,6 +298,7 @@ POST /api/board/{project}/tasks/{taskID}/send-back | board-claims
 POST /api/board/{project}/tasks/{taskID}/submit-review | board-claims +token-session
 POST /api/board/{project}/tasks/{taskID}/wait-on | board-claims
 POST /api/board/{project}/tasks/{taskID}/waive | board-claims | operator-only
+POST /api/board/{project}/team-templates | board-claims
 POST /api/board/{project}/waits | board-claims
 POST /api/board/{project}/workers | board-claims | operator-only
 POST /api/board/{project}/workers/{name}/launch | board-claims +token-session
