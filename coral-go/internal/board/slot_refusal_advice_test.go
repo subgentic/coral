@@ -25,7 +25,8 @@ func TestSlotRefusalNamesReleaseKeepAndAWaitDoesNotFreeTheSlot(t *testing.T) {
 	require.Error(t, err)
 	msg := err.Error()
 	assert.Contains(t, msg, "task release "+itoa64(first.ID)+" --keep", "the fix that works is named, with the open task's number")
-	assert.NotContains(t, msg, "wait-on", "a wait does not free the slot: the message must not send people to it")
+	assert.NotContains(t, msg, "use task wait-on", "the old advice sent people to a wait, which leaves the slot held")
+	assert.Contains(t, msg, "wait-on does not free the slot")
 	assert.Contains(t, msg, "complete your current task before claiming a new one")
 
 	// The named step does free the slot: the first goes back to pending, still the worker's, and the second can be claimed.
