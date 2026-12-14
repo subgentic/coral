@@ -29,7 +29,7 @@ func TestQueuesHubReadOnlyList(t *testing.T) {
 			assert.Equal(t, TierNever, Classify(method, path, ""), "%s %s", method, path)
 		}
 	}
-	assert.Equal(t, TierNever, Classify(http.MethodGet, "/api/merges", ""))
+	assert.Equal(t, TierView, Classify(http.MethodGet, "/api/merges", ""), "the Merges read is a View since task #26297")
 	assert.Equal(t, TierView, Classify(http.MethodGet, "/api/resources", ""))
 }
 

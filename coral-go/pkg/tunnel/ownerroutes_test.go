@@ -262,6 +262,10 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 			if m == http.MethodGet && (p == "/api/resources" || p == "/api/queues") {
 				continue
 			}
+			// The spread panel's read and the Merges read (task #26297): the owner's alone through the hub, GET only: the old list never had them.
+			if m == http.MethodGet && (p == "/api/resource-spread" || p == "/api/merges") {
+				continue
+			}
 			// The queue detail reads (task #25576): one queue, the templates, the spend queues and the deploys queue definitions are the owner's alone through the hub, GET only: the old list never had them.
 			if m == http.MethodGet && (strings.HasPrefix(p, "/api/queues/") || strings.HasPrefix(p, "/api/spend-queues") || strings.HasPrefix(p, "/api/merges/queues")) {
 				continue
