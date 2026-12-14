@@ -16,7 +16,7 @@ const { joinGuidance } = await importOnce('./hub_join_words.js');
 import { sessionServer } from './server_base.js';
 import { needsYou } from './asked_before_restart.js';
 import { showToast } from './utils.js';
-import { escapeHtml } from './html_escape.js';
+import { escapeHtml, escapeAttr } from './html_escape.js';
 import { HUB_FEATURES_OFF } from './server_status.js';
 import { mountSettingsView } from './settings_view.js'; // the add and edit form (a startup module)
 import {
@@ -198,13 +198,42 @@ function upgradeControl(s, remoteVersion, busy) {
     const label = order === null ? 'Upgrade' : `${order > 0 ? 'Downgrade' : 'Upgrade'} to v${escapeHtml(hub)}`;
     return `<button type="button" class="btn${order < 0 ? ' btn-primary' : ''}" data-action="ssh-upgrade" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>${label}</button>`;
 }
-/** Start Coral (#15998) for a computer set up over SSH that does not answer: the hub starts the release installed there, with its kept data folder, backend and port. Not shown while it answers or for a status that
- *  says it does (a key it cannot read, a refused host). */
-function startControl(s, status, busy) {
-    if (status !== 'unreachable' && status !== 'offline') return '';
-    return `<button type="button" class="btn btn-primary" data-action="ssh-start" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Start Coral</button>`;
-}
 const RECONNECT_HINT = "Checks the computer now and restarts the hub's connection to it.";
+
+/** Whether a computer reached over SSH is down, and why (task #26560): null while it answers or for one reached by its address, else { cause, managed }. cause is the hub's offline_cause, "ssh" (SSH itself did not
+ *  connect) or "coral" (SSH did and Coral did not answer); managed is whether this hub set it up, so it can start Coral there. */
+function sshDown(s, status) {
+    if (s.transport !== 'ssh' || (status !== 'unreachable' && status !== 'offline')) return null;
+    return { cause: s.offline_cause === 'ssh' ? 'ssh' : 'coral', managed: !s.ssh_connected };
+}
+/** What an SSH computer that is down leads with (task #26560): which part failed, in the fewest words, and the one thing to do as the primary button: Start Coral on this computer when SSH works and this hub set it up
+ *  (#15998: it starts the release installed there, with its kept data folder, backend and port), else Retry connection. What to check, and the raw error for support, are folded under Details (the Operator,
+ *  21:17Z: the least text that works, every detail behind an expander). Never "Check the URL": the person never typed one. */
+function sshDownLead(s, down, busy, running) {
+    const name = s.label || s.id;
+    const say = down.cause === 'ssh' ? `Can't reach ${name} over SSH.` : `Coral isn't running on ${name}.`;
+    const help = down.cause === 'ssh' ? 'Check that the computer is switched on and on the network, then retry.'
+        : down.managed ? 'SSH works. Start Coral there to use this computer again.' : 'SSH works. This hub did not install Coral there, so start it on that computer, then retry.';
+    const retrying = busy && _busyVerb === 'reconnect';
+    const btn = running ? '' : down.cause === 'coral' && down.managed
+        ? `<button type="button" class="btn btn-primary servers-down-go" data-action="ssh-start" data-id="${escapeAttr(s.id)}"${busy ? ' disabled' : ''}>Start Coral on this computer</button>`
+        : `<button type="button" class="btn btn-primary servers-down-go" data-action="reconnect" data-id="${escapeAttr(s.id)}"${busy ? ' disabled' : ''}${retrying ? ' aria-busy="true"' : ''}>${retrying ? 'Retrying...' : 'Retry connection'}</button>`;
+    const detail = `<details class="servers-row-detail servers-down-detail"><summary>Details</summary><p class="servers-down-help">${escapeHtml(help)}</p>${s.last_error ? `<code>${escapeHtml(s.last_error)}</code>` : ''}</details>`;
+    return `<div class="servers-down" role="status" data-down-cause="${escapeAttr(down.cause)}"><p class="servers-down-say">${escapeHtml(say)}</p>${btn}${detail}</div>`;
+}
+/** Why New agent, New team and New terminal are off on an SSH computer that is down: said under them (task #26560). */
+function sshDownStartReason(down) {
+    return down.cause === 'ssh' ? 'Available once Coral can reach this computer again.' : down.managed ? 'Start Coral on this computer first.' : 'Available once Coral runs there again.';
+}
+
+/** Upgrade, Set up approvals and Stop Coral of a computer this hub set up over SSH. While Coral there is down they need it running (or are rarely wanted: Stop also turns off its start at login), so they wait
+ *  under a closed Options, never removed (task #26560; the Operator, 21:17Z: every option stays reachable behind an expander). */
+function sshManage(s, version, busy, down) {
+    const items = `${upgradeControl(s, version, busy)}
+           ${s.owner_stamp ? '' : `<button type="button" class="btn" data-action="ssh-approvals" data-id="${escapeAttr(s.id)}"${busy ? ' disabled' : ''}>Set up approvals</button>`}
+           <button type="button" class="btn" data-action="ssh-stop" data-id="${escapeAttr(s.id)}"${busy ? ' disabled' : ''}>Stop Coral</button>`;
+    return down ? `<details class="servers-bar-more"><summary class="btn">Options</summary><div class="servers-bar-more-items">${items}</div></details>` : items;
+}
 
 /** A server's page: its facts, what to do about a problem, and Test, Edit and Remove in a bar pinned at its foot (Remove the danger button, the primary last). */
 function pageHtml(s) {
@@ -216,16 +245,18 @@ function pageHtml(s) {
     const agents = serverAgentCount(live);
     const badge = updateBadgeHtml(live);
     const below = belowMinimumText(live); // the Hub's "Update Coral to <min>" hint (#3915), plain text
-    // One line says what to do; the raw error is behind Details, for support (#3981).
-    const act = (s.status === 'key_unreadable' || s.status === 'unauthorized')
+    const down = sshDown(s, status);
+    // One line says what to do; the raw error is behind Details, for support (#3981). An SSH computer that is down says it in its lead instead (task #26560).
+    const act = down ? '' : (s.status === 'key_unreadable' || s.status === 'unauthorized')
         ? statusMeta(s.status).hint
         : s.status === 'unreachable' ? (/^remote /.test(s.last_error || '') ? s.last_error : 'Is Coral running on that computer? Check the URL.') : ''; // the hub's own reason when Test named one (the sentences start with "remote ": refused, no such host, private address, TLS, timed out) reads better than a guess; a raw error stays behind Details
-    const raw = s.last_error && s.last_error !== act ? s.last_error : '';
+    const raw = !down && s.last_error && s.last_error !== act ? s.last_error : '';
     const attention = act
         ? `<div class="servers-row-error" role="status"><span class="servers-row-hint">${escapeHtml(act)}</span>${raw ? ` <details class="servers-row-detail"><summary>Details</summary>${escapeHtml(raw)}</details>` : ''}</div>`
         : raw ? `<div class="servers-row-error" role="status">${escapeHtml(raw)}</div>` : '';
     // An online server's status is live from the feed; 'last contact' (refreshed about once a minute) is shown only once it is not online (#3152).
     const contact = status !== 'online' ? formatLastSeen(s.last_seen) : '';
+    const away = !!down; // what only an answering computer can say (its agents, its trusted-device switch, a version not yet read) is one line until an SSH computer is back (task #26560)
     const plan = _plans.get(s.id), running = !!plan && plan.phase === 'running';
     const setup = plan && planWord(s) ? `<div class="servers-row-hint servers-setup-state" role="status"><span>${escapeHtml(planWord(s))}.</span> <button type="button" class="btn" data-action="ssh-resume" data-id="${escapeHtml(s.id)}">${running ? 'Show progress' : 'Show result'}</button>${running ? '' : ` <button type="button" class="btn" data-action="ssh-dismiss" data-id="${escapeHtml(s.id)}">Dismiss</button>`}</div>` : '';
     const bar = confirming
@@ -235,9 +266,7 @@ function pageHtml(s) {
            <button type="button" class="btn" data-action="reconnect" data-id="${escapeHtml(s.id)}" aria-describedby="reconnect-hint-${escapeHtml(s.id)}" title="${escapeHtml(RECONNECT_HINT)}"${busy ? ' disabled' : ''}${busy && _busyVerb === 'reconnect' ? ' aria-busy="true"' : ''}>${busy && _busyVerb === 'reconnect' ? 'Reconnecting...' : 'Reconnect'}</button>
            <span class="sr-only" id="reconnect-hint-${escapeHtml(s.id)}">${escapeHtml(RECONNECT_HINT)}</span>
            <button type="button" class="btn" data-action="edit" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Edit</button>
-           ${s.transport === 'ssh' && !s.ssh_connected && !running ? `${startControl(s, status, busy)}${upgradeControl(s, version, busy)}
-           ${s.owner_stamp ? '' : `<button type="button" class="btn" data-action="ssh-approvals" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Set up approvals</button>`}
-           <button type="button" class="btn" data-action="ssh-stop" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Stop Coral</button>
+           ${s.transport === 'ssh' && !s.ssh_connected && !running ? `${sshManage(s, version, busy, !!down)}
            <button type="button" class="btn btn-danger" data-action="ssh-remove" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Uninstall</button>` : ''}
            ${s.transport !== 'ssh' ? `<button type="button" class="btn" data-action="owner-secret" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>${s.owner_stamp ? 'Change the Approve secret' : 'Approve through this hub'}</button>` : ''}
            <button type="button" class="btn btn-danger servers-remove" data-action="delete" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>${s.ssh_connected ? 'Remove from this list' : 'Remove'}</button>`;
@@ -247,13 +276,14 @@ function pageHtml(s) {
         <div class="phone-title-row"><button type="button" class="back-link" id="servers-back" data-action="back"><span>&larr; Computers</span></button>
         <h3 class="servers-page-name" id="servers-page-name">${escapeHtml(s.label || s.id)} <span class="servers-id">${escapeHtml(s.id)}</span>${s.allow_private ? ' <span class="chip chip-tag servers-tag" title="Private network addresses are allowed for this computer">private network</span>' : ''}</h3></div>
         <p class="item-meta">${statusPill(status)}</p>
+        ${down ? sshDownLead(s, down, busy, running) : ''}
         <div class="servers-page-start" data-start-host="${escapeHtml(s.id)}"></div>
         <dl class="facts servers-facts">
             ${s.transport === 'ssh' ? factHtml('How', escapeHtml(howWords(s))) : ''}
             ${factHtml('URL', escapeHtml(s.url || ''))}
-            ${factHtml('Coral', `${escapeHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && version && state.localVersion && compareVersions(version, state.localVersion) !== 0 ? escapeHtml(` (this hub runs ${state.localVersion})`) : ''}${badge ? ' ' + badge : ''}`)}
-            ${factHtml('Agents', escapeHtml(agentsText(agents)))}
-            ${factHtml(SIGNED_LABEL, '<span data-signed-host></span>')}
+            ${!away || version ? factHtml('Coral', `${escapeHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && version && state.localVersion && compareVersions(version, state.localVersion) !== 0 ? escapeHtml(` (this hub runs ${state.localVersion})`) : ''}${badge ? ' ' + badge : ''}`) : ''}
+            ${away ? factHtml(version ? 'Agents and trusted devices' : 'Version, agents and trusted devices', 'Shown when the computer is back') : `${factHtml('Agents', escapeHtml(agentsText(agents)))}
+            ${factHtml(SIGNED_LABEL, '<span data-signed-host></span>')}`}
             ${factHtml('Last seen', escapeHtml(contact))}
         </dl>
         <p class="item-meta" data-hub-join-guidance>${escapeHtml(joinGuidance(state.hub))}</p>
@@ -392,7 +422,7 @@ function render() {
             ${body}`;
     fillWarnings(m);
     const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && page) signedHost.replaceWith(signedDevicesEl(page.id, isOnline(page, liveOf(page)))); // On, Off or Unavailable (task #25487)
-    const startHost = m.querySelector('[data-start-host]'); if (startHost && page) startHost.append(startCell(page.id, page.label || page.id, DT.el)); // the page's own starts, as the row's (mock #20111)
+    const startHost = m.querySelector('[data-start-host]'); if (startHost && page) { const down = sshDown(page, liveOf(page).status || page.status); startHost.append(startCell(page.id, page.label || page.id, DT.el, down ? { reason: sshDownStartReason(down) } : {})); } // the page's own starts, as the row's (mock #20111); an SSH computer that is down says why they are off (task #26560)
     const slot = m.querySelector('#servers-table-slot');
     if (slot) slot.replaceWith(serversTable(local, remotes));
     const title = document.getElementById('servers-tab-title');

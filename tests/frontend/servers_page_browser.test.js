@@ -138,7 +138,7 @@ const SERVERS = [
             // 2b. the owner-stamp button follows what the hub holds and how the computer was added (#11378): none for a computer set up over SSH once it has its secret ('Set up approvals' until then, #13251),
             // 'Change the Approve secret' for one the hub already holds a secret for, so the one label 'Approve through this hub' is only where there is none
             const barFor = async (mutate) => {
-                await ev(`(() => { window.__list = ${JSON.stringify(SERVERS)}.map(${mutate}); window.switchNavTab('agents'); window.switchNavTab('servers'); return true; })()`);
+                await ev(`(async () => { window.__list = ${JSON.stringify(SERVERS)}.map(${mutate}); (await import((window.__coralStatic || '/static/') + 'state.js')).state.servers = window.__list.map(s => ({ ...s })); window.switchNavTab('agents'); window.switchNavTab('servers'); return true; })()`); // the live status too (liveServer reads state.servers): a status in the list alone is not what the page shows
                 await waitFor(`!!document.querySelector('#server-row-lan [data-action=open]')`, 'the table again');
                 await ev(`document.querySelector('#server-row-lan [data-action=open]').click(); true`);
                 await waitFor(`!!document.getElementById('servers-page-name')`, 'the page again');
@@ -146,8 +146,13 @@ const SERVERS = [
             };
             assert.deepEqual(await barFor(`s => s.id === 'lan' ? { ...s, owner_stamp: true } : s`), ['Test', 'Reconnect', 'Edit', 'Change the Approve secret', 'Remove'], at + 'a computer the hub holds a secret for');
             const viaSsh = await barFor(`s => s.id === 'lan' ? { ...s, transport: 'ssh', ssh_target: 'rich@192.168.1.50:22', url: 'ssh://rich@192.168.1.50:22' } : s`);
-            assert.deepEqual(viaSsh, ['Test', 'Reconnect', 'Edit', 'Start Coral', 'Upgrade', 'Set up approvals', 'Stop Coral', 'Uninstall', 'Remove'], at + 'a computer set up over SSH that the hub holds no secret for has the button that sets it up (#13251: its setup could not install it), and Start Coral while it does not answer (#15998)');
-            assert.deepEqual(await barFor(`s => s.id === 'lan' ? { ...s, transport: 'ssh', ssh_target: 'rich@192.168.1.50:22', url: 'ssh://rich@192.168.1.50:22', owner_stamp: true } : s`), ['Test', 'Reconnect', 'Edit', 'Start Coral', 'Upgrade', 'Stop Coral', 'Uninstall', 'Remove'], at + 'one that has its secret has no such button');
+            // it does not answer: Start Coral leads the page above the bar (task #26560), and what needs a running Coral (Upgrade, Set up approvals, Stop Coral) waits under Options
+            assert.deepEqual(viaSsh, ['Test', 'Reconnect', 'Edit', 'Upgrade', 'Set up approvals', 'Stop Coral', 'Uninstall', 'Remove'], at + 'a computer set up over SSH that does not answer keeps every action (task #26560)');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.servers-page .item-bar details.servers-bar-more:not([open]) button')].map(b => b.textContent.trim())`), ['Upgrade', 'Set up approvals', 'Stop Coral'], at + 'what needs a running Coral waits under a closed Options while it does not answer (task #26560)');
+            assert.equal(await ev(`(document.querySelector('.servers-down [data-action="ssh-start"]') || {}).textContent`), 'Start Coral on this computer', at + 'Start Coral leads the page while it does not answer (#15998, task #26560)');
+            const sshOnline = await barFor(`s => s.id === 'lan' ? { ...s, status: 'online', transport: 'ssh', ssh_target: 'rich@192.168.1.50:22', url: 'ssh://rich@192.168.1.50:22' } : s`);
+            assert.deepEqual(sshOnline.filter(b => !/^Upgrade|^Up to date/.test(b)), ['Test', 'Reconnect', 'Edit', 'Set up approvals', 'Stop Coral', 'Uninstall', 'Remove'], at + 'a computer set up over SSH that answers and that the hub holds no secret for has the button that sets it up (#13251: its setup could not install it)');
+            assert.deepEqual((await barFor(`s => s.id === 'lan' ? { ...s, status: 'online', transport: 'ssh', ssh_target: 'rich@192.168.1.50:22', url: 'ssh://rich@192.168.1.50:22', owner_stamp: true } : s`)).filter(b => !/^Upgrade|^Up to date/.test(b)), ['Test', 'Reconnect', 'Edit', 'Stop Coral', 'Uninstall', 'Remove'], at + 'one that has its secret has no such button');
             assert.deepEqual(await barFor(`s => s`), ['Test', 'Reconnect', 'Edit', 'Approve through this hub', 'Remove'], at + 'back to the plain computer');
             await waitFor(`document.activeElement && document.activeElement.id === 'servers-back'`, 'the focus on the way back').catch(() => {});
             ok(at + 'the Approve through this hub button: only where the hub holds no secret, not for an SSH computer');

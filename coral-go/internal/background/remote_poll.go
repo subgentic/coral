@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/subgentic/coral/internal/sshprov"
 	"github.com/subgentic/coral/internal/store"
 	proxy "github.com/subgentic/coral/pkg/hubproxy"
 )
@@ -322,6 +323,9 @@ func (h *RemoteAgentHub) recordFailure(ctx context.Context, id string, err error
 	msg := err.Error()
 	if status == store.RemoteStatusUnauthorized {
 		msg = "remote rejected API key"
+	}
+	if errors.Is(err, sshprov.ErrStreamBackoff) && st.lastErr != "" {
+		msg = st.lastErr // a dial refused only because the last one failed says nothing new: the failure before it stays the reason (whether SSH or Coral did not answer, task #26560)
 	}
 	changed := st.status != status
 	if changed {

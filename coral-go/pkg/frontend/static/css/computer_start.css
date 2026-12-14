@@ -5,6 +5,14 @@
 .computer-start-actions .btn { margin: 0; white-space: nowrap; }
 .computer-start-note { margin: 0; max-width: 20rem; color: var(--text-muted); font-size: var(--fs-base); text-align: right; }
 @media (max-width: 600px) { .computer-start, .computer-start-actions { width: 100%; align-items: stretch; } .computer-start-actions .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding-left: 4px; padding-right: 4px; } .computer-start-change { display: block; min-height: 44px; padding: 0 4px; text-align: left; } .computer-start-note { text-align: left; max-width: none; } }
-/* an off New agent stays the primary button, dimmed (mock #20111): the others go flat, a state told by color and by the sentence under it, not by opacity alone */
-.computer-start-btn.btn-primary:disabled { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); }
 .servers-page-start { margin: 0 0 12px; } .servers-page-start .computer-start { align-items: flex-start; } .servers-page-start .computer-start-note { text-align: left; }
+/* an SSH computer that is down (task #26560): which part failed, the one thing to do, and the raw error folded under it; off buttons are flat, with the reason under them (computer_start.js) */
+.servers-down { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); margin: 0 0 12px; padding: var(--space-md); border: 1px solid var(--border); border-left: 3px solid var(--warning); border-radius: var(--radius-md); background: var(--bg-secondary); }
+.servers-down-say { margin: 0; color: var(--text-primary); font-size: var(--fs-md); }
+.servers-down .servers-down-go { margin: 0; min-height: 44px; }
+.servers-down-detail summary { display: inline-flex; align-items: center; min-height: 44px; }
+.servers-down-help { margin: 0 0 var(--space-xs); color: var(--text-secondary); }
+.servers-bar-more { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); } .servers-bar-more > summary { list-style: none; cursor: pointer; } .servers-bar-more > summary::-webkit-details-marker { display: none; }
+.servers-bar-more-items { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); }
+.servers-down-detail code { display: block; font-family: var(--font-mono); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .servers-down .servers-down-go { width: 100%; } }

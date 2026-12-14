@@ -162,6 +162,9 @@ func remoteURLWarning(raw string) string {
 type remoteServerView struct {
 	store.RemoteServer
 	Warning string `json:"warning,omitempty"`
+	// OfflineCause says why a computer reached over SSH does not answer (task #26560): "ssh" when SSH itself did not connect, "coral" when SSH did and nothing answered at Coral's port. Empty while it answers
+	// and for a computer reached by its address, whose reasons are probeFailure's sentences.
+	OfflineCause string `json:"offline_cause,omitempty"`
 }
 
 func viewRemote(s *store.RemoteServer) remoteServerView {
@@ -178,7 +181,7 @@ func viewRemote(s *store.RemoteServer) remoteServerView {
 		}
 		warn += renew
 	}
-	return remoteServerView{RemoteServer: *s, Warning: warn}
+	return remoteServerView{RemoteServer: *s, Warning: warn, OfflineCause: sshOfflineCause(s)}
 }
 
 // keyRenewWarning is the warning of a server marked by store.KeyRenewSince, until a different key is entered: the Computers tab

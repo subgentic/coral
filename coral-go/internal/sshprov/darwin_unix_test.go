@@ -216,6 +216,10 @@ func TestMacStartWritesAMarkedPlistWithEscapedValuesAndPositionalArguments(t *te
 	if !strings.Contains(s, "<key>CoralInstance</key><string>"+id+"</string>") {
 		t.Errorf("no instance marker:\n%s", s)
 	}
+	// a Coral that crashed (or was killed) is started again; one that ended cleanly (Stop, a quit, the Terms not accepted: exit 0) is not, and a start that keeps failing waits 30 s between tries (task #26560)
+	if !strings.Contains(s, "<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>") || !strings.Contains(s, "<key>ThrottleInterval</key><integer>30</integer>") {
+		t.Errorf("a crashed Coral is not started again:\n%s", s)
+	}
 	if strings.Contains(s, "R&D <lab>") || !strings.Contains(s, "R&amp;D &lt;lab&gt;") {
 		t.Errorf("the home folder is not XML-escaped:\n%s", s)
 	}

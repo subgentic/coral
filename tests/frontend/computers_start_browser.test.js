@@ -46,8 +46,8 @@ const { coralReady } = require('./helpers/wait');
             const disabledClick = await click(`#servers-tab-body .cs-page .computer-start-btn[data-computer-start="agent"]`);
             await sleep(300); // sleep-ok: a refused click must stay refused
             check(`${tag}: a click on an off start opens nothing`, disabledClick && !(await ev(`(() => { const m = document.getElementById('launch-modal'); return !!m && getComputedStyle(m).display !== 'none'; })()`)));
-            const look = await ev(`(() => { const bg = k => getComputedStyle(document.querySelector('#servers-tab-body .cs-page .computer-start-btn[data-computer-start="' + k + '"]')).backgroundColor; return { agent: bg('agent'), team: bg('team') }; })()`);
-            check(`${tag}: an off New agent is still the dimmed blue button, the others are flat`, look.agent !== 'rgba(0, 0, 0, 0)' && look.team === 'rgba(0, 0, 0, 0)', JSON.stringify(look));
+            const look = await ev(`(() => { const b = k => document.querySelector('#servers-tab-body .cs-page .computer-start-btn[data-computer-start="' + k + '"]'); return { agent: getComputedStyle(b('agent')).backgroundColor, team: getComputedStyle(b('team')).backgroundColor, primary: b('agent').classList.contains('btn-primary') }; })()`);
+            check(`${tag}: an off New agent looks off, as the others do, not in the primary blue (task #26560: a disabled control must look disabled; the reason is the sentence under them)`, look.agent === look.team && !look.primary, JSON.stringify(look));
             await ev(`document.getElementById('servers-back').click(); true`);
         }
     } finally { await client.close(); }

@@ -342,25 +342,28 @@
 1	preview_pane.js	renderMarkdownStrict(content)
 1	preview_pane.js	unshare
 1	prompt_modals.js	bg
+1	registered_server_view.js	!away || version ? factHtml('Coral', `${escapeHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transpo
 1	registered_server_view.js	adding ? '' : warningHtml(_servers.find(x => x.id === _editing))
 1	registered_server_view.js	attention
+1	registered_server_view.js	away ? factHtml(version ? 'Agents and trusted devices' : 'Version, agents and trusted devices', 'Shown when th
 1	registered_server_view.js	back
 1	registered_server_view.js	bar
+1	registered_server_view.js	btn
 1	registered_server_view.js	cls
 1	registered_server_view.js	connectedNote
-1	registered_server_view.js	factHtml('Agents', escapeHtml(agentsText(agents)))
-1	registered_server_view.js	factHtml('Coral', `${escapeHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && ver
+1	registered_server_view.js	detail
+1	registered_server_view.js	down ? sshDownLead(s, down, busy, running) : ''
 1	registered_server_view.js	factHtml('Last seen', escapeHtml(contact))
 1	registered_server_view.js	factHtml('URL', escapeHtml(s.url || ''))
-1	registered_server_view.js	factHtml(SIGNED_LABEL, '<span data-signed-host></span>')
 1	registered_server_view.js	formHtml()
+1	registered_server_view.js	items
 1	registered_server_view.js	label
 1	registered_server_view.js	m.cls
 1	registered_server_view.js	online
-1	registered_server_view.js	s.transport === 'ssh' && !s.ssh_connected && !running ? `${startControl(s, status, busy)}${upgradeControl(s, v
+1	registered_server_view.js	s.transport === 'ssh' && !s.ssh_connected && !running ? `${sshManage(s, version, busy, !!down)} <button type="
 1	registered_server_view.js	s.transport === 'ssh' ? factHtml('How', escapeHtml(howWords(s))) : ''
 1	registered_server_view.js	setup
-1	registered_server_view.js	startControl(s, status, busy)
+1	registered_server_view.js	sshManage(s, version, busy, !!down)
 1	registered_server_view.js	statusPill(status)
 1	registered_server_view.js	title
 1	registered_server_view.js	upgradeControl(s, version, busy)

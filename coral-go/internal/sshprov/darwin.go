@@ -116,7 +116,7 @@ var darwinSpecs = map[Command]spec{
 		"{ printf '%%s\\n' '<?xml version=\"1.0\" encoding=\"UTF-8\"?>' '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">' '<plist version=\"1.0\">' '<dict>'; " +
 		"printf '<key>Label</key><string>%%s</string>\\n<key>CoralInstance</key><string>%%s</string>\\n<key>ProgramArguments</key>\\n<array>\\n' \"$L\" \"$id\"; " +
 		"for a in /bin/sh -c \"$S\" sh \"$C\" %[4]s \"$b\" \"$h\" \"$P\"; do printf '<string>%%s</string>\\n' \"$(x \"$a\")\"; done; " +
-		"printf '</array>\\n<key>RunAtLoad</key><true/>\\n<key>KeepAlive</key><false/>\\n<key>StandardOutPath</key><string>%%s</string>\\n<key>StandardErrorPath</key><string>%%s</string>\\n</dict>\\n</plist>\\n' \"$(x \"$l\")\" \"$(x \"$l\")\"; } > \"$t\" && mv -f \"$t\" \"$p\" || { rm -f \"$t\"; exit 1; }; " +
+		"printf '</array>\\n<key>RunAtLoad</key><true/>\\n<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>\\n<key>ThrottleInterval</key><integer>30</integer>\\n<key>StandardOutPath</key><string>%%s</string>\\n<key>StandardErrorPath</key><string>%%s</string>\\n</dict>\\n</plist>\\n' \"$(x \"$l\")\" \"$(x \"$l\")\"; } > \"$t\" && mv -f \"$t\" \"$p\" || { rm -f \"$t\"; exit 1; }; " +
 		"launchctl enable \"gui/$u/$L\" 2>/dev/null; launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl bootstrap \"gui/$u\" \"$p\" || exit 1",
 		args: []*regexp.Regexp{versionRe, backendArgRe, dataDirArgRe, portArgRe}},
 	CmdStopDaemon: {template: macPlist + macOff + aliveTest + " && kill \"$(cat \"$HOME/" + InstallDir + "/coral.pid\")\" 2>/dev/null; for p in $(" + ourCoralPids + "); do kill \"$p\" 2>/dev/null; done; true"},
