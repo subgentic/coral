@@ -34,3 +34,41 @@ func TestClaudeLoginOnScreenNearMisses(t *testing.T) {
 		t.Fatalf("the gate reads a quoted login screen as one: %q", why)
 	}
 }
+
+// #26465, #26479: the screen menu Claude draws on resuming a session another account started: a real capture, with the addresses and the organisation replaced.
+const claudeAccountMenu = `
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  This session belongs to another account
+
+  Started as    b@example.com (Example Org)
+  Logged in as  a@example.com (Example Org)
+
+  ❯ Exit Claude Code
+    Change login
+    Copy to a@example.com (Example Org) and continue
+    Continue, and don't ask again for b@example.com (Example Org) → a@example.com (Example Org)
+
+
+  enter to confirm · esc to exit
+`
+
+func TestClaudeAccountMenuOnScreen(t *testing.T) {
+	if !ClaudeAccountMenuOnScreen(claudeAccountMenu) {
+		t.Fatal("the account menu on the screen was not seen")
+	}
+	idle, err := os.ReadFile(filepath.Join("testdata", "screens", "claude", "2.1.300", "idle.ansi"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ClaudeAccountMenuOnScreen(string(idle)) {
+		t.Fatal("an idle screen is not the account menu")
+	}
+	// A reply that quotes the menu sits above the agent's input box: not the menu.
+	if ClaudeAccountMenuOnScreen("⏺ The menu reads:\n" + claudeAccountMenu + "\n" + string(idle)) {
+		t.Fatal("a quoted menu above the input box")
+	}
+	// Only some of the words (a reply that mentions logging in) is not the menu.
+	if ClaudeAccountMenuOnScreen("Logged in as someone\n  1. Exit Claude Code\n") {
+		t.Fatal("the menu needs its account choices")
+	}
+}

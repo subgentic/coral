@@ -165,6 +165,19 @@ func TestClaudeNeedsLoginAndUsageLimit(t *testing.T) {
 	appendLine(`{"type":"user","message":{"role":"user","content":"test"},"timestamp":"2026-10-16T10:12:00.700Z"}`)
 	assert.False(t, chat().NeedsLogin, "the person chose and wrote again: cleared")
 
+	// #26465: the account menu on the screen, with a transcript present and no turn open: the same card, from the screen. The screen changing clears it.
+	appendLine(`{"type":"user","message":{"role":"user","content":"again"},"timestamp":"2026-10-16T10:12:02.000Z"}`)
+	term.set("\n  This session belongs to another account\n\n  Started as    b@example.com (Example Org)\n  Logged in as  a@example.com (Example Org)\n\n  ❯ Exit Claude Code\n    Change login\n    Copy to a@example.com (Example Org) and continue\n    Continue, and don't ask again for b@example.com (Example Org) → a@example.com (Example Org)\n\n\n  enter to confirm · esc to exit\n")
+	r = chat()
+	assert.True(t, r.NeedsLogin, "the account menu is a wait on the person")
+	require.NotNil(t, r.LoginReason)
+	assert.Equal(t, otherAccountReason, *r.LoginReason)
+	st = state()
+	assert.True(t, st.NeedsLogin && st.NeedsInput)
+	assert.Equal(t, "login", st.WaitingKind)
+	term.set(corpusScreen(t, "claude", "2.1.300", "idle.ansi"))
+	assert.False(t, chat().NeedsLogin, "the screen moved on: cleared")
+
 	// A reply that talks about limits and /login is neither.
 	appendLine(`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"You've hit your usage limit? Please run /login."}]},"timestamp":"2026-10-16T10:12:01.000Z"}`)
 	r = chat()

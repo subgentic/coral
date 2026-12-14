@@ -138,17 +138,29 @@ func (h *SessionsHandler) claudeLoginState(name, sessionID, workingDir string, e
 	}
 	apiErr, hasTranscript := h.jsonl.ReadClaudeAPIError(sessionID, workingDir)
 	if hasTranscript {
-		if !apiErr.NeedsLogin() || signedInSince(events(), apiErr.At) {
-			return false, ""
+		if apiErr.NeedsLogin() && !signedInSince(events(), apiErr.At) {
+			if apiErr.OtherAccount() {
+				return true, otherAccountReason
+			}
+			return true, capCLIText(apiErr.Text)
 		}
-		if apiErr.OtherAccount() {
+		// The menu Claude draws on resuming a session another account started (#26465) is on the screen, not in the transcript. The screen read is the
+		// cached one the sign-in screens use; the events are read only when the menu is there, and a turn that is open (output that quotes it) is not it.
+		if h.claudeScreenIs(name, sessionID, "|account", ptymanager.ClaudeAccountMenuOnScreen) && !claudeTurnOpen(events()) {
 			return true, otherAccountReason
 		}
-		return true, capCLIText(apiErr.Text)
+		return false, ""
 	}
+	on := h.claudeScreenIs(name, sessionID, "", func(screen string) bool { on, _ := ptymanager.ClaudeLoginOnScreen(screen); return on })
+	return on, ""
+}
+
+// claudeScreenIs reads a Claude agent's screen, through the cache the sign-in screens use (a read is reused while the terminal's output has not
+// changed), and says whether detect finds what it looks for. keySuffix keeps each question's reading apart.
+func (h *SessionsHandler) claudeScreenIs(name, sessionID, keySuffix string, detect func(string) bool) bool {
 	reader, ok := h.terminal.(ptymanager.ScreenReader)
 	if !ok || name == "" {
-		return false, ""
+		return false
 	}
 	// The output stamp, read before the screen: a read is reused while nothing was written since.
 	stamp := ""
@@ -157,7 +169,7 @@ func (h *SessionsHandler) claudeLoginState(name, sessionID, workingDir string, e
 			stamp = st
 		}
 	}
-	on, _ := h.loginScreens.read(promptReadKey(sessionID, name, at.Claude), stamp, time.Now(), func() (bool, string) {
+	on, _ := h.loginScreens.read(promptReadKey(sessionID, name, at.Claude)+keySuffix, stamp, time.Now(), func() (bool, string) {
 		ctx, cancel := context.WithTimeout(context.Background(), loginScreenTimeout)
 		defer cancel()
 		var screen string
@@ -172,9 +184,9 @@ func (h *SessionsHandler) claudeLoginState(name, sessionID, workingDir string, e
 		if err != nil {
 			return false, ""
 		}
-		return ptymanager.ClaudeLoginOnScreen(screen)
+		return detect(screen), ""
 	})
-	return on, ""
+	return on
 }
 
 // usageLimitText is the notice shown when the agent hit its usage limit, or "". It comes from
