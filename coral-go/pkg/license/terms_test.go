@@ -10,7 +10,7 @@ import (
 func TestEULAVersionMatchesText(t *testing.T) {
 	const (
 		version = "2026-12-14"
-		digest  = "5b396897fce317d0622dcd591df51221b837f9135b5697bd6654bc695c11c721"
+		digest  = "0618836a68c1767a62ef326e145cb34f63d1735bd4c918d51ad0d6f945e7beb2"
 	)
 	if got := EULADigest(); got != digest || EULAVersion != version {
 		t.Fatalf("the terms changed (sha256 %s, version %s): set EULAVersion to today's date (YYYY-MM-DD) and update this test's version and digest", got, EULAVersion)
