@@ -21,7 +21,8 @@ const BEFORE = { 'Coral Hub and remote access':186, 'Storage and backup':151, Up
 const HELP_WORDS = { 'Coral Hub and remote access':80, 'Storage and backup':21+18+22+4, Updates:6, 'Teams and Chief':12, Appearance:22, 'Files and Git':8+1+17, 'Security and privacy':17 };
 // #16725: measured 112 visible Defaults words on current main, with Advanced closed; no inherited Agents allowance.
 // #22081: Coral Hub and remote access +26 for the pairing box (#21908: its heading, one intro line and the Pair a browser or phone button; 31 words) less the 5 the join-keys note lost: 266 to 292.
-const BUDGET = { ...Object.fromEntries(Object.entries(BEFORE).map(([k,v])=>[k,v+(HELP_WORDS[k]||0)])), Defaults:112 };
+// Task #26370: Defaults 112 to 115 (+3): the auto_goals short help line went from "Haiku names goals." (3) to "Off by default. Uses your Claude." (6), as approved.
+const BUDGET = { ...Object.fromEntries(Object.entries(BEFORE).map(([k,v])=>[k,v+(HELP_WORDS[k]||0)])), Defaults:115 };
 BUDGET['Coral Hub and remote access'] += 26;
 // Task #26045: Teams and Chief +159, the Chief setup (its intro, preview, Manage checks and sources and its eight fields' labels and help), in this pane since 428436bb58 (Nov 13). It mounts after the pane is shown, and the count was taken before it on most runs (251 on a fast one).
 BUDGET['Teams and Chief'] += 159;
