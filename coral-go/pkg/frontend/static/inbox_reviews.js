@@ -501,8 +501,8 @@ export function applyReviewDecision(row, decision) {
     if (decision === 'save') tags.add('saved');
     if (decision === 'unsave') tags.delete('saved');
     if (decision === 'changes') tags.add('changes requested');
-    if (decision === 'ignore') tags.add('ignored');
-    if (decision === 'unignore') tags.delete('ignored');
+    if (decision === 'ignore') { tags.add('ignored'); tags.delete('for review'); }
+    if (decision === 'unignore') { tags.delete('ignored'); tags.add('for review'); }
     const next = { ...row, reviewKey: key, tags: [...tags], ...(decision === 'changes' ? { review: { ...row.review, state: 'changes', at: new Date().toISOString() }, new_comments: 0 } : {}) };
     settledAt.delete(key);
     reviewPager.put(next, server); savedPager.put(next, server);

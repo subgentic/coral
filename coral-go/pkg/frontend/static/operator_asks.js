@@ -133,6 +133,7 @@ export async function replyToAsk(a, text) {
     await closeAnsweredDuplicates(a);
     asks = asks.filter(x => askKey(x) !== askKey(a)); // gone at once; the next read confirms it
     fire();
+    refreshOperatorAsks(true); // Reconcile reads begun before this accepted reply, after removing its row immediately.
 }
 
 

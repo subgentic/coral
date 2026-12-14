@@ -16,6 +16,30 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const rowsOf = () => ev(`[...document.querySelectorAll('.saved-ledger .sl-row')].map(r => (r.textContent.match(/plan-\\d/) || [''])[0])`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        // #26486: verify the real write/list routes before installing any fetch fixtures.
+        await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await install(); await coralReady(ev);
+        const real = await ev(`(async()=>{
+            const post=async(url,body,headers={'Content-Type':'application/json'})=>{const r=await fetch(url,{method:'POST',headers,body:typeof body==='string'?body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(JSON.stringify(data));return data};
+            const a=await post('/api/sessions/launch',{working_dir:'/tmp',agent_type:'terminal',display_name:'Saved regression fixture'});
+            const name=a.session_name||a.name, sid=a.session_id;
+            await post('/api/board/${team}/subscribe',{subscriber_id:'Saved regression fixture',job_title:'Fixture',session_name:name});
+            const file=await post('/api/agent/artifacts?session_id='+encodeURIComponent(sid)+'&tag=for+review&question=Review+fixture','saved regression fixture',{'X-Artifact-Name':'real-saved-dismiss-26486.md','X-Artifact-Media-Type':'text/markdown'});
+            const hex=(file.digest||file.uri||'').split(':').pop().split('/').pop();
+            await post('/api/board/${team}/artifacts/'+hex+'/review',{decision:'save'});
+            return {name,sid,hex};
+        })()`);
+        try {
+            await ev(`window.switchNavTab('hub-inbox');import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('saved')).then(()=>true)`);
+            const realRow=`[...document.querySelectorAll('.saved-ledger .sl-row')].find(r=>r.textContent.includes('real-saved-dismiss-26486.md'))`;
+            await waitFor(`!!(${realRow})`,'real server saved file appears',15000);
+            await ev(`(${realRow}).querySelector('[aria-label="More actions: real-saved-dismiss-26486.md"]').click();true`);
+            await waitFor(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].some(b=>b.textContent.trim()==='Dismiss')`,'real saved Dismiss menu',5000);
+            await ev(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].find(b=>b.textContent.trim()==='Dismiss').click();true`);
+            await waitFor(`!(${realRow})`,'real server dismissed file leaves Saved',8000);
+        } finally {
+            await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(real.name)})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(real.sid)},agent_type:'terminal'})}).then(()=>true)`);
+            await removeBoards(ev,[team]).catch(()=>{});
+        }
         for (const [w, h, mobile] of [[1440, 800, false], [390, 800, true]]) {
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
