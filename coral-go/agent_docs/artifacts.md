@@ -203,6 +203,16 @@ coral-agent artifact download coral://artifacts/<hex> [--output FILE]   # flags 
 # prints a verified local path; open it with your file or image tool
 ```
 
+## Show an uploaded image inside a Markdown file
+
+To put a picture you uploaded inside a Markdown document, do not paste the image bytes or a base64 string into the text. Upload the image first, then write its `uri` from the upload output (the full 64-hex `coral://artifacts/<hex>`) as the image target:
+
+```
+![login screen after the fix](coral://artifacts/<64 hex>)
+```
+
+Coral's viewer shows the image inline. Use the full 64 hex characters (no short form), and only for an artifact your team uploaded: a reader who may not open it does not see the picture. A reference never gives anyone access they did not have. Dropbox backup of these references is planned, not shipped: today a backed-up `.md` keeps the `coral://` text as written, and its images do not render in Dropbox's own preview.
+
 ## Send the Operator a file's Dropbox link (#26181)
 
 When the Operator backs up files to Dropbox, Coral keeps where each synced file is. `coral-agent artifact info <coral://artifacts/<hex> | file id>` prints `Dropbox: <url>` for a file the backup holds (or `Dropbox: not in the Operator's Dropbox`), and `coral-agent artifact list [--team TEAM]` prints that line under each synced file; the artifact lists and `GET /api/artifacts/<hex>/meta` carry it as `dropbox_url`. Post the url beside the `coral://artifacts/` link, not instead of it: it opens the file in the Operator's own Dropbox, only for them, and it is not a share link (sharing with other people stays the Operator's own Share via Dropbox). A file not synced yet, removed from Dropbox, or with Dropbox disconnected has no url.
