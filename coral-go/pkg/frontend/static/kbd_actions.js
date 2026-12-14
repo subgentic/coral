@@ -2,6 +2,7 @@
  * the existing controls/models. Letter actions belong to the focused row, never a field. */
 
 import { openRowMenu } from './session_rows.js';
+import { importOnce } from './import_once.js';
 
 const shown = e => !!e && !!e.getClientRects().length && !e.disabled && !e.closest('[hidden]');
 const buttons = root => [...root.querySelectorAll('button, a[href], [role="button"]')].filter(shown);
@@ -31,7 +32,23 @@ export function pendingKey(e) {
     if (e.key === 'Enter') { e.preventDefault(); (e.target.closest('button') || pending.host.querySelector('button')).click(); return true; }
     return false;
 }
-export function rowKey(e, { letters, area }) {
+let rowMenuId = 0;
+let controlMenuState = null;
+async function controlMenu(row) {
+    const [{ moreMenu }, menus] = await Promise.all([importOnce('./more_menu.js'), importOnce('./menu_button.js')]);
+    if (!row.isConnected) return;
+    if (controlMenuState) {
+        controlMenuState.menu.remove();
+        for (const attr of ['aria-controls', 'aria-haspopup', 'aria-expanded']) controlMenuState.row.removeAttribute(attr);
+    }
+    const controls = buttons(row).filter(b => !b.closest('[role="menu"]'));
+    const id = `kbd-controls-${++rowMenuId}`;
+    const wrap = moreMenu(id + '-toggle', controls.map(b => ({ label: b.matches('.dt-primary, .ir-name') ? 'Open' : (b.getAttribute('aria-label') || b.title || b.textContent).trim(), run: () => b.click() })), { label: 'Row actions' });
+    const menu = wrap.querySelector('[role="menu"]'); menu.id = id; document.body.append(menu);
+    row.setAttribute('aria-controls', id); row.setAttribute('aria-haspopup', 'menu'); row.setAttribute('aria-expanded', 'false'); controlMenuState = { row, menu };
+    menus.toggleMenu(row);
+}
+export function rowKey(e, { letters, area, onJump }) {
     const key = e.key.toLowerCase(), t = e.target;
     if (e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
     if (key === 'escape' && area) { const list = t.closest('.ir-list, .dt-box'); const checked = list && [...list.querySelectorAll('input[type="checkbox"]:checked')]; if (checked?.length) { e.preventDefault(); checked.forEach(b => b.click()); return true; } }
@@ -39,7 +56,7 @@ export function rowKey(e, { letters, area }) {
     if (prefix) {
         const waiting = Date.now() - prefix < 2000; prefix = 0;
         const tab = waiting && letters && document.getElementById(`nav-tab-${jumps[key]}`);
-        if (shown(tab)) { e.preventDefault(); tab.click(); tab.focus(); return true; }
+        if (shown(tab)) { e.preventDefault(); tab.click(); tab.focus(); onJump?.(); return true; }
         if (waiting) { e.preventDefault(); return true; }
     }
     if (key === '/' && area) {
@@ -64,7 +81,7 @@ export function rowKey(e, { letters, area }) {
         return false;
     }
     let run = row.matches('.ir-row') ? row[Symbol.for('irKeyboard')]?.(key) : null;
-    if (!run && key === '.') { const menu = row.querySelector('[aria-haspopup="menu"]'); if (menu) run = () => menu.click(); }
+    if (!run && key === '.') { const menu = row.querySelector('[aria-haspopup="menu"]'); run = menu ? () => menu.click() : () => controlMenu(row); }
     const inbox = !!row.closest('#group-table-view[data-group$=":needs"]');
     if (inbox && !run) {
         const patterns = { a: /^(Approve|Allow|Accept)(:|$)/, d: /^(Deny|Request changes)(:|$)/, r: /^(Reply|Answer)(:|$)/, e: /^(Done|Dismiss)(:|$)/, s: /^(Save|Star|Unstar)(:|$)/ };

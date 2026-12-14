@@ -52,6 +52,12 @@ const HEX = n => String(n).repeat(64).slice(0, 64);
         assert.deepEqual(bar, ['More artifact actions'], 'an agent with no team has the More icon in its header and no Refresh (its list has no search or filters)');
         assert.deepEqual(await ev(`[...document.querySelectorAll('${ROW}')].map(r => r.querySelectorAll('button').length - r.querySelectorAll('[data-task-link], [data-goal-link]').length)`), [3, 3, 3], 'a row is three buttons, its name, its star and its Details link, and a fourth when the file has a task: its Task link (#8617, the star #9834)');
 
+        await ev(`import((window.__coralStatic||'/static/')+'kbd_areas.js').then(()=>true)`);
+        await ev(`document.querySelector('${ROW} .dt-primary').focus();true`);
+        await press('.', 'Period', 190);
+        await waitFor(`[...document.querySelectorAll('[role=menu]')].some(m=>m.getClientRects().length>0 && /Details/.test(m.textContent))`, 'artifact row actions by dot');
+        await press('Escape', 'Escape', 27);
+
         console.log('2. A row\'s Details link opens the sheet by Enter; Escape closes it with the focus back on the link');
         await ev(`document.querySelector('${ROW} .artifact-details').focus(); true`);
         await press('Enter', 'Enter', 13);
