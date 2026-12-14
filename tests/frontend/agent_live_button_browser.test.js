@@ -283,8 +283,8 @@ const FAKE = `(() => {
 
             // 14. No Hub connection: Go live off, and the line says why with Connect.
             await ev(`window.__lh.hub = false; window.__le.syncLiveEntry(window.__rs.currentSession); true`);
-            await waitFor(`document.querySelector('.agent-live-go')?.disabled === true && /needs this computer connected to Coral Hub/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'no hub');
-            assert.equal(await text('#agent-live-note'), 'Go live needs this computer connected to Coral Hub. Connect');
+            await waitFor(`document.querySelector('.agent-live-go')?.disabled === true && /needs Coral Hub/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'no hub');
+            assert.equal(await text('#agent-live-note'), 'Go live needs Coral Hub. Connect');
             await shot(`live-14-no-hub-${tag}`);
 
             // 15. Not at this computer (an agent shown through Coral Hub or from another server): Go live off with the reason; nothing local is read.
