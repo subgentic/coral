@@ -52,8 +52,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26271/#26313: Orchestrator approved +8 gz (2026-12-14 03:30Z): header_context.js calls desktop_teams.js syncHeader beside the phone_teams call (hand merge on release/v2146). 394565 -> 394573 (go1.26.11); start CSS 0. Remove once main carries it.
 // Task #26358: Orchestrator approved up to +103 gz start JS (message of 2026-12-14 04:13Z): shortcuts.js loads the lazy kbd_areas.js at the first area or move key (F6, arrows, Home, End, Ctrl+.). Measured +94 (394411 -> 394505,
 // go1.26.11). Remove once main carries it.
-// On release/v2146 combined head (task #26399): 394573 + 94 = 394667.
-export const ACCEPTED_START_APP = 394667;
+// Task #26397: +69 gz start JS (394573 -> 394642, go1.26.11) approved by the Orchestrator (2026-12-14 07:13Z): markdown.js caps a document's artifact pictures at 24, marks them lazy/async and loads the lazy placeholder on the first picture error. Remove once main carries it.
+// On release/v2146 combined head (task #26399): 394573 + 94 (#26358) + 69 (#26397) = 394736.
+export const ACCEPTED_START_APP = 394736;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

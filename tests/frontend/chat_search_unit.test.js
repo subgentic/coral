@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 globalThis.location = { search: '' };
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-globalThis.document = { createElement: () => ({ textContent: '', get innerHTML() {
+globalThis.document = { addEventListener() {}, createElement: () => ({ textContent: '', get innerHTML() {
     return this.textContent.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 } }) };
 const { highlightExcerpt, isSearchResponseUsable } = await import('../../coral-go/pkg/frontend/static/chat_search.js');

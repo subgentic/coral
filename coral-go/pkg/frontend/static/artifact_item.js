@@ -1,6 +1,6 @@
 /* What a team artifact item says about itself, pure (no page state): its managed id and key, its readable name, type and size words, when it was made, and where its bytes are (linkOfItem). The team page's Artifacts tab
  * (team_artifacts_page.js) and a goal's Artifacts section (goal_artifacts.js) both read an item through these (moved out of team_artifacts_page.js, #8592; no behaviour change). Lazy: the modules above import it. */
-import { serverUrl, artifactPath, splitKey } from './server_base.js';
+import { serverUrl, artifactPath, splitKey, normServer } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { renderMarkdownStrict, highlightCodeIn, escapeHtml } from './utils.js';
 import { visibleName } from './artifact_names.js';
@@ -57,7 +57,7 @@ export const taskText = (item) => { const title = visibleName(item.task_title); 
 
 /** The artifact's text: Markdown through the strict renderer (raw HTML shown as text, then the sanitizer), anything else as plain text. */
 export function renderText(host, content, path, server) {
-    if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { host.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content)}</div>`; highlightCodeIn(host); linkArtifactRefsIn(host, { asWritten: true, server }); }
+    if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { host.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'file', server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null)}</div>`; highlightCodeIn(host); linkArtifactRefsIn(host, { asWritten: true, server }); }
     else { loadStyles('artifact_viewer_header.css'); host.innerHTML = `<pre class="preview-pane-code artifact-viewer-text"><code>${escapeHtml(content)}</code></pre>`; } // the wrap rule is in the viewer's sheet: a preview that never opens the viewer loads it too (UI/UX on #15267)
 }
 
