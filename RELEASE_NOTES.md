@@ -1,5 +1,63 @@
 # Release Notes
 
+## v2.1.47 — Fixes: permission prompts, agy declines, terminal first paint, account cards, PDF preview, Open in Finder, phone text size, desktop Teams rows
+
+Task numbers in brackets. Built on v2.1.46. Fixes, plus four small changes the Operator asked for. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Permission prompts and approvals
+
+- **Allow and Deny feel quick**: an answered permission card leaves as soon as the server confirms it, without waiting for the next poll. A failed answer, a toggle, or a new prompt drawn meanwhile stays on screen (#26405).
+- **Declining in agy no longer leaves a stale wait**: a decline from Coral or typed in the terminal closes the wait, so the card, the Needs you row and held messages clear (#26422).
+- **The permission card keeps "always allow"** on the full agent card, and on a phone focus starts on the default choice. agy's approval rows are recognised (#26416).
+- **Codex's Default permission mode says what it does**: it reads "Default (Auto: full access)" in the Permission mode pick. What Codex launches with is unchanged (#26415).
+- **New agent's "Trust this folder" is on by default**, and stays as you set it when you change the folder (#26413).
+
+#### Agents, terminal and chat
+
+- **A terminal's first paint is whole**: after a long screen replay, Coral asks the app to redraw once, at most every 5 seconds per session, so a half-drawn prompt no longer shows (#26417).
+- **A session that belongs to another Claude account shows its own card** in the agent chat, with Coral's reason and an Open terminal button. It also shows when Claude draws its account-switch menu on the screen. Coral never picks an account for you (#26440, #26465).
+- **Keyboard focus comes back to the Inbox row** after you answer, approve or close the viewer, including when the list changed meanwhile (#26411).
+
+#### Files and artifacts
+
+- **A PDF opens as pages** in Files and Browse previews and in both sides of a diff; another binary file says it cannot be previewed instead of showing raw bytes (#26424).
+- **Open in Finder** (or the file manager) in an agent's file Share menu, on this computer only: only Coral's own OS user may ask for it (#26423, #26500).
+- **A slow Needs you review list is retried quietly**, instead of showing "review page was not a list"; an error names the computer and the status (#26425).
+- **Team artifacts**: a build that fails late is marked failed, and one computer that fails keeps the others' lists showing (#26458).
+
+#### Teams, phone and updates
+
+- **The Teams sidebar keeps its rows while counts load**, and says so with a Retry button if the counts cannot load (#26503, #26505).
+- **On a phone at 200% text** the bottom bar's words stay whole and grow with the text, and the Glossary checkbox line is a 44 px target (#26473, #26531).
+- **Desktop Teams row**: the Team page icon, the team menu and the arrow sit on the team name's line, with the context, model and counts full width underneath (#26532).
+- **The team menu is back on the desktop Teams row**: Team settings, Add agent, Sleep, Reset, Save as template and the rest, the same menu the Agents view's team card has (#26538).
+- **Agents not on a team use the regular folder grouping** in the desktop Teams sidebar, instead of a separate Solo list (#26533).
+- **No Go live without Coral Hub**: with no Hub connected, the agent page shows no Go live button and no "Go live needs Coral Hub" line (#26536).
+- **The Updates page shows an installed -rc or -dev version** instead of "Coral unknown" (#26435).
+- **A refused task claim names `task release <id> --keep`**, which frees the slot (a wait-on does not) (#26490).
+
+### Under the hood
+
+- Start JS raised by 212 bytes (gzip): 136 for the other-account card, the PDF preview, Open in Finder and the Inbox focus return (#26440, #26424, #26423, #26411), and 76 for the shared team menu (#26538); start CSS stays under its cap. The other-account card loads lazily in a later release.
+- The terminal redraw nudge starts with Coral's panic-safe goroutine helper (#26526).
+
+### Test and gate fixes in this release
+
+- Prompt-parser tests cover each agent's allow-once choice and arrow-key approval rows (#26461); the account-switch menu test uses a scrubbed real screen capture (#26479).
+- The new slow-list and one-bad-source Needs you tests run in test:cloud (#26425, #26458); the agy test file is gofmt-clean (#26422).
+- The settings markup pin expects Codex's new Default text (#26415), and the Windows empty-settings trace golden is regenerated (#26520).
+- Gate tests updated for this release's own changes: Goals and Explorer focus checks (#26528), the preview Share menu's Finder item (#26529), the Codex Default pick and the redrawn permission card (#26530).
+- The phone navigation test no longer races the desktop redraw; it was flaky (#26547).
+- The terminal first-paint test's stand-in no longer races its own first connection (#26553).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.47 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
 ## v2.1.46 — Teams home on phone and desktop, Playbooks, keyboard areas, background jobs in Info, phone Inbox, Share by email switched on
 
 Task numbers in brackets. Built on v2.1.45. A prerelease until the Operator approves it.
