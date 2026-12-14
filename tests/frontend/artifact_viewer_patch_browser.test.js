@@ -68,6 +68,10 @@ const STUB = `(() => {
             await ev(`document.querySelector('.artifact-patch-text-btn').click(); true`);
             await waitFor(`!!document.querySelector('#artifact-viewer pre.artifact-viewer-text') && !document.querySelector('#artifact-viewer .artifact-patch')`, `${w}: View text shows the text`, 4000);
             assert.ok((await ev(`document.querySelector('#artifact-viewer pre.artifact-viewer-text').textContent.includes('diff --git a/web/app.js b/web/app.js')`)), 'the text is the whole file');
+            // comments keep working: the text view takes a comment on a selection, as any text file does
+            await ev(`(() => { const code = document.querySelector('#artifact-viewer pre.artifact-viewer-text code'), r = document.createRange(), n = code.firstChild; r.setStart(n, 0); r.setEnd(n, 20); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event('selectionchange')); return true; })()`);
+            await waitFor(`!document.querySelector('.ac-selbtn').hidden`, `${w}: Add comment shows for a selection in the text`, 4000);
+            await ev(`getSelection().removeAllRanges(); document.dispatchEvent(new Event('selectionchange')); true`);
             await ev(`document.querySelector('.artifact-patch-back').click(); true`);
             await waitFor(`document.querySelectorAll('#artifact-viewer .artifact-patch-file .cm-editor').length === 2`, `${w}: ← Diff view returns`, 8000);
             await close();
@@ -101,6 +105,17 @@ const STUB = `(() => {
             assert.ok(fit.doc <= fit.vw && fit.body[0] <= fit.body[1] + 1, `${w}: no sideways scroll with the combined diff: ` + JSON.stringify(fit));
             await shot(`patch-cc-${w}`);
             await close();
+
+            // 4. the Team Artifacts pane (the Operator's screenshot: the file beside the list) draws through the same renderArtifact with the list's renderText: diffs there too, and View text
+            await ev(`(async () => { const host = document.createElement('div'); host.id = 'patch-pane'; host.style.cssText = 'position:fixed;top:0;right:0;width:${Math.min(420, w)}px;height:600px;overflow:auto;background:var(--bg-primary);z-index:99999'; document.body.append(host);
+                const [{ renderArtifact }, { renderText }] = await Promise.all([import(${S} + 'artifact_preview.js'), import(${S} + 'artifact_item.js')]);
+                await renderArtifact(host, 'coral://artifacts/${FILES[0][0]}', { filename: '${FILES[0][1]}', mediaType: 'text/x-diff' }, { signal: new AbortController().signal, isStale: () => false, renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); return true; })()`);
+            await waitFor(`document.querySelectorAll('#patch-pane .artifact-patch-file .cm-editor').length === 2`, `${w}: the Team Artifacts pane draws the patch as diffs`, 15000);
+            await ev(`document.querySelector('#patch-pane .artifact-patch-text-btn').click(); true`);
+            await waitFor(`!!document.querySelector('#patch-pane pre.artifact-viewer-text') && !!document.querySelector('#patch-pane .artifact-patch-back')`, `${w}: the pane's View text`, 4000);
+            await ev(`document.querySelector('#patch-pane .artifact-patch-back').click(); true`);
+            await waitFor(`document.querySelectorAll('#patch-pane .artifact-patch-file .cm-editor').length === 2 && !document.querySelector('#patch-pane .artifact-patch-back')`, `${w}: the pane's ← Diff view`, 8000);
+            await ev(`document.getElementById('patch-pane').remove(); true`);
 
             const errors = await ev(`window.__errors`);
             assert.deepEqual(errors, [], `${w}: no page errors`);
