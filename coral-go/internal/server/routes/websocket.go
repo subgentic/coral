@@ -632,6 +632,7 @@ func (h *SessionsHandler) WSTerminal(w http.ResponseWriter, r *http.Request) {
 	rr, _ := h.backend.(ptymanager.ReplayRedrawer)
 	cut := rr != nil && rr.ReplayCut(name) // the replay is a tail of a longer stream (task #26417)
 	t.sendReplay()
+	cut = cut && !t.snapshotted // a snapshot of the screen is exact: nothing to repaint
 
 	// This server answers every terminal_input that carries an id (#3276): the client then
 	// settles a send on the answer instead of on a quiet window. Sent after the replay seed,
@@ -704,6 +705,7 @@ type terminalStream struct {
 	composing          atomic.Int32 // composer_send deliveries under way on this socket
 	typedSinceEnter    bool         // printable characters arrived since this socket's last Enter (only the frame reader's goroutine touches it)
 	resyncs            resyncBudget
+	snapshotted        bool // the last replay sent was the screen itself, not a byte tail (task #26438)
 }
 
 // sendReplay sends the replay seed as a binary frame, prefixed with clear codes so
@@ -711,6 +713,12 @@ type terminalStream struct {
 // behind (#4161); false when the write failed.
 func (t *terminalStream) sendReplay() bool {
 	replay, err := t.h.backend.Replay(t.name)
+	t.snapshotted = false
+	if ss, ok := t.h.backend.(ptymanager.ScreenSnapshotter); ok && cutReplay(t.h.backend, t.name) { // a tail cut short of the stream may miss what an app drew once: send the screen as the backend holds it (task #26438)
+		if snap, serr := ss.Snapshot(t.name, 1000); serr == nil && len(snap) > 0 {
+			replay, err, t.snapshotted = snap, nil, true
+		}
+	}
 	if err != nil || len(replay) == 0 {
 		return true
 	}
@@ -1279,4 +1287,10 @@ func (l *redrawLimiter) allow(name string, now time.Time) bool {
 	}
 	l.last[name] = now
 	return true
+}
+
+// cutReplay: the backend's replay is a tail of a longer output (task #26417).
+func cutReplay(b ptymanager.TerminalBackend, name string) bool {
+	rr, ok := b.(ptymanager.ReplayRedrawer)
+	return ok && rr.ReplayCut(name)
 }

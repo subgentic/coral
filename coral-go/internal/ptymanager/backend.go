@@ -117,3 +117,10 @@ type ReplayRedrawer interface {
 	ReplayCut(name string) bool
 	Redraw(name string) error
 }
+
+// ScreenSnapshotter is implemented by a backend that can say what the screen shows now (task #26438: tmux holds it). Snapshot returns bytes that paint the
+// last `history` scrollback rows and the screen, with its colours and cursor, on a terminal of the pane's size that was just cleared: a first paint that
+// does not depend on how much of the output the replay tail kept.
+type ScreenSnapshotter interface {
+	Snapshot(name string, history int) ([]byte, error)
+}
