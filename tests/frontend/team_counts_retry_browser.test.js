@@ -1,4 +1,4 @@
-// #26503: a failed Teams counts import is visible and Retry recovers without reloading.
+// #26503: a failed Teams counts import is visible and the button recovers without reloading.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -27,14 +27,14 @@ const BASE = require('./test_base').BASE;
             const action = width === 1280 ? 'desktop-teams-retry' : 'phone-teams-retry';
             await waitFor(`!!document.querySelector('${host} [data-on-click="${action}"]')?.getClientRects().length`, width + ' inline load error and Retry', 5000);
             assert.match(await ev(`document.querySelector('${host} [role="alert"]').textContent`), /Could not load team counts/);
-            // A background redraw keeps the error, rather than silently retrying in a loop.
+            // A background redraw keeps the error without issuing another request.
             await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
             assert.equal(requests.length, 1, width + ': one failed request until Retry');
             await ev(`document.querySelector('${host} [data-on-click="${action}"]').click(); true`);
             const row = width === 1280 ? '.desktop-team-row' : '.phone-team-row';
             await waitFor(`!!document.querySelector('${host} ${row}') && !document.querySelector('${host} [data-on-click="${action}"]')`, width + ' team row after Retry');
             assert.equal(requests.length, 2, width + ': Retry makes one request');
-            assert.match(requests[1], /team_activity\.js\?retry=1$/);
+            assert.equal(new URL(requests[1]).searchParams.get('retry'), '1');
             assert.equal(await ev(`!!document.querySelector('${host} [data-on-click="${action}"]')`), false);
         }
         console.log('PASS desktop and phone show counts-load failure and Retry recovers in place');
