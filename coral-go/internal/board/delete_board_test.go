@@ -173,6 +173,8 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	require.NoError(t, err)
 	_, err = s.CreateMemberGrant(ctx, signed(NewMemberGrant{LinkID: "lnk-aaaa1111", HubUser: "hub-user-bbbb2222", Level: MemberLevelView, ScopeKind: MemberScopeBoard, ScopeID: project, BoardID: project, Label: "Ada"})) // and a Hub person's access (#20387)
 	require.NoError(t, err)
+	_, err = s.PutAgentTemplate(ctx, project, "tpl-"+project, "tpl-"+project, "Orchestrator", solo()) // a team template an agent made for it (task #26535)
+	require.NoError(t, err)
 	return []int64{first.ID, second.ID}
 }
 
