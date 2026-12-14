@@ -15,7 +15,7 @@ const BASE = require('./test_base').BASE;
     const { Input } = client;
     const problems = [];
     const check = (ok, msg) => { if (!ok) problems.push(msg); };
-    const VK = { F6: 117, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Escape: 27, Home: 36, End: 35, '.': 190, ',': 188, j: 74, k: 75 };
+    const VK = { Tab: 9, Shift: 16, Control: 17, F6: 117, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Escape: 27, Home: 36, End: 35, '.': 190, ',': 188, j: 74, k: 75 };
     const key = async (k, modifiers = 0) => {
         const text = k.length === 1 && !(modifiers & 2) ? k : undefined;
         await Input.dispatchKeyEvent({ type: text ? 'keyDown' : 'rawKeyDown', key: k, code: k.length === 1 ? (k === '.' ? 'Period' : k === ',' ? 'Comma' : 'Key' + k.toUpperCase()) : k, windowsVirtualKeyCode: VK[k], modifiers, ...(text ? { text, unmodifiedText: text } : {}) });
@@ -41,9 +41,14 @@ const BASE = require('./test_base').BASE;
         await ev(`document.activeElement && document.activeElement.blur(); true`);
 
         console.log('1. The Agents walk');
-        await key('Tab'); // the first named key loads the module and is handed to it; Tab does nothing to the areas
-        await ev(`document.activeElement && document.activeElement.blur(); true`);
+        // First presses (task #26371): Shift, Control and Tab do not load the module; the first F6 is taken before the module arrives
+        const loaded = () => ev(`performance.getEntriesByType('resource').some(r => /kbd_areas\\.js/.test(r.name))`);
+        check(!(await loaded()), 'before any key, kbd_areas.js is not loaded');
+        await key('Tab'); await key('Shift'); await key('Control');
+        check(!(await loaded()), 'Tab, Shift and Control do not load kbd_areas.js');
+        await ev(`document.activeElement && document.activeElement.blur(); window.__f6 = []; window.addEventListener('keydown', e => { if (e.key === 'F6') window.__f6.push(e.defaultPrevented); }); true`);
         await key('F6');
+        check(JSON.stringify(await ev(`window.__f6`)) === '[true]', 'the first F6 is already prevented when the page sees it (the browser default never runs)');
         await waitWhere(/^top:Agents/, 'F6 starts on the top tabs, on the open page (Agents)');
         check(await markName() === 'Top tabs', `the area line names the top tabs: ${await markName()}`);
         check(await ev(`!!document.getElementById('kbd-hint')`), 'the first use shows the hint');
@@ -109,6 +114,15 @@ const BASE = require('./test_base').BASE;
         await key('.', CTRL);
         check(await ev(`document.activeElement.id`) === 'fake-term-in', 'a terminal keeps Ctrl+. too');
         await ev(`document.getElementById('fake-term').remove(); true`);
+        // Ctrl+] hands the terminal back: the frame has the focus and the ring, and the area keys work from it
+        await ev(`(() => { const f = document.createElement('div'); f.id = 'fake-frame'; f.innerHTML = '<div class="xterm"><textarea id="fake-frame-in"></textarea></div>'; document.body.append(f); const ta = document.getElementById('fake-frame-in'); ta.addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'BracketRight') ta.blur(); }); ta.focus(); return true; })()`);
+        await Input.dispatchKeyEvent({ type: 'rawKeyDown', key: ']', code: 'BracketRight', windowsVirtualKeyCode: 221, modifiers: CTRL });
+        await Input.dispatchKeyEvent({ type: 'keyUp', key: ']', code: 'BracketRight', windowsVirtualKeyCode: 221, modifiers: CTRL });
+        await waitFor(`document.getElementById('fake-frame').hasAttribute('data-kbd-row')`, 'Ctrl+] rings the frame', 5000);
+        check(await ev(`getComputedStyle(document.getElementById('fake-frame')).outlineStyle`) === 'solid', 'Ctrl+] gives the terminal frame a visible ring');
+        await key('F6');
+        await waitFor(`!document.getElementById('fake-frame').hasAttribute('data-kbd-row') && !!document.activeElement && document.activeElement.id !== 'fake-frame-in'`, 'F6 works after Ctrl+] and the ring goes', 4000);
+        await ev(`document.getElementById('fake-frame').remove(); true`);
 
         console.log('4. The hint closes with Esc and does not also go back; it shows once');
         await ev(`localStorage.removeItem('coral-kbd-hint'); document.getElementById('kbd-hint')?.remove(); true`);

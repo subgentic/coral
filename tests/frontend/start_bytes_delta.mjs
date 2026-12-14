@@ -50,10 +50,10 @@ export const ACCEPTED_START_CSS = 106343;
 // On release/v2147 on top of v2.1.46 (394411): +111 for #26286, re-measured at the batch head. Remove once main carries it.
 // Task #26337: Orchestrator approved +43 gz (2026-12-14 02:30Z): display_panel.js toggles a sheet-open class on the phone header the moment the sheet opens, so css/group_by.css can lift the sticky header above the phone nav (a lazy-module class came ~40 ms late: the nav flashed over the sheet). 394522 -> 394565 on release/v2146 (394411 + 111 + 43, go1.26.11); start CSS 0. Remove once main carries it.
 // Task #26271/#26313: Orchestrator approved +8 gz (2026-12-14 03:30Z): header_context.js calls desktop_teams.js syncHeader beside the phone_teams call (hand merge on release/v2146). 394565 -> 394573 (go1.26.11); start CSS 0. Remove once main carries it.
-// Task #26358: Orchestrator approved up to +103 gz start JS (message of 2026-12-14 04:13Z): shortcuts.js loads the lazy kbd_areas.js at the first named key. Measured +64 (394411 -> 394475,
+// Task #26358: Orchestrator approved up to +103 gz start JS (message of 2026-12-14 04:13Z): shortcuts.js loads the lazy kbd_areas.js at the first area or move key (F6, arrows, Home, End, Ctrl+.). Measured +94 (394411 -> 394505,
 // go1.26.11). Remove once main carries it.
-// On release/v2146 combined head (task #26399): 394573 + 64 = 394637.
-export const ACCEPTED_START_APP = 394637;
+// On release/v2146 combined head (task #26399): 394573 + 94 = 394667.
+export const ACCEPTED_START_APP = 394667;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
