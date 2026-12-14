@@ -21,6 +21,7 @@ const { rowList, rowOf } = await importOnce('./inbox_row.js');
 const { operatorAsks, openAskDialog } = await importOnce('./operator_asks.js');
 
 import * as W from './goal_words.js';
+const { otherStatesText, otherStatesAction } = await importOnce('./goal_search_words.js'); // the words of a search the State hides matches of (task #26570)
 const { mountGoal } = await importOnce('./goal_view.js');
 await loadStyles('data_table_goals.css');
 await loadStyles('phone_lists.css'); // the phone form of a team list: edge-to-edge rows, a one-line toolbar (#12230); not at start (page_weight)
@@ -100,7 +101,11 @@ const goalById = (id) => model.goals.find(g => g.id === id);
 /** Finished goals remain available through Done and All. */
 const doneBelow = () => []; // Active means active only (#17625); finished goals are in Done or All.
 // Active shows active goals only; the backlog is under All and Backlog (task #24446, the Operator).
-const visible = () => model.goals.filter(g => W.keepsGoal(model.filter, g) && (!model.goalSearch.trim() || String(g.title || '').toLowerCase().includes(model.goalSearch.trim().toLowerCase())));
+const searched = g => { const q = model.goalSearch.trim().toLowerCase(); return !q || `${g.title || ''} ${g.outcome || ''}`.toLowerCase().includes(q); }; // the title and the outcome, as the Inbox's Goals search (task #26570: a done goal found by one outcome word)
+const visible = () => model.goals.filter(g => W.keepsGoal(model.filter, g) && searched(g));
+/** The goals a search matches in the states the filter hides, by state ({ done: 2, dropped: 1 }; task #26570): the line under the search says so, with one click to All. */
+const otherStates = () => { const out = {}; if (!model.goalSearch.trim() || model.filter === 'all') return out; for (const g of model.goals) { const s = String(g.state || '').toLowerCase(); if (s !== model.filter && searched(g)) out[s] = (out[s] || 0) + 1; } return Object.fromEntries(W.FILTERS.filter(f => out[f]).map(f => [f, out[f]])); };
+const showAllStates = () => { model.filter = 'all'; say(W.filterAnnouncement('all', model.goals.length)); drawList(); };
 
 // ── drawing ──────────────────────────────────────────────────────────────
 
@@ -174,13 +179,14 @@ function drawTableRaw(col) {
     }
     if (model.loading) { col.append(el('p', 'goals-note', 'Loading goals…')); return; }
     if (!model.goals.length) { if (!model.failed) { const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', W.noGoalsText)); col.append(e); } return; }
-    const shown = visible(), finished = doneBelow();
+    const shown = visible(), finished = doneBelow(), others = otherStates(), elsewhere = otherStatesText(model.filter, shown.length, others);
     if (!shown.length && !finished.length && !goalsTableState.selected.size) {
         const fe = W.filteredEmpty(model.filter, model.goals.length);
-        const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', fe.text), btn('btn empty-state-action', fe.action, () => { model.filter = 'all'; say(W.filterAnnouncement('all', model.goals.length)); drawList(); }));
+        const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', elsewhere || fe.text), btn('btn empty-state-action', elsewhere ? otherStatesAction(others) : fe.action, showAllStates));
         col.append(e);
         return;
     }
+    if (elsewhere) { const m = el('p', 'goals-note goals-other-states', elsewhere + ' '); m.append(btn('btn btn-small', otherStatesAction(others), showAllStates)); col.append(m); } // the matches the State hides, above the ones it shows
     const sort = goalsTableState.sort ||= { key: 'updated', dir: 'desc' };
     const sortValue = g => sort.key === 'goal' ? g.title : sort.key === 'state' ? W.stateWord(g) : sort.key === 'progress' ? (totalOf(g.rollup) ? doneOf(g.rollup) / totalOf(g.rollup) : 0) : g.updatedAt;
     if (sort) shown.sort((a, b) => { const x = sortValue(a), y = sortValue(b); return (sort.dir === 'desc' ? -1 : 1) * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })); });

@@ -95,6 +95,7 @@ const { askSubjectLinks } = await importOnce('./ask_subject_links.js');
 const { mountInboxItem } = await importOnce('./inbox_item_page.js');
 const { quietFocus } = await importOnce('./quiet_focus.js');
 const GF = await importOnce('./goal_filters.js'); // the Goals folder's search, pills and Filters (#8596)
+const GW = await importOnce('./goal_search_words.js'); // the words of a search the State hides matches of (task #26570)
 const IT = await importOnce('./inbox_toolbar.js'); // the folders' toolbar on the shared list bar
 const { agentCopyButton, copyForAgent } = await importOnce('./agent_copy_button.js');
 const NF = await importOnce('./needs_filters.js'); // the Needs you folder's search, pills and Filters (#8604)
@@ -913,6 +914,18 @@ const goalTeam = g => teamLabel(g.board_id); // with its computer when a hub has
 let goalFilters = GF.loadFilters(), goalBar = null, goalMenuCounts = null, goalMenuCountsAt = 0;
 let activityFilters = AF.loadFilters(), activityBar = null;
 const goalRows = () => GF.ordered(goals.filter(g => GF.matches(g, wh.goals.has(`${g.board_id}#${g.id}`) ? { ...goalFilters, q: '' } : goalFilters, goalTeam, { withDone: !goalFilters.state }) && serverMatches(g, goalFilters)), goalFilters);
+/** The goals a search matches in the states the State filter hides, by state ({ done: 2, dropped: 1 }; task #26570): the list says so, with one click to All. */
+function goalOtherStates() {
+    const out = {}; if (!goalFilters.q || !goalFilters.state) return out;
+    for (const g of goals) { const s = String(g.state || '').toLowerCase(); if (s !== goalFilters.state && GF.matches(g, { ...goalFilters, state: '' }, goalTeam, { withDone: true }) && serverMatches(g, goalFilters)) out[s] = (out[s] || 0) + 1; }
+    return Object.fromEntries(GF.STATES.filter(k => out[k]).map(k => [k, out[k]]));
+}
+/** The list with the line of the matches its State hides above it ("1 more done goal matches. Show it"). */
+function withOtherStates(words, others, list) {
+    if (!words) return list;
+    const box = DT.el('div'), m = DT.el('p', 'goals-note goals-other-states', words + ' '), b = DT.el('button', 'btn btn-small', GW.otherStatesAction(others)); b.type = 'button'; b.addEventListener('click', showGoalsAllStates); m.append(b); box.append(m, list); return box;
+}
+function showGoalsAllStates() { goalFilters = { ...goalFilters, state: '' }; GF.saveFilters(goalFilters); renderInboxNav(true); refreshGoals(); }
 /** New goal at the right of the Goals toolbar (#11593, the operator): the existing New goal form (goals_view.js, lazy), on the team the Team filter names, else the first; with more than one team the form asks which. */
 function newGoalAction() {
     const b = DT.el('button', 'btn btn-primary goals-new', 'New goal'); b.type = 'button';
@@ -935,10 +948,12 @@ function inboxGoalsToolbar() {
                 { type: 'date', key: 'from', id: 'inbox-goals-from', label: 'Updated since' },
                 { type: 'check', key: 'archived', id: 'inbox-goals-archived', label: 'Include archived teams', wrapClass: 'list-bar-kept' },
             ],
-            model: { EMPTY: GF.EMPTY, clean: GF.clean, chips: GF.chips, isFiltered: f => GF.isFiltered({ ...f, state: f.state === 'active' ? '' : f.state }), without: GF.without }, // Active is how the folder opens, not a filter the person set (#16371)
+            model: { EMPTY: GF.EMPTY, clean: GF.clean, chips: f => GF.chips(f).filter(c => c.key !== 'q'), isFiltered: f => GF.isFiltered({ ...f, state: f.state === 'active' ? '' : f.state }), without: GF.without }, // Active is how the folder opens, not a filter the person set (#16371); no Search chip: the box on the row shows the words (task #26570, as Chats, #10484)
         }, next => {
             const archivedChanged = next.archived !== goalFilters.archived;
+            const searchStarted = !!next.q && !goalFilters.q && !(closedKnown.done && closedKnown.dropped);
             goalFilters = next; GF.saveFilters(next); noteWorkSearch('goals', next.q); if (archivedChanged) { closedReadAt = 0; openAt = 0; refreshGoals(); } // the archived teams' goals come from their own read
+            else if (searchStarted) refreshGoals(); // a search looks in every state (task #26570): the done and dropped goals are read once, as the All pick reads them
             const input = $('inbox-search'); if (input && group === 'goals') input.value = next.q; // the sidebar's box shows the same words
             renderInboxNav(true);
         });
@@ -962,7 +977,7 @@ function inboxGoalsToolbar() {
     row.querySelector('.gc-states')?.remove();
     panel.querySelectorAll('.goals-view-menu').forEach(e => e.remove());
     const search = node.querySelector('.list-bar-search-wrap');
-    if (search && search.parentElement !== panel) panel.prepend(search);
+    if (search && search.parentElement !== row) row.insertBefore(search, row.querySelector(':scope > .inbox-fold-all') || row.querySelector('.list-bar-toggle')); // before Collapse all, which stays just left of Filters (task #24045); the box is on the page, as on Artifacts, Activity and Teams, not behind Filters (task #26570, walk #26565 MUST 1; it was moved in by #23923)
     panel.append(GoalDecisions.goalViewMenu()); // Collapse all is the Inbox's one icon after Filters (task #24045; was here, #23923)
     node.querySelectorAll('.gl-state-field, .team-tb-pills, .team-tb-select, .inbox-pill-field').forEach(e => e.remove());
     const chips = FM.filterMenu('inbox-goals-state', { name: 'State', label: 'Goal state', items: stateChoices.items, current: stateChoices.current, onPick: stateChoices.onPick, wrapClass: 'gc-states' }); // the one filter control (task #24554), not a row of chips
@@ -1050,7 +1065,7 @@ async function readGoals() {
     }
     if (!isCloud()) await (await importOnce('./people.js')).loadPeople(false).catch(() => {}); // the names are known when the goal and task rows draw (task #25389)
     try {
-        const want = group === 'goals' && !goalFilters.state ? 'all' : GF.CLOSED.includes(goalFilters.state) ? goalFilters.state : '', fresh = openAt > 0 && Date.now() - openAt < 60000, kind = want && fresh ? want : '', read = await listInboxGoals(kind || false, goalFilters.archived); ok = !goalsReadFailed();
+        const want = group === 'goals' && (!goalFilters.state || goalFilters.q) ? 'all' : GF.CLOSED.includes(goalFilters.state) ? goalFilters.state : '', fresh = openAt > 0 && Date.now() - openAt < 60000, kind = want && fresh ? want : '', read = await listInboxGoals(kind || false, goalFilters.archived); ok = !goalsReadFailed();
         if (ok && kind) { if (kind === 'all') { closedKnown.done = true; closedKnown.dropped = true; } else closedKnown[kind] = true; }
         if (ok && !kind) { openAt = Date.now(); followWithDone = !!want; } // a page opened on Done or Dropped read the open goals first: those follow at once
         { const miss = ok ? new Set() : goalsUnanswered(), isOf = k => g => String(g.state || '').toLowerCase() === k, isClosed = g => GF.CLOSED.includes(String(g.state || '').toLowerCase()); goals = kind === 'all' ? [...read, ...goals.filter(g => miss.has(g.server))] : kind ? [...goals.filter(g => miss.has(g.server) || !isOf(kind)(g)), ...read] : [...read, ...goals.filter(g => isClosed(g) || miss.has(g.server))]; } // a computer that gave no answer keeps its last goals and the ones that answered are taken now: one refusing computer does not blank the list (#22362) // one read per gap: the other kinds stay as the last read left them
@@ -1958,10 +1973,11 @@ registerGroupSource('hub-inbox', {
             const hasDone = goals.some(g => String(g.state || '').toLowerCase() === 'done');
             const narrowed = GF.isFiltered({ ...goalFilters, state: goalFilters.state === 'active' ? '' : goalFilters.state }); // the list opens on Active (#16371): that chip alone is the default, not a narrowing
             const pendingGoals = goalInventoryPending() || (!!_goalsReading && !openAt && !goals.length);
-            const unanswered = goalsReadFailed() && !rows.length, emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (unanswered ? 'A computer did not answer, so this list may be incomplete.' : narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.');
-            return { title: 'Goals', noun: ['goal', 'goals'], count: `${plural(rows.length, 'goal')} · ${rows.filter(g => g.state === 'active').length} active` /* what the list shows, filters and team included (task #24522: it said 54 active, every computer's total, over 15 rows) */, rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, hint: pendingGoals || unanswered || goalsUpdateNote() ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
-                signature: JSON.stringify([pendingGoals, rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
-                node: () => GoalDecisions.goalTracker({ goals: rows, teamOf: goalTeam, newGoal: () => newGoalAction().click(),
+            const others = goalOtherStates(), elsewhere = GW.otherStatesText(goalFilters.state, rows.length, others); // a search the State hides matches of says so (task #26570)
+            const unanswered = goalsReadFailed() && !rows.length, emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (unanswered ? 'A computer did not answer, so this list may be incomplete.' : elsewhere || (narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.'));
+            return { title: 'Goals', noun: ['goal', 'goals'], count: `${plural(rows.length, 'goal')} · ${rows.filter(g => g.state === 'active').length} active` /* what the list shows, filters and team included (task #24522: it said 54 active, every computer's total, over 15 rows) */, rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, ...(elsewhere && !pendingGoals && !unanswered ? { go: { action: 'inbox-empty-go', label: GW.otherStatesAction(others) } } : {}), hint: pendingGoals || unanswered || goalsUpdateNote() || elsewhere ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
+                signature: JSON.stringify([pendingGoals, elsewhere, rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
+                node: () => withOtherStates(elsewhere, others, GoalDecisions.goalTracker({ goals: rows, teamOf: goalTeam, newGoal: () => newGoalAction().click(),
                     openTeam: g => go(keyRoute('team', g.board_id, 'messages')),
                     questions: g => operatorAsks().filter(a => identityKey(a.server, a.board) === g.board_id && Number(a.goal_id) === g.id),
                     openQuestion: a => a.answered ? importOnce('./activity_dialog.js').then(m => m.openThread({ ...a, team: identityKey(a.server, a.board), item_id: a.id }, { openBoard: x => go(keyRoute('team', x.team, 'messages', Number(x.item_id))), openTask: x => openItemRoute('tasks', x.team, Number(x.task_id), `${x.team}#${x.task_id}`) })) : openAskDialog(a, undefined, askRunners),
@@ -1969,7 +1985,7 @@ registerGroupSource('hub-inbox', {
                     openGoal: (g, tab) => { goalArtifactIntent = { team: g.board_id, id: g.id, tab }; goalOpener = { team: g.board_id, id: g.id }; goalScroll = $('group-table-view')?.scrollTop || 0; note(folderRoute); go({ ...folderRoute, id: g.board_id, item: g.id }); },
                     openFile: (g, item, opener, files) => { goalArtifactIntent = { team: g.board_id, id: g.id, tab: 'artifacts', item, files }; goalOpener = { team: g.board_id, id: g.id }; goalScroll = $('group-table-view')?.scrollTop || 0; note(folderRoute); go({ ...folderRoute, id: g.board_id, item: g.id }); },
                     closeGoal: g => { closeAfterOpen = { team: g.board_id, id: g.id }; go({ ...folderRoute, id: g.board_id, item: g.id }); },
-                }) };
+                })) };
         }
         if (key === 'artifacts') return IA.artifactsSpec();
         if (key === 'activity' && !AC) return loadingActivity();
@@ -2309,7 +2325,7 @@ function showAllNeeds() { if (agentState) { agentState = ''; browserLocal.set(AG
 
 registerActions({
     'inbox-empty-agents': () => window.switchNavTab?.('agents'), // the second button of Waiting on you's empty result (the mock: View Waiting on an agent, then Go to Agents)
-    'inbox-empty-go': () => NF.isFiltered(needsFilters) ? showAllNeeds() : activeNeedsTeam && needsTab !== 'agent' ? window.switchNavTab?.('agents') : needsTab === 'agent' ? setGroup('activity') : allNeeds().some(isAgentRow) ? setNeedsTab('agent') : window.switchNavTab?.('agents'), // the one button of Needs you's empty result: Show all while a filter hides things, else Go to Agents
+    'inbox-empty-go': () => group === 'goals' ? showGoalsAllStates() : NF.isFiltered(needsFilters) ? showAllNeeds() : activeNeedsTeam && needsTab !== 'agent' ? window.switchNavTab?.('agents') : needsTab === 'agent' ? setGroup('activity') : allNeeds().some(isAgentRow) ? setNeedsTab('agent') : window.switchNavTab?.('agents'), // the one button of Needs you's empty result: Show all while a filter hides things, else Go to Agents
     'inbox-saved-chip': el => { const t = textOf(el.dataset.tab); if (t) { saved.setSavedTab(t); sayLive(t === 'done' ? 'Showing the messages marked done' : 'Showing the open messages'); } },
     'inbox-phone-back': () => closePage(true, true),
     'inbox-back': () => { const was = page, g = was ? 'saved' : group; closePage(false); openGroupTable('hub-inbox', g); focusCameFrom(was); }, // the link back to the group's table (on a phone too, as the shared back link did), with the focus on the row it came from

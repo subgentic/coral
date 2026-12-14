@@ -38,8 +38,6 @@ const FOLDERS = [['needs', 'Search Needs you'], ['tasks', 'Search tasks'], ['goa
                     const head = await ev(`(() => { const h = document.querySelector('#top-phone-bar'); return h ? h.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
                     check(`${label}/needs: the v19 phone page has no search field (the mock's phone has a title bar), the hamburger (under 640 px) is there, nothing is wider than the screen`, !s.top && !s.box && (w >= 640 || s.menu) && s.over <= 0, JSON.stringify(s)); // 640-767 px: the view dropdown is the pill, not the hamburger
                     check(`${label}/needs: the title bar says Needs you`, /Needs you/.test(head), head);
-                } else if (key === 'goals' && (!mobile || w === 700)) { // the compact Goals mock v5 (task #23923): the row is the count, the state chips and New goal; Goals' own search box is in its Filters panel
-                    check(`${label}/goals: the top bar has no search field and Goals' own box "${name}" is in its Filters panel, not on the row`, !s.top && !s.box && s.inPanel && s.boxName === name && s.toggle, JSON.stringify(s));
                 } else if (mobile && w === 700) {
                     check(`${label}/${key}: between 640 and 767 px the view dropdown is still the pill: the page keeps its own box named "${name}", the pill has no search`, !s.top && s.box && s.boxName === name, JSON.stringify(s));
                 } else if (mobile) {
