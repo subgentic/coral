@@ -384,7 +384,12 @@ export function showAutomationsTab() {
 }
 
 /** The route handler's call (app_routes.js): the folder, or the job, workflow or run, the address names. false when the item is not there. */
-export async function openAutomationsRoute(r) {
+export async function openAutomationsRoute(r, missing) {
+    const found = await openRoute(r);
+    if (found === false && missing) missing(notFoundWords(r), { view: 'automations', folder: r.folder });
+    return found;
+}
+async function openRoute(r) {
     if (CLOUD) return CLOUD.openAutomationsRoute(r);
     mount();
     renderNav(true);
