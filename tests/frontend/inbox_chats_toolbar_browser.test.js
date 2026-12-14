@@ -55,7 +55,7 @@ const COUNTS = { all: 2, group: 1, notes: 0, starred: 1, active: 0, archived: 1,
             check(`${label}: All chats has a search box named "Search chats" and the Filters icon in the same row, to its right`, g && g.qName === 'Search chats' && (mobile ? g.searchW === 0 : g.sameRow && g.right) && /Filters/.test(g.toggleName), JSON.stringify(g));
             if (mobile) check(`${label}: the page's box is not drawn (the top pill is the search, #13591) and nothing is wider than the screen`, g && g.searchW === 0 && g.over <= 0, JSON.stringify(g));
             await panel();
-            check(`${label}: All chats' panel has CLI, Agent, Tag, From and To`, (await labels()) === 'CLI|Agent|Tag|From|To', await labels());
+            check(`${label}: All chats' panel has CLI, Agent, Tag, From, To and Show automated runs`, (await labels()) === 'CLI|Agent|Tag|From|To|Show automated runs', await labels());
 
             await setField('inbox-chats-cli', 'codex'); await waitFor(`(window.__hist || []).some(p => p.source_types === 'codex')`, 'a read with the CLI', 6000);
             const r1 = await lastRead();
@@ -78,7 +78,7 @@ const COUNTS = { all: 2, group: 1, notes: 0, starred: 1, active: 0, archived: 1,
             await setField('inbox-chats-agent', 'QA Engineer', 'input'); await waitFor(`(window.__hist || []).some(p => p.agent_name === 'QA Engineer')`, 'a read in Starred', 6000);
             check(`${label}: Starred keeps its own rule (starred=1) beside the filter`, (await lastRead()).starred === '1' && (await lastRead()).agent_name === 'QA Engineer', JSON.stringify(await lastRead()));
             await openFolder('chats-cli-claude', mobile, 'Claude'); await panel();
-            check(`${label}: a CLI folder has no CLI field: Agent, Tag, From, To`, (await labels()) === 'Agent|Tag|From|To', await labels());
+            check(`${label}: a CLI folder has no CLI field: Agent, Tag, From, To, Show automated runs`, (await labels()) === 'Agent|Tag|From|To|Show automated runs', await labels());
             await openFolder('chats-group', mobile, 'Teams'); await panel();
             check(`${label}: Teams has the dates only`, (await labels()) === 'From|To', await labels());
             const bg = await ev(`(() => { const q = document.querySelector('.inbox-folder-toolbar .list-bar-search-row input[type=search]'); return q && { name: q.getAttribute('aria-label'), placeholder: q.getAttribute('placeholder') || '' }; })()`);
