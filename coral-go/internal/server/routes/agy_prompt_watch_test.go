@@ -366,3 +366,22 @@ func TestAgyDeclineFromCoralClosesTheRecordedWait(t *testing.T) {
 	assert.False(t, st.NeedsInput, "the declined prompt is gone from the screen: nothing is pending")
 	assert.False(t, r.waitingInList(), "so the live list, Needs you and the held-message gate stop waiting")
 }
+
+// #26422: a decline typed in agy's own terminal fires no event either. The open request closes when its menu is gone and agy's exact decline line is
+// among the last lines; a menu on screen, or other output, closes nothing.
+func TestAgyDeclineTypedInTheTerminalClosesTheWaitOnlyOnTheExactLine(t *testing.T) {
+	r := newAgyWatchRig(t, at.Agy)
+	r.event("prompt_submit", "User submitted prompt", "", "")
+	tool := r.pendTool("run_command", "agy-step-2")
+	r.term.setOutput(r.name, agyPermissionScreen)
+	require.True(t, r.h.confirmPromptWait(r.sid, r.name, at.Agy, "agy-tester", tool, 1))
+	waiting := func() bool { return r.h.deriveSingleSessionState(context.Background(), r.sid, 0).NeedsInput }
+	require.True(t, waiting())
+
+	r.term.setOutput(r.name, "the log says: User declined the tool call (a quoted line)\nstill working...\n")
+	assert.True(t, waiting(), "a line that only contains the words is not agy's decline")
+	r.term.setOutput(r.name, "User declined the tool call\nInterrupted\n\n"+agyPermissionScreen)
+	assert.True(t, waiting(), "an older decline above a menu that is open now closes nothing")
+	r.term.setOutput(r.name, "User declined the tool call\nInterrupted\n\n> ")
+	assert.False(t, waiting(), "the menu is gone and agy's decline line follows it")
+}

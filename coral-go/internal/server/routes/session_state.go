@@ -78,6 +78,9 @@ func (h *SessionsHandler) applyTranscriptState(input *SessionStateInput, events 
 	case at.Agy, at.Antigravity, at.Gemini:
 		kind, atTime, summary := h.jsonl.ReadAgyTurnEvent(sessionID, workingDir)
 		mergeTranscriptTurnEvent(input, events, kind, atTime, summary)
+		if agentType != at.Gemini { // a decline typed in agy's own terminal fires no event either (#26422): the screen says the open request is over
+			h.agyDeclinedFromScreen(input, name, agentType, sessionID)
+		}
 	case at.Claude:
 		// Claude fires no hook when the user denies a prompt or interrupts a turn; its
 		// transcript records the turn's end (#3481). Read only while the hooks leave a
