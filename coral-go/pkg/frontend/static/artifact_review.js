@@ -1,3 +1,4 @@
+const { reviewInboxAction } = await importOnce('./inbox_action_feedback.js');
 /* The Operator's review of an artifact a team tagged "for review" (#136584, #136588), in the artifact viewer: Approve (the row leaves Needs you, the uploading agent is told) and Request changes (a comment
  * on the whole document, sent to the uploader through the comments' own Send to agent, and the file remains visible, uncounted, while it is the agent's turn; its next version returns for review). The state is read from the team's artifact list (its tags and,
  * once decided, the time); the buttons show only for a pending one; through Coral Hub the owner has both: the change-request send is the owner's too (#11354). */
@@ -132,10 +133,11 @@ async function settleEarlierVersions(m, row) {
 
 /** Approve a review row of Needs you (or the viewer): it is decided, the Inbox list follows. Resolves the server's answer ({delivered, to, reason}). */
 export async function approveRow(team, row, note = '', pictures = {}) { // note (#11888): one short comment that goes to the agent in the approval's one notice; the approval is final
-    const out = await decide(team, row, 'approve', undefined, String(note || '').replace(/\s+/g, ' ').trim(), false, '', false, pictures);
+    const feedback = reviewInboxAction(row, `Approving: ${row.name}…`);
+    let out; try { out = await decide(team, row, 'approve', undefined, String(note || '').replace(/\s+/g, ' ').trim(), false, '', false, pictures); } catch (error) { feedback.fail(error); throw error; }
     document.dispatchEvent(new CustomEvent('coral:review-approved', { detail: { team, id: row.id, at: out.review?.at || new Date().toISOString() } })); // an open viewer of this file says Approved at once, whoever approved it (the Inbox row, the viewer, a note)
     const m = await importOnce('./inbox_reviews.js').catch(() => null);
-    if (m) { out.earlier = await settleEarlierVersions(m, row).catch(e => ({ settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) })); m.settleReview(row); m.refreshReviews(true).catch(() => {}); } // the versions before the approved one are settled with it (#11533)
+    if (m) { out.earlier = await settleEarlierVersions(m, row).catch(e => ({ settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) })); m.settleReview(row); } feedback.done(); // the versions before the approved one are settled with it (#11533)
     return out;
 }
 
@@ -143,7 +145,7 @@ const shown = name => markHidden(name, { strict: true }); // the uploader's file
 // An action of the person's names the table it started in and, when the server has accepted it and the list is read again, asks that table (only) for one redraw that is not held under a resting pointer (#14373): the table on screen at the START is captured, so a slow answer that arrives after the person went elsewhere releases nothing there.
 const begin = () => { const h = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: h })); return h; };
 const finish = h => document.dispatchEvent(new CustomEvent('coral:action-result', { detail: h }));
-const settled = (row, h) => importOnce('./inbox_reviews.js').then(m => { m.settleReview(row); return m.refreshReviews(true); }).catch(() => {}).then(() => finish(h));
+const settled = (row, h) => importOnce('./inbox_reviews.js').then(m => { m.settleReview(row); }).catch(() => {}).then(() => finish(h));
 const fromWords = out => (out.delivered && out.asleep ? `${out.to || 'The agent'} is asleep: it will see this when it wakes.` : out.delivered ? `${out.to || 'The agent'} was told.` : out.reason === 'no_uploader' ? 'No agent is recorded for it, so nobody was told.' : '');
 /** Earlier versions a decision could not read or clear are left as they are, unsaid: the decision stands, the next decision or a reload settles them (Operator via coral-hub, task #25886: "it's confusing"). A console line keeps a trace. Returns no words. */
 const quietEarlier = out => { if (out?.earlier?.failed) console.debug('review: earlier versions left as they are:', out.earlier.reason || `${out.earlier.failed} not cleared`); return ''; };
@@ -151,26 +153,26 @@ const quietEarlier = out => { if (out?.earlier?.failed) console.debug('review: e
 /** Deny a review row (#11552): a final no, the agent is told it was declined, with the reason if there is one. Resolves the server's answer. */
 /** What a row action does to the file's other versions (#11937): a row stands for the whole file (the newest, with the older ones as "earlier versions"), so the action goes to every version, not only the newest: otherwise the version
  *  before it comes up as the row. `run(version)` is the same decision for one older version; resolves { done, failed }. */
-async function onEarlier(row, run) {
+async function onEarlier(row, run, decision) {
     const m = await importOnce('./inbox_reviews.js').catch(() => null);
     let done = 0, failed = 0;
-    if (m) { let earlier; try { earlier = await decisionEarlier(m, row); } catch (e) { return { done: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) }; } for (const e of earlier) { try { if (await m.currentTags(e) !== null) await run(e); done++; } catch { failed++; } } }
+    if (m) { let earlier; try { earlier = await decisionEarlier(m, row); } catch (e) { return { done: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) }; } for (const e of earlier) { try { if (await m.currentTags(e) !== null) await run(e); if (decision) m.applyReviewDecision(e, decision); done++; } catch { failed++; } } }
     return { done, failed };
 }
 
-export async function denyRow(team, row, reason, pictures = {}) { const h = begin();
-    const out = await decide(team, row, 'deny', reason, undefined, false, '', false, pictures);
+export async function denyRow(team, row, reason, pictures = {}) { const h = begin(), feedback = reviewInboxAction(row, `Denying: ${row.name}…`);
+    let out; try { out = await decide(team, row, 'deny', reason, undefined, false, '', false, pictures); } catch (error) { feedback.fail(error); throw error; }
     const m = await importOnce('./inbox_reviews.js').catch(() => null);
     if (m) out.earlier = await settleEarlierVersions(m, row).catch(e => ({ settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) })); // the older versions leave Needs you with it, quietly: the agent is told once, about the newest
-    settled(row, h); return out;
+    await settled(row, h); feedback.done(); return out;
 }
 /** Dismiss a review row: out of Needs you with no verdict and nobody told; the file stays where it is. Unignore puts it back as it was. */
-export async function ignoreRow(team, row) { const h = begin(); const out = await decide(team, row, 'ignore'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'ignore', undefined, undefined, false, '', true)); settled(row, h); return out; }
-export async function unignoreRow(team, row) { const h = begin(); const out = await decide(team, row, 'unignore'); importOnce('./inbox_reviews.js').then(m => { m.reviewsChangedOnServer(); return m.refreshReviews(true); }).catch(() => {}).then(() => finish(h)); return out; }
+export async function ignoreRow(team, row) { const h = begin(), feedback = reviewInboxAction(row, `Dismissing: ${row.name}…`); try { const out = await decide(team, row, 'ignore'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'ignore', undefined, undefined, false, '', true), 'ignore'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'ignore')); finish(h); feedback.done(); return out; } catch (error) { feedback.fail(error); throw error; } }
+export async function unignoreRow(team, row) { const h = begin(); const out = await decide(team, row, 'unignore'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'unignore')); finish(h); return out; }
 
 /** Save for later (#11641): out of Needs you and its counts, kept in Saved with its decisions; nobody is told. Move to Needs you (unsave) puts it back as it was. */
-export async function saveRow(team, row) { const h = begin(); const out = await decide(team, row, 'save'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'save', undefined, undefined, false, '', true)); settled(row, h); return out; }
-export async function unsaveRow(team, row) { const h = begin(); const out = await decide(team, row, 'unsave'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'unsave', undefined, undefined, false, '', true)); importOnce('./inbox_reviews.js').then(m => { m.reviewsChangedOnServer(); return m.refreshReviews(true); }).catch(() => {}).then(() => finish(h)); return out; }
+export async function saveRow(team, row) { const h = begin(), feedback = reviewInboxAction(row, `Saving for later: ${row.name}…`); try { const out = await decide(team, row, 'save'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'save', undefined, undefined, false, '', true), 'save'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'save')); finish(h); feedback.done(); return out; } catch (error) { feedback.fail(error); throw error; } }
+export async function unsaveRow(team, row) { const h = begin(); const out = await decide(team, row, 'unsave'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'unsave', undefined, undefined, false, '', true), 'unsave'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'unsave')); finish(h); return out; }
 /** A Needs you row's notice, one at a time (#22175): the next takes the place of the one before it (needs_toast.js, lazy). */
 const sayOne = (words, opts) => importOnce('./needs_toast.js').then(m => m.needsToast(words, false, undefined, opts), () => showToast(words, false, undefined, opts));
 export function saySaved(team, row, out) {
@@ -392,6 +394,8 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     // Inbox's reviews change, not on a timer of this viewer's own, so a quiet Inbox costs nothing; a viewer in any other state returns first and reads nothing.
     document.addEventListener('coral:reviews-changed', async e => {
         const was = cur, g = gen;
+        const accepted = e.detail?.decisionChanged;
+        if (accepted && was && accepted.team === was.team && accepted.hex === was.hex && accepted.decision === 'changes') return; // this viewer owns the accepted write and refreshes its comments once
         if (!was || (was.state !== 'pending' && was.state !== 'changes')) return;
         // Opening marks this file read. That write alone does not change its review
         // or series; a changed decision still takes the fresh-read path below.
@@ -449,6 +453,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         if (!body || !cur) { error.textContent = 'Say what should change.'; return; }
         if ([...body].length > CHANGE_WORDS_MAX) { error.textContent = `Keep it to ${CHANGE_WORDS_MAX} characters: it is ${[...body].length}. Your words are still here.`; return; } // the Hub takes 1 to 500 characters of text for Request changes (coral-hub, #14797); the computer's own cap is 8 KB. Never cut a person's words: say so
         const was = cur, g = gen, current = () => g === gen && cur?.team === was.team && cur?.hex === was.hex;
+        const feedback = reviewInboxAction(was.row, `Requesting changes: ${was.row.name}…`);
         clearProgress(); sending = true; syncSend(); text.readOnly = true; error.textContent = '';
         let recorded = false, kept = false, older = false;
         try {
@@ -488,13 +493,14 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
                 out = { delivered: true, to: r.agent || who };
             }
             if (!current()) return;
-            importOnce('./inbox_reviews.js').then(m => { m.reviewsChangedOnServer(); return m.refreshReviews(true); }).catch(() => {});
+            await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(was.row, 'changes'));
             const recipient = shown(out.to || 'The agent');
             const reason = { no_uploader: 'no agent is recorded for this artifact', board_paused: 'the board is paused', rate_limited: 'the sending limit was reached', not_owner: 'only the owner can send this', redaction_unavailable: 'the words could not be checked', failed: 'delivery failed' }[out.reason] || String(out.reason || 'delivery was not confirmed').replaceAll('_', ' ');
             const notice = out.delivered ? `${recipient} was asked.` : out.queued ? `Queued for ${shown(out.queued)}, delivers when it's free.` : out.reason === 'already_sent' ? `${recipient} was already told.` : `${recipient} was not told: ${reason}.`;
             showToast(hubNoComments ? (out.text_kept === true ? 'Changes requested. Your words are on the file.' : 'Changes requested. Your words were not added to the thread: this Hub does not carry comments yet, so the agent was not told.') : `Changes requested. ${!out.delivered && !out.queued && kept ? 'Your words are in the thread. ' : ''}${notice}`);
             text.value = ''; tray.clear(); done = true; openForm(false); show({ ...was, state: 'changes' }); changes.focus({ preventScroll: true }); reload();
         } catch (err) {
+            feedback.fail(err);
             if (!current()) return;
             if (err.status === 409 && err.code === 'already_in_progress') {
                 inProgress = true; progress.hidden = false;
@@ -516,7 +522,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
                 const words = kept ? (refused ? 'Your words are in the thread, but the agent could not be told.' : 'Your words are in the thread, but delivery to the agent was not confirmed.') : refused ? 'Your words were not sent to the thread; your draft is kept.' : 'Your words were not confirmed in the thread; your draft is kept.';
                 error.textContent = `The decision was recorded. ${words}`;
             } else error.textContent = err.message;
-        } finally { if (current()) { sending = false; syncSend(); text.readOnly = inProgress; } }
+        } finally { feedback.done(); if (current()) { sending = false; syncSend(); text.readOnly = inProgress; } }
     });
     return {
         async open(hex, opts = {}) {

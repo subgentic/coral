@@ -1,3 +1,4 @@
+const { beginInboxAction } = await importOnce('./inbox_action_feedback.js');
 import { responseUpdateError } from './server_base.js';
 import { serverMatches } from './inbox_servers.js';
 /* Save for Later (#4510), the list and the jump back: the Saved tab of the right sidebar (Open and Done, newest saved first), which stays open beside the main
@@ -439,14 +440,27 @@ export function savedInventoryChanged() {
     if (_drawn) render();
 }
 /** Done or Reopen, Remove, Open: the same actions as the list's buttons (their focus and announcements are the list's own, which the Inbox does not show). */
-export async function savedSetDone(it, done) {
-    if (!savedRouteOpen('done')) return false; // through the Hub only when it reports the route open
-    const r = await serverFetch(it.server, `/api/saved/${it.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ done }) });
-    if (!r.ok) { showToast('Could not change the saved message', true); return false; }
-    await refresh();
-    savedChanged();
-    return true;
+export async function savedSetDone(it, done, { undo = false } = {}) {
+    if (!savedRouteOpen('done')) return false;
+    const node = document.querySelector(`.sl-row[data-key="${CSS.escape(`msg:${it.id}`)}"]`);
+    const name = String(it.title || it.snippet || 'saved message').slice(0, 80);
+    const feedback = beginInboxAction(node, `${done ? 'Marking done' : 'Reopening'}: ${name}…`);
+    try {
+        const r = await serverFetch(it.server, `/api/saved/${it.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ done }) });
+        if (!r.ok) throw new Error('Could not change the saved message');
+        ++loadSeq; // an older read must not overwrite the accepted edit
+        const wasDone = !!it.done_at, next = { ...it, done_at: done ? new Date().toISOString() : null };
+        const update = rows => rows.map(row => row.id === it.id && normServer(row.server) === normServer(it.server) ? next : row);
+        items = update(items); sourceItems = update(sourceItems);
+        if (wasDone !== done) { totals.open += done ? -1 : 1; totals.done += done ? 1 : -1; }
+        if (isCloud()) browserItems();
+        if (scope.kind === 'all') setSavedCount(totals.open);
+        setScopedCount(totals.open); render(); savedChanged(); feedback.done();
+        if (!undo) (await importOnce('./needs_toast.js')).needsToast(`${done ? 'Marked done' : 'Reopened'}: ${name}`, false, undefined, { action: { label: 'Undo', onClick: () => savedSetDone(next, wasDone, { undo: true }) } });
+        return true;
+    } catch (error) { feedback.fail(error); showToast(error.message, true); return false; }
 }
+
 export async function savedRemove(it) {
     if (!savedRouteOpen('remove')) return false; // keep this guard even when a stale caller retains an item action
     const r = await serverFetch(it.server, `/api/saved/${it.id}`, { method: 'DELETE' });

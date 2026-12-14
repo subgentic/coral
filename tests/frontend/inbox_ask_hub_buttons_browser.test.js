@@ -58,6 +58,8 @@ const BUTTONS = [
                 // On the ledger (#22094) a question is an article.nl-row.nl-question whose Answer ('Write an answer') appears at a hover or focus of the row: the row is focused, then its button pressed
                 // the row of the wanted computer's question (m1 asked in team-x, m2 in team-y), found by its team, not by its place in the list
                 const team = who === 0 ? 'team-x' : 'team-y';
+                // Each scenario offers the fixture question again after the previous reply settled it.
+                await ev(`import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
                 const pick = `(() => { const row = [...document.querySelectorAll('.nl-row.nl-question')].find(r => (r.textContent + ' ' + [...r.querySelectorAll('a')].map(a => a.getAttribute('href') || '').join(' ')).includes('${team}') && r.querySelector('button[aria-label^="Answer the question of Backend Dev"]')); return row ? row.querySelector('button[aria-label^="Answer the question of Backend Dev"]') : null; })()`;
                 await waitFor(`!!${pick}`, `${at}the Answer button of the question in ${team}`, 15000);
                 await ev(`(() => { const b = ${pick}; b.closest('.nl-row').focus(); b.click(); return true; })()`);

@@ -1,3 +1,4 @@
+const { beginInboxAction, restoreInboxAction, askFeedbackKey } = await importOnce('./inbox_action_feedback.js');
 const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated','fold'], { newColumn: true }); // Compact: New in its own column (task #24523); only Needs you's rows are New, so only it gives New a column (task #24609: an empty 44 px track widened team Tasks' State)
 /* #22094: the approved Needs you list. Existing owners supply every action;
@@ -245,6 +246,9 @@ export function needsLedger(cfg) {
         const team = cfg.teamRef?.(row); if (team) { m.team = { ...team, sub: 'tasks' }; if (!ctx.flat && a.team === ctx.team) { m.inheritTeam = true; m.compactTeam = true; } } /* Needs you: the team link opens the team's Tasks (task #24129); under its own team's goal only Compact shows it (task #24523) */ // R1: shown on a flat row, or under a goal of another team (spec 3)
         const agent = agentOf(row); if (agent) m.agent = agent;
         const node = modeRows.rowOf(m).row; importOnce('./glossary.js').then(g => g.decorateGlossary(node, { server: cfg.server(row), board: about(row).team }, { selector: '.ir-name,.ir-quote-line,.ir-body' })).catch(() => {}); checks.push({ input: alias(node, m, fresh), items: [row] });
+        if (file) node.dataset.inboxReview = row.review.reviewKey || `${row.review.team}:${row.review.id}`;
+        if (row.operatorAsk) node.dataset.inboxAsk = askFeedbackKey(row.operatorAsk);
+        restoreInboxAction(node);
         if (file) cfg.dragFile?.(node, row); // a file row dragged onto Saved is saved (#11641)
         if (inline && isQuestion && agent?.name) node.querySelector(':scope > .ir-side > .ir-agent')?.append(el('span', 'nl-agent-word', agent.name)); // a phone's question row names its agent at the start of its one meta line (task #26221, mock c504dec0); hidden elsewhere
         return node;
@@ -290,13 +294,15 @@ export function needsLedger(cfg) {
     function saveFile(row, save) { // the row leaves for Saved: the filled bookmark until it goes, then the keyboard on its neighbour (the button it was on is gone)
         const key = keyOf(row), node = root.querySelector(`.nl-row[data-needs-key="${CSS.escape(key)}"]`), shown = [...root.querySelectorAll('.nl-row')].filter(n => n.getClientRects().length), i = shown.indexOf(node), near = i < 0 ? '' : (shown[i + 1] || shown[i - 1])?.dataset.needsKey || '';
         const mark = node?.querySelector('.nl-save-later'), had = node?.contains(document.activeElement); if (node?.classList.contains('nl-saving')) return Promise.resolve();
+        const feedback = beginInboxAction(node, `Saving for later: ${row.review.name}…`);
         node?.classList.add('nl-saving'); if (mark) { mark.setAttribute('aria-disabled', 'true'); mark.querySelector('svg')?.setAttribute('fill', 'currentColor'); } // aria-disabled, not disabled: the keyboard stays on it, so the row keeps showing the filled bookmark until it goes
         return Promise.resolve().then(save).then(async () => {
+            feedback.done();
             for (let k = 0; k < 90 && node?.isConnected; k++) await new Promise(r => requestAnimationFrame(r));
             for (let k = 0; near && had && k < 60; k++) { // the list may redraw more than once as the reviews settle: put the keyboard back each time it is left on nothing
                 const a = document.activeElement; if (!a || a === document.body || !a.isConnected) document.querySelector(`.nl-row[data-needs-key="${CSS.escape(near)}"]`)?.focus({ preventScroll: true });
                 await new Promise(r => requestAnimationFrame(r)); }
-        }, () => { node?.classList.remove('nl-saving'); if (mark?.isConnected) { mark.removeAttribute('aria-disabled'); mark.querySelector('svg')?.setAttribute('fill', 'none'); } });
+        }, error => { feedback.fail(error); node?.classList.remove('nl-saving'); if (mark?.isConnected) { mark.removeAttribute('aria-disabled'); mark.querySelector('svg')?.setAttribute('fill', 'none'); } });
     }
     const late = cfg.oldestFirst ? -1 : 1; // Waiting on an agent: longest waiting first, as its line says (#20017, task #23162); every other list newest first
     const newest = list => { const ts = list.map(timeOf).filter(Boolean); return ts.length ? (late > 0 ? Math.max(...ts) : Math.min(...ts)) : 0; }, // a group's newest row, or on Waiting on an agent its longest waiting (review #23215: the old -max(0, -t) made every group 0)
