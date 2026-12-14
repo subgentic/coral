@@ -161,8 +161,8 @@ const REPLIES = [
                         return Promise.resolve(new Response(JSON.stringify({ goals: rows, next_cursor: '', state_counts: { active: 2, blocked: 1, proposed: 1, done: 0, dropped: 0 } }), { status: 200, headers: { 'Content-Type': 'application/json' } })); }; return true; })()`);
                 await h.ev(`window.switchNavTab('hub-inbox'); true`);
                 await h.waitFor(`!!document.querySelector('.view-list-item[data-key="goals"]')`, 'the Inbox folders', 10000); await h.ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
-                await h.waitFor(`document.querySelectorAll('.goal-decision-head').length >= 1 && !!document.querySelector('.inbox-folder-toolbar .gl-state-menu')`, 'the goals', 10000);
-                await h.ev(`(() => { document.querySelector('.gl-state-menu>button').click(); const b = [...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].find(b => b.textContent.trim().startsWith('All')); if (b) b.click(); document.body.click(); return true; })()`);
+                await h.waitFor(`document.querySelectorAll('.goal-decision-head').length >= 1 && !!document.querySelector('.inbox-folder-toolbar .gc-states.filter-menu')`, 'the goals', 10000);
+                await h.ev(`(() => { document.querySelector('.gc-states.filter-menu>button').click(); const b = [...document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]')].find(b => b.textContent.trim().startsWith('All')); if (b) b.click(); document.body.click(); return true; })()`);
                 await h.waitFor(`document.querySelectorAll('.goal-decision-head').length >= 4`, 'all four goals', 8000).catch(() => {});
                 await require('./helpers/wait').settle(h.ev, 1000);
                 await hkeep(9, theme, await hcut(0, 0, W, H)); await h.ev(`localStorage.removeItem('coral-row-size'); delete document.documentElement.dataset.rowSize; true`);
