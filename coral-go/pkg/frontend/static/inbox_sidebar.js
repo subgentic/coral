@@ -2083,17 +2083,27 @@ function openSavedPage(id) {
     const wrap = el('div', 'wf-more'), toggle = el('button', 'btn btn-small', 'More'), menu = el('div', 'menu wf-more-menu'), rm = el('button', 'menu-item menu-item-danger', 'Remove from saved');
     toggle.type = 'button'; toggle.setAttribute('aria-haspopup', 'menu'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', `More for ${f.which}`);
     menu.hidden = true; menu.id = 'inbox-saved-more'; menu.setAttribute('role', 'menu'); toggle.setAttribute('aria-controls', menu.id); rm.setAttribute('role', 'menuitem'); rm.type = 'button'; rm.setAttribute('aria-label', `Remove from saved: ${f.which}`);
-    const openMenu = () => { closeMore(false); openMore = { wrap, menu, toggle }; menu.hidden = false; toggle.setAttribute('aria-expanded', 'true'); keepMenuOnScreen(menu, toggle); rm.focus(); };
+    const menuItems = () => [...menu.querySelectorAll('[role=menuitem]')];
+    const openMenu = () => { closeMore(false); openMore = { wrap, menu, toggle }; menu.hidden = false; toggle.setAttribute('aria-expanded', 'true'); keepMenuOnScreen(menu, toggle); menuItems()[0]?.focus(); };
     toggle.addEventListener('click', () => { if (openMore && openMore.wrap === wrap) closeMore(true); else openMenu(); });
     wrap.addEventListener('keydown', e => {
         const isOpen = !!openMore && openMore.wrap === wrap;
         if (e.key === 'Escape' && isOpen) { e.preventDefault(); e.stopPropagation(); closeMore(true); }
         else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target === toggle) { e.preventDefault(); if (!isOpen) openMenu(); }
-        else if (isOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && e.target === rm) e.preventDefault(); // one item: the arrows stay on it
+        else if (isOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && menu.contains(e.target)) {
+            e.preventDefault(); const items = menuItems(), at = items.indexOf(e.target);
+            items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+        }
     });
     wrap.addEventListener('focusout', e => { if (openMore && openMore.wrap === wrap && !wrap.contains(e.relatedTarget)) closeMore(false); }); // Tab out of the menu closes it
     rm.addEventListener('click', async () => { closeMore(false); if (await saved.savedRemove(it)) { sayLive('Removed from saved'); closePage(true); } });
-    menu.append(rm); wrap.append(toggle, menu); if (savedRouteOpen('remove')) bar.append(wrap);
+    if (savedRouteOpen('remove')) menu.append(rm);
+    if (f.done && !f.gone && savedRouteOpen('done')) {
+        const reopen = el('button', 'menu-item', 'Reopen'); reopen.type = 'button'; reopen.setAttribute('role', 'menuitem'); reopen.setAttribute('aria-label', `Reopen, move back to Open: ${f.which}`);
+        reopen.addEventListener('click', async () => { closeMore(false); const now = saved.findSavedItem(id); if (now && await saved.savedSetDone(now, false)) { sayLive('Moved back to Open'); closePage(true); } });
+        menu.append(reopen);
+    }
+    wrap.append(toggle, menu); if (menu.childElementCount) bar.append(wrap);
     const open = el('button', 'btn btn-small btn-primary', f.open.text);
     open.type = 'button'; open.setAttribute('aria-label', f.open.name);
     if (f.gone || f.noopen) { open.disabled = true; open.title = f.why; } else open.addEventListener('click', () => saved.savedOpen(it));
