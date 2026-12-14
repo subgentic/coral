@@ -117,6 +117,9 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	if err := s.ensureProposalsSchema(ctx); err != nil {
 		return err
 	}
+	if err := s.ensureOperatorDecisionsSchema(ctx); err != nil {
+		return err
+	}
 	if err := s.ensureAsksSchema(ctx); err != nil {
 		return err
 	}

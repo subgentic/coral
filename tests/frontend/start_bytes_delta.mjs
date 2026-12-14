@@ -57,7 +57,9 @@ export const ACCEPTED_START_CSS = 106343;
 // v2.1.47 batch (task #26126): Orchestrator approved +136 gz start JS (2026-12-14 13:51Z) on top of v2.1.46 5b86ab376e (394715 -> 394851, go1.26.11):
 // #26440 other-account card +81 (lazy follow-up for v2.1.48), #26424 PDF preview +39, #26423 Open in Finder +10, #26411 focus back to Inbox rows +6. Start CSS +20 (#26473) stays under ACCEPTED_START_CSS. Remove once main carries it.
 // Task #26538 (desktop Teams row menu, the Operator): Orchestrator approved +76 gz start JS (2026-12-14 18:13Z) on the v2.1.47 gate-fix head (394851 -> 394927, go1.26.11).
-export const ACCEPTED_START_APP = 394927;
+// Task #26554: Orchestrator-approved +10 gz start JS (2026-12-14 21:06Z),
+// 394927 -> 394937 on go1.26.11: dedicated Needs you dashboard answer route; CSS unchanged.
+export const ACCEPTED_START_APP = 394937;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

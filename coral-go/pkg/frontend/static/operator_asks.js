@@ -116,14 +116,14 @@ export function refreshOperatorAsks(force = false) {
 /** Recheck already loaded asks when the bounded review window first arrives. */
 export async function refreshReviewAskVisibility() { await prepareAskReviews(asks); fire(); }
 
-/** Post the reply as the Operator. An ask is answered with reply_to; either way the asker is @named so the board tells it. Rejects with the server's words when the post is refused. */
+/** Post the reply as the Operator. An ask uses its dedicated dashboard answer route; either way the asker is @named so the board tells it. Rejects with the server's words when the post is refused. */
 export async function replyToAsk(a, text) {
     const body = String(text || '').trim();
     if (!body) throw new Error('Write a reply first.');
     const content = `@${a.asker} ${body}`;
-    const resp = await serverFetch(a.server, `/api/board/${encodeURIComponent(a.board)}/messages`, {
+    const resp = await serverFetch(a.server, `/api/board/${encodeURIComponent(a.board)}/${a.kind === 'ask' ? `asks/${+a.id}/answer` : 'messages'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content, ...(a.kind === 'ask' ? { reply_to: a.id } : {}) }),
+        body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content }),
     });
     if (!resp.ok) {
         let why = '';

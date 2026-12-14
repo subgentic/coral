@@ -164,7 +164,7 @@ func (h *BoardHandler) postButtonReply(r *http.Request, project string, askID in
 	}
 	prefix := h.bs.TaskReplyMention(ctx, project, asker).Prefix
 	content := clitext.Clean(prefix + "[Coral] The Operator clicked the button labelled \"" + b.Label + "\" that you offered on your question. This is your own button text, not a typed reply.")
-	msg, err := h.bs.PostMessage(ctx, project, "Operator", content, nil)
+	msg, err := h.bs.PostMessage(board.WithOperatorButton(ctx, operatorDecisionProvenance(r), askID, b.Label), project, "Operator", content, nil)
 	if err != nil {
 		return 0, err
 	}

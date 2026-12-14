@@ -141,6 +141,19 @@ func (h *SessionsHandler) getAgentArtifactMeta(w http.ResponseWriter, r *http.Re
 	if u := dropboxURLOf(r, h.cfg.CoralDir(), id); u != nil { // task #26181: its synced copy in the Operator's Dropbox; absent when there is none (the answer's keys stay the Hub's #5465 set otherwise)
 		out["dropbox_url"] = *u
 	}
+	// Only the token's current board: a shared digest must not expose another
+	// team's question or verdict. Existing object-read authorization ran above.
+	if session, isAgent := agentSessionOf(r); isAgent && session != "" && h.ss != nil && h.bs != nil {
+		if ls, err := h.ss.GetLiveSession(r.Context(), session); err == nil && ls != nil {
+			team := noTeamBoardID
+			if ls.BoardName != nil && *ls.BoardName != "" {
+				team = *ls.BoardName
+			}
+			if d := h.bs.CurrentArtifactOperatorDecision(r.Context(), team, id); d != nil {
+				out["operator_decision"] = d
+			}
+		}
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Del("X-Coral-Build")
 	writeJSON(w, http.StatusOK, out)

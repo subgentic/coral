@@ -344,6 +344,9 @@ func (s *Store) DecideArtifactReview(ctx context.Context, boardID, hex, state st
 		return ch, nil, err
 	}
 	s.noteActivity(ctx, tx, now, map[string]string{ReviewApproved: ActApprove, ReviewChangesRequested: ActChanges, ReviewDenied: ActDeny}[state], "file", hex, hex, boardID) // the decision and its row are one transaction
+	if err := noteOperatorReview(ctx, tx, boardID, hex, state, now.UTC().Format(timefmt.Layout), ch.prevQuestion); err != nil {
+		return ch, nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return ch, nil, err
 	}

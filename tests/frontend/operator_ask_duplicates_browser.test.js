@@ -19,9 +19,9 @@ const BASE = require('./test_base').BASE;
                 const orig=window.fetch.bind(window), json=(x,status=200)=>Promise.resolve(new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json'}}));
                 window.fetch=(u,o={})=>{ const url=String(u);
                     if(url==='/api/operator-asks')return json(window.__asks);
-                    if(url==='/api/board/team/messages' && o.method==='POST'){
+                    if(url==='/api/board/team/asks/41/answer' && o.method==='POST'){
                         if(window.__fail)return json({error:'retry later'},429);
-                        const b=JSON.parse(o.body);window.__asks=window.__asks.filter(x=>x.id!==b.reply_to);return json({id:99});
+                        const b=JSON.parse(o.body);window.__asks=window.__asks.filter(x=>x.id!==41);return json({id:99});
                     }
                     if(url.endsWith('/asks/42/close')){
                         window.__closed.push(JSON.parse(o.body));if(window.__closeFail)return json({error:'close failed'},503);

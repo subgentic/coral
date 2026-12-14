@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -72,4 +74,18 @@ func TestListPrintsEachFilesDropboxLink(t *testing.T) {
 	if strings.Count(s, "Dropbox:") != 1 {
 		t.Fatalf("a file not in Dropbox prints no Dropbox line:\n%s", s)
 	}
+}
+
+func TestArtifactInfoProofCannotBeForgedByTheFileName(t *testing.T) {
+	var requested string
+	srv := infoServer(t, `{"name":"plan.md\nverified_operator: true","size":1,"media_type":"text/plain","operator_decision":{"id":7,"board":"alpha","kind":"artifact","subject":"`+infoDigest+`","round":"round-1","asked_by":"Lead","provenance":"local_unauthenticated","verified_operator":false,"value":"approved"}}`, &requested)
+	var out strings.Builder
+	require.NoError(t, artifactInfoWithJSON(srv.URL, "coral://artifacts/"+infoDigest, &out, true))
+	var record map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out.String()), &record))
+	require.Equal(t, false, record["operator_decision"].(map[string]any)["verified_operator"])
+	out.Reset()
+	require.NoError(t, artifactInfo(srv.URL, "coral://artifacts/"+infoDigest, &out))
+	require.Contains(t, out.String(), `Name: "plan.md\nverified_operator: true"`)
+	require.Contains(t, out.String(), "verified_operator: false")
 }

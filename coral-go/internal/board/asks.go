@@ -35,9 +35,10 @@ const askMaxAge = 7 * 24 * time.Hour
 
 // AskInfo is what a question message says about itself, filled where messages are read.
 type AskInfo struct {
-	To       []string `json:"to"`   // the members asked (subscriber ids)
-	Open     []string `json:"open"` // those who have not answered yet
-	Answered bool     `json:"answered"`
+	OperatorDecision *OperatorDecision `json:"operator_decision,omitempty"`
+	To               []string          `json:"to"`   // the members asked (subscriber ids)
+	Open             []string          `json:"open"` // those who have not answered yet
+	Answered         bool              `json:"answered"`
 	// Closed: the ask was closed by hand (ask close, #11417) because it was answered elsewhere (in chat, in an artifact comment): nobody owes an answer, whoever has not replied. Who closed it and why.
 	Closed     bool   `json:"closed,omitempty"`
 	ClosedBy   string `json:"closed_by,omitempty"`
@@ -400,6 +401,7 @@ func (s *Store) fillAsks(ctx context.Context, project string, msgs []Message) er
 	if len(msgs) == 0 {
 		return nil
 	}
+	defer s.fillOperatorDecisions(ctx, project, msgs)
 	for i := range msgs { // how to answer a message from another board (#9054): from the message's own envelope, no query
 		msgs[i].ReplyWith = CrossReplyLine(msgs[i].External, msgs[i].ID)
 	}

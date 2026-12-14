@@ -26,5 +26,5 @@ func TestTheStartMessageIntroducesOnlyOnAFirstJoinAndNeverToEveryone(t *testing.
 		assert.False(t, strings.Contains(sys, "@all <your introduction>"), "the system prompt does not tell it to post to @all either")
 	}
 	custom := BuildBoardActionPromptFor("team", "Beta Tester", "", map[string]string{"default_prompt_worker": "Your own words for {board_name}."}, "", true)
-	assert.Equal(t, "Your own words for team.", custom, "a prompt the person wrote is used as it is")
+	assert.Equal(t, "Your own words for team.\n\n"+OperatorAnswerGuidance, custom, "custom instructions retain the server verification protocol")
 }

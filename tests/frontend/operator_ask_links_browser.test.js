@@ -20,7 +20,7 @@ const BASE = require('./test_base').BASE;
                 const answer=()=>{if(window.__fail)return json({error:'retry later'},429);window.__answers++;window.__asks=window.__asks.filter(x=>!(x.board==='release'&&x.key===41));return json({id:99,action:'reply',label:'No'});};
                 window.fetch=(u,o={})=>{const url=String(u);
                     if(url==='/api/operator-asks')return json(window.__asks);
-                    if(url==='/api/board/release/messages'&&o.method==='POST')return answer();
+                    if(url==='/api/board/release/asks/41/answer'&&o.method==='POST')return answer();
                     if(url.endsWith('/asks/41/buttons/2/claim'))return answer();
                     if(url.endsWith('/close')){window.__closed++;return json({error:'already answered'},409);}
                     return orig(u,o);
