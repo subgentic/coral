@@ -2,6 +2,7 @@
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('phone_teams.css');
 import { state } from './state.js';
+import { teamActivity, teamActivityText } from './team_activity.js';
 import { browserLocal } from './safe_storage.js';
 import { escapeAttr, escapeHtml } from './html_escape.js';
 import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_base.js';
@@ -43,7 +44,7 @@ const orchestrator = s => s.board_is_orchestrator === true || (s.board_is_orches
 function collect() {
     teams.clear(); const solo = [];
     for (const s of state.liveSessions || []) {
-        if (s.archived) continue;
+        if (s.archived || s.team_archived) continue;
         if (!s.board_project) { solo.push(s); continue; }
         const key = sessionTeamKey(s);
         if (!teams.has(key)) teams.set(key, {key, name: keyLabel(key), board: s.board_project, server: sessionServer(s), agents: []});
@@ -51,7 +52,7 @@ function collect() {
     }
     for (const t of teams.values()) {
         t.lead = t.agents.find(orchestrator);
-        t.working = t.agents.filter(s => s.working && !s.sleeping).length;
+        Object.assign(t, teamActivity(t.agents));
         t.needs = (loadedModule('./operator_asks.js')?.operatorAsks() || []).filter(a => a.board === t.board && normServer(a.server) === normServer(t.server)).length;
         t.needs = Math.max(t.needs, attention.get(t.key)?.value || 0);
         t.firstReviewName = attention.get(t.key)?.firstReviewName || '';
@@ -59,13 +60,13 @@ function collect() {
     }
     return solo;
 }
-const pulse = t => `${t.working}/${t.agents.length} working`;
+const pulse = t => teamActivityText(t, t.needs, true);
 const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
 function row(t) {
     const s = t.lead || t.agents[0];
     const count = t.needs || t.unread;
-    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}>${avatar(t.name, t.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')}<span class="phone-team-copy"><strong>${esc(t.name)}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse${escapeAttr(t.working ? ' working' : '')}">${t.working ? '●' : '○'} ${pulse(t)} · ${t.needs ? `${t.needs} needs you` : `${t.agents.length-t.working} ready`}</span></span><span class="phone-team-end"><span>${esc(elapsed(s))}</span>${count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''}</span></button>`;
+    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}>${avatar(t.name, t.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')}<span class="phone-team-copy"><strong>${esc(t.name)}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse${escapeAttr(t.working ? ' working' : '')}">${t.working ? '●' : '○'} ${pulse(t)}</span></span><span class="phone-team-end"><span>${esc(elapsed(s))}</span>${count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''}</span></button>`;
 }
 function soloRow(s) {
     return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${s.agent_type === 'terminal' ? '&gt;_' : esc(label(s)[0] || 'A')}</span><span class="phone-team-copy"><strong>${esc(label(s))}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse${escapeAttr(s.working ? ' working' : '')}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : (s.working ? '● Working' : '○ Ready') + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span><span class="phone-team-end">${esc(elapsed(s))}</span></button>`;

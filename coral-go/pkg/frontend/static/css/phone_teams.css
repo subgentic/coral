@@ -105,3 +105,11 @@
     body.phone-nav-on.agent-home-active:not(.keyboard-open):not(.popout-mode) .phone-nav { padding: 2px 4px calc(2px + env(safe-area-inset-bottom, 0px)); }
     .phone-teams-tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 }
+
+/* Team identity gets the first header row; quick actions wrap below, so a short team name and its awake/asleep counts stay readable. */
+@media (max-width: 639px) {
+ body:not(.popout-mode) #live-session-view.phone-team-chat .terminal-header { flex-wrap: wrap !important; }
+ body:not(.popout-mode) #live-session-view.phone-team-chat .terminal-header-left { flex-basis: 100% !important; }
+ body:not(.popout-mode) #live-session-view.phone-team-chat #phone-team-chat-identity { flex: 1 1 0; }
+ body:not(.popout-mode) #live-session-view.phone-team-chat #phone-team-chat-identity small { white-space: normal; overflow: visible; text-overflow: clip; }
+}
