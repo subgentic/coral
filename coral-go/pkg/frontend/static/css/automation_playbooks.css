@@ -13,7 +13,7 @@
 .pb-group > .group-head .pb-folder { margin-left: 0; font-weight: var(--fw-regular); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pb-summary { min-width: 0; }
 .pb-summary-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.pb-summary-top > .dt-primary { flex: none; }
+.pb-summary-top > .dt-primary { flex: none; width: auto; }
 .pb-summary-top > .pb-muted { min-width: 0; white-space: normal; }
 .pb-summary > .pb-muted, .pb-summary > .pb-problem { font-size: var(--fs-md); margin-top: 4px; white-space: normal; }
 .pb-problem { color: var(--error-text); overflow-wrap: anywhere; }
