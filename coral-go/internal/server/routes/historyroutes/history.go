@@ -83,6 +83,7 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	// ── Agent sessions ──
 	agentSessions := make([]map[string]any, 0)
 	agentTotal := 0
+	automatedHidden := 0
 	if chatType == "all" || chatType == "agent" {
 		agentParams := params
 		// The merged list is cut into pages after board chats or untracked job runs are put among the agent chats by time, so the agent chats
@@ -100,7 +101,7 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 
 		// Cold-start fast path: when DB is empty and no filters active,
 		// match Python's file-scan fallback response shape (page_size=0).
-		if result.Total == 0 && !historyFiltered(params) && (chatType == "agent" || h.noBoardChats(r)) {
+		if result.Total == 0 && !historyFiltered(params) && (chatType == "agent" || h.noBoardChats(r)) && !h.hasAutomated(r.Context(), params) {
 			if h.indexKick != nil {
 				h.indexKick() // an empty, unfiltered History: a first conversation may just not be indexed yet. On a machine with no history at all each opening of Chats kicks, at most one pass per kickGap (#6198)
 			}
@@ -121,6 +122,15 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 		agentSessions = append(agentSessions, agentHistoryRows(result.Sessions)...)
 		h.addCurrentTasks(r.Context(), agentSessions)
 		runs := h.untrackedRunRows(r.Context(), params) // a job run whose agent never wrote a line is listed too (#17447)
+		if params.ExcludeAutomated {
+			// Automated runs are left out by default (task #26579): the runs with no chat yet are automated by what they are, and the indexed ones by their recorded origin. The page
+			// says how many it left out, so the person can show them.
+			automatedHidden = len(runs)
+			runs = nil
+			if n, err := h.ss.CountAutomatedSessions(r.Context(), params); err == nil {
+				automatedHidden += n
+			}
+		}
 		agentTotal += len(runs)
 		if len(runs) > 0 {
 			agentSessions = mergeByLastTimestamp(agentSessions, runs)
@@ -160,6 +170,9 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 		if h.indexing() {
 			out["indexing"] = true
 		}
+		if params.ExcludeAutomated {
+			out["automated_hidden"] = automatedHidden
+		}
 		routekit.WriteJSON(w, http.StatusOK, out)
 		return
 	case "group":
@@ -181,7 +194,19 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	if h.indexing() {
 		out["indexing"] = true
 	}
+	if params.ExcludeAutomated {
+		out["automated_hidden"] = automatedHidden
+	}
 	routekit.WriteJSON(w, http.StatusOK, out)
+}
+
+// hasAutomated is whether a list with nothing shown is empty only because automated runs are hidden: then it is not a first start, and Chats does not kick the indexer.
+func (h *HistoryHandler) hasAutomated(ctx context.Context, params store.SessionListParams) bool {
+	if !params.ExcludeAutomated {
+		return false
+	}
+	n, err := h.ss.CountAutomatedSessions(ctx, params)
+	return err == nil && n > 0
 }
 
 // indexing is whether the first index pass after start is still going: what the list shows is then what has been read so far (#10291).
@@ -230,22 +255,23 @@ func parseHistoryListQuery(q url.Values) (store.SessionListParams, string) {
 	}
 
 	params := store.SessionListParams{
-		Page:           page,
-		PageSize:       pageSize,
-		Search:         q.Get("q"),
-		FTSMode:        q.Get("fts_mode"),
-		TagIDs:         tagIDs,
-		TagLogic:       q.Get("tag_logic"),
-		SourceTypes:    sourceTypes,
-		DateFrom:       q.Get("date_from"),
-		DateTo:         q.Get("date_to"),
-		MinDurationSec: optionalInt(q.Get("min_duration_sec")),
-		MaxDurationSec: optionalInt(q.Get("max_duration_sec")),
-		AgentName:      q.Get("agent_name"),
-		Starred:        q.Get("starred") == "1",
-		Archived:       q.Get("archived") == "1",
-		Active:         q.Get("active") == "1",
-		WithNotes:      q.Get("with_notes") == "1",
+		ExcludeAutomated: q.Get("show_automated") != "1", // automated runs are left out unless asked for (task #26579)
+		Page:             page,
+		PageSize:         pageSize,
+		Search:           q.Get("q"),
+		FTSMode:          q.Get("fts_mode"),
+		TagIDs:           tagIDs,
+		TagLogic:         q.Get("tag_logic"),
+		SourceTypes:      sourceTypes,
+		DateFrom:         q.Get("date_from"),
+		DateTo:           q.Get("date_to"),
+		MinDurationSec:   optionalInt(q.Get("min_duration_sec")),
+		MaxDurationSec:   optionalInt(q.Get("max_duration_sec")),
+		AgentName:        q.Get("agent_name"),
+		Starred:          q.Get("starred") == "1",
+		Archived:         q.Get("archived") == "1",
+		Active:           q.Get("active") == "1",
+		WithNotes:        q.Get("with_notes") == "1",
 	}
 
 	// Chat type filter: all, agent, group

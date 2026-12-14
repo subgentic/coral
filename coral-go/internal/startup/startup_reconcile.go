@@ -163,3 +163,16 @@ func reconcileOrphanedTeams(ctx context.Context, db *store.DB) {
 		log.Printf("[startup] Marked %d orphaned team(s) as stopped", orphaned)
 	}
 }
+
+// backfillSessionOrigins marks the sessions earlier jobs, API runs and workflow steps started as automated, so History leaves them out by default (task #26579). It only adds rows, so it
+// is safe at every start; a failure is a warning: History then shows those chats, as it did before.
+func backfillSessionOrigins(ctx context.Context, db *store.DB) {
+	n, err := store.NewSessionStore(db).BackfillSessionOrigins(ctx)
+	if err != nil {
+		log.Printf("[startup] WARNING: could not classify earlier automated runs (their chats stay in History): %v", err)
+		return
+	}
+	if n > 0 {
+		log.Printf("[startup] classified %d earlier automated sessions", n)
+	}
+}

@@ -396,6 +396,7 @@ func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals
 	if vals.Get("include_current") != "1" {
 		p.excludeSessionID = sessionID
 	}
+	p.excludeAutomated = vals.Get("exclude_automated") == "1"
 	if a := strings.TrimSpace(vals.Get("author")); a != "" {
 		p.roles = parseRoles(strings.ToLower(a))
 		if len(p.roles) == 0 || (!p.roles["user"] && !p.roles["assistant"]) {

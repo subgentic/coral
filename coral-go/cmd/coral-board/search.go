@@ -19,11 +19,11 @@ import (
 
 const searchUsage = `Usage: coral-board search "<text>" [--source messages,tasks,goals,history,artifacts] [--state S] [--goal N] [--assignee NAME] [--release vX.Y.Z]
                           [--from NAME] [--mentions NAME] [--agent NAME] [--author user|assistant] [--since T] [--until T] [--sort newest|oldest] [--limit N] [--cursor C] [--json]
-                          [--system] [--team | --all | --operator-history]
+                          [--system] [--exclude-automated] [--team | --all | --operator-history]
 Searches this team's messages, tasks (title, body, completion message) and goals (title, outcome, done-when) and your past chats at once; --source picks some.
 Every word must be there, in any order, in any field ("staging certificate" finds a task about the certificate of the staging cluster); put "a quoted phrase" in
 double quotes inside the text to keep its words together. The best matches come first; --sort newest or oldest orders by time instead.
-Coral's own notices (the task queue's) are left out; --system brings them back. A hit shows its source, id, time (UTC), state and goal, and the words around the match.
+Coral's own notices (the task queue's) are left out; --system brings them back. Past chats of automated runs (scheduled jobs, API runs, workflow steps) are searched too; --exclude-automated leaves them out. A hit shows its source, id, time (UTC), state and goal, and the words around the match.
 --since and --until take a time such as 2026-11-17T09:00:00Z, a date (2026-11-17, UTC) or how long ago (30m, 6h, 2d, 1w).
 --source takes messages, tasks, goals, history, artifacts (comma-separated; goal, task, chat and file are read as such); artifacts are files, found by name, task, goal or the question a file for review asks, and are in the search only when named: at your own level your team's own files, with --team your team's, with --all every team's (a file marked private is never found). --state takes open (every task still to do, every goal not closed), a task's status (pending, in_progress, review_pending,
 blocked, draft, completed, skipped) or a goal's state (proposed, active, done, dropped, blocked); --assignee NAME narrows the tasks to one assignee; --release vX.Y.Z narrows them to those planned for or shipped in that release (a hit says "planned v2.1.33" or "shipped in v2.1.33", both when they differ). Several filters must all hold.
@@ -50,6 +50,7 @@ func cmdSearch() {
 	includeCurrent := fs.Bool("include-current", false, "")
 	team, all, op := fs.Bool("team", false, ""), fs.Bool("all", false, ""), fs.Bool("operator-history", false, "")
 	system := fs.Bool("system", false, "")
+	excludeAutomated := fs.Bool("exclude-automated", false, "")
 	clihelp.ParseFlags(fs, rest, func() string { return searchUsage })
 	if strings.TrimSpace(text) == "" || fs.NArg() != 0 {
 		fmt.Fprintf(os.Stderr, "search needs the text to look for, as one argument\n%s\n", searchUsage)
@@ -86,6 +87,9 @@ func cmdSearch() {
 	}
 	if *system {
 		vals.Set("system", "1")
+	}
+	if *excludeAutomated {
+		vals.Set("exclude_automated", "1")
 	}
 	args = []string{text}
 	data, status, err := apiCallRawAt("/api/agent", "GET", "/board/search?"+vals.Encode(), nil, 30*time.Second)
