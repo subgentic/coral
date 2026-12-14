@@ -125,6 +125,10 @@ func (l *loginScreens) forget(key string) {
 	delete(l.m, key)
 }
 
+// otherAccountReason is Coral's own line for the CLI's "This session belongs to another account" (#26440): the person picks the account in the agent's
+// terminal; Coral never picks one.
+const otherAccountReason = "This agent's session is on another Claude account. Choose the account to continue."
+
 // claudeLoginState reports whether a Claude agent needs the user to sign in, and the CLI's
 // message when it gave one. events returns the session's state events, oldest first; it is
 // called only when the transcript holds an authentication error.
@@ -136,6 +140,9 @@ func (h *SessionsHandler) claudeLoginState(name, sessionID, workingDir string, e
 	if hasTranscript {
 		if !apiErr.NeedsLogin() || signedInSince(events(), apiErr.At) {
 			return false, ""
+		}
+		if apiErr.OtherAccount() {
+			return true, otherAccountReason
 		}
 		return true, capCLIText(apiErr.Text)
 	}

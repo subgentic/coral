@@ -84,6 +84,16 @@ async function run() {
   cd = await card();
   check('the card follows the chat reply, with no message when the CLI gave none', cd && cd.button && cd.reason === '', JSON.stringify(cd));
 
+  // #26440: the CLI refused a message because the session belongs to another account. Coral says so in its own words and never picks the account.
+  const OTHER = "This agent's session is on another Claude account. Choose the account to continue.";
+  await ev(`window.__chat = { needs_login: true, login_reason: ${JSON.stringify(OTHER)}, limit_notice: '' }; true`);
+  await cycles(2);
+  await until(`!!${C}.querySelector(':scope > .chat-needs-input .cni-login-open') && ${C}.querySelector('.cni-login-reason')?.textContent === ${JSON.stringify(OTHER)}`, 'the other-account card');
+  cd = await card();
+  check('another account: its own title and reason', cd && cd.question === 'Claude is on another Claude account' && cd.reason === OTHER && cd.button, JSON.stringify(cd));
+  const hint = await ev(`Array.from(${C}.querySelectorAll('.chat-needs-input .cni-context-text:not(.cni-login-reason)')).map(e => e.textContent).join('|')`);
+  check('another account: choose it in the terminal, nothing was sent', hint === 'Choose the account in the terminal, then send your message again. Nothing was sent.', hint);
+
   await client.close();
   const failed = results.filter(r => r === 'FAIL').length;
   console.log(`\n${results.length - failed}/${results.length} passed`);

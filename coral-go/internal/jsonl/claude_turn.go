@@ -204,6 +204,9 @@ type ClaudeAPIError struct {
 // NeedsLogin reports whether the error means the user must sign in. Older CLIs wrote no kind:
 // their text names /login.
 func (e ClaudeAPIError) NeedsLogin() bool {
+	if e.OtherAccount() {
+		return true
+	}
 	switch e.Kind {
 	case "authentication_failed", "oauth_org_not_allowed":
 		return true
@@ -213,6 +216,13 @@ func (e ClaudeAPIError) NeedsLogin() bool {
 	}
 	return false
 }
+
+// OtherAccountText starts the CLI's refusal of a message to a session that another Claude account started: nothing was sent, and the person is to
+// choose which account to use in the terminal (#26440). Whatever kind the record has, the person has to act in the terminal, as for a sign-in.
+const OtherAccountText = "This session belongs to another account"
+
+// OtherAccount reports whether the error is that refusal.
+func (e ClaudeAPIError) OtherAccount() bool { return strings.HasPrefix(e.Text, OtherAccountText) }
 
 // UsageLimit reports whether the error is the CLI's rate-limit error (a usage limit, or the
 // server limiting requests), whose text then says which.
