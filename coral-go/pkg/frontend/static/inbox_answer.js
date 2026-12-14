@@ -1,3 +1,4 @@
+const { beginInboxAction } = await importOnce('./inbox_action_feedback.js');
 /* Answering from the Inbox (#10400, Beta tester #10394): a Needs you row for an agent that asks a question or for a permission carries the card's own choices (Yes, No, Red, Blue ...) as buttons, so a person answers
  * where they found it. The choices are read the way the chat reads them (the chat reply's prompt_options for that agent) and answered through the same route as the chat card (POST .../answer-prompt: the server re-reads the
  * terminal and sends the digit only if the option is still on screen under that label). A question the card cannot answer by one choice (a multi-select, a review step, a text answer, many choices) has no buttons: Open
@@ -162,6 +163,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
     const buttons = [...cell.querySelectorAll('button')];
     const had = cell.contains(document.activeElement); // the keyboard is on a choice: it must still be on something when the cell is drawn again or says Answered (#10560)
     const keep = () => { if (!had) return; const c = cell.querySelector(`.inbox-answer[data-n="${Number(o.n)}"]`) || cell.querySelector('.inbox-answer'); (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); c?.focus({ preventScroll: true }); }; // the row's Open first: a ledger row shows its choices only while it has the focus (#22291)
+    const feedback = beginInboxAction(cell.closest('.nl-row,tr'), `Sending: ${plainLabel(o.label)}…`, { leave: false });
     buttons.forEach(b => { b.disabled = true; });
     const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the Answer began: it is the one redrawn when this row leaves (#14408)
     try {
@@ -197,15 +199,17 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
         answered.add(answerKey); if (answered.size > 100) answered.delete(answered.values().next().value);
         for (const toast of changedWarnings) toast.remove(); changedWarnings.clear();
         read.delete(askKey(s));
+        feedback.done(); // restore the row's Open before moving keyboard focus to it
         cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Answered: ${plainLabel(o.label)}` }));
         if (had) (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); // the choices are gone: the keyboard stays in the row, on its Open
         showToast(`Answered: ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}`, false, 4000); // said once by the page's live region: nothing else says it
         document.dispatchEvent(new CustomEvent('coral:inbox-answered', { detail: { session_id: s.session_id, server: sessionServer(s), began, said: `Answered: ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}.` } })); // the list says it too when the row has gone (#10720)
-    } catch {
+    } catch (error) {
+        feedback.fail(error);
         buttons.forEach(b => { b.disabled = false; });
         // the way to answer it is a button, not a place to go looking for (#10399): Open agent shows that agent's own card
         showToast('Could not send the answer from here. Open the agent to answer it there.', true, 10000, { action: { label: 'Open agent', onClick: () => { window.switchNavTab?.('agents'); Promise.resolve(window.selectLiveSession?.(s.name, s.agent_type, s.session_id, sessionServer(s))).then(() => window.showChatView?.()); } } });
-    } finally { answering.delete(answerKey); }
+    } finally { feedback.done(); answering.delete(answerKey); }
 }
 
 /** Yes for a folder asks once more on the row, with the folder as plain text (#14110): a lasting grant is never one click. Cancel draws the choices again; nothing is sent until the second press. */

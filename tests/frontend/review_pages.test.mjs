@@ -150,3 +150,13 @@ const beforeRecovery = reads;
 await fallback.refresh({ unchanged: saysUnchanged });
 assert.equal(reads, beforeRecovery + 1, 'a failed window retries even when its old revision still matches');
 assert.equal(skips, 0);
+
+// Accepted row updates preserve complete raw windows without a list read.
+const edits = createReviewPages({ key, read: async () => page([row('team', 'one')], { attention_total: 1 }) });
+edits.reset(['box']); await edits.load();
+edits.put({ ...row('team', 'one'), tags: ['saved'] }, 'box');
+assert.equal(edits.status()[0].total, 1, 'tagging an existing row preserves the complete raw total');
+assert.equal(edits.snapshot()[0].artifacts[0].tags[0], 'saved');
+assert.equal(edits.status()[0].attentionTotal, null, 'policy totals must be recomputed after a tag write');
+edits.put(row('team', 'two'), 'box');
+assert.equal(edits.status()[0].total, 2, 'adding to a complete window keeps its total exact');

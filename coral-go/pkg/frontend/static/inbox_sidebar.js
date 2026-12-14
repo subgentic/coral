@@ -1,3 +1,4 @@
+const { beginInboxAction, askInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
 const HJ = await importOnce('./hub_join.js');
 const FM = await importOnce('./filter_menu.js'); // the one filter control of the list pages (task #24554)
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
@@ -622,7 +623,7 @@ export function needsBulkActions() {
     const readOf = s => isQuestionItem(s) ? questionWasRead(s) : s.goalDone ? isGoalDoneRead(goalTeamHere(s.goalDone), s.goalDone) : isRead(s.review);
     const setReadOf = (s, read) => isQuestionItem(s) ? markQuestionRead(s, read) : s.goalDone ? (read ? markGoalDoneRead : markGoalDoneUnread)(goalTeamHere(s.goalDone), s.goalDone) : setReviewRead(s.review, read, { click: true });
     const tell = async (text, announce = text, opts) => { const { showToast, announceNotice } = await importOnce('./notifications.js'); showToast(text, false, undefined, opts); announceNotice(announce); };
-    const each = async (rows, fn) => { let ok = 0; const bad = []; for (const s of rows) { try { await fn(s); ok++; } catch (e) { bad.push(e && e.message ? e.message : 'not saved'); } } return { ok, bad }; };
+    const each = async (rows, fn) => { let ok = 0; const bad = []; for (const s of rows) { const feedback = beginInboxAction(document.querySelector(`[data-needs-key="${CSS.escape(`${sessionServer(s)}:${s.session_id}`)}"]`), `Saving: ${needsName(s)}…`); try { await fn(s); feedback.done(); ok++; } catch (e) { feedback.fail(e); bad.push(e && e.message ? e.message : 'not saved'); } } return { ok, bad }; };
     const words = (verb, r, total) => r.bad.length ? `${verb} ${r.ok} of ${total}: ${[...new Set(r.bad)].slice(0, 2).join('; ')}${new Set(r.bad).size > 2 ? `; and ${new Set(r.bad).size - 2} more` : ''}` : `${verb} ${r.ok}`;
     const done = () => { needsTable?.clear(); };
     const unopened = rows => rows.filter(s => s.review && !isRead(s.review)).length;
@@ -630,6 +631,7 @@ export function needsBulkActions() {
         { label: 'Approve', hidden: rows => !reviews(rows), icon: () => { const i = DT.el('span', 'material-icons', 'check'); i.setAttribute('aria-hidden', 'true'); return i; }, disabled: rows => !reviews(rows), askWhen: (n, rows) => n > 1 || unopened(rows) > 0, confirm: (n, rows) => { const m = unopened(rows || []); return n === 1 ? 'Approve this file? It is not opened yet.' : `Approve ${n} files?${m ? ` ${m} of them ${m === 1 ? 'is' : 'are'} not opened yet.` : ''}`; }, /* several files, or one nobody opened (#12059, #11999) */ run: async rows => { const { approveRow } = await importOnce('./artifact_review.js'); const r = await each(rows, s => approveRow(s.review.team, s.review)); done(); tell(words('Approved', r, rows.length)); } },
         { label: 'Save for later', hidden: rows => !reviews(rows), icon: bookmarkIcon, disabled: rows => !reviews(rows), run: async rows => { const { saveRow } = await importOnce('./artifact_review.js'); const r = await each(rows, s => saveRow(s.review.team, s.review)); done(); tell(words('Saved', r, rows.length)); } },
         { label: 'Dismiss', icon: () => { const i = DT.el('span', 'material-icons', 'block'); i.setAttribute('aria-hidden', 'true'); return i; }, disabled: rows => rows.some(s => s.proposal), why: rows => rows.some(s => s.proposal) ? 'a proposal is approved or rejected, not dismissed.' : '', /* a proposal is approved or rejected, not ignored (selecting one is for later actions) */ run: async rows => {
+            for (const s of rows) beginInboxAction(document.querySelector(`[data-needs-key="${CSS.escape(`${sessionServer(s)}:${s.session_id}`)}"]`), `Dismissing: ${needsName(s)}…`);
             const { ignoreRow, unignoreRow } = await importOnce('./artifact_review.js'), asks = await importOnce('./ask_ignore.js'), undo = [];
             const r = await each(rows, async s => {
                 if (s.review) { await ignoreRow(s.review.team, s.review); undo.push(() => unignoreRow(s.review.team, s.review)); }
@@ -721,7 +723,7 @@ function askActions(a) {
     const who = markHidden(a.asker, { strict: true });
     const reply = DT.el('button', 'btn btn-small', 'Answer'); reply.type = 'button'; reply.setAttribute('data-slot', 'approve'); // Answer sits where Approve does (#11630); it is the row's main button
     reply.classList.add('inbox-main-action'); // Answer, as the approved action set names it (#11552); the dialog it opens still has the reply box
-    reply.setAttribute('aria-label', `Answer the question of ${who}`); reply.addEventListener('click', () => openAskDialog(a, () => $('group-table-view')?.querySelector('input[type=search]')?.focus({ preventScroll: true }), askRunners));
+    reply.setAttribute('aria-label', `Answer the question of ${who}`); reply.addEventListener('click', async () => { const feedback = beginInboxAction(reply.closest('.nl-row,tr'), 'Opening answer…', { leave: false, minDuration: 150 }); try { await paintInboxAction(); await openAskDialog(a, () => $('group-table-view')?.querySelector('input[type=search]')?.focus({ preventScroll: true }), askRunners); feedback.done(); } catch (error) { feedback.fail(error); } });
     const check = isCheckAsk(a); // a custom check waits for the Operator (#20139): its Approve and Deny come from a lazy module
     const offers = a.kind === 'ask' && (!askIsLong(a) || askWholeInRow(a)) && !check ? buttonsOffered(a) : []; // an approval's own two buttons are drawn by its module, never again as plain offers (a short question drew them twice, task #24843)
     if (check) { box.classList.remove('inbox-slots'); box.classList.add('inbox-yesno-actions'); reply.classList.remove('inbox-main-action'); reply.removeAttribute('data-slot'); importOnce('./check_approval.js').then(m => m.addCheckButtons(a, box, who)); }
@@ -731,10 +733,10 @@ function askActions(a) {
             const yes = b.label === 'Yes', btn = DT.el('button', `btn btn-small ${yes ? 'inbox-main-action inbox-approve-action' : 'inbox-deny-action'}`, yes ? 'Approve' : 'Deny'); btn.type = 'button';
             btn.setAttribute('aria-label', `${yes ? 'Approve' : 'Deny'}, reply ${b.label} to the question of ${who}`);
             btn.addEventListener('click', async e => {
-                e.stopPropagation(); btn.disabled = true;
+                e.stopPropagation(); const feedback = askInboxAction(a, `${yes ? 'Approving' : 'Denying'}: ${who}…`); btn.disabled = true;
                 const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the answer began: its one redraw is the person's own result, not held under the resting pointer (task #24484: the row stayed ~2 s at 1280)
-                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); refreshOperatorAsks(true); showToast(`Sent: ${got.label}`); } else btn.disabled = false; }
-                catch (err) { btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
+                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); feedback.done(); showToast(`Sent: ${got.label} to ${who}`); sayLive(`Sent ${got.label} to ${who}.`); } else { feedback.done(); btn.disabled = false; } }
+                catch (err) { feedback.fail(err); btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
             });
             box.append(btn);
         }
@@ -745,10 +747,10 @@ function askActions(a) {
             btn.addEventListener('click', async e => {
                 e.stopPropagation();
                 if (!/^reply$/.test(b.action)) { reply.click(); return; }
-                btn.disabled = true;
+                const feedback = askInboxAction(a, `Sending ${b.label}: ${who}…`); btn.disabled = true;
                 const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the answer began: its one redraw is the person's own result, not held under the resting pointer (task #24484: the row stayed ~2 s at 1280)
-                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); refreshOperatorAsks(true); showToast(`Sent: ${got.label}`); } else btn.disabled = false; }
-                catch (err) { btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
+                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); feedback.done(); showToast(`Sent: ${got.label} to ${who}`); sayLive(`Sent ${got.label} to ${who}.`); } else { feedback.done(); btn.disabled = false; } }
+                catch (err) { feedback.fail(err); btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
             });
             box.append(btn);
         }
@@ -758,8 +760,8 @@ function askActions(a) {
     box.append(reply);
     if (a.kind === 'ask' || a.kind === 'agent') { // a wait has no ask row to close: only a question is ignorable
         const failed = DT.el('span', 'inbox-review-error', askActionErrors.get(askKey(a)) || ''); failed.setAttribute('role', 'alert');
-        const ignore = (no, answered) => { no.disabled = true; askActionErrors.delete(askKey(a)); failed.textContent = ''; const settle = keepPlace(no);
-            return importOnce('./ask_ignore.js').then(async ({ ignoreAsk }) => { await ignoreAsk(a, who, answered); sayLive(`${answered ? 'Marked answered in chat' : 'Dismissed'}: the question of ${who}.`); await settle(); }).catch(error => { no.disabled = false; askActionErrors.set(askKey(a), error.message); renderInboxNav(true); }); };
+        const ignore = (no, answered) => { const feedback = askInboxAction(a, `${answered ? 'Marking answered' : 'Dismissing'}: ${who}…`); no.disabled = true; askActionErrors.delete(askKey(a)); failed.textContent = ''; const settle = keepPlace(no);
+            return importOnce('./ask_ignore.js').then(async ({ ignoreAsk }) => { await ignoreAsk(a, who, answered); feedback.done(); sayLive(`${answered ? 'Marked answered in chat' : 'Dismissed'}: the question of ${who}.`); await settle(); }).catch(error => { feedback.fail(error); no.disabled = false; askActionErrors.set(askKey(a), error.message); renderInboxNav(true); }); };
         box._ignore = ignore;
         { const no = DT.el('button', 'btn btn-small btn-quiet', 'Dismiss'); no.type = 'button'; no.setAttribute('data-slot', 'ignore'); no.setAttribute('aria-label', `Dismiss the question of ${who}`); no.addEventListener('click', () => ignore(no)); box.append(no, ...(a.kind === 'agent' ? [moreMenu([{ label: 'Dismiss', title: 'Take it out of Needs you; nobody is told', run: ignore }, { label: 'Answered in chat', title: 'Close it; the agent is not told it was dismissed', run: no => ignore(no, true) }], `the question of ${who}`)] : []), failed); } // Keep Dismiss direct; an agent wait with additional actions still has More.
     }
@@ -796,12 +798,13 @@ function goalDoneActions(g) {
     const box = DT.el('div', 'inbox-review-actions inbox-goaldone-actions'), title = markedText(g.title), team = goalTeamHere(g);
     const said = text => { sayLive(text); };
     const hide = async (mode, toast) => {
+        const feedback = beginInboxAction(box.closest('.nl-row,tr'), `${mode === 'ignore' ? 'Dismissing' : 'Saving for later'}: ${title}…`);
         try {
-            const undo = await hideGoalDone(team, g, mode);
+            const undo = await hideGoalDone(team, g, mode); feedback.done();
             const { showToast } = await importOnce('./notifications.js');
             showToast(toast, false, 30000, { action: { label: 'Undo', onClick: async () => { try { await undo(); } catch { /* it stays hidden */ } syncGoalDoneCount(); renderInboxNav(true); } } });
             said(`${toast}.`);
-        } catch (e) { said(`Not saved: ${e && e.message ? e.message : 'try again'}.`); }
+        } catch (e) { feedback.fail(e); said(`Not saved: ${e && e.message ? e.message : 'try again'}.`); }
         syncGoalDoneCount();
         renderInboxNav(true);
     };

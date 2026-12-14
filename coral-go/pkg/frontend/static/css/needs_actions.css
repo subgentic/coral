@@ -23,3 +23,12 @@
 }
 .inbox-review-actions > .btn.btn-quiet.btn-small:not(.btn-icon) { border-color: var(--text-muted); color: var(--text-secondary); }
 .inbox-review-actions > .btn.btn-quiet.btn-small:not(.btn-icon):hover { border-color: var(--text-secondary); color: var(--text-primary); }
+
+/* Immediate feedback occupies the same trailing line for every Inbox row. */
+.inbox-action-status { grid-column: 1 / -1; display: block; color: var(--text-muted); padding: 4px 12px; }
+.inbox-action-error { color: var(--error-text); }
+.inbox-action-pending { overflow: hidden; max-height: var(--inbox-action-height); transition: max-height 160ms ease, opacity 160ms ease; }
+.inbox-action-leaving { max-height: 0; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+    .inbox-action-pending { transition: none; }
+}

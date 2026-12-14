@@ -133,8 +133,8 @@ export async function replyToAsk(a, text) {
     await closeAnsweredDuplicates(a);
     asks = asks.filter(x => askKey(x) !== askKey(a)); // gone at once; the next read confirms it
     fire();
-    refreshOperatorAsks(true);
 }
+
 
 /** Only after an answer succeeded: retire matching source asks with an explicit note, never another approval. Failed closes remain visible on refresh. */
 export async function closeAnsweredDuplicates(a) { return (await importOnce('./ask_ignore.js')).finishAnsweredDuplicates(a); }

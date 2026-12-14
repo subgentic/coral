@@ -1,3 +1,4 @@
+const { askInboxAction } = await importOnce('./inbox_action_feedback.js');
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
 import { openWithQuestionReturn } from './suspend_native_dialog.js';
@@ -141,6 +142,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
                 if (binary) { const word = document.createElement('span'); word.className = 'inbox-ask-yn-word'; word.textContent = label; btn.replaceChildren(word); /* Approve or Deny in words, the row's own (task #24102: no icon, no tooltip; the reply it sends is in the aria-label) */ btn.setAttribute('aria-label', `${label}, sends ${b.label} with any draft text and pictures`); btn.removeAttribute('title'); }
                 btn.addEventListener('click', async () => {
                     if (sending || (binary && picturesBlocked())) return;
+                    const feedback = askInboxAction(a, `Sending ${label}: ${markHidden(a.asker, { strict: true })}…`);
                     sending = true; err.textContent = ''; sync();
                     const left = ownAction();
                     try {
@@ -148,8 +150,8 @@ export async function openAskDialog(a, onDone, runners = {}) {
                         if (a.kind === 'agent') { await replyToAsk(a, draft ? `${b.label}\n\n${draft}` : b.label); finish(); left(); showToast(`Sent: ${markHidden(b.label, { strict: true })}`); return; } // a single agent's choice answers with its label, through the same Answer route as typing it (#18668)
                         if (binary && draft) { await replyToAsk(a, `${b.label}\n\n${draft}`); finish(); left(); showToast(`Sent: ${b.label} with your reply`); return; }
                         const got = await claimButton(a, b); // the stored action, whatever the label says
-                        if (got.ran) { forgetAsk(a); refreshOperatorAsks(true); finish(); left(); showToast(got.result === 'approved' ? 'Check approved: it runs from now on.' : 'Check denied and removed.'); return; } // a check's approval ran on the server (#20139)
-                        if (isReply(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); refreshOperatorAsks(true); finish(); left(); showToast(`Sent: ${markHidden(got.label, { strict: true })}`); return; }
+                        if (got.ran) { forgetAsk(a); finish(); left(); showToast(got.result === 'approved' ? 'Check approved: it runs from now on.' : 'Check denied and removed.'); return; } // a check's approval ran on the server (#20139)
+                        if (isReply(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); finish(); left(); showToast(`Sent: ${markHidden(got.label, { strict: true })}`); return; }
                         const navigates = ['open:new-agent', 'open:task', 'open:artifact'].includes(got.action);
                         finish(); // the dialog is modal: it goes before the page it opens
                         try {
@@ -165,9 +167,10 @@ export async function openAskDialog(a, onDone, runners = {}) {
                         }
                         refreshOperatorAsks(true);
                     } catch (e) {
+                        feedback.fail(e);
                         if (e && e.code === 'owner_only') { noteButtonsOwnerOnly(a.server); err.textContent = 'Only this computer\u2019s owner can use these buttons. Write a reply instead.'; sending = false; drawOffers(); sync(); return; } // a grantee: they are taken away, the text box stays
                         err.textContent = e.message || 'Not done.'; sending = false; sync();
-                    }
+                    } finally { feedback.done(); }
                 });
                 choices.push(btn); item.append(btn, what); list.append(item);
             }
@@ -227,9 +230,10 @@ export async function openAskDialog(a, onDone, runners = {}) {
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); send.click(); } }); // Ctrl or Cmd+Enter sends, as the task page's reply box does (#13148)
     send.addEventListener('click', async () => {
         if (sending || picturesBlocked()) return;
+        const feedback = askInboxAction(a, `Sending reply to ${markHidden(a.asker, { strict: true })}…`);
         sending = true; err.textContent = ''; sync();
         const left = ownAction(); try { await replyToAsk(a, replyText()); finish(); left(); showToast(`Reply sent to ${markHidden(a.asker, { strict: true })}`); } // the dialog closes: say it went (#15078)
-        catch (e) { err.textContent = e.message || 'Not sent.'; sending = false; sync(); box.focus(); } // the text stays
+        catch (e) { feedback.fail(e); err.textContent = e.message || 'Not sent.'; sending = false; sync(); box.focus(); } finally { feedback.done(); } // the text stays
     });
     const readMarks = await importOnce('./needs_question_read.js').catch(() => null);
     document.body.append(dlg);

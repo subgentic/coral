@@ -385,7 +385,7 @@ export function reviewPageSummary() {
         failed: sources.filter(s => s.error).map(s => s.server) };
 }
 let pagesPublished = false;
-function publishPages() {
+function publishPages(detail = {}) {
     const next = [], nextSaved = [], nextMuted = [], failed = [];
     for (const source of reviewPager.snapshot()) {
         if (source.error) failed.push(`${source.server} review artifacts could not be refreshed: ${source.error}`);
@@ -400,7 +400,7 @@ function publishPages() {
         for (const a of source.artifacts) if (a.tags?.includes('saved') && ['for review', 'approved', 'denied'].some(t => a.tags.includes(t)) && a.available) nextSaved.push(a); // a decided file keeps 'saved' (#22133): Saved lists it under Done
     }
     items = next.sort(byAge); saved = nextSaved.sort(byAge); muted = nextMuted.sort(byAge); errors = failed;
-    changed({ countsUnchanged: !pagesPublished }); // initial page publication is not an edit: the independent startup summary is already reading
+    changed({ countsUnchanged: !pagesPublished, ...detail }); // initial page publication is not an edit: the independent startup summary is already reading
     pagesPublished = true;
 }
 async function appendReviews(pager, server) {
@@ -491,6 +491,25 @@ export async function setReviewRead(row, read, { fresh = false, click = false } 
 
 /** A decision put a row back (Undo of Dismiss, Move to Needs you): a read in flight took its lists before the write, so its answer is stale. Moving the revision makes that read be discarded, and the forced read that follows is a new one (#13601). */
 export function reviewsChangedOnServer() { revision++; invalidateArtifactReads(); reviewPager.remove(() => false); savedPager.remove(() => false); }
+
+/** Apply an accepted single-row write to the loaded windows; periodic revision
+ * reads still reconcile other clients, without refetching the list per click. */
+export function applyReviewDecision(row, decision) {
+    const key = row.reviewKey || `${row.team}:${row.id}`, server = splitKey(row.team).server;
+    revision++; invalidateArtifactReads();
+    const tags = new Set(row.tags || []);
+    if (decision === 'save') tags.add('saved');
+    if (decision === 'unsave') tags.delete('saved');
+    if (decision === 'changes') tags.add('changes requested');
+    if (decision === 'ignore') tags.add('ignored');
+    if (decision === 'unignore') tags.delete('ignored');
+    const next = { ...row, reviewKey: key, tags: [...tags], ...(decision === 'changes' ? { review: { ...row.review, state: 'changes', at: new Date().toISOString() }, new_comments: 0 } : {}) };
+    settledAt.delete(key);
+    reviewPager.put(next, server); savedPager.put(next, server);
+    if (fview?.pager.snapshot().some(source => source.artifacts.some(a => a.reviewKey === key))) fview.pager.put(next, server);
+    if (fview) fview.invalidCounts = true;
+    publishPages({ decisionChanged: { team: row.team, hex: row.hex || row.id, decision } });
+}
 
 /** The Operator decided a review (Approve): the row is out of the list at once, and a read that was already in flight cannot put it back. */
 export function settleReview(row) {

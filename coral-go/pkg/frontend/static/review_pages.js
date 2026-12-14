@@ -97,5 +97,13 @@ export function createReviewPages({ read, key, changed = () => {} }) {
             s.rows.delete(id); s.total = null; s.attentionTotal = null; s.tags = null; s.facets = null;
         }
     }
-    return { reset, setSources, load, refresh, more, remove, status, snapshot };
+    function put(row, server) {
+        invalidate();
+        const s = sources.get(server); if (!s) return;
+        const id = key(row, server), exists = s.rows.has(id);
+        if (!exists) s.total = s.total === s.rows.size && !s.more ? s.total + 1 : null;
+        s.rows.set(id, row); s.freshness = null;
+        s.attentionTotal = null; s.tags = null; s.facets = null;
+    }
+    return { reset, setSources, load, refresh, more, remove, put, status, snapshot };
 }
