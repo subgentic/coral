@@ -237,6 +237,8 @@ GET /api/operator-asks view
 GET /api/people view
 GET /api/people/me view
 GET /api/pinned-folders view
+GET /api/playbooks never
+GET /api/playbooks/{id} never
 GET /api/proposals view
 GET /api/queues view
 GET /api/queues/templates view
