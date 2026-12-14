@@ -8,6 +8,7 @@ const { beginInboxAction } = await importOnce('./inbox_action_feedback.js');
  * A row never grants more than this one time (#10400, Security): the choices that say "don't ask again", "always", "allow all", "this session", "switch to ..." are left to Open. The click re-reads the card and
  * sends only when it is still the ask the row was drawn for (the ask_id the chat reply carries, checked again by the server); otherwise the row is drawn again and says so. A viewer through the Hub has no buttons. */
 import { serverFetch, sessionServer } from './server_base.js';
+const { recognizedArrowApproval } = await importOnce('./inbox_approval_menu.js');
 import { showToast } from './utils.js';
 import { blockedReason, hubBlocked } from './hub_access.js';
 import { resolveSessionIdentity } from './session_state.js';
@@ -119,7 +120,7 @@ async function readAsk(s) {
         const own = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)));
         if (own.length >= 1 && own.length <= MAX_CHOICES && own.length === (po.options || []).length) return { ask: String(po.ask_id || ''), picks: own, onlyReject, question: stepClean(po.question).slice(0, 120), hookNote: stepClean(po.hook_note).slice(0, 400) }; // hook_note (#21209): the server says whose hooks Codex's review is not about; plain text
     }
-    if (po.unnumbered) return none; // an unnumbered menu that is neither the folder-trust nor the browser menu above: no button on a row (the arrows and Enter go into whatever is on that screen; #14151, UI Reviewer), the row says the rest is Open agent's
+    if (po.unnumbered && !recognizedArrowApproval(s, { ...po, only_reject: onlyReject, unreadable })) return none; // Unknown arrow menus stay in Open agent; recognized tool approvals retain only the one-time choices filtered below.
     const permission = (po.options || []).some(o => PERMISSION_WORDS.test(String(o.label || ''))); // a permission card: only a plain Yes or No is a button; a question's own choices (Red, Blue) are
     const picks = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)) && plainlyOneTime(String(o.label), permission) && (!onlyReject || REJECT_FORM.test(wholeLabel(String(o.label)))));
     // A question's choice the filter holds back (a lasting one, or one with a word like "Switch to", "from", "all") is left to Open as before, and the row says so: a partial list must not read as the whole list (the Mobile
