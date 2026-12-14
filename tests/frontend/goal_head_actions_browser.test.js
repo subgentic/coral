@@ -51,6 +51,12 @@ const { coralReady } = require('./helpers/wait');
                 await shot(`goal-head-${width}-${mount.slice(1)}`);
             }
         }
+        // the window settles to a phone's width AFTER the page was drawn (a rotated phone; CI's viewport arriving late, task #26347): the header becomes the phone's, Add task a 44 px target
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
+        await load(`/inbox/goals/${board}/${id}`);
+        await waitFor(`!!document.querySelector('#inbox-page .goals-add-task') && !document.querySelector('#inbox-page .goal-head-phone')`, 'the desktop header', 15000);
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 900, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
+        await waitFor(`!!document.querySelector('#inbox-page .goal-head-phone') && document.querySelector('#inbox-page .goals-add-task').getBoundingClientRect().height >= 43.5`, 'the header follows the window to a phone: Add task is 44 px', 8000);
         // every task done: no all-done box (it said "All N tasks are done ... Is that true?" with Close as done / Not yet, #11824); Close goal stays in the header, and Not yet is beside it (#12248)
         const all = await ev(`fetch('/api/board/${board}/tasks').then(r => r.json())`), taskId = ((Array.isArray(all) ? all : all.tasks || []).find(t => t.title === 'One task') || {}).id;
         assert.ok(taskId, 'the task is found');
