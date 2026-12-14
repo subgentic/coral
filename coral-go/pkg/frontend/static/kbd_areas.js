@@ -54,6 +54,11 @@ const AREAS = [
 const byId = id => AREAS.find(a => a.id === id);
 const live = () => AREAS.filter(a => { const r = a.root(); return r && a.stops(r).length; });
 const areaOf = t => t instanceof Element ? [byId('item'), ...AREAS.filter(a => a.id !== 'item')].find(a => { const r = a.root(); return r && r.contains(t); }) : null;
+// Nested widgets own their arrow keys and roving focus. The shared area rows/tabs are managed here.
+const privateComposite = t => {
+    const widget = t instanceof Element && t.closest('[role="tree"], [role="listbox"], [role="grid"], [role="tablist"], [role="slider"], [role="spinbutton"], [role="combobox"]');
+    return !!widget && widget !== areaOf(t)?.root() && !widget.matches('.ir-list, table.dt-table, .agentic-state-tabs, .top-nav-tabs');
+};
 const keyOf = s => s ? (s.dataset.sessionId || s.dataset.rowKey || s.dataset.key || s.closest?.('tr[data-key]')?.dataset.key || s.id || s.textContent.trim().slice(0, 40)) : '';
 
 const memory = {}; // area id -> the stop's key the keyboard was last on
@@ -162,6 +167,7 @@ export function onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     if (e.key === 'Escape' && hintEl) { e.preventDefault(); hideHint(); return true; } // one press does one thing: it does not also go back
     if (dialogOpen() || inMenu(t)) return false;
+    if (/^(Arrow|Home$|End$)/.test(e.key) && privateComposite(t)) return false;
     if (typing(t)) {
         // Esc in an empty message box (the agent not working) goes back to the agent's row; a working agent is stopped first, as today
         if (e.key === 'Escape' && t.id === 'command-input' && !t.value && $('command-pane')?.dataset.stopNow !== 'true' && !e.shiftKey) {
@@ -219,7 +225,7 @@ function intoPanel() {
 
 /** Opt into the keyboard composite when its focus enters, without changing pointer-only lists. */
 function prepareComposite(a, target) {
-    const root = a.root(); if (!root || a.id === 'top' || a.id === 'item') return;
+    const root = a.root(); if (!root || a.id === 'top' || a.id === 'item' || privateComposite(target)) return;
     if (root.id === 'live-sessions-list') {
         root.setAttribute('role', 'tree'); root.setAttribute('aria-label', 'Agent list');
         for (const list of root.querySelectorAll('ul')) list.setAttribute('role', 'group');
@@ -247,7 +253,7 @@ function prepareComposite(a, target) {
     const stops = stopsOf(a), focused = stops.find(s => s === target || s.contains(target));
     for (const stop of stops) {
         // Buttons and links remain reachable by Tab; roving applies to the row itself.
-        if (stop.matches('button, a[href], input, select, textarea')) continue;
+        if (stop.matches('button, a[href], input, select, textarea') || privateComposite(stop)) continue;
         stop.tabIndex = stop === focused ? 0 : -1;
     }
 }
