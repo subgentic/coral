@@ -17,6 +17,8 @@ const ITEMS = [art('a', 'with-goal.md', { task_id: 7, task_title: 'A task', goal
             await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`(() => { const R = window.fetch; const json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 window.fetch = (u, o = {}) => { const url = new URL(String(u && u.url || u), location.href);
+        // #26563: a fixture's existing file has metadata too; a real 404 means deleted.
+        if (String(u).split('?')[0].endsWith('/meta')) return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     if (url.pathname === '/api/team-artifacts') return json({ artifacts: ${JSON.stringify(ITEMS)}, limit: 100, offset: 0, has_more: false, truncated: false, total: 2, all: 2, teams: [{ board_id: 'alpha', team: 'alpha', all: 2 }] });
                     if (url.pathname === '/api/system/artifact-store/kept') return json({ kept: [] });
                     if (/^\\/api\\/artifacts\\/[0-9a-f]{64}\\/content$/.test(url.pathname)) return Promise.resolve(new Response('hello', { status: 200, headers: { 'Content-Type': 'text/plain' } }));

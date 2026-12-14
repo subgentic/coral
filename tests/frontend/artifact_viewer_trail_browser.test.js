@@ -19,6 +19,8 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64);
                 const R = window.fetch; window.__errs = []; addEventListener('error', e => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason && e.reason.stack || e.reason)));
                 const doc = '# The plan\\n\\n' + Array.from({ length: 90 }, (_, i) => 'Paragraph ' + i + ' of the plan, long enough to take a line or two on a phone.').join('\\n\\n') + '\\n\\nSee [the shot](coral://artifacts/${B}).';
                 window.fetch = (url, opts = {}) => {
+        // #26563: a fixture's existing file has metadata too; a real 404 means deleted.
+        if (String(url).split('?')[0].endsWith('/meta')) return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     const u = new URL(String(url), location.origin), m = /^\\/api\\/artifacts\\/([0-9a-f]{64})(?:\\/content)?$/.exec(u.pathname);
                     if (!m) return R(url, opts);
                     return Promise.resolve(new Response(m[1] === '${A}' ? doc : 'the linked file', { headers: { 'Content-Type': 'text/' + (m[1] === '${A}' ? 'markdown' : 'plain') } })); };

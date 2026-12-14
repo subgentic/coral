@@ -26,6 +26,7 @@ const BASE = require('./test_base').BASE;
       const real=window.fetch; window.__artifactReads=0; window.__artifactOpened=0;
       window.fetch=async (url,opts)=>{
         if(!String(url).includes('/api/artifacts/')) return real(url,opts);
+        if(String(url).endsWith('/meta')) return new Response('{}',{status:200});
         if(String(url).endsWith('/reveal')) return new Response(JSON.stringify({local_operator:false}),{status:200,headers:{'Content-Type':'application/json'}}); // capability metadata is not a read of the file bytes
         if(String(url).endsWith('/opened')) { window.__artifactOpened++; return new Response('{}',{status:200}); } // the opened-version record (#20190) is not a read of the file
         return new Response(new ReadableStream({start(){window.__artifactReads++}}),{status:200,headers:{'Content-Type':'application/zip','Content-Length':'6096917','Content-Disposition':'inline; filename="final-ember-accord-acceptance.zip"'}});
@@ -56,6 +57,7 @@ const BASE = require('./test_base').BASE;
       window.__manifestFetches=0; window.__manifestOpened=0; window.__manifestUrls=[];
       window.fetch=async (url)=>{
         const u=String(url);
+        if(u.endsWith('/meta')) return new Response('{}',{status:200});
         // Count reads of the file itself only (/api/artifacts/<hex>, any query): a background poll landing here must not move the count, and neither may
         // the preview's other routes of the same artifact, such as its comments (/comments?state=all), which a slow runner loads before the count (task #23840).
         // The opened-version record (#20190) is its own POST, counted apart: it is not a read of the manifest.

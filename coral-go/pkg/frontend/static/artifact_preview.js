@@ -271,7 +271,7 @@ export async function renderArtifact(body, uri, options, ctx) {
     try {
         const result = await _renderArtifactInto(body, uri, options, ctx, source, kind);
         const managed = CORAL_ARTIFACT_URI_RE.exec(uri);
-        if (managed && ctx.signal && !ctx.isStale?.()) {
+        if (managed && source.url.split('?')[0] === `/api/artifacts/${managed[1]}` && ctx.signal && !ctx.isStale?.()) { // inline task content and external embeds do not live in the managed store
             const { watchArtifact } = await importOnce('./artifact_preview_availability.js');
             watchArtifact(body, managed[1], source.server, ctx);
         }
