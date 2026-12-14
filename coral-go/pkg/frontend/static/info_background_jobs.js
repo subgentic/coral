@@ -62,9 +62,10 @@ function draw() {
         const detail = el('div', 'info-bg-detail'); detail.id = `info-bg-detail-${j.id}`; detail.hidden = !active;
         if (active) {
             detail.append(el('div', 'info-lab', 'Command'));
-            const full = el('div', 'info-bg-full', j.command || j.description || ''), copy = el('button', 'info-act', 'Copy'); copy.type = 'button'; copy.setAttribute('aria-label', 'Copy job command');
+            const full = el('div', 'info-bg-full', j.command || j.description || ''), copy = el('button', 'info-ico-act'); copy.type = 'button';
+            const icon = el('span', 'material-icons', 'content_copy'); icon.setAttribute('aria-hidden', 'true'); copy.append(icon); copy.setAttribute('aria-label', 'Copy job command');
             copy.addEventListener('click', () => copyText(j.command || j.description || '')); // listener-ok: the opened command's Copy button, replaced with its row
-            detail.append(full, copy);
+            full.append(copy); detail.append(full);
             if (j.has_output) { detail.append(el('div', 'info-lab', 'Last lines'), el('pre', 'info-bg-tail', j._tail ?? 'Reading output…'), el('p', 'info-bg-note', 'Tail only.')); }
             else detail.append(el('p', 'info-bg-note', 'No output to show for this job.'));
         }

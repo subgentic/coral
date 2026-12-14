@@ -71,7 +71,7 @@
 .info-bg-failed { color: var(--danger); font-weight: var(--fw-strong); }
 .info-bg-row[aria-expanded="true"] .info-chev { transform: rotate(90deg); }
 .info-bg-detail { padding: 8px 0 4px 37px; }
-.info-bg-full { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--fs-base); }
+.info-bg-full { margin-bottom: 10px; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--fs-base); }
 .info-bg-tail { margin: 3px 0 0; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; white-space: pre; overflow-x: auto; font: var(--fs-base)/1.5 var(--font-mono); color: var(--text-primary); }
 .info-bg-note { margin: 0; color: var(--text-muted); font-size: var(--fs-base); }
 .info-bg-retention { padding: 6px 0 0 37px; }
