@@ -101,7 +101,7 @@ const { coralReady } = require('./helpers/wait');
         await setTeamMode('bypassPermissions'); await waitFor(`${roleRow('Open')}.querySelector('.team-agent-summary').lastElementChild.textContent.startsWith('Bypass')`, 'Bypass');
         assert.equal(await modeOf('Open'), 'Bypass permissions mode', 'team Bypass: Shell restricts nothing, the mode stands'); assert.equal(await ev(`${roleRow('Open')}.querySelector('.team-agent-summary').lastElementChild.classList.contains('team-mode-warn')`), true, 'and it is a warning');
         assert.equal(await modeOf('Careful'), 'Read-only sandbox', 'team Bypass: read-only chips narrow it');
-        await setTeamMode('default'); await waitFor(`${roleRow('Open')}.querySelector('.team-agent-summary').lastElementChild.textContent === 'default mode'`, 'Default again');
+        await setTeamMode('default'); await waitFor(`${roleRow('Open')}.querySelector('.team-agent-summary').lastElementChild.textContent === 'Default (Auto: full access) mode'`, 'Default again');
         await ev(`window.launchTeam(); true`);
         await launches(2);
         const sent2 = await ev(`window.__teamLaunches[1]`);
