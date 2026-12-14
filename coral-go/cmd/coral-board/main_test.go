@@ -14,10 +14,10 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // isolateBoardEnv makes a test hermetic with respect to the agent environment.
