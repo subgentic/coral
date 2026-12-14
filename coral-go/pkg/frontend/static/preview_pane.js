@@ -219,9 +219,8 @@ function _newTab(props) {
     };
 }
 
-let pendingArtifact; // a late toolbar load must not reopen a tab after another navigation
 function _activate(tab) {
-    pendingArtifact = null;
+    ++_seq; // invalidate a delayed artifact open when navigation changes
     _lastOpenedPath = tab.kind === 'file' ? tab.filepath : '';
     _captureEditor();
     _activeId = tab.id;
@@ -295,9 +294,9 @@ export function openArtifactTab(uri, options = {}) {
         _addTab(tab);
     }
     tab.opener = options.opener || document.activeElement;
-    pendingArtifact = tab;
+    const opening = ++_seq;
     importOnce('./artifact_toolbar.js', 'the file actions').then(() => {
-        if (pendingArtifact !== tab || !_tabs.includes(tab)) return;
+        if (opening !== _seq) return;
         _activate(tab);
     });
 }
@@ -313,13 +312,14 @@ export function openTaskPreview(project, taskId, title, onClose) {
 }
 
 function switchTab(tabId) {
-    pendingArtifact = null;
+    ++_seq; // invalidate a delayed artifact open when navigation changes
     const tab = _tabs.find(t => t.id === tabId);
     if (!tab || tab.id === _activeId) return;
     _activate(tab);
 }
 
 function _disposeTab(tab, { keyboard = false } = {}) {
+    ++_seq; // a closed/replaced tab cannot reopen when its toolbar load finishes
     tab.abort?.abort();
     tab.abort = null;
     if (tab.kind === 'task') { tab.onClose?.({ keyboard }); tab.onClose = null; }

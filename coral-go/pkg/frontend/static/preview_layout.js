@@ -104,9 +104,10 @@ export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath,
         document.getElementById('preview-full-back')?.addEventListener('click', () => { _setPhoneFull(false); onReturn?.(); });
         // Escape gives the maximised pane back its place, unless something in it (the editor's own search box) already used the key.
         document.addEventListener('keydown', (e) => {
-            if (document.getElementById('preview-pane')?.onArtifactEscape?.(e)) return;
             if (_phoneFull && e.key === 'Tab' && !e.defaultPrevented) { trapTab(document.getElementById('preview-pane'), e); return; } // focus stays inside the full-screen preview
-            if (e.key !== 'Escape' || !(_maximised || _phoneFull) || e.defaultPrevented) return;
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            if (document.getElementById('preview-pane')?.onArtifactEscape?.(e)) return;
+            if (!(_maximised || _phoneFull)) return;
             if ([...document.querySelectorAll('.modal')].some(m => m.style.display && m.style.display !== 'none')) return; // a dialog has the key
             if (_phoneFull) _setPhoneFull(false); else _setMaximised(false);
             e.preventDefault();
