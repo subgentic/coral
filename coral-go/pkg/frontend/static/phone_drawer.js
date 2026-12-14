@@ -72,20 +72,19 @@ function readTeamKeys() {
     return boards.reading;
 }
 const liveTeamKeys = () => [...new Set((state.liveSessions || []).filter(s => s && s.board_project).map(s => identityKey(sessionServer(s), s.board_project)))];
-const FEW_TEAMS = 4; // up to this many teams are all listed, as active_teams.js does: its module is not even loaded for them
 // The same rule as the agent list's (active_teams.js, #15744): active teams first, newest message first, the idle ones behind Show all teams (n idle), the open team always listed (#18744).
 function drawTeams(host) {
     const keys = boards.keys.length ? boards.keys : liveTeamKeys();
     const of = k => (state.liveSessions || []).filter(s => s && s.board_project && identityKey(sessionServer(s), s.board_project) === k);
     let shown = keys.map(k => [k, of(k)]);
-    if (shown.length > FEW_TEAMS) {
+    if (shown.some(([, list]) => list.length && list.every(s => s.sleeping))) { // only a list with an all-asleep team needs the rule (and its module)
         const AT = loadedModule('./active_teams.js');
         if (AT) shown = AT.pick(shown);
         else importOnce('./active_teams.js').then(() => { if (host.isConnected) drawTeams(host); }).catch(() => {});
     }
     const rows = shown.map(([k, list]) => row('group', teamLabel(k), list.filter(inView).length, () => window.openTeamPage?.(k), false, { noun: 'awake agent' })); // the agents awake, as the agent list's team header counts them (task #22343; the Operator, task #22328: "count only the awake agents")
     if (shown.idle) { // the row under the teams: the choice is the list's own, remembered in this browser
-        const b = row('expand_more', shown.hide ? `Show all teams (${shown.idle} idle)` : 'Show active teams only', 0, e => { e.stopPropagation(); loadedModule('./active_teams.js')?.toggleShowAll(); drawTeams(host); host.querySelector('.nav-drawer-teams-all')?.focus(); }); // the drawer stays open for it (a choice closes it: nav_tabs.js)
+        const b = row('expand_more', shown.hide ? `Asleep · ${shown.idle}` : 'Hide asleep teams', 0, e => { e.stopPropagation(); loadedModule('./active_teams.js')?.toggleShowAll(); drawTeams(host); host.querySelector('.nav-drawer-teams-all')?.focus(); }); // the drawer stays open for it (a choice closes it: nav_tabs.js)
         b.classList.add('nav-drawer-teams-all'); b.setAttribute('aria-expanded', shown.hide ? 'false' : 'true');
         rows.push(b);
     }

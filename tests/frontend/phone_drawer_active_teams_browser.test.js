@@ -27,12 +27,12 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelector('#nav-more-menu .nav-drawer-teams-all')`, 'the Show all teams row', 8000);
         let t = await teams();
         check(JSON.stringify(t.slice(0, 2).map(x => x.replace(/ ·.*/, ''))) === JSON.stringify(['ee-live', 'ff-live']) && !t.some(x => /idle-team|-idle/.test(x) && !/Show/.test(x)), 'only the two active teams are listed: ' + JSON.stringify(t));
-        check(t.some(x => x === 'Show all teams (4 idle)'), 'the row says Show all teams (4 idle): ' + JSON.stringify(t));
+        check(t.some(x => x === 'Asleep · 4'), 'the row says Asleep · 4: ' + JSON.stringify(t));
         await ev(`document.querySelector('#nav-more-menu .nav-drawer-teams-all').click(); true`);
         await waitFor(`document.querySelectorAll('#nav-more-menu .nav-drawer-teams .nav-drawer-folder').length === 7`, 'all six teams and the row', 5000);
         check(await ev(`!document.getElementById('nav-more-menu').hidden && document.activeElement?.classList.contains('nav-drawer-teams-all')`), 'the drawer stays open after Show all teams, the focus on its row');
         t = await teams();
-        check(t.slice(0, 2).every(x => /live/.test(x)) && t.includes('Show active teams only'), 'all teams, the active first, and the way back: ' + JSON.stringify(t));
+        check(t.slice(0, 2).every(x => /live/.test(x)) && t.includes('Hide asleep teams'), 'all teams, the active first, and the way back: ' + JSON.stringify(t));
         await close(); // the choice is remembered and shared with the agent list
         await open();
         await waitFor(`document.querySelectorAll('#nav-more-menu .nav-drawer-teams .nav-drawer-folder').length === 7`, 'the drawer opens with all teams again', 5000);
@@ -44,7 +44,7 @@ const { coralReady } = require('./helpers/wait');
         await open();
         await waitFor(`document.querySelector('#nav-more-menu .nav-drawer-teams-all')`, 'the row again', 8000);
         t = await teams();
-        check(t.some(x => /^cc-idle/.test(x)) && t.some(x => x === 'Show all teams (3 idle)'), 'the open team stays listed: ' + JSON.stringify(t));
+        check(t.some(x => /^cc-idle/.test(x)) && t.some(x => x === 'Asleep · 3'), 'the open team stays listed: ' + JSON.stringify(t));
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS the phone drawer lists the active teams, the idle ones behind Show all teams, the open team always');
     } finally { await client.close(); }
