@@ -165,6 +165,7 @@ export function onKey(e) {
         e.preventDefault(); cycle(pair); showHint(); return true;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key !== 'Escape' && typing(t)) return false; // ordinary typing does not inspect the page for dialogs
     if (dialogOpen() || inMenu(t)) return false; // the dialog/menu owns Escape, even while the first-use hint is showing
     if (e.key === 'Escape' && hintEl) { e.preventDefault(); hideHint(); return true; } // one press does one thing: it does not also go back
     if (/^(Arrow|Home$|End$)/.test(e.key) && privateComposite(t)) return false;
