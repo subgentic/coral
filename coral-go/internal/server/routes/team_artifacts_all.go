@@ -302,7 +302,7 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 		}
 		res = <-ch
 		if res.msg != "" { // the status is sent: the body says what went wrong
-			res.resp = map[string]any{"error": res.msg}
+			res.resp = map[string]any{"error": res.msg, "failed": true, "status": http.StatusInternalServerError} // marked, with no artifacts list: a reader never takes a 200 that failed for data (#26458)
 		}
 		_ = json.NewEncoder(w).Encode(res.resp)
 		return res.resp, res.msg

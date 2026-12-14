@@ -330,7 +330,7 @@ async function readComputerPage(server, { query, cursor, limit, signal, revision
     if (!response.ok) throw new Error(`Review artifacts could not be read (HTTP ${response.status}).`);
     // A slow list is answered 200 first and its body follows; a build that then fails writes {error} in that body, and a cut connection leaves half of it.
     if (cutOff) throw Object.assign(new Error(`The ${server} review list was cut off before it finished (HTTP ${response.status}).`), { transient: true });
-    if (typeof data?.error === 'string' && !Array.isArray(data.artifacts)) throw Object.assign(new Error(`The ${server} review list could not be built (HTTP ${response.status}): ${data.error}`), { transient: true });
+    if ((data?.failed === true || typeof data?.error === 'string') && !Array.isArray(data.artifacts)) throw Object.assign(new Error(`The ${server} review list could not be built (HTTP ${response.status}): ${data.error}`), { transient: true });
     if (!Array.isArray(data.artifacts)) throw new Error(`The ${server} review list had no artifacts list (HTTP ${response.status}).`);
     if (data.partial || data.failed_boards?.length) throw new Error('Some review files could not be read.');
     const rawBoard = id => typeof id === 'string' && !!id && !id.startsWith('@') && !id.includes('/');
