@@ -844,3 +844,8 @@ b GET /api/record-actors
 b PUT /api/people/{key}/name
 c GET /api/people/me
 c PUT /api/people/me/name
+a POST /api/board/{project}/team-templates
+a GET /api/board/{project}/team-templates
+a DELETE /api/board/{project}/team-templates/{slug}
+b GET /api/team-templates
+b POST /api/team-templates/{slug}/approve
