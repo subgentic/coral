@@ -56,3 +56,25 @@
     .info-kv { grid-template-columns: 86px minmax(0, 1fr); }
     .info-files .info-memory-open { min-height: 32px; }
 }
+/* Background jobs (#26351), loaded with Info; commands and tails stay in this section. */
+.info-bg-body { padding-left: 12px; }
+.info-bg-job { border-top: 1px solid var(--border); padding: 6px 0 7px; }
+.info-bg-job:first-child { border-top: 0; padding-top: 2px; }
+.info-bg-row { display: block; width: 100%; padding: 0; border: 0; color: var(--text-primary); font: inherit; text-align: left; }
+.info-bg-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.info-bg-command { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--fs-base); }
+.info-bg-duration { color: var(--text-muted); font-size: var(--fs-base); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.info-bg-meta { display: block; color: var(--text-muted); font-size: var(--fs-base); padding-left: 37px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info-bg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+.info-bg-running { background: var(--success); }
+.info-bg-ended { border: 1.5px solid var(--text-muted); }
+.info-bg-failed { color: var(--danger); font-weight: var(--fw-strong); }
+.info-bg-row[aria-expanded="true"] .info-chev { transform: rotate(90deg); }
+.info-bg-detail { padding: 8px 0 4px 37px; }
+.info-bg-full { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--fs-base); }
+.info-bg-tail { margin: 3px 0 0; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; white-space: pre; overflow-x: auto; font: var(--fs-base)/1.5 var(--font-mono); color: var(--text-primary); }
+.info-bg-note { margin: 0; color: var(--text-muted); font-size: var(--fs-base); }
+.info-bg-retention { padding: 6px 0 0 37px; }
+@media (max-width: 767px), (pointer: coarse) {
+    .info-bg-job { padding-block: 9px 10px; }
+}

@@ -1,0 +1,78 @@
+// #26351: the lazy Info tab's background jobs at 1280 and 390. Running/ended/failed,
+// five-minute expiry, empty/errors, bounded plain-text output and a stale agent response.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { coralReady } = require('./helpers/wait');
+const BASE = require('./test_base').BASE;
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
+        await coralReady(ev, 'startup', 'liveList', 'settings');
+        await ev(`(async () => {
+            const root = window.__coralStatic || '/static/';
+            window.__jobsState = (await import(root + 'state.js')).state;
+            window.__infoJobs = await import(root + 'info_tab.js');
+            const now = Date.now(), at = s => new Date(now - s * 1000).toISOString();
+            window.__jobsFixture = [
+                {id:1,command:'coral-agent run --on epoch -- go test ./internal/server/... ./pkg/tunnel/... -count=1 -timeout 30m',kind:'shell',status:'running',started_at:at(720),has_output:true},
+                {id:2,command:'npm --prefix tests/frontend run test:cloud',kind:'shell',status:'exited',exit_code:0,started_at:at(240),ended_at:at(60),has_output:true},
+                {id:3,command:'go vet ./... && go build -tags dev -o /tmp/coral-dev ./cmd/coral',kind:'shell',status:'failed',exit_code:1,started_at:at(288),ended_at:at(240),has_output:false},
+                {id:4,command:'expired job',kind:'shell',status:'exited',exit_code:0,started_at:at(400),ended_at:at(301),has_output:false}];
+            window.__jobReads = []; window.__jobOutput = '<img src=x onerror="window.__jobXss=true">\\n=== RUN TestBackground';
+            const prev = window.fetch;
+            window.fetch = (u,o) => { const url=String(u); const reply = body => Promise.resolve(new Response(JSON.stringify(body), {status:200}));
+                if (/\\/background-jobs/.test(url)) { window.__jobReads.push(url); if(window.__jobError) return Promise.resolve(new Response('{}',{status:503})); if (/\\/output\\?/.test(url)) return reply({output:window.__jobOutput,tail_only:true}); return reply({jobs:window.__jobsFixture,running:1,quality:'structured'}); }
+                if (/\\/info\\?/.test(url)) return reply({agent_name:'QA Engineer',agent_type:window.__jobsState.currentSession.agent_type,model:'sonnet',working_directory:'/Users/test/Software/coral',git_branch:'qa-25898',board_name:'coral-go-team'});
+                if (/loaded-skills|mcp-servers|\\/memory\\?/.test(url)) return reply({skills:[],servers:[],files:[]});
+                return prev(u,o);
+            };
+            window.__jobsState.currentSession={type:'live',name:'QA Engineer',session_id:'jobs-fixture',agent_type:'claude',server:'local'};
+            window.__jobsState.liveSessions=[{...window.__jobsState.currentSession,live_permission_mode:'bypassPermissions',state:'working'}];
+            window.__infoJobs.openInfoTab();
+            await window.__infoJobs.showInfoTab(); return true;
+        })()`);
+        await waitFor(`!document.getElementById('info-background-jobs')?.hidden && document.querySelectorAll('.info-bg-row').length === 3`, 'three current jobs');
+        for (const width of [1280,390]) {
+            await Emulation.setDeviceMetricsOverride({width,height:1000,deviceScaleFactor:1,mobile:false});
+            await ev(`window.__infoJobs.openInfoTab(); true`);
+            await waitFor(`document.querySelector('.info-bg-row')?.getBoundingClientRect().width > 100`, 'jobs are laid out');
+            const txt=await ev(`document.getElementById('info-background-jobs').textContent`);
+            assert.match(txt,/1 running/); assert.match(txt,/Ended ok/); assert.match(txt,/Ended, exit 1/); assert.doesNotMatch(txt,/expired job/);
+            if(width===390) assert.ok(await ev(`[...document.querySelectorAll('.info-bg-row')].every(x=>x.getBoundingClientRect().height>=44)`),'44px phone rows');
+            await ev(`document.querySelector('.info-bg-row').click(); true`);
+            await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('TestBackground')`, 'output tail loaded');
+            if(width===1280) {
+                await ev(`window.__jobOutput += '\\nnext output line'; true`);
+                await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('next output line')`, 'the running output refreshes');
+            }
+            assert.equal(await ev(`document.querySelectorAll('.info-bg-tail img').length`),0,'output is text, never HTML');
+            assert.equal(await ev(`!!window.__jobXss`),false);
+            assert.ok(await ev(`window.__jobReads.filter(u=>u.includes('/output?')).every(u=>u.endsWith('tail=4096'))`),'bounded tail');
+            assert.equal(await ev(`document.querySelectorAll('.info-bg-row[aria-expanded="true"]').length`),1);
+            assert.ok(await ev(`document.querySelector('.info-bg-full').textContent.includes('coral-agent run')`));
+            if(process.env.BG_JOBS_SHOTS) {
+                fs.mkdirSync(process.env.BG_JOBS_SHOTS,{recursive:true});
+                const shot=await Page.captureScreenshot({format:'png'});fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-opened.png',Buffer.from(shot.data,'base64'));
+            }
+            await ev(`document.querySelectorAll('.info-bg-row')[2].click(); true`);
+            assert.match(await ev(`document.querySelector('.info-bg-detail:not([hidden])').textContent`),/No output to show/);
+            await ev(`document.querySelectorAll('.info-bg-row')[2].click(); true`);
+        }
+        for(const type of ['codex','agy']) {
+            await ev(`window.__jobsState.currentSession.agent_type=${JSON.stringify(type)}; window.__infoJobs.showInfoTab().then(()=>true)`);
+            await waitFor(`document.querySelector('.info-bg-meta')?.textContent.includes(${JSON.stringify(type==='codex'?'Background terminal':'Job')})`,'agent kind');
+        }
+        await ev(`window.__jobsFixture=[];window.__infoJobs.showInfoTab().then(()=>true)`);
+        assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'no jobs means no section');
+        await ev(`window.__jobError=true;window.__infoJobs.showInfoTab().then(()=>true)`);
+        assert.match(await ev(`document.getElementById('info-background-jobs').textContent`),/could not be read/,'a failed read is not an empty list');
+        await ev(`window.__jobError=false;window.__infoJobs.showInfoTab().then(()=>true)`);
+        assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'the next successful empty list recovers');
+        await ev(`window.__jobsState.currentSession={type:'live',name:'Next',session_id:'next',agent_type:'terminal',server:'local'};window.__infoJobs.onAgentSelected();true`);
+        assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'switch clears earlier jobs');
+        console.log('PASS Background jobs 1280/390, states, expiry, text-only bounded output, one open, Codex/agy and empty state');
+    } finally { await client.close(); }
+})().catch(e=>{console.error(e);process.exit(1);});

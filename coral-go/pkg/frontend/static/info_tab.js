@@ -28,6 +28,7 @@ export function mcpLines(result) {
 
 const ROWS = { mcp: ['info-mcp-label', 'info-mcp'], skills: ['info-skills-label', 'info-skills'] };
 const $ = id => document.getElementById(id);
+let backgroundJobs = null;
 let tabGen = 0, focusRemindersFor = null, remindersOpener = null;
 const getJson = async (server, path) => { try { const r = await serverFetch(server, path); return r.ok ? await r.json() : null; } catch { return null; } };
 
@@ -35,6 +36,7 @@ const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-state', 'info-tmu
 const ROW_IDS = ['info-row-board', 'info-row-task', 'info-row-folder', 'info-row-branch', 'info-row-commit', 'info-row-perm', 'info-prompt-block', 'info-memory-block', 'info-prompt-more', 'info-memory-more', 'info-keep', 'info-keep-off', 'info-attach-note'];
 /** Nothing of an earlier agent stays on screen while the next one is read: every field emptied and the whole body hidden (UI Reviewer, #13917). */
 function clearFields() {
+    backgroundJobs?.clearBackgroundJobs();
     $('info-reminders')?.replaceChildren(); // the reminders of the agent before
     for (const id of FIELD_IDS) { const el = $(id); if (el) el.textContent = ''; }
     for (const id of ROW_IDS) setHidden($(id), true);
@@ -192,7 +194,9 @@ export async function showInfoTab() {
             }
         }
     }).catch(() => {});
-    await Promise.all([loadMcp(name, sid, server, current), loadAgentSections({ name, sid, server, current, fetchJson: getJson, rows: { skills: ROWS.skills } })]);
+    backgroundJobs = await importOnce('./info_background_jobs.js');
+    if (!current()) return;
+    await Promise.all([backgroundJobs.showBackgroundJobs({ name, sid, server, current, type: s.agent_type }), loadMcp(name, sid, server, current), loadAgentSections({ name, sid, server, current, fetchJson: getJson, rows: { skills: ROWS.skills } })]);
     if (current()) { updateInstrSub(); showFiles(false); }
 }
 
