@@ -35,7 +35,8 @@ var hubOwnerByRe = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
 // RecordHubOwnerAcceptance records the acceptance of this binary's terms for the hub owner `by`. It refuses unless version equals EULAVersion and digest equals the text's SHA-256, so an
 // acceptance of one text can never stand for another; `by` is a short label, not free text.
 func RecordHubOwnerAcceptance(version, digest, by string) error {
-	if version != EULAVersion || digest != terms.EULADigest() {
+	current := version == EULAVersion && digest == terms.EULADigest()
+	if !current && !terms.AcceptedEarlier(version, digest) { // an earlier version whose acceptance carries over counts too, for a Hub not yet on the new text (#26369)
 		return ErrTermsMismatch
 	}
 	if !hubOwnerByRe.MatchString(by) {
@@ -46,13 +47,13 @@ func RecordHubOwnerAcceptance(version, digest, by string) error {
 		return errors.New("license: no place to record the acceptance")
 	}
 	// A marker that already records acceptance of these exact terms is left as it is: a person at that computer accepted them in the dialog, and who accepted and when is theirs to keep.
-	if m, ok := readEULAMarker(); ok && !m.Legacy && m.Version == EULAVersion && m.Digest == terms.EULADigest() {
+	if m, ok := readEULAMarker(); ok && !m.Legacy && ((m.Version == version && m.Digest == digest) || (!current && m.current())) { // (an older Hub's confirmation never replaces a marker that already counts)
 		return nil
 	}
 	testguard.CheckDataPath(marker)
 	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
 		return err
 	}
-	content := fmt.Sprintf("accepted\nversion=%s\nsha256=%s\nsource=hub-owner\naccepted_by=%s\naccepted_at=%s\n", EULAVersion, digest, by, eulaNow().UTC().Format(time.RFC3339))
+	content := fmt.Sprintf("accepted\nversion=%s\nsha256=%s\nsource=hub-owner\naccepted_by=%s\naccepted_at=%s\n", version, digest, by, eulaNow().UTC().Format(time.RFC3339))
 	return os.WriteFile(marker, []byte(content), 0o644) // no funnel note: this is not one of the funnel's sources
 }

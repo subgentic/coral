@@ -84,7 +84,7 @@ func parseEULAMarker(content string) eulaMarker {
 }
 
 func (m eulaMarker) current() bool {
-	return m.Legacy || (m.Version == EULAVersion && m.Digest == terms.EULADigest())
+	return m.Legacy || (m.Version == EULAVersion && m.Digest == terms.EULADigest()) || terms.AcceptedEarlier(m.Version, m.Digest) // an earlier version's acceptance carries over: an upgrade never stops or asks (#26369)
 }
 
 func readEULAMarker() (eulaMarker, bool) {
@@ -146,13 +146,21 @@ func RecordFlagAcceptance() error { return writeEULAMarker("flag") }
 // evidence for the Hub; enrollment sends eula_version and writes this only
 // after the Hub's answer.
 func RecordHubTermsAcceptance(termsAccepted string) error {
-	if termsAccepted != EULAVersion {
-		return fmt.Errorf("the Hub accepted terms version %q, this Coral has %q", termsAccepted, EULAVersion)
+	if termsAccepted == EULAVersion {
+		return writeEULAMarker("hub")
 	}
-	return writeEULAMarker("hub")
+	if digest, ok := terms.AcceptedEarlierVersion(termsAccepted); ok { // a Hub that has not moved to the new text yet: what it confirmed is recorded as it was, and it still counts (#26369)
+		return writeEULAMarkerFor(termsAccepted, digest, "hub")
+	}
+	return fmt.Errorf("the Hub accepted terms version %q, this Coral has %q", termsAccepted, EULAVersion)
 }
 
 func writeEULAMarker(source string) error {
+	return writeEULAMarkerFor(EULAVersion, terms.EULADigest(), source)
+}
+
+// writeEULAMarkerFor records the acceptance of one terms version and the digest of its text.
+func writeEULAMarkerFor(version, digest, source string) error {
 	marker := EULAMarkerPath()
 	if marker == "" {
 		return nil
@@ -161,7 +169,7 @@ func writeEULAMarker(source string) error {
 	if err := os.MkdirAll(filepath.Dir(marker), 0755); err != nil {
 		return err
 	}
-	content := "accepted\nversion=" + EULAVersion + "\nsha256=" + terms.EULADigest() + "\nsource=" + source + "\n"
+	content := "accepted\nversion=" + version + "\nsha256=" + digest + "\nsource=" + source + "\n"
 	if source == "legacy" {
 		content += "rewritten_at=" + eulaNow().UTC().Format(time.RFC3339) + "\n"
 	}
