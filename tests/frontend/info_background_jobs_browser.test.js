@@ -9,7 +9,7 @@ const BASE = require('./test_base').BASE;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select } = await connect();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        await Page.addScriptToEvaluateOnNewDocument({source:`(() => {localStorage.setItem('coral.info-sections',JSON.stringify({reminders:false,instr:false,tools:false,tech:false}));const old=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/system/auth-status')?Promise.resolve(new Response(JSON.stringify({authenticated:true,method:'session',password_set:true,local:true,strict_local_auth:true}),{status:200})):old(u,o);})()`});
+        await Page.addScriptToEvaluateOnNewDocument({source:`(() => {localStorage.setItem('coral-taskbar-width','400');localStorage.setItem('coral.info-sections',JSON.stringify({reminders:false,instr:false,tools:false,tech:false}));const old=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/system/auth-status')?Promise.resolve(new Response(JSON.stringify({authenticated:true,method:'session',password_set:true,local:true,strict_local_auth:true}),{status:200})):old(u,o);})()`});
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'settings');
         await ev(`window.__m.add('QA Engineer','Q',8,{sleeping:false,session_id:'jobs-fixture'});T.render.renderLiveSessions(T.state.liveSessions);true`);
@@ -29,7 +29,7 @@ const BASE = require('./test_base').BASE;
             window.__jobReads = []; window.__jobOutput = '<img src=x onerror="window.__jobXss=true">\\n=== RUN TestBackground';
             const prev = window.fetch;
             window.fetch = (u,o) => { const url=String(u); const reply = body => Promise.resolve(new Response(JSON.stringify(body), {status:200}));
-                if (/\\/background-jobs/.test(url)) { window.__jobReads.push(url); if(window.__jobError) return Promise.resolve(new Response('{}',{status:503})); if (/\\/output\\?/.test(url)) return reply({output:window.__jobOutput,tail_only:true}); return reply({jobs:window.__jobsFixture,running:1,quality:'structured'}); }
+                if (/\\/background-jobs/.test(url)) { window.__jobReads.push(url); if(window.__jobError) return Promise.resolve(new Response('{}',{status:503})); if (/\\/output\\?/.test(url)) return reply({output:window.__jobOutput,tail_only:true}); const answer={jobs:window.__jobsFixture,running:3,quality:'structured'};return (window.__jobGate||Promise.resolve()).then(()=>reply(answer)); }
                 if (/\\/info\\?/.test(url)) return reply({agent_name:'QA Engineer',agent_type:window.__jobsState.currentSession.agent_type,model:'sonnet',working_directory:'/Users/test/Software/coral',git_branch:'qa-25898',board_name:'coral-go-team'});
                 if (/loaded-skills|mcp-servers|\\/memory\\?/.test(url)) return reply({skills:[],servers:[],files:[]});
                 return prev(u,o);
@@ -51,6 +51,9 @@ const BASE = require('./test_base').BASE;
                 fs.mkdirSync(process.env.BG_JOBS_SHOTS,{recursive:true});
                 await ev(`Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>document.fonts.ready).then(()=>true)`);
                 const shot=await Page.captureScreenshot({format:'png'});fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-list.png',Buffer.from(shot.data,'base64'));
+                const sectionClip=await ev(`(() => {const r=document.getElementById('info-background-jobs').getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
+                const sectionShot=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
+                fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-section-list.png',Buffer.from(sectionShot.data,'base64'));
             }
             await ev(`document.querySelector('.info-bg-row').click(); true`);
             await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('TestBackground')`, 'output tail loaded');
@@ -67,6 +70,9 @@ const BASE = require('./test_base').BASE;
                 fs.mkdirSync(process.env.BG_JOBS_SHOTS,{recursive:true});
                 await ev(`Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>true)`);
                 const shot=await Page.captureScreenshot({format:'png'});fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-opened.png',Buffer.from(shot.data,'base64'));
+                const sectionClip=await ev(`(() => {const r=document.getElementById('info-background-jobs').getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
+                const sectionShot=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
+                fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-section-opened.png',Buffer.from(sectionShot.data,'base64'));
             }
             await ev(`document.querySelectorAll('.info-bg-row')[4].click(); true`);
             assert.match(await ev(`document.querySelector('.info-bg-detail:not([hidden])').textContent`),/No output to show/);
@@ -82,8 +88,11 @@ const BASE = require('./test_base').BASE;
         assert.match(await ev(`document.getElementById('info-background-jobs').textContent`),/could not be read/,'a failed read is not an empty list');
         await ev(`window.__jobError=false;window.__infoJobs.showInfoTab().then(()=>true)`);
         assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'the next successful empty list recovers');
+        await ev(`window.__jobGate=new Promise(r=>window.__releaseJobs=r);window.__lateJobLook=window.__infoJobs.showInfoTab();true`);
+        await waitFor(`!!window.__releaseJobs`, 'the earlier request is held');
         await ev(`window.__jobsState.currentSession={type:'live',name:'Next',session_id:'next',agent_type:'terminal',server:'local'};window.__infoJobs.onAgentSelected();true`);
-        assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'switch clears earlier jobs');
+        await ev(`window.__releaseJobs();window.__lateJobLook.then(()=>true)`);
+        assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'a stale response cannot restore the earlier jobs');
         if (process.env.BG_JOBS_SHOTS && process.env.BG_JOBS_MOCK) {
             await Page.navigate({url:'about:blank'}); await Page.loadEventFired();
             const tree=await Page.getFrameTree();
@@ -97,6 +106,11 @@ const BASE = require('./test_base').BASE;
                 const openedClip=await ev(`(() => {const sec=document.querySelectorAll('main>section')[1];const p=sec.querySelector(${JSON.stringify(width===1280?'.page:not(.ph)':'.page.ph')});const r=p.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
                 const openedShot=await Page.captureScreenshot({format:'png',clip:openedClip,captureBeyondViewport:true});
                 fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-mock-opened.png',Buffer.from(openedShot.data,'base64'));
+                for(const mode of ['list','opened']) {
+                    const sectionClip=await ev(`(() => {const p=document.querySelectorAll('main>section')[${mode==='list'?0:1}].querySelector(${JSON.stringify(width===1280?'.page:not(.ph)':'.page.ph')});const section=[...p.querySelectorAll('.isec')].find(x=>x.querySelector('.ihead b')?.textContent==='Background jobs');const r=section.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
+                    const sectionShot=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
+                    fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-mock-section-'+mode+'.png',Buffer.from(sectionShot.data,'base64'));
+                }
             }
         }
         console.log('PASS Background jobs 1280/390, states, expiry, text-only bounded output, one open, Codex/agy and empty state');
