@@ -27,7 +27,9 @@ const HEX = n => String(n).repeat(64).slice(0, 64);
         const team = 'kb-team-' + Date.now();
         await ev(`(() => { const R = window.fetch; window.__calls = []; window.__kept = new Set(); window.__artifacts = [${[1, 2, 3].map(i => JSON.stringify(ART(i))).join(',')}];
             const json = (b, s = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } }));
-            window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin); const m = (o.method || 'GET').toUpperCase(); const p = url.pathname;
+            window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
+        // #26563: a fixture's existing file has metadata too; a real 404 means deleted.
+        if (String(u).split('?')[0].endsWith('/meta')) return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })); const m = (o.method || 'GET').toUpperCase(); const p = url.pathname;
                 if (p === '/api/session-artifacts') { window.__calls.push('GET artifacts'); return json({ session_id: url.searchParams.get('session_id'), artifacts: window.__artifacts, has_more: false, truncated: false }); }
                 if (p === '/api/system/artifact-store/kept') return json({ kept: [...window.__kept] });
                 { const k = /^\\/api\\/artifacts\\/([a-f0-9]{64})\\/keep$/.exec(p); if (k) { window.__calls.push(m + ' keep'); if (m === 'PUT') window.__kept.add(k[1]); else window.__kept.delete(k[1]); return json({ ok: true }); } }

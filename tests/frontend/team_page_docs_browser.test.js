@@ -17,7 +17,9 @@ const TEAM = `qa-docs-${Date.now() % 100000}`;
     const S = scenarios();
     const stub = () => ev(`(() => { const R = window.fetch.bind(window); const j = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
         const mk = (n, from) => Array.from({ length: n }, (_, i) => ({ id: (from + i).toString(16).padStart(64, 'a'), name: 'Report ' + (from + i), media_type: 'text/markdown', size: 1200 + i, task_id: 0, task_title: '', created_at: '2026-10-25T06:00:00Z', uri: 'coral://artifacts/' + (from + i).toString(16).padStart(64, 'a'), available: true }));
-        window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin); const m = String((o && o.method) || 'GET').toUpperCase();
+        window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
+        // #26563: a fixture's existing file has metadata too; a real 404 means deleted.
+        if (String(u).split('?')[0].endsWith('/meta')) return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })); const m = String((o && o.method) || 'GET').toUpperCase();
             if (m === 'GET' && /^\\/api\\/board\\/[^/]+\\/artifacts$/.test(url.pathname)) { const off = Number(url.searchParams.get('offset') || 0); return j({ project: ${JSON.stringify(TEAM)}, artifacts: off ? mk(5, 100) : mk(5, 0), has_more: !off, total: 10 }); }
             if (m === 'GET' && /^\\/api\\/artifacts\\/[0-9a-f]{64}$/.test(url.pathname)) return Promise.resolve(new Response('The report text.', { headers: { 'Content-Type': 'text/markdown' } }));
             if (m === 'GET' && /\\/api\\/teams\\/detail\\/[^/]+\\/knowledge$/.test(url.pathname)) return j({ exists: true, team_name: ${JSON.stringify(TEAM)}, created_at: '2026-10-25T05:00:00Z', index: '# Index\\nWhat the team knows.', agents: [{ name: 'Orchestrator', content: 'Orchestrator knowledge text.' }, { name: 'Backend Dev', content: 'Backend knowledge text.' }] });
