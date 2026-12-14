@@ -67,8 +67,9 @@ const STUB = `(() => {
      await ev(`[...document.querySelectorAll('#phone-library-more-menu button')].find(b=>/About Skills/.test(b.textContent)).click()`);
      await waitFor(`!!document.querySelector('.ainfo-modal')`,'About Skills opens from More');
      assert.match(await ev(`document.querySelector('.ainfo-body').textContent`),/reusable instructions/);
+     const aboutFocus = await ev(`(() => {const m=document.querySelector('.ainfo-modal'),b=m._focusOpener;return {opener:b?.id, label:b?.getAttribute('aria-label'), connected:b?.isConnected, active:document.activeElement?.outerHTML?.slice(0,200)};})()`);
      await ev(`document.querySelector('.ainfo-x').click()`);
-     await waitFor(`document.activeElement?.id==='phone-library-more'`,'About returns focus to More');
+     await waitFor(`document.activeElement?.id==='phone-library-more'`,'About returns focus to More').catch(async e=>{throw new Error(e.message+' '+JSON.stringify({width,tab,before:aboutFocus,after:await ev(`({active:document.activeElement?.outerHTML?.slice(0,200),more:document.getElementById('phone-library-more')?.outerHTML?.slice(0,200),cls:document.body.className,modals:[...document.querySelectorAll('.modal')].filter(m=>m.getClientRects().length).map(m=>m.className)})`)}));});
     } else await ev(`document.getElementById('phone-library-more').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
     await waitFor(`!!document.getElementById('phone-library-filter')`,'filter after redraw');
     await ev(`document.getElementById('phone-library-filter').click()`);

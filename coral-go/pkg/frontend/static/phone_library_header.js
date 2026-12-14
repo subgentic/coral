@@ -29,7 +29,12 @@ function sync() {
     if (actions?.dataset.page !== key) {
         actions?.remove(); actions = document.createElement('span'); actions.className = 'phone-library-actions'; actions.dataset.page = key;
         const selector = '.page-header-more-menu .menu-item, .docs-link-btn, .ainfo-btn';
-        const items = [...row.querySelectorAll(selector)].map((b, i) => ({label:b.getAttribute('aria-label') || b.textContent || b.title, run:()=>rowOf()?.querySelectorAll(selector)[i]?.click()}));
+        const items = [...row.querySelectorAll(selector)].map((b, i) => ({label:b.getAttribute('aria-label') || b.textContent || b.title, run:()=>{
+            // The document click can close the menu before its async action runs.
+            // Record the visible owner before proxying a hidden native action.
+            document.getElementById('phone-library-more')?.focus({preventScroll:true});
+            rowOf()?.querySelectorAll(selector)[i]?.click();
+        }}));
         const filterToggle = row.querySelector('.list-bar-toggle');
         if (filterToggle) items.push({label:'Filters and sort',run:()=>rowOf()?.querySelector('.list-bar-toggle')?.click()});
         for (const b of row.querySelectorAll('.team-tb-action button:not(.btn-primary):not([role=menuitem])')) { if (b !== primaryOf()) items.push({label:b.getAttribute('aria-label') || b.textContent,run:()=>[...rowOf().querySelectorAll('.team-tb-action button')].find(e=>e.getAttribute('data-on-click')===b.getAttribute('data-on-click'))?.click()}); }
