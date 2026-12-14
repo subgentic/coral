@@ -35,14 +35,14 @@ async function freshServer() {
     const got = path.join(root, 'got');
     // The stand-in CLI is a node program, not a shell script: Coral records an agent's process only when its foreground program is not a shell, and on macOS a "#!/bin/sh" script shows as "sh" (on Linux as the
     // script's own name), so a shell-script stand-in is never recorded there, board notices stay off and the first task is never typed (red on macOS since the recorded-CLI rule, green on Linux CI). Its model probe
-    // (a control_request line on stdin) is answered by nothing and not logged: `got` holds what an agent was typed.
+    // (a control_request line on stdin) is answered by nothing and not logged: `got` holds what an agent was typed. Like a real CLI it draws an empty box again after it takes a line: without it the first prompt's echo stays on the screen as `> hello...`, which Coral reads as a draft in the box and refuses the next automated text for (task #26329, 2 of 10 runs).
     const standIn = `#!${process.execPath}\nconst GOT = ${JSON.stringify(got)};
 const a = process.argv[2] || '';
 if (a === '--version') { console.log('2.0.0 (stand-in)'); process.exit(0); }
 if (a === 'auth') { console.log('{"loggedIn": true}'); process.exit(0); }
 process.stdout.write('stand-in claude ready\\n> ');
 const fs = require('node:fs'); let buf = '';
-process.stdin.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.startsWith('{"type":"control_request"')) fs.appendFileSync(GOT, line + '\\n'); } });
+process.stdin.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.startsWith('{"type":"control_request"')) { fs.appendFileSync(GOT, line + '\\n'); process.stdout.write('> '); } } });
 setInterval(() => {}, 1 << 30);
 `;
     fs.writeFileSync(path.join(dirs.bin, 'claude'), standIn, { mode: 0o755 });
