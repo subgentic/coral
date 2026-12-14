@@ -7,6 +7,7 @@ const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { TOUCH_AREA } = require('./helpers/touch_area'); // a 44 px target is the tap area: the phone header draws Add task 32 px with a 44 px ::after (#26285)
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const board = 'goal-head-' + Date.now().toString(36);
@@ -20,7 +21,7 @@ const { coralReady } = require('./helpers/wait');
         const r = e => e && e.getBoundingClientRect();
         return { head: !!head, add: !!add, close: !!close, bar: !!(root && root.querySelector('.goals-pinbar')), order: add && close ? !!(add.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING) : null,
             primary: !!(close && close.classList.contains('btn-primary')), addPrimary: !!(add && add.classList.contains('btn-primary')), label: close && close.getAttribute('aria-label') || close && close.textContent.trim(),
-            addH: add && Math.round(r(add).height), closeH: close && Math.round(r(close).height), closeRight: close && Math.round(r(close).right), moreRight: q('.task-more-btn') ? Math.round(r(q('.task-more-btn')).right) : null, addLeft: add && Math.round(r(add).left),
+            addH: add && Math.round((${TOUCH_AREA})(add).h), closeH: close && Math.round(r(close).height), closeRight: close && Math.round(r(close).right), moreRight: q('.task-more-btn') ? Math.round(r(q('.task-more-btn')).right) : null, addLeft: add && Math.round(r(add).left),
             headRight: head && Math.round(r(head).right), headBottom: head && Math.round(r(head).bottom), listTop: tabs && Math.round(r(tabs).top), titleTop: title && Math.round(r(title).top), vw: innerWidth,
             sideways: document.documentElement.scrollWidth > innerWidth + 1, clipped: [add, close].some(b => b && (r(b).left < 0 || r(b).right > innerWidth + 0.5)) };
     })()`);
