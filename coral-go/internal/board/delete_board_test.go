@@ -13,7 +13,7 @@ import (
 
 // Everything a board has, with the table and key column it is in: DeleteProject must leave none of it for the deleted board and all of it for another.
 var boardOwnedRows = []struct{ table, col string }{
-	{"board_ask_task_snapshots", "project"}, {"board_goal_task_moves", "board_id"},
+	{"agent_team_templates", "project"}, {"board_ask_task_snapshots", "project"}, {"board_goal_task_moves", "board_id"},
 	{"board_message_sessions", "project"}, {"chief_check_messages", "project"},
 	{"board_subscribers", "project"}, {"board_messages", "project"}, {"board_reminders", "project"}, {"board_join_notices", "project"}, {"board_groups", "project"},
 	{"board_tasks", "board_id"}, {"board_settings", "project"}, {"board_waits", "project"}, {"board_working_modes", "board_id"},
