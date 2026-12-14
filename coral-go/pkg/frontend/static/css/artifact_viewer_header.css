@@ -328,3 +328,4 @@
 .artifact-viewer .av-bar[data-toolbar-slot] { min-width: 230px; }
 .artifact-viewer .artifact-viewer-actions[data-toolbar-slot] { min-width: 230px; }
 .artifact-viewer .artifact-viewer-sharewrap[data-toolbar-slot] { min-width: 44px; }
+.artifact-review-retry { min-height: var(--control-touch-height, 44px); }

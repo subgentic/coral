@@ -23,6 +23,10 @@ const [reviewDrafts, { showConfirmModal }, { createComment, sendComment }, { res
 const HEX = /(?:sha256:|coral:\/\/artifacts\/)?([a-f0-9]{64})$/i;
 const rowHex = a => HEX.exec(a.uri || a.digest || a.id || '')?.[1]?.toLowerCase() || '';
 
+/** The review's state is read in this long, then the viewer says it could not be read (task #26584: a phone sat on 'Review: Loading…' with no Approve, for good). */
+export const REVIEW_STATE_SECONDS = 12;
+const withinSeconds = (promise, seconds) => new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('The review did not answer.')), seconds * 1000); promise.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); }); });
+
 /** The team's row for the artifact and the state of its review: pending, changes, approved or reviewed (the old Mark reviewed); null when it was never for review. */
 export async function reviewStateOf(team, hex, { fresh = false } = {}) {
     const { reviewOfTeam } = await importOnce('./inbox_reviews.js');
@@ -537,8 +541,10 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
             if (!opts.board || opts.sourceNamed === false) { settled(); return; }
             const team = identityKey(opts.server, opts.board);
             let s = null;
-            try { s = await reviewStateOf(team, hex); } catch { s = null; }
+            let failed = false;
+            try { s = await withinSeconds(reviewStateOf(team, hex), REVIEW_STATE_SECONDS); } catch { s = null; failed = true; } // a read that fails or never answers is not 'not for review': the viewer says so, with Retry (task #26584)
             if (g !== gen) return;
+            if (failed) { settled(); return { failed: true }; }
             sendCtx = { team, hex, server: opts.server, filename: opts.filename || '', inReview: !!s && (s.state === 'pending' || s.state === 'changes') }; syncSendItem();
             if (!s) { settled(); return; }
             tray.destroy();
