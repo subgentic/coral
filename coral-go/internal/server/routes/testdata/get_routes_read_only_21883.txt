@@ -93,6 +93,7 @@ GET /api/record-actors view
 GET /api/pinned-folders view
 GET /api/proposals view
 GET /api/queues view
+GET /api/resource-spread view
 GET /api/resources view
 GET /api/resources/{name} view
 GET /api/review-drafts/counts view
@@ -201,6 +202,7 @@ GET /api/workflows/{workflowID}/runs interact
 GET /api/worktrees launch
 GET /ws/coral view
 GET /ws/terminal/{name} view
+GET /api/merges view
 GET /api/merges/queues view
 GET /api/merges/queues/{id} view
 GET /api/queues/templates view
