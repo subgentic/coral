@@ -131,8 +131,8 @@ func TestManagePlanValidation(t *testing.T) {
 	require.Equal(t, 201, code, "%v", v)
 	assert.Equal(t, "stop", v["kind"])
 	assert.Equal(t, "user@box.example.com:22", v["target"], "the target is the registry's")
-	code, _ = me.plan(t, "remove", nil)
-	assert.Equal(t, 409, code, "two things at once for one server")
+	code, v2 := me.plan(t, "remove", nil)
+	assert.Equal(t, 201, code, "a plan that never ran is replaced by the next one (task #26559): %v", v2)
 }
 
 func TestManageStopKeepsEverythingButTheRunningCoral(t *testing.T) {
@@ -424,20 +424,155 @@ func TestManageUpgradePlanSaysWhetherTheAgentsSurviveTheRestart(t *testing.T) {
 	}
 }
 
-// #12263: a plan that is Done holds nothing: the next Upgrade, Stop or Remove for that server starts at once, with no hub restart and no Close. One that is still going holds the server (409).
+// #12263: a plan that is Done holds nothing: the next Upgrade, Stop or Remove for that server starts at once, with no hub restart and no Close.
 func TestAFinishedPlanDoesNotHoldTheServersLock(t *testing.T) {
 	me := newManageEnv(t)
 	_, v := me.plan(t, "stop", nil)
 	first := v["plan"].(string)
-	code, _ := me.plan(t, "upgrade", nil)
-	assert.Equal(t, 409, code, "a plan that has not run holds the server")
 	me.connectAndRun(t, first, map[string]any{}, 202)
 	me.waitPhase(t, first, "done")
-	code, v = me.plan(t, "upgrade", nil)
+	code, v := me.plan(t, "upgrade", nil)
 	require.Equal(t, 201, code, "a Done plan is not in the way: %v", v)
 	assert.Equal(t, "upgrade", v["kind"])
-	code, _ = me.plan(t, "stop", nil)
-	assert.Equal(t, 409, code, "and the new one holds it in its turn")
+}
+
+// Task #26559 (the Operator: "something is already in progress for that server" under a setup that had failed): a plan that FAILED holds nothing either; its page says "You can start again", and
+// starting again works at once, not 15 minutes later.
+func TestAFailedPlanDoesNotHoldTheServer(t *testing.T) {
+	me := newManageEnv(t) // health keeps the old version, so the upgrade fails at its check
+	_, v := me.plan(t, "upgrade", nil)
+	plan := v["plan"].(string)
+	me.connectAndRun(t, plan, map[string]any{"accept_terms": true, "terms_sha256": terms.EULADigest()}, 202)
+	me.waitPhase(t, plan, "failed")
+	code, v := me.plan(t, "upgrade", nil)
+	require.Equal(t, 201, code, "a failed plan is not in the way: %v", v)
+}
+
+// Task #26559: a plan that was made and never run (the tab was closed, the dialog left, the page refreshed) does not lock the computer: the next plan for it replaces it, at each waiting phase. The
+// old plan is gone: its connect and run find no such setup, so it can never act after the new one was made.
+func TestAPlanThatNeverRanIsReplacedByTheNextOne(t *testing.T) {
+	for _, upTo := range []string{"planned", "connected"} {
+		t.Run(upTo, func(t *testing.T) {
+			me := newManageEnv(t)
+			_, v := me.plan(t, "stop", nil)
+			old := v["plan"].(string)
+			if upTo == "connected" {
+				_, st := me.do("POST", "/api/servers/provision/"+old+"/connect", nil)
+				require.Equal(t, "connected", st["phase"])
+			}
+			code, v := me.plan(t, "upgrade", nil)
+			require.Equal(t, 201, code, "a plan left at %s is replaced: %v", upTo, v)
+			code, _ = me.do("GET", "/api/servers/provision/"+old, nil)
+			assert.Equal(t, 404, code, "the replaced plan is gone")
+			code, _ = me.do("POST", "/api/servers/provision/"+old+"/connect", nil)
+			assert.Equal(t, 404, code, "the replaced plan cannot connect")
+			code, _ = me.do("POST", "/api/servers/provision/"+old+"/run", map[string]any{})
+			assert.Equal(t, 404, code, "the replaced plan cannot run")
+			b, _ := os.ReadFile(me.tmuxLog)
+			assert.Empty(t, string(b), "nothing was stopped")
+		})
+	}
+}
+
+// Task #26559: a plan that IS acting on the computer holds it, and the 409 names it (its id, action, phase and start), so the page can show what is happening with a way to watch it and Cancel. A
+// Cancel frees the computer at once.
+func TestAPlanActingOnTheComputerIsNamedInTheConflict(t *testing.T) {
+	me := newManageEnv(t)
+	release := make(chan struct{})
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+	me.p.install = func(ctx context.Context, p *provisionPlan, _ sshprov.Arch) error {
+		select { // the install is under way until the test lets it go, or the plan is cancelled
+		case <-release:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		p.setStep("install", stepOK, "Installed.")
+		return nil
+	}
+	before := time.Now().UTC().Add(-time.Second)
+	_, v := me.plan(t, "upgrade", nil)
+	plan := v["plan"].(string)
+	me.connectAndRun(t, plan, map[string]any{"accept_terms": true, "terms_sha256": terms.EULADigest()}, 202)
+	code, busy := me.plan(t, "upgrade", nil)
+	require.Equal(t, 409, code, "%v", busy)
+	assert.Equal(t, "in_progress", busy["code"])
+	assert.Equal(t, plan, busy["plan"])
+	assert.Equal(t, "upgrade", busy["kind"])
+	assert.Equal(t, "running", busy["phase"])
+	assert.Equal(t, "Coral is already doing something on this computer.", busy["error"])
+	started, err := time.Parse(time.RFC3339, busy["started"].(string))
+	require.NoError(t, err)
+	assert.False(t, started.Before(before), "started is when the plan was made")
+	code, _ = me.do("DELETE", "/api/servers/provision/"+plan, nil)
+	require.Equal(t, 200, code)
+	code, v = me.plan(t, "upgrade", nil)
+	require.Equal(t, 201, code, "a cancelled plan frees the computer: %v", v)
+}
+
+// Task #26559 (a user on v2.1.46: "Devbox stuck in a state where it cannot be started after trying to start Coral and failing ... Clicking Stop Coral gives the same error"): Stop Coral and Remove are
+// always the way out. A start that failed holds nothing; one that is stuck (the far Coral never answers) is cancelled by the Stop or Remove, whose own run waits for it to end and then does its job.
+func TestStopAndRemoveAreAlwaysTheWayOut(t *testing.T) {
+	for _, c := range []struct {
+		name, action string
+		stuck        bool
+		run          map[string]any
+	}{
+		{"a failed start, then Stop", "stop", false, map[string]any{}},
+		{"a stuck start, then Stop", "stop", true, map[string]any{}},
+		{"a stuck start, then Remove", "remove", true, map[string]any{"confirm": "ssh-box"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			me := newManageEnv(t)
+			var hmu sync.Mutex
+			stuck, cancelled := c.stuck, false
+			waiting := make(chan struct{}) // closed when the start is waiting for an answer that never comes
+			me.p.checkHealth = func(ctx context.Context, _ *store.RemoteServer, _ string) RemoteHealth {
+				hmu.Lock()
+				s := stuck
+				hmu.Unlock()
+				if s { // the far Coral never answers until the run that asks is cancelled
+					close(waiting)
+					<-ctx.Done()
+					hmu.Lock()
+					stuck, cancelled = false, true
+					hmu.Unlock()
+				}
+				return RemoteHealth{Status: store.RemoteStatusUnreachable}
+			}
+			if !c.stuck {
+				require.NoError(t, os.WriteFile(filepath.Join(me.dir, "startexit"), []byte("1"), 0o600)) // the start command fails
+			}
+			_, v := me.plan(t, "start", nil)
+			start := v["plan"].(string)
+			me.connectAndRun(t, start, map[string]any{}, 202)
+			if c.stuck {
+				select {
+				case <-waiting:
+				case <-time.After(10 * time.Second):
+					t.Fatal("the start never asked whether Coral answers")
+				}
+			} else {
+				me.waitPhase(t, start, "failed")
+			}
+			code, v := me.plan(t, c.action, nil)
+			require.Equal(t, 201, code, "%s is the way out: %v", c.action, v)
+			if c.stuck {
+				code, _ = me.do("GET", "/api/servers/provision/"+start, nil)
+				assert.Equal(t, 404, code, "the stuck start was cancelled")
+			}
+			me.connectAndRun(t, v["plan"].(string), c.run, 202)
+			me.waitPhase(t, v["plan"].(string), "done")
+			hmu.Lock()
+			defer hmu.Unlock()
+			assert.Equal(t, c.stuck, cancelled, "the stuck start's run was cancelled")
+		})
+	}
 }
 
 // #12263 (Security): deleting the data never removes a link or a folder that is not a Coral's: the step fails in its own words, nothing is deleted, and the server stays on the hub's list.

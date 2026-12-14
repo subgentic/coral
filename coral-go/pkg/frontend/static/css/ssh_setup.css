@@ -42,3 +42,5 @@
 .ssh-setup .ssh-help { color: var(--text-primary); } /* the help under a field is what the person reads to decide: full text colour, not the dim one */
 .ssh-backend, .ssh-datadir { margin-top: var(--space-md); }
 .ssh-datadir-row button { white-space: normal; max-width: 100%; height: auto; min-height: var(--control-height); text-align: center; } /* the words wrap at large text instead of running off the page */
+.ssh-details > summary { cursor: pointer; width: fit-content; color: var(--text-secondary); } /* the help behind Details (task #26559): the least text that works, the rest one click away */
+@media (max-width: 767px), (pointer: coarse) { .ssh-details > summary { line-height: var(--control-touch-height, 44px); min-width: 44px; } }
