@@ -18,6 +18,7 @@
  .desktop-team-line > [data-on-click="desktop-team-open"] > span:not(.desktop-team-dot) { flex: 1; min-width: 0; }
  .desktop-team-line strong, .desktop-worker strong { font-size: var(--fs-md); }
  .desktop-team-line small, .desktop-worker small { display: block; color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ .desktop-team-line .desktop-team-pulse { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
  .desktop-team-count { margin-left: 4px; }
  .desktop-team-count, .desktop-team-computer { color: var(--text-muted); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
  .desktop-team-computer { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0 3px; }
