@@ -247,7 +247,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
             if (!Array.isArray(rows)) throw new Error('Question choices were not a list.');
             const current = rows.find(row => row.kind === 'ask' && row.board === a.board && String(row.id) === String(a.id));
             if (current && dlg.isConnected && !sending) { a.buttons = Array.isArray(current.buttons) ? current.buttons : []; drawOffers(); sync(); }
-        }).catch(() => { if (dlg.isConnected && !sending) err.textContent = 'Could not load answer choices. Close and reopen the question to try again.'; });
+        }).catch(() => { if (dlg.isConnected && !sending) shortcut.textContent += ' Answer buttons could not be loaded; your reply still sends.'; }); // a plain note, not an error: the reply path is unaffected
     }
     return dlg;
 }

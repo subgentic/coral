@@ -49,7 +49,8 @@ type operatorAskRow struct {
 	Cut      bool   `json:"cut,omitempty"`
 	At       string `json:"at"`
 	// Buttons the asker declared on a question (#11643), in order, with their state (pending, used); the Operator's click claims one through the claim route.
-	Buttons []board.AskButton `json:"buttons,omitempty"`
+	// A pointer: a question with none has an empty list ("buttons": []), which tells the page it need not read the list again to find out; a row of any other kind leaves it out.
+	Buttons *[]board.AskButton `json:"buttons,omitempty"`
 	// GoalID and TaskID are the goal and the task the question is about (#12164), checked to be of its team when it was posted, with their titles cleaned and cut; absent for none.
 	GoalID           int64  `json:"goal_id,omitempty"`
 	TaskID           int64  `json:"task_id,omitempty"`
@@ -142,7 +143,7 @@ func (h *BoardHandler) OperatorAsks(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			text, cut := operatorAskText(a.Content)
-			rows = append(rows, operatorAskRow{Board: p.Project, BoardLabel: clitext.CleanName(p.BoardLabel), Kind: "ask", ID: a.MessageID, Asker: clitext.CleanName(a.Asker), Text: text, Cut: cut, At: a.At.UTC().Format(timefmt.Layout), Buttons: withButtons[a.MessageID],
+			rows = append(rows, operatorAskRow{Board: p.Project, BoardLabel: clitext.CleanName(p.BoardLabel), Kind: "ask", ID: a.MessageID, Asker: clitext.CleanName(a.Asker), Text: text, Cut: cut, At: a.At.UTC().Format(timefmt.Layout), Buttons: buttonsOf(withButtons[a.MessageID]),
 				GoalID: subjects[a.MessageID].GoalID, TaskID: subjects[a.MessageID].TaskID, GoalTitle: links.goalTitle(ctx, subjects[a.MessageID].GoalID), TaskTitle: links.taskTitle(ctx, subjects[a.MessageID].TaskID), MayNoLongerApply: subjects[a.MessageID].MayNoLongerApply, TaskInReview: subjects[a.MessageID].TaskInReview, Key: keys[a.MessageID]})
 		}
 		markSuperseded(rows, boardStart)
@@ -365,4 +366,12 @@ func askIDsOf(a []board.AnsweredGoalAsk) []int64 {
 		ids[i] = x.MessageID
 	}
 	return ids
+}
+
+// buttonsOf points at the buttons of a question, an empty list for none (never nil), so the row says "no choices" rather than leaving the field out.
+func buttonsOf(b []board.AskButton) *[]board.AskButton {
+	if b == nil {
+		b = []board.AskButton{}
+	}
+	return &b
 }

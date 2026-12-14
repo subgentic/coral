@@ -156,7 +156,7 @@ func operatorAsksNormalised(t *testing.T, body []byte) string {
 
 // operatorAsksPins: the digests of the seed's two answers as main (64b7069e9c) gave them, before the change of task #25541; since task #25671 the rows come in exact time order (the stored stamps carry microseconds), so which 200 of the 300 the answer holds changed and the rows are sorted before the digest.
 var operatorAsksPins = map[string]string{
-	"/api/operator-asks": "5375a0b33c2bd8f4",
+	"/api/operator-asks": "fde82213182552b8", // was 5375a0b33c2bd8f4 before task #26312: a question with no buttons now says "buttons": []
 	// ?paged=1 has no pin: its first page is the first rows in time order, and which rows tie on the clock differs between Windows and macOS (task #25671).
 }
 

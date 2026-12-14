@@ -83,6 +83,7 @@ func TestOperatorAsksListsWhatAgentsAskedTheOperatorAndTheirReplyClosesIt(t *tes
 	assert.EqualValues(t, toOp.ID, rows[0]["id"])
 	assert.Contains(t, rows[0]["text"], "which of the two designs")
 	assert.NotContains(t, rows[0]["text"], "\u202e", "the text is cleaned")
+	assert.Equal(t, []any{}, rows[0]["buttons"], "a question with no buttons says so (an empty list), so the page need not read the list again to find out (#26312)")
 
 	// an operator wait is in the same list
 	_, err = bs.RegisterWait(ctx, "team", "Dev", "claude-x", board.WaitOperator, "", "may I delete the old table?", time.Hour)
