@@ -6,7 +6,8 @@ import { onBuilt } from './lazy_dom.js';
 const shownPane = modal => [...modal.querySelectorAll('.settings-pane')].find(p => !p.hidden);
 const copyBtn = modal => shownPane(modal)?.querySelector('.agent-copy, .agent-copy-labelled'); // the section's own copy button (settings_modal.js), not drawn on a phone
 
-onBuilt('settings-modal', modal => {
+/** Puts the ← in a section bar with ⋯ and ✕ (once). Exported so the module has a name to share in its lazy group (bundle_lazy.go). */
+export function addPaneBar(modal) {
     const back = modal.querySelector('.settings-panes > .settings-back');
     if (!back) return;
     const bar = document.createElement('div'); bar.className = 'settings-pane-bar';
@@ -21,4 +22,5 @@ onBuilt('settings-modal', modal => {
     const fit = () => wrap.toggleAttribute('hidden', !copyBtn(modal)); // nothing to copy: no ⋯
     document.addEventListener('coral-settings-group', fit);
     bar.append(tools); fit();
-});
+}
+onBuilt('settings-modal', addPaneBar);
