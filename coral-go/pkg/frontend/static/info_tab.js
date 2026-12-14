@@ -183,7 +183,7 @@ export async function showInfoTab() {
         if (!current()) return;
         backgroundJobs = m;
         return m.showBackgroundJobs({ name, sid, server, current, type: s.agent_type });
-    });
+    }).catch(() => {});
     const { loadAgentSections } = await importOnce('./agent_info_sections.js'); // a lazy module loads the others through importOnce, so a failed load is retried
     if (!current()) return;
     if (s.agent_type !== 'terminal') await importOnce('./agent_reminders.js').then(async m => {
