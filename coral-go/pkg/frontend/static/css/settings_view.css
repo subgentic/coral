@@ -159,3 +159,4 @@
 .provider-card-body .sv-row .sv-error { grid-column: 2; }
 
 @media (min-width: 761px) { .sv-custom:has(> .row-size-setting) { display: flex; justify-content: flex-end; } }
+@media (max-width: 639px) { #settings-modal .sv .sv-row[data-key="agents_defaults"] { display: none; } } /* a phone's section bar already says the section's name: a sub-heading that repeats it (Defaults > Defaults) is not drawn (task #26252) */

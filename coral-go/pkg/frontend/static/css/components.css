@@ -3362,7 +3362,6 @@ a.ibx-open, a.ibx-open:visited { color: var(--link-text); }
         #settings-modal[data-screen="pane"] .settings-pane > .agent-copy-hrow { margin: 0; }
         #settings-modal[data-screen="pane"] .settings-pane > .agent-copy-hrow > :is(.agent-copy, .agent-copy-labelled) { display: none; }
         #settings-modal[data-screen="pane"] .settings-pane .settings-pane-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-        #settings-modal .sv-row[data-echoes-title] { display: none; }
     }
     /* the (i) stays a 1.5rem circle at every size (#6042, #6750); its 44 px touch target is the invisible ::after below */
     .settings-row > dt > label { flex: 0 1 auto; min-width: 0; } /* the label wraps so its (i) button stays beside it, not on a row of its own (#5057) */

@@ -150,7 +150,6 @@ export function mountSettingsView(host, spec) {
         const t = field.type || 'text';
         const row = node('div', `sv-row sv-row-${t}${field.wide ? ' sv-row-wide' : ''}${field.compact ? ' sv-row-compact' : ''}`);
         row.dataset.key = field.key;
-        if (field.echoesTitle) row.setAttribute('data-echoes-title', ''); // a sub-heading that repeats its section's name (Defaults > Defaults): a phone does not draw it (components.css, task #26252)
         if (t === 'heading' || t === 'notice') { // a row that holds no value: a sub-heading with its line, or text the caller draws (a note with a link)
             const help = typeof field.help === 'string' ? { text: field.help } : field.help || null; // a heading's line may have its Learn more too
             if (t === 'heading') {

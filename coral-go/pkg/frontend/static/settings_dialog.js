@@ -13,6 +13,7 @@ const { hideSettingsModal, applySettings } = await importOnce('./settings_save.j
 const { wireSettingsRisks } = await importOnce('./settings_risks.js');
 const { wireSettingsAutosave } = await importOnce('./settings_autosave.js');
 const { setSettingsAtOpen, setPayloadAtOpen } = await importOnce('./settings_snapshots.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
+await importOnce('./settings_pane_bar.js'); // a phone's ⋯ and ✕ in a section's bar (task #26252), off the start path (task #26319)
 
 export { hideSettingsModal, applySettings }; // the dialog's public surface stays here; closing and Save live in settings_save.js (#8383)
 
