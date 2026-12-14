@@ -16,7 +16,7 @@ const KINDS = Object.entries(KIND_WORDS);
 const IMAGE_LIMITS = { max: 3, max_bytes: 5 * 1048576, types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] }; // GET /api/feedback's, when it answers
 /** The send screen's privacy line (#674), what coral-hub asked the person to be told. Interim words: coral-hub's final wording drops in here. It is about
  *  the Hub path only: "Email us instead" is the person's own mail. */
-export const PRIVACY_WORDS = 'What you send (your message, a reply-to email if you give one, any images, and the diagnostics if ticked) is stored by Coral Hub, where its operators read it in the admin console. It is kept for up to 37 days, and Coral Hub sends no email about it. To have it deleted, quote the reference shown after you send.';
+export const PRIVACY_WORDS = 'Coral Hub keeps what you send for up to 37 days, for its operators to read. It sends no email. To have it deleted, quote the reference you get after sending.';
 const kindWord = kind => (KIND_WORDS[kind] || KIND_WORDS.feedback).toLowerCase();
 
 /** When a limit ends, as the person reads a time: "3:45 PM", or with the day when it is not within the next 20 hours. */
@@ -122,7 +122,7 @@ export async function showFeedback(opener = document.activeElement) {
     const replyLabel = el('label', 'feedback-label', 'Reply-to email (optional)'); replyLabel.htmlFor = 'feedback-reply';
     const reply = el('input', 'field feedback-reply'); reply.id = 'feedback-reply'; reply.type = 'email'; reply.autocomplete = 'email'; reply.maxLength = 254;
     reply.placeholder = 'you@example.com';
-    const replyHint = el('p', 'feedback-hint', 'Only sent if you fill it in, so we can answer you.'); replyHint.id = 'feedback-reply-hint';
+    const replyHint = el('p', 'feedback-hint', 'Only if you want a reply.'); replyHint.id = 'feedback-reply-hint';
     reply.setAttribute('aria-describedby', 'feedback-reply-hint');
 
     // Images (#620 revision 2): a picker, drop and paste; the server checks each one from its bytes and removes its metadata.
@@ -134,8 +134,8 @@ export async function showFeedback(opener = document.activeElement) {
     const addBtn = el('button', 'btn feedback-add-image', 'Add images'); addBtn.type = 'button'; addBtn.id = 'feedback-add-image';
     addBtn.setAttribute('aria-describedby', 'feedback-images-hint');
     const thumbs = el('ul', 'feedback-thumbs'); thumbs.id = 'feedback-thumbs'; thumbs.setAttribute('aria-labelledby', 'feedback-images-label');
-    const picsHint = el('p', 'feedback-hint', `Up to ${limits.max} PNG, JPEG, GIF or WebP images, ${Math.floor(limits.max_bytes / 1048576)} MB each. You can also paste or drop them here.`); picsHint.id = 'feedback-images-hint';
-    const picsNote = el('p', 'feedback-hint feedback-images-note', 'Images are sent as you attach them, with their location and camera details removed. Check them for anything private (names, addresses, keys) before you send.');
+    const picsHint = el('p', 'feedback-hint', `Up to ${limits.max} images, ${Math.floor(limits.max_bytes / 1048576)} MB each. You can paste or drop them here.`); picsHint.id = 'feedback-images-hint';
+    const picsNote = el('p', 'feedback-hint feedback-images-note', 'Location details are removed. Check them for anything private first.');
     const picsMsg = el('p', 'feedback-hint feedback-error feedback-images-msg'); picsMsg.id = 'feedback-images-msg'; picsMsg.setAttribute('role', 'alert'); // why a file was not added, next to the images
     const picsRow = el('div', 'feedback-images-row'); picsRow.append(addBtn, picker);
     picsBox.append(picsLabel, picsRow, thumbs, picsMsg, picsHint, picsNote);
@@ -149,8 +149,8 @@ export async function showFeedback(opener = document.activeElement) {
         const li = el('li'); li.append(el('span', 'feedback-included-name', label + ': '), el('span', 'feedback-included-value', value)); list.append(li);
     }
     what.append(summary, list,
-        el('p', 'feedback-hint', 'Nothing else: no install ID, no file paths, no agent, session or board content, and no logs.'),
-        el('p', 'feedback-hint', 'Feedback is sent only when you press Send. It is separate from usage analytics, and is sent even when telemetry is turned off.'));
+        el('p', 'feedback-hint', 'Nothing else: no IDs, file paths, agent content or logs.'),
+        el('p', 'feedback-hint', 'Sent only when you press Send, even with telemetry off.'));
 
     const status = el('p', 'feedback-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     // Coral Hub refused an image (too large or unreadable for it, or images off there): the person may send the rest without them, never automatically

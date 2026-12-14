@@ -109,10 +109,10 @@ const EMAIL = 'feedback@example.com';
         stub = { post: { code: 200, body: { ok: true, id: 'FB-1234<b>x</b>' } } };
         await open();
         s = await dialog();
-        check('with a Hub, the send screen says what is sent, who reads it, for how long, that the Hub sends no email, and how to have it deleted (#674)', /What you send/.test(s.privacy) && /admin console/.test(s.privacy) && /up to 37 days/.test(s.privacy) && /Coral Hub sends no email/.test(s.privacy) && /quote the reference/.test(s.privacy), JSON.stringify(s));
+        check('with a Hub, the send screen says what is sent, who reads it, for how long, that the Hub sends no email, and how to have it deleted (#674)', /Coral Hub keeps what you send/.test(s.privacy) && /its operators/.test(s.privacy) && /up to 37 days/.test(s.privacy) && /It sends no email/.test(s.privacy) && /quote the reference/.test(s.privacy), JSON.stringify(s));
         check('the form: Bug report or Feedback (Bug report first), the message focused, the counter, diagnostics ticked', JSON.stringify(s.kinds) === '["Bug report","Feedback"]' && s.kind === 'bug' && s.focus === 'feedback-message' && s.count === '0 / 10,000' && s.diag && s.send, JSON.stringify(s));
         check("What's included names exactly the five values, with this Coral's", JSON.stringify(s.included) === JSON.stringify(['Coral version: 9.9.9-test', 'Build tier: dev', 'Operating system and architecture: windows / amd64', 'Terminal backend: pty']), JSON.stringify(s.included));
-        check("What's included says nothing else is sent, and that feedback is apart from telemetry", /no install ID, no file paths, no agent, session or board content, and no logs/.test(s.includedText) && /even when telemetry is turned off/.test(s.includedText), s.includedText);
+        check("What's included says nothing else is sent, and that feedback is apart from telemetry", /no IDs, file paths, agent content or logs/.test(s.includedText) && /even with telemetry off/.test(s.includedText), s.includedText);
         await ev(`document.querySelector('#feedback-dialog details').open = true, true`);
         await shot('dialog');
 
@@ -170,7 +170,7 @@ const EMAIL = 'feedback@example.com';
             d.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })); const over = d.classList.contains('feedback-dropping');
             d.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); return over && !d.classList.contains('feedback-dropping'); })()`);
         s = await dialog();
-        check('images: an Add images button, the limits and a reminder to check them for anything private', s.images && /Up to 3 PNG, JPEG, GIF or WebP images, 5 MB each/.test(await ev(`document.getElementById('feedback-images-hint').textContent`))
+        check('images: an Add images button, the limits and a reminder to check them for anything private', s.images && /^Up to 3 images, 5 MB each\. You can paste or drop them here\.$/.test(await ev(`document.getElementById('feedback-images-hint').textContent`))
             && /anything private/.test(await ev(`document.querySelector('.feedback-images-note').textContent`)), JSON.stringify(s));
         await pick([['first shot.png', 'image/png']]);
         s = await dialog();
