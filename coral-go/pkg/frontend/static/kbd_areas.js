@@ -35,6 +35,10 @@ const inMenu = t => !!t && t instanceof Element && !!t.closest('[role="menu"], [
 
 const SIDE_LISTS = ['live-sessions-list', 'inbox-nav-list', 'automations-nav-list', 'skills-nav-list', 'queue-nav-list', 'docs-nav-list', 'cost-nav-list', 'history-sessions-list'];
 const sideRoot = () => SIDE_LISTS.map($).find(e => e && shown(e)) || null;
+const itemRoot = () => {
+    const detail = vis('.inbox-item-body, .goals-detail-col, .inbox-detail-pane, #agentic-detail-pane, #wf-detail-container, #wf-run-detail-container')[0];
+    return detail || (shown($('command-input')) ? $('command-pane') || $('command-input') : null);
+};
 const control = row => row.querySelector('.dt-primary') || [...row.querySelectorAll('button, a[href]')].find(b => !b.disabled && !b.classList.contains('dt-star') && shown(b)) || null;
 
 /** The five areas, in the order F6 walks them. root: the element the name and the line are drawn along; stops: what the keyboard lands on, in order; unit: the box the ring is drawn on. */
@@ -44,12 +48,12 @@ const AREAS = [
       stops: r => r.id === 'live-sessions-list' ? vis('li.session-group-header, li.session-group-item[data-session-id]', r) : vis('.view-list-item, li.session-item, #docs-nav-list button', r).filter(b => !b.classList.contains('sidebar-kebab-btn')) },
     { id: 'centre', name: () => (($('group-table-view')?.dataset.group || '').endsWith(':needs') ? 'Needs you list' : 'List'), root: () => (shown($('group-table-view')) ? $('group-table-view') : null),
       stops: r => [...r.querySelectorAll('.ir-row, tbody tr[data-key]')].filter(shown).map(r => r.matches('.ir-row') ? r : control(r)).filter(Boolean), unit: s => s.closest('.ir-row, tr') },
-    { id: 'item', name: () => 'Chat', root: () => (shown($('command-input')) ? $('command-pane') || $('command-input') : null), stops: () => (shown($('command-input')) && !$('command-input').disabled ? [$('command-input')] : []) },
+    { id: 'item', name: () => itemRoot()?.contains($('command-input')) ? 'Chat' : 'Item', root: itemRoot, stops: r => r.contains($('command-input')) ? (shown($('command-input')) && !$('command-input').disabled ? [$('command-input')] : []) : vis('button, a[href], input, select, textarea, [tabindex="0"]', r) },
     { id: 'right', name: () => 'Right sidebar', row: true, root: () => (shown($('agentic-state')) ? $('agentic-state') : null), stops: r => r.querySelector('.agentic-panel.active')?.contains(document.activeElement) ? vis('.ir-row, tbody tr[data-key] .dt-primary, button, a[href], [tabindex="0"]', r.querySelector('.agentic-panel.active')).filter(e => !e.closest('.ir-row') || e.matches('.ir-row')) : vis('.agentic-state-tabs .agentic-tab', r) },
 ];
 const byId = id => AREAS.find(a => a.id === id);
 const live = () => AREAS.filter(a => { const r = a.root(); return r && a.stops(r).length; });
-const areaOf = t => t instanceof Element ? AREAS.find(a => { const r = a.root(); return r && r.contains(t); }) : null;
+const areaOf = t => t instanceof Element ? [byId('item'), ...AREAS.filter(a => a.id !== 'item')].find(a => { const r = a.root(); return r && r.contains(t); }) : null;
 const keyOf = s => s ? (s.dataset.sessionId || s.dataset.rowKey || s.dataset.key || s.closest?.('tr[data-key]')?.dataset.key || s.id || s.textContent.trim().slice(0, 40)) : '';
 
 const memory = {}; // area id -> the stop's key the keyboard was last on

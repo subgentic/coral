@@ -41,7 +41,9 @@ function buildShortcuts(mac = onMac()) {
         for (const [keys, what, g] of rows) {
             if (g !== group) continue;
             const row = el('div', 'kbd-row'), dt = el('dt', 'kbd-keys');
-            keyChips(keys, mac).forEach((combo, i) => {
+            if (keys.includes(' then ')) {
+                keys.split(' then ').forEach((key, i) => { if (i) dt.append(el('span', 'kbd-or', ' then ')); dt.append(el('kbd', 'kbd-key', key)); });
+            } else keyChips(keys, mac).forEach((combo, i) => {
                 if (i) dt.append(el('span', 'kbd-or', 'or'));
                 const pair = el('span', 'kbd-combo'); // a key and its '+' stay on one line
                 combo.forEach((k, n) => {
