@@ -44,3 +44,8 @@
 .ssh-datadir-row button { white-space: normal; max-width: 100%; height: auto; min-height: var(--control-height); text-align: center; } /* the words wrap at large text instead of running off the page */
 .ssh-details > summary { cursor: pointer; width: fit-content; color: var(--text-secondary); } /* the help behind Details (task #26559): the least text that works, the rest one click away */
 @media (max-width: 767px), (pointer: coarse) { .ssh-details > summary { line-height: var(--control-touch-height, 44px); min-width: 44px; } }
+.ssh-full-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; } /* at the limit (task #26574): each action under way, with Watch and Cancel */
+.ssh-full-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-width: 0; }
+.ssh-full-what { min-width: 0; overflow-wrap: anywhere; }
+.ssh-full-buttons { display: flex; gap: 6px; }
+@media (max-width: 767px), (pointer: coarse) { .ssh-full-buttons .btn { min-height: var(--control-touch-height, 44px); min-width: 44px; } }
