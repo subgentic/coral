@@ -64,9 +64,20 @@ const BASE = require('./test_base').BASE;
             await ev(`document.querySelector('.info-bg-row').click(); true`);
             await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('TestBackground')`, 'output tail loaded');
             if(width===1280) {
-                await ev(`window.__jobOutput += '\\nnext output line'; true`);
+                await ev(`window.__jobCopy = document.querySelector('.info-bg-full button'); window.__jobCopy.focus(); window.__jobOutput += '\\nnext output line'; true`);
                 await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('next output line')`, 'the running output refreshes', 12000);
+                assert.equal(await ev(`document.activeElement === window.__jobCopy && window.__jobCopy.isConnected`),true,'unchanged polling retains the same focused Copy control');
+                await ev(`window.__jobTail=document.querySelector('.info-bg-tail');window.__jobTail.focus();window.__jobOutput='long output '+ 'x'.repeat(2000);window.__jobsFixture[1].status='stopped';true`);
+                await waitFor(`document.querySelector('.info-bg-tail')?.textContent.startsWith('long output')`, 'changed job list and long tail arrive', 12000);
+                assert.equal(await ev(`document.activeElement === document.querySelector('.info-bg-tail')`),true,'a changed list restores focus to the tail');
+                assert.deepEqual(await ev(`(() => {const p=document.querySelector('.info-bg-tail');return [p.tabIndex,p.getAttribute('role'),p.getAttribute('aria-label')];})()`),[0,'region','Last lines of coral-agent run --on epoch -- go test ./internal/server/... ./pkg/tunnel/... -count=1 -timeout 30m']);
+                await client.Input.dispatchKeyEvent({type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+                await client.Input.dispatchKeyEvent({type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+                await waitFor(`document.querySelector('.info-bg-tail').scrollLeft > 0`, 'the focused tail scrolls with the keyboard');
+                assert.ok(await ev(`parseFloat(getComputedStyle(document.querySelector('.info-bg-tail')).outlineWidth)>0`),'tail has a visible keyboard focus ring');
+                await ev(`window.__jobsFixture[1].status='exited';window.__jobOutput='<img src=x onerror="window.__jobXss=true">\\nTestBackground';true`);
             }
+            if(process.env.BG_JOBS_SHOTS) await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('TestBackground')`, 'the comparison output fixture is restored', 12000);
             assert.equal(await ev(`document.querySelectorAll('.info-bg-tail img').length`),0,'output is text, never HTML');
             assert.equal(await ev(`!!window.__jobXss`),false);
             assert.ok(await ev(`window.__jobReads.filter(u=>u.includes('/output?')).every(u=>u.endsWith('tail=4096'))`),'bounded tail');
@@ -94,6 +105,15 @@ const BASE = require('./test_base').BASE;
             await ev(`window.__jobsState.currentSession.agent_type=${JSON.stringify(type)}; window.__infoJobs.showInfoTab().then(()=>true)`);
             await waitFor(`document.querySelector('.info-bg-meta')?.textContent.includes(${JSON.stringify(type==='codex'?'Background terminal':'Job')})`,'agent kind');
         }
+        await ev(`window.__jobsFixture.push(...Array.from({length:7},(_,i)=>({...window.__jobsFixture[0],id:30+i,command:'extra '+i})));true`);
+        await waitFor(`!!document.getElementById('info-bg-more')`, 'Show all arrives on the next refresh', 12000);
+        await ev(`window.__jobMore=document.getElementById('info-bg-more');window.__jobMore.focus();window.__jobReadsBefore=window.__jobReads.length;true`);
+        await waitFor(`window.__jobReads.length > window.__jobReadsBefore`, 'unchanged list refresh', 12000);
+        assert.equal(await ev(`document.activeElement === window.__jobMore && window.__jobMore.isConnected`),true,'unchanged refresh preserves Show all');
+        await ev(`window.__jobsFixture[0].command += ' changed';window.__jobReadsBefore=window.__jobReads.length;true`);
+        await waitFor(`[...document.querySelectorAll('.info-bg-command')].some(x=>x.textContent.includes('changed'))`, 'changed list refresh', 12000);
+        assert.equal(await ev(`document.activeElement === document.getElementById('info-bg-more')`),true,'changed refresh restores Show all');
+        assert.ok(await ev(`[...document.querySelectorAll('.info-bg-job')].every(r=>getComputedStyle(r).opacity==='1')`),'ended rows retain full text contrast');
         await ev(`window.__jobsFixture=[];window.__infoJobs.showInfoTab().then(()=>true)`);
         assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'no jobs means no section');
         await ev(`window.__jobError=true;window.__infoJobs.showInfoTab().then(()=>true)`);
