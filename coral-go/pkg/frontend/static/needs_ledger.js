@@ -294,7 +294,7 @@ export function needsLedger(cfg) {
     function saveFile(row, save) { // the row leaves for Saved: the filled bookmark until it goes, then the keyboard on its neighbour (the button it was on is gone)
         const key = keyOf(row), node = root.querySelector(`.nl-row[data-needs-key="${CSS.escape(key)}"]`), shown = [...root.querySelectorAll('.nl-row')].filter(n => n.getClientRects().length), i = shown.indexOf(node), near = i < 0 ? '' : (shown[i + 1] || shown[i - 1])?.dataset.needsKey || '';
         const mark = node?.querySelector('.nl-save-later'), had = node?.contains(document.activeElement); if (node?.classList.contains('nl-saving')) return Promise.resolve();
-        const feedback = beginInboxAction(node, `Saving for later: ${row.review.name}…`);
+        const feedback = beginInboxAction(node, `Saving for later: ${row.review.name}…`, { leave: false, native: !!mark?.getClientRects().length }); // A visible bookmark supplies feedback without losing focus; a phone menu needs the row status.
         node?.classList.add('nl-saving'); if (mark) { mark.setAttribute('aria-disabled', 'true'); mark.querySelector('svg')?.setAttribute('fill', 'currentColor'); } // aria-disabled, not disabled: the keyboard stays on it, so the row keeps showing the filled bookmark until it goes
         return Promise.resolve().then(save).then(async () => {
             feedback.done();

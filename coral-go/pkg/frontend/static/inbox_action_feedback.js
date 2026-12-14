@@ -3,7 +3,7 @@
 const pending = new Map();
 const keyOf = node => node?.dataset.needsKey || node?.dataset.key;
 function paint(node, entry) {
-    if (!node || node.querySelector(':scope > .inbox-action-status:not(.inbox-action-error)')) return;
+    if (entry.native || !node || node.querySelector(':scope > .inbox-action-status:not(.inbox-action-error)')) return;
     node.style.setProperty('--inbox-action-height', `${node.getBoundingClientRect().height + 48}px`);
     node.querySelectorAll(':scope > .inbox-action-error').forEach(n => n.remove());
     node.classList.add('inbox-action-pending');
@@ -18,11 +18,11 @@ function paint(node, entry) {
     if (entry.leaving) node.classList.add('inbox-action-leaving');
 }
 export function restoreInboxAction(node) { const entry = pending.get(keyOf(node)); if (entry) paint(node, entry); }
-export function beginInboxAction(node, words, { leave = true, minDuration = 0 } = {}) {
+export function beginInboxAction(node, words, { leave = true, minDuration = 0, native = false } = {}) {
     const key = keyOf(node);
     if (!node || !key) return { done() {}, fail() {} };
     const active = pending.get(key); if (active) return active.handle;
-    const entry = { words, nodes: [], leaving: false, began: performance.now() };
+    const entry = { native, words, nodes: [], leaving: false, began: performance.now() };
     const reset = () => {
         if (pending.get(key) !== entry) return;
         clearTimeout(entry.timer); clearTimeout(entry.finishTimer); pending.delete(key);

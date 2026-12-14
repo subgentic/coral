@@ -1,4 +1,4 @@
-const { reviewInboxAction } = await importOnce('./inbox_action_feedback.js');
+const { reviewInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
 /* The Operator's review of an artifact a team tagged "for review" (#136584, #136588), in the artifact viewer: Approve (the row leaves Needs you, the uploading agent is told) and Request changes (a comment
  * on the whole document, sent to the uploader through the comments' own Send to agent, and the file remains visible, uncounted, while it is the agent's turn; its next version returns for review). The state is read from the team's artifact list (its tags and,
  * once decided, the time); the buttons show only for a pending one; through Coral Hub the owner has both: the change-request send is the owner's too (#11354). */
@@ -418,6 +418,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         if (unsent && !draftWarned) { draftWarned = true; showToast('Your comment is not sent yet. Send it first, or press Approve again to approve without it.', true); unsent.focus(); return; }
         draftWarned = false; // Approve approves: no question about the open threads, which stay as they are (task #23920, the Operator)
         deciding = true; syncHold();
+        await paintInboxAction(); // Paint the disabled decision before a fast accepted response replaces it.
         try { const out = await approveRow(was.team, was.row); sayApproved(was.row.name || 'the artifact', out); if (generation !== gen || cur?.hex !== was.hex) return; show({ ...cur, state: 'approved', at: out.review?.at || new Date().toISOString() }); onApproved?.(was.row); }
         catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
     });
@@ -455,6 +456,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         const was = cur, g = gen, current = () => g === gen && cur?.team === was.team && cur?.hex === was.hex;
         const feedback = reviewInboxAction(was.row, `Requesting changes: ${was.row.name}…`);
         clearProgress(); sending = true; syncSend(); text.readOnly = true; error.textContent = '';
+        await paintInboxAction(); // Keep the pressed submit visible for a frame before the decision can settle.
         let recorded = false, kept = false, older = false;
         try {
             const who = was.row.produced_by, images = tray.hexes();
