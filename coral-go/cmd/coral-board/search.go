@@ -17,7 +17,7 @@ import (
 	"github.com/subgentic/coral/internal/clitext"
 )
 
-const searchUsage = `Usage: coral-board search "<text>" [--source messages,tasks,goals,history] [--state S] [--goal N] [--assignee NAME] [--release vX.Y.Z]
+const searchUsage = `Usage: coral-board search "<text>" [--source messages,tasks,goals,history,artifacts] [--state S] [--goal N] [--assignee NAME] [--release vX.Y.Z]
                           [--from NAME] [--mentions NAME] [--agent NAME] [--author user|assistant] [--since T] [--until T] [--sort newest|oldest] [--limit N] [--cursor C] [--json]
                           [--system] [--team | --all | --operator-history]
 Searches this team's messages, tasks (title, body, completion message) and goals (title, outcome, done-when) and your past chats at once; --source picks some.
@@ -25,7 +25,7 @@ Every word must be there, in any order, in any field ("staging certificate" find
 double quotes inside the text to keep its words together. The best matches come first; --sort newest or oldest orders by time instead.
 Coral's own notices (the task queue's) are left out; --system brings them back. A hit shows its source, id, time (UTC), state and goal, and the words around the match.
 --since and --until take a time such as 2026-11-17T09:00:00Z, a date (2026-11-17, UTC) or how long ago (30m, 6h, 2d, 1w).
---source takes messages, tasks, goals, history (comma-separated; goal, task and chat are read as such). --state takes open (every task still to do, every goal not closed), a task's status (pending, in_progress, review_pending,
+--source takes messages, tasks, goals, history, artifacts (comma-separated; goal, task, chat and file are read as such); artifacts are files, found by name, task, goal or the question a file for review asks, and are in the search only when named: at your own level your team's own files, with --team your team's, with --all every team's (a file marked private is never found). --state takes open (every task still to do, every goal not closed), a task's status (pending, in_progress, review_pending,
 blocked, draft, completed, skipped) or a goal's state (proposed, active, done, dropped, blocked); --assignee NAME narrows the tasks to one assignee; --release vX.Y.Z narrows them to those planned for or shipped in that release (a hit says "planned v2.1.33" or "shipped in v2.1.33", both when they differ). Several filters must all hold.
 --agent and --author narrow the past chats (an agent's name; who spoke). The current chat is excluded by default; --include-current includes it. Chat turns in full: coral-agent history search / context.`
 
@@ -266,7 +266,7 @@ func printResults(boardName, text string, results []map[string]any, more bool, n
 	if workScope != "" {
 		fmt.Printf("Tasks and goals: %s (--team, --all and --operator-history widen only the messages and past chats).\n", clitext.Clean(workScope))
 	}
-	fmt.Println("A message: coral-board read --id <id>. A task: coral-board task detail <id>. A goal: coral-board goal show <id>. A past chat turn (history <session>@<n>): coral-agent history context <session> <n>.")
+	fmt.Println("A message: coral-board read --id <id>. A task: coral-board task detail <id>. A goal: coral-board goal show <id>. A file (artifact <id>): coral-agent artifact download coral://artifacts/<id>. A past chat turn (history <session>@<n>): coral-agent history context <session> <n>.")
 }
 
 // resultLine is one hit as a line (a goal's done-when on the line after, whole): the source and id, the time, the state, the assignee, then the title and the words around the match.
@@ -274,6 +274,12 @@ func printResults(boardName, text string, results []map[string]any, more bool, n
 func resultLine(r map[string]any, withDone bool) string {
 	src := clitext.Clean(str(r["source"]))
 	head := fmt.Sprintf("  %s #%.0f %s", src, num(r["id"]), whenShort(str(r["at"])))
+	if src == "artifact" { // a file: its id (for coral-agent artifact download) and the team it is on
+		head = fmt.Sprintf("  artifact %s %s", clitext.Clean(str(r["ref"])), whenShort(str(r["at"])))
+		if b := clitext.Clean(str(r["board"])); b != "" {
+			head += " (team " + b + ")"
+		}
+	}
 	if src == "history" { // a turn of a past chat: the session and the turn's place in it, for coral-agent history context
 		head = fmt.Sprintf("  history %s@%.0f %s", clitext.Clean(str(r["session"])), num(r["id"]), whenShort(str(r["at"])))
 	}

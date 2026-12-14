@@ -698,6 +698,8 @@ b GET /api/teams/detail/{name}/uncommitted
 b POST /api/teams/detail/{name}/commit
 b PUT /api/team-members/{memberID}/search-access
 b GET /api/search-access/log
+b PUT /api/board-search-access
+b GET /api/board-search-access
 b PUT /api/teams/detail/{name}/knowledge/{agentName}
 b PUT /api/themes/{name}
 b PUT /api/views/{id}

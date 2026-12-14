@@ -358,6 +358,10 @@ func (s *SessionStore) GetLiveSession(ctx context.Context, sessionID string) (*L
 func (s *SessionStore) ReplaceLiveSession(ctx context.Context, oldSessionID string, newSession *LiveSession) error {
 	defer s.db.InvalidateSessionTokens() // after the commit (or the rollback): never before it (#4303)
 	return s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
+		// The agent's search level (an agent on no launched team) goes to the session that continues it; a new agent that only reuses the name starts at own (task #26557).
+		if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE board_search_reach SET session_id = ? WHERE session_id = ?`, newSession.SessionID, oldSessionID); err != nil {
+			return err
+		}
 		// A restart or resume replaces the session: the old one's token stops working (#3387).
 		if err := revokeSessionTokensTx(ctx, tx, oldSessionID); err != nil {
 			return err

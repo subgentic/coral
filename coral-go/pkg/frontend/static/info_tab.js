@@ -33,7 +33,7 @@ let tabGen = 0, focusRemindersFor = null, remindersOpener = null;
 const getJson = async (server, path) => { try { const r = await serverFetch(server, path); return r.ok ? await r.json() : null; } catch { return null; } };
 
 const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-state', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-folder', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-hash', 'info-git-commit', 'info-prompt', 'info-mode', 'info-keep-text', 'info-reminders-count', 'info-reminders-action', 'info-instr-sub'];
-const ROW_IDS = ['info-row-board', 'info-row-task', 'info-row-folder', 'info-row-branch', 'info-row-commit', 'info-row-perm', 'info-prompt-block', 'info-memory-block', 'info-prompt-more', 'info-memory-more', 'info-keep', 'info-keep-off', 'info-attach-note'];
+const ROW_IDS = ['info-row-board', 'info-row-task', 'info-row-folder', 'info-row-branch', 'info-row-commit', 'info-row-perm', 'info-row-search', 'info-prompt-block', 'info-memory-block', 'info-prompt-more', 'info-memory-more', 'info-keep', 'info-keep-off', 'info-attach-note'];
 /** Nothing of an earlier agent stays on screen while the next one is read: every field emptied and the whole body hidden (UI Reviewer, #13917). */
 function clearFields() {
     backgroundJobs?.clearBackgroundJobs();
@@ -179,6 +179,7 @@ export async function showInfoTab() {
         return;
     }
     if (!sid || isCloud() || !isLocalServer(server)) return; // the three sections are this computer's own agents' only
+    fillSearchAccess(s, server, current); // how far its search reaches, and the way to change it (task #26557): the Operator's, on this computer only
     const jobsReady = importOnce('./info_background_jobs.js').then(m => {
         if (!current()) return;
         backgroundJobs = m;
@@ -211,6 +212,24 @@ export function onAgentSelected() {
 }
 document.addEventListener('coral:agent-selected', onAgentSelected); // listener-ok: this module loads when the tab is first shown, and stays; one listener for the page's life
 
+/** The "Search access" row: the level the Operator gave this agent, and Change… (the dialog of the Teams page). Shown for an agent on a board, on this computer; not through the Hub and not for a job. */
+async function fillSearchAccess(s, server, current) {
+    const row = $('info-row-search'); if (!row || !s.board_project || s.is_job || !s.session_id) return;
+    const { agentSearchAccess, LEVELS } = await importOnce('./search_access.js');
+    const team = sessionTeamKey(s), found = await agentSearchAccess(team, { name: s.display_name || s.name, session_id: s.session_id });
+    if (!current() || !found) return;
+    const word = (LEVELS.find(l => l[0] === found.level) || LEVELS[0])[1];
+    $('info-search-level').textContent = word;
+    searchAccessFor = { s, team, found };
+    setHidden(row, false);
+}
+let searchAccessFor = null;
+async function openSearchAccessDialog(button) {
+    const cur = searchAccessFor; if (!cur) return;
+    const { openSearchAccess } = await importOnce('./search_access.js');
+    openSearchAccess({ name: cur.s.display_name || cur.s.name, team: cur.team, ...cur.found }, { opener: button, onChanged: () => showInfoTab() });
+}
+
 /** The Info button: the dock open (a phone's is a sheet) on the Info tab, which fills itself. */
 export function openInfoTab() {
     window.toggleAgenticPanel?.(true);
@@ -226,6 +245,7 @@ export function infoAction(el) {
     else if (act === 'log') copy(text('info-log-path'));
     else if (act === 'open-log') importOnce('./preview_pane.js').then(m => m.openPreviewTab(text('info-log-path')));
     else if (act === 'prompt') { const open = el.getAttribute('aria-expanded') !== 'true'; $('info-prompt').classList.toggle('info-clamp', !open); el.setAttribute('aria-expanded', String(open)); el.textContent = open ? 'Show less' : 'Show more'; }
+    else if (act === 'search') openSearchAccessDialog(el);
     else if (act === 'files') { const open = el.getAttribute('aria-expanded') !== 'true'; el.setAttribute('aria-expanded', String(open)); showFiles(open); }
 }
 const FILES_SHOWN = 6;
