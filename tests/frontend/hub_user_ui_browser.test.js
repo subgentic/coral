@@ -24,6 +24,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
     };
     const { waitFor, coralReady } = require('./helpers/wait').bind(ev);
     const S = `(window.__coralStatic||'/static/')`;
+    // A board's name is new on each run: the server remembers a deleted board until it restarts (#12995) and refuses the page's subscribe to it, so a second run on the same server (--stress) never drew its rows.
+    const BOARD = 'gamma-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     try {
         await Promise.all([Page.enable(), Runtime.enable()]);
         await Emulation.setDeviceMetricsOverride({ width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -70,21 +72,21 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const real = window.fetch.bind(window);
             const json = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
             const msgs = [
-                { id: 1, project: 'gamma', subscriber_id: 'hub-user-0a1b2c3d', job_title: 'hub-user-0a1b2c3d', origin: 'hub_user', content: 'from the hub', created_at: '2026-10-14T08:00:01Z' },
-                { id: 2, project: 'gamma', subscriber_id: 'hub-user-99999999', job_title: 'hub-user-99999999', content: 'looks like one', created_at: '2026-10-14T08:00:02Z' },
-                { id: 3, project: 'gamma', subscriber_id: 'Lead Developer', job_title: 'Lead Developer', content: 'an agent', created_at: '2026-10-14T08:00:03Z' },
-                { id: 4, project: 'gamma', subscriber_id: 'hub-user-0a1b2c3d', job_title: 'hub-user-0a1b2c3d', origin: 'hub_operator', hub_user: 'hub-user-0a1b2c3d', content: '[Operator via Coral Hub, hub-user-0a1b2c3d] ship it', created_at: '2026-10-14T08:00:04Z' },
-                { id: 5, project: 'gamma', subscriber_id: 'Member', job_title: 'Member', origin: 'hub_operator', hub_user: 'hub-user-0a1b2c3d', content: '[Operator via Coral Hub, hub-user-0a1b2c3d] and me', created_at: '2026-10-14T08:00:05Z' },
+                { id: 1, project: '${BOARD}', subscriber_id: 'hub-user-0a1b2c3d', job_title: 'hub-user-0a1b2c3d', origin: 'hub_user', content: 'from the hub', created_at: '2026-10-14T08:00:01Z' },
+                { id: 2, project: '${BOARD}', subscriber_id: 'hub-user-99999999', job_title: 'hub-user-99999999', content: 'looks like one', created_at: '2026-10-14T08:00:02Z' },
+                { id: 3, project: '${BOARD}', subscriber_id: 'Lead Developer', job_title: 'Lead Developer', content: 'an agent', created_at: '2026-10-14T08:00:03Z' },
+                { id: 4, project: '${BOARD}', subscriber_id: 'hub-user-0a1b2c3d', job_title: 'hub-user-0a1b2c3d', origin: 'hub_operator', hub_user: 'hub-user-0a1b2c3d', content: '[Operator via Coral Hub, hub-user-0a1b2c3d] ship it', created_at: '2026-10-14T08:00:04Z' },
+                { id: 5, project: '${BOARD}', subscriber_id: 'Member', job_title: 'Member', origin: 'hub_operator', hub_user: 'hub-user-0a1b2c3d', content: '[Operator via Coral Hub, hub-user-0a1b2c3d] and me', created_at: '2026-10-14T08:00:05Z' },
             ];
             window.fetch = async (url, opts) => {
                 const u = String(url);
-                if (u.includes('/api/board/gamma/messages/all')) return json({ total: msgs.length, messages: msgs });
-                if (u.includes('/api/board/gamma/status')) return json({ summary: { available: 1 }, observed_at: new Date().toISOString(), agents: [], unassigned_tasks: [], health_report: [] });
-                if (u.includes('/api/board/gamma/working-mode/presets')) return json({ presets: [{ id: 'none', name: 'None', builtin: true, instructions: '' }] });
-                if (u.includes('/api/board/gamma/working-mode')) return json({ mode: 'none', dependency_guidance: false, custom_instructions: '' });
-                if (u.includes('/api/board/gamma/tasks')) return json([]);
-                if (u.includes('/api/board/gamma/paused')) return json({ paused: false });
-                if (u.includes('/api/board/gamma/subscribers')) return json([]);
+                if (u.includes('/api/board/${BOARD}/messages/all')) return json({ total: msgs.length, messages: msgs });
+                if (u.includes('/api/board/${BOARD}/status')) return json({ summary: { available: 1 }, observed_at: new Date().toISOString(), agents: [], unassigned_tasks: [], health_report: [] });
+                if (u.includes('/api/board/${BOARD}/working-mode/presets')) return json({ presets: [{ id: 'none', name: 'None', builtin: true, instructions: '' }] });
+                if (u.includes('/api/board/${BOARD}/working-mode')) return json({ mode: 'none', dependency_guidance: false, custom_instructions: '' });
+                if (u.includes('/api/board/${BOARD}/tasks')) return json([]);
+                if (u.includes('/api/board/${BOARD}/paused')) return json({ paused: false });
+                if (u.includes('/api/board/${BOARD}/subscribers')) return json([]);
                 return real(url, opts);
             };
             return true;
@@ -94,8 +96,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
             ws.feedHooks.schedule = () => {}; const c = state.coralWs; if (c) { c.onmessage = null; c.onclose = null; try { c.close(); } catch {} } return true; })()`);
         await ev(`(async () => {
             const render = await import(${S}+'render.js');
-            render.renderLiveSessions([{ session_id: 'gamma-1', name: 'gamma-1', agent_type: 'claude', board_project: 'gamma', display_name: 'Gamma agent', working_directory: '/tmp/gamma' }]);
-            (await import(${S}+'render.js')).showBoardChatTab('gamma'); // the board chat of an agent on the team (its Board tab)
+            render.renderLiveSessions([{ session_id: 'gamma-1', name: 'gamma-1', agent_type: 'claude', board_project: '${BOARD}', display_name: 'Gamma agent', working_directory: '/tmp/gamma' }]);
+            (await import(${S}+'render.js')).showBoardChatTab('${BOARD}'); // the board chat of an agent on the team (its Board tab)
             return true;
         })()`);
         await waitFor(`document.querySelectorAll('#board-panel-msgs .mb-message').length === 5`, 'the team chat');
@@ -129,7 +131,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             assert.equal(hub.length, 1, `${w}: the one ordinary Hub user's post in the team chat has Reply: ` + JSON.stringify(hub));
             assert.deepEqual([hub[0].who, hub[0].box, hub[0].name], ['hub-user-0a1b2c3d', '@hub-user-0a1b2c3d ', 'hub-user-0a1b2c3d'], `${w}: it keeps its own name in the row and the box: ` + JSON.stringify(hub[0]));
             assert.ok(!/Operator/.test(String(hub[0].label)) && hub[0].who !== 'Operator', `${w}: and is never shown as Operator`);
-            await ev(`(async () => { const m = await import(${S}+'message_board.js'); m.showBoardInPage('gamma', document.getElementById('mb-board').parentElement); return true; })()`);
+            await ev(`(async () => { const m = await import(${S}+'message_board.js'); m.showBoardInPage('${BOARD}', document.getElementById('mb-board').parentElement); return true; })()`);
             await waitFor(`document.querySelectorAll('#mb-board .mb-message').length === 5`, `${w}: the board page's rows`);
             const page = await ev(REPLIES('#mb-board .mb-message', 'mb-post-input'));
             assert.equal(page.length, 2, `${w}: both posts on the board page have Reply: ` + JSON.stringify(page));
@@ -226,7 +228,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         console.log('   ✓ hidden where the answer is read-only (through the hub) or 404');
         console.log('PASS hub_user_ui_browser');
     } finally {
-        await removeBoards(ev, ['gamma']).catch(() => {}); // the board page check made it
+        await removeBoards(ev, [BOARD]).catch(() => {}); // the board page check made it
         await client.close();
     }
 })().catch(e => { console.error(e); process.exit(1); });
