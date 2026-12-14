@@ -9,9 +9,10 @@ import {sessionServer,sessionTeamKey,keyLabel} from './server_base.js';
 import {serverLabel,serversShown,serverGroupHeaderHtml} from './server_status.js';
 import {_isServerCollapsed,_openServerDetails} from './server_rows.js';
 import {sessionGoalText} from './session_state.js';
-import {modelName,typeName,sessionLevel} from './model_labels.js';
+import {modelName,sessionLevel} from './model_labels.js';
 import {isRowLineShown,isServerShownOnRows,isGroupedByServer,_renderAgentListWithSubgroups,_renderSessionItem} from './session_rows.js';
 import {_sortByOrder} from './list_order.js';
+import {_renderGroups} from './group_cards.js';
 import {registerActions} from './actions.js';
 import {redrawLiveList,liveListEl} from './list_hooks.js';
 import {importOnce,loadedModule} from './import_once.js';
@@ -31,14 +32,10 @@ const attention=new Map(), pendingAttention=new Set();
 function refreshAttention(){for(const t of teams.values()){if(pendingAttention.has(t.key)||Date.now()-(attention.get(t.key)?.at||0)<30000)continue;pendingAttention.add(t.key);importOnce('./inbox_sidebar.js').then(m=>m.refreshTeamNeedsCount(t.key)).then(count=>{attention.set(t.key,{...count,at:Date.now()});if(enabled())syncDesktopTeams();}).catch(()=>attention.set(t.key,{at:Date.now(),value:0})).finally(()=>pendingAttention.delete(t.key));}}
 const desktop=()=>innerWidth>=640&&!document.body.classList.contains('popout-mode');
 const enabled=()=>desktop()&&browserLocal.get(KEY)==='teams';
-const label=s=>s.display_name||s.auto_name||s.name||'Agent';
 const orch=s=>s.board_is_orchestrator===true||(s.board_is_orchestrator!==false&&/^orchestrator$/i.test(s.role||s.display_name||s.name||''));
-const model=s=>[typeName(s.agent_type),modelName(s.agent_type,s.model,sessionServer(s)),sessionLevel(s)?.name].filter(Boolean).join(' · ');
 const dot=s=>s.sleeping?'<span class="desktop-team-dot asleep" role="img" aria-label="Asleep" title="Asleep"></span>':`<span class="desktop-team-dot${s.waiting_for_input?' needs':s.working?' working':''}" aria-hidden="true"></span>`; // asleep: the regular sidebar's dotted grey ring and its word (task #26436)
 function pulse(t){return teamActivity?teamActivityText(teamActivity(t.agents),attention.get(t.key)?.value||0):'Loading counts…';}
-function elapsed(s){const time=Date.parse(s.last_activity||s.created_at||'');if(!time)return '';const m=Math.max(0,Math.floor((Date.now()-time)/60000));return m<1?'now':m<60?m+'m':Math.floor(m/60)+'h';}
 function build(rows){teams=new Map();for(const s of rows.filter(s=>!s.archived&&!s.team_archived)){const key=sessionTeamKey(s);if(!key)continue;if(!teams.has(key))teams.set(key,{key,name:keyLabel(key),agents:[]});teams.get(key).agents.push(s);}for(const t of teams.values())t.lead=t.agents.find(orch)||state.liveSessions.find(s=>sessionTeamKey(s)===t.key&&orch(s));}
-function worker(s,lead=false){return `<button type="button" class="desktop-worker${escapeAttr(s.sleeping?' is-asleep':'')}" data-on-click="desktop-worker-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}">${dot(s)}<span><strong>${esc(label(s))}</strong>${lead?'<small>Leads the team</small>':''}${isServerShownOnRows()?`<small>${esc(serverLabel(sessionServer(s)))}</small>`:''}${isRowLineShown('task')&&s.board_task?`<small>${esc(s.board_task.title||'No task')}</small>`:''}${isRowLineShown('model')?`<small>${esc(model(s))}</small>`:''}</span></button>`;}
 function row(t){const lead=t.lead||t.agents[0],open=folds.has(t.key),selected=state.currentSession&&sessionTeamKey(state.currentSession)===t.key;return `<li class="list-row desktop-team-row${escapeAttr(selected?' is-selected':'')}"><div class="desktop-team-line"><button type="button" data-on-click="desktop-team-open" data-team="${escapeAttr(t.key)}">${dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!attention.get(t.key)?.value})}<span><strong>${esc(t.name)}</strong> <span class="desktop-team-count" title="Awake agents">${esc(teamActivity?String(teamActivity(t.agents).awake):'…')}</span>${isServerShownOnRows()?` <span class="desktop-team-computer">${esc(serverLabel(sessionServer(lead)))}</span>`:''}${isRowLineShown('summary')?`<small title="${escapeAttr(sessionGoalText(lead))}">${esc(sessionGoalText(lead)||'No messages yet')}</small>`:''}${isRowLineShown('model')&&t.lead&&t.lead.agent_type!=='terminal'?`<small class="desktop-team-model">${esc([modelName(t.lead.agent_type,t.lead.model,sessionServer(t.lead)),sessionLevel(t.lead)?.name].filter(Boolean).join(' · '))}</small>`:''}<small class="desktop-team-pulse">${esc(pulse(t))}</small></span></button><button type="button" class="desktop-team-page-icon" data-on-click="desktop-team-page" data-team="${escapeAttr(t.key)}" aria-label="Open team page" title="Open team page"><span class="material-icons" aria-hidden="true">group</span></button><button type="button" class="desktop-team-fold" data-on-click="desktop-team-fold" data-team="${escapeAttr(t.key)}" aria-label="${escapeAttr(open?'Collapse':'Expand')} ${escapeAttr(t.name)} agents" aria-expanded="${escapeAttr(open)}">${open?'⌄':'›'}</button></div>${open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul><button type="button" class="desktop-team-page" data-on-click="desktop-team-page" data-team="${escapeAttr(t.key)}">Team page ›</button>`:''}</li>`;}
 /** An open team's members are the Agents view's own team body (task #26436, the Operator): its rows (mark, name, activity, model, task, time), On a task / No task, the asleep folded, the archived left out. */
 function members(t){const m=loadedModule('./status_groups.js');return m?m.teamList(_sortByOrder(t.agents),t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),s=>_renderSessionItem(s,t.key,true,false,'')):t.agents.map(s=>_renderSessionItem(s,t.key,true,false,'')).join('');}
@@ -50,7 +47,7 @@ export function syncDesktopTeams(rows=shown){shown=rows;const panel=document.get
  const selected=state.currentSession, memberId=selected?.type==='live'&&!state.selectedTeam&&!state.atWelcome?sessionServer(selected)+':'+selected.session_id:null;
  if(memberId!==revealedMember){revealedMember=memberId;const key=selected&&sessionTeamKey(selected);if(memberId&&!orch(selected)&&teams.has(key))folds.add(key);} // a jump opens its team; shared status_groups reveals and scrolls the selected row
  refreshAttention();
- const draw=own=>{const keys=new Set(own.map(sessionTeamKey)),mine=[...teams.values()].filter(t=>keys.has(t.key)),solo=own.filter(s=>!sessionTeamKey(s)&&!s.archived);return `<li class="desktop-teams-section"><strong>Teams · ${mine.length}</strong></li>${mine.map(row).join('')}<li class="desktop-teams-section"><strong>Solo · ${solo.length}</strong><span>No team</span></li>${solo.map(s=>`<li class="desktop-solo-row">${worker(s)}<time>${esc(elapsed(s))}</time></li>`).join('')}`;};
+ const draw=own=>{const keys=new Set(own.map(sessionTeamKey)),mine=[...teams.values()].filter(t=>keys.has(t.key)),solo=own.filter(s=>!sessionTeamKey(s)&&!s.archived);return `<li class="desktop-teams-section"><strong>Teams · ${mine.length}</strong></li>${mine.map(row).join('')}${_renderGroups(solo,false,false)}`;};
  const html=isGroupedByServer()?serversShown().map(e=>{const own=rows.filter(s=>sessionServer(s)===e.id),collapsed=_isServerCollapsed(e.id);return serverGroupHeaderHtml(e,own.length,collapsed,_openServerDetails.has(e.id))+(collapsed?'':draw(own));}).join(''):draw(rows);
  if(renderedHTML!==html){renderedHTML=html;const active=document.activeElement,focus=active&&list.contains(active)?['data-on-click','data-team','data-session-id','data-server','data-group'].filter(k=>active.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(active.getAttribute(k))}"]`).join(''):'';list.innerHTML=html;if(focus)list.querySelector(focus)?.focus({preventScroll:true});}syncHeader(state.currentSession);return true;}
 async function openAgent(s){if(s)await (await importOnce('./sessions.js')).selectLiveSession(s.name,s.agent_type,s.session_id,sessionServer(s));syncHeader(s);}
@@ -61,7 +58,6 @@ registerActions({
     'desktop-team-view':el=>{browserLocal.set(KEY,el.dataset.desktopView);redrawLiveList();},
     'desktop-team-open':el=>{const t=teams.get(el.dataset.team);if(t?.lead)openAgent(t.lead);else if(t)openPage(t.key);},
     'desktop-team-fold':el=>{const k=el.dataset.team;folds.has(k)?folds.delete(k):folds.add(k);syncDesktopTeams();},
-    'desktop-worker-open':el=>{const s=state.liveSessions.find(s=>s.session_id===el.dataset.sessionId&&sessionServer(s)===el.dataset.server);openAgent(s);},
     'desktop-team-page':el=>openPage(el.dataset.team),
     'desktop-team-needs':()=>current&&openPage(current.key,'needs')
 });
