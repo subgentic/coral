@@ -61,6 +61,8 @@ export function rowKey(e, { letters, area, onJump }) {
         if (waiting) { e.preventDefault(); return true; }
     }
     if (key === '/' && area) {
+        const panel = area === 'right' ? t.closest('.agentic-panel.active') : null;
+        if (panel) { const box = [...panel.querySelectorAll('input[type="search"], .field-search')].find(shown); if (box) { e.preventDefault(); box.focus(); return true; } return false; }
         const ids = area === 'side' && t.closest('#live-sessions-list') ? ['agent-search-input'] : ['gt-search', 'inbox-search', 'group-search', 'jobs-search', 'skills-search', 'queue-search'];
         const box = ids.map(id => document.getElementById(id)).find(shown) || [...document.querySelectorAll('#group-table-view input[type="search"], #group-table-view .field-search')].find(shown);
         if (box) { e.preventDefault(); box.focus(); return true; }

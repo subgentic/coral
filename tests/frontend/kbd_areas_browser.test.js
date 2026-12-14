@@ -182,6 +182,11 @@ const BASE = require('./test_base').BASE;
         if(await ev(`document.activeElement.matches('li.session-group-header')`)) await key('ArrowDown');
         check(await ev(`document.getElementById('live-sessions-list').getAttribute('role')==='tree'`),'agent list has tree semantics');
         await key('z'); await waitFor(`document.getElementById('confirm-modal').getClientRects().length>0`, 'Sleep/Wake uses its existing confirmation'); await key('Escape');
+        await key('Enter');await waitWhere(/^item:/, 'open the agent for right-panel search');
+        await ev(`(() => { const panel=document.querySelector('#agentic-state .agentic-panel.active'); const box=document.createElement('input');box.type='search';box.id='kbd-panel-search-fixture';box.setAttribute('aria-label','Search this panel'); const button=document.createElement('button');button.textContent='Panel row action';button.id='kbd-panel-button-fixture';panel.prepend(button,box);button.focus();return true;})()`);
+        await key('/');check(await ev(`document.activeElement.id==='kbd-panel-search-fixture'`),'slash searches the right panel rather than another area');
+        await ev(`document.getElementById('kbd-panel-search-fixture').remove();document.getElementById('kbd-panel-button-fixture').remove();document.querySelector('li.session-group-item[data-session-id]').focus();true`);
+
         await key('g'); await key('i');
         await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('tasks')).then(()=>true)`);
         await waitFor(`document.querySelector('#group-table-view .dt-table')`, 'Tasks table returns');
