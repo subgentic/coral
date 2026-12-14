@@ -239,6 +239,22 @@ func TestAHeavyRunThatLosesItsSlotIsStoppedAndSaysSo(t *testing.T) {
 	}
 }
 
+// #26607: a renew the server answers with "no such claim" (404, 410) stops the run too, not only the 409 "not the holder".
+func TestAHeavyRunWhoseClaimTheServerNoLongerKnowsIsStopped(t *testing.T) {
+	for _, status := range []int{404, 410} {
+		prevFloor := heavyRenewFloor
+		heavyRenewFloor = 50 * time.Millisecond
+		soon := time.Now().Add(600 * time.Millisecond).UTC().Format(time.RFC3339Nano)
+		s := &heavyStub{renewStatus: status, grants: []string{`{"granted":true,"place":0,"entry":{"id":1,"member":"mac-heavy","machine":"Mac","where":"here","lease_until":"` + soon + `"}}`}}
+		start := time.Now()
+		out, code := runHeavy(t, s, "run", "--", "sleep 30; echo should-not-print")
+		heavyRenewFloor = prevFloor
+		if code == 0 || strings.Contains(out, "should-not-print") || time.Since(start) > 10*time.Second || !strings.Contains(out, "lost its slot") {
+			t.Fatalf("renew %d: code=%d after %v out=%q", status, code, time.Since(start), out)
+		}
+	}
+}
+
 func TestTheRenewIntervalIsAThirdOfTheLeaseWithinLimits(t *testing.T) {
 	for in, want := range map[time.Duration]time.Duration{45 * time.Minute: 5 * time.Minute, 90 * time.Second: 30 * time.Second, 3 * time.Second: 5 * time.Second, 0: 60 * time.Second} {
 		if got := heavyRenewEvery(in); got != want {

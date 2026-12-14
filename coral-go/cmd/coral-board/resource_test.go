@@ -31,6 +31,7 @@ type resStub struct {
 	releasedAt time.Time
 	hangRenew  time.Duration // a renew is answered only after this long (#24259: a stuck server)
 	list       string        // the answer to the list when set (#24452)
+	silentGone bool          // a claim that names its place is answered "not granted, place 0, no entry": the claim is gone but the server does not say so (#26607)
 	goneAt     int           // from this claim on, a claim that names its place (poll_entry) is answered 410 cancelled (#20345)
 }
 
@@ -60,6 +61,11 @@ func (s *resStub) handler(w http.ResponseWriter, r *http.Request) {
 		if _, polling := body["poll_entry"]; polling && s.goneAt > 0 && s.claims >= s.goneAt {
 			w.WriteHeader(http.StatusGone)
 			w.Write([]byte(`{"code":"cancelled","error":"your place in line was cancelled"}`))
+			return
+		}
+		if s.silentGone && s.claims > 1 {
+			w.WriteHeader(http.StatusAccepted)
+			w.Write([]byte(`{"granted":false,"place":0}`))
 			return
 		}
 		if s.claims >= s.grantAt {
@@ -492,5 +498,48 @@ func TestTheListShowsWhyAWaiterIsSkipped(t *testing.T) {
 	})
 	if !strings.Contains(out, "Needy [skipped: cannot take a slot: mac-heavy lacks os=linux]") || strings.Contains(strings.Split(out, "Fine")[1], "skipped") {
 		t.Fatalf("the list: %q", out)
+	}
+}
+
+// #26607: a claim --wait whose claim the server no longer knows (it answers "not granted, place 0" with no entry) stops with one clear line; it never waits forever.
+func TestResourceClaimWaitStopsWhenTheServerNoLongerKnowsTheClaim(t *testing.T) {
+	prev := resourcePoll
+	resourcePoll = 5 * time.Millisecond
+	defer func() { resourcePoll = prev }()
+	s := &resStub{grantAt: 9999, silentGone: true}
+	out, exited := runResource(t, s, "claim", "mac-heavy", "--wait", "--run", "--", "echo", "should-not-run")
+	if !exited || strings.Contains(out, "should-not-run") {
+		t.Fatalf("exited=%v out=%q", exited, out)
+	}
+	if s.claims > 8 {
+		t.Fatalf("the wait kept asking: %d claims", s.claims)
+	}
+}
+
+// #26607: a wait whose place in line has not moved for waitNoProgress gives up, says the claim is gone and to run the command again, and leaves the line.
+func TestResourceClaimWaitGivesUpWhenItsPlaceNeverMoves(t *testing.T) {
+	prevPoll, prevCap := resourcePoll, waitNoProgress
+	resourcePoll, waitNoProgress = 5*time.Millisecond, 80*time.Millisecond
+	defer func() { resourcePoll, waitNoProgress = prevPoll, prevCap }()
+	s := &resStub{grantAt: 9999}
+	_, exited := runResource(t, s, "claim", "mac-heavy", "--wait", "--run", "--", "echo", "should-not-run")
+	if !exited {
+		t.Fatal("a wait that makes no progress must end")
+	}
+	left := false
+	for _, r := range s.reqs {
+		if strings.HasSuffix(r, "/release") {
+			left = true
+		}
+	}
+	if !left {
+		t.Fatalf("the wait leaves the line when it gives up: %v", s.reqs)
+	}
+}
+
+// #26607: the poll slows down while the place does not move, so a long wait is not a tight loop.
+func TestTheWaitPollBacksOffWhileThePlaceDoesNotMove(t *testing.T) {
+	if a, b := waitPollAfter(0), waitPollAfter(50); !(b > a) || b > 30*time.Second {
+		t.Fatalf("poll after 0 same looks %v, after 50 %v", a, b)
 	}
 }
