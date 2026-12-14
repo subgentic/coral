@@ -164,4 +164,14 @@ func TestHubArtifactsOwnerAndGranteeThroughTheRealConnector(t *testing.T) {
 		}
 	}
 	assert.True(t, found, "the delete is recorded in the Operator actions with the hub user: %v", acts)
+
+	// #26563: an archived team's file still opens from Saved or a link through
+	// another board. Its digest read and metadata have the same owner gate,
+	// regardless of which list supplied the link.
+	require.NoError(t, srv.boardStore.SetBoardArchived(context.Background(), "team-q", true))
+	for _, path := range []string{"/api/artifacts/" + note + "?v=2", "/api/artifacts/" + note + "/meta"} {
+		code, body := send("owner", owner, "GET", path, nil)
+		assert.Equal(t, http.StatusOK, code, "archived-team artifact through the real Hub connector: %s (%s)", path, body)
+	}
+
 }
