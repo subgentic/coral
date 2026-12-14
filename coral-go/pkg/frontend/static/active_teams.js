@@ -15,8 +15,8 @@ let needs = null; // team_row_needs.js, once it is in: it draws the Needs you ch
 importOnce('./team_row_needs.js').then(m => { needs = m; }).catch(() => {});
 /** The team menu's Needs you item ("" until team_row_needs.js is in; it draws the list again itself). */
 export const needsItem = team => needs ? needs.menuItem(team) : '';
-const asleepOnly = list => list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0);
-const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
+export const asleepOnly = list => list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0);
+export const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
 const showingAll = () => browserLocal.get(KEY) === 'true';
 const searching = () => !!(document.getElementById('agent-search-input')?.value || '').trim();
 

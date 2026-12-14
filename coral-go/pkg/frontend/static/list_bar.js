@@ -64,7 +64,11 @@ function selectField(id, label, values, labels, anyLabel) {
 
 /** One control of the Filters menu, by the field's type: select, text (with an optional datalist of names), check, date. Returns its label wrapper, its input and the filter key it edits. */
 function buildField(spec) {
-    if (spec.type === 'select') return { ...selectField(spec.id, spec.label, spec.values, spec.labels, spec.any), spec };
+    if (spec.type === 'select') {
+        const f = selectField(spec.id, spec.label, spec.values, spec.labels, spec.any);
+        if (spec.key === 'team') importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(f.input), () => {}); // the one team picker (task #26578): the select stays as its value holder
+        return { ...f, spec };
+    }
     if (spec.type === 'text') {
         const wrap = make('label', 'list-bar-field'); wrap.append(make('span', 'list-bar-field-label', spec.label));
         const input = make('input', `field ${spec.className || ''}`.trim()); input.type = 'text'; input.id = spec.id; input.maxLength = spec.max; input.placeholder = spec.placeholder; input.autocomplete = 'off';

@@ -32,6 +32,7 @@ function render(words, choices) {
     pane.replaceChildren(); const top = el('div', 'glossary-tools'), find = el('input', 'glossary-search'); find.type = 'search'; find.placeholder = 'Search words and meanings'; find.setAttribute('aria-label', find.placeholder); find.value = search;
     const teams = el('select', ''); teams.setAttribute('aria-label', 'Team');
     choices.forEach(p => { const o = el('option', '', p.label); o.value = JSON.stringify([p.server, p.name]); o.selected = context.board === p.name && context.server === p.server; teams.append(o); });
+    importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(teams), () => {}); // the one team picker (task #26578)
     teams.onchange = () => { const [server, board] = JSON.parse(teams.value); openGlossary({ server, board }); };
     const add = button('Add a word', () => editWord(null), 'btn btn-primary'); add.disabled = !glossaryWritable(context.server);
     top.append(find, add); pane.append(top, el('p', 'glossary-intro', 'Words with a special meaning here. Where one is used in a post, a task, a goal or Needs you, it shows its meaning when you point at it. Agents read and add words with a command.'));

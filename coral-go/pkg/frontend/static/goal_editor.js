@@ -95,7 +95,7 @@ export function openGoalEditor(opts = {}) {
     const teams = opts.teams && opts.teams.length > 1 ? opts.teams : null, pick = el('select'); // the Inbox spans teams: which one gets the goal
     if (teams) for (const t of teams) pick.append(new Option(t.label, t.key));
     const chips = el('div', 'goal-scopes');
-    if (teams) { pick.value = project; chips.append(chip('Team', pick, 'goal-new-team')); }
+    if (teams) { pick.value = project; chips.append(chip('Team', pick, 'goal-new-team')); importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(pick), () => {}); }
     else { const c = el('span', 'goal-scope goal-scope-fixed'); c.append(el('span', 'goal-scope-lab', 'Team'), el('b', null, keyLabel(project))); chips.append(c); }
     const driverHint = 'The agent who looks after this goal. The Orchestrator unless you pick another';
     const driverChip = chip('Driver', dr, 'goal-new-driver');
