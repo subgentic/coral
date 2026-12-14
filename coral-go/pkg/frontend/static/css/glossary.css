@@ -20,6 +20,7 @@
 .glossary-options select { max-width:200px; padding:6px; color:var(--text-primary); background:var(--bg-primary); border:1px solid var(--border-color); border-radius:var(--radius-md); }
 #settings-glossary .glossary-toggle { display:flex; align-items:center; justify-content:flex-start; gap:8px; margin:0; }
 #settings-glossary .glossary-toggle input { width:auto; flex:none; margin:0; }
+@media (pointer:coarse),(max-width:767px) { #settings-glossary .glossary-toggle { min-height:var(--control-touch-height,44px); } } /* the whole line is the checkbox's 44 px target (task #26473: it was 18 px high) */
 .glossary-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
 .glossary-listhead,.glossary-entry { display:grid; grid-template-columns:minmax(185px,2.5fr) 70px 70px 70px 80px 68px; gap:4px 10px; border-bottom:1px solid var(--border-color); }
 .glossary-listhead { color:var(--text-secondary); font-size:var(--fs-sm); padding:10px 0; }

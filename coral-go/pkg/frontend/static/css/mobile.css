@@ -1408,6 +1408,8 @@ html { overscroll-behavior: none; }
     .phone-nav-icon { position: relative; display: grid; place-items: center; width: 56px; height: 28px; border-radius: 14px; }
     :root { --phone-bar-h: max(56px, calc(39px + var(--fs-sm) * var(--lh-label))); } /* icon, gap, insets and one label line; page/FAB clearance grows with text too */
     .phone-nav-label { font-size: var(--fs-sm); line-height: var(--lh-label); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    body.large-text .phone-nav-slot { flex: 1 1 auto; padding: 0 2px; font-size: var(--fs-sm); } /* at 150% text and more the four words are not cut to "Autom…" (task #26473): each slot is as wide as its word, and the word is two thirds of the usual step (the system text size still doubles everything above the bar) */
+    body.large-text .phone-nav-label { font-size: .66em; }
     .phone-nav-slot.active { color: var(--text-primary); }
     .phone-nav-slot.active .phone-nav-icon { background: var(--bg-hover); }
     .phone-nav-slot.active .phone-nav-label { font-weight: var(--fw-strong); }
