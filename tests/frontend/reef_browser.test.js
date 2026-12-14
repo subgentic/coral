@@ -16,9 +16,9 @@ const { BASE } = require('./test_base');
  if(this.canvas.id==='tank')window.__reefFrames++;
  return draw.apply(this,args)
  };
- const cancel=window.cancelAnimationFrame.bind(window);
+ const cancel=window.cancelAnimationFrame.bind(window); // raf-ok: record cancellation by the page under test
  window.__cancelled=0;
- window.cancelAnimationFrame=id=>{if(id)window.__cancelled++;cancel(id)};
+ window.cancelAnimationFrame=id=>{if(id)window.__cancelled++;cancel(id)}; // raf-ok: count cancellations without scheduling any waits
  window.__setHidden=hidden=>{
  Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
  document.dispatchEvent(new Event('visibilitychange'));
