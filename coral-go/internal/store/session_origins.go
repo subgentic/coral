@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -74,6 +75,7 @@ func (s *SessionStore) CountAutomatedSessions(ctx context.Context, params Sessio
 func (s *SessionStore) BackfillSessionOrigins(ctx context.Context) (int, error) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	total := 0
+	runCursor, wfCursor := s.originCursor(ctx, originRunCursorKey), s.originCursor(ctx, originWorkflowCursorKey)
 	exec := func(query string, args ...any) error {
 		res, err := s.db.ExecContext(ctx, query, args...)
 		if err != nil {
@@ -86,10 +88,12 @@ func (s *SessionStore) BackfillSessionOrigins(ctx context.Context) (int, error) 
 	if err := exec(`INSERT OR IGNORE INTO session_origins(session_id, origin, run_ref, created_at)
 		SELECT r.session_id, CASE WHEN j.name = '__oneshot__' THEN 'oneshot' ELSE 'job' END, CAST(r.id AS TEXT), ?
 		FROM scheduled_runs r LEFT JOIN scheduled_jobs j ON j.id = r.job_id
-		WHERE r.session_id IS NOT NULL AND r.session_id != ''`, now); err != nil {
+		WHERE r.session_id IS NOT NULL AND r.session_id != '' AND r.id > ?`, now, runCursor); err != nil {
 		return total, fmt.Errorf("scheduled runs: %w", err)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, step_results FROM workflow_runs WHERE step_results LIKE '%session_id%'`)
+	var newestRun int64
+	_ = s.db.GetContext(ctx, &newestRun, `SELECT COALESCE(MAX(id), 0) FROM scheduled_runs`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, step_results FROM workflow_runs WHERE id > ? AND step_results LIKE '%session_id%'`, wfCursor)
 	if err != nil {
 		return total, fmt.Errorf("workflow runs: %w", err)
 	}
@@ -97,6 +101,8 @@ func (s *SessionStore) BackfillSessionOrigins(ctx context.Context) (int, error) 
 		SessionID string `json:"session_id"`
 	}
 	var found [][2]string
+	var newestWorkflow int64
+	_ = s.db.GetContext(ctx, &newestWorkflow, `SELECT COALESCE(MAX(id), 0) FROM workflow_runs`)
 	for rows.Next() {
 		var id int64
 		var raw string
@@ -128,7 +134,33 @@ func (s *SessionStore) BackfillSessionOrigins(ctx context.Context) (int, error) 
 		SELECT session_id, 'job', '', ? FROM live_sessions WHERE is_job = 1`, now); err != nil {
 		return total, fmt.Errorf("job sessions: %w", err)
 	}
+	// Mark what was read, so the next start reads only newer runs (#26606). A run launched after this read records its own origin at launch. A workflow run still going may add sessions
+	// yet, so the marker stops short of the oldest one that is.
+	var unfinished int64
+	if err := s.db.GetContext(ctx, &unfinished, `SELECT COALESCE(MIN(id), 0) FROM workflow_runs WHERE status IN ('pending', 'running')`); err == nil && unfinished > 0 && unfinished-1 < newestWorkflow {
+		newestWorkflow = unfinished - 1
+	}
+	s.setOriginCursor(ctx, originRunCursorKey, newestRun)
+	s.setOriginCursor(ctx, originWorkflowCursorKey, newestWorkflow)
 	return total, nil
+}
+
+const (
+	originRunCursorKey      = "session_origins_run_cursor"
+	originWorkflowCursorKey = "session_origins_workflow_cursor"
+)
+
+// originCursor is the last run id the backfill read, 0 when it has not read any (or the marker is unreadable: it then reads everything, as before).
+func (s *SessionStore) originCursor(ctx context.Context, key string) int64 {
+	var v int64
+	_ = s.db.GetContext(ctx, &v, `SELECT CAST(value AS INTEGER) FROM store_meta WHERE key = ?`, key)
+	return v
+}
+
+func (s *SessionStore) setOriginCursor(ctx context.Context, key string, v int64) {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO store_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, strconv.FormatInt(v, 10)); err != nil {
+		slog.Warn("[origins] the backfill marker could not be saved: the next start reads the runs again", "err", err)
+	}
 }
 
 // AutomatedAmong is which of the sessions an automated run started: agent search can leave them out on request (task #26579).
