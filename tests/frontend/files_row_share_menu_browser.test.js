@@ -20,6 +20,7 @@ const HEX = 'e'.repeat(64);
             if (/\\/file-content\\?/.test(url) && /download=1/.test(url)) return Promise.resolve(new Response('<h1>Report</h1>', { status: 200 }));
             if (/\\/file-content\\?/.test(url)) return json({ filepath: 'out/report.html', content: '<h1>Report</h1>', working_directory: '/w' });
             if (/\\/share-file\\?/.test(url) && method === 'POST') { window.__posts.push(url); return json({ uri: 'coral://artifacts/${HEX}' }); }
+            if (/\\/api\\/system\\/editors/.test(url)) return json({ editors: [], reveal: '' }); // no file manager named: Open in Finder is files_row_reveal's (task #26423), this menu's pin is the same on every computer
             return R(u, o); };
         const click = HTMLAnchorElement.prototype.click;
         HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) { window.__saved.push(this.download); return; } return click.call(this); };

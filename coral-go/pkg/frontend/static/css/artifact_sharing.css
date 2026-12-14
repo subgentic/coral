@@ -23,3 +23,6 @@
  .artifact-share-menu { min-width: min(13rem, calc(100% - 16px)); max-width: calc(100% - 16px); right: 8px; }
  #preview-file-share-menu .menu-item, #file-row-share-menu .menu-item, .artifact-detail-share-menu .menu-item { min-height: 44px; }
 }
+
+/* The desktop file-manager action is a 44 px target (#26423). */
+#preview-file-share-menu [data-share="reveal"], #file-row-share-menu [data-share="reveal"] { min-height: 44px; }

@@ -4,6 +4,7 @@
  * this computer: an agent on another computer, or Coral through the Hub, has neither item. Share via Dropbox shows connected or not (the Operator, task #24297): its dialog says
  * how to connect. */
 import { state } from './state.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { copyText, showToast } from './utils.js';
 import { serverFetch, sessionServer, serverUrl, currentServer, isCloud, isLocalServer } from './server_base.js';
 import { importOnce } from './import_once.js';
@@ -22,6 +23,7 @@ const ICONS = {
 // The file manager's words on this computer, from the server's "Show in Finder" / "Show in Explorer" / "Show in folder": the mock's Open in Finder, Show in Explorer and Open in Files.
 let revealWords = null;
 function fileManager() {
+    if (isPhoneLayout()) return Promise.resolve('');
     if (!revealWords) {
         revealWords = fetch(serverUrl('/api/system/editors', currentServer()))
             .then(r => (r.ok ? r.json() : {}))
@@ -47,11 +49,11 @@ async function fullPath(tab, s) {
     return root.replace(/[\\/]+$/, '') + sep + (sep === '\\' ? fp.replace(/\//g, '\\') : fp);
 }
 
-async function reveal(tab, s) {
+async function reveal(filepath, s) {
     try {
         const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/reveal-file`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ filepath: tab.filepath, session_id: s.session_id || '' }),
+            body: JSON.stringify({ filepath, session_id: s.session_id || '' }),
         });
         if (!resp.ok) { const err = await resp.json().catch(() => ({})); showToast(err.error || 'Could not show the file', true); }
     } catch { showToast('Could not show the file', true); }
@@ -82,7 +84,9 @@ async function showMenu(button, menu, entries, choose) {
     toggleMenu(button);
 }
 
-/** The Files rows' Share menu (task #24429, the Operator: Download and the link in the Share icon that opens the list): Share as artifact, and under a line Download. One menu for the page, made on the first press. */
+/** The Files rows' Share menu (task #24429, the Operator: Download and the link in the Share icon that opens the list): Share as artifact, Open in Finder (task #26423: Show in Explorer, Open in Files;
+ *  only on this computer's own dashboard, for its own agent, and only when the server names a file manager, which it does for a browser on this computer alone), and under a line Download. One
+ *  menu for the page, made on the first press. */
 export async function toggleRowShareMenu(button, filepath) {
     const { closeMenus } = await importOnce('./menu_button.js');
     if (button.getAttribute('aria-expanded') === 'true') { closeMenus({ restoreFocus: true }); return; }
@@ -93,10 +97,12 @@ export async function toggleRowShareMenu(button, filepath) {
         document.body.append(menu);
     }
     menu.setAttribute('aria-label', button.getAttribute('aria-label') || 'Share');
-    await loadStyles('artifact_sharing.css');
+    const s = state.currentSession, local = !!s && s.type === 'live' && here(s);
+    const [words] = await Promise.all([local ? fileManager() : '', loadStyles('artifact_sharing.css')]);
     if (!button.isConnected) return;
-    await showMenu(button, menu, [['url', 'Share as artifact'], null, ['download', 'Download']], async key => {
+    await showMenu(button, menu, [['url', 'Share as artifact'], ...(words ? [['reveal', words]] : []), null, ['download', 'Download']], async key => {
         if (key === 'url') (await importOnce('./share_file.js')).shareFileAsArtifact(filepath);
+        else if (key === 'reveal') reveal(filepath, s);
         else (await importOnce('./file_download.js')).downloadFile(filepath);
     });
 }
@@ -128,7 +134,7 @@ export async function toggleShareMenu(button, tab) {
         if (choice === 'dropbox') {
             const uri = await (await importOnce('./share_file.js')).shareFileAsArtifact(tab.filepath, { quiet: true });
             if (uri) (await importOnce('./dropbox_share.js')).openShareDialog({ hex: uri.split('/').pop(), filename: name, opener: button }).catch(() => showToast('Sharing could not be opened.', true));
-        } else if (choice === 'reveal') reveal(tab, s);
+        } else if (choice === 'reveal') reveal(tab.filepath, s);
         else if (choice === 'path') showToast((await copyText(await fullPath(tab, s))) ? 'Path copied' : 'Could not copy the path', false);
         else if (choice === 'url') (await importOnce('./share_file.js')).shareFileAsArtifact(tab.filepath, { copy: true });
         else if (choice === 'download') (await importOnce('./file_download.js')).downloadFile(tab.filepath);
