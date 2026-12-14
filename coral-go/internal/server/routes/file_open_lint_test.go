@@ -40,6 +40,7 @@ var reviewedFileOpens = map[string]string{
 	"artifacts.go:SessionsHandler.uploadAgentArtifact:WriteFile":              "uploads/<uploadsDir(session)>/<server hex>.json",
 	"operator_artifacts.go:BoardHandler.UploadOperatorArtifact:ReadFile":      "the server's own temp file (the Operator's upload), read to strip an image's metadata",
 	"operator_artifacts.go:BoardHandler.UploadOperatorArtifact:WriteFile":     "the server's own temp file, rewritten without the image's metadata",
+	"playbooks_read.go:readPlaybookText:Open":                                 "a playbook file the bounded playbook loader found (Playbooks pick, task #26399): Coral's own playbooks folder or a known repository's playbook folder, selected by an opaque id from that list (never a request path); Lstat-checked regular file at most playbook.MaxFileSize, the opened inode verified to be the same file (os.SameFile), read through a limit, read-only, shown as the playbook text",
 	"artifacts_store.go:createSidecarExclusive:OpenFile":                      "O_EXCL in the server's objects folder, server hex name",
 	"artifacts.go:readHead:Open":                                              "an object named by its server-computed hex",
 	"artifacts.go:storeArtifactFileAs:ReadFile":                               "the upload's own record in uploads/<session>/<server hex>.json, read to keep the task link an earlier upload of the same bytes made (#7739)",
