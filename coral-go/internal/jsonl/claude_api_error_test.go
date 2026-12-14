@@ -46,6 +46,8 @@ func TestReadClaudeAPIError(t *testing.T) {
 		{"older CLI: no kind, no status, /login text", []string{userLine, variant(`"x":"y"`, `"s":0`, "OAuth token has expired. Please run /login")}, true, false, ""},
 		{"usage limit", []string{userLine, variant(`"error":"rate_limit"`, `"apiErrorStatus":429`, "You've hit your limit \u00b7 resets 3pm (UTC)")}, false, true, "You've hit your limit \u00b7 resets 3pm (UTC)"},
 		{"older CLI usage limit", []string{userLine, variant(`"x":"y"`, `"s":0`, "Claude AI usage limit reached|1760000000")}, false, true, ""},
+		{"another account (#26440), no kind", []string{userLine, variant(`"x":"y"`, `"s":0`, "This session belongs to another account, so nothing was sent. Send a message to choose which account to use.")}, true, false, "This session belongs to another account, so nothing was sent. Send a message to choose which account to use."},
+		{"another account (#26440), with a kind", []string{userLine, variant(`"error":"invalid_request"`, `"apiErrorStatus":400`, "This session belongs to another account, so nothing was sent. Send a message to choose which account to use.")}, true, false, ""},
 		{"overloaded: neither", []string{userLine, variant(`"error":"server_error"`, `"apiErrorStatus":529`, "API Error: 529 Overloaded")}, false, false, ""},
 		{"a reply that mentions both: neither", []string{userLine, plainReply}, false, false, ""},
 		{"the user wrote since the error: cleared", []string{userLine, errLine, `{"type":"user","message":{"role":"user","content":"/login"},"timestamp":"2026-10-16T10:12:00.000Z"}`}, false, false, ""},
