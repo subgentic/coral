@@ -30,11 +30,6 @@ const BASE = require('./test_base').BASE;
    await waitFor(`!!document.querySelector('#agentic-panel-artifacts [data-key="${hex}"] .dt-primary')`,'agent artifact row',10000);
    await ev(`(()=>{const row=document.querySelector('#agentic-panel-artifacts [data-key="${hex}"] .dt-primary');row.focus();row.click();})()`);
    await waitFor(`document.getElementById('preview-body')?.textContent.includes('Paragraph 179')`,'agent preview',10000);
-   await waitFor(`document.querySelector('#preview-toolbar .artifact-share-button')?.getClientRects().length>0`,'artifact Share button',10000);
-   await ev(`(()=>{const b=document.querySelector('#preview-toolbar .artifact-share-button');b.focus();b.click();})()`);
-   await waitFor(`document.querySelector('#preview-artifact-share-menu')?.getClientRects().length>0`,'preview Share menu',10000);
-   await escape();
-   assert.ok(await ev(`document.getElementById('preview-pane').getClientRects().length>0&&!document.querySelector('#preview-artifact-share-menu')?.getClientRects().length`),'Escape closes Share alone');
    await ev(`window.showConfirmModal('Keep reading','A dialog above the preview',()=>{})`);
    await waitFor(`document.getElementById('confirm-modal')?.getClientRects().length>0`,'dialog above preview',10000);
    await escape();
@@ -69,10 +64,14 @@ const BASE = require('./test_base').BASE;
     await waitFor(`document.querySelector('${root} [data-artifact-id="${hex}"]')?.getClientRects().length>0`,area+' row',10000);
     await ev(`(()=>{const row=document.querySelector('${root} [data-artifact-id="${hex}"]');window.__escapeOpener=row.matches('button,a')?row:(row.querySelector('.ir-name,.dt-primary')||row);window.__escapeOpener.focus();window.__escapeOpener.click();})()`);
     await waitFor(`document.querySelector('${pane} .detail-doc')?.textContent.includes('Paragraph 179')`,area+' preview',10000);
+    await ev(`(()=>{const b=document.querySelector('${pane} .artifact-detail-share');b.focus();b.click();})()`);
+    await waitFor(`document.querySelector('${pane} [role="menu"][aria-label="Share"]')?.getClientRects().length>0`,area+' Share menu',10000);
+    await escape();
+    assert.ok(await ev(`!document.querySelector('${pane}').hidden&&!document.querySelector('${pane} [role="menu"][aria-label="Share"]')?.getClientRects().length`),area+' Escape closes menu alone');
     await escape();
     assert.ok(await ev(`document.querySelector('${pane}').hidden`),area+' Escape closes pane at '+width);
     if(area==='inbox') assert.ok(await ev(`document.getElementById('nav-tab-hub-inbox').classList.contains('active')`),'Escape leaves Inbox Artifacts active');
-    assert.ok(await ev(`document.activeElement===window.__escapeOpener`),area+' focus returns to row at '+width+' '+JSON.stringify(await ev(`({active:document.activeElement.outerHTML.slice(0,500),opener:window.__escapeOpener.outerHTML.slice(0,300),connected:window.__escapeOpener.isConnected})`)));
+    assert.ok(await ev(`document.activeElement===document.querySelector('${root} [data-artifact-id="${hex}"]')`),area+' focus returns to row at '+width+' '+JSON.stringify(await ev(`({active:document.activeElement.outerHTML.slice(0,500),opener:window.__escapeOpener.outerHTML.slice(0,300),connected:window.__escapeOpener.isConnected})`)));
    }
   }
   console.log('PASS Escape closes only the artifact preview at 1280 and 390');
