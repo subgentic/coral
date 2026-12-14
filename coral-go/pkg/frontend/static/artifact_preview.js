@@ -268,7 +268,15 @@ export async function renderArtifact(body, uri, options, ctx) {
     // The host's Download waits until the artifact's kind is known (#9941): a manifest's own link would save its .json, and until it is fetched and parsed nobody knows it is one. Told once: the manifest's files, or null for any other artifact (also when it fails to load).
     let kindKnown = false;
     const kind = (entries) => { if (!kindKnown) { kindKnown = true; ctx.typeKnown?.(entries || null); } };
-    try { return await _renderArtifactInto(body, uri, options, ctx, source, kind); } finally { kind(null); }
+    try {
+        const result = await _renderArtifactInto(body, uri, options, ctx, source, kind);
+        const managed = CORAL_ARTIFACT_URI_RE.exec(uri);
+        if (managed && ctx.signal && !ctx.isStale?.()) {
+            const { watchArtifact } = await importOnce('./artifact_preview_availability.js');
+            watchArtifact(body, managed[1], source.server, ctx);
+        }
+        return result;
+    } finally { kind(null); }
 }
 
 async function _renderArtifactInto(body, uri, options, ctx, source, kind) {

@@ -771,7 +771,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
                 readersAllowed(hex, link.server).then(ok => { if (ok && !isStale()) { h.add(readersBlock(hex, link.server, h)); h.add(privateBlock(hex, link.server, h)); } }).catch(() => {});
             } : null,
             body: link && link.preview ? (host, { signal, isStale }) => {
-                return renderArtifact(host, hex ? `coral://artifacts/${hex}` : item.uri || '', { server: link.server, filename: name, mediaType: item.media_type, contentURL: link.contentURL }, { signal, isStale, renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); } : null,
+                return renderArtifact(host, hex ? `coral://artifacts/${hex}` : item.uri || '', { server: link.server, filename: name, mediaType: item.media_type, contentURL: link.contentURL }, { signal, isStale, unavailable: () => detailUnavailable(key), renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); } : null,
             actions,
             onClose: () => { root?.querySelectorAll('tr[aria-current="true"], .ir-row[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); },
         });
