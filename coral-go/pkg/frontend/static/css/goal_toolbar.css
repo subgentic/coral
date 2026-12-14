@@ -5,7 +5,6 @@
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .session-group-count { display:inline; }
 .gc-toolbar .gc-states { flex:0 1 auto; min-width:0; } /* the State menu button (filter_menu.js, task #24554): it gives way first, its value cut with an ellipsis, so Filters stays on the screen at large text */
 .gc-toolbar .gc-states .group-chip { flex:none; white-space:nowrap; }
-.gc-toolbar .list-bar-menu > .list-bar-search-wrap { grid-column:1 / -1; width:100%; }
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-toggle { margin-left:auto; order:0; }
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .team-tb-action { margin-left:0; }
 @media(max-width:767px) {
@@ -24,12 +23,10 @@
  #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar > .inbox-folder-head:not(.sr-only) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
 
-.gc-toolbar .list-bar-menu > .list-bar-search-wrap.phone-searched { display:block; }
 
-/* The Inbox's Goals Filters panel keeps to two lines (task #24032; #8681's limit, the list moves down at most 150 px): with search, View and Collapse all moved in (#23923)
-   it was State, search, the filters and the buttons on four lines, 280 px. Five to a line, bottoms aligned: State, search (two cells), Team, Driver; then Updated, Sort, archived, View, Collapse all. */
+/* The Inbox's Goals Filters panel keeps to two lines (task #24032; #8681's limit, the list moves down at most 150 px). The search is on the toolbar row again (task #26570), not in the panel.
+   Five to a line, bottoms aligned: Team, Driver, Updated, Sort, archived; then View and Collapse all. */
 @media (min-width: 1100px) {
  #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; }
- #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > .list-bar-search-wrap { grid-column: span 2; }
- #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > :is(.list-bar-search-wrap, .goals-view-switch, .list-bar-kept, :not(.list-bar-field):not(.list-bar-sort)) { align-self: end; justify-self: start; } /* the fields line up by their labels' tops; the search box and the buttons sit on the boxes' line */
+ #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > :is(.goals-view-switch, .list-bar-kept, :not(.list-bar-field):not(.list-bar-sort)) { align-self: end; justify-self: start; } /* the fields line up by their labels' tops; the search box and the buttons sit on the boxes' line */
 }

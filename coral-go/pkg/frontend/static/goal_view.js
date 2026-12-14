@@ -15,6 +15,7 @@ const { agentCopyText } = await importOnce('./agent_doc_map.js');
 import { foldWayBack } from './way_back.js';
 await importOnce('./phone_detail_chrome.js');
 import * as W from './goal_words.js';
+const { otherStatesText, otherStatesAction } = await importOnce('./goal_search_words.js'); // the words of a search the State hides matches of (task #26570)
 const C = await importOnce('./goal_closed_words.js'); // who closed a goal, and what Close and Reopen do (#15244): loads with the goal page
 const { shortTitle } = await importOnce('./goal_short.js');
 import { onGoalsSeq } from './goals_feed.js';
@@ -373,8 +374,12 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
             bar.append(pick);
         }
         list.append(bar);
-        if (!shown.length) { const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', q ? 'No tasks match this search.' : 'No tasks match this filter.'), btn('btn empty-state-action', 'Show all', () => { v.filter = 'all'; v.q = ''; drawPage(); })); list.append(e); }
+        // A search the state pill hides matches of says so, with one click to All that keeps the words (task #26570): "No open task matches. 2 done tasks match. Show them"
+        const others = {}; if (q && v.filter !== 'all') for (const t of rows) if (!TR.inFilter(t, v.filter) && (String(t.title || '').toLowerCase().includes(q) || `#${t.id}` === q || String(t.id) === q)) { const k = TR.filterLabel(TR.bucket(t)).toLowerCase(); others[k] = (others[k] || 0) + 1; }
+        const elsewhere = otherStatesText(TR.filterLabel(v.filter).toLowerCase(), shown.length, others, 'task'), showOthers = () => { v.filter = 'all'; drawPage(); };
+        if (!shown.length) { const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', elsewhere || (q ? 'No tasks match this search.' : 'No tasks match this filter.')), elsewhere ? btn('btn empty-state-action', otherStatesAction(others), showOthers) : btn('btn empty-state-action', 'Show all', () => { v.filter = 'all'; v.q = ''; drawPage(); })); list.append(e); }
         else {
+            if (elsewhere) { const m = el('p', 'goals-note goals-other-states', elsewhere + ' '); m.append(btn('btn btn-small', otherStatesAction(others), showOthers)); list.append(m); }
             const ctx = { goalTitleOf: gid => (goalById(gid) || {}).title || `Goal ${gid}`, openGoal: () => {}, noGoal: '' };
             const tb = TR.taskBar(st, { contextKey: `${model.project}:goal:${g.id}`, actions: TB.taskBulkActions(model.project, () => { st.selected.clear(); st.anchor = null; loadTasks(g.id); }), ...(phone ? { iconBar: true, clearLabel: 'Cancel' } : {}) }, () => { st.selected.clear(); st.anchor = null; st.confirming = -1; st.choices = null; drawPage(); });
             const rowsEl = TR.taskRows(TR.sortTasks(shown, st.sort, ctx), { project: model.project, phone, st, ctx, scoped: true, held: Backlog.isBacklog(g) ? Backlog.heldRow : null, sort: st.sort, onSort: (key, dir) => { st.sort = { key, dir }; drawPage(); },

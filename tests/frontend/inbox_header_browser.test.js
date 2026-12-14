@@ -1,5 +1,5 @@
 // Inbox headers retain their folder-specific layout and accessible title/count.
-// Compact Goals (#23923) has state chips and Filters on its main row; search lives inside Filters.
+// Compact Goals (#23923) has state chips and Filters on its main row; the search is on that row too (task #26570), not inside Filters.
 // Check search reachability and screen bounds at1280/900/390, including390 at200%text.
 // Other folders retain their existing header checks. Real isolated board with one goal and task.
 const { connect } = require('./agent_view_harness');
@@ -66,22 +66,21 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                     await shot(`inbox-header-needs-${label}`,mobile?'dark':'light');
                     continue;
                 }
-                if (key === 'goals') { // #23923: approved compact row; search is secondary in Filters.
-                    const read = () => ev(`(() => { const bar = document.querySelector('#group-table-view .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), toggle = row.querySelector('.list-bar-toggle'), panel = bar.querySelector('.list-bar-menu'), q = panel.querySelector('input[type=search]'), r = e => { const b = e.getBoundingClientRect(); return { l:b.left, r:b.right, w:b.width, h:b.height }; }; return { title:bar.querySelector('h2')?.textContent, id:bar.querySelector('h2')?.id, count:bar.querySelector('.session-group-count')?.textContent, rowH:row.getBoundingClientRect().height, panelOpen:!panel.hidden, toggle:r(toggle), search:r(q), states:[...row.querySelectorAll('.gc-states [role=menuitemcheckbox]')].map(b=>(b.querySelector('.more-item-label')||b).textContent.trim()), stateBtn:row.querySelector('.gc-states .filter-menu-btn')?.getAttribute('aria-label'), over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
+                if (key === 'goals') { // #23923: approved compact row; task #26570 put the search back on it.
+                    const read = () => ev(`(() => { const bar = document.querySelector('#group-table-view .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), toggle = row.querySelector('.list-bar-toggle'), panel = bar.querySelector('.list-bar-menu'), q = row.querySelector('input[type=search]'), find = document.querySelector('#top-phone-bar .phone-bar-find'), r = e => { if (!e) return null; const b = e.getBoundingClientRect(); return { l:b.left, r:b.right, w:b.width, h:b.height }; }; return { title:bar.querySelector('h2')?.textContent, id:bar.querySelector('h2')?.id, count:bar.querySelector('.session-group-count')?.textContent, rowH:row.getBoundingClientRect().height, panelOpen:!panel.hidden, inPanel:!!panel.querySelector('input[type=search]'), toggle:r(toggle), search:r(q), find:r(find), states:[...row.querySelectorAll('.gc-states [role=menuitemcheckbox]')].map(b=>(b.querySelector('.more-item-label')||b).textContent.trim()), stateBtn:row.querySelector('.gc-states .filter-menu-btn')?.getAttribute('aria-label'), over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
                     const g = await read(), name = `${label}: Goals`;
                     check(`${name}: compact row retains accessible title, count and six state choices (a State: value menu since task #24554)`, g.title === 'Goals' && g.id === 'group-table-title' && /\d+ goals?/.test(g.count) && g.states.join(',') === 'All,Active,Blocked,Backlog,Done,Dropped' && /^Goal state: /.test(g.stateBtn || ''), JSON.stringify(g));
-                    check(`${name}: closed Filters hides search and keeps one bounded toolbar row`, !g.panelOpen && g.search.w === 0 && g.rowH <= 64 && g.over <= 0 && g.toggle.w > 0, JSON.stringify(g));
+                    check(`${name}: the search is on the row with Filters closed (task #26570; on a phone the top bar's 44 px magnifier opens it) and the row stays one bounded line`, !g.panelOpen && !g.inPanel && !!g.search && (mobile ? g.find?.w >= 44 && g.find?.h >= 44 : g.search.w >= 158) && g.rowH <= 64 && g.over <= 0 && g.toggle.w > 0, JSON.stringify(g));
                     for (const zoom of mobile ? ['', '32px'] : ['']) {
                         await ev(`document.documentElement.style.fontSize = ${JSON.stringify(zoom)};true`);
-                        await openMenu(`document.getElementById('inbox-goals-toggle').click()`, `!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens search');
                         const opened = await read();
-                        check(`${name} ${zoom ? '200%' : '100%'}: Filters exposes a visible search within the screen`, opened.panelOpen && opened.search.w >= Math.min(158, opened.iw - 48) && opened.search.h > 0 && opened.search.l >= 0 && opened.search.r <= opened.iw && opened.over <= 0 && (!mobile || (opened.toggle.w >= 44 && opened.toggle.h >= 44 && opened.toggle.r <= opened.iw)), JSON.stringify(opened));
-                        await openMenu(`document.querySelector('.gc-states.filter-menu>button').click()`, `!!document.querySelector('.gc-states.filter-menu [role=menu]:not([hidden])')`, 'Goals State menu (the row\'s, task #24554) opens with Filters open');
+                        check(`${name} ${zoom ? '200%' : '100%'}: the search is reachable within the screen without Filters (task #26570)`, !opened.panelOpen && (mobile ? opened.find?.w >= 44 && opened.find?.h >= 44 && opened.find.r <= opened.iw && opened.toggle.w >= 44 && opened.toggle.h >= 44 && opened.toggle.r <= opened.iw : opened.search.w >= Math.min(158, opened.iw - 48) && opened.search.h > 0 && opened.search.l >= 0 && opened.search.r <= opened.iw) && opened.over <= 0, JSON.stringify(opened));
+                        await openMenu(`document.querySelector('.gc-states.filter-menu>button').click()`, `!!document.querySelector('.gc-states.filter-menu [role=menu]:not([hidden])')`, 'Goals State menu (the row\'s, task #24554) opens');
                         const states = await ev(`[...document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]')].map(n=>(n.querySelector('.more-item-label')?.textContent ?? n.textContent).trim()+' ')`); // the label, then a space, as the check reads it (task #24554: the row's menu)
                         check(`${name}: State menu preserves all six choices`, states.length === 6 && ['All','Active','Blocked','Backlog','Done','Dropped'].every(label=>states.some(t=>t.startsWith(label+' '))), JSON.stringify(states));
                         await ev(`document.querySelector('.gc-states.filter-menu>button').click();true`);
                         await shot(`inbox-header-goals-${label}-${zoom ? '200pct' : '100pct'}`, mobile ? 'dark' : 'light');
-                        await ev(`document.getElementById('inbox-goals-toggle').click();document.documentElement.style.fontSize = '';true`);
+                        await ev(`document.documentElement.style.fontSize = '';true`);
                     }
                     continue;
                 }

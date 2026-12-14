@@ -1,4 +1,4 @@
-// Compact Goals exception #23923: its search is reachable inside Filters. Other folders retain #23103.
+// Compact Goals (#23923): its search is on the one toolbar row (task #26570), not inside Filters. Other folders retain #23103.
 // Task #23103 (the Operator: "the spacing is a bit off for all of these"): every Inbox view's header is two rows at a desktop width. Row 1 is the title (Needs you: its two tabs, on one line), row 2 is the search at the left with the view's filters right after it, left-aligned; nothing floats beside the title and the page never scrolls sideways. A view's own actions (New goal, Collapse all) keep the right edge. Same spots on every view. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { showTasksTab } = require('./helpers/tasks_tab.js');
@@ -33,11 +33,10 @@ const AGENTS = [
             await Emulation.setDeviceMetricsOverride({ width: w, height: 820, deviceScaleFactor: 1, mobile: false });
             for (const key of ['needs', 'activity', 'saved', 'goals', 'artifacts', 'tasks']) {
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(key)})).then(() => true)`); await ev(framesJs(14));
-                if (key === 'goals') { // #23923 G1: search lives inside Filters, not under the title.
-                    await openMenu(`document.getElementById('inbox-goals-toggle').click()`, `!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens');
-                    const g = await ev(`(() => { const bar = document.querySelector('${T} .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), panel = bar.querySelector('.list-bar-menu'), q = panel.querySelector('input[type=search]'), b = q.getBoundingClientRect(); return { title:bar.querySelector('h2')?.textContent, panelOpen:!panel.hidden, search:{l:b.left,r:b.right,w:b.width,h:b.height}, rowH:row.getBoundingClientRect().height, over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
-                    if (!(g.title === 'Goals' && g.panelOpen && g.search.w >= 158 && g.search.h > 0 && g.search.l >= 0 && g.search.r <= g.iw && g.rowH <= 64 && g.over <= 0)) failures.push(`${w} goals: compact row and reachable search must fit ` + JSON.stringify(g));
-                    await ev(`document.getElementById('inbox-goals-toggle').click();true`);
+                if (key === 'goals') { // #23923 G1 keeps one row; task #26570 put the search back on it, with Filters closed.
+                    await waitFor(`!!document.querySelector('${T} .inbox-folder-toolbar .list-bar-search-row input[type=search]')`, `${w} goals: the search is on the row`, 10000);
+                    const g = await ev(`(() => { const bar = document.querySelector('${T} .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), panel = bar.querySelector('.list-bar-menu'), q = row.querySelector('input[type=search]'), b = q.getBoundingClientRect(); return { title:bar.querySelector('h2')?.textContent, panelOpen:!panel.hidden, inPanel:!!panel.querySelector('input[type=search]'), search:{l:b.left,r:b.right,w:b.width,h:b.height}, rowH:row.getBoundingClientRect().height, over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
+                    if (!(g.title === 'Goals' && !g.panelOpen && !g.inPanel && g.search.w >= 158 && g.search.h > 0 && g.search.l >= 0 && g.search.r <= g.iw && g.rowH <= 64 && g.over <= 0)) failures.push(`${w} goals: compact row with its search on it must fit ` + JSON.stringify(g));
                     continue;
                 }
                 await waitFor(`!!document.querySelector('${T} .inbox-folder-toolbar .list-bar-search-wrap')`, `${w} ${key}: the tab's toolbar is drawn (task #26247: 14 frames were not enough at CPU x4)`, 10000);
@@ -55,6 +54,6 @@ const AGENTS = [
             }
         }
         assert.equal(failures.length, 0, failures.join('\n'));
-        console.log('PASS Inbox headers retain two rows; compact Goals exposes its bounded search through Filters');
+        console.log('PASS Inbox headers retain two rows; compact Goals keeps its bounded search on the row');
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
