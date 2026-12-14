@@ -155,6 +155,16 @@ func TestClaudeNeedsLoginAndUsageLimit(t *testing.T) {
 	assert.Nil(t, r.LoginReason)
 	assert.False(t, state().NeedsLogin)
 
+	// #26440: the CLI refuses a message to a session another Claude account started. Coral says so in its own words; the next message clears it.
+	appendLine(`{"type":"assistant","isApiErrorMessage":true,"message":{"role":"assistant","content":[{"type":"text","text":"This session belongs to another account, so nothing was sent. Send a message to choose which account to use."}]},"timestamp":"2026-10-16T10:12:00.500Z"}`)
+	r = chat()
+	assert.True(t, r.NeedsLogin, "the other-account refusal is a wait on the person")
+	require.NotNil(t, r.LoginReason)
+	assert.Equal(t, otherAccountReason, *r.LoginReason)
+	assert.Equal(t, otherAccountReason, state().WaitingSummary)
+	appendLine(`{"type":"user","message":{"role":"user","content":"test"},"timestamp":"2026-10-16T10:12:00.700Z"}`)
+	assert.False(t, chat().NeedsLogin, "the person chose and wrote again: cleared")
+
 	// A reply that talks about limits and /login is neither.
 	appendLine(`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"You've hit your usage limit? Please run /login."}]},"timestamp":"2026-10-16T10:12:01.000Z"}`)
 	r = chat()
