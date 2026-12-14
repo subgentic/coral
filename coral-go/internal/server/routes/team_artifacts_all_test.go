@@ -510,6 +510,30 @@ func TestAllTeamArtifactsSlowWalkSendsHeadersFirst(t *testing.T) {
 	assert.Len(t, got.Artifacts, 2)
 }
 
+// #26458: a walk that fails after its 200 was sent says so in the body: failed: true with the status it would have had, and no artifacts list, so a reader never takes it for data.
+func TestAllTeamArtifactsLateFailureIsMarkedInTheBody(t *testing.T) {
+	srv, h := allTeamArtifactsServer(t)
+	twoTeamsFourResults(t, h)
+	h.countCache.headersAfter = 20 * time.Millisecond
+	hold := make(chan struct{})
+	old := teamItemsBuildHook
+	teamItemsBuildHook = func() { <-hold; panic("an odd artifact row") } // held past the headers, then fails
+	t.Cleanup(func() { teamItemsBuildHook = old })
+
+	resp, err := http.Get(srv.URL + "/api/team-artifacts?limit=2")
+	require.NoError(t, err)
+	t.Cleanup(func() { resp.Body.Close() })
+	require.Equal(t, http.StatusOK, resp.StatusCode, "the status came while the walk was held")
+	close(hold)
+	var body map[string]json.RawMessage
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	assert.Equal(t, "true", string(body["failed"]), "the body says the build failed after the 200")
+	assert.Equal(t, "500", string(body["status"]), "and the status it would have had")
+	assert.NotEmpty(t, body["error"])
+	_, hasList := body["artifacts"]
+	assert.False(t, hasList, "no artifacts list: it is not data")
+}
+
 // #25824 (Security): a panic in the walk is recovered: the ask that built it is answered with an error, the leader is finished, and the next ask answers. A stale count is handed out without its rows.
 func TestAllTeamArtifactsCountSurvivesAPanicInTheWalk(t *testing.T) {
 	srv, h := allTeamArtifactsServer(t)
