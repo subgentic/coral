@@ -59,7 +59,7 @@ const BASE = require('./test_base').BASE;
         await ev(`import((window.__coralStatic || '/static/') + 'jump_to.js').then(m => { m.openJumpTo('jump'); return true; })`);
         await waitFor(`document.activeElement && document.activeElement.id === 'jump-input'`, 'the Jump to box', 4000);
         await Input.insertText({ text: 'ko-c' });
-        await waitFor(`(() => { const li = [...document.querySelectorAll('#jump-list li')]; return li.length > 0 && li.every(x => x.textContent.includes('ko-c')); })()`, 'the matches narrowed to ko-c (the search waits for a pause in typing)', 4000);
+        await waitFor(`(() => { const li = [...document.querySelectorAll('#jump-list [role=option]')]; return li.length > 0 && li.every(x => x.textContent.includes('ko-c')); })()`, 'the matches narrowed to ko-c (the search waits for a pause in typing)', 4000);
         await key('Enter', 'Enter', 13);
         await check(waitFor(`(window.T.state.currentSession || {}).name === 'ko-c'`, 'Jump to opens ko-c', 5000));
         await check(waitFor(`document.activeElement && document.activeElement.id === 'command-input'`, 'Jump to: the message box has the keyboard', 3000));

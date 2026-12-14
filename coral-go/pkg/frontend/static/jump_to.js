@@ -11,6 +11,7 @@ import { importOnce } from './import_once.js';
 import { searchAllChats, showShortcuts } from './shortcuts.js';
 import { sessionServer, serverFetch, sessionTeamKey, keyLabel, isCloud } from './server_base.js';
 import { debounce } from './debounce.js';
+import { whenText } from './when_text.js';
 
 let matches = [], current = -1, seq = 0, mode = 'jump', goals = [];
 const $ = id => document.getElementById(id);
@@ -25,15 +26,26 @@ const COMMANDS = () => [
     ...(here() ? [['Goals', 'goals'], ['Tasks', 'tasks'], ['Messages', 'messages'], ['Agents', 'agents'], ['Artifacts', 'artifacts']].map(([n, t]) => [`${keyLabel(here())}: ${n}`, team(t)]) : []),
 ].map(([text, open]) => ({ label: text, open }));
 
+const GROUP_ORDER = ['agent', 'team', 'goal', 'task', 'artifact', 'message', 'chat'];
+/** A chat's name in the box: its title, or "Untitled chat" for one that has none (never its raw id). */
+const chatName = c => { const n = historyLabel(c); return /^(Chat [\w-]{1,8}|b-[\w-]+)$/.test(n) ? 'Untitled chat' : n; };
+const GROUPS = { agent: 'Agents', team: 'Teams', goal: 'Goals', task: 'Tasks', artifact: 'Files', message: 'Messages', chat: 'Chats', command: '' };
 function draw(none) {
-    $('jump-list').replaceChildren(...matches.map((m, i) => {
+    const nodes = []; let last = '';
+    matches.forEach((m, i) => {
+        if (m.group && m.group !== last) { // a heading names the kind of the rows under it; it is no stop of the keyboard (task #26571)
+            last = m.group;
+            const h = document.createElement('li'); h.className = 'jump-group'; h.setAttribute('role', 'presentation'); h.textContent = GROUPS[m.group] || ''; nodes.push(h);
+        }
         const li = document.createElement('li');
-        li.className = 'menu-item jump-option'; li.id = `jump-opt-${i}`; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === current)); li.textContent = m.label;
-        return li;
-    }));
+        li.className = 'menu-item jump-option'; li.id = `jump-opt-${i}`; li.dataset.i = String(i); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === current));
+        if (m.detail) { const t = document.createElement('span'), d = document.createElement('span'); t.className = 'jump-title'; t.textContent = m.label; d.className = 'jump-detail'; d.textContent = m.detail; li.append(t, d); li.setAttribute('aria-label', `${m.label}, ${m.detail}`); } else li.textContent = m.label;
+        nodes.push(li);
+    });
+    $('jump-list').replaceChildren(...nodes);
     if (current >= 0) $('jump-input').setAttribute('aria-activedescendant', `jump-opt-${current}`); else $('jump-input').removeAttribute('aria-activedescendant'); // nothing to point at when nothing matches
     $('jump-status').textContent = none && !matches.length ? 'No matches' : '';
-    $('jump-list').children[current]?.scrollIntoView({ block: 'nearest' });
+    $(`jump-opt-${current}`)?.scrollIntoView({ block: 'nearest' });
 }
 
 function choose(i) {
@@ -55,28 +67,39 @@ async function search() {
     const teams = [...new Set((state.liveSessions || []).map(s => sessionTeamKey(s)).filter(Boolean))].filter(k => has(words, keyLabel(k))).slice(0, 5)
         .map(k => ({ label: `${keyLabel(k)} (team)`, open: () => window.openTeamPage(k, { tab: 'goals' }) }));
     const found = words.length ? goals.filter(g => has(words, g.title || '')).slice(0, 6).map(g => ({ label: `${g.title} (goal)`, open: () => window.openTeamPage(g.board_id, { tab: 'goals', item: g.id }) })) : [];
-    matches = [...reef, ...agents, ...teams, ...found];
+    matches = [...reef, ...agents.map(m => ({ ...m, group: 'agent' })), ...teams.map(m => ({ ...m, group: 'team' })), ...found.map(m => ({ ...m, group: 'goal' }))];
     current = matches.length ? 0 : -1;
     draw(!words.length);
     if (!words.length) return;
-    try { // chats: the History list's own search, by words in the title or summary
-        const data = await (await serverFetch('', `/api/sessions/history?${new URLSearchParams({ q: text, page_size: '6' })}`)).json();
-        if (mine !== seq) return;
-        matches = [...matches, ...data.sessions.filter(c => c.session_id).map(c => ({ label: `${historyLabel(c)} (chat)`, open: () => window.selectHistorySession(c.session_id) }))];
-        if (current < 0 && matches.length) current = 0;
-    } catch { /* the rest stay */ }
+    const [work, chats] = await Promise.all([ // goals, tasks, files and messages of every team (task #26571): one read of this computer, the chats the History list's own search
+        isCloud() ? null : serverFetch('', `/api/jump-search?${new URLSearchParams({ q: text })}`).then(r => r.ok ? r.json() : null).catch(() => null),
+        serverFetch('', `/api/sessions/history?${new URLSearchParams({ q: text, page_size: '6' })}`).then(r => r.json()).catch(() => null),
+    ]);
+    if (mine !== seq) return;
+    const g = (work && work.groups) || {};
+    const row = (kind, open) => h => ({ group: kind, label: h.title || 'Untitled', detail: [h.team, h.state && kind !== 'message' ? h.state : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => open(h) });
+    const serverRows = [
+        ...(g.goals || []).map(row('goal', h => window.openTeamPage(h.board, { tab: 'goals', item: Number(h.id) }))),
+        ...(g.tasks || []).map(row('task', h => window.openTeamPage(h.board, { tab: 'tasks', item: Number(h.id) }))),
+        ...(g.artifacts || []).map(row('artifact', h => window.openTeamPage(h.board, { tab: 'artifacts', query: text }))),
+        ...(g.messages || []).map(row('message', h => window.openTeamPage(h.board, { tab: 'messages', query: text }))),
+    ];
+    matches = [...(work ? matches.filter(m => m.group !== 'goal') : matches), ...serverRows].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+    if (chats && chats.sessions) matches = [...matches, ...chats.sessions.filter(c => c.session_id).map(c => ({ group: 'chat', label: chatName(c), detail: whenText(c.last_timestamp || c.first_timestamp), open: () => window.selectHistorySession(c.session_id) }))];
+    if (current < 0 && matches.length) current = 0;
     if (mine === seq) draw(true);
 }
 
 /** Open the box: Jump to ('jump', Cmd/Ctrl+P or K) or the command list ('commands', Cmd/Ctrl+Shift+P). */
-export function openJumpTo(as = 'jump') {
+export async function openJumpTo(as = 'jump') {
+    await importOnce('./lazy_styles.js').then(m => m.loadStyles('jump_to.css')).catch(() => {}); // the groups' look; the box still works without it
     const modal = ensureBuilt('jump-modal'), input = $('jump-input');
     mode = as;
     if (!modal.dataset.wired) {
         modal.dataset.wired = '1';
         input.addEventListener('input', debounce(() => search(), 150));
         $('jump-list').addEventListener('mousedown', e => e.preventDefault()); // the box keeps the focus
-        $('jump-list').addEventListener('click', e => choose([...$('jump-list').children].indexOf(e.target.closest('li'))));
+        $('jump-list').addEventListener('click', e => choose(Number(e.target.closest('li[role=option]')?.dataset.i ?? -1)));
         input.addEventListener('keydown', e => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const to = menuMove(e.key, matches.length, current); if (to >= 0) { current = to; draw(); } } // Home and End stay the box's caret keys
             else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if ($('jump-input').value !== searched) search(); choose(current); } // typed and Enter inside the 150 ms wait: the list is the one for these words, not the last one drawn (the box set the matches before its first await)

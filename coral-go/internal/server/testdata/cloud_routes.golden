@@ -224,6 +224,7 @@ GET /api/health view
 GET /api/history-import never
 GET /api/intakes never
 GET /api/intakes/{id} never
+GET /api/jump-search never
 GET /api/launch-disclosure view
 GET /api/launch/check launch
 GET /api/launch/where launch
