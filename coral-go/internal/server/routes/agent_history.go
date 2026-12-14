@@ -187,6 +187,21 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 		}
 		sessions = named
 	}
+	if p.excludeAutomated { // the reach stays as it was; the run's own chats are left out when asked (task #26579)
+		ids := make([]string, len(sessions))
+		for i, it := range sessions {
+			ids[i] = it.SessionID
+		}
+		if auto, err := h.ss.AutomatedAmong(r.Context(), ids); err == nil && len(auto) > 0 {
+			kept := make([]store.SessionLineageItem, 0, len(sessions))
+			for _, it := range sessions {
+				if !auto[it.SessionID] {
+					kept = append(kept, it)
+				}
+			}
+			sessions = kept
+		}
+	}
 	if p.excludeSessionID != "" {
 		kept := sessions[:0]
 		for _, item := range sessions {
@@ -257,6 +272,7 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 // historySearch is a history search's request: the query, the roles searched, which sessions of the lineage
 // (all, the current one only, or one named), the page and the excerpt length.
 type historySearch struct {
+	excludeAutomated bool // leave out the sessions an automated run started (exclude_automated=1)
 	query            string
 	roles            map[string]bool
 	includeAncestors bool
@@ -294,6 +310,7 @@ func parseHistorySearch(r *http.Request, q url.Values) (historySearch, answer) {
 		p.includeAncestors = false
 	}
 	p.targetSessionID = strings.TrimSpace(q.Get("target_session_id"))
+	p.excludeAutomated = q.Get("exclude_automated") == "1" || q.Get("exclude_automated") == "true"
 	p.limit = clampLimit(queryInt(r, "limit", 20), 20, 100)
 	p.offset = clampOffset(queryInt(r, "offset", 0))
 	p.maxExcerptChars = min(max(queryInt(r, "max_excerpt_chars", 300), 50), 1000)

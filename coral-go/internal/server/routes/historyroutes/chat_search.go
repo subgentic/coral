@@ -92,7 +92,7 @@ func (h *HistoryHandler) SearchChats(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			var listed *store.SessionListResult
-			if listed, err = h.ss.ListSessionsPaged(r.Context(), store.SessionListParams{Page: 1, PageSize: 200, Search: q, FTSMode: "or"}); err == nil {
+			if listed, err = h.ss.ListSessionsPaged(r.Context(), store.SessionListParams{Page: 1, PageSize: 200, Search: q, FTSMode: "or", ExcludeAutomated: r.URL.Query().Get("show_automated") != "1"}); err == nil {
 				shortlist = listed.Sessions
 			}
 		}

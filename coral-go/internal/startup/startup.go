@@ -365,7 +365,8 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*RunningServe
 	}
 	reconcileOrphanedSessions(ctx, db, agentRT, ptyRun)
 	reconcileOrphanedTeams(ctx, db)
-	srv.SeedStarterSkills(ctx) // the example skills Coral ships (#12463)
+	safego.Go("startup/session_origins", func() { backfillSessionOrigins(ctx, db) }) // classifies runs from before the origin was recorded (task #26579); warns, never blocks
+	srv.SeedStarterSkills(ctx)                                                       // the example skills Coral ships (#12463)
 
 	// Restore board pause state AFTER reconciliation so it reflects
 	// the final sleeping state (including recovered sessions).

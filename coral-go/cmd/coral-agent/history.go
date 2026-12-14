@@ -35,6 +35,7 @@ Flags for 'history search':
   --team          Also your teammates' chats (the Operator must give this agent 'team')
   --all           Also every chat Coral launched ('all')
   --operator-history  Also the Operator's own CLI history on disk ('operator')
+  --exclude-automated Leave out the chats of automated runs (scheduled jobs, API runs, workflow steps); they are searched by default
   --json          Output raw JSON response
 
 Flags for 'history context':
@@ -62,7 +63,7 @@ func cmdHistory(args []string) {
 }
 
 // reachFlagNames are the flags that take no value: they ask for a wider reach than the agent's own history (#11048).
-var reachFlagNames = map[string]bool{"team": true, "all": true, "operator-history": true}
+var reachFlagNames = map[string]bool{"team": true, "all": true, "operator-history": true, "exclude-automated": true}
 
 // reachFlags defines --team, --all and --operator-history on fs; the returned func is the reach they ask for ("" is own), or exits 2 when more than one is given. The server checks the reach against the level the
 // Operator gave this agent and refuses one above it, naming the level needed.
@@ -116,6 +117,7 @@ func cmdHistorySearch(args []string) {
 	ancestors := fs.Bool("ancestors", true, "Include proven resumed ancestor sessions")
 	targetSession := fs.String("session", "", "Target session ID in lineage")
 	rawJSON := fs.Bool("json", false, "Output JSON response")
+	excludeAutomated := fs.Bool("exclude-automated", false, "Leave out chats of automated runs")
 	reachOf := reachFlags(fs)
 	clihelp.ParseFlags(fs, flagArgs, func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 
@@ -137,6 +139,9 @@ func cmdHistorySearch(args []string) {
 	params.Set("include_ancestors", strconv.FormatBool(*ancestors))
 	if *targetSession != "" {
 		params.Set("target_session_id", *targetSession)
+	}
+	if *excludeAutomated {
+		params.Set("exclude_automated", "1")
 	}
 	if reach := reachOf(); reach != "" {
 		params.Set("reach", reach)

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/jmoiron/sqlx"
 )
 
 // The kinds of automated session (task #26579). A session with none of these is the person's own work.
@@ -127,4 +129,24 @@ func (s *SessionStore) BackfillSessionOrigins(ctx context.Context) (int, error) 
 		return total, fmt.Errorf("job sessions: %w", err)
 	}
 	return total, nil
+}
+
+// AutomatedAmong is which of the sessions an automated run started: agent search can leave them out on request (task #26579).
+func (s *SessionStore) AutomatedAmong(ctx context.Context, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for start := 0; start < len(ids); start += 500 {
+		chunk := ids[start:min(start+500, len(ids))]
+		query, args, err := sqlx.In(`SELECT session_id FROM session_origins WHERE session_id IN (?)`, chunk)
+		if err != nil {
+			return nil, err
+		}
+		var found []string
+		if err := s.db.SelectContext(ctx, &found, s.db.Rebind(query), args...); err != nil {
+			return nil, err
+		}
+		for _, id := range found {
+			out[id] = true
+		}
+	}
+	return out, nil
 }

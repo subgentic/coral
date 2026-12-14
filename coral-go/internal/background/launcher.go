@@ -239,6 +239,7 @@ func (l *AgentLauncher) launchAgent(ctx context.Context, workingDir, agentType, 
 			l.sessDB.SetDisplayName(ctx, sessionID, displayName)
 		}
 		l.sessDB.RegisterLiveSession(ctx, ls)
+		l.recordLaunchOrigin(ctx, sessionID)
 		if runTag != "" {
 			if err := l.sessDB.SetRunTagIfEmpty(ctx, sessionID, runTag); err != nil { // the tag a Kill looks up by session id
 				slog.Warn("could not record a scheduled agent's run tag", "session_id", sessionID, "error", err)
@@ -383,6 +384,7 @@ func (l *AgentLauncher) BuildSchedulerLaunchFn(schedStore *store.ScheduleStore) 
 	return func(ctx context.Context, job store.ScheduledJob, runID int64) error {
 		flagsList := jobLaunchFlags(job)
 
+		ctx = withLaunchOrigin(ctx, jobOriginKind(job), runID)
 		oneShot := oneShotJob(job.AgentType)
 		result, err := l.launchAgent(ctx, job.RepoPath, job.AgentType, job.Name,
 			"", flagsList, true, jobPrompt(ctx, job), "", "", oneShot)

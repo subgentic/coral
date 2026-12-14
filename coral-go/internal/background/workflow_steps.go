@@ -494,7 +494,7 @@ func (wr *WorkflowRunner) executeAgentInteractive(ctx context.Context, runID int
 
 	displayName := fmt.Sprintf("workflow-run-%d-step-%s", runID, step.Name)
 	launchResult, err := wr.launcher.LaunchAgent(
-		ctx, repoPath, agentCfg.AgentType, displayName,
+		withLaunchOrigin(ctx, store.OriginWorkflow, runID), repoPath, agentCfg.AgentType, displayName,
 		"", flags, true, prompt, "", "",
 	)
 	if err != nil {
