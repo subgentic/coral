@@ -376,8 +376,8 @@ func TestAgyDeclineTypedInTheTerminalClosesTheWaitOnlyOnTheExactLine(t *testing.
 	r.term.setOutput(r.name, agyPermissionScreen)
 	require.True(t, r.h.confirmPromptWait(r.sid, r.name, at.Agy, "agy-tester", tool, 1))
 	r.h.terminal = agyScreenTerm{r.term} // a real terminal reads its screen through AgentScreen; the mock only captures
-	waiting := func() bool { // the fake terminal has no output stamp, so drop the cached screen read: each call reads the screen as set
-		r.h.startupScreens.forget(promptReadKey(r.sid, r.name, at.Agy)+"|hermes")
+	waiting := func() bool {             // the fake terminal has no output stamp, so drop the cached screen read: each call reads the screen as set
+		r.h.startupScreens.forget(promptReadKey(r.sid, r.name, at.Agy) + "|hermes")
 		return r.h.deriveSingleSessionState(context.Background(), r.sid, 0).NeedsInput
 	}
 	require.True(t, waiting())
