@@ -84,8 +84,14 @@ func (c *Client) runOnSocket(ctx context.Context, socketPath string, args ...str
 		logExecFailure(bin, socketPath, args, err)
 		return "", err
 	}
+	if ctx.Value(rawOutputKey{}) != nil { // a screen's blank first rows are part of it (task #26438)
+		return string(out), nil
+	}
 	return strings.TrimSpace(string(out)), nil
 }
+
+// rawOutputKey marks a context whose commands keep their output as tmux printed it.
+type rawOutputKey struct{}
 
 // execFailures coalesces repeated tmux failures (#4112): the same command failing the same way
 // on the same pane (a send to a pane that is gone, again and again) logs once, then once every

@@ -160,3 +160,35 @@ func (c *Client) DisplayForAgent(ctx context.Context, agentName, agentType, sess
 	}
 	return out, nil
 }
+
+// ScreenState is a pane's screen as tmux holds it (task #26438): the last scrollback rows, the visible rows, the cursor and the modes a first paint needs.
+type ScreenState struct {
+	History, Screen        string // rows joined with "\n", styles as SGR (capture-pane -e); History is the scrollback only
+	Cols, Rows             int
+	CursorX, CursorY       int // 0-based, in the visible screen
+	AltScreen, CursorShown bool
+}
+
+// ScreenState reads `target`'s screen and up to `history` scrollback rows. tmux keeps the exact screen, so no byte stream has to be replayed to know it.
+func (c *Client) ScreenState(ctx context.Context, target string, history int) (ScreenState, error) {
+	var st ScreenState
+	ctx = context.WithValue(ctx, rawOutputKey{}, true)
+	out, err := c.DisplayMessage(ctx, target, "#{pane_width} #{pane_height} #{cursor_x} #{cursor_y} #{alternate_on} #{cursor_flag} #{history_size}")
+	if err != nil {
+		return st, err
+	}
+	var alt, shown, hist int
+	if n, _ := fmt.Sscanf(strings.TrimSpace(out), "%d %d %d %d %d %d %d", &st.Cols, &st.Rows, &st.CursorX, &st.CursorY, &alt, &shown, &hist); n != 7 || st.Cols <= 0 || st.Rows <= 0 {
+		return st, fmt.Errorf("tmux gave no screen state: %q", strings.TrimSpace(out))
+	}
+	st.AltScreen, st.CursorShown = alt == 1, shown == 1
+	if st.Screen, err = c.run(ctx, "capture-pane", "-t", target, "-p", "-e"); err != nil {
+		return st, err
+	}
+	if history = min(history, hist); history > 0 && !st.AltScreen {
+		if st.History, err = c.run(ctx, "capture-pane", "-t", target, "-p", "-e", fmt.Sprintf("-S-%d", history), "-E-1"); err != nil {
+			st.History = ""
+		}
+	}
+	return st, nil
+}
