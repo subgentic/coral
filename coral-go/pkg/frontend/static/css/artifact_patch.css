@@ -5,7 +5,7 @@
 .artifact-patch-note { margin: 0; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .artifact-patch-file { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .artifact-patch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--fs-sm); }
-.artifact-patch-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.artifact-patch-name { min-width: 0; overflow-wrap: anywhere; font-weight: var(--fw-strong); }
 .artifact-patch-stat { flex: none; color: var(--text-secondary); }
 .artifact-patch-add { color: var(--success-text); }
 .artifact-patch-del { color: var(--error-text); }
