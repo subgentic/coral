@@ -72,7 +72,8 @@ export function openDetailPane({ key, title, sub = '', facts = [], body = null, 
     const abort = new AbortController();
     const mine = ++gen;
     // Replacing keeps the opener the pane was first opened from, so Escape returns to a row that still exists: the newest row is the one chosen.
-    current = { key, opener: opener || (replacing ? current.opener : document.activeElement), onClose, abort, gen: mine, aside, hosted: !!host, extra };
+    const origin = opener || (replacing ? current.opener : document.activeElement);
+    current = { key, opener: origin, openerRoot: origin?.closest?.('.inbox-artifacts-list, #agentic-panel-artifacts, #team-page-view'), onClose, abort, gen: mine, aside, hosted: !!host, extra };
     aside.replaceChildren();
     const more = makeDetails({ remember: false, hide: true }); // closed each time a document opens in the pane, as the viewer's is (#12725); the facts and the rest: one closed button in the header row, the document straight under the header
     const head = el('div', 'pane-head detail-head');
@@ -146,7 +147,7 @@ export function openDetailPane({ key, title, sub = '', facts = [], body = null, 
 
 export function closeDetailPane({ restoreFocus = false } = {}) {
     if (!current) return false;
-    const { opener, key, onClose, abort, aside, hosted } = current;
+    const { opener, openerRoot, key, onClose, abort, aside, hosted } = current;
     current = null;
     abort.abort();
     aside.hidden = true;
@@ -158,7 +159,7 @@ export function closeDetailPane({ restoreFocus = false } = {}) {
     if (onClose) { try { onClose(); } catch { /* the pane is closed either way */ } }
     if (restoreFocus) {
         // The row that opened it, or the row with its key when the table was drawn again.
-        const again = opener && opener.isConnected ? opener : [...document.querySelectorAll(hosted ? '#agentic-panel-artifacts tr[data-key]' : '#team-page-view tr[data-key]')].find(r => r.dataset.key === String(key))?.querySelector('.dt-primary');
+        const again = opener && opener.isConnected ? opener : openerRoot?.querySelector(`[data-artifact-id="${CSS.escape(String(key))}"]`) || [...document.querySelectorAll(hosted ? '#agentic-panel-artifacts tr[data-key]' : '#team-page-view tr[data-key]')].find(r => r.dataset.key === String(key))?.querySelector('.dt-primary');
         (again || (hosted ? null : document.getElementById('team-page-title')))?.focus();
     }
     return true;
