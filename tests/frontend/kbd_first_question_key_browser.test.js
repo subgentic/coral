@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Emulation.setFocusEmulationEnabled({enabled:true}); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width:1280,height:800,deviceScaleFactor:1,mobile:false });
         for (const letter of ['r','a']) {
             await Page.navigate({ url:BASE+'/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -26,14 +26,15 @@ const BASE = require('./test_base').BASE;
                 return true;
             })()`);
             const row = `[...document.querySelectorAll('#group-table-view .ir-row')].find(r=>r.textContent.includes('Approve the cold-key proof?'))`;
-            await waitFor(`!!(${row})&&!!(${row}).querySelector('.inbox-approve-action')`,'the real question row with Approve');
+            await waitFor(`!!(${row})&&(${row}).getClientRects().length>0&&!!(${row}).querySelector('.inbox-approve-action')`,'the real question row with Approve');
             assert.equal(await ev(`performance.getEntriesByType('resource').some(r=>r.name.includes('/kbd_areas.js'))`),false,'fresh page has not loaded keyboard areas');
             await ev(`(${row}).focus();true`);
+            assert.equal(await ev(`document.activeElement===(${row})`),true,'the visible question row has focus before the first key');
             await client.Input.dispatchKeyEvent({type:'keyDown',key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0),text:letter});
             await client.Input.dispatchKeyEvent({type:'keyUp',key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0)});
             try {
                 await waitFor(letter==='r'?`!!document.querySelector('dialog.inbox-ask-dialog[open] textarea')`:`!!document.querySelector('#group-table-view .kbd-row-confirm')`,'first '+letter+' opens its existing row action');
-            } catch (e) { failures.push(e.message); }
+            } catch (e) { failures.push(e.message+' '+await ev(`JSON.stringify({focus:document.activeElement.outerHTML.slice(0,250),loaded:performance.getEntriesByType('resource').some(r=>r.name.includes('/kbd_areas.js')),rowConnected:!!(${row})})`)); }
             assert.equal(await ev(`window.__writes`),0,'R opens a draft and A only confirms, never sends');
         }
         assert.deepEqual(failures,[]);
