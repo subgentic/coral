@@ -8,6 +8,7 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const shot = require('./helpers/browser_shot')(Page);
     const S = `(window.__coralStatic || '/static/')`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -24,10 +25,12 @@ const { coralReady } = require('./helpers/wait');
         const said = await ev(`document.querySelector('.artifact-viewer-metadata-status').textContent`);
         assert.match(said, /Review: could not be loaded/, said);
         assert.ok(!/Review: Loading/.test(said), 'no endless Loading: ' + said);
+        await shot('phone-stall-retry-390');
         const again = await ev(`(() => { const b = document.querySelector('.artifact-review-retry'), r = b.getBoundingClientRect(); return { h: r.height, in: r.left >= 0 && r.right <= innerWidth }; })()`);
         assert.ok(again.h >= 44 && again.in, 'Retry is 44 px and on screen: ' + JSON.stringify(again));
         await ev(`window.__reviewHangs = false; document.querySelector('.artifact-review-retry').click(); true`);
         await waitFor(`!!document.querySelector('.artifact-review-approve:not([hidden])') && !!document.querySelector('.artifact-review-changes:not([hidden])')`, 'Retry brings Approve and Request changes', 12000);
+        await shot('phone-approve-after-retry-390');
         const boxes = await ev(`[...document.querySelectorAll('.artifact-review-approve, .artifact-review-changes')].map(b => { const r = b.getBoundingClientRect(); const a = parseFloat(getComputedStyle(b, '::after').height) || 0; return { h: r.height, touch: Math.max(r.height, a), in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; })`);
         assert.ok(boxes.length === 2 && boxes.every(b => b.touch >= 44 && b.in), 'Approve and Request changes have a 44 px touch target and are on screen: ' + JSON.stringify(boxes));
         console.log('PASS the stalled review says so with a 44 px Retry, and Retry brings Approve at 390');
