@@ -33,3 +33,31 @@ func ClaudeLoginOnScreen(screen string) (bool, string) {
 	}
 	return false, ""
 }
+
+var (
+	claudeAccountCopyRe = regexp.MustCompile(`^\W*\d?\.?\s*Copy to .+ and continue`)
+	claudeAccountExitRe = regexp.MustCompile(`^\W*\d?\.?\s*Exit Claude Code\s*$`)
+)
+
+// ClaudeAccountMenuOnScreen reports whether the bottom of a Claude agent's screen is the menu Claude draws when a session another account started is
+// resumed (#26465): "Exit Claude Code", "Copy to <account> and continue" and the other account choices. The agent waits for the person, who picks the
+// account in the terminal. Only what is below the input box counts, like the sign-in screens: a reply that quotes the menu sits above the box.
+func ClaudeAccountMenuOnScreen(screen string) bool {
+	var copyTo, exit bool
+	lines := tailLines(screenText(screen), loginScreenLines)
+	for i := len(lines) - 1; i >= 0; i-- {
+		l := lines[i]
+		if claudeAccountCopyRe.MatchString(l) {
+			copyTo = true
+			continue
+		}
+		if claudeAccountExitRe.MatchString(l) { // the selected choice starts with the same arrow as the input box: check the menu lines first
+			exit = true
+			continue
+		}
+		if isInputBoxLine(l) {
+			break
+		}
+	}
+	return copyTo && exit
+}
