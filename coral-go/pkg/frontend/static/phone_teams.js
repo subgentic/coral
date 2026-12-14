@@ -2,13 +2,13 @@
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('phone_teams.css');
 import { state } from './state.js';
-import { teamActivity, teamActivityText } from './team_activity.js';
 import { browserLocal } from './safe_storage.js';
 import { escapeAttr, escapeHtml } from './html_escape.js';
 import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_base.js';
 import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity } from './session_state.js';
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
+const { teamActivity, teamActivityText } = await importOnce('./team_activity.js');
 
 const phone = () => window.matchMedia('(max-width: 639px)').matches;
 const esc = escapeHtml;

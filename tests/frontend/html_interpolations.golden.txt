@@ -328,7 +328,6 @@
 1	phone_teams.js	shownTeams.map(row).join('')
 1	phone_teams.js	t.agents.map(s=>`<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.sess
 1	phone_teams.js	t.needs
-1	phone_teams.js	t.needs ? `${t.needs} needs you` : `${t.agents.length-t.working} ready`
 1	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.needs?' '+t.needs:''
 1	pins.js	SVGO.o0
