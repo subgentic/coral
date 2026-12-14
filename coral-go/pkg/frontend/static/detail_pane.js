@@ -31,6 +31,21 @@ const live = (t) => { const s = document.getElementById('team-page-live'); if (s
 
 export const detailKey = () => (current ? current.key : null);
 
+/** A confirmed deletion keeps the file's named pane open, with an explanation. */
+export function detailUnavailable(key) {
+    if (!current || current.key !== key || !current.aside.isConnected) return;
+    const { aside, abort, extra } = current;
+    abort.abort(); // an older preview read cannot put the deleted document back
+    const doc = aside.querySelector('.detail-doc'), foot = aside.querySelector('.detail-foot');
+    const held = doc?.contains(document.activeElement) || foot?.contains(document.activeElement) || extra?.contains(document.activeElement);
+    const notice = el('p', 'notice', 'This file is no longer available. It may have been deleted.');
+    notice.setAttribute('role', 'status');
+    doc?.replaceChildren(notice);
+    if (foot) foot.hidden = true;
+    if (extra) extra.hidden = true;
+    if (held) aside.querySelector('.detail-close')?.focus();
+}
+
 function modalOpen() {
     return !!document.querySelector('dialog[open]') || [...document.querySelectorAll('.modal[aria-modal="true"]:not([hidden])')].some(m => m.getClientRects().length > 0); // a native dialog (the reminder, the confirmation) closes first on Escape
 }
@@ -56,7 +71,7 @@ export function openDetailPane({ key, title, sub = '', facts = [], body = null, 
     const abort = new AbortController();
     const mine = ++gen;
     // Replacing keeps the opener the pane was first opened from, so Escape returns to a row that still exists: the newest row is the one chosen.
-    current = { key, opener: opener || (replacing ? current.opener : document.activeElement), onClose, abort, gen: mine, aside, hosted: !!host };
+    current = { key, opener: opener || (replacing ? current.opener : document.activeElement), onClose, abort, gen: mine, aside, hosted: !!host, extra };
     aside.replaceChildren();
     const more = makeDetails({ remember: false, hide: true }); // closed each time a document opens in the pane, as the viewer's is (#12725); the facts and the rest: one closed button in the header row, the document straight under the header
     const head = el('div', 'pane-head detail-head');

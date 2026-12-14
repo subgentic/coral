@@ -273,6 +273,12 @@ export function openChatImageTab(label, path, server, unshare = null) {
     _activate(tab);
 }
 
+/** The row list can keep its current file marked when new rows arrive. */
+export function isArtifactPreview(uri, server) {
+    const tab = _activeTab();
+    return tab?.kind === 'artifact' && tab.filepath === uri && (tab.options.server || 'local') === (server || 'local');
+}
+
 /** Open a Coral artifact (coral:// URI, team artifact or linked URL) in a tab. */
 export function openArtifactTab(uri, options = {}) {
     // Artifacts open from a selected team too, with no agent selected.
