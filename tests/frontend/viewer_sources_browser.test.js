@@ -127,15 +127,22 @@ const base=require('./test_base').BASE;
  const stable=kept===document.querySelector('[data-path="file-00001.txt"]');
  const observer=new MutationObserver(()=>{});
  observer.observe(document.querySelector('.explorer-tree'),{subtree:true,attributes:true,attributeFilter:['tabindex']});
- const focusStart=performance.now();
- for(let i=1;i<=30;i++)document.querySelector('[data-path="file-'+String(i).padStart(5,'0')+'.txt"]').focus();
- const focusMs=performance.now()-focusStart,written=observer.takeRecords(),focusWrites=written.filter(r=>r.target.classList.contains('explorer-item')).length,actionWrites=written.length-focusWrites;observer.disconnect();
+ const focusStart=performance.now(),written=[],unexpectedFocusWrites=[];let expectedActionWrites=0;
+ const actionNames=[...kept.querySelectorAll('.explorer-action-btn')].map(b=>b.title);
+ for(let i=1;i<=30;i++){
+  const before=document.querySelector('.explorer-item[tabindex="0"]'),next=document.querySelector('[data-path="file-'+String(i).padStart(5,'0')+'.txt"]');
+  const rows=before===next?[]:[before,next].filter(Boolean),actions=rows.flatMap(row=>[...row.querySelectorAll('.explorer-action-btn')]);
+  next.focus();const changes=observer.takeRecords();written.push(...changes);expectedActionWrites+=actions.length;
+  // Each transition may update exactly its old/new rows and their own actions once.
+  if(changes.length!==rows.length+actions.length||![...rows,...actions].every(target=>changes.filter(r=>r.target===target).length===1)||!actions.every(b=>b.tabIndex===(next.contains(b)?0:-1))||document.activeElement!==next)unexpectedFocusWrites.push(i);
+ }
+ const focusMs=performance.now()-focusStart,focusWrites=written.filter(r=>r.target.classList.contains('explorer-item')).length,actionWrites=written.length-focusWrites;observer.disconnect();
  const key=k=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
  key('End');const end=document.activeElement.dataset.path;
  key('Home');key('ArrowRight');const child=document.activeElement.dataset.path;
  key('ArrowLeft');const parent=document.activeElement.dataset.path;
  key('ArrowLeft');const collapsed=!document.querySelector('[data-path="folder/child.txt"]');
- return {loadMs,toggleMs,focusMs,created,stable,focusWrites,actionWrites,end,child,parent,collapsed,rows:document.querySelectorAll('.explorer-item').length,tabStops:document.querySelectorAll('.explorer-item[tabindex="0"]').length};
+ return {loadMs,toggleMs,focusMs,created,stable,focusWrites,actionWrites,expectedActionWrites,unexpectedFocusWrites,actionNames,end,child,parent,collapsed,rows:document.querySelectorAll('.explorer-item').length,tabStops:document.querySelectorAll('.explorer-item[tabindex="0"]').length};
  })()`);
  console.log('Large tree profile:',JSON.stringify(profile));
  if(process.env.CORAL_EXPLORER_PROFILE_OUTPUT)fs.writeFileSync(process.env.CORAL_EXPLORER_PROFILE_OUTPUT,JSON.stringify(profile,null,2));
@@ -144,7 +151,9 @@ const base=require('./test_base').BASE;
  assert.equal(profile.stable,true,'toggling must retain unrelated file rows');
  assert.ok(profile.created<100,'toggling a small folder must not recreate the large root listing');
  assert.equal(profile.focusWrites,60,'focus updates only the previous and next tab stop');
- assert.ok(profile.actionWrites<=6*30,'a focus move also re-tabs only the previous and next row\'s three action buttons: '+profile.actionWrites);
+ assert.deepEqual(profile.actionNames,['Copy path','Preview','Edit','Share'],'each file exposes all four approved actions');
+ assert.deepEqual(profile.unexpectedFocusWrites,[],'each focus transition changes only its old/new rows and each of their actions once');
+ assert.equal(profile.actionWrites,profile.expectedActionWrites,'the action writes exactly match the previous and next rows, including Share');
  console.log('PASS four viewer tabs: lazy tree, strict relative file API, rendered text/nested/image previews in the preview pane, close/cache, empty/error/retry/pagination, keyboard, personal/team isolation, stale responses');
  }finally{await c.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
