@@ -1,0 +1,17 @@
+/* The keyboard areas' marks (task #26358, the map of task #26355): a thin line and the area's name along the area that has the keyboard, and a 2 px ring on the row that has it.
+ * They show only after a key was used (html[data-kbd]), never for the mouse. An outline, not a shadow, so forced colours keep it. */
+:root { --kbd-ring: var(--accent); }
+#kbd-area-mark { position: fixed; z-index: 55; height: 0; pointer-events: none; border-top: 2px solid var(--kbd-ring); }
+#kbd-area-mark[hidden] { display: none; }
+#kbd-area-mark.kbd-inside > span { bottom: auto; top: 4px; }
+#kbd-area-mark > span { position: absolute; right: 8px; bottom: 2px; padding: 1px 6px; background: var(--bg-primary); color: var(--kbd-ring); border: 1px solid var(--kbd-ring); border-radius: var(--radius-sm); font-size: var(--fs-avatar); line-height: 12px; font-weight: var(--fw-strong); text-transform: uppercase; white-space: nowrap; }
+html[data-kbd] [data-kbd-row] { outline: 2px solid var(--kbd-ring); outline-offset: -2px; border-radius: var(--radius-sm); }
+html[data-kbd] [data-kbd-row]:focus-visible { outline-color: var(--kbd-ring); }
+#kbd-hint { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 12px; max-width: min(92vw, 860px); padding: 8px 12px; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); font-size: var(--fs-md); }
+#kbd-hint .kbd-hint-ok { flex: none; }
+@media (forced-colors: active) { #kbd-area-mark { border-top-color: Highlight; } #kbd-area-mark > span { color: Highlight; background: Canvas; } }
+/* The "?" list's search box and single-letter switch (shortcut_dialog.js), and a row the search hides (the list's own display rule would show a hidden row) */
+.kbd-row[hidden], .kbd-group[hidden] { display: none; }
+.shortcuts-tools { display: flex; flex-direction: column; gap: 8px; padding: 0 var(--space-xl) 8px; }
+.shortcuts-letters { font-size: var(--fs-base); color: var(--text-secondary); display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
+.shortcuts-letters input { width: auto; flex: none; margin: 0; }

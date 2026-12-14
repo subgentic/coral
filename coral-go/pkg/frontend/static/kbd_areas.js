@@ -1,0 +1,215 @@
+/* Keyboard areas (task #26358, the map of task #26355): the page is five areas, the top tabs, the left sidebar, the centre list, the centre item and the right sidebar, and the keyboard moves
+ * inside one and between them. Lazy: shortcuts.js (the start path) loads this the first time a key of the map is pressed and hands it that key.
+ *  - F6 / Shift+F6, and Ctrl+. / Ctrl+, (no Fn key on a Mac laptop: task #26357's MUST), go to the next / previous area from anywhere, a text box included; never in a terminal.
+ *  - Inside an area: Up / Down (J / K), Home / End. Right or Enter goes in (to the next area), Left or Esc goes back to the area the keyboard came from.
+ *    The top tabs and the right sidebar's tabs are a row: Left / Right move the ring and Enter opens (manual activation, so passing over a tab loads nothing); Down goes into the page.
+ *    The lists that already move their own rows (the agent list, the folders, Needs you) keep doing it: this module only acts on a key nothing handled.
+ *  - No key here fires while typing in a box or in a terminal, or with a dialog or menu open. Esc in an empty message box (the agent not working) goes back to the agent's row.
+ *  - The marks (a thin line and the name along the area that has the keyboard, a ring on its row) show only after a key was used, never for the mouse; the first use shows a one-line hint.
+ *  - The single-letter keys (J, K) can be turned off in the "?" list (WCAG 2.1.4): arrows, Enter, Esc and the area keys always work. */
+import { loadStyles } from './lazy_styles.js';
+import { browserLocal } from './safe_storage.js';
+
+const $ = id => document.getElementById(id);
+const shown = e => !!e && e.getClientRects().length > 0;
+const vis = (sel, root = document) => [...root.querySelectorAll(sel)].filter(e => shown(e) && !e.disabled && !e.hidden && !e.closest('[hidden]'));
+const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+const LETTERS_KEY = 'coral-letter-keys', HINT_KEY = 'coral-kbd-hint';
+export const lettersOn = () => browserLocal.get(LETTERS_KEY) !== 'off';
+export const setLetters = on => browserLocal.set(LETTERS_KEY, on ? 'on' : 'off');
+
+const typing = t => !!t && t instanceof Element && !!t.closest('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable="true"], [contenteditable=""]');
+const inTerminal = t => !!t && t instanceof Element && !!t.closest('.xterm, #terminal-container');
+const dialogOpen = () => [...document.querySelectorAll('.modal-overlay, [role="dialog"], .modal')].some(d => shown(d) && getComputedStyle(d).display !== 'none');
+const inMenu = t => !!t && t instanceof Element && !!t.closest('[role="menu"], [role="listbox"], [role="dialog"], .modal, dialog');
+
+const SIDE_LISTS = ['live-sessions-list', 'inbox-nav-list', 'automations-nav-list', 'skills-nav-list', 'queue-nav-list', 'docs-nav-list', 'cost-nav-list', 'history-sessions-list'];
+const sideRoot = () => SIDE_LISTS.map($).find(e => e && shown(e)) || null;
+const control = row => row.querySelector('.dt-primary') || [...row.querySelectorAll('button, a[href]')].find(b => !b.disabled && !b.classList.contains('dt-star') && shown(b)) || null;
+
+/** The five areas, in the order F6 walks them. root: the element the name and the line are drawn along; stops: what the keyboard lands on, in order; unit: the box the ring is drawn on. */
+const AREAS = [
+    { id: 'top', name: () => 'Top tabs', row: true, root: () => (shown($('nav-tab-agents')) ? document.querySelector('.top-nav-tabs') : null), stops: () => vis('.top-nav-tabs .top-nav-tab') },
+    { id: 'side', name: () => (sideRoot()?.id === 'live-sessions-list' ? 'Agent list' : 'Folders'), root: sideRoot,
+      stops: r => r.id === 'live-sessions-list' ? vis('li.session-group-header, li.session-group-item[data-session-id]', r) : vis('.view-list-item, li.session-item, #docs-nav-list button', r).filter(b => !b.classList.contains('sidebar-kebab-btn')) },
+    { id: 'centre', name: () => (($('group-table-view')?.dataset.group || '').endsWith(':needs') ? 'Needs you list' : 'List'), root: () => (shown($('group-table-view')) ? $('group-table-view') : null),
+      stops: r => [...r.querySelectorAll('tbody tr[data-key]')].filter(shown).map(control).filter(Boolean), unit: s => s.closest('tr') },
+    { id: 'item', name: () => 'Chat', root: () => (shown($('command-input')) ? $('command-pane') || $('command-input') : null), stops: () => (shown($('command-input')) && !$('command-input').disabled ? [$('command-input')] : []) },
+    { id: 'right', name: () => 'Right sidebar', row: true, root: () => (shown($('agentic-state')) ? $('agentic-state') : null), stops: r => vis('.agentic-state-tabs .agentic-tab', r) },
+];
+const byId = id => AREAS.find(a => a.id === id);
+const live = () => AREAS.filter(a => { const r = a.root(); return r && a.stops(r).length; });
+const areaOf = t => t instanceof Element ? AREAS.find(a => { const r = a.root(); return r && r.contains(t); }) : null;
+const keyOf = s => s ? (s.dataset.sessionId || s.dataset.key || s.closest?.('tr[data-key]')?.dataset.key || s.id || s.textContent.trim().slice(0, 40)) : '';
+
+const memory = {}; // area id -> the stop's key the keyboard was last on
+let current = null, cameFrom = [], mark = null, hintEl = null;
+
+const isOpen = s => s.getAttribute('aria-current') === 'true' || s.getAttribute('aria-current') === 'page' || s.classList.contains('active') || s.getAttribute('aria-selected') === 'true';
+function landing(a) {
+    const r = a.root(), stops = r ? a.stops(r) : [];
+    return stops.find(s => keyOf(s) && keyOf(s) === memory[a.id]) || stops.find(isOpen) || stops[0] || null;
+}
+
+/** Draw the area's line and name along its top. One fixed overlay, so it is the same on a table, a list and a pane. */
+function paintMark() {
+    if (!mark) { mark = document.createElement('div'); mark.id = 'kbd-area-mark'; mark.setAttribute('aria-hidden', 'true'); mark.appendChild(document.createElement('span')); document.body.appendChild(mark); }
+    const r = current && current.root(), box = r && r.getBoundingClientRect();
+    if (!document.documentElement.dataset.kbd || !box || !box.width || dialogOpen()) { mark.hidden = true; return; }
+    mark.hidden = false;
+    Object.assign(mark.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px` });
+    mark.firstChild.textContent = current.name();
+    mark.classList.toggle('kbd-inside', box.top < 24); // the name sits above the line, or inside the area when there is no room above (the top tabs)
+}
+function setArea(a) {
+    if (a === current) return paintMark();
+    current = a; paintMark();
+}
+
+function focusStop(a, s, { from } = {}) {
+    if (!s) return false;
+    document.documentElement.dataset.kbd = '1';
+    if (from && cameFrom[cameFrom.length - 1] !== from) cameFrom.push(from);
+    s.focus({ preventScroll: false });
+    return document.activeElement === s || s.contains(document.activeElement);
+}
+function goArea(a, { from, via } = {}) {
+    const s = landing(a);
+    if (!s) return false;
+    if (via === 'cycle') cameFrom.length = 0;
+    return focusStop(a, s, { from });
+}
+function cycle(by) {
+    const all = live(), at = all.indexOf(current && all.includes(current) ? current : areaOf(document.activeElement));
+    const to = all[(at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length)];
+    if (to) goArea(to, { via: 'cycle' });
+}
+/** Into the next area (Right, Enter, or Down from the tabs): the next one that has anything, in the walk's order. */
+function goIn(from) {
+    const all = live(), at = AREAS.indexOf(from);
+    const to = AREAS.slice(at + 1).find(a => all.includes(a));
+    return to ? goArea(to, { from: from.id }) : false;
+}
+function goBack(from) {
+    const id = cameFrom.pop(), to = id && byId(id), all = live();
+    if (to && all.includes(to)) return goArea(to);
+    const at = AREAS.indexOf(from), prev = AREAS.slice(0, at).reverse().find(a => all.includes(a));
+    return prev ? goArea(prev) : false;
+}
+/** After Enter on a folder or a tab the page behind it redraws; go to the list once it has rows (a second at most). */
+function goInWhenReady(from) {
+    let n = 0;
+    const tick = () => { if (goIn(from) || ++n > 60) return; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+}
+
+function showHint() {
+    if (browserLocal.get(HINT_KEY) === 'done' || hintEl) return;
+    hintEl = document.createElement('div');
+    hintEl.id = 'kbd-hint'; hintEl.setAttribute('role', 'status');
+    const mac = onMac();
+    const text = document.createElement('span'), words = document.createElement('span'), ok = document.createElement('button'), pair = 'Control and full stop, or F6,';
+    text.className = 'kbd-hint-text'; text.setAttribute('aria-hidden', 'true'); text.textContent = `Keyboard: ↑ ↓ move · → or Enter go in · ← or Esc go back · Ctrl+. (or F6) next area · ? all keys`;
+    words.className = 'sr-only'; words.textContent = `Keyboard: Up and Down arrows move. Right arrow or Enter goes in. Left arrow or Escape goes back. ${pair} goes to the next area. Question mark lists all keys.`; // a reader hears the arrows as words
+    ok.type = 'button'; ok.className = 'btn btn-small kbd-hint-ok'; ok.textContent = 'Got it';
+    hintEl.append(text, words, ok);
+    hintEl.querySelector('button').addEventListener('click', hideHint);
+    document.body.appendChild(hintEl);
+}
+function hideHint() {
+    if (!hintEl) return false;
+    hintEl.remove(); hintEl = null; browserLocal.set(HINT_KEY, 'done');
+    return true;
+}
+
+const ROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', 'Escape']);
+const stopsOf = a => { const r = a.root(); return r ? a.stops(r) : []; };
+
+/** One key. `e` is a keydown; returns whether this module took it. */
+export function onKey(e) {
+    if (e.__kbdSeen || e.defaultPrevented || e.isComposing || e.keyCode === 229) return false;
+    e.__kbdSeen = true;
+    const t = e.target;
+    if (inTerminal(t)) return false;
+    const pair = e.key === 'F6' && !e.ctrlKey && !e.metaKey && !e.altKey ? (e.shiftKey ? -1 : 1) : e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === '.' || e.key === ',') ? (e.key === '.' ? 1 : -1) : 0;
+    if (pair) {
+        if (dialogOpen() || (inMenu(t) && !typing(t))) return false;
+        e.preventDefault(); cycle(pair); showHint(); return true;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === 'Escape' && hintEl) { e.preventDefault(); hideHint(); return true; } // one press does one thing: it does not also go back
+    if (dialogOpen() || inMenu(t)) return false;
+    if (typing(t)) {
+        // Esc in an empty message box (the agent not working) goes back to the agent's row; a working agent is stopped first, as today
+        if (e.key === 'Escape' && t.id === 'command-input' && !t.value && $('command-pane')?.dataset.stopNow !== 'true' && !e.shiftKey) {
+            const side = byId('side'), s = landing(side);
+            if (s) { e.preventDefault(); focusStop(side, s); return true; }
+        }
+        return false;
+    }
+    const letter = lettersOn() && !e.shiftKey && (e.key === 'j' || e.key === 'k') ? (e.key === 'j' ? 'ArrowDown' : 'ArrowUp') : '';
+    const key = letter || e.key;
+    if (!(letter || ROW_KEYS.has(e.key)) || (e.shiftKey && !letter)) return false;
+    const a = areaOf(t);
+    if (!a || a.id === 'item') return false;
+    const stops = stopsOf(a);
+    let at = stops.findIndex(s => s === t || s.contains(t));
+    if (at < 0 && a.id === 'centre') at = stops.findIndex(s => s.closest('tr') === t.closest('tr'));
+    if (at < 0) return false;
+    memory[a.id] = keyOf(stops[at]);
+    const row = a.row, move = to => { e.preventDefault(); focusStop(a, stops[Math.max(0, Math.min(stops.length - 1, to))]); showHint(); return true; };
+    const head = !row && stops[at].getAttribute?.('aria-expanded') != null && stops[at].classList.contains('session-group-header');
+    switch (key) {
+        case 'ArrowDown': if (row) { e.preventDefault(); const into = a.id === 'top' ? goIn(a) : intoPanel(); showHint(); return into || true; } return move(at + 1);
+        case 'ArrowUp': return row ? false : move(at - 1);
+        case 'Home': return move(0);
+        case 'End': return move(stops.length - 1);
+        case 'ArrowRight':
+            if (row) return move(at + 1);
+            if (head) { if (stops[at].getAttribute('aria-expanded') === 'false') { e.preventDefault(); stops[at].click(); } return true; }
+            e.preventDefault(); showHint();
+            if (a.id === 'side' && a.name() === 'Agent list') { stops[at].click(); return true; } // opens the agent: its message box takes the keyboard (task #25989)
+            if (a.id === 'side') { stops[at].click(); goInWhenReady(a); return true; }
+            return goIn(a) || true;
+        case 'ArrowLeft':
+            if (row) return move(at - 1);
+            if (head && stops[at].getAttribute('aria-expanded') === 'true') { e.preventDefault(); stops[at].click(); return true; }
+            e.preventDefault(); showHint(); goBack(a); return true;
+        case 'Enter':
+            if (a.id === 'side' && a.name() !== 'Agent list' && !head) goInWhenReady(a); // the native click opens the folder; the keyboard follows it to the list
+            return false; // the control itself opens (a native Enter, or the row's own handler)
+        case 'Escape': e.preventDefault(); goBack(a); return true;
+    }
+    return false;
+}
+/** Down on the right sidebar's tab: into the open tab's page (its first control). */
+function intoPanel() {
+    const p = document.querySelector('#agentic-state .agentic-panel.active');
+    const first = p && vis('a[href], button, [tabindex="0"], input', p)[0];
+    if (!first) return false;
+    first.focus();
+    return true;
+}
+
+let wired = false;
+function wire() {
+    if (wired) return; wired = true;
+    loadStyles('kbd_areas.css');
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', e => { // a key that moves in an area, whoever handles it: the marks show and the first use says how the keys go
+        if (/^(Arrow(Up|Down|Left|Right)|Home|End|F6)$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !inTerminal(e.target) && (e.key === 'F6' || areaOf(e.target))) { document.documentElement.dataset.kbd = '1'; showHint(); }
+    }, true);
+    document.addEventListener('focusin', e => {
+        const a = areaOf(e.target);
+        for (const u of document.querySelectorAll('[data-kbd-row]')) u.removeAttribute('data-kbd-row');
+        if (a) {
+            setArea(a);
+            const stops = stopsOf(a), s = stops.find(x => x === e.target || x.contains(e.target));
+            if (s) { (a.unit ? a.unit(s) : s)?.setAttribute('data-kbd-row', ''); memory[a.id] = keyOf(s); }
+        } else if (!document.activeElement || document.activeElement === document.body) { current = null; paintMark(); }
+    });
+    for (const ev of ['pointerdown', 'touchstart']) document.addEventListener(ev, () => { delete document.documentElement.dataset.kbd; paintMark(); }, { passive: true });
+    window.addEventListener('resize', paintMark);
+    document.addEventListener('scroll', paintMark, { capture: true, passive: true });
+}
+wire();
