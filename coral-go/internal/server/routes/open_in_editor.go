@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/subgentic/coral/internal/auth"
+	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/executil"
 )
 
@@ -18,6 +19,13 @@ var (
 	revealWords      = executil.RevealLabel
 )
 
+// revealCaller is who may show a file of an agent's folder in this computer's file manager (task #26423): the artifact reveal's rule (artifact_reveal.go: a person's own input,
+// never through Coral Hub's tunnel) and a browser on this computer (a loopback peer with no proxy header: a phone or another computer reaching this one is not). Unlike IsDirectLocal it
+// holds while require_auth_on_loopback is on, where the Operator's own signed-in dashboard is a person's input like any other, so their Mac offers Open in Finder on agent files too.
+func revealCaller(r *http.Request) bool {
+	return !cloud.Tunneled(r) && humanInputCaller(r) && auth.IsDirectLocalPeer(r)
+}
+
 // ListEditors returns the desktop editors installed on this machine.
 // GET /api/system/editors
 func (h *SessionsHandler) ListEditors(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +35,9 @@ func (h *SessionsHandler) ListEditors(w http.ResponseWriter, r *http.Request) {
 	// same machine (#3585: a proxied request, or any request with the setting on, is not local).
 	if auth.IsDirectLocal(r) {
 		editors = append(editors, installedEditors()...)
-		reveal = revealWords() // the file manager item's words; absent for a viewer that is not on this computer (#22174)
+	}
+	if revealCaller(r) {
+		reveal = revealWords() // the file manager item's words; absent for a viewer that is not on this computer (#22174) or may not reveal (task #26423)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"editors": editors, "reveal": reveal})
 }
@@ -70,12 +80,12 @@ func (h *SessionsHandler) OpenInEditor(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// RevealFile shows a file reference from an agent's chat in the computer's file manager (Finder, Explorer, or the folder on Linux). Like the editors it is only for the person at this computer's own
-// dashboard: refused for the Hub, a proxied request, a signed CLI or an API key. The reference is resolved like resolve-path, so it exists and lies inside the agent's folder; the file manager is started
+// RevealFile shows a file reference from an agent's chat, or a Files or Browse row (task #26423), in the computer's file manager (Finder, Explorer, or the folder on Linux). It is only for the
+// person at this computer's own dashboard (revealCaller): refused for the Hub, a proxied request, another computer, a signed CLI or an API key. The reference is resolved like resolve-path, so it exists and lies inside the agent's folder; the file manager is started
 // with the path as one argument, never through a shell.
 // POST /api/sessions/live/{name}/reveal-file {filepath, session_id}
 func (h *SessionsHandler) RevealFile(w http.ResponseWriter, r *http.Request) {
-	if !humanInputCaller(r) || !auth.IsDirectLocal(r) {
+	if !revealCaller(r) {
 		errForbidden(w, "Files can only be shown by the person on this computer")
 		return
 	}
