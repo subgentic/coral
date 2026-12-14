@@ -237,6 +237,26 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
 }
 
 
+/** A .diff or .patch file (#26349), by its name or type, that holds a file diff. The test is cheap; the module that draws diffs loads only when it passes. */
+function _isPatch(names, types, content) {
+    return (names.some(n => /\.(?:diff|patch)$/i.test(n || '')) || types.some(t => /^text\/x-(?:diff|patch)$/i.test(t || ''))) && /^(?:diff --(?:git|cc|combined) |@@ )/m.test(content);
+}
+/** Draw a patch as diffs in the diff viewer's merge view, with View text to the text (ctx.renderContent, where comments can point into it) and \u2190 Diff view back. False when nothing was drawn: the caller shows the text. */
+async function _renderPatch(body, content, path, server, ctx) {
+    let m;
+    try { m = await importOnce('./artifact_patch.js'); } catch { return false; }
+    if (ctx.isStale()) return true;
+    const draw = () => m.renderPatch(body, content, { isStale: ctx.isStale, showText: () => {
+        m.dropPatch();
+        ctx.renderContent(body, content, path, server);
+        const back = document.createElement('button');
+        back.type = 'button'; back.className = 'back-link artifact-patch-back'; back.textContent = '\u2190 Diff view';
+        back.addEventListener('click', async () => { if (await draw().catch(() => false) && !ctx.isStale()) ctx.resetContent?.(); });
+        body.insertBefore(back, body.firstChild);
+    } });
+    try { return await draw(); } catch { return false; }
+}
+
 /**
  * Render an artifact into `body`.
  * ctx: { signal, isStale(), renderContent(body, content, path, server), resetContent?(), openEntry({name, uri, media_type}, server),
@@ -339,6 +359,8 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
                 _renderManifest(body, manifest, filename || 'manifest.json', ctx, source.server);
             } else if (!isMarkdown && isJSON && renderJSONReport(body, content, filename)) {
                 // Recognized reports keep their original bytes in the raw view.
+            } else if (_isPatch([...filenameHints, artifactPath], [type, declaredType], content) && await _renderPatch(body, content, artifactPath, source.server, ctx)) {
+                // a .diff or .patch file: its diffs, with View text (#26349)
             } else {
                 // The shared renderer chooses a language from the extension;
                 // artifact display names such as acceptance_report have none.
