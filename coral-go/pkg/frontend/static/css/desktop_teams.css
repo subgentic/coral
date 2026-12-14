@@ -48,5 +48,4 @@
 @media (min-width: 640px) {
  body.desktop-team-chat #live-session-view .terminal-header-actions { display: none !important; }
  body.desktop-team-chat.desktop-team-more-open #live-session-view .terminal-header-actions { display: flex !important; position: absolute; top: 100%; right: 8px; z-index: 35; max-width: calc(100% - 16px); flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
- body.desktop-team-chat.desktop-team-more-open .terminal-header-actions > :not([hidden]):not([style*="display: none"]):not([style*="display:none"]) { display: inline-flex !important; }
 }
