@@ -6,8 +6,7 @@ import { serverFetch } from './server_base.js';
 export function watchArtifact(body, hex, server, { signal, isStale, unavailable } = {}) {
     if (!signal || signal.aborted || isStale?.()) return;
     let checking = false, changed = false, stopped = false;
-    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('coral-artifact-deletions') : null;
-    const stop = () => { stopped = true; off(); channel?.close(); signal.removeEventListener('abort', stop); };
+    const stop = () => { stopped = true; off(); signal.removeEventListener('abort', stop); };
     const gone = () => {
         stop();
         if (signal.aborted || isStale?.() || !body.isConnected) return;
@@ -25,10 +24,6 @@ export function watchArtifact(body, hex, server, { signal, isStale, unavailable 
         finally { checking = false; if (changed && !stopped && !signal.aborted && !isStale?.()) queueMicrotask(check); }
     };
     const off = onArtifactsRev(check);
-    channel?.addEventListener('message', e => {
-        const data = e.data, digest = typeof data === 'string' ? data : data?.hex, origin = typeof data === 'string' ? 'local' : data?.server;
-        if (digest === hex && origin === server) gone();
-    });
     signal.addEventListener('abort', stop, { once: true });
     check(); // cover a deletion between the bytes being drawn and this watcher being attached
 }
