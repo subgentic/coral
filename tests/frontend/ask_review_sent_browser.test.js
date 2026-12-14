@@ -44,11 +44,18 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`[...document.querySelectorAll('.toast')].some(t => /Reply sent to Dev/.test(t.textContent))`, at + 'a toast says the reply was sent');
 
             // the question about a task in review: Approve and Request changes
+            // Model a warm open before the minimum-feedback timer can run. A modal
+            // already replaces the opening status; closing it must leave Answer usable,
+            // without waiting for a cosmetic timer (the gate #9 reopen race, #26515).
+            await ev(`(() => { const now = performance.now.bind(performance), timer = window.setTimeout.bind(window); window.__askFeedbackClock = { now, timer, held: [] }; const at = now(); performance.now = () => at; window.setTimeout = (fn, ms, ...args) => { if (ms === 150) { window.__askFeedbackClock.held.push(() => fn(...args)); return 0; } return timer(fn, ms, ...args); }; return true; })()`);
             const lead = []; // two Lead questions: the older one (asked again since) and the newer one about the task in review
             for (const i of [0, 1]) {
                 await ev(`[...document.querySelectorAll('.nl-actions button[aria-label="Answer the question of Lead"]')][${i}].click(); true`);
                 await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open]')`, at + 'a Lead question opens', 4000);
-                lead.push(await btns()); await closeDlg();
+                lead.push(await btns());
+                const ready = await ev(`[...document.querySelectorAll('.nl-actions button[aria-label="Answer the question of Lead"]')].every(b => !b.disabled && !b.closest('.nl-row').hasAttribute('aria-busy'))`);
+                assert.equal(ready, true, at + 'Answer is usable as soon as its dialog has opened, without a leftover minimum-feedback timer');
+                await closeDlg();
             }
             const olderAt = lead.findIndex(x => x && /Older: Lead has asked something newer/.test(x.note)), older = lead[olderAt];
             check(at + 'exactly one Lead question says it is older', olderAt >= 0 && lead.filter(x => /Older:/.test(x.note)).length === 1, JSON.stringify(lead));
@@ -60,6 +67,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open]')`, at + 'the newer Lead question opens', 4000);
             const t = await btns();
             check(at + 'a task in review: Approve and Request changes beside Send reply', !!t && t.sendrow.includes('Approve') && t.sendrow.includes('Request changes'), JSON.stringify(t));
+            await ev(`(() => { const c = window.__askFeedbackClock; performance.now = c.now; window.setTimeout = c.timer; c.held.forEach(f => f()); delete window.__askFeedbackClock; return true; })()`);
             // Request changes needs words
             await ev(`[...document.querySelectorAll('dialog.inbox-ask-dialog[open] .inbox-ask-review button')].find(b => b.textContent === 'Request changes').click(); true`);
             check(at + 'Request changes with nothing written asks for words and sends nothing', /Write what to change/.test(await ev(`document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-error').textContent`)) && (await ev(`window.__posts.length`)) === 1);
