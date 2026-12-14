@@ -12,6 +12,7 @@ import { serverFetch, isCloud, nativeInbox, sessionServer, identityKey, keyLabel
  * Text of a chat (its title, the agent's name, a tag) is written by an agent or a person: it is only ever textContent. */
 import { importOnce, loadedModule } from './import_once.js';
 import { state } from './state.js';
+import { showAutomated } from './show_automated.js';
 import { isSignedOut } from './overload.js';
 import { manyTeams, teamOfChat } from './team_names.js';
 const DT = await importOnce('./data_table.js');
@@ -63,6 +64,8 @@ export function shownCount(key, c = counts) {
     return chats === undefined && arts == null ? undefined : (chats || 0) + (arts || 0);
 }
 
+/** How many chats of automated runs the lists leave out (task #26579): 0 when they are shown or there are none. */
+export const automatedHidden = () => (showAutomated() ? 0 : Number(counts?.automated) || 0);
 /** A folder's total from the last counts read (undefined until it is known): the number beside the folder and the one in the table's heading, so the two never differ. */
 export function folderCount(key, c = counts) {
     const n = (v) => (c && Number.isFinite(c[v]) ? c[v] : undefined);
@@ -147,12 +150,12 @@ function dropStaleLists() {
 export async function loadChatCounts(redraw) {
     try {
         const sources = inboxSources();
-        const read = async server => { const r = await serverFetch(server, '/api/sessions/history/counts'); if (!r.ok) throw new Error('Chat counts unavailable'); return r.json(); };
+        const read = async server => { const r = await serverFetch(server, `/api/sessions/history/counts${showAutomated() ? '?show_automated=1' : ''}`); if (!r.ok) throw new Error('Chat counts unavailable'); return r.json(); };
         // one computer that does not answer must not blank the others' counts on a Hub (the folders add up what answered); a local Coral's one source still fails as a whole
         const replies = isCloud() ? (await Promise.allSettled(sources.map(read))).filter(r => r.status === 'fulfilled').map(r => r.value) : await Promise.all(sources.map(read));
         counts = { ...replies[0], by_agent_type: Object.create(null) };
         if (nativeInbox()) delete counts.tags; // tags are per computer: the Hub-served Inbox has no Tags folder
-        for (const key of ['all','group','notes','starred','active','archived']) counts[key] = replies.reduce((sum, d) => sum + (Number(d[key]) || 0), 0);
+        for (const key of ['all','group','notes','starred','active','archived','automated']) counts[key] = replies.reduce((sum, d) => sum + (Number(d[key]) || 0), 0);
         for (const d of replies) for (const [key, value] of Object.entries(d.by_agent_type || {})) counts.by_agent_type[key] = (counts.by_agent_type[key] || 0) + value;
         dropStaleLists();
     } catch { /* the folders keep their last counts */ }

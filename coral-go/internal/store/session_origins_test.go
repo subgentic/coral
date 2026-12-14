@@ -98,3 +98,25 @@ func TestBackfillClassifiesEarlierRunsOnceAndSafely(t *testing.T) {
 	assert.Zero(t, n, "a second pass adds nothing")
 	assert.ElementsMatch(t, []string{"mine"}, listIDs(t, s, ctx, SessionListParams{ExcludeAutomated: true}))
 }
+
+// A folder's number is its list's total: with automated runs left out the counts leave them out and say how many.
+func TestFolderCountsLeaveOutAutomatedRunsAndSayHowMany(t *testing.T) {
+	s, ctx := originFixture(t)
+	require.NoError(t, s.SetSessionOrigin(ctx, "job-run", OriginJob, "11"))
+	require.NoError(t, s.SetSessionOrigin(ctx, "wf-step", OriginWorkflow, "13"))
+
+	hidden, err := s.CountChatFoldersShowing(ctx, nil, false)
+	require.NoError(t, err)
+	assert.Equal(t, 3, hidden.All)
+	assert.Equal(t, 2, hidden.Automated)
+	assert.Equal(t, 3, hidden.ByAgentType["claude"])
+
+	shown, err := s.CountChatFoldersShowing(ctx, nil, true)
+	require.NoError(t, err)
+	assert.Equal(t, 5, shown.All)
+	assert.Zero(t, shown.Automated, "nothing is left out, so nothing is said to be")
+
+	all, err := s.CountChatFolders(ctx, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 5, all.All, "the older call still counts every chat")
+}

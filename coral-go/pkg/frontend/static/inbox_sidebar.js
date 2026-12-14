@@ -1092,9 +1092,12 @@ function inboxChatsToolbar(key) {
         if (has.has('agent')) fields.push({ type: 'text', key: 'agent', id: 'inbox-chats-agent', className: 'list-bar-by', label: 'Agent', max: 80, placeholder: 'Agent name' });
         if (has.has('tagId')) fields.push({ type: 'select', key: 'tagId', id: 'inbox-chats-tag', label: 'Tag', values: [], labels: {}, any: 'Any tag' });
         if (has.has('dates')) fields.push({ type: 'date', key: 'from', id: 'inbox-chats-from', label: 'From' }, { type: 'date', key: 'to', id: 'inbox-chats-to', label: 'To' });
+        if (has.has('automated')) fields.push({ type: 'check', key: 'automated', id: 'inbox-chats-automated', label: 'Show automated runs', wrapClass: 'list-bar-field list-bar-kept' }); // one setting for every chat list (task #26579)
         const changed = next => {
             const dotsMoved = notDates(next) !== notDates(chatFiltersOf(key));
+            const automatedMoved = next.automated !== chatFiltersOf(key).automated;
             chatFilters.set(key, next); CF.saveFilters(key, next);
+            if (automatedMoved) { for (const k of chatFilters.keys()) chatFilters.set(k, { ...chatFilters.get(k), automated: next.automated }); CH.resetChatLists(); CH.loadChatCounts(() => renderInboxNav(true)); for (const cal of chatCals.values()) cal.refresh(); } // every list reads again, with or without the automated runs; the folders' numbers follow
             if (dotsMoved) chatCals.get(key)?.refresh();
             queries[key] = next.q;
             const input = $('inbox-search'); if (input && group === key) input.value = next.q; // the sidebar's box shows the same words
@@ -1120,7 +1123,9 @@ function inboxChatsToolbar(key) {
         const row = node.querySelector('.list-bar-search-row'), field = node.querySelector('.inbox-pill-field'), sel = field?.querySelector('.team-tb-select');
         if (row && sel) { field.remove(); sel.classList.add('tl-pick'); row.insertBefore(sel, row.querySelector(':scope > .list-bar-toggle, :scope > .team-tb-action')); }
     }
-    return { node, signature: JSON.stringify([key, filters, tags.map(t => [t.id, t.name]), teams && teams.sig]) };
+    const hiddenN = CH.automatedHidden(), autoLabel = node.querySelector('#inbox-chats-automated')?.parentElement?.querySelector('.list-bar-field-label'); // "12 automated hidden" beside the control (task #26579)
+    if (autoLabel) autoLabel.textContent = hiddenN ? `Show automated runs (${hiddenN} hidden)` : 'Show automated runs';
+    return { node, signature: JSON.stringify([key, filters, hiddenN, tags.map(t => [t.id, t.name]), teams && teams.sig]) };
 }
 
 async function teamsShowPick(key) { (await importOnce('./teams_list.js')).setTeamsShow(key); renderInboxNav(true); refreshGroupTable('hub-inbox'); }

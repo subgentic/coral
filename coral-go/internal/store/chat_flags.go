@@ -80,6 +80,8 @@ type ChatFolderCounts struct {
 	Archived    int             `json:"archived"`
 	ByAgentType map[string]int  `json:"by_agent_type"`
 	Tags        []ChatFolderTag `json:"tags"`
+	// Automated is how many (not archived) chats of automated runs the folders above leave out: 0 when they were asked to count them (task #26579).
+	Automated int `json:"automated"`
 }
 
 // CountChatFolders aggregates all folders in one query of the history database. Each count is its list's total: All, Notes,
@@ -88,29 +90,36 @@ type ChatFolderCounts struct {
 // The board ids come from the board database's existing project listing; json_each
 // folds them into the same aggregate without an IN limit or a request per folder.
 func (s *SessionStore) CountChatFolders(ctx context.Context, boards []string) (*ChatFolderCounts, error) {
+	return s.CountChatFoldersShowing(ctx, boards, true)
+}
+
+// CountChatFoldersShowing is CountChatFolders with the chats of automated runs (a job, an API run, a workflow step, a run that never wrote a line) counted only when showAutomated; Automated
+// then says how many it left out, so a folder's number is its list's total in either case.
+func (s *SessionStore) CountChatFoldersShowing(ctx context.Context, boards []string, showAutomated bool) (*ChatFolderCounts, error) {
 	raw, err := json.Marshal(boards)
 	if err != nil {
 		return nil, err
 	}
 	query := `WITH chats AS MATERIALIZED (
  SELECT si.session_id AS id, si.source_type AS cli, 0 AS is_group,
- COALESCE(cf.starred,0) AS starred, ` + archivedChatSQL("si.session_id") + ` AS archived, ` + activeChatSQL("si.session_id", "si.source_type") + ` AS active, ` + notesChatSQL("si.session_id") + ` AS notes
+ COALESCE(cf.starred,0) AS starred, ` + archivedChatSQL("si.session_id") + ` AS archived, ` + activeChatSQL("si.session_id", "si.source_type") + ` AS active, ` + notesChatSQL("si.session_id") + ` AS notes, ` + automatedSessionSQL("si.session_id") + ` AS auto
  FROM session_index si LEFT JOIN chat_flags cf ON cf.session_id=si.session_id
  UNION ALL
- SELECT ls.session_id,ls.agent_type,0,0,1,0,0 FROM live_sessions ls WHERE ls.status='active' AND ls.is_archived=1 AND NOT EXISTS (SELECT 1 FROM session_index si WHERE si.session_id=ls.session_id) -- an archived agent with no chat yet is in Archived too (#10654)
+ SELECT ls.session_id,ls.agent_type,0,0,1,0,0,` + automatedSessionSQL("ls.session_id") + ` FROM live_sessions ls WHERE ls.status='active' AND ls.is_archived=1 AND NOT EXISTS (SELECT 1 FROM session_index si WHERE si.session_id=ls.session_id) -- an archived agent with no chat yet is in Archived too (#10654)
  UNION ALL
- SELECT sr.session_id,COALESCE(j.agent_type,'claude'),0,0,0,CASE WHEN sr.status='failed' THEN 0 ELSE 1 END,0 FROM scheduled_runs sr LEFT JOIN scheduled_jobs j ON j.id=sr.job_id WHERE ` + untrackedRunWhere + ` -- a run whose agent never wrote a line is a chat too (#17447)
+ SELECT sr.session_id,COALESCE(j.agent_type,'claude'),0,0,0,CASE WHEN sr.status='failed' THEN 0 ELSE 1 END,0,1 FROM scheduled_runs sr LEFT JOIN scheduled_jobs j ON j.id=sr.job_id WHERE ` + untrackedRunWhere + ` -- a run whose agent never wrote a line is a chat too (#17447)
  UNION ALL
  SELECT 'board:'||b.value,'board',1,COALESCE(cf.starred,0),COALESCE(cf.archived,0),
- EXISTS(SELECT 1 FROM live_sessions ls WHERE ls.board_name=b.value AND ls.status='active' AND ls.is_sleeping=0 AND ls.is_archived=0 AND ls.pid>0),0
+ EXISTS(SELECT 1 FROM live_sessions ls WHERE ls.board_name=b.value AND ls.status='active' AND ls.is_sleeping=0 AND ls.is_archived=0 AND ls.pid>0),0,0
  FROM json_each(?) b LEFT JOIN chat_flags cf ON cf.session_id='board:'||b.value
- ), visible AS (SELECT * FROM chats WHERE archived=0)
+ ), shown AS (SELECT * FROM chats WHERE auto=0 OR ?), visible AS (SELECT * FROM shown WHERE archived=0)
  SELECT 'folder' AS kind,'all' AS name,'' AS color,0 AS id,COUNT(*) AS n FROM visible WHERE is_group=0
- UNION ALL SELECT 'folder','group','',0,COUNT(*) FROM chats WHERE is_group=1
+ UNION ALL SELECT 'folder','group','',0,COUNT(*) FROM shown WHERE is_group=1
  UNION ALL SELECT 'folder','notes','',0,COUNT(*) FROM visible WHERE notes=1 AND is_group=0
  UNION ALL SELECT 'folder','active','',0,COUNT(*) FROM visible WHERE active=1 AND is_group=0
  UNION ALL SELECT 'folder','starred','',0,COUNT(*) FROM visible WHERE starred=1
- UNION ALL SELECT 'folder','archived','',0,COUNT(*) FROM chats WHERE archived=1 AND is_group=0
+ UNION ALL SELECT 'folder','archived','',0,COUNT(*) FROM shown WHERE archived=1 AND is_group=0
+ UNION ALL SELECT 'folder','automated','',0,CASE WHEN ? THEN 0 ELSE (SELECT COUNT(*) FROM chats WHERE auto=1 AND archived=0) END
  UNION ALL SELECT 'cli',cli,'',0,COUNT(*) FROM visible WHERE is_group=0 GROUP BY cli
  UNION ALL SELECT 'tag',t.name,t.color,t.id,COUNT(v.id) FROM tags t LEFT JOIN session_tags st ON st.tag_id=t.id LEFT JOIN visible v ON v.id=st.session_id AND v.is_group=0 GROUP BY t.id,t.name,t.color`
 	var rows []struct {
@@ -120,11 +129,11 @@ func (s *SessionStore) CountChatFolders(ctx context.Context, boards []string) (*
 		ID    int64  `db:"id"`
 		N     int    `db:"n"`
 	}
-	if err = s.reader().SelectContext(ctx, &rows, query, string(raw)); err != nil {
+	if err = s.reader().SelectContext(ctx, &rows, query, string(raw), showAutomated, showAutomated); err != nil {
 		return nil, err
 	}
 	out := &ChatFolderCounts{ByAgentType: map[string]int{}, Tags: []ChatFolderTag{}}
-	folders := map[string]*int{"all": &out.All, "group": &out.Group, "notes": &out.Notes, "active": &out.Active, "starred": &out.Starred, "archived": &out.Archived}
+	folders := map[string]*int{"all": &out.All, "group": &out.Group, "notes": &out.Notes, "active": &out.Active, "starred": &out.Starred, "archived": &out.Archived, "automated": &out.Automated}
 	for _, r := range rows {
 		switch r.Kind {
 		case "folder":

@@ -91,7 +91,7 @@ func (h *HistoryHandler) ChatCounts(w http.ResponseWriter, r *http.Request) {
 			boards = append(boards, p.Project)
 		}
 	}
-	counts, err := h.ss.CountChatFolders(r.Context(), boards)
+	counts, err := h.ss.CountChatFoldersShowing(r.Context(), boards, r.URL.Query().Get("show_automated") == "1")
 	if err != nil {
 		routekit.ErrInternalServer(w, "could not count chats")
 		return
