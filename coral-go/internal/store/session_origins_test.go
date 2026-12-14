@@ -120,3 +120,49 @@ func TestFolderCountsLeaveOutAutomatedRunsAndSayHowMany(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 5, all.All, "the older call still counts every chat")
 }
+
+// #26606: a start reads only the runs it has not read. A marker in store_meta holds the last workflow and scheduled run read, never passing a workflow run that is still going.
+func TestBackfillSkipsRunsItAlreadyRead(t *testing.T) {
+	s, ctx := originFixture(t)
+	db := s.db
+	wf, err := db.ExecContext(ctx, `INSERT INTO workflows(name, created_at, updated_at) VALUES ('w', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`)
+	require.NoError(t, err)
+	wfID, _ := wf.LastInsertId()
+	addRun := func(status, steps string) int64 {
+		res, err := db.ExecContext(ctx, `INSERT INTO workflow_runs(workflow_id, status, step_results, created_at) VALUES (?, ?, ?, '2026-12-01T00:00:00Z')`, wfID, status, steps)
+		require.NoError(t, err)
+		id, _ := res.LastInsertId()
+		return id
+	}
+	done := addRun("completed", `[{"session_id":"wf-step"}]`)
+	going := addRun("running", `[{"name":"a"}]`)
+	later := addRun("completed", `[{"session_id":"other"}]`)
+	n, err := s.BackfillSessionOrigins(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, 2, n, "the finished runs are read; the running one has no session yet")
+
+	// A read run is not read again: its steps change under the marker and the change is not seen.
+	_, err = db.ExecContext(ctx, `UPDATE workflow_runs SET step_results = '[{"session_id":"mine"}]' WHERE id = ?`, done)
+	require.NoError(t, err)
+	n, err = s.BackfillSessionOrigins(ctx)
+	require.NoError(t, err)
+	assert.Zero(t, n, "a run already read is skipped")
+	o, _, _ := s.SessionOrigin(ctx, "mine")
+	assert.Empty(t, o)
+
+	// The run that was still going is read once it has finished, though runs after it were read before.
+	_, err = db.ExecContext(ctx, `UPDATE workflow_runs SET status = 'completed', step_results = '[{"session_id":"api-run"}]' WHERE id = ?`, going)
+	require.NoError(t, err)
+	n, err = s.BackfillSessionOrigins(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	o, _, _ = s.SessionOrigin(ctx, "api-run")
+	assert.Equal(t, OriginWorkflow, o)
+
+	// And a new run is read.
+	addRun("completed", `[{"session_id":"mine"}]`)
+	n, err = s.BackfillSessionOrigins(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	_ = later
+}
