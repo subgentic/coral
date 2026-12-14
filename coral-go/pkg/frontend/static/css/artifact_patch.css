@@ -17,3 +17,4 @@
 @media (max-width: 767px), (pointer: coarse) {
     .artifact-patch-back { min-height: var(--control-touch-height); display: inline-flex; align-items: center; }
 }
+.artifact-patch-cap { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
