@@ -6,9 +6,8 @@ import { trapTab } from './dialog_focus.js';
 import { pushOverlay, popOverlay } from './overlay_history.js';
 import { browserLocal } from './safe_storage.js';
 import { revealSideways } from './reveal_sideways.js';
-import { closeEscapeLayer } from './escape_layer.js';
 
-export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath, onReturn, isArtifactPreview, closeArtifact, _onToolbarClick }) {
+export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath, onReturn, _onToolbarClick }) {
 
     let _paneHeight = null;
     let _paneWidth = null;
@@ -89,12 +88,6 @@ export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath,
         } else _placePane();
     }
 
-    function escapeArtifactPreview(e) {
-        const pane = document.getElementById('preview-pane');
-        if (!isArtifactPreview() || !pane?.getClientRects().length || e.target.closest?.('.xterm')) return false;
-        return closeEscapeLayer(e, pane, closeArtifact);
-    }
-
     function initPreviewPane() {
         const handle = document.getElementById('preview-pane-resize-handle');
         if (!handle) return;
@@ -109,13 +102,10 @@ export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath,
         // A task's expand button, in the sidebar, does what a file's dock button does (#9076, the Operator): the preview goes to the full-height column beside the chat, with the column's handle and its width kept; one more press maximises it as for a file.
         document.getElementById('preview-max-btn')?.addEventListener('click', () => { if (_isMobile()) _setPhoneFull(!_phoneFull); else if (isTaskPreview() && _dock === 'bottom') _toggleDock(true); else _setMaximised(!_maximised); });
         document.getElementById('preview-full-back')?.addEventListener('click', () => { _setPhoneFull(false); onReturn?.(); });
-        // The preview owns Escape before the page's tab/area handlers. Menus and dialogs above it keep their key.
-        const pane = document.getElementById('preview-pane');
-        pane?.addEventListener('keydown', escapeArtifactPreview);
         // Escape gives the maximised pane back its place, unless something in it (the editor's own search box) already used the key.
         document.addEventListener('keydown', (e) => {
+            if (document.getElementById('preview-pane')?.onArtifactEscape?.(e)) return;
             if (_phoneFull && e.key === 'Tab' && !e.defaultPrevented) { trapTab(document.getElementById('preview-pane'), e); return; } // focus stays inside the full-screen preview
-            if (escapeArtifactPreview(e)) return;
             if (e.key !== 'Escape' || !(_maximised || _phoneFull) || e.defaultPrevented) return;
             if ([...document.querySelectorAll('.modal')].some(m => m.style.display && m.style.display !== 'none')) return; // a dialog has the key
             if (_phoneFull) _setPhoneFull(false); else _setMaximised(false);
@@ -272,5 +262,5 @@ export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath,
         if (!_isMobile()) _paneHeight = Math.round((document.getElementById('agentic-state')?.getBoundingClientRect().height || window.innerHeight) / 2);
         _placePane();
     }
-    return { escapeArtifactPreview, showBottom, revealActiveTab, initPreviewPane, _setMaximised, _setPhoneFull, _placePane, _showPane, _isMobile };
+    return { showBottom, revealActiveTab, initPreviewPane, _setMaximised, _setPhoneFull, _placePane, _showPane, _isMobile };
 }
