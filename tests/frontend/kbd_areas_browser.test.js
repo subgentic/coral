@@ -167,6 +167,7 @@ const BASE = require('./test_base').BASE;
         check(await where() !== first, 'Down moves to the next row');
         await key('k');
         await waitWhere(new RegExp('^' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'K comes back');
+        await key('.');await waitFor(`[...document.querySelectorAll('[role=menu]')].some(m=>m.getClientRects().length>0)`, 'actual task row actions');await key('Escape');
         await key('ArrowLeft');
         await waitWhere(/^side:/, 'Left goes back to the folders');
 
@@ -229,6 +230,13 @@ const BASE = require('./test_base').BASE;
         await key('?');await waitFor(`document.getElementById('shortcuts-modal').getClientRects().length>0`, 'help opens');
         await shot('help');
         const help=await ev(`document.getElementById('shortcuts-body').textContent`);
+        if (process.env.CORAL_SCREENSHOT_DIR) {
+            for (const [group, name] of [['Inbox rows','help-actions'], ['Terminal','help-terminal-review']]) {
+                await ev(`[...document.querySelectorAll('#shortcuts-body h4')].find(h=>h.textContent===${JSON.stringify(group)}).scrollIntoView({block:'start'});true`);
+                await shot(name);
+            }
+        }
+
         for(const words of ['G then','Inbox rows','Approve','Agents','Sleep','Terminal','Review','row’s menu']) check(help.includes(words),'help includes '+words);
         await key('Escape');
     } catch (e) { problems.push(e.message); console.log('focus diagnostics', await where(), await ev(`JSON.stringify({page:document.querySelector('[aria-current=page]')?.id,hint:!!document.getElementById('kbd-hint'),pending:!!document.querySelector('.kbd-row-confirm'),focus:document.activeElement?.outerHTML?.slice(0,600)})`)); }

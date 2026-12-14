@@ -42,7 +42,7 @@ function buildShortcuts(mac = onMac()) {
             if (g !== group) continue;
             const row = el('div', 'kbd-row'), dt = el('dt', 'kbd-keys');
             if (keys.includes(' then ')) {
-                keys.split(' then ').forEach((key, i) => { if (i) dt.append(el('span', 'kbd-or', ' then ')); dt.append(el('kbd', 'kbd-key', key)); });
+                keys.split(' then ').forEach((key, i) => { if (i) dt.append(el('span', 'kbd-or', ' then ')); const combo = el('span', 'kbd-combo'); combo.append(el('kbd', 'kbd-key', key)); dt.append(combo); });
             } else keyChips(keys, mac).forEach((combo, i) => {
                 if (i) dt.append(el('span', 'kbd-or', 'or'));
                 const pair = el('span', 'kbd-combo'); // a key and its '+' stay on one line

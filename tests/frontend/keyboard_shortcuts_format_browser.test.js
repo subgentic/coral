@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
-const GROUPS = ['Move between areas', 'Move in a list', 'Navigation', 'Chat', 'Search', 'Dialogs']; // the first two are the keyboard areas' (task #26358)
+const GROUPS = ['Move between areas', 'Move in a list', 'Inbox rows', 'Agents', 'Chat', 'Terminal', 'Review', 'Navigation', 'Search', 'Dialogs']; // the first two are the keyboard areas' (task #26358)
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -69,7 +69,7 @@ const GROUPS = ['Move between areas', 'Move in a list', 'Navigation', 'Chat', 'S
             check(d.title === 'Keyboard shortcuts' && d.role === 'dialog' && d.labelled, `${tag}: a labelled dialog titled Keyboard shortcuts: ${d.title}`);
             check(JSON.stringify(d.headings) === JSON.stringify(GROUPS), `${tag}: the groups ${GROUPS} in order: ${JSON.stringify(d.headings)}`);
             check(d.groups === GROUPS.length, `${tag}: one list per group: ${d.groups}`);
-            check(d.rows.length === 25, `${tag}: 25 rows (17, the J or K row, and the seven of the two area groups; Any letter is task #25989's): ${d.rows.length}`);
+            check(d.rows.length === 45, `${tag}: 45 rows including page jumps, row actions, terminal and review keys: ${d.rows.length}`);
             check(!d.overflowX && d.contentW <= d.viewW + 1, `${tag}: no sideways overflow (the dialog is ${d.contentW} of ${d.viewW})`);
             for (const r of d.rows) {
                 check(r.kbdCount >= 1 && r.dtOnlyKbd, `${tag}: "${r.what}" keys are <kbd> chips (${r.kbdCount})`);
