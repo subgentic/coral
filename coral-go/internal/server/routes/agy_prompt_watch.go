@@ -214,6 +214,7 @@ func (h *SessionsHandler) agyDeclinedFromScreen(input *SessionStateInput, name, 
 		return
 	}
 	screen := h.hermesScreen(name, agentType, sessionID) // the cached, stamp-keyed read the Hermes fallback uses: an unchanged terminal costs nothing
+	println("DBG screen", screen, agyDeclineShown(screen))
 	if !agyDeclineShown(screen) {
 		return
 	}
