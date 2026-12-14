@@ -46,9 +46,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26255: Orchestrator approved the +105 gz start-JS raise (2026-12-13 18:33Z, message #334524):
 // mobile.js pinVisible keeps the phone bar and + New on the visible screen. On release/v2146 7a4f2d2df6
 // it measured +101 on top of #26220 (394310 -> 394411, go1.26.11); start CSS -2. Remove once main carries it.
-// Task #26358: Orchestrator approved up to +103 gz start JS (message of 2026-12-14 04:13Z): shortcuts.js loads the lazy kbd_areas.js at the first named key. Measured +64 (394411 -> 394475,
+// Task #26358: Orchestrator approved up to +103 gz start JS (message of 2026-12-14 04:13Z): shortcuts.js loads the lazy kbd_areas.js at the first area or move key (F6, arrows, Home, End, Ctrl+.). Measured +94 (394411 -> 394505,
 // go1.26.11). Remove once main carries it.
-export const ACCEPTED_START_APP = 394475;
+export const ACCEPTED_START_APP = 394505;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

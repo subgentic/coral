@@ -19,7 +19,13 @@ export const lettersOn = () => browserLocal.get(LETTERS_KEY) !== 'off';
 export const setLetters = on => browserLocal.set(LETTERS_KEY, on ? 'on' : 'off');
 
 const typing = t => !!t && t instanceof Element && !!t.closest('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable="true"], [contenteditable=""]');
-const inTerminal = t => !!t && t instanceof Element && !!t.closest('.xterm, #terminal-container');
+const inTerminal = t => !!t && t instanceof Element && !!t.closest('.xterm, #terminal-container'); // the terminal's frame is the .xterm's parent, so it is not matched: Ctrl+] leaves the focus there and the keys work
+/** Ctrl+] let go of the terminal (xterm blurred it): its frame shows the ring until the next key or focus. The focus stays off the frame, so Tab does not walk back into the terminal. */
+export function markTerminalFrame(frame) {
+    if (!frame) return;
+    document.documentElement.dataset.kbd = '1'; frame.dataset.kbdRow = '1';
+    document.addEventListener('keydown', () => { delete frame.dataset.kbdRow; }, { once: true, capture: true });
+}
 const dialogOpen = () => [...document.querySelectorAll('.modal-overlay, [role="dialog"], .modal')].some(d => shown(d) && getComputedStyle(d).display !== 'none');
 const inMenu = t => !!t && t instanceof Element && !!t.closest('[role="menu"], [role="listbox"], [role="dialog"], .modal, dialog');
 
@@ -127,10 +133,13 @@ const stopsOf = a => { const r = a.root(); return r ? a.stops(r) : []; };
 
 /** One key. `e` is a keydown; returns whether this module took it. */
 export function onKey(e) {
-    if (e.__kbdSeen || e.defaultPrevented || e.isComposing || e.keyCode === 229) return false;
+    if (e.__kbdSeen || (e.defaultPrevented && e.key !== 'F6') || e.isComposing || e.keyCode === 229) return false;
     e.__kbdSeen = true;
     const t = e.target;
-    if (inTerminal(t)) return false;
+    if (inTerminal(t)) { // Ctrl+] let go of the terminal (xterm blurred it): its frame gets the focus and the ring
+        if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === 'BracketRight') markTerminalFrame(t.closest('.xterm').parentElement);
+        return false;
+    }
     const pair = e.key === 'F6' && !e.ctrlKey && !e.metaKey && !e.altKey ? (e.shiftKey ? -1 : 1) : e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Period' ? (e.shiftKey ? -1 : 1) : 0; // Ctrl+, is Settings off a Mac, so the previous area is Ctrl+Shift+. everywhere
     if (pair) {
         if (dialogOpen() || (inMenu(t) && !typing(t))) return false;
@@ -208,6 +217,7 @@ function wire() {
             if (s) { (a.unit ? a.unit(s) : s)?.setAttribute('data-kbd-row', ''); memory[a.id] = keyOf(s); }
         } else if (!document.activeElement || document.activeElement === document.body) { current = null; paintMark(); }
     });
+    document.addEventListener('focusout', e => { if (!e.relatedTarget) for (const u of document.querySelectorAll('[data-kbd-row]')) u.removeAttribute('data-kbd-row'); }); // focus left for nowhere (blur): no stale ring on a row
     for (const ev of ['pointerdown', 'touchstart']) document.addEventListener(ev, () => { delete document.documentElement.dataset.kbd; paintMark(); }, { passive: true });
     window.addEventListener('resize', paintMark);
     document.addEventListener('scroll', paintMark, { capture: true, passive: true });
