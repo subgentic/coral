@@ -45,7 +45,13 @@ export function parsePatch(text) {
                 if (combined) { // a column per parent: consume the lines that carry that many prefix characters
                     file.combined = true;
                     const width = combined[1].length - 1, body = new RegExp(`^[ +-]{${width}}`);
-                    while (i + 1 < lines.length && (body.test(lines[i + 1]) || lines[i + 1].startsWith('\\')) && !FILE_START.test(lines[i + 1])) hunk.lines.push(lines[++i]);
+                    // a blank line is a context line whose prefix spaces were stripped (an editor or a mail trimmed them): it stays in the hunk when the hunk goes on after it
+                    const goesOn = k => { while (k < lines.length && lines[k] === '') k++; return k < lines.length && body.test(lines[k]) && !FILE_START.test(lines[k]); };
+                    while (i + 1 < lines.length) {
+                        const next = lines[i + 1];
+                        if (next === '' ? goesOn(i + 2) : ((body.test(next) || next.startsWith('\\')) && !FILE_START.test(next))) hunk.lines.push(next === '' ? ' '.repeat(width) : next), i++;
+                        else break;
+                    }
                 } else { // the header's counts say where the hunk ends; a format-patch signature ('-- ') after it is not part of it
                     let old = m[2] === undefined ? 1 : +m[2], neu = m[4] === undefined ? 1 : +m[4];
                     while (i + 1 < lines.length && (old > 0 || neu > 0 || lines[i + 1].startsWith('\\'))) {
@@ -84,6 +90,8 @@ export function sidesOf(file) {
     return { original: old.join('\n') + '\n', content: neu.join('\n') + '\n', added, removed }; // a line end on both: a new file's lines read as added after its '@@' line, not as that line changed
 }
 
+/** At most this many files of a patch are drawn as diffs: each is an editor. The files after them are shown as their text, under a note (#26366). */
+export const MAX_DIFF_FILES = 200;
 const views = []; // the editors on screen: one viewer, so one patch at a time
 /** Let go of the drawn patch's editors (a redraw, View text, another file). */
 export function dropPatch() { for (const v of views.splice(0)) { try { v.destroy(); } catch { /* already gone */ } } }
@@ -108,6 +116,7 @@ export async function renderPatch(el, text, { path, showText, isStale = () => fa
     bar.querySelector('button').addEventListener('click', () => showText?.());
     wrap.append(bar);
     const mounts = [];
+    let fileNo = 0;
     for (const seg of segs) {
         if (seg.kind === 'text') {
             if (!seg.lines.some(l => l.trim())) continue;
@@ -117,6 +126,13 @@ export async function renderPatch(el, text, { path, showText, isStale = () => fa
             wrap.append(pre);
             continue;
         }
+        if (++fileNo === MAX_DIFF_FILES + 1) {
+            const cap = document.createElement('p');
+            cap.className = 'artifact-patch-cap';
+            cap.textContent = `The first ${MAX_DIFF_FILES} files are shown as diffs. The other ${files.length - MAX_DIFF_FILES} are shown as text.`;
+            wrap.append(cap);
+        }
+        const asText = seg.combined || fileNo > MAX_DIFF_FILES;
         const section = document.createElement('section');
         section.className = 'artifact-patch-file';
         const sides = seg.combined ? null : sidesOf(seg);
@@ -137,7 +153,7 @@ export async function renderPatch(el, text, { path, showText, isStale = () => fa
         const body = document.createElement('div');
         body.className = 'artifact-patch-body';
         section.append(body);
-        if (seg.combined) {
+        if (asText && seg.hunks.length) {
             const pre = document.createElement('pre');
             pre.className = 'preview-pane-code artifact-patch-raw';
             pre.textContent = seg.hunks.map(h => [h.head, ...h.lines].join('\n')).join('\n');

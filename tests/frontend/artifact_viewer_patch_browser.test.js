@@ -12,9 +12,10 @@ const PLAIN = ['diff --git a/app/main.go b/app/main.go', 'index 1111111..2222222
     'diff --git a/web/app.js b/web/app.js', 'new file mode 100644', 'index 0000000..3333333', '--- /dev/null', '+++ b/web/app.js', '@@ -0,0 +1,2 @@', '+' + LONG, '+export default message;', ''].join('\n');
 const MAIL = ['From 0123456789abcdef0123456789abcdef01234567 Mon Sep 17 00:00:00 2001', 'From: Frontend Dev <dev@example.invalid>', 'Date: Sun, 13 Dec 2026 10:00:00 +0000', 'Subject: [PATCH] Say hello on start', '', 'The app now says hello.', '---', ' app/main.go | 3 ++-', ' 1 file changed, 2 insertions(+), 1 deletion(-)', '',
     'diff --git a/app/main.go b/app/main.go', 'index 1111111..2222222 100644', '--- a/app/main.go', '+++ b/app/main.go', '@@ -1,3 +1,4 @@', ' package main', '-func main() {}', '+func main() {', '+\tprintln("hello")', ' // end', '-- ', '2.43.0', ''].join('\n');
-const CC = ['diff --cc app/main.go', 'index 1111111,2222222..0000000', '--- a/app/main.go', '+++ b/app/main.go', '@@@ -1,3 -1,3 +1,7 @@@', '  package main', '++<<<<<<< HEAD', ' +func main() { println("ours") }', '++=======', '+ func main() { println("theirs") }', '++>>>>>>> topic', '  // end',
+const CC = ['diff --cc app/main.go', 'index 1111111,2222222..0000000', '--- a/app/main.go', '+++ b/app/main.go', '@@@ -1,4 -1,4 +1,8 @@@', '  package main', '', '++<<<<<<< HEAD', ' +func main() { println("ours") }', '++=======', '+ func main() { println("theirs") }', '++>>>>>>> topic', '  // end',
     'diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1 +1 @@', '-Old', '+New', ''].join('\n');
-const FILES = [['a'.repeat(64), 'v2146-fix.diff', PLAIN, 'text/x-diff'], ['b'.repeat(64), '0001-say-hello.patch', MAIL, 'application/octet-stream'], ['c'.repeat(64), 'v2146-26313-conflict.diff', CC, 'text/plain']];
+const MANY = Array.from({ length: 203 }, (_, k) => [`diff --git a/f${k}.txt b/f${k}.txt`, '--- a/f' + k + '.txt', '+++ b/f' + k + '.txt', '@@ -1 +1 @@', '-old ' + k, '+new ' + k].join('\n')).join('\n') + '\n';
+const FILES = [['a'.repeat(64), 'v2146-fix.diff', PLAIN, 'text/x-diff'], ['b'.repeat(64), '0001-say-hello.patch', MAIL, 'application/octet-stream'], ['c'.repeat(64), 'v2146-26313-conflict.diff', CC, 'text/plain'], ['d'.repeat(64), 'many-files.diff', MANY, 'text/x-diff']];
 
 const STUB = `(() => {
     const real = window.fetch, F = ${JSON.stringify(FILES)};
@@ -103,14 +104,30 @@ const STUB = `(() => {
             console.log('   ' + w + ' cc ' + JSON.stringify({ names: c.names, stats: c.stats, meta: c.meta }));
             assert.deepEqual(c.names, ['app/main.go', 'README.md']);
             assert.deepEqual(c.stats, ['Merge', '+1 −1']);
-            assert.ok(c.raw.startsWith('@@@ -1,3 -1,3 +1,7 @@@') && c.raw.includes('++<<<<<<< HEAD') && c.raw.includes('+ func main() { println("theirs") }'), 'the combined file is its text, both prefix columns kept: ' + c.raw);
+            assert.ok(c.raw.startsWith('@@@ -1,4 -1,4 +1,8 @@@') && c.raw.includes('++<<<<<<< HEAD') && c.raw.includes('+ func main() { println("theirs") }'), 'the combined file is its text, both prefix columns kept: ' + c.raw);
             assert.match(c.meta, /combined diff/);
+            // a blank line in a combined hunk (its prefix spaces stripped) does not end the hunk (#26366): the lines after it stay in the file, none spill into a text note
+            assert.ok(c.raw.includes('package main\n  \n++<<<<<<< HEAD'), 'the stripped blank line is a context line in the hunk: ' + JSON.stringify(c.raw.slice(0, 80)));
+            assert.equal(await ev(`document.querySelectorAll('#artifact-viewer .artifact-patch-note').length`), 0, 'nothing of the hunk became a text note');
             fit = await pageFits();
             assert.ok(fit.doc <= fit.vw && fit.body[0] <= fit.body[1] + 1, `${w}: no sideways scroll with the combined diff: ` + JSON.stringify(fit));
             await shot(`patch-cc-${w}`);
             await close();
 
-            // 4. the Team Artifacts pane (the Operator's screenshot: the file beside the list) draws through the same renderArtifact with the list's renderText: diffs there too, and View text
+            // 4. a patch of 203 files (#26366): the first 200 are diffs (an editor each), a note, and the other 3 are their text: no unbounded editor count
+            if (!mobile) {
+                await open(FILES[3][0], FILES[3][1]);
+                await waitFor(`document.querySelectorAll('#artifact-viewer .artifact-patch-file .cm-editor').length === 200`, `${w}: 200 editors`, 30000);
+                const k = await ev(`(() => { const v = document.querySelector('#artifact-viewer'); return { files: v.querySelectorAll('.artifact-patch-file').length, editors: v.querySelectorAll('.cm-editor').length, raw: [...v.querySelectorAll('.artifact-patch-raw')].map(p => p.textContent), cap: v.querySelector('.artifact-patch-cap')?.textContent || '', capBefore: v.querySelector('.artifact-patch-cap')?.nextElementSibling?.querySelector('.artifact-patch-name')?.textContent }; })()`);
+                console.log('   ' + w + ' many ' + JSON.stringify({ ...k, raw: k.raw.length }));
+                assert.equal(k.files, 203); assert.equal(k.editors, 200);
+                assert.equal(k.cap, 'The first 200 files are shown as diffs. The other 3 are shown as text.');
+                assert.equal(k.capBefore, 'f200.txt', 'the note sits before the first file shown as text');
+                assert.deepEqual(k.raw, ['@@ -1 +1 @@\n-old 200\n+new 200', '@@ -1 +1 @@\n-old 201\n+new 201', '@@ -1 +1 @@\n-old 202\n+new 202']);
+                await close();
+            }
+
+            // 5. the Team Artifacts pane (the Operator's screenshot: the file beside the list) draws through the same renderArtifact with the list's renderText: diffs there too, and View text
             await ev(`(async () => { const host = document.createElement('div'); host.id = 'patch-pane'; host.style.cssText = 'position:fixed;top:0;right:0;width:${Math.min(420, w)}px;height:600px;overflow:auto;background:var(--bg-primary);z-index:99999'; document.body.append(host);
                 const [{ renderArtifact }, { renderText }] = await Promise.all([import(${S} + 'artifact_preview.js'), import(${S} + 'artifact_item.js')]);
                 await renderArtifact(host, 'coral://artifacts/${FILES[0][0]}', { filename: '${FILES[0][1]}', mediaType: 'text/x-diff' }, { signal: new AbortController().signal, isStale: () => false, renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); return true; })()`);
