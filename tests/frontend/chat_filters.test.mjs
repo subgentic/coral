@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 globalThis.localStorage = { _m: new Map(), getItem(k) { return this._m.has(k) ? this._m.get(k) : null; }, setItem(k, v) { this._m.set(k, String(v)); }, removeItem(k) { this._m.delete(k); } };
 const CF = await import('../../coral-go/pkg/frontend/static/chat_filters.js');
 
-assert.deepEqual(CF.fieldsFor('chats'), ['cli', 'agent', 'tagId', 'dates']);
-assert.deepEqual(CF.fieldsFor('chats-starred'), ['cli', 'agent', 'tagId', 'dates']);
-assert.deepEqual(CF.fieldsFor('chats-archived'), ['cli', 'agent', 'tagId', 'dates']);
-assert.deepEqual(CF.fieldsFor('chats-cli-claude'), ['agent', 'tagId', 'dates'], 'a CLI folder has no CLI field');
-assert.deepEqual(CF.fieldsFor('chats-tag-7'), ['cli', 'agent', 'dates'], 'a tag folder has no tag field');
+assert.deepEqual(CF.fieldsFor('chats'), ['cli', 'agent', 'tagId', 'dates', 'automated']);
+assert.deepEqual(CF.fieldsFor('chats-starred'), ['cli', 'agent', 'tagId', 'dates', 'automated']);
+assert.deepEqual(CF.fieldsFor('chats-archived'), ['cli', 'agent', 'tagId', 'dates', 'automated']);
+assert.deepEqual(CF.fieldsFor('chats-cli-claude'), ['agent', 'tagId', 'dates', 'automated'], 'a CLI folder has no CLI field');
+assert.deepEqual(CF.fieldsFor('chats-tag-7'), ['cli', 'agent', 'dates', 'automated'], 'a tag folder has no tag field');
 assert.deepEqual(CF.fieldsFor('chats-group'), ['dates'], 'a board history has dates only');
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; // task #25813: the dates are days of the browser's zone (from, to, tz), the days the Calendar counts
