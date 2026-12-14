@@ -1,3 +1,4 @@
+const { captureRowReturn } = await importOnce('./row_focus_return.js');
 const { askInboxAction } = await importOnce('./inbox_action_feedback.js');
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
@@ -44,7 +45,7 @@ const ownAction = () => { const b = { table: null }; document.dispatchEvent(new 
 export async function openAskDialog(a, onDone, runners = {}) {
     const missingCloudSource = isCloud() && !a.server;
     a = { ...a, server: a.server || LOCAL_SERVER }; // freeze the question's computer across navigation
-    const opener = document.activeElement; // capture before optional modules load
+    const restoreRow = captureRowReturn(); // capture before optional modules load
     // Finish the title and picker before showModal centres the dialog. Late additions
     // moved the agent link away from a person's click (#20864). Failed optional loads
     // still allow a text reply, and a later open retries through importOnce.
@@ -111,7 +112,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.className = 'btn btn-quiet'; dismiss.textContent = 'Dismiss, no reply'; dismiss.title = 'Take it out of Needs you; nobody is told'; dismiss.hidden = missingCloudSource || (a.kind !== 'ask' && a.kind !== 'agent') || (fromAnotherComputer(a) && decisionNeedsPerson(a.server)); // the close route is served for this computer's question and, through the Hub, for the computer's owner (coral-hub batch-125): a phone's rows have no Dismiss of their own (#14419), so the dialog must
     row.append(...(dismiss.hidden ? [close] : [dismiss, close])); // Dismiss alone at the far left (the quiet, different exit: nobody is told), Close at the right (#16371, #15816's footer; Send reply is on the row right under the reply box, #13148, the Operator: 'The send reply is too far away from text input')
     let tray = null;
-    const finish = () => { if (tray) tray.destroy(); dlg.close(); dlg.remove(); if (onDone) onDone(); if (opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true }); };
+    const finish = () => { if (tray) tray.destroy(); dlg.close(); dlg.remove(); if (onDone) onDone(); restoreRow(); };
     let sending = false; const choices = [];
     const picturesBlocked = () => !!tray && (tray.busy() || tray.failed());
     const replyText = () => [box.value.trim(), tray ? tray.hexes().map(h => `coral://artifacts/${h}`).join('\n') : ''].filter(Boolean).join('\n\n');

@@ -1,3 +1,4 @@
+const { captureRowReturn } = await importOnce('./row_focus_return.js');
 /* The artifact viewer (#3540): a Coral artifact (coral://artifacts/<64 hex>) linked from a board
  * post, a chat or a team's artifacts opens here, in the dashboard, instead of a new tab, where
  * a Markdown file was only a download. One dialog for every view; the artifact is rendered by
@@ -508,7 +509,7 @@ export function openArtifactViewer(hex, opts = {}) {
     if (_editSend?.beforeLeave()) return false;
     stopEditSend(); stopMarkdownEdit();
     const d = _dialog || (_dialog = _build());
-    if (d.hidden) _returnFocus = document.activeElement;
+    if (d.hidden) _returnFocus = captureRowReturn();
     d.style.display = ''; // display-ok: clears an inline display:none an older page-wide Escape set; the viewer shows and hides with `hidden`
     _abort?.abort();
     _abort = new AbortController();
@@ -751,7 +752,7 @@ export function openArtifactViewer(hex, opts = {}) {
     _returnFocus = null;
     const closed = _onClose; _onClose = null;
     if (closed) closed();
-    if (back && back.isConnected) back.focus({ preventScroll: true });
+    back?.();
     document.dispatchEvent(new CustomEvent('coral:artifact-viewer-closed'));
 }
 
