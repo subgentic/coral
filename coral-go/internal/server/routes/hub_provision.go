@@ -41,7 +41,11 @@ import (
 // Every line a person sees is one of this file's fixed sentences: ssh's own text, a path or a key never reaches the page.
 
 const (
-	provisionMaxPlans = 4
+	// provisionMaxActing is how many actions may be under way at once across every computer (connecting, trusting a host key or running; task #26574): each holds
+	// an SSH session, and a set up or upgrade may send the package (tens of MB) from this hub. A plan that is done, failed or waiting for its person never counts.
+	provisionMaxActing = 4
+	// provisionMaxPlans bounds the plans kept in memory. It never refuses a person: past it, the oldest plan that is not acting is dropped, a finished one first.
+	provisionMaxPlans = 64
 	provisionTTL      = 15 * time.Minute
 )
 
@@ -372,6 +376,61 @@ func (pr *Provisioner) plan(id string) *provisionPlan {
 	return pr.plans[id]
 }
 
+// actingLocked is every plan acting on a computer now (connecting, trusting a host key or running), but except, oldest first. pr.mu is held.
+func (pr *Provisioner) actingLocked(except *provisionPlan) []*provisionPlan {
+	var out []*provisionPlan
+	for _, o := range pr.plans {
+		if o != except && o.actingOnComputer() {
+			out = append(out, o)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].created.Before(out[j].created) })
+	return out
+}
+
+// makeRoomLocked drops the oldest plans that are not acting while provisionMaxPlans are kept, a finished one (done or failed) before one a person may still be
+// looking at, so the plans kept stay bounded and nobody is refused for them (task #26574). A plan acting on a computer is never dropped. pr.mu is held.
+func (pr *Provisioner) makeRoomLocked() {
+	for len(pr.plans) >= provisionMaxPlans {
+		var drop *provisionPlan
+		dropFinished := false
+		for _, o := range pr.plans {
+			o.mu.Lock()
+			ph := o.phase
+			o.mu.Unlock()
+			if ph == phaseConnecting || ph == phaseTrusting || ph == phaseRunning {
+				continue
+			}
+			finished := ph == phaseDone || ph == phaseFailed
+			if drop == nil || (finished && !dropFinished) || (finished == dropFinished && o.created.Before(drop.created)) {
+				drop, dropFinished = o, finished
+			}
+		}
+		if drop == nil {
+			return // every plan kept is acting: at most provisionMaxActing of them, so this is not reached
+		}
+		if drop.cancel != nil {
+			drop.cancel()
+		}
+		safego.Go("hub provision removes a dropped plan's uploads", drop.removeUploads)
+		delete(pr.plans, drop.ID)
+	}
+}
+
+// tooManyActing answers a plan, connect or run refused because provisionMaxActing actions are under way (task #26574): a per-action limit, marked so the
+// dashboard does not take it for an overloaded server (#3434), that names each action (id, computer, label, action, phase, since when) so the page can offer to
+// watch or cancel it.
+func tooManyActing(w http.ResponseWriter, acting []*provisionPlan) {
+	rows := make([]map[string]any, 0, len(acting))
+	for _, o := range acting {
+		o.mu.Lock()
+		rows = append(rows, map[string]any{"plan": o.ID, "server_id": o.ServerID, "label": o.Label, "kind": o.kind(), "phase": o.phase, "started": o.created.UTC().Format(time.RFC3339)})
+		o.mu.Unlock()
+	}
+	msg := fmt.Sprintf("Coral is already doing %d things on other computers. Watch or cancel one, or wait for one to finish.", len(acting))
+	httputil.WriteActionLimitBody(w, 0, map[string]any{"error": msg, "code": "setup_in_progress", "plans": rows})
+}
+
 func (pr *Provisioner) expireLocked() {
 	for id, p := range pr.plans {
 		if time.Since(p.created) > provisionTTL {
@@ -476,11 +535,12 @@ func (pr *Provisioner) Plan(w http.ResponseWriter, r *http.Request) {
 	}
 	pr.mu.Lock()
 	pr.expireLocked()
-	if len(pr.plans) >= provisionMaxPlans {
+	if acting := pr.actingLocked(nil); len(acting) >= provisionMaxActing {
 		pr.mu.Unlock()
-		httputil.WriteActionLimit(w, 0, "setup_in_progress", "finish or cancel a setup in progress first") // a per-action limit, marked so the dashboard does not take it for an overloaded server (#3434)
+		tooManyActing(w, acting)
 		return
 	}
+	pr.makeRoomLocked()
 	pr.plans[p.ID] = p
 	pr.mu.Unlock()
 	writeJSON(w, http.StatusCreated, p.view())
@@ -508,7 +568,18 @@ func (pr *Provisioner) Connect(w http.ResponseWriter, r *http.Request) {
 		errNotFound(w, "no such setup")
 		return
 	}
-	_, ok := p.moveFrom(phasePlanned, phaseKeys, phaseConnecting)
+	pr.mu.Lock() // the limit is checked again where the plan starts to act (task #26574), in one step with the move: two connects cannot both take the last place
+	acting := pr.actingLocked(p)
+	full := len(acting) >= provisionMaxActing && !takeOver(p.kind())
+	ok := false
+	if !full {
+		_, ok = p.moveFrom(phasePlanned, phaseKeys, phaseConnecting)
+	}
+	pr.mu.Unlock()
+	if full {
+		tooManyActing(w, acting)
+		return
+	}
 	if !ok {
 		errConflict(w, "this setup is already past that step, or a connect is in progress")
 		return
@@ -684,8 +755,16 @@ func (pr *Provisioner) Run(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "Remove needs the server's name typed to confirm")
 		return
 	}
-	// One critical section decides what happens: two requests cannot both start a run, or both trust the keys.
+	// One critical section decides what happens: two requests cannot both start a run, or both trust the keys. The limit on actions under way (task #26574) is
+	// checked in it, under the hub's lock first (the order every path takes: the hub's, then a plan's).
+	pr.mu.Lock()
+	if acting := pr.actingLocked(p); len(acting) >= provisionMaxActing && !takeOver(p.kind()) {
+		pr.mu.Unlock()
+		tooManyActing(w, acting)
+		return
+	}
 	p.mu.Lock()
+	pr.mu.Unlock()
 	var keys []sshprov.HostKey
 	switch {
 	case p.phase == phaseConnected:

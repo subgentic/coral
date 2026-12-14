@@ -442,14 +442,7 @@ func TestProvisionBackendChoice(t *testing.T) {
 
 func TestProvisionLimitsPlansAndCancels(t *testing.T) {
 	pe := newProvEnv(t, "known", "Linux x86_64", true)
-	var first string
-	for i := 0; i < provisionMaxPlans; i++ {
-		code, v := pe.do("POST", "/api/servers/provision/plan", map[string]any{"target": "user@host" + strings.Repeat("a", i+1) + ".example.com"})
-		require.Equal(t, 201, code)
-		if i == 0 {
-			first = v["plan"].(string)
-		}
-	}
+	first := pe.hold(t, provisionMaxActing, phaseRunning)[0] // task #26574: only actions under way count
 	code, _ := pe.do("POST", "/api/servers/provision/plan", map[string]any{"target": "user@one-more.example.com"})
 	assert.Equal(t, http.StatusTooManyRequests, code)
 	code, _ = pe.do("DELETE", "/api/servers/provision/"+first, nil)
@@ -740,10 +733,7 @@ func TestProvisionOptionsListHostsAndTheLabelTheAcceptanceIsRecordedUnder(t *tes
 // The 429 for too many setups at once is a per-action limit: marked, so the dashboard does not pause every poller for it (#3434).
 func TestProvisionTooManyPlansIsAMarkedActionLimit(t *testing.T) {
 	pe := newProvEnv(t, "known", "Linux x86_64", true)
-	for i := 0; i < provisionMaxPlans; i++ {
-		code, _ := pe.do("POST", "/api/servers/provision/plan", map[string]any{"target": "user@host" + strings.Repeat("b", i+1) + ".example.com"})
-		require.Equal(t, 201, code)
-	}
+	pe.hold(t, provisionMaxActing, phaseRunning) // task #26574: only actions under way count
 	req := httptest.NewRequest("POST", "/api/servers/provision/plan", strings.NewReader(`{"target":"user@one-more.example.com"}`))
 	req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie))
 	w := httptest.NewRecorder()

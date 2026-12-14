@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/config"
-	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/semverorder"
 	"github.com/subgentic/coral/internal/sshprov"
@@ -110,11 +109,15 @@ func (pr *Provisioner) planManage(w http.ResponseWriter, r *http.Request, req pl
 		busyConflict(w, busy)
 		return
 	}
-	if len(pr.plans) >= provisionMaxPlans {
+	if acting := pr.actingLocked(nil); len(acting) >= provisionMaxActing && !takeOver(req.Action) { // task #26574: only actions under way count; Stop and Remove are always the way out (task #26559)
 		pr.mu.Unlock()
-		httputil.WriteActionLimit(w, 0, "setup_in_progress", "finish or cancel a setup in progress first") // a per-action limit, marked so the dashboard does not take it for an overloaded server (#3434)
+		for _, o := range replaced {
+			safego.Go("hub provision removes a replaced plan's uploads", o.removeUploads)
+		}
+		tooManyActing(w, acting)
 		return
 	}
+	pr.makeRoomLocked()
 	pr.plans[p.ID] = p
 	pr.mu.Unlock()
 	for _, o := range replaced {

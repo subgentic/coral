@@ -85,7 +85,7 @@ const [SETUP, UPGRADE, STOP, REMOVE] = Object.keys(KINDS); // approvals and star
  * onClose() is called when the person leaves it; onChanged() when the server list changed (a server was added or removed, or upgraded). Returns { unmount }.
  */
 export function mountSshSetup(host, { mode = 'setup', server = null, action = null, deleteData = false, resume = '', pollMs = POLL_MS, onClose = () => {}, onChanged = () => {} } = {}) {
-    const st = { step: 'loading', options: null, plan: null, other: null, error: '', busy: false, keysOk: false, typed: '', backend: 'pty', dataDir: '', port: '', allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
+    const st = { step: 'loading', options: null, plan: null, other: null, full: null, elsewhere: false, error: '', busy: false, keysOk: false, typed: '', backend: 'pty', dataDir: '', port: '', allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
 
     const kind = () => (st.plan ? st.plan.kind : mode === 'manage' ? action : 'setup');
     const words = () => KINDS[kind()] || KINDS.setup;
@@ -120,14 +120,38 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     }
 
     /** Show the plan the hub has, where it is, and keep watching it while it runs. */
-    async function watch(id) {
-        st.other = null; st.step = 'loading'; st.busy = true; draw();
+    async function watch(id, elsewhere = false) {
+        st.other = null; st.elsewhere = elsewhere; st.step = 'loading'; st.busy = true; draw(); // elsewhere: another computer's action (task #26574), so its view names that computer
         const r = await api('GET', `/api/servers/provision/${encodeURIComponent(id)}`);
         if (st.dead) return;
         if (!apply(r, 'That setup is no longer on the hub.')) { st.step = 'failed'; return draw(); }
         st.step = st.plan.phase === 'done' ? 'done' : st.plan.phase === 'failed' ? 'failed' : 'running';
         draw();
         if (st.step === 'running') poll();
+    }
+
+    /** Task #26574: the hub runs a few actions at once across every computer; when that many are under way it answers 429 setup_in_progress and names them. That is shown, each with Watch and Cancel,
+     *  and Try again (or a Cancel) goes on with what was refused, from the step it was refused at. */
+    function atLimit(r, retry) {
+        if (r.status !== 429 || !r.data || r.data.code !== 'setup_in_progress' || !Array.isArray(r.data.plans)) return false;
+        st.full = { plans: r.data.plans, retry, back: st.step }; st.step = 'full'; st.busy = false; st.error = '';
+        draw();
+        return true;
+    }
+
+    function tryAgain() {
+        const f = st.full;
+        if (!f) return;
+        st.full = null; st.step = f.back;
+        f.retry();
+    }
+
+    async function cancelFull(id) {
+        st.busy = true; st.error = ''; draw();
+        const r = await api('DELETE', `/api/servers/provision/${encodeURIComponent(id)}`);
+        if (st.dead) return;
+        if (!r.ok && r.status !== 404) { st.busy = false; st.error = sayError(r, 'Could not cancel it. Try again.'); return draw(); } // 404: it ended meanwhile
+        tryAgain();
     }
 
     /** Ask the hub for this action's plan. When it is already doing something on that computer (task #26559) the hub names it: that is shown, with Watch it and Cancel it, not an error. */
@@ -137,6 +161,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const r = await api('POST', '/api/servers/provision/plan', body);
         if (st.dead) return;
         if (r.status === 409 && r.data && r.data.code === 'in_progress' && r.data.plan) { st.other = r.data; st.step = 'busy'; st.busy = false; st.error = ''; return draw(); }
+        if (atLimit(r, planManage)) return;
         if (!apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
         st.step = 'plan';
         draw();
@@ -162,6 +187,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (f.label.trim()) body.label = f.label.trim();
         const r = await api('POST', '/api/servers/provision/plan', body);
         if (st.dead) return;
+        if (atLimit(r, makePlan)) return;
         if (apply(r, 'Could not plan that.')) st.step = 'plan';
         draw();
     }
@@ -181,6 +207,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         st.busy = true; st.error = ''; draw();
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/connect`);
         if (st.dead) return;
+        if (atLimit(r, connect)) return;
         if (!apply(r, 'Could not connect.')) return draw();
         st.step = st.plan.phase === 'failed' ? 'failed' : 'ready';
         draw();
@@ -239,6 +266,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             if (fresh.ok && fresh.data && (fresh.data.host_keys || []).length) st.plan = fresh.data;
             return draw();
         }
+        if (atLimit(r, run)) return;
         if (!apply(r, 'Could not start.')) return draw();
         st.step = 'running';
         draw();
@@ -581,6 +609,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
 
     function drawRunning(root, done) {
         const p = st.plan;
+        if (st.elsewhere && p.label) root.append(el('p', 'ssh-on', `On ${p.label}.`));
         const live = el('div', 'ssh-progress');
         live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
         live.append(stepList(p.steps));
@@ -601,9 +630,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     }
 
     function drawBusy(root) {
-        const o = st.other, doing = BUSY_WORDS[o.kind] || 'Working on', t = new Date(o.started);
-        const since = Number.isNaN(t.getTime()) ? '' : ` since ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-        const line = el('p', 'ssh-busy', `${doing} this computer${since}.`);
+        const o = st.other, doing = BUSY_WORDS[o.kind] || 'Working on';
+        const line = el('p', 'ssh-busy', `${doing} this computer${sinceText(o.started)}.`);
         line.setAttribute('role', 'status');
         root.append(line, details('One thing runs on a computer at a time. Watch it to see each step as it goes, or cancel it to do this instead.'));
         const bar = el('div', 'servers-form-actions');
@@ -611,8 +639,36 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         root.append(bar);
     }
 
+    /** The time of day an action started, as " since 10:41", or "" when the hub's time cannot be read. */
+    function sinceText(started) {
+        const t = new Date(started);
+        return Number.isNaN(t.getTime()) ? '' : ` since ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+
+    /** At the limit (task #26574): one line, each action under way with Watch and Cancel, the help behind Details, Try again and Close. */
+    function drawFull(root) {
+        const plans = st.full.plans;
+        const line = el('p', 'ssh-busy', `Coral is already doing ${plans.length} things on other computers.`);
+        line.setAttribute('role', 'status');
+        const list = el('ul', 'ssh-full-list');
+        for (const o of plans) {
+            const what = `${BUSY_WORDS[o.kind] || 'Working on'} ${o.label || o.server_id || 'a computer'}`;
+            const row = el('li', 'ssh-full-row');
+            const watchIt = button('Watch', '', () => watch(o.plan, true), st.busy), cancelIt = button('Cancel', '', () => cancelFull(o.plan), st.busy);
+            watchIt.setAttribute('aria-label', `Watch: ${what}`); cancelIt.setAttribute('aria-label', `Cancel: ${what}`);
+            const btns = el('span', 'ssh-full-buttons'); btns.append(watchIt, cancelIt);
+            row.append(el('span', 'ssh-full-what', `${what}${sinceText(o.started)}`), btns);
+            list.append(row);
+        }
+        root.append(line, list, details(`Up to ${plans.length} things run at once across your computers. Cancel one, or wait for one to finish, then try again.`));
+        const bar = el('div', 'servers-form-actions');
+        bar.append(button('Try again', 'btn-primary', tryAgain, st.busy), button('Close', '', close));
+        root.append(bar);
+    }
+
     function drawFailed(root) {
         const p = st.plan;
+        if (st.elsewhere && p && p.label) root.append(el('p', 'ssh-on', `On ${p.label}.`));
         if (p && p.steps) root.append(stepList(p.steps));
         const msg = (p && p.error) || st.error || 'It did not finish.';
         const e = el('div', 'servers-form-error', msg); e.setAttribute('role', 'alert');
@@ -639,6 +695,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         else if (st.step === 'target') drawTarget(root);
         else if (st.step === 'plan') drawPlan(root);
         else if (st.step === 'busy') drawBusy(root);
+        else if (st.step === 'full') drawFull(root);
         else if (st.step === 'ready') drawReady(root);
         else if (st.step === 'running') drawRunning(root, false);
         else if (st.step === 'done') drawRunning(root, true);
