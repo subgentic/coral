@@ -34,7 +34,7 @@ const { starControl } = await importOnce('./artifact_star.js');
 const SORT_PARAM = 'so' + 'rt'; // the query word, spelled in two parts: the icon-name lint reads that quoted word as an icon name
 const Toolbar = await importOnce('./team_toolbar.js');
 const { el } = DT; // lazy modules load the others they need through importOnce, so a failed load is retried
-const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detail_pane.js');
+const { openDetailPane, closeDetailPane, detailKey, detailUnavailable } = await importOnce('./detail_pane.js');
 const { buildBar } = await importOnce('./team_artifact_bar.js');
 const CB = await importOnce('./calendar_button.js'); // the Calendar beside Filters (task #25813)
 
@@ -133,7 +133,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
     });
     function forget(hex) {
         model.items = model.items.filter(it => managedHex(it) !== hex || (inbox && serverOf(it) !== LOCAL_SERVER));
-        if (detailKey() === hex) closeDetailPane();
+        detailUnavailable(hex);
         draw();
     }
 
@@ -198,6 +198,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         const { project, key } = model; if (!key || (append && (model.controller || !model.hasMore))) return;
         const scope = model.scope;
         const savedEdit = latestSavedEdit;
+        const selectedBefore = keep ? model.items.find(it => itemKey(it) === detailKey()) : null;
         const previousDetail = retain > 0 ? model.items.find(it => itemKey(it) === detailKey()) : null;
         clearPendingBoard(); retryLabels = false;
         model.controller?.abort();
@@ -263,6 +264,16 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             if (!append) model.kept = await loadKept();
             loadedKey = model.key; loadedToken = artifactRevision(data.artifacts_rev); loadedSnapshot = data.artifact_revisions || null;
             model.loaded = true;
+            // Absence from a filtered/paged/partial answer does not prove deletion.
+            // Only the file's own computer returning 404 can retire its preview.
+            if (selectedBefore && detailKey() === itemKey(selectedBefore) && !model.items.some(it => itemKey(it) === itemKey(selectedBefore))) {
+                const hex = managedHex(selectedBefore);
+                if (hex) {
+                    const check = await serverFetch(inbox ? serverOf(selectedBefore) : server(), `/api/artifacts/${hex}/meta`, { signal: ctrl.signal }).catch(() => null);
+                    if (gen !== model.gen || key !== model.key) return;
+                    if (check?.status === 404) detailUnavailable(itemKey(selectedBefore));
+                }
+            }
             hooks.onCount?.(model.counts.all, false);
         } catch (e) {
             if (gen !== model.gen || e.name === 'AbortError') return;
@@ -476,7 +487,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
                         const r = await serverFetch(origin, `/api/artifacts/${hex}`, { method: 'DELETE' });
                         if (!r.ok && r.status !== 404) throw new Error('Delete failed');
                         ok.push(itemKey(item)); deletions?.postMessage({ hex, server: origin });
-                        if (key === model.key) { model.items = model.items.filter(it => managedHex(it) !== hex || (inbox && serverOf(it) !== LOCAL_SERVER)); if (detailKey() === hex) closeDetailPane(); }
+                        if (key === model.key) { model.items = model.items.filter(it => managedHex(it) !== hex || (inbox && serverOf(it) !== LOCAL_SERVER)); detailUnavailable(hex); }
                     } catch { failed++; } }
                     } finally { bulkDone(); }
                     finish(key, ok, failed, 'Deleted');
@@ -485,6 +496,12 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         ];
     }
 
+    function currentArtifact() {
+        if (!model.scope) return detailKey();
+        const preview = loadedModule('./preview_pane.js');
+        const item = model.items.find(it => { const link = linkOf(it); return link && preview?.isArtifactPreview(link.hex ? `coral://artifacts/${link.hex}` : it.uri || '', link.server); });
+        return item ? itemKey(item) : null;
+    }
     function draw() {
         const body = root && root.querySelector('.team-artifacts-body'); if (!body) return;
         hooks.onShown?.(model.items.length, model.counts?.all, model.hasMore);
@@ -544,7 +561,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
                 ...(rowsFor() ? { group: model.filters.group, noGoal: !!goalId, noTeam: !inbox, isUnverified, goalCell, placeOf, controlsHost: toolbarRow, redraw: draw, readGoal: readArtifactGoal, copy: copyArtifactLink, download: downloadOneArtifact, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group, ...(group ? { sort: F.EMPTY.sort } : {}) }), /* a grouped list keeps its groups, not a sort: the sort a header left is dropped, so the Filters badge does not count one (task #23301) */ starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
                 thumbnailURL: item => thumbnailPath(item) ? serverUrl(thumbnailPath(item), inbox ? serverOf(item) : server()) : '',
                 showUploader: !model.scope,
-                label: `Artifacts, ${model.items.length}`, ...(inbox ? { layout: 'fixed' } : {}), bare: !!model.scope || phoneTeam, compact: !!model.scope, fold: model.scope ? 'none' : 'column', foldAt: 40, rows: shown, groupBy: by ? (it) => groupHead(it, by, shown, !model.hasMore) : undefined, rowKey: itemKey, current: detailKey(), sortBar: inbox && !phoneTeam, state: artifactState, rowName: item => Tags.nameWithTags(readableName(item), item.tags),
+                label: `Artifacts, ${model.items.length}`, ...(inbox ? { layout: 'fixed' } : {}), bare: !!model.scope || phoneTeam, compact: !!model.scope, fold: model.scope ? 'none' : 'column', foldAt: 40, rows: shown, groupBy: by ? (it) => groupHead(it, by, shown, !model.hasMore) : undefined, rowKey: itemKey, current: currentArtifact(), sortBar: inbox && !phoneTeam, state: artifactState, rowName: item => Tags.nameWithTags(readableName(item), item.tags),
                 selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: (phoneTeam || (rowsFor() && isPhoneLayout())) ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => mountSelection(toolbarRow, keys.size ? table.bar : null), ...((phoneTeam || (rowsFor() && isPhoneLayout())) ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
                 open: (item, tr) => (hooks.openFile ? hooks.openFile(item, tr.querySelector('.ir-name, .dt-primary'), model.items) : openArtifact(item, tr.querySelector('.ir-name, .dt-primary'))), // a goal's page opens a file in its own review pane (task #23709)
                 paged: model.hasMore || model.truncated,

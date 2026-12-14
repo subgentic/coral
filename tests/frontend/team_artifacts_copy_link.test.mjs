@@ -29,7 +29,7 @@ const { state } = await importUi('state');
 state.currentSession = { type: 'live', session_id: 's1', name: 'dev' }; // standalone: no team
 const previews = [], viewers = [];
 const { registerBundled } = await importUi('import_once');
-registerBundled({'artifact_viewer.js': {openArtifactViewer: (hex, options) => viewers.push({hex, options})}, 'preview_pane.js': {openArtifactTab: (uri, options) => previews.push({uri, options})}});
+registerBundled({'artifact_viewer.js': {openArtifactViewer: (hex, options) => viewers.push({hex, options})}, 'preview_pane.js': {isArtifactPreview: uri => previews.at(-1)?.uri === uri, openArtifactTab: (uri, options) => previews.push({uri, options})}});
 const { initFilesSourcePicker, selectFilesSource } = await importUi('team_artifacts');
 initFilesSourcePicker(() => {});
 selectFilesSource('artifacts');
