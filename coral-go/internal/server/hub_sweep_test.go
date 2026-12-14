@@ -258,8 +258,8 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		threadAbsent := (f[1] == "/api/thread" || f[1] == "/api/threads") && (rec.Code == 400 || rec.Code == 404)
 		// Hub parity batch A (#20257): a resource and a task run are named by the rig with placeholders that match none, so the owner's answer is the route's own 404 (the plain hub caller was refused above).
 		batchAAbsent := (f[1] == "/api/resources/{name}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "no such resource")) || (f[1] == "/api/tasks/runs/{runID}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "run not found"))
-		// The queue detail reads (task #25576) name a queue the rig does not have, so the owner's answer is the route's own 404; the merge queue definitions also need the Operator or a Hub operator as the actor, which this rig does not set (the plain hub caller was refused above; the routes tests read them as the Hub operator).
-		queueDetailAbsent := (f[1] == "/api/queues/{name}" || f[1] == "/api/spend-queues/{name}") && rec.Code == 404 || (strings.HasPrefix(f[1], "/api/merges/queues") && rec.Code == 403 && strings.Contains(rec.Body.String(), "manager_only"))
+		// The queue detail reads (task #25576) name a queue the rig does not have, so the owner's answer is the route's own 404; the merge queue read answers the stamped owner (task #26297) and its own 404 for the rig's missing queue.
+		queueDetailAbsent := (f[1] == "/api/queues/{name}" || f[1] == "/api/spend-queues/{name}") && rec.Code == 404 || (f[1] == "/api/merges/queues/{id}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "no such merge queue")) // the owner now passes the read gate (task #26297), and the rig has no queue
 		if rec.Code == 200 || queueDetailAbsent || batchAAbsent || skillAbsent || attachmentAbsent || thumbnailAbsent || threadAbsent || versionsAbsent || editAbsent || resolveAnswered || updateOff || savedAbsent || (strings.HasPrefix(f[1], "/api/templates/") && rec.Code == 404 && strings.Contains(rec.Body.String(), "template_not_found")) {
 			answered++
 		}
