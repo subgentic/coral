@@ -10,7 +10,7 @@ const running = j => ['running', 'starting'].includes(j.status);
 const seconds = (a, b) => Math.max(0, Math.floor((b - Date.parse(a)) / 1000));
 const duration = s => s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;
 let generation = 0, view = null, timer = null, busy = false, opened = null, expanded = true, all = false, jobs = [], lastRead = 0;
-let section, body, count, toggle;
+let section, body, count, toggle, drawn = '';
 function ensure() {
     if (section) return;
     section = el('section', 'info-sec info-bg'); section.id = 'info-background-jobs'; section.hidden = true;
@@ -26,7 +26,7 @@ function visible() {
     return view && view.current() && state.currentSession?.session_id === view.sid && currentServer() === view.server && !document.hidden && document.getElementById('agentic-panel-info')?.classList.contains('active') && document.body.dataset.dockOpen !== '0';
 }
 export function clearBackgroundJobs() {
-    generation++; view = null; opened = null; jobs = []; all = false; busy = false; lastRead = 0;
+    drawn = ''; generation++; view = null; opened = null; jobs = []; all = false; busy = false; lastRead = 0;
     clearInterval(timer); timer = null;
     if (section) { section.hidden = true; body.replaceChildren(); }
 }
@@ -38,17 +38,27 @@ function rowState(j) {
     return j.status === 'stopped' ? 'Stopped' : 'Ended, exit unknown';
 }
 function draw() {
-    const focusJob = document.activeElement?.closest?.('.info-bg-job')?.dataset.job;
+    const focused = body.contains(document.activeElement) ? document.activeElement : null;
+    const focusId = focused?.id, scrollLeft = focused?.scrollLeft;
     const now = Date.now();
     jobs = jobs.filter(j => running(j) || j.ended_at && seconds(j.ended_at, now) < 300);
     jobs.sort((a, b) => Number(running(b)) - Number(running(a)) || Date.parse(b.started_at) - Date.parse(a.started_at));
     section.hidden = jobs.length === 0;
     count.textContent = jobs.some(running) ? `${jobs.filter(running).length} running` : view.quality === 'end_only' ? '' : 'none running';
+    const signature = JSON.stringify([jobs.map(j => [j.id, j.command, j.description, j.status, j.exit_code, j.started_at, j.ended_at, j.kind, j.has_output]), opened, all, view.type]);
+    if (signature === drawn) {
+        for (const j of jobs) {
+            const row = document.getElementById(`info-bg-row-${j.id}`); if (!row) continue;
+            row.querySelector('.info-bg-duration').textContent = `${running(j) ? '' : 'ran '}${duration(seconds(j.started_at, running(j) ? now : Date.parse(j.ended_at) || now))}`;
+            if (!running(j)) row.querySelector('.info-bg-meta').lastChild.textContent = ` · ${view.type === 'codex' ? 'Background terminal' : ['agy', 'antigravity'].includes(view.type) ? 'Job' : /^monitor$/i.test(j.kind) ? 'Monitor' : 'Shell'} · ended ${duration(seconds(j.ended_at, now))} ago`;
+        }
+        return;
+    }
+    drawn = signature;
     body.replaceChildren();
     for (const j of (all ? jobs : jobs.slice(0, 10))) {
         const active = opened === j.id, row = el('div', 'info-bg-job'); row.dataset.job = String(j.id);
-        if (!running(j)) row.style.opacity = String(Math.max(.55, 1 - seconds(j.ended_at, now) / 660));
-        const button = el('button', 'list-row info-bg-row'); button.type = 'button'; button.title = j.command || j.description;
+        const button = el('button', 'list-row info-bg-row'); button.id = `info-bg-row-${j.id}`; button.type = 'button'; button.title = j.command || j.description;
         button.setAttribute('aria-expanded', String(active)); button.setAttribute('aria-controls', `info-bg-detail-${j.id}`);
         const top = el('span', 'info-bg-top'), chev = document.querySelector('#info-sec-reminders-toggle .info-chev').cloneNode(true);
         const dot = el('span', `info-bg-dot ${running(j) ? 'info-bg-running' : j.exit_code != null && j.exit_code !== 0 ? 'info-bg-ended info-bg-failed-dot' : 'info-bg-ended'}`); dot.setAttribute('aria-hidden', 'true');
@@ -62,22 +72,26 @@ function draw() {
         const detail = el('div', 'info-bg-detail'); detail.id = `info-bg-detail-${j.id}`; detail.hidden = !active;
         if (active) {
             detail.append(el('div', 'info-lab', 'Command'));
-            const full = el('div', 'info-bg-full', j.command || j.description || ''), copy = el('button', 'info-ico-act'); copy.type = 'button';
+            const full = el('div', 'info-bg-full', j.command || j.description || ''), copy = el('button', 'info-ico-act'); copy.id = `info-bg-copy-${j.id}`; copy.type = 'button';
             const icon = el('span', 'material-icons', 'content_copy'); icon.setAttribute('aria-hidden', 'true'); copy.append(icon); copy.setAttribute('aria-label', 'Copy job command');
             copy.addEventListener('click', () => copyText(j.command || j.description || '')); // listener-ok: the opened command's Copy button, replaced with its row
             full.append(copy); detail.append(full);
-            if (j.has_output) { detail.append(el('div', 'info-lab', 'Last lines'), el('pre', 'info-bg-tail', j._tail ?? 'Reading output…'), el('p', 'info-bg-note', 'Tail only.')); }
+            if (j.has_output) {
+                const tail = el('pre', 'info-bg-tail', j._tail ?? 'Reading output…'); tail.id = `info-bg-tail-${j.id}`; tail.tabIndex = 0;
+                tail.setAttribute('role', 'region'); tail.setAttribute('aria-label', `Last lines of ${j.command || j.description || 'Background job'}`);
+                detail.append(el('div', 'info-lab', 'Last lines'), tail, el('p', 'info-bg-note', 'Tail only.'));
+            }
             else detail.append(el('p', 'info-bg-note', 'No output to show for this job.'));
         }
         row.append(detail); body.append(row);
     }
     if (jobs.length > 10) {
-        const more = el('button', 'info-act', all ? 'Show fewer' : `Show all ${jobs.length}`); more.type = 'button';
+        const more = el('button', 'info-act', all ? 'Show fewer' : `Show all ${jobs.length}`); more.id = 'info-bg-more'; more.type = 'button';
         more.addEventListener('click', () => { all = !all; draw(); }); // listener-ok: the current list's Show all control
         body.append(more);
     }
     if (jobs.some(j => !running(j))) body.append(el('p', 'info-bg-note info-bg-retention', 'Ended jobs stay here for 5 minutes.'));
-    if (focusJob) [...body.querySelectorAll('.info-bg-job')].find(row => row.dataset.job === focusJob)?.querySelector('.info-bg-row')?.focus({ preventScroll: true });
+    if (focusId) { const target = document.getElementById(focusId); target?.focus({ preventScroll: true }); if (target) target.scrollLeft = scrollLeft; }
 }
 let tailBusy = false;
 async function readTail() {
@@ -89,7 +103,7 @@ async function readTail() {
         const answer = r.ok ? await r.json() : null;
         if (gen !== generation || opened !== id || !visible()) return;
         j._tail = answer ? String(answer.output ?? '') : 'The output could not be read.';
-        const pre = document.querySelector(`#info-bg-detail-${id} .info-bg-tail`); if (pre) pre.textContent = j._tail;
+        const pre = document.querySelector(`#info-bg-detail-${id} .info-bg-tail`); if (pre && pre.textContent !== j._tail) pre.textContent = j._tail;
     } catch { if (gen === generation && opened === id) { const pre = document.querySelector(`#info-bg-detail-${id} .info-bg-tail`); if (pre) pre.textContent = 'The output could not be read.'; } }
     finally { tailBusy = false; }
 }
@@ -99,11 +113,11 @@ async function refresh() {
     try {
         const r = await serverFetch(v.server, `${v.base}?session_id=${encodeURIComponent(v.sid)}`), answer = r.ok ? await r.json() : null;
         if (gen !== generation || !visible()) return;
-        if (!answer || !Array.isArray(answer.jobs)) { section.hidden = false; body.replaceChildren(el('p', 'info-bg-note', 'Background jobs could not be read.')); count.textContent = ''; return; }
+        if (!answer || !Array.isArray(answer.jobs)) { drawn = ''; section.hidden = false; body.replaceChildren(el('p', 'info-bg-note', 'Background jobs could not be read.')); count.textContent = ''; return; }
         view.quality = answer.quality;
         jobs = answer.jobs.filter(j => Number.isSafeInteger(j.id) && j.id > 0).map(j => ({ ...j, _tail: jobs.find(old => old.id === j.id)?._tail }));
         draw(); await readTail();
-    } catch { if (gen === generation && visible()) { section.hidden = false; body.replaceChildren(el('p', 'info-bg-note', 'Background jobs could not be read.')); } }
+    } catch { if (gen === generation && visible()) { drawn = ''; section.hidden = false; body.replaceChildren(el('p', 'info-bg-note', 'Background jobs could not be read.')); } }
     finally { if (gen === generation) busy = false; }
 }
 export async function showBackgroundJobs({ name, sid, server, current, type }) {

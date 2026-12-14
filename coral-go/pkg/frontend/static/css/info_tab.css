@@ -84,3 +84,5 @@
     .info-bg-job, .info-bg-job:first-child { padding: 0; }
     .info-bg-job:first-child .info-bg-row { padding-top: 2px; }
 }
+
+.info-bg-tail:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
