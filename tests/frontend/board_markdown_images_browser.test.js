@@ -60,6 +60,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
             const links = [...box.querySelectorAll('a')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), rel: a.rel, target: a.target, cls: a.className }));
             const out = {
                 imgs: [...box.querySelectorAll('img')].map(i => i.getAttribute('src')),
+                missing: [...box.querySelectorAll('a.artifact-image-missing')].map(a => a.dataset.artifact), // task #26397: an artifact picture that cannot be read becomes this link
                 blocked: [...box.querySelectorAll('.blocked-remote-image')].map(e => ({ tag: e.tagName, href: e.getAttribute('href'), text: e.textContent })),
                 links,
                 html: box.innerHTML,
@@ -67,7 +68,9 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
             box.remove();
             return out;
         })()`);
-        assert.deepEqual(r.imgs, [`/api/artifacts/${HEX}?v=2`, PNG], 'only the artifact and the data: image render');
+        // The fixture's artifact does not exist, so its picture may already be the "Image not available" link (task #26397).
+        assert.deepEqual(r.imgs.filter(src => !src.startsWith('/api/artifacts/')), [PNG], 'only the artifact and the data: image render');
+        assert.ok(r.imgs.includes(`/api/artifacts/${HEX}?v=2`) || r.missing.includes(HEX), 'the artifact is drawn as its picture, or as the link to it when it cannot be read: ' + JSON.stringify({ imgs: r.imgs, missing: r.missing }));
         assert.equal(r.blocked.length, 3, JSON.stringify(r.blocked));
         assert.deepEqual(r.blocked[0], { tag: 'A', href: 'https://x.test/p.png?d=SECRET', text: '🖼 https://x.test/p.png?d=SECRET' }, 'a remote image is a link');
         assert.equal(r.blocked[1].tag, 'SPAN', 'a relative image is text');

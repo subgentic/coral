@@ -37,8 +37,8 @@ const H1 = '1'.repeat(64), H2 = '2'.repeat(64), H3 = '3'.repeat(64);
         const chips = [...m[0].querySelectorAll('.mb-attachment')];
         return { n: document.querySelectorAll('#agentic-panel-board .mb-message').length,
             chips: chips.map(c => ({ name: c.querySelector('.mb-attachment-name').textContent, label: c.getAttribute('aria-label'), image: c.classList.contains('is-image'), icon: (c.querySelector('.mb-attachment-icon') || {}).textContent || '', size: r(c), thumb: (c.querySelector('img') || {}).src || '', href: c.getAttribute('href') })),
-            notHere: [...m[0].querySelectorAll('.mb-not-here')].map(e => e.textContent), links0: [...m[0].querySelectorAll('.mb-message-body a')].map(a => a.getAttribute('data-artifact')),
-            imgs0: [...m[0].querySelectorAll('.mb-message-body img')].length,
+            notHere: [...m[0].querySelectorAll('.mb-not-here')].map(e => e.textContent), links0: [...m[0].querySelectorAll('.mb-message-body a:not(.artifact-image-missing):not(.artifact-card-ref)')].map(a => a.getAttribute('data-artifact')),
+            imgs0: [...m[0].querySelectorAll('.mb-message-body img, .mb-message-body a.artifact-image-missing, .mb-message-body a.artifact-card-ref')].length, // task #26397: a picture that cannot be drawn becomes its placeholder link
             links1: [...m[1].querySelectorAll('.mb-message-body a')].length, notHere1: m[1].querySelectorAll('.mb-not-here').length, chips1: m[1].querySelectorAll('.mb-attachment').length,
             links2: [...m[2].querySelectorAll('.mb-message-body a')].length, notHere2: m[2].querySelectorAll('.mb-not-here').length,
             reply3: (m[3].querySelector('.mb-reply-with') || {}).textContent, replyElsewhere: [0, 1, 2].filter(i => m[i].querySelector('.mb-reply-with')).length,
