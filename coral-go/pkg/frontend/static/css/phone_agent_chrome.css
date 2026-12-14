@@ -6,7 +6,7 @@
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_)::before { display: none; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { align-self: center; align-items: center; min-width: min(100%, 8rem); }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-back-btn { align-self: center; }
-    body:not(.popout-mode) #live-session-view #phone-team-chat-identity { flex: 1 1 0; }
+    body:not(.popout-mode) #live-session-view #phone-team-chat-identity { flex: 1 1 0; min-width: 44px; } /* never under a 44 px target (task #26483) */
     body:not(.popout-mode) #live-session-view #phone-team-chat-identity small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > * { display: none !important; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more,
