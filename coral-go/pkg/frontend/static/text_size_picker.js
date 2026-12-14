@@ -14,6 +14,7 @@ function follow(node, paint) {
 
 /** The Settings row: the steps as one radio group, what it does, and a line to read it by. */
 export function drawPicker(slot) {
+    if (!size()) return; // theme_init.js sets the size before first paint; a page without it (a test fixture) draws no picker rather than stopping the rows
     const group = el('div', 'text-size-seg'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-label', 'Text size');
     const buttons = size().steps.map(n => {
         const b = el('button', 'btn text-size-btn', `${n}%`); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.value = String(n);
