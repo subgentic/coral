@@ -30,7 +30,7 @@ if (process.platform === 'win32') { console.log('SKIPPED: ready mock wrapper req
         console.log('The summary: name, state, what it runs on, the folder; the four sections in order, Technical closed');
         const t = await ev(`(() => { const q = id => document.getElementById(id); return {
             name: q('info-agent-name').textContent, state: q('info-state').textContent, type: q('info-agent-type').textContent, folder: q('info-folder').textContent,
-            secs: [...document.querySelectorAll('.info-sec')].map(s => s.dataset.sec), techOpen: q('info-sec-tech-toggle').getAttribute('aria-expanded'),
+            secs: [...document.querySelectorAll('.info-sec[data-sec]')].map(s => s.dataset.sec) /* the lazy Background jobs section (no data-sec) may or may not be in yet */, techOpen: q('info-sec-tech-toggle').getAttribute('aria-expanded'),
             text: q('info-tab').innerText } })()`);
         assert.ok(t.name && t.state && t.folder, 'the summary has a name, a state and a folder: ' + JSON.stringify(t));
         assert.match(t.type, /^Claude Code/, 'Runs on says Claude Code: ' + t.type);
