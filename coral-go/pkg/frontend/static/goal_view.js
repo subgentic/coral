@@ -8,7 +8,7 @@ import { OPERATOR_ID, copyText, showToast } from './utils.js';
 import { whenText } from './when_text.js';
 import { toTaskPage, toGoal, errorOf } from './goals_adapter.js';
 import { importOnce } from './import_once.js';
-import { isPhoneLayout } from './phone_layout.js';
+import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 const { agentLink } = await importOnce('./agent_link.js'); // an agent's name is one shared helper (#12182)
 const { agentCopyButton } = await importOnce('./agent_copy_button.js'); // the robot button (#15063)
 const { agentCopyText } = await importOnce('./agent_doc_map.js');
@@ -70,6 +70,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
     const doneOf = rollup => rollup.done, totalOf = rollup => W.allTasksOf(rollup);
     const closeGoal = () => back();
     const drawPage = () => { if (!disposed && current) drawGoalPageRaw(root); };
+    const layoutQuery = matchMedia(PHONE_QUERY), onLayout = () => drawDetail(); layoutQuery.addEventListener?.('change', onLayout); // the header and rows follow the layout when the window crosses the breakpoint (a rotated phone, a viewport that settles after the first draw): it had stayed the desktop's, Add task 32 px (task #26347)
     const drawDetail = () => drawWhenMenuClosed(); // every draw that is data arriving (the tasks, more tasks, a count) waits for an open header menu, not only a goal update (#14892 follow-up, goal_operator_dialogs)
     const focusDetail = () => (root.querySelector('.goal-main .goals-back') || root.querySelector('.goals-back') || root.querySelector('#goals-detail-title'))?.focus({ preventScroll: true }); // the keyboard starts at the way back, not at the heading: no ring round plain words (#7404)
     const loadGoals = () => refresh ? refresh() : reload();
@@ -677,6 +678,6 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         window.addEventListener('focus', visibleRefresh);
     }
     return { update, openClose: (g, preset) => openClose(g, preset), refreshTasks: () => loadTasks(id), dispose: () => {
-        disposed = true; clearArtifactReview(); stopStartupWaits?.(); narrowQuery?.removeEventListener?.('change', namePane); if (!previewEl.hidden) closeDetailPane(); artifacts.api?.destroy(); comments.api?.destroy(); stop?.(); if (timer) clearInterval(timer); window.removeEventListener('focus', visibleRefresh);
+        disposed = true; clearArtifactReview(); stopStartupWaits?.(); narrowQuery?.removeEventListener?.('change', namePane); layoutQuery.removeEventListener?.('change', onLayout); if (!previewEl.hidden) closeDetailPane(); artifacts.api?.destroy(); comments.api?.destroy(); stop?.(); if (timer) clearInterval(timer); window.removeEventListener('focus', visibleRefresh);
     }, focus: focusDetail };
 }
