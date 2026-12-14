@@ -17,6 +17,11 @@ export function liveTarget(s) {
 export const linkFor = (links, t) => (links || []).find(l => l && l.team === t.team && l.draft?.agent_key === t.key && l.state !== 'stopped') || null;
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+// An unavailable Live entry must stay inert across repeated selections/feed updates.
+function hideSlot(slot) {
+    if (!slot.hidden) slot.hidden = true;
+    if (slot.hasChildNodes()) slot.replaceChildren();
+}
 const ring = on => el('i', on ? 'agent-live-dot' : 'agent-live-dot agent-live-dot-off');
 
 /** The line under the header: why Go live is off, or what Stop did. `kind` 'why' or 'ok'. */
@@ -24,7 +29,7 @@ function say(text, kind = 'why', connect = false) {
     const wrap = document.querySelector('#capture-wrapper .terminal-header');
     if (!note?.isConnected) { note = el('div', 'agent-live-note'); note.id = 'agent-live-note'; note.setAttribute('role', 'status'); wrap?.after(note); }
     note.className = kind === 'ok' ? 'notice agent-live-note agent-live-note-ok' : 'agent-live-note agent-live-why';
-    note.replaceChildren(document.createTextNode(text));
+    note.replaceChildren(el('span', '', text));
     if (connect) { const a = el('button', 'agent-live-link', 'Connect'); a.type = 'button'; a.onclick = () => importOnce('./settings_modal.js').then(m => m.openSettings?.('hub')).catch(() => {}); note.append(' ', a); }
     note.hidden = !text;
 }
@@ -53,8 +58,8 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
     if (!slot) return;
     const t = liveTarget(s);
     const mine = ++generation; shown = s || null;
-    if (note && stopped === null) note.hidden = true;
-    if (!t) { slot.hidden = true; slot.replaceChildren(); return; }
+    if (note && stopped === null && !note.hidden) note.hidden = true;
+    if (!t) { hideSlot(slot); return; }
     if (!t.local) { // through Coral Hub or another computer: Go live is off and says why; a link that is live there shows Live and Stop only (task #25887)
         const rows = await remoteLinks(t.server);
         if (mine !== generation) return;
@@ -68,7 +73,7 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
     const { localLiveLinks } = await importOnce('./live_links.js');
     const links = await localLiveLinks('');
     if (mine !== generation) return;
-    if (links === null) { slot.hidden = true; slot.replaceChildren(); return; } // Live is shut on this build, or the list could not be read: no button rather than a wrong one
+    if (links === null) { hideSlot(slot); return; } // Live is shut on this build, or the list could not be read: no button rather than a wrong one
     const link = linkFor(links, t);
     let hub = true;
     if (!link || link.state === 'draft') {
@@ -77,7 +82,7 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
     }
     await paint(slot, t, link, { off: !hub });
     if (mine !== generation) return;
-    if (!hub) say('Go live needs this computer connected to Coral Hub.', 'why', true);
+    if (!hub) say('Go live needs Coral Hub.', 'why', true);
     if (stopped !== null) showStopped(stopped);
 }
 
