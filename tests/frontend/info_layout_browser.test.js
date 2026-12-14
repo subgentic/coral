@@ -56,9 +56,9 @@ const PROMPT = 'You are the DevOps engineer of this team. You own the release wo
         assert.deepEqual(await ev(`window.__selected`), ['coral-hub'], 'Team opens the team');
         await waitFor(`window.__copied === '/Users/you/Software/coral-hub'`, 'the folder path copied');
 
-        console.log('The four sections, in order; Reminders with its count and a small + Add; Technical closed');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-title')].map(h => h.querySelector('button > span').textContent)`), ['Reminders', 'Instructions and memory', 'Skills and tools', 'Technical']);
-        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-toggle')].map(b => b.getAttribute('aria-expanded'))`), ['true', 'true', 'true', 'false']);
+        console.log('The sections, in order: Background jobs (task #26351) above the four of the mock; Reminders with its count and a small + Add; Technical closed');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-title')].map(h => h.querySelector('button > span').textContent)`), ['Background jobs', 'Reminders', 'Instructions and memory', 'Skills and tools', 'Technical']);
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-toggle')].map(b => b.getAttribute('aria-expanded'))`), ['true', 'true', 'true', 'true', 'false']);
         assert.equal(await text('#info-reminders-count'), '0'); assert.equal(await text('#info-reminders-action button'), '+ Add');
         assert.match(await text('#info-reminders'), /None\. A reminder sends this agent a message at a time you choose\./);
         assert.equal(await ev(`!!document.querySelector('.agent-rem-new.btn-primary')`), false, 'no large blue New reminder button');
@@ -121,7 +121,7 @@ const PROMPT = 'You are the DevOps engineer of this team. You own the release wo
             await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); true`);
             const m = await ev(`(() => { const vw = window.innerWidth, box = document.getElementById('agentic-panel-info').getBoundingClientRect(); const h = [...document.querySelectorAll('.info-sec-toggle')].map(b => Math.round(b.getBoundingClientRect().height)); const acts = [...document.querySelectorAll('#info-reminders-action button, #info-prompt-more, #info-copy-folder')].filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().height)); return { wide: document.documentElement.scrollWidth > vw + 1, h, acts, inside: [...document.querySelectorAll('#info-tab-grid *')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().right <= box.right + 1) }; })()`);
             assert.equal(m.wide, false, `${theme}: no sideways scroll: ${JSON.stringify(m)}`); assert.ok(m.inside, `${theme}: everything inside the sheet`);
-            assert.ok(m.h.length === 4 && m.h.every(x => x >= 44), `${theme}: section headings 44 px: ${JSON.stringify(m)}`); assert.ok(m.acts.length >= 2 && m.acts.every(x => x >= 32), `${theme}: actions 32 px: ${JSON.stringify(m)}`);
+            assert.ok(m.h.length === 5 && m.h.every(x => x >= 44), `${theme}: section headings 44 px: ${JSON.stringify(m)}`); assert.ok(m.acts.length >= 2 && m.acts.every(x => x >= 32), `${theme}: actions 32 px: ${JSON.stringify(m)}`);
             await shot(`info-390-${theme}`);
         }
         await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`);
