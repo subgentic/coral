@@ -39,6 +39,10 @@
 .pb-file-text > button { float: right; }
 @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .pb-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .pb-toolbar { padding-inline: 12px; }
+    .pb-intro { margin-inline: 12px; }
+    .pb-group > .group-head { padding-inline: 12px; }
+    .pb-group > .pb-table { margin-inline: 0; }
     .pb-toolbar .list-bar-search-row { display: contents; }
     .pb-toolbar .inbox-folder-head { grid-column: 1; grid-row: 1; gap: 6px; min-width: max-content; }
     .pb-doc { grid-column: 3; grid-row: 1; }
