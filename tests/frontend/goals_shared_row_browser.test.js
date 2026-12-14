@@ -59,6 +59,17 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             await ev(`(async () => { window.switchNavTab('hub-inbox'); const m = await import(${S} + 'inbox_tab.js'); await m.selectInboxTab('goals'); return true; })()`);
             await waitFor(`document.querySelectorAll('${T} .ir-goal').length >= 2`, `${at}two goal rows`, 20000);
             await waitFor(`document.querySelectorAll('${T} .ir-task').length >= 4`, `${at}the tasks of the open goals`, 20000);
+            if (w === 1280) {
+                await ev(`import(${S}+'kbd_areas.js').then(()=>true)`);
+                await ev(`document.querySelector('${T} .ir-goal').focus();true`);
+                for (const [key, code, vk] of [['.', 'Period', 190], ['Escape', 'Escape', 27]]) {
+                    await Input.dispatchKeyEvent({type:'keyDown',key,code,windowsVirtualKeyCode:vk,...(key==='.'?{text:key}:{})});
+                    await Input.dispatchKeyEvent({type:'keyUp',key,code,windowsVirtualKeyCode:vk});
+                    if (key==='.') await waitFor(`[...document.querySelectorAll('[role=menu]')].some(m=>m.getClientRects().length>0)`, 'the focused goal row actions');
+                }
+                assert.ok(await ev(`document.activeElement.closest('${T} .ir-goal') !== null`), 'Escape restores the focused goal row');
+            }
+
             await ev(framesJs(6));
             await assertGoalColumns(ev, T, w);
             assert.ok(await ev(`document.querySelectorAll('${T} .ir-task').length>=4 && document.querySelectorAll('${T} .gl-subject').length>=3`), `${at}all tasks, questions and files remain represented`);
