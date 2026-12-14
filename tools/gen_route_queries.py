@@ -96,6 +96,13 @@ EXTRA = {
 # the agents' own history options and two the hub's tools stopped using. Remove a name here, with the reason, only when the
 # hub needs it.
 DROP = {
+    # Operator decision actions inspect api_key only to refuse automation credentials
+    # (#26554). It is never an accepted Hub query parameter on these routes.
+    'POST /api/board/{}/artifacts/{}/review': {'api_key'},
+    'POST /api/board/{}/asks/{}/answer': {'api_key'},
+    'POST /api/board/{}/asks/{}/buttons/{}/claim': {'api_key'},
+    'POST /api/board/{}/messages': {'api_key'},
+    'POST /api/board/{}/tasks/{}/reply': {'api_key'},
     # Record for all agents (#13834, Security MUST B): ?all=1 records every match with no list shown to the Operator. The Hub never needs it (it sends the pairs the dry run listed); the handler also refuses it for a Hub caller.
     'POST /api/sessions/record-agents': {'all'},
     # The check by path runs a binary the caller names: the Operator's, on this computer only (the handler refuses a tunneled one, and the table does not carry it either).

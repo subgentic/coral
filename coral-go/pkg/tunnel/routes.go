@@ -384,6 +384,7 @@ var routeTable = cat(
 	// Marking a file read when it is opened for review is a write of the artifact's tags (PUT .../artifacts/{id}/tags, #12742): through the Hub it is the OWNER's alone, the machine refuses anyone else before the handler runs, and
 	// the handler checks a closed body for a request that came through the Hub (the tags of the local route, narrowed to a-z, 0-9, space and hyphen). Interact: it moves no work and runs nothing; it only records what the Operator has seen.
 	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/board/{project}/artifacts/{id}/tags")),
+	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/asks/{messageID}/answer")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle")),
 	// Ignore, and Undo of an Ignore, in the Operator's own Needs you table drawn on the Hub (#13446, #13450): POST .../asks/{messageID}/close {note} puts a question away (or, with undo, opens it again). The OWNER'"'"'s alone through the Hub: the machine refuses

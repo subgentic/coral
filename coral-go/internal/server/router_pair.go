@@ -64,6 +64,7 @@ var pairRecordedRoutes = routes.PairRecorded{
 	"POST /api/board/{project}/artifacts/{digest}/edit":                    true,
 	"POST /api/board/{project}/artifacts/{digest}/edit/send":               true,
 	"POST /api/board/{project}/artifacts/{id}/review":                      true,
+	"POST /api/board/{project}/asks/{messageID}/answer":                    true,
 	"POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim":  true,
 	"POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle": true,
 	"POST /api/board/{project}/asks/{messageID}/close":                     true,

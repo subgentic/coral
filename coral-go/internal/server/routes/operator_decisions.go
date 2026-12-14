@@ -7,24 +7,34 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cliauth"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/pkg/tunnel"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 )
 
-// operatorDecisionProvenance is deliberately narrower than authorization or
+// operatorDecisionCredentials is deliberately narrower than authorization or
 // humanInputCaller. Agents share the OS user's CLI signing key; a signature,
 // API key or browser-looking headers are NOT evidence of the person's input.
-func operatorDecisionProvenance(r *http.Request) string {
-	if r.Header.Get(store.SessionTokenHeader) != "" || r.Header.Get(cliauth.CLIAuthHeader) != "" || r.Header.Get("X-API-Key") != "" || r.URL.Query().Get("api_key") != "" || strings.HasPrefix(strings.ToLower(r.Header.Get("Authorization")), "bearer ") {
-		return ""
+func operatorDecisionCredentials(r *http.Request) bool {
+	kind, _ := r.Context().Value(callerKindKey{}).(string)
+	if r.Header.Get(store.SessionTokenHeader) != "" || r.Header.Get(cliauth.CLIAuthHeader) != "" || r.Header.Get("X-API-Key") != "" || r.URL.Query().Get("api_key") != "" || (kind != callerHubOwner && strings.HasPrefix(strings.ToLower(r.Header.Get("Authorization")), "bearer ")) {
+		return false
 	}
 	if o, ok := VerifiedSession(r.Context()); ok && o != nil {
-		return ""
+		return false
 	}
 	if callerActor(r).Kind == ActorToken {
+		return false
+	}
+	return true
+}
+
+func operatorDecisionProvenance(r *http.Request) string {
+	if !operatorDecisionCredentials(r) {
 		return ""
 	}
 	kind, _ := r.Context().Value(callerKindKey{}).(string)
@@ -32,9 +42,20 @@ func operatorDecisionProvenance(r *http.Request) string {
 	case callerDashCookie:
 		return "dashboard_session"
 	case callerHubOwner:
-		return "hub_owner"
+		// Only identity middleware can produce this kind after verifying the
+		// owner signature. The bearer alone remains automation.
+		if tunnel.IsOwnerRoute(r.Method, r.URL.Path) && !routekit.MachineIsTeam(r.Context(), routekit.HubOwnerRecord) {
+			return "hub_owner"
+		}
 	case callerHub:
-		if cloud.TunneledAuthentic(r) && callerActor(r).Name == board.OperatorName && hubOperatorUser(r) != "" {
+		// Use the existing owner policy, never the ability to post as Operator.
+		// A signed self-hosted stamp is classified by identity middleware; a
+		// connector owner must also carry the connector's authentic stamp.
+		if !tunnel.IsOwnerRoute(r.Method, r.URL.Path) || (kind == callerHub && !cloud.TunneledAuthentic(r)) {
+			return ""
+		}
+		id := hubOwnerRequest(r)
+		if id.Owner && !id.Team && !routekit.MachineIsTeam(r.Context(), routekit.HubOwnerRecord) {
 			return "hub_owner"
 		}
 	case callerDashNoCookie:
@@ -50,10 +71,11 @@ func operatorDecisionProvenance(r *http.Request) string {
 type dashboardAnswerKey struct{}
 
 func (h *BoardHandler) AnswerOperatorAsk(w http.ResponseWriter, r *http.Request) {
-	if operatorDecisionProvenance(r) == "" || !buttonClickCaller(w, r) {
-		if operatorDecisionProvenance(r) == "" {
-			writeError(w, http.StatusForbidden, "owner_only", "only the dashboard answer action can verify an Operator answer")
-		}
+	if !operatorDecisionCredentials(r) {
+		writeError(w, http.StatusForbidden, "owner_only", "only the dashboard answer action can verify an Operator answer")
+		return
+	}
+	if !buttonClickCaller(w, r) {
 		return
 	}
 	id, err := strconv.ParseInt(urlParam(r, "messageID"), 10, 64)
@@ -64,7 +86,7 @@ func (h *BoardHandler) AnswerOperatorAsk(w http.ResponseWriter, r *http.Request)
 	var body struct {
 		Content string `json:"content"`
 	}
-	if err = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+	if err = decodeJSONLimit(r, &body, 1<<20); err != nil {
 		errBadRequest(w, "content required")
 		return
 	}

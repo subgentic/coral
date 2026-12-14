@@ -21,3 +21,15 @@ func TestTheAskCloseIsAnOwnerOnlyInteractRoute(t *testing.T) {
 	assert.Equal(t, TierNever, Classify(http.MethodPost, path+"/more", ""))
 	assert.Equal(t, TierNever, Classify(http.MethodPost, "/api/board/alpha/asks/close", ""))
 }
+
+func TestTheTypedAskAnswerIsAnOwnerOnlyInteractRoute(t *testing.T) {
+	const path = "/api/board/alpha/asks/42/answer"
+	assert.Equal(t, TierInteract, Classify(http.MethodPost, path, ""))
+	pattern, mode := OwnerRoute(http.MethodPost, path)
+	assert.Equal(t, "/api/board/{project}/asks/{messageID}/answer", pattern)
+	assert.Equal(t, OwnerRefuse, mode)
+	for _, m := range []string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		assert.Equal(t, TierNever, Classify(m, path, ""))
+	}
+	assert.Equal(t, TierNever, Classify(http.MethodPost, path+"/more", ""))
+}

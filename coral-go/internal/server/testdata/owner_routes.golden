@@ -128,6 +128,7 @@ POST /api/artifacts/{id}/review-drafts/send launch owner-only
 POST /api/board/{project}/artifacts/{digest}/edit interact owner-only
 POST /api/board/{project}/artifacts/{digest}/edit/send interact owner-only
 POST /api/board/{project}/artifacts/{id}/review interact owner-only
+POST /api/board/{project}/asks/{messageID}/answer interact owner-only
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim interact owner-only
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle interact owner-only
 POST /api/board/{project}/asks/{messageID}/close interact owner-only

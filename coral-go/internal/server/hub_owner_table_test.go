@@ -182,6 +182,7 @@ func TestTheOwnerRoutesOfTheTableAreTheReviewedSet(t *testing.T) {
 		"PUT /api/board/{project}/artifacts/{id}/review":                       "owner-only",
 		"DELETE /api/board/{project}/artifacts/{id}/review":                    "owner-only",
 		"PUT /api/board/{project}/artifacts/{id}/tags":                         "owner-only",
+		"POST /api/board/{project}/asks/{messageID}/answer":                    "owner-only",
 		"POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim":  "owner-only",
 		"POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle": "owner-only",
 		"POST /api/board/{project}/asks/{messageID}/close":                     "owner-only", // Ignore and Undo in the owner's Needs you table on the Hub (#13446)

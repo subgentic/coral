@@ -1595,3 +1595,5 @@ The mark is server-written only by a dashboard answer action (with or without si
 For your uploaded file, `coral-agent artifact info coral://artifacts/DIGEST --json` shows the current Operator decision, its provenance, uploader scope and review round. It applies only to that digest and round. A new version or review round inherits no approval; ignore/save and automatic settlement are not new Operator approvals.
 
 The Needs you typed-answer action uses `POST /api/board/{project}/asks/{messageID}/answer` with `content`; its server-owned question id and Operator identity cannot be set through generic `/messages` posting. Button and artifact review answer routes use the same credential guard.
+
+Hub answer verification is limited to personal machines: the existing owner check must succeed on an owner-only route. Answers on a team machine remain unverified in this slice, including signed Hub-owner requests.
