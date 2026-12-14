@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -636,10 +637,12 @@ func (h *SessionsHandler) WSTerminal(w http.ResponseWriter, r *http.Request) {
 	// settles a send on the answer instead of on a quiet window. Sent after the replay seed,
 	// after the initial pane dimensions.
 	wsWriteJSON(ctx, conn, map[string]any{"type": "terminal_hello", "input_acks": true})
-	if cut { // a cut tail may hold only the lines an app changed last: ask it to paint its whole screen again, once per attach; the repaint comes on the live stream below, at the size the pane has (no resize)
-		if err := rr.Redraw(name); err != nil && debugEnabled() {
-			slog.Info("[debug] ws/terminal redraw after a cut replay failed", "name", name, "error", err)
-		}
+	if cut && redrawNudges.allow(name, time.Now()) { // a cut tail may hold only the lines an app changed last: ask it to paint its whole screen again, once per attach and at most every 5 s per session; the repaint comes on the live stream below, at the size the pane has (no resize)
+		go func() { // tmux may be slow (two commands): the stream does not wait for it
+			if err := rr.Redraw(name); err != nil && debugEnabled() {
+				slog.Info("[debug] ws/terminal redraw after a cut replay failed", "name", name, "error", err)
+			}
+		}()
 	}
 
 	var sizeTick <-chan time.Time
@@ -1249,4 +1252,31 @@ func hasPrintable(data string) bool {
 		}
 	}
 	return false
+}
+
+// redrawNudgeEvery: a session is asked to repaint at most this often, so a viewer that reconnects in a loop cannot make the agent repaint again and again.
+const redrawNudgeEvery = 5 * time.Second
+
+// redrawLimiter remembers when each session was last nudged to repaint.
+type redrawLimiter struct {
+	mu   sync.Mutex
+	last map[string]time.Time
+}
+
+var redrawNudges = &redrawLimiter{last: map[string]time.Time{}}
+
+// allow says whether `name` may be nudged at `now`, and counts it as nudged when it may. Entries older than the interval are dropped as it goes.
+func (l *redrawLimiter) allow(name string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for k, t := range l.last {
+		if now.Sub(t) >= redrawNudgeEvery {
+			delete(l.last, k)
+		}
+	}
+	if _, recent := l.last[name]; recent {
+		return false
+	}
+	l.last[name] = now
+	return true
 }
