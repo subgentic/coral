@@ -321,13 +321,17 @@ async function readComputerPage(server, { query, cursor, limit, signal, revision
     params.set('limit', String(limit));
     if (cursor) params.set('cursor', cursor); else params.delete('cursor');
     const { response, dropped } = await fetchSkewed(server, '/api/team-artifacts', params, { signal }); // dropped: the keys an older computer refused (#14317)
-    const data = await response.json().catch(() => ({}));
+    let data = {}, cutOff = false;
+    try { data = await response.json(); } catch (error) { cutOff = !signal?.aborted; } // a body that stopped early or was not JSON: said below, not turned into an empty page (#26425)
     const asked = dropped.includes('digest') ? new Set((params.get('digest') || '').split(',').filter(Boolean)) : null; // the list came back whole: only the files asked for are kept
     if (signal?.aborted || (revisionBound && started !== revision)) throw Object.assign(new Error('The review read was superseded.'), { name: 'AbortError' });
     if (response.status === 403 && (data.code === 'owner_only' || data.error === 'owner_only')) return { artifacts: [], total: 0, tag_counts: {}, has_more: false, ownerOnly: true };
     if (legacyExpansion && response.status === 403 && (data.code === 'path_not_allowed' || data.error === 'path_not_allowed')) throw new Error("Earlier versions aren't available through Coral Hub.");
     if (!response.ok) throw new Error(`Review artifacts could not be read (HTTP ${response.status}).`);
-    if (!Array.isArray(data.artifacts)) throw new Error('The review page was not a list.');
+    // A slow list is answered 200 first and its body follows; a build that then fails writes {error} in that body, and a cut connection leaves half of it.
+    if (cutOff) throw Object.assign(new Error(`The ${server} review list was cut off before it finished (HTTP ${response.status}).`), { transient: true });
+    if (typeof data?.error === 'string' && !Array.isArray(data.artifacts)) throw Object.assign(new Error(`The ${server} review list could not be built (HTTP ${response.status}): ${data.error}`), { transient: true });
+    if (!Array.isArray(data.artifacts)) throw new Error(`The ${server} review list had no artifacts list (HTTP ${response.status}).`);
     if (data.partial || data.failed_boards?.length) throw new Error('Some review files could not be read.');
     const rawBoard = id => typeof id === 'string' && !!id && !id.startsWith('@') && !id.includes('/');
     noteBoardLabels((Array.isArray(data.teams) ? data.teams : []).filter(t => rawBoard(t.board_id)).map(t => ({ board_id: t.board_id, board_label: t.team })), 'board_id', server);

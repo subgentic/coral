@@ -549,3 +549,23 @@ func TestAllTeamArtifactsCountSurvivesAPanicInTheWalk(t *testing.T) {
 	}, 5*time.Second, 20*time.Millisecond, "the refresh that panicked did not stop later ones")
 	assert.Greater(t, safego.Panics(), panics, "the panics were recovered by safego")
 }
+
+// #26425: the dashboard reads `artifacts` as an array, so an empty list is [], never null or missing: with no teams, and with a filter that matches nothing.
+func TestAllTeamArtifactsAlwaysSendsAnArtifactsList(t *testing.T) {
+	srv, h := allTeamArtifactsServer(t)
+	for _, query := range []string{"", "?tag=for+review&versions=newest", "?team=nobody&tag=saved"} {
+		resp, err := http.Get(srv.URL + "/api/team-artifacts" + query)
+		require.NoError(t, err)
+		var raw map[string]json.RawMessage
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&raw), query)
+		resp.Body.Close()
+		assert.Equal(t, "[]", string(raw["artifacts"]), "an empty answer to %q has artifacts: []", query)
+	}
+	subscribeSession(t, h, "alpha", "Alice", "00000000-0000-4000-8000-0000000000a1")
+	resp, err := http.Get(srv.URL + "/api/team-artifacts?tag=nothing-has-this")
+	require.NoError(t, err)
+	var raw map[string]json.RawMessage
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&raw))
+	resp.Body.Close()
+	assert.Equal(t, "[]", string(raw["artifacts"]), "a filter that matches nothing has artifacts: []")
+}
