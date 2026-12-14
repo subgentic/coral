@@ -54,6 +54,7 @@ type session struct {
 	clearResetUntil time.Time // while the time is ahead, the next ESC[3J restarts the replay ring, once (armReplayClear); the zero time is not armed
 	ring            []byte
 	ringMax         int
+	ringCut         bool // the ring has dropped its oldest bytes: a replay of it is a tail, not the whole stream (task #26417)
 	// screen is the terminal's own state, kept as the output arrives (#6481): a TUI that repaints only what changes leaves nothing of what it drew once in the tail the ring keeps.
 	screen *vtscreen.Screen
 
@@ -169,6 +170,7 @@ func (s *session) readLoop() {
 			s.resetRingAtArmedClear(len(data))
 			if len(s.ring) > s.ringMax {
 				s.ring = s.ring[len(s.ring)-s.ringMax:]
+				s.ringCut = true
 			}
 			s.ringMu.Unlock()
 
@@ -320,6 +322,7 @@ func (s *session) resetRingAtArmedClear(n int) {
 	}
 	if ring, ok := restartRingAtClear(s.ring, n); ok {
 		s.ring = ring
+		s.ringCut = false // restarted at a clear: what is kept is a whole screen's story again
 		s.clearResetUntil = time.Time{}
 	}
 }
