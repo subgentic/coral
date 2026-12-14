@@ -197,6 +197,7 @@ export function onKey(e) {
             if (head && stops[at].getAttribute('aria-expanded') === 'true') { e.preventDefault(); stops[at].click(); return true; }
             e.preventDefault(); showHint(); goBack(a); return true;
         case 'Enter':
+            if (t.matches('tr[data-key]')) { e.preventDefault(); control(t)?.click(); return true; }
             if (a.id === 'side' && a.name() !== 'Agent list' && !head) goInWhenReady(a); // the native click opens the folder; the keyboard follows it to the list
             return false; // the control itself opens (a native Enter, or the row's own handler)
         case 'Escape': e.preventDefault(); goBack(a); return true;
