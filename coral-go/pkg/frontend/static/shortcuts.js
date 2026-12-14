@@ -39,7 +39,7 @@ export function wireShortcuts() {
     if (tabKeysOn()) navKeys().then(m => m.wireTabKeys()); // each top tab names its key (title, aria-keyshortcuts)
     document.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.isComposing) return;
-        if (/^(F6|Ar|Ho|En)/.test(e.key) || e.ctrlKey && /^(Pe|B[ra])/.test(e.code)) (e.key === 'F6' && e.preventDefault(), kbdAreas ??= importOnce('./kbd_areas.js')).then(m => m.onKey(e)); // task #26358, kbd_areas.js
+        if (e.key === 'F6' || e.ctrlKey || !typing(e.target)) (e.key === 'F6' && e.preventDefault(), kbdAreas ??= importOnce('./kbd_areas.js')).then(m => m.onKey(e)); // task #26358, kbd_areas.js
         // The keys people know from VS Code and GoLand (#10579, #10677), from the page and the message box, never in a terminal or with a dialog open: Cmd on a Mac, Ctrl elsewhere (a Mac's Ctrl+B, F, K, P are its text-cursor keys).
         // Browsers keep Ctrl+Tab, Cmd+T, W, N, L and 1-9, so the next agent and team are Alt/Option+Down and Up; Firefox keeps Ctrl+Shift+P (a private window) on Windows and Linux, so F1 opens the command list there too.
         const cmd = onMac() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey, k = e.key.toLowerCase(), live = () => !dialogOpen() && !e.target.closest?.('.xterm'); // looked up only once a shortcut matches: not on every key typed (perf_budgets: no page-wide lookup per keystroke)

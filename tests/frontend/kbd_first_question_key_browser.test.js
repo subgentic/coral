@@ -1,0 +1,42 @@
+// #26470: fresh Needs you question rows accept R and A before any navigation key loads the map.
+// Real Inbox rendering and dialog; the question read is stubbed and no decision is sent.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { coralReady } = require('./helpers/wait');
+const BASE = require('./test_base').BASE;
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const failures = [];
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Emulation.setDeviceMetricsOverride({ width:1280,height:800,deviceScaleFactor:1,mobile:false });
+        for (const letter of ['r','a']) {
+            await Page.navigate({ url:BASE+'/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await ev(`(async()=>{
+                window.__writes=0;
+                const real=window.fetch.bind(window);
+                window.fetch=(u,o={})=>{
+                    if(new URL(String(u),location.href).pathname==='/api/operator-asks')return Promise.resolve(Response.json([{board:'cold-question',kind:'ask',id:41,key:41,asker:'Writer',text:'@Operator Approve the cold-key proof?',at:'2026-12-14T09:00:00Z',buttons:[{id:1,label:'Yes',action:'reply',state:'pending'},{id:2,label:'No',action:'reply',state:'pending'}]}]));
+                    if(o.method==='POST'&&String(u).includes('/api/board/')){window.__writes++;return Promise.resolve(Response.json({error:'No decisions in this test'},{status:500}));}
+                    return real(u,o);
+                };
+                window.switchNavTab('hub-inbox');
+                await (await import((window.__coralStatic||'/static/')+'operator_asks.js')).refreshOperatorAsks(true);
+                await (await import((window.__coralStatic||'/static/')+'inbox_tab.js')).selectInboxTab('needs');
+                return true;
+            })()`);
+            const row = `[...document.querySelectorAll('#group-table-view .ir-row')].find(r=>r.textContent.includes('Approve the cold-key proof?'))`;
+            await waitFor(`!!(${row})&&!!(${row}).querySelector('.inbox-approve-action')`,'the real question row with Approve');
+            assert.equal(await ev(`performance.getEntriesByType('resource').some(r=>r.name.includes('/kbd_areas.js'))`),false,'fresh page has not loaded keyboard areas');
+            await ev(`(${row}).focus();true`);
+            await client.Input.dispatchKeyEvent({type:'keyDown',key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0),text:letter});
+            await client.Input.dispatchKeyEvent({type:'keyUp',key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0)});
+            try {
+                await waitFor(letter==='r'?`!!document.querySelector('dialog.inbox-ask-dialog[open] textarea')`:`!!document.querySelector('#group-table-view .kbd-row-confirm')`,'first '+letter+' opens its existing row action');
+            } catch (e) { failures.push(e.message); }
+            assert.equal(await ev(`window.__writes`),0,'R opens a draft and A only confirms, never sends');
+        }
+        assert.deepEqual(failures,[]);
+        console.log('PASS first R opens the reply box; first A opens inline confirmation, without F6 or arrow warmup');
+    } finally { await client.close(); }
+})().catch(e=>{console.error(e);process.exit(1);});
