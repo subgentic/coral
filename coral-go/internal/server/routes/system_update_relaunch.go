@@ -95,8 +95,10 @@ var relaunchNeedsLocalApproval = runtime.GOOS == "windows"
 
 var (
 	updateVersionRe = regexp.MustCompile(`^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}$`)
-	sourceRe        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$`)
-	hubByRe         = regexp.MustCompile(`^(local|hub:hub-user-[0-9a-f]{8})$`)
+	// installedVersionRe: the version this Coral is running, which may be a prerelease build (2.1.46-rc1, 2.1.46-dev: the tags CLAUDE.md lists), so the Updates page names it and not "unknown" (#26435). The suffix is bounded letters, digits, dots and hyphens. Versions an update is offered for stay plain X.Y.Z (updateVersionRe); updatecheck orders an -rc below its release.
+	installedVersionRe = regexp.MustCompile(`^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.-]{0,31})?$`)
+	sourceRe           = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$`)
+	hubByRe            = regexp.MustCompile(`^(local|hub:hub-user-[0-9a-f]{8})$`)
 )
 
 // StagedUpdate is what the updater staged and verified.
@@ -600,7 +602,7 @@ func (h *UpdateRelaunchHandler) statusJSON(id callerIdentity, v relaunchView, ke
 		state = updFailed
 	}
 	out := map[string]any{"enabled": rec.Enabled}
-	if updateVersionRe.MatchString(rec.Installed) {
+	if installedVersionRe.MatchString(rec.Installed) {
 		out["installed"] = rec.Installed
 	} else {
 		out["installed"] = nil
@@ -792,7 +794,7 @@ func (h *UpdateRelaunchHandler) hubActivity(ctx context.Context, id callerIdenti
 		return
 	}
 	note := ""
-	if updateVersionRe.MatchString(installed) && updateVersionRe.MatchString(version) { // only a version the status reply would also show (Security's INFO a on #13340): anything else is no note
+	if installedVersionRe.MatchString(installed) && updateVersionRe.MatchString(version) { // only a version the status reply would also show (Security's INFO a on #13340): anything else is no note
 		note = "from " + installed
 	}
 	if !updateVersionRe.MatchString(version) {

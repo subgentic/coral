@@ -250,10 +250,23 @@ func TestVersionsOutsideThePatternAreNotSent(t *testing.T) {
 		assert.Nil(t, st["staged"], v)
 		assert.Equal(t, "failed", st["state"], v)
 		assert.Equal(t, reasonNothing, st["relaunch"].(map[string]any)["reason"], v)
-		e = newRelaunchEnv(t)
+	}
+	for _, v := range []string{"v1.4.131", "1.4", "1.4.131\n", "1234.1.1", "", "1.4.131-", "1.4.131-rc 1", "1.4.131-<b>", "1.4.131-" + strings.Repeat("a", 33)} {
+		e := newRelaunchEnv(t)
 		e.up.rec.Installed = v
-		_, st = e.status(hubHdr(ownerA))
+		_, st := e.status(hubHdr(ownerA))
 		assert.Nil(t, st["installed"], v)
+	}
+}
+
+// An installed prerelease (a -rc or -dev build) is shown as itself, bounded, so the Updates page says "Coral 2.1.46-rc1" and not "Coral unknown" (#26435); the versions an update is offered for stay plain X.Y.Z.
+func TestInstalledPrereleaseIsSent(t *testing.T) {
+	for _, v := range []string{"2.1.46", "2.1.46-rc1", "2.1.46-dev", "2.1.46-rc.2"} {
+		e := newRelaunchEnv(t)
+		e.up.rec.Installed = v
+		_, st := e.status(hubHdr(ownerA))
+		assert.Equal(t, v, st["installed"], v)
+		assert.Equal(t, "staged", st["state"], v)
 	}
 }
 
