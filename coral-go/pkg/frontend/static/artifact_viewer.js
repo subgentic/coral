@@ -693,7 +693,14 @@ export function openArtifactViewer(hex, opts = {}) {
     const metadataReady = [];
     for (const [label, ready] of [['Comments', commentsReady], ['Versions', versionsReady], ['Review', reviewReady], ['Sharing', sharingReady], ['Readers', readersReady]]) {
         const status = document.createElement('span'); status.textContent = `${label}: Loading…`; metadataStatus.append(status);
-        metadataReady.push(Promise.resolve(ready).catch(() => {}).finally(() => { if (gen === _gen) status.remove(); }));
+        metadataReady.push(Promise.resolve(ready).catch(() => ({ failed: true })).then(result => {
+            if (gen !== _gen) return;
+            if (label === 'Review' && result && result.failed) { // the review could not be read: Approve is not shown, so say it, and give the way to try again (task #26584)
+                const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn artifact-review-retry'; retry.textContent = 'Retry';
+                status.textContent = 'Review: could not be loaded. '; status.append(retry); status.setAttribute('role', 'status');
+                retry.addEventListener('click', () => { if (gen === _gen && !d.hidden) openArtifactViewer(hex, opts); });
+            } else status.remove();
+        }));
     }
     // Individual visual labels settle independently; one live message avoids
     // announcing every combination of those labels as five requests finish.
