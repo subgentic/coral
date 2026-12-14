@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
-const BOARD = 'qa-asleep-toast-board';
+const BOARD = 'qa-asleep-toast-board' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // The server's answer to a post, chosen per post: the harness's mock is wrapped (registered after it).
 const POSTS = `(() => {

@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Skills in Edit member (#18657, the Operator: "can't add skills to individual agents"): the member's dialog has a Skills section with the same pick list as New agent and New team; what is
 // ticked is saved on the member and sent as that member's own `skills` in the team launch; the team's skills show in it ticked and fixed as "from the team" and are not the member's own;
 // a member with no skills of its own sends no `skills`; reopening the member shows what it has. The routes are stood in. 1440 px and 390 px, isolated dev server (not the live Coral).
@@ -51,7 +53,7 @@ const SKILLS = [
             await ev(`window.showLaunchModal(); window._selectLaunchType('team'); true`);
             await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none' && !document.getElementById('team-skills-row').hidden && document.querySelectorAll('#team-skills-host .skills-pick').length === ${SKILLS.length}`, 'the team step with its skills row', 8000);
             await ev(`document.getElementById('team-agents-list').innerHTML = ''; true`);
-            await fill('team-board-name', 'skills-team'); await fill('launch-team-dir', '/work/repo');
+            await fill('team-board-name', "skills-team" + __boardRun); await fill('launch-team-dir', '/work/repo');
             await fill('team-agent-type', 'codex'); await fill('team-permission-mode', 'plan'); await fill('team-board-server', 'http://remote:8420');
             await ev(`document.querySelector('#team-skills-host .skills-pick-more').open = true; true`);
             await tick('team-skills-host', SKILLS[0].id);
@@ -105,8 +107,8 @@ const SKILLS = [
             assert.deepEqual(orch.skills, [SKILLS[1].id], 'the first member carries its own skill');
             assert.equal('skills' in rev, false, 'a member with none sends no skills field: its request is what it was');
 
-            await removeBoards(ev, ['skills-team']);
+            await removeBoards(ev, ["skills-team" + __boardRun]);
             console.log(`PASS Edit member Skills at ${label}`);
         }
-    } finally { await removeBoards(ev, ['skills-team']); await client.close(); }
+    } finally { await removeBoards(ev, ["skills-team" + __boardRun]); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

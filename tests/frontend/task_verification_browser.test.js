@@ -8,7 +8,7 @@ const { openBoardTasksTab } = require('./helpers/board_tasks_tab');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
 
-const BOARD = 'verify-4564-board';
+const BOARD = 'verify-4564-board' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // The server's field, by title: v- verified (two reviewers), e- evidence (by: []), u- unverified, n- none sent (an older server).
 const ADD = `(() => {
     const prev = window.fetch;

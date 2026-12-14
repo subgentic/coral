@@ -1,3 +1,6 @@
+
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // The link to one saved message (#4596): /?saved=<key>&kind=agent|board&ref=<conversation>[&server=<id>], for Coral Hub's /saved page to link into a machine's dashboard. It runs the
 // same jump the Saved tab's Open does (pages up to the message, outlines and focuses it, the jump bar); a message that is gone says so in a toast; a link with any part
 // malformed is ignored and asks the server for nothing. The agent and its transcript are the harness's (each message keyed the way the server keys it); boards are the real server's.
@@ -86,7 +89,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         assert.equal(await ev(`!document.getElementById('saved-jumpbar')`), true);
 
         console.log('3. A board message: the link opens the board at the message; a deleted one is gone');
-        BOARD = 'saved-4596-board';
+        BOARD = ("saved-4596-board" + __boardRun + "");
         await api('POST', `/api/board/${BOARD}/subscribe`, { subscriber_id: 'Saver', job_title: 'Saver' });
         for (const c of ['first board message', 'the one to find']) { const r = await api('POST', `/api/board/${BOARD}/messages`, { subscriber_id: 'Saver', content: c }); assert.equal(r.status, 200, JSON.stringify(r)); }
         const bm = (await api('GET', `/api/board/${BOARD}/messages/all?limit=10`)).body; const msgs = bm.messages || bm;

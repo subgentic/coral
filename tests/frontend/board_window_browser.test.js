@@ -11,7 +11,7 @@ const { safePaused } = require('./helpers/paused');
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
-const B = 'window-4492';
+const B = 'window-4492' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const Q = 'Coral Task Queue';
 const AGENTS = ['Lead Developer', 'QA Engineer', 'Orchestrator', 'Backend Dev'];
 const model = [];

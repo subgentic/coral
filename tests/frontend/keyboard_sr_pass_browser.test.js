@@ -1,3 +1,6 @@
+
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Keyboard and screen-reader pass over the v1.4.74 UI (#4272): the tab chooser says what a move or a hide did and lets Tab leave it, the
 // sidebar's display menu closes on Escape (focus back on its button) and a server's details menu takes the arrow keys, the Health check
 // tab's controls are named by their own title (the explanation is the description, the number's limits too, and a rule's numbers sit in
@@ -113,7 +116,7 @@ const { coralReady } = require('./helpers/wait');
         ok('a steps group opens and closes by Enter, keeps focus and a visible ring while it grows, and is not in a live region');
 
         // 5. The Health check tab's names: the title only (the explanation and the limits are descriptions), numbers inside a group named for their rule.
-        TEAM = 'kb-health-team';
+        TEAM = ("kb-health-team" + __boardRun + "");
         for (const [id, title] of [['Boss', 'Orchestrator'], ['Dev One', 'Developer']]) {
             const r = await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: ${JSON.stringify(id)}, job_title: ${JSON.stringify(title)}, session_name: ${JSON.stringify(id.toLowerCase().replace(' ', '-') + '-session')} }) }).then(r => r.status)`);
             assert.ok(r < 300, `subscribe ${id}: ${r}`);

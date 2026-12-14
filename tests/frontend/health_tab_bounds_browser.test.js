@@ -9,7 +9,7 @@ const { connect } = require('./agent_view_harness');
 
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
-const TEAM = 'health-bounds-team';
+const TEAM = 'health-bounds-team' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();

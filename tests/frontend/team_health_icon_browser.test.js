@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // The team health monitor is on for a new team (#14091, was off by default, #4962). While the check is on the team's ⋯ menu has a Health check item (#22105, the approved sidebar
 // mock: the team line's pulse icon moved into its menu); a click opens the team's settings on the Health check tab, which
 // (against the real server) shows a fresh team's check ON and says what it costs; no icon where the live list carries no state (Coral Hub); the
@@ -141,8 +143,8 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`window.__launches.length === ${before} + 1`, 'the launch request');
             return await ev(`window.__launches[window.__launches.length - 1]`);
         };
-        assert.equal('health_monitor' in await launchTeam('hl-launch', false), false, 'not sent while the switch is on: the team gets the default (on, #14091)');
-        assert.equal((await launchTeam('hl-launch-2', true)).health_monitor, false, 'sent as false when the person unticks the switch');
+        assert.equal('health_monitor' in await launchTeam("hl-launch" + __boardRun, false), false, 'not sent while the switch is on: the team gets the default (on, #14091)');
+        assert.equal((await launchTeam("hl-launch-2" + __boardRun, true)).health_monitor, false, 'sent as false when the person unticks the switch');
         console.log('PASS team health monitor: on by default, a Health check item in the team menu while on (none through the Hub), it opens the setting, a switch in the launch dialog sent only when unticked');
-    } finally { await removeBoards(ev, [TEAM, 'hl-launch', 'hl-launch-2']); await client.close(); } // the suite's board goes (the runner's end-check names one left)
+    } finally { await removeBoards(ev, [TEAM, "hl-launch" + __boardRun, "hl-launch-2" + __boardRun]); await client.close(); } // the suite's board goes (the runner's end-check names one left)
 })().catch(e => { console.error(e); process.exitCode = 1; });

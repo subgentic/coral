@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // #3765 (secrets audit #3762, finding 5): an export is plain text and holds agent output as written, so it may hold secrets
 // the agents printed. The board's Export dialog says so in one line, above the Export button and without a way to miss it
 // (always shown, not a tooltip).
@@ -16,7 +18,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
         await install();
-        await require('./helpers/team_board').openBoardPage(ev, waitFor, 'qa-export-board');
+        await require('./helpers/team_board').openBoardPage(ev, waitFor, "qa-export-board" + __boardRun);
         await ev(`(async () => { const mb = await import((window.__coralStatic || '/static/') + 'message_board.js'); await mb.showExportBoardModal(); return true; })()`);
         await waitFor(`getComputedStyle(document.getElementById('mb-export-modal')).display === 'flex'`, 'the Export dialog', 8000);
 
@@ -34,7 +36,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
         console.log('\nAll export-note checks passed');
     } finally {
-        await removeBoards(ev, ['qa-export-board']);
+        await removeBoards(ev, ["qa-export-board" + __boardRun]);
         await client.close();
     }
 })().catch(err => {

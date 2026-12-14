@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // What New team sends (#7407; the team launch redesign, UI/UX's final v4 doc ad146b3a; Frontend Dev's plan item 2), written failing-first by QA (#7415): the launch request keeps today's shape (board_name, working_dir,
 // agent_type, flags, agents with name, prompt, agent_type, model, thinking, flags, capabilities, icon; board_server, worktree and base_branch only when used) and only adds working_mode {mode, dependency_guidance,
 // custom_instructions} and health_monitor; the tabs that are board settings (Require a goal, the health check's Every, Send it to and Post when all is well, the two Messaging switches) are held and applied with ONE
@@ -21,7 +23,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
     const check = (rx, on) => ev(`(() => { const e = window.__nt.find(window.__nt.dlg(${N.team}), 'input', ${rx}); if (!e || e.type !== 'checkbox') return false; if (e.checked !== ${on}) e.click(); return e.checked === ${on}; })()`);
     const install_stub = (putStatus) => ev(`(() => { const R = window.__qaRealFetch || (window.__qaRealFetch = window.fetch); window.__qa = { launch: [], put: [], order: [] };
         window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin); const m = (o.method || 'GET').toUpperCase();
-            if (url.pathname === '/api/sessions/launch-team' && m === 'POST') { window.__qa.launch.push(JSON.parse(o.body)); window.__qa.order.push('launch'); const agents = (JSON.parse(o.body).agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-7', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
+            if (url.pathname === '/api/sessions/launch-team' && m === 'POST') { window.__qa.launch.push(JSON.parse(o.body)); window.__qa.order.push('launch'); const agents = (JSON.parse(o.body).agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-7${__boardRun}', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
             if (/^\\/api\\/board\\/[^/]+\\/settings$/.test(url.pathname) && m === 'PUT') { window.__qa.put.push({ path: url.pathname, body: JSON.parse(o.body) }); window.__qa.order.push('put'); return Promise.resolve(new Response(JSON.stringify(${putStatus === 200 ? '{ ok: true }' : '{ error: "no" }'}), { status: ${putStatus}, headers: { 'content-type': 'application/json' } })); }
             return R(u, o); }; return true; })()`);
     const fresh = async () => { await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`); await settle(200); await openNewTeam(ev, waitFor); };
@@ -140,7 +142,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             await tab('Check on agents'); assert.ok(await check(/^Send health check/i, true), 'Send health check (already on for a new team, #14091)'); await t.type('input', /^Look every/i, '20'); assert.ok(await check(/^Post when all is well/i, true), 'Post when all is well');
             await tab('Share with other teams'); assert.ok(await check(/^Message teams on other computers/i, true), 'Message teams switch is on, as the team will start'); assert.ok(await check(/^Share files with teams on other computers/i, false), 'Share files switch turned off');
             await t.click('button', N.launch); await waitFor(`window.__qa.put.length >= 1`, 'the board settings PUT', 8000); await settle(500);
-            const s = await sent(); assert.equal(s.put.length, 1, 'one PUT, not one per setting'); assert.equal(s.put[0].path, '/api/board/qa-board-7/settings', 'to the board the launch returned');
+            const s = await sent(); assert.equal(s.put.length, 1, 'one PUT, not one per setting'); assert.equal(s.put[0].path, ("/api/board/qa-board-7" + __boardRun + "/settings"), 'to the board the launch returned');
             assert.deepEqual(s.order, ['launch', 'put'], 'the PUT is after the launch');
             const b = s.put[0].body; assert.equal(b.require_goal, true, 'require_goal'); assert.equal('cross_team_messaging' in b, false, 'a switch left on is not stored: the default is not an explicit on'); assert.equal(b.cross_team_artifacts, false, 'a switch turned off is stored off');
             assert.ok(b.health && b.health.on === true && b.health.interval_min === 20, `the health setting is in the PUT, on, with the 20 minutes typed (${JSON.stringify(b.health)})`);
@@ -154,6 +156,6 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             assert.match(await ev(`[...document.querySelectorAll('.toast, [role=status], [role=alert]')].map(e => e.textContent).join(' | ')`), /goal/i, 'the toast names Require a goal');
             assert.equal((await sent()).launch.length, 1, 'the team was launched once');
         });
-        await removeBoards(ev, ['qa-board-7']); S.finish(); // finish() exits the process, so the board the launch made goes first
+        await removeBoards(ev, ["qa-board-7" + __boardRun]); S.finish(); // finish() exits the process, so the board the launch made goes first
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

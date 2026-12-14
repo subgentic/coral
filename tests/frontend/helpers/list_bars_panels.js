@@ -37,14 +37,14 @@ PANELS.push({
         for (const it of (await api(ctx, 'GET', '/api/saved')).body.items) await api(ctx, 'DELETE', `/api/saved/${it.id}`);
         const msg = async (team, from, content) => String((await api(ctx, 'POST', `/api/board/${team}/messages`, { subscriber_id: from, content })).body.id);
         const add = body => api(ctx, 'POST', '/api/saved', { agent_type: 'claude', said_at: '2026-10-17T08:00:00Z', ...body });
-        await add({ kind: 'agent', ref: 'qa-a-id', key: hex(1), title: 'QA Alpha', snippet: 'a chat message worth coming back to', team: 'th-a' });
-        await add({ kind: 'agent', ref: 'fe-a-id', key: hex(2), title: 'FE Alpha', snippet: 'the retry budget is per request', team: 'th-a' });
-        await add({ kind: 'board', ref: 'th-a', key: await msg('th-a', 'QA Engineer', 'by the QA Engineer'), title: 'th-a', snippet: 'a board message, by the QA Engineer', author: 'QA Engineer' });
-        await add({ kind: 'board', ref: 'th-b', key: await msg('th-b', 'Orchestrator', 'by the Orchestrator'), title: 'th-b', snippet: 'a board message, by the Orchestrator', author: 'Orchestrator' });
+        await add({ kind: 'agent', ref: 'qa-a-id', key: hex(1), title: 'QA Alpha', snippet: 'a chat message worth coming back to', team: ('th-a' + (ctx.boardSuffix || '')) });
+        await add({ kind: 'agent', ref: 'fe-a-id', key: hex(2), title: 'FE Alpha', snippet: 'the retry budget is per request', team: ('th-a' + (ctx.boardSuffix || '')) });
+        await add({ kind: 'board', ref: ('th-a' + (ctx.boardSuffix || '')), key: await msg(('th-a' + (ctx.boardSuffix || '')), 'QA Engineer', 'by the QA Engineer'), title: ('th-a' + (ctx.boardSuffix || '')), snippet: 'a board message, by the QA Engineer', author: 'QA Engineer' });
+        await add({ kind: 'board', ref: ('th-b' + (ctx.boardSuffix || '')), key: await msg(('th-b' + (ctx.boardSuffix || '')), 'Orchestrator', 'by the Orchestrator'), title: ('th-b' + (ctx.boardSuffix || '')), snippet: 'a board message, by the Orchestrator', author: 'Orchestrator' });
     },
     async show(ctx, { phone }) {
         await fresh(ctx);
-        await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: 'th-a', job: 'QA Engineer', waiting: true }, { id: 'fe-a-id', name: 'FE Alpha', team: 'th-a', job: 'Frontend Dev' }]);
+        await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: ('th-a' + (ctx.boardSuffix || '')), job: 'QA Engineer', waiting: true }, { id: 'fe-a-id', name: 'FE Alpha', team: ('th-a' + (ctx.boardSuffix || '')), job: 'Frontend Dev' }]);
         await ctx.settle(`['qa-a-id', 'fe-a-id'].every(id => (window.__qaState.liveSessions || []).some(s => s.session_id === id))`, 'agents');
         await ctx.ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
         if (phone) { await ctx.ev(`window.switchNavTab('hub-inbox'); true`); } else await ctx.ev(`document.getElementById('nav-tab-hub-inbox').click(); true`);
@@ -65,7 +65,7 @@ PANELS.push({
     async show(ctx, { phone }) {
         await fresh(ctx);
         await ctx.ev(`localStorage.removeItem('coral.inbox.tab'); true`);
-        await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: 'th-a', job: 'QA Engineer', waiting: true }, { id: 'fe-a-id', name: 'FE Alpha', team: 'th-a', job: 'Frontend Dev' }]);
+        await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: ('th-a' + (ctx.boardSuffix || '')), job: 'QA Engineer', waiting: true }, { id: 'fe-a-id', name: 'FE Alpha', team: ('th-a' + (ctx.boardSuffix || '')), job: 'Frontend Dev' }]);
         await ctx.settle(`['qa-a-id', 'fe-a-id'].every(id => (window.__qaState.liveSessions || []).some(s => s.session_id === id))`, 'agents');
         await ctx.ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
         if (phone) { await ctx.ev(`window.switchNavTab('hub-inbox'); true`); } else await ctx.ev(`document.getElementById('nav-tab-hub-inbox').click(); true`);
@@ -80,7 +80,7 @@ PANELS.push({
     key: 'saved',
     async show(ctx, { phone }) {
         await fresh(ctx);
-        await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: 'th-a', job: 'QA Engineer' }]);
+        await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: ('th-a' + (ctx.boardSuffix || '')), job: 'QA Engineer' }]);
         await ctx.settle(`(window.__qaState.liveSessions || []).some(s => s.session_id === 'qa-a-id')`, 'agent');
         await ctx.ev(`window.selectLiveSession('QA Alpha', 'claude', 'qa-a-id', 'local'); true`);
         // the dock's own Saved tab (the Inbox's Saved folder is everything's since #4905), the way the toast's link opens it
@@ -275,7 +275,7 @@ for (const tab of ['files', 'tasks', 'saved', 'activity']) {
         key: 'tabs-' + tab,
         async show(ctx, { phone }) {
             await fresh(ctx);
-            await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: 'th-a', job: 'QA Engineer' }]);
+            await mockAgents(ctx, [{ id: 'qa-a-id', name: 'QA Alpha', team: ('th-a' + (ctx.boardSuffix || '')), job: 'QA Engineer' }]);
             await ctx.settle(`(window.__qaState.liveSessions || []).some(s => s.session_id === 'qa-a-id')`, 'agent');
             await ctx.ev(`window.selectLiveSession('QA Alpha', 'claude', 'qa-a-id', 'local'); true`);
             await ctx.ev(`document.getElementById('agentic-state').classList.remove('collapsed'); if (${phone}) window.toggleAgenticPanel(true); true`);

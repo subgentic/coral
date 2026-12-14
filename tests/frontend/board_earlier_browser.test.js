@@ -12,7 +12,7 @@ const { safePaused } = require('./helpers/paused');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { guardSettings } = require('./helpers/settings_guard');
 
-const B = 'earlier-board-7762';
+const B = 'earlier-board-7762' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const TOTAL = 130; // three pages: 50 + 50 + 30
 // alternating senders: a row that starts a group keeps its name line when the page before is added
 const msg = id => ({ id, subscriber_id: id % 2 ? 'worker-a' : 'worker-b', job_title: id % 2 ? 'Worker A' : 'Worker B', content: `message ${id} ` + 'lorem ipsum dolor sit amet '.repeat(6), created_at: new Date(Date.UTC(2026, 9, 1, 0, 0, id)).toISOString() });

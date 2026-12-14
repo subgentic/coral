@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
-const B = 'followups-4502';
+const B = 'followups-4502' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const AGENTS = ['Lead Developer', 'QA Engineer', 'Orchestrator', 'Backend Dev'];
 const LONG = 'x'.repeat(10) + 'LONGUNBROKENTOKEN'.repeat(9) + 'END';
 const KINDS = [`bold **${'B'.repeat(80)}END1** after`, `code \`${'C'.repeat(80)}END2\` after`, `link https://example.com/${'p'.repeat(80)}END3 after`, `path /usr/local/${'q'.repeat(80)}END4/file`, `a fenced block\n\n\`\`\`\n${'F'.repeat(120)}END5\n\`\`\``];

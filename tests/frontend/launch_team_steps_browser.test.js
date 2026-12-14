@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Launch Agent Team's template search for long lists and the rules for a member's Mode and provider (#6397, #6412, #6425, #6440), on the three-step dialog (#7407): the steps, the Orchestrator gate, the member rows and
 // the dialogs are new_team_steps, new_team_members and new_team_keyboard (QA's #7415). Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const assert = require('node:assert/strict');
@@ -54,7 +56,7 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('A member added in the Add member dialog follows the default Mode, not Auto (#6412)');
         await open();
-        await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'crew-1'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } true`);
+        await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'crew-1${__boardRun}'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } true`);
         await click('#launch-team-next'); assert.equal(await step(), 'members');
         await pick('Coding Team');
         // Explicit Default is distinct from the shipped Auto default (#14532).
@@ -73,14 +75,14 @@ const { coralReady } = require('./helpers/wait');
         await click('#launch-team-go');
         await waitFor(`window.__teamLaunches.length === 1`, 'the launch request');
         const sent = await ev(`window.__teamLaunches[0]`);
-        assert.equal(sent.board_name, 'crew-1'); assert.equal(sent.agents.length, 8, 'the template\'s seven members and Scribe'); assert.deepEqual(sent.flags, [], 'Default mode adds no permission flag');
+        assert.equal(sent.board_name, "crew-1" + __boardRun); assert.equal(sent.agents.length, 8, 'the template\'s seven members and Scribe'); assert.deepEqual(sent.flags, [], 'Default mode adds no permission flag');
         assert.equal(sent.working_mode && sent.working_mode.mode, 'task_queue', 'the Coding Team starts with the Task queue working mode (#8919)');
 
         console.log('The Mode a member shows is what launches (#6412): Claude and Codex');
         const launches = n => waitFor(`window.__teamLaunches.length === ${n}`, 'the launch request ' + n);
         const modeOf = name => ev(`${roleRow(name)}.querySelector('.team-agent-summary').lastElementChild.textContent`);
         await open();
-        await ev(`document.getElementById('team-board-name').value = 'crew-2'; document.getElementById('launch-team-dir').value = '/work/repo'; true`);
+        await ev(`document.getElementById('team-board-name').value = 'crew-2${__boardRun}'; document.getElementById('launch-team-dir').value = '/work/repo'; true`);
         await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_dialogs.js');
             document.getElementById('team-agents-list').innerHTML = ''; document.getElementById('team-permission-mode').value = 'default';
             m._addTeamAgent('Orchestrator', 'p', null, 'claude', '', '');
@@ -128,7 +130,7 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('A template launched under team Plan: no member carries a mode of its own, so every member follows the team (#6440)');
         await open();
-        await ev(`document.getElementById('team-board-name').value = 'crew-3'; document.getElementById('launch-team-dir').value = '/work/repo'; window.__pickT('Coding Team'); { const e = document.getElementById('team-permission-mode'); e.value = 'plan'; e.dispatchEvent(new Event('change', { bubbles: true })); } true`);
+        await ev(`document.getElementById('team-board-name').value = 'crew-3${__boardRun}'; document.getElementById('launch-team-dir').value = '/work/repo'; window.__pickT('Coding Team'); { const e = document.getElementById('team-permission-mode'); e.value = 'plan'; e.dispatchEvent(new Event('change', { bubbles: true })); } true`);
         await ev(`window.launchTeam(); true`);
         await waitFor(`window.__teamLaunches.length === 3`, 'the template launch');
         const tmpl = await ev(`window.__teamLaunches[2]`);
@@ -154,7 +156,7 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('The team Mode Default says what it does; a member with no provider of its own follows the team provider (#6440)');
         await open();
-        await ev(`document.getElementById('team-board-name').value = 'crew-4'; document.getElementById('launch-team-dir').value = '/work/repo'; window.__pickT('Coding Team'); true`);
+        await ev(`document.getElementById('team-board-name').value = 'crew-4${__boardRun}'; document.getElementById('launch-team-dir').value = '/work/repo'; window.__pickT('Coding Team'); true`);
         await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_dialogs.js'); m._addTeamAgent('Own', 'p', null, 'agy', '', ''); return true; })()`);
         const types = () => ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => r.querySelector('.acf-agent-type').value)`);
         assert.deepEqual([...new Set((await types()).slice(0, 7))], ['claude'], 'the template rows start at the team provider');
@@ -182,12 +184,12 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.hideLaunchModal(); true`);
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await open();
-        await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'p'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } true`);
+        await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'p${__boardRun}'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } true`);
         await click('#launch-team-next'); assert.equal(await step(), 'members');
         await pick('Coding Team');
         const phone = await ev(`(() => { const o = document.querySelector('#team-agents-list .team-agent-open').getBoundingClientRect(), m = document.querySelector('#team-agents-list .team-agent-edit-btn').getBoundingClientRect(); return [o.height >= 43.5, m.height >= 43.5 && m.width >= 43.5, document.documentElement.scrollWidth <= innerWidth]; })()`);
         assert.deepEqual(phone, [true, true, true]);
         await Emulation.clearDeviceMetricsOverride();
         console.log('launch_team_steps: ok');
-    } finally { await removeBoards(ev, ['crew-1', 'crew-2', 'crew-3', 'crew-4', 'p']); await guard.restore().catch(e => console.error('settings restore: ' + (e && e.message))); try { await client.close(); } catch {} }
+    } finally { await removeBoards(ev, ["crew-1" + __boardRun, "crew-2" + __boardRun, "crew-3" + __boardRun, "crew-4" + __boardRun, "p" + __boardRun]); await guard.restore().catch(e => console.error('settings restore: ' + (e && e.message))); try { await client.close(); } catch {} }
 })().catch(e => { console.error(e); process.exit(1); });

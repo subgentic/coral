@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // The question an agent put on a file for review shows in Needs you (#11555's field review_question, shown here: v2.0.20): under the file's name on a wide row (the question first, then who uploaded it and their team: the uploader's
 // name stays beside it, Security's condition), on a phone's second line in place of the words "For review", and in the viewer's line under the title. One line, text only, hidden characters written out (a U+202E shows
 // <U+202E>, never raw); a file with no question says what it said before. Stubbed review rows, 1440 and 390. Drives Chrome through agent_view_harness.js against the isolated dev server.
@@ -18,16 +20,16 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: 800, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await ev(`fetch('/api/board/qn/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Writer', job_title: 'W' }) }).then(r => r.status)`);
+            await ev(`fetch('/api/board/qn${__boardRun}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Writer', job_title: 'W' }) }).then(r => r.status)`);
             await ev(`(() => { const original = window.fetch, json = (b, st = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: st, headers: { 'Content-Type': 'application/json' } }));
                 const hex = n => n.toString(16).padStart(64, '0');
                 const item = (i, name, q) => ({ id: hex(i), name, media_type: 'text/markdown', size: 30, created_at: new Date(Date.now() - (9 - i) * 60000).toISOString(), source: 'upload', available: true, tags: ['for review', 'internal'], uri: 'coral://artifacts/' + hex(i), produced_by: 'Writer', session_id: 's' + i, ...(q ? { review_question: q } : {}) });
                 window.__items = [item(1, 'plan-a.md', 'Which port should the test server use?'), item(2, 'plan-b.md', 'Ship the second\\u202e design?'), item(3, 'plan-c.md', ''), item(4, 'plan-d.md', 'Read coral://artifacts/' + hex(9) + ' first')];
-                window.fetch = (url, opts = {}) => { const reviewPageURL = new URL(String(url), location.href), reviewPage = reviewPageURL.pathname === '/api/team-artifacts' ? window.__reviewFixturePage(reviewPageURL, location.href, {'qn': window.__items}) : null; if (reviewPage) return json(reviewPage); const u = window.__reviewFixtureURL(String(url), location.origin);
+                window.fetch = (url, opts = {}) => { const reviewPageURL = new URL(String(url), location.href), reviewPage = reviewPageURL.pathname === '/api/team-artifacts' ? window.__reviewFixturePage(reviewPageURL, location.href, {'qn${__boardRun}': window.__items}) : null; if (reviewPage) return json(reviewPage); const u = window.__reviewFixtureURL(String(url), location.origin);
                     if (u.pathname.endsWith('/comments')) return json({comments:[{id:9,parent_id:null,body:'Please add the table.',anchor:{whole:true},mine:true,author:{kind:'owner',name:'You'},created_at:new Date().toISOString(),can:{reply:true,resolve:true}}],you:{can_comment:true,can_lock:true},locked:false});
                     if (u.pathname.startsWith('/api/artifacts/')) return Promise.resolve(new Response('Review preview text', { headers: { 'Content-Type': 'text/plain' } }));
-                    if (!/^\\/api\\/board\\/qn\\/artifacts$/.test(u.pathname)) return original(url, opts);
-                    return json({ project: 'qn', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false }); }; return true; })()`);
+                    if (!/^\\/api\\/board\\/qn${__boardRun}\\/artifacts$/.test(u.pathname)) return original(url, opts);
+                    return json({ project: 'qn${__boardRun}', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false }); }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row.nl-file').length === 4`, at + 'four review rows', 15000); // Needs you is the ledger (#22094) on the row library (task #22474): a file row's question is the quoted line under its name (.ir-quote in .ir-context), its uploader the avatar at its side (.ir-agent, titled with the name)
@@ -57,7 +59,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const from = await ev(`document.querySelector('.artifact-viewer-from').textContent`);
             check(/Which port should the test server use\?/.test(from) && /from Writer/.test(from), at + 'the viewer\'s line under the title has the question and the uploader: ' + JSON.stringify(from));
             await ev(`document.querySelector('.artifact-viewer-close')?.click(); true`);
-            await removeBoards(ev, ['qn']).catch(() => {});
+            await removeBoards(ev, ["qn" + __boardRun]).catch(() => {});
         }
     } finally { await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }

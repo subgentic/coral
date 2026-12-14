@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // New team from the Inbox, beta walk 7's findings (task #23419). The walker started the Getting started team from the Inbox, made its members Codex, added Writer by hand and launched.
 // S2: Edit member had no way to the role (only Back reached it): it has Change role, and a renamed member keeps its new role. S3: a member added by hand was sent as Default and ignored
 // "Workers run as: Auto": it follows the row now. S10: a goal was made though "Also save this as the team's goal" was off (Require a goal makes one): the switch's line says so.
@@ -27,7 +29,7 @@ const BASE = require('./test_base').BASE;
         await Page.navigate({ url: BASE + '/inbox/needs' }); await Page.loadEventFired(); await install(); await coralReady(); await installNT(ev); await stubModels(ev);
         await waitFor(`document.body.getAttribute('data-nav-tab') === 'hub-inbox'`, 'the Inbox', 10000);
         await ev(`(() => { const R = window.fetch; window.__qa = { launch: [] }; window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
-            if (url.pathname === '/api/sessions/launch-team' && (o.method || 'GET').toUpperCase() === 'POST') { const b = JSON.parse(o.body); window.__qa.launch.push(b); const agents = (b.agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-23419', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
+            if (url.pathname === '/api/sessions/launch-team' && (o.method || 'GET').toUpperCase() === 'POST') { const b = JSON.parse(o.body); window.__qa.launch.push(b); const agents = (b.agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-23419${__boardRun}', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
             return R(u, o); }; return true; })()`);
         // a team begun with three set members (Orchestrator, Lead Dev, QA), as the Inbox's Getting started team was (removed with the checklist, task #24471)
         await ev(`(async () => { const caps = (await import(${S} + 'agent_presets.js')).SHIPPED_CAPABILITIES; await window.showLaunchModal(undefined, false, { kind: 'team', text: 'Teach me Coral', members: [['Orchestrator', 'opus'], ['Lead Dev', 'sonnet'], ['QA', 'sonnet']].map(([name, model]) => ({ name, model, prompt: 'You are ' + name + '.', capabilities: { allow: [...caps], deny: [] } })) }); const c = document.querySelector('#launch-step-chooser [data-arg="team"]'); if (c && c.getClientRects().length) c.click(); return true; })()`);
@@ -74,7 +76,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`/started\\. Its questions and reviews come here/.test(document.body.innerText)`, 'the toast', 8000).catch(() => {});
         const after = await ev(`({ tab: document.body.getAttribute('data-nav-tab'), path: location.pathname, toast: /started\\. Its questions and reviews come here/.test(document.body.innerText) })`);
         check(after.tab === 'hub-inbox' && !/^\/team\//.test(after.path) && after.toast, `L7: after Launch team the Inbox stays, and a line says where the team's questions come: ${JSON.stringify(after)}`);
-    } finally { await removeBoards(ev, ['qa-board-23419']).catch(() => {}); await client.close(); }
+    } finally { await removeBoards(ev, ["qa-board-23419" + __boardRun]).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'New team from the Inbox, walk 7:\n  ' + problems.join('\n  '));
     console.log('PASS New team from the Inbox (walk 7): Change role renames a member, a hand-added member follows Workers run as, the goal switch says Require a goal makes one, no card claims the tour team, and the launch stays in the Inbox');
 })().catch(e => { console.error(e); process.exit(1); });

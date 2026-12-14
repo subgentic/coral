@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Skills in New agent and New team (#12104, goal #191): the approved skills are listed in both dialogs (a skill with scripts says so), ticking some adds `skills` (ids) to the launch request and ticking none
 // leaves the request as it was, the team's row is for every member, another computer's launch has no row, and a team member's own dialog has them in a Skills section of its own (#18657, member_skills_browser). The routes are stood in. 1440 px, isolated dev server.
 const assert = require('node:assert/strict');
@@ -62,7 +64,7 @@ const SKILLS = [
         await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none' && !document.getElementById('team-skills-row').hidden`, 'the team step with its skills row', 8000);
         assert.match(await ev(`document.getElementById('team-skills-label').textContent`), /Skills for every member/);
         await ev(`document.getElementById('team-agents-list').innerHTML = ''; true`);
-        await fill('team-board-name', 'alpha-team'); await fill('launch-team-dir', '/work/repo');
+        await fill('team-board-name', "alpha-team" + __boardRun); await fill('launch-team-dir', '/work/repo');
         await fill('team-agent-type', 'codex'); await fill('team-permission-mode', 'plan'); await fill('team-board-server', 'http://remote:8420'); // as the other dialog suite sets them (a remote board: the launch does not wait on this computer's tmux)
         await ev(`window.showTeamAgentModal(); true`);
         await waitFor(`document.getElementById('launch-modal').hasAttribute('data-member') && getComputedStyle(document.getElementById('launch-step-agent')).display !== 'none' && !!document.getElementById('launch-agent-name-input')`, 'the member dialog', 8000);
@@ -112,5 +114,5 @@ const SKILLS = [
         assert.equal(await ev(`document.querySelectorAll('#launch-skills-host .skills-pick img, #launch-skills-host .skills-pick b, #launch-skills-host .skills-pick script, #launch-skills-host .skills-pick a').length`), 0, 'no tag of theirs became an element');
         assert.equal(await ev(`typeof window.__pwned`), 'undefined', 'and nothing ran');
         console.log('PASS Skills in New agent and New team');
-    } finally { await removeBoards(ev, ['alpha-team']); await client.close(); }
+    } finally { await removeBoards(ev, ["alpha-team" + __boardRun]); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

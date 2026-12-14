@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // New team step 2: "Workers run as" and "Orchestrators run as" (task #22822, Operator-approved walk fix 2). Two rows, each a Model and a Mode, each setting exactly the members it names: the built-in Orchestrator
 // follows the Orchestrators row, not the Workers row. A member set by hand in Edit member keeps its own and the line under the rows says so. The launch request carries each member's model and mode. A risky Mode asks first. 1280 px, isolated dev server.
 const assert = require('node:assert/strict');
@@ -24,7 +26,7 @@ const BASE = require('./test_base').BASE;
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installNT(ev); await stubModels(ev);
         await ev(`(() => { const R = window.__qaRealFetch || (window.__qaRealFetch = window.fetch); window.__qa = { launch: [] };
             window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
-                if (url.pathname === '/api/sessions/launch-team' && (o.method || 'GET').toUpperCase() === 'POST') { const b = JSON.parse(o.body); window.__qa.launch.push(b); const agents = (b.agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-7', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
+                if (url.pathname === '/api/sessions/launch-team' && (o.method || 'GET').toUpperCase() === 'POST') { const b = JSON.parse(o.body); window.__qa.launch.push(b); const agents = (b.agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-7${__boardRun}', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
                 return R(u, o); }; return true; })()`);
         await openNewTeam(ev, waitFor); await settle(300);
         await t.to(2, { template: /Coding/ }); await settle(500);
@@ -68,7 +70,7 @@ const BASE = require('./test_base').BASE;
         check(by.Orchestrator && by.Orchestrator.model === 'claude-big' && modeOf(by.Orchestrator, teamMode) === 'acceptEdits', `the Orchestrator is saved with claude-big and Accept edits: ${JSON.stringify(by.Orchestrator)}`);
         check(by[workers[0]] && by[workers[0]].model === 'claude-big' && modeOf(by[workers[0]], teamMode) === 'plan', `${workers[0]} (set by hand) keeps claude-big and takes Plan: ${JSON.stringify(by[workers[0]])}`);
         for (const w of workers.slice(1)) check(!by[w].model && modeOf(by[w], teamMode) === 'plan', `${w} follows the Workers row: Default model (it was cleared) and Plan: ${JSON.stringify(by[w])}`);
-    } finally { await removeBoards(ev, ['qa-board-7']); await client.close(); } // the stubbed launch answers board qa-board-7, and the page then really writes the first task's board line there (task #22821's first task): take it away (#4959)
+    } finally { await removeBoards(ev, ["qa-board-7" + __boardRun]); await client.close(); } // the stubbed launch answers board qa-board-7, and the page then really writes the first task's board line there (task #22821's first task): take it away (#4959)
     assert.deepEqual(problems, [], 'Workers run as / Orchestrators run as:\n  ' + problems.join('\n  '));
     console.log('PASS Workers run as and Orchestrators run as: each row sets exactly its members, a member set by hand keeps its own, the request carries each model and mode');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -5,6 +5,9 @@
 //   node tests/frontend/guide_pictures_apply.mjs /some/dir     (writes the pairs into static/guide/getting-started.md)
 // Each picture is cut from the page at 4/3 device scale (a 1200 px scene is 1600 px: sharp at the guide's ~756 px column on a 2x screen) and encoded to WebP by the page's own canvas.
 'use strict';
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -18,7 +21,7 @@ if (!OUT) { console.log('guide_pictures: SKIPPED (a capture: set CORAL_GUIDE_CAP
 if (process.platform === 'win32') { console.log('guide_pictures: SKIPPED on Windows (the scenes are a Mac/Linux capture)'); process.exit(0); }
 
 const W = 1200, H = 620, SCALE = 4 / 3, QUALITY = 0.82;
-const TEAM = 'skyline';
+const TEAM = "skyline" + __boardRun;
 const MEMBERS = ['Orchestrator', 'Backend', 'Frontend', 'Designer', 'Reviewer'];
 
 // A throwaway project with one commit and two changes after it (a new test file, an edited source file): the Files dock's "2 files changed".
@@ -194,7 +197,7 @@ const REPLIES = [
         fs.writeFileSync(path.join(wrapDir, 'claude'), `#!/bin/sh\nMOCK_AGENT_READY=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES=${q(path.join(wrapDir, 'replies.json'))} exec ${q(original.cli_path_claude)} "$@"\n`, { mode: 0o755 });
         await api('PUT', '/api/settings', { cli_path_claude: path.join(wrapDir, 'claude') });
         // the team: five mock agents on the demo repo
-        const launched = await api('POST', '/api/sessions/launch-team', { board_name: TEAM, working_dir: repo, agent_type: 'claude', agents: MEMBERS.map(name => ({ name, prompt: `You are the ${name} of the skyline team.` })) });
+        const launched = await api('POST', '/api/sessions/launch-team', { board_name: TEAM, working_dir: repo, agent_type: 'claude', agents: MEMBERS.map(name => ({ name, prompt: `You are the ${name} of the skyline${__boardRun} team.` })) });
         if (!launched.body || !launched.body.agents) throw new Error('launch-team ' + launched.status + ' ' + JSON.stringify(launched.body).slice(0, 300));
         board = launched.body.board;
         await waitFor(`${LIVE}.then(l => l.filter(s => s.board_project === ${JSON.stringify(board)}).length === ${MEMBERS.length})`, 'the five agents in the live list', { timeout: 60000 });

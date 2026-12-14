@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const assert = require('node:assert/strict');
 const CDP = require('./helpers/cdp');
 
@@ -268,7 +270,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             for (let i = 101; i <= 170; i++) {
                 allBoardMsgs.push({
                     id: i,
-                    project: 'core-infra',
+                    project: 'core-infra${__boardRun}',
                     agent: 'infra-bot',
                     color: '#4caf50',
                     content: i === 105 ? 'CRITICAL: Database migration failure post-mortem 105' : 'Routine board message ' + i,
@@ -284,20 +286,20 @@ const { removeBoards } = require('./helpers/board_cleanup');
                         status: 'complete',
                         total: 1,
                         results: [{
-                            session_id: 'board:core-infra',
-                            project: 'core-infra',
+                            session_id: 'board:core-infra${__boardRun}',
+                            project: 'core-infra${__boardRun}',
                             type: 'group',
                             hits: [{
                                 role: 'board',
                                 excerpt: 'CRITICAL: Database migration failure post-mortem 105',
                                 match_offsets: [[10, 28]],
-                                locator: { project: 'core-infra', message_id: 105 }
+                                locator: { project: 'core-infra${__boardRun}', message_id: 105 }
                             }]
                         }]
                     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
                 }
 
-                if (u.includes('/core-infra/messages')) {
+                if (u.includes('/core-infra${__boardRun}/messages')) {
                     const parsedUrl = new URL(u, window.location.origin);
                     const limit = parseInt(parsedUrl.searchParams.get('limit') || '50', 10);
                     const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
@@ -354,7 +356,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
         console.log('ALL REAL LANDING AND NAVIGATION ASSERTIONS PASSED');
     } finally {
-        await removeBoards(ev, ['core-infra']);
+        await removeBoards(ev, ["core-infra" + __boardRun]);
         await client.close();
     }
 })();

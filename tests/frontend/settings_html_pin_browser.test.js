@@ -15,7 +15,7 @@ const GOLDEN = path.join(__dirname, 'settings_html_pin.golden.json');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const TEAM = 'html-pin-team';
+    const TEAM = 'html-pin-team' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const S = `(window.__coralStatic || '/static/')`;
     const got = {};
     try {
@@ -31,7 +31,7 @@ const GOLDEN = path.join(__dirname, 'settings_html_pin.golden.json');
         await ev(`import(${S} + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: (document.getElementById('pin-host') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pin-host' }))) })).then(() => true)`);
         await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'the Team settings', 15000);
         // the prompt texts are the agent docs', not this page's markup: their bodies are blanked so the golden does not move with them
-        const snap = () => ev(`(() => { const c = document.getElementById('team-settings-workspace').cloneNode(true); c.querySelectorAll('.prompt-inspection-card pre').forEach(p => { p.textContent = '(prompt text)'; }); return c.outerHTML.replace(/custom-[a-z0-9]+/g, 'custom-ID'); })()`); // a new preset's id is made per run
+        const snap = () => ev(`(() => { const c = document.getElementById('team-settings-workspace').cloneNode(true); c.querySelectorAll('.prompt-inspection-card pre').forEach(p => { p.textContent = '(prompt text)'; }); return c.outerHTML.split(${JSON.stringify(TEAM)}).join('html-pin-team').replace(/custom-[a-z0-9]+/g, 'custom-ID'); })()`); // a new preset's id is made per run
         got.settings_open = await snap();
         await ev(`document.querySelector('.preset-editor summary').click(); document.querySelector('.preset-new').click(); true`); // the presets editor with a new preset open
         await waitFor(`!!document.querySelector('.preset-editor input[name=preset_name]')`, 'the preset editor', 5000);
