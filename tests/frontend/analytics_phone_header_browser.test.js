@@ -6,12 +6,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, waitStable } = require('./helpers/wait');
 const { TOUCH_AREA } = require('./helpers/touch_area');
 
 (async () => {
-    const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install } = await connect();
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); await sleep(350); /* sleep-ok: a screenshot waits out transitions */ fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    // #26350: wait for actual chart/layout and finite transitions; the live dot intentionally pulses forever.
+    const settled = () => waitStable(ev, `(() => { const root = document.getElementById('cost-dashboard-view'); if (!root || root.getAnimations({ subtree: true }).some(a => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity && a.effect?.target?.getClientRects().length)) return null; return [...root.querySelectorAll('*')].filter(e => e.getClientRects().length && !e.classList.contains('cost-live-dot')).map(e => { const r = e.getBoundingClientRect(); return [e.tagName, r.x, r.y, r.width, r.height, e.matches('svg') ? e.innerHTML : '']; }); })()`, 'Analytics chart and layout', 120, { timeout: 8000, accept: rows => !!rows?.length });
+    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); await settled(); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const stub = () => ev(`(() => { const R = window.fetch; const json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } })); window.__sumReads = 0;
         window.fetch = (u, o) => { const url = String(u && u.url || u);
             if (url.includes('/api/token-usage/summary')) { window.__sumReads++; return json({ totals: { input_tokens: 10000, output_tokens: 2000, cost_usd: 4, num_requests: 52 }, by_model: [], by_thinking: [], by_agent_type: [], by_agent: [] }); }
@@ -32,7 +34,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             await waitFor(`document.getElementById('cost-total-cost')?.textContent === '$4.00'`, `${W}: the summary`, 15000);
             await ev(`import((window.__coralStatic || '/static/') + 'analytics_views.js').then(m => m.selectView('overview')).then(() => true)`);
             await waitFor(`document.getElementById('cost-dashboard-view').hasAttribute('data-phone-item') && ${shown('#cost-view-title')}`, `${W}: the Overview screen`, 8000);
-            await sleep(400); /* sleep-ok: the page draws its chart after the read */
+            await settled();
             const m = await ev(`(() => { const B = ${box}, q = s => document.querySelector(s);
                 return { head: B(q('#cost-dashboard-view .cost-header-left')), back: B(q('#cost-dashboard-view .cost-phone-back')), backWords: B(q('#cost-dashboard-view .cost-phone-back > span')), title: B(q('#cost-view-title')), refresh: B(q('#cost-dashboard-view .cost-phone-refresh')), more: B(q('#cost-dashboard-view .cost-phone-more')),
                     updated: B(q('#cost-live-indicator')), titleFs: parseFloat(getComputedStyle(q('#cost-view-title')).fontSize), updFs: parseFloat(getComputedStyle(q('#cost-live-indicator')).fontSize),
