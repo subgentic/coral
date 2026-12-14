@@ -676,7 +676,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         const key = itemKey(item), link = linkOf(item), name = readableName(item);
         if (model.scope && link) {
             importOnce('./preview_pane.js').then(m => m.openArtifactTab(link.hex ? `coral://artifacts/${link.hex}` : item.uri || '', {
-                server: link.server, filename: name, mediaType: item.media_type,
+                server: link.server, filename: name, mediaType: item.media_type, opener,
+                onClose: () => { const back = opener?.isConnected ? opener : root?.querySelector(`tr[data-key="${CSS.escape(key)}"] .dt-primary`); back?.focus({ preventScroll: true }); },
                 contentURL: link.contentURL, externalURL: link.preview ? undefined : link.url,
                 tagging: link.hex ? { project: model.project, tags: item.tags, review: item.review, editable: local(), offer: teamTags, onChange: tags => retag(link.hex, tags) } : undefined, // the tags in the preview's head (#8594)
             }));
