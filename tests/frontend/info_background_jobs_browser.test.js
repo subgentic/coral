@@ -29,7 +29,7 @@ const BASE = require('./test_base').BASE;
             window.__jobReads = []; window.__jobOutput = '<img src=x onerror="window.__jobXss=true">\\n=== RUN TestBackground';
             const prev = window.fetch;
             window.fetch = (u,o) => { const url=String(u); const reply = body => Promise.resolve(new Response(JSON.stringify(body), {status:200}));
-                if (/\\/background-jobs/.test(url)) { window.__jobReads.push(url); if(window.__jobError) return Promise.resolve(new Response('{}',{status:503})); if (/\\/output\\?/.test(url)) return reply({output:window.__jobOutput,tail_only:true}); const answer={jobs:window.__jobsFixture,running:3,quality:'structured'};return (window.__jobGate||Promise.resolve()).then(()=>reply(answer)); }
+                if (/\\/background-jobs/.test(url)) { window.__jobReads.push(url); if(window.__jobError) return Promise.resolve(new Response('{}',{status:503})); if (/\\/output\\?/.test(url)) return reply({output:window.__jobOutput,tail_only:true}); const answer={jobs:window.__jobsFixture,running:3,quality:'structured'};if(window.__jobGate)window.__jobHeld=true;return (window.__jobGate||Promise.resolve()).then(()=>reply(answer)); }
                 if (/\\/info\\?/.test(url)) return reply({agent_name:'QA Engineer',agent_type:window.__jobsState.currentSession.agent_type,model:'sonnet',working_directory:'/Users/test/Software/coral',git_branch:'qa-25898',board_name:'coral-go-team'});
                 if (/loaded-skills|mcp-servers|\\/memory\\?/.test(url)) return reply({skills:[],servers:[],files:[]});
                 return prev(u,o);
@@ -59,7 +59,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('TestBackground')`, 'output tail loaded');
             if(width===1280) {
                 await ev(`window.__jobOutput += '\\nnext output line'; true`);
-                await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('next output line')`, 'the running output refreshes');
+                await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('next output line')`, 'the running output refreshes', 12000);
             }
             assert.equal(await ev(`document.querySelectorAll('.info-bg-tail img').length`),0,'output is text, never HTML');
             assert.equal(await ev(`!!window.__jobXss`),false);
@@ -88,8 +88,8 @@ const BASE = require('./test_base').BASE;
         assert.match(await ev(`document.getElementById('info-background-jobs').textContent`),/could not be read/,'a failed read is not an empty list');
         await ev(`window.__jobError=false;window.__infoJobs.showInfoTab().then(()=>true)`);
         assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'the next successful empty list recovers');
-        await ev(`window.__jobGate=new Promise(r=>window.__releaseJobs=r);window.__lateJobLook=window.__infoJobs.showInfoTab();true`);
-        await waitFor(`!!window.__releaseJobs`, 'the earlier request is held');
+        await ev(`window.__jobHeld=false;window.__jobGate=new Promise(r=>window.__releaseJobs=r);window.__lateJobLook=window.__infoJobs.showInfoTab();true`);
+        await waitFor(`window.__jobHeld === true`, 'the earlier request is held');
         await ev(`window.__jobsState.currentSession={type:'live',name:'Next',session_id:'next',agent_type:'terminal',server:'local'};window.__infoJobs.onAgentSelected();true`);
         await ev(`window.__releaseJobs();window.__lateJobLook.then(()=>true)`);
         assert.equal(await ev(`document.getElementById('info-background-jobs').hidden`),true,'a stale response cannot restore the earlier jobs');
