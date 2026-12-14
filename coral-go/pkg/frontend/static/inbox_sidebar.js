@@ -6,6 +6,7 @@ import { multipleServers, serverColumns, serverMatches, syncServerField, serverL
 import { onAccountForgotten } from './local_store.js';
 import { plural } from './format.js';
 import { keepMenuOnScreen } from './menu_fit.js';
+import { menuMove } from './menu_keys.js';
 import { rememberFocus } from './dom_morph.js';
 import { onArtifactsRev } from './artifacts_feed.js';
 import { needsYou, askedRow } from './asked_before_restart.js';
@@ -2092,7 +2093,7 @@ function openSavedPage(id) {
         else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target === toggle) { e.preventDefault(); if (!isOpen) openMenu(); }
         else if (isOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && menu.contains(e.target)) {
             e.preventDefault(); const items = menuItems(), at = items.indexOf(e.target);
-            items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+            items[menuMove(e.key, items.length, at)]?.focus();
         }
     });
     wrap.addEventListener('focusout', e => { if (openMore && openMore.wrap === wrap && !wrap.contains(e.relatedTarget)) closeMore(false); }); // Tab out of the menu closes it
