@@ -28,6 +28,11 @@ const BASE = require('./test_base').BASE;
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:false});
    await ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');state.currentSession={type:'live',name:${JSON.stringify(author.name)},session_id:'${author.sid}',board_project:'${B}',working_directory:'/tmp'};const {showView}=await import((window.__coralStatic||'/static/')+'utils.js');showView('live-session-view');document.getElementById('agentic-state').classList.remove('collapsed');const f=await import((window.__coralStatic||'/static/')+'changed_files.js');f.initFileSearch();f.syncFilesViewerSession();document.getElementById('agentic-tab-artifacts').click();})()`);
    await waitFor(`!!document.querySelector('#agentic-panel-artifacts [data-key="${hex}"] .dt-primary')`,'agent artifact row',10000);
+   if(width===1280){
+    await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'preview_pane.js');m.openArtifactTab('coral://artifacts/${hex}',{server:'local',filename:'cancelled-loading.md'});m.closeAllTabs();const {importOnce}=await import((window.__coralStatic||'/static/')+'import_once.js');await importOnce('./artifact_toolbar.js');})()`);
+    await ev(framesJs(3));
+    assert.ok(await ev(`!document.getElementById('preview-pane').getClientRects().length`),'closing during toolbar loading never resurrects the preview');
+   }
    await ev(`(()=>{const row=document.querySelector('#agentic-panel-artifacts [data-key="${hex}"] .dt-primary');row.focus();row.click();})()`);
    await waitFor(`document.getElementById('preview-body')?.textContent.includes('Paragraph 179')`,'agent preview',10000);
    await ev(`window.showConfirmModal('Keep reading','A dialog above the preview',()=>{})`);
