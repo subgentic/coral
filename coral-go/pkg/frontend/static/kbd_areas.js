@@ -263,7 +263,11 @@ function wire() {
         const { name, agentType, sessionId, server } = row.dataset;
         importOnce('./sessions.js').then(async m => { await m.selectLiveSession(name, agentType, sessionId, server); $('live-view-btn-terminal')?.click(); }).catch(() => {});
     }, true);
-    document.addEventListener('keydown', e => { if (pendingKey(e)) e.stopImmediatePropagation(); }, true);
+    document.addEventListener('keydown', e => {
+        if (e.isComposing || e.keyCode === 229) return;
+        // A row confirmation and scoped search precede the lists' and old global keys.
+        if (pendingKey(e) || (e.key === '/' && onKey(e))) e.stopImmediatePropagation();
+    }, true);
     document.addEventListener('keydown', onKey);
     document.addEventListener('keydown', e => { // a key that moves in an area, whoever handles it: the marks show and the first use says how the keys go
         if (/^(Arrow(Up|Down|Left|Right)|Home|End|F6)$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !inTerminal(e.target) && (e.key === 'F6' || areaOf(e.target))) { document.documentElement.dataset.kbd = '1'; showHint(); }
