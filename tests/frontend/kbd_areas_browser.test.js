@@ -165,6 +165,65 @@ const BASE = require('./test_base').BASE;
         await waitWhere(new RegExp('^' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'K comes back');
         await key('ArrowLeft');
         await waitWhere(/^side:/, 'Left goes back to the folders');
+
+        console.log('7. G-jumps use the live top tabs; no page jump while typing or letters are off');
+        for (const [letter, tab] of [['a','agents'],['u','automations'],['s','skills'],['q','queue'],['n','tokens'],['d','docs'],['i','hub-inbox']]) {
+            await key('g'); await key(letter);
+            await waitFor(`document.getElementById('nav-tab-${tab}').getAttribute('aria-current') === 'page'`, `G ${letter} opens ${tab}`);
+        }
+        await key('g'); await key('a'); await key('ArrowDown');
+        await waitFor(`document.activeElement.matches('li.session-group-item[data-session-id], li.session-group-header')`, 'agent list by keyboard');
+        if(await ev(`document.activeElement.matches('li.session-group-header')`)) await key('ArrowDown');
+        check(await ev(`document.getElementById('live-sessions-list').getAttribute('role')==='tree'`),'agent list has tree semantics');
+        await key('z'); await waitFor(`document.getElementById('confirm-modal').getClientRects().length>0`, 'Sleep/Wake uses its existing confirmation'); await key('Escape');
+        await key('g'); await key('i');
+        await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('tasks')).then(()=>true)`);
+        await waitFor(`document.querySelector('#group-table-view .dt-table')`, 'Tasks table returns');
+        await ev(`import((window.__coralStatic||'/static/')+'kbd_areas.js').then(m=>{window.__kbdModule=m;return true;})`);
+        console.log('8. Shared list row actions for Inbox, Tasks, Goals, Artifacts and Automations');
+        // The actual shared renderer owns the callbacks, menu, selection and redraw. No backend mutation.
+        await ev(`(async()=>{
+            window.__IR = await import((window.__coralStatic||'/static/')+'inbox_row.js');
+            window.__keyCalls=[];
+            window.__mountKeys = kind => {
+                const IR=window.__IR, root=document.getElementById('group-table-view');root.dataset.group=kind==='Inbox'?'hub-inbox:needs':'keys:'+kind;
+                const list=IR.rowList({label:kind+' list',select:true,star:true});
+                const models=[1,2,3].map(id=>({key:kind+'-'+id,kind:'task',title:kind+' row '+id,
+                    open:{run:()=>window.__keyCalls.push('open:'+id)},
+                    select:{checked:false,onChange:v=>window.__keyCalls.push('select:'+id+':'+v)},
+                    star:{on:false,run:()=>window.__keyCalls.push('star:'+id)},
+                    actions:[{label:'Approve',run:()=>window.__keyCalls.push('approve:'+id)},{label:'Request changes',run:()=>window.__keyCalls.push('changes:'+id)},{label:'Reply',run:()=>window.__keyCalls.push('reply:'+id)}],
+                    more:[{label:'Dismiss',run:()=>{window.__keyCalls.push('dismiss:'+id);IR.swapRows(list,[...list.querySelectorAll('.ir-row')].filter(r=>r.dataset.rowKey!==kind+'-'+id));}}]
+                }));
+                list.append(...models.map(m=>IR.rowOf(m)));root.replaceChildren(list);list.querySelector('.ir-row').focus();return true;
+            };return true;
+        })()`);
+        for (const kind of ['Inbox','Tasks','Goals','Artifacts','Automations']) {
+            await ev(`window.__mountKeys(${JSON.stringify(kind)});true`);
+            await key('j');
+            check(await ev(`document.activeElement.dataset.rowKey === ${JSON.stringify(kind+'-2')}`), kind+': J reaches next row');
+            check(await ev(`document.activeElement.closest('.ir-list').getAttribute('role')==='grid' && document.activeElement.getAttribute('role')==='row'`),kind+': a named keyboard composite');
+            await key('k'); await key('Enter');
+            check(await ev(`window.__keyCalls.includes('open:1')`),kind+': Enter opens');
+            await key('x');check(await ev(`document.querySelector('.ir-row input[type=checkbox]').checked`),kind+': X selects');
+            await key('.');await waitFor(`!!document.querySelector('[role=menu]:not([hidden])')`,kind+': the row menu opens');await key('Escape');
+            if(kind==='Inbox') {
+                await ev(`document.querySelector('.ir-row').focus();true`);
+                await key('a');check(await ev(`!window.__keyCalls.includes('approve:1') && !!document.querySelector('.kbd-row-confirm')`),'A only asks');
+                await key('Escape');check(await ev(`!window.__keyCalls.includes('approve:1')`),'Esc cancels approval');
+                await key('a');await key('Enter');check(await ev(`window.__keyCalls.includes('approve:1')`),'Enter confirms approval once');
+                for(const [letter,result] of [['d','changes'],['r','reply'],['s','star']]) {await key(letter);check(await ev(`window.__keyCalls.includes('${result}:1')`),'Inbox '+letter+' invokes the same row callback');}
+                await key('e');check(await ev(`window.__keyCalls.includes('dismiss:1') && document.activeElement.dataset.rowKey==='Inbox-2'`),'Dismiss moves focus to the next surviving row');
+            }
+            await ev(`window.__keyCalls=[];true`);
+        }
+        console.log('9. Letter switch, fields and the grouped help');
+        await ev(`window.__kbdModule.setLetters(false);true`);const offPage=await page();await key('g');await key('a');check(await page()===offPage,'G-jumps switch off with row letters');await key('j');check(await ev(`document.activeElement.dataset.rowKey==='Automations-1'`),'J is off');await key('ArrowDown');check(await ev(`document.activeElement.dataset.rowKey==='Automations-2'`),'arrows remain on');
+        await ev(`window.__kbdModule.setLetters(true);true`);
+        await key('?');await waitFor(`document.getElementById('shortcuts-modal').getClientRects().length>0`, 'help opens');
+        const help=await ev(`document.getElementById('shortcuts-body').textContent`);
+        for(const words of ['G then','Inbox rows','Approve','Agents','Sleep','Terminal','Review','row’s menu']) check(help.includes(words),'help includes '+words);
+        await key('Escape');
     } catch (e) { problems.push(e.message.slice(0, 300)); }
     if (problems.length) { console.log('FAIL\n  ' + problems.join('\n  ')); process.exit(1); }
     console.log('PASS');
