@@ -76,6 +76,7 @@
 .info-bg-note { margin: 0; color: var(--text-muted); font-size: var(--fs-base); }
 .info-bg-retention { padding: 6px 0 0 37px; }
 @media (max-width: 767px), (pointer: coarse) {
-    .info-bg .list-row { min-height: var(--control-touch-height, 44px); }
-    .info-bg-job { padding-block: 9px 10px; }
+    .info-bg .list-row { min-height: var(--control-touch-height, 44px); padding-block: 9px 10px; }
+    .info-bg-job, .info-bg-job:first-child { padding: 0; }
+    .info-bg-job:first-child .info-bg-row { padding-top: 2px; }
 }
