@@ -1,7 +1,6 @@
 /* A .diff or .patch artifact in the diff viewer (#26349): each file of the patch in the read-only unified merge view the Files panel and the preview pane's Diff use, with their colours.
  * Loaded only for such a file. Agents upload plain 'diff --git' patches, 'git format-patch' mail (its headers and message are shown above the files) and combined diffs of a merge
  * ('diff --cc', '@@@' hunks, a prefix column per parent): the merge view compares two texts, so a combined file is shown as its text. View text returns to the whole file as text. */
-import { escapeHtml } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
 import { loadCodeMirror } from './vendor_loader.js';
 import { getCm, getLangExtension, getLangFromPath, diffMergeView, plainWholeLineMarks, cmHost, cmTheme } from './cm_util.js';
@@ -11,9 +10,6 @@ await loadStyles('artifact_patch.css');
 const FILE_START = /^diff --(?:git|cc|combined) /;
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const COMBINED_HUNK = /^(@{3,}) /;
-
-/** Whether a file is a patch by its name or type. */
-export const isPatchName = (path, type) => /\.(?:diff|patch)$/i.test(path || '') || /^text\/x-(?:diff|patch)$/i.test(type || '');
 
 function pathOf(line, side) { // '--- a/x' -> 'x'; '/dev/null' stays
     let p = line.slice(4).replace(/\t.*$/, '').trim();
@@ -125,8 +121,16 @@ export async function renderPatch(el, text, { path, showText, isStale = () => fa
         section.className = 'artifact-patch-file';
         const sides = seg.combined ? null : sidesOf(seg);
         const name = nameOf(seg), renamed = seg.oldPath && seg.newPath && seg.oldPath !== seg.newPath && seg.oldPath !== '/dev/null' && seg.newPath !== '/dev/null';
-        const stat = sides ? `<span class="artifact-patch-stat"><span class="artifact-patch-add">+${sides.added}</span> <span class="artifact-patch-del">−${sides.removed}</span></span>` : '<span class="artifact-patch-stat">merge</span>';
-        section.innerHTML = `<div class="artifact-patch-head"><span class="artifact-patch-name">${renamed ? `${escapeHtml(seg.oldPath)} → ` : ''}${escapeHtml(name)}</span>${stat}</div>`;
+        const head = document.createElement('div'), label = document.createElement('span'), stat = document.createElement('span');
+        head.className = 'artifact-patch-head'; label.className = 'artifact-patch-name'; stat.className = 'artifact-patch-stat';
+        label.textContent = renamed ? `${seg.oldPath} \u2192 ${name}` : name;
+        if (sides) {
+            const add = document.createElement('span'), del = document.createElement('span');
+            add.className = 'artifact-patch-add'; add.textContent = `+${sides.added}`;
+            del.className = 'artifact-patch-del'; del.textContent = `\u2212${sides.removed}`;
+            stat.append(add, ' ', del);
+        } else stat.textContent = 'Merge';
+        head.append(label, stat); section.append(head);
         const notes = seg.header.filter(l => HEADER_NOTE.test(l));
         if (seg.combined) notes.push('A combined diff of a merge: one column per parent, shown as text.');
         if (notes.length) { const p = document.createElement('p'); p.className = 'artifact-patch-meta'; p.textContent = notes.join(' · '); section.append(p); }

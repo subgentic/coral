@@ -94,7 +94,7 @@ const STUB = `(() => {
                 return { names: files.map(f => f.querySelector('.artifact-patch-name').textContent), stats: files.map(f => f.querySelector('.artifact-patch-stat').textContent), raw: files[0].querySelector('.artifact-patch-raw')?.textContent || '', meta: files[0].querySelector('.artifact-patch-meta')?.textContent || '' }; })()`);
             console.log('   ' + w + ' cc ' + JSON.stringify({ names: c.names, stats: c.stats, meta: c.meta }));
             assert.deepEqual(c.names, ['app/main.go', 'README.md']);
-            assert.deepEqual(c.stats, ['merge', '+1 −1']);
+            assert.deepEqual(c.stats, ['Merge', '+1 −1']);
             assert.ok(c.raw.startsWith('@@@ -1,3 -1,3 +1,7 @@@') && c.raw.includes('++<<<<<<< HEAD') && c.raw.includes('+ func main() { println("theirs") }'), 'the combined file is its text, both prefix columns kept: ' + c.raw);
             assert.match(c.meta, /combined diff/);
             fit = await pageFits();

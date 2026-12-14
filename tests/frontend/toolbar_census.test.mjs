@@ -28,6 +28,7 @@ export const NOT_A_TOOLBAR = {
     'cloud-automation-bar': 'the Automations page line under the title (automations_cloud.css, #20207): the computer bar and one quiet sentence, not a row of controls',
     'queue-tab-bar': 'the Queue tab\'s one line with its computer picker (queue_tab.css, #18093): a label and a menu above the table, not a row of controls',
     'team-pause-bar': 'the one status line under the team page header while the team is paused (team_pause.css, #15331): a sentence and a Resume button, not a row of controls',
+    'artifact-patch-bar': 'a .diff or .patch file in the viewer (artifact_patch.css, #26349): the file count and one View text button above the files, as the HTML preview\'s View source sits above its page, not a toolbar row',
     'av-bar': 'the version chip on the file viewer\'s one header row (artifact-comments.css, #12223): the previous and next buttons around the chip, not a row of its own',
     'cols-hidden-bar': 'the one quiet line over a table that says how many columns it left out to fit (data_table_hidden.css, #11943): a label and a menu, not a row of controls',
     'agent-ui-expanded-bar': 'the expanded agent page\'s own frame', 'availability-toolbar': 'a status header', 'chat-find-bar': 'the in-chat find box', 'docs-toolbar': 'the docs page header', 'dt-bar': 'the table\'s selection step bar',
