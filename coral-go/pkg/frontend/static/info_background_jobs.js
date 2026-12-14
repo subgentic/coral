@@ -108,7 +108,8 @@ async function refresh() {
 }
 export async function showBackgroundJobs({ name, sid, server, current, type }) {
     clearBackgroundJobs();
-    if (!sid || isCloud() || !isLocalServer(server) || !['claude', 'codex', 'agy', 'antigravity'].includes(type)) return;
+    if (isCloud() || !isLocalServer(server)) return;
+    if (!sid || !['claude', 'codex', 'agy', 'antigravity'].includes(type)) return;
     ensure(); view = { sid, server, current, type, base: `/api/sessions/live/${encodeURIComponent(name)}/background-jobs` };
     await refresh();
     if (!view || !current()) return;
