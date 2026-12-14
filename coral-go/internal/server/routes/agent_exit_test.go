@@ -374,3 +374,27 @@ func TestOnlyAPersonsWakeResetsTheAutoResumeCount(t *testing.T) {
 	assert.Equal(t, 3, wake(false), "an agent's wake leaves the count")
 	assert.Equal(t, 0, wake(true), "a person's wake resets it")
 }
+
+// #26404: an "agent stopped" popup that reached a dashboard late said an agent had stopped when a
+// person had already restarted it, and read as a new exit.
+func TestExitNoticeNotDeliveredOnceTheAgentRunsAgain(t *testing.T) {
+	r := newExitRig(t)
+	a := r.agent(1, "Codex Tester", "")
+	r.h.AgentsSlept(context.Background(), []string{a})
+	r.takeTimers()[0].f()                                                       // the burst's notice is queued for the dashboards
+	require.NoError(t, r.ss.SetSessionSleeping(context.Background(), a, false)) // restarted before any dashboard was connected
+	assert.Empty(t, r.dashboard(), "a dashboard that connects now is not told about an exit that is over")
+	assert.Len(t, r.notices(), 1, "the board post is a record and stays")
+}
+
+func TestExitNoticeStillDeliveredWhileTheAgentIsStoppedAndSaysWhen(t *testing.T) {
+	r := newExitRig(t)
+	a := r.agent(1, "Codex Tester", "")
+	b := r.agent(2, "Other", "")
+	r.h.AgentsSlept(context.Background(), []string{a, b})
+	r.takeTimers()[0].f()
+	require.NoError(t, r.ss.SetSessionSleeping(context.Background(), a, false)) // one of two is running again
+	got := r.dashboard()
+	require.Len(t, got, 1)
+	assert.Regexp(t, `\(stopped at \d\d:\d\d\)$`, got[0].Message)
+}
