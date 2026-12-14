@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
-const GROUPS = ['Navigation', 'Chat', 'Search', 'Dialogs'];
+const GROUPS = ['Move between areas', 'Move in a list', 'Navigation', 'Chat', 'Search', 'Dialogs']; // the first two are the keyboard areas' (task #26358)
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -69,7 +69,7 @@ const GROUPS = ['Navigation', 'Chat', 'Search', 'Dialogs'];
             check(d.title === 'Keyboard shortcuts' && d.role === 'dialog' && d.labelled, `${tag}: a labelled dialog titled Keyboard shortcuts: ${d.title}`);
             check(JSON.stringify(d.headings) === JSON.stringify(GROUPS), `${tag}: the groups ${GROUPS} in order: ${JSON.stringify(d.headings)}`);
             check(d.groups === GROUPS.length, `${tag}: one list per group: ${d.groups}`);
-            check(d.rows.length === 18, `${tag}: 18 rows (17 plus the J or K row; Any letter is task #25989's): ${d.rows.length}`);
+            check(d.rows.length === 25, `${tag}: 25 rows (17, the J or K row, and the seven of the two area groups; Any letter is task #25989's): ${d.rows.length}`);
             check(!d.overflowX && d.contentW <= d.viewW + 1, `${tag}: no sideways overflow (the dialog is ${d.contentW} of ${d.viewW})`);
             for (const r of d.rows) {
                 check(r.kbdCount >= 1 && r.dtOnlyKbd, `${tag}: "${r.what}" keys are <kbd> chips (${r.kbdCount})`);
@@ -93,7 +93,9 @@ const GROUPS = ['Navigation', 'Chat', 'Search', 'Dialogs'];
             if (d.overflow > 0) { // a keyboard user can scroll it: Tab from Close reaches the body, then PageDown scrolls down and Home back up
                 await ev(`document.getElementById('shortcuts-close').focus(); true`);
                 await Input.dispatchKeyEvent({ type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await settle(150);
-                check(await ev(`document.activeElement.id`) === 'shortcuts-body', `${tag}: Tab from Close reaches the list: ${await ev('document.activeElement.id || document.activeElement.tagName')}`);
+                check(await ev(`document.activeElement.id`) === 'shortcuts-search', `${tag}: Tab from Close reaches the search box first: ${await ev('document.activeElement.id')}`);
+                await ev(`document.getElementById('shortcuts-body').focus(); true`);
+                check(await ev(`document.activeElement.id`) === 'shortcuts-body', `${tag}: the list is a Tab stop after it: ${await ev('document.activeElement.id || document.activeElement.tagName')}`);
                 // a key's scroll is animated: read the position once it has stopped moving, not after a fixed wait (#17868: Home read the PageDown's animation, 233 to 426)
                 for (const [k, vk, dir] of [['PageDown', 34, 1], ['Home', 36, -1]]) { const top = () => ev(`document.getElementById('shortcuts-body').scrollTop`); const before = await top(); await Input.dispatchKeyEvent({ type: 'rawKeyDown', key: k, code: k, windowsVirtualKeyCode: vk }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: vk }); let after = before; for (let i = 0, still = 0; i < 40 && still < 3; i++) { await settle(100); const now = await top(); still = now === after && now !== before ? still + 1 : 0; after = now; } check(dir > 0 ? after > before : after < before, `${tag}: ${k} scrolls the list (${before} to ${after})`); }
             }

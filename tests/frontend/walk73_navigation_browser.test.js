@@ -53,7 +53,7 @@ const TEAM = `qa-walk73-${Date.now() % 100000}`;
         await ev(`document.getElementById('jump-modal').style.display = 'none'; true`);
         await ev(`import((window.__coralStatic || '/static/') + 'shortcuts.js').then(m => m.showShortcuts()).then(() => true)`);
         check(await ev(`[...document.querySelectorAll('#shortcuts-body .kbd-row')].some(e => e.querySelector('dt').textContent === '/' && /Agents page/.test(e.querySelector('dd').textContent))`), 'the slash shortcut explains its page scope');
-        assert.ok(await ev(`document.querySelectorAll('#shortcuts-body .kbd-group').length === 4`), 'the lazy dialog keeps its four groups');
+        assert.ok(await ev(`document.querySelectorAll('#shortcuts-body .kbd-group').length === 6`), 'the lazy dialog has its six groups (two for the keyboard areas, task #26358)');
         await shot('shortcuts-1920');
         assert.deepEqual(problems, []);
         console.log('walk73_navigation: ok');

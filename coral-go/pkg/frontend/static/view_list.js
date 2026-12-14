@@ -93,7 +93,7 @@ function wireKeys(nav) {
         if (!b || e.altKey || e.ctrlKey || e.metaKey) return;
         if (b.dataset.fold && nav._onFold && !nav.closest('.view-list')?._tabs && ((e.key === 'ArrowRight' && b.dataset.fold === 'shut') || (e.key === 'ArrowLeft' && b.dataset.fold === 'open'))) { e.preventDefault(); nav._onFold(b.dataset.foldKey, e.key === 'ArrowRight'); return; } // a group's head: Right unfolds it, Left folds it, as in a tree
         const items = [...nav.querySelectorAll('.view-list-item')].filter(x => !x.disabled), i = items.indexOf(b);
-        const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? Math.min(items.length - 1, i + 1) : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? Math.max(0, i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : -1;
+        const across = !!nav.closest('.view-list')?._tabs, to = e.key === 'ArrowDown' || (across && e.key === 'ArrowRight') ? Math.min(items.length - 1, i + 1) : e.key === 'ArrowUp' || (across && e.key === 'ArrowLeft') ? Math.max(0, i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : -1;
         if (to < 0) return;
         e.preventDefault();
         for (const x of items) x.tabIndex = x === items[to] ? 0 : -1;
