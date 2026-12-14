@@ -586,6 +586,10 @@
       "coral-go/pkg/frontend/static/websocket.js",
       "coral-go/pkg/frontend/templates/includes/views/inbox.html"
     ],
+    "info_background_jobs_browser.test.js": [
+      "coral-go/pkg/frontend/static/info_tab.js",
+      "coral-go/pkg/frontend/static/state.js"
+    ],
     "js_unused.test.mjs": [
       "coral-go/pkg/frontend/**",
       "coral-go/pkg/frontend/static/**"
