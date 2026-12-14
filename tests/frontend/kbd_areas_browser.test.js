@@ -228,6 +228,21 @@ const BASE = require('./test_base').BASE;
             }
             await ev(`window.__keyCalls=[];true`);
         }
+        // #26395: action callbacks redraw the shared list; the removed final row must
+        // go back one, and a middle row must go forward, including inline approval.
+        for (const label of ['Done', 'Dismiss', 'Approve']) for (const at of [1, 2, 3]) {
+            await ev(`(() => {
+                const IR=window.__IR, root=document.getElementById('group-table-view');root.dataset.group='hub-inbox:needs';
+                const list=IR.rowList({label:'Removal focus'});
+                const models=[1,2,3].map(id=>({key:'remove-'+id,kind:'task',title:'Removal row '+id,
+                    actions:[{label:${JSON.stringify(label)},run:()=>IR.swapRows(list,[...list.querySelectorAll('.ir-row')].filter(r=>r.dataset.rowKey!=='remove-'+id))}]}));
+                list.append(...models.map(m=>IR.rowOf(m).row));root.replaceChildren(list);
+                list.querySelector('[data-row-key="remove-${at}"]').focus();return true;
+            })()`);
+            await key(label==='Approve'?'a':'e'); if(label==='Approve') await key('Enter');
+            check(await ev(`document.activeElement.dataset.rowKey==='remove-${at===3?2:at+1}'`),label+': removing row '+at+' focuses its next row, or the previous at the end');
+            check(await ev(`document.activeElement!==document.body`),label+': focus never lands on body');
+        }
         console.log('9. Letter switch, fields and the grouped help');
         await ev(`window.__mountKeys('Automations');true`);
         await ev(`window.__kbdModule.setLetters(false);true`);const offPage=await page();await key('g');await key('a');check(await page()===offPage,'G-jumps switch off with row letters');await key('j');check(await ev(`document.activeElement.dataset.rowKey==='Automations-1'`),'J is off');await key('ArrowDown');check(await ev(`document.activeElement.dataset.rowKey==='Automations-2'`),'arrows remain on');

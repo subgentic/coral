@@ -407,7 +407,7 @@ export function swapRows(listEl, nodes) {
     listEl.replaceChildren(...[...listEl.children].filter(n => n.classList.contains('ir-head')), ...nodes); if (flags) for (const n of nodes) flags.flagNow(n); // flags set before the focus below (task #25461)
     const byKey = k => k == null ? null : [...listEl.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === k);
     if (place) { const r = byKey(place.key); sc.scrollTop = r ? sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - place.off : Math.min(place.top, sc.scrollHeight - sc.clientHeight); }
-    if (focus) { const r = byKey(focus.key), c = r && focus.ctl && r.querySelector(`[data-ir-ctl="${focus.ctl}"]`); r?.classList.add('ir-refocus'); (c || r || (focus.at >= 0 ? visibleRows(listEl)[focus.at] : null) || listEl).focus({ preventScroll: true }); r?.classList.remove('ir-refocus'); } // a control hidden at rest (an off star) is shown while it takes the focus back: a hidden element takes no focus (task #22460)
+    if (focus) { const r = byKey(focus.key), c = r && focus.ctl && r.querySelector(`[data-ir-ctl="${focus.ctl}"]`); r?.classList.add('ir-refocus'); (c || r || (focus.at >= 0 ? visibleRows(listEl)[Math.min(focus.at, visibleRows(listEl).length - 1)] : null) || listEl).focus({ preventScroll: true }); r?.classList.remove('ir-refocus'); } // a control hidden at rest (an off star) is shown while it takes the focus back: a hidden element takes no focus (task #22460)
     if (menu) { const c = byKey(menu.key)?.querySelector(`[data-ir-ctl="${menu.ctl}"]`); if (c) c.click(); }
 }
 
