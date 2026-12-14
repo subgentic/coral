@@ -603,6 +603,8 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
             const as = form.querySelector('input[name="goal-close-state"]:checked')?.value === 'dropped' ? 'dropped' : 'done';
             const why = reason.value.trim() || W.closeReasonDefault(as); // the server needs one line; a person is not made to write it
             try {
+                const { paintInboxAction } = await importOnce('./inbox_action_feedback.js');
+                await paintInboxAction(); // let the disabled submit button paint before preparing the write
                 const r = await goalWrite(model.project, 'goal_close', g.id, `/goals/${g.id}/close`, 'POST', { subscriber_id: OPERATOR_ID, reason: why, state: as });
                 if (!r.ok) throw await failure(r);
                 dlg.close();
