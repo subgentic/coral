@@ -31,19 +31,21 @@ const BASE = require('./test_base').BASE;
             document.querySelector('#live-sessions-list').closest('.sidebar-section').classList.remove('collapsed'); return true;
         })()`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && !!document.querySelector('#live-sessions-list .session-group-item.sleeping')`, 'the team, the folders and the asleep agent', 8000);
-        // the folded 'Asleep · N' row of task #26576 (a button in a list row) sits between the team and the folders: the walk has to stop on it
-        await ev(`document.querySelector('#live-sessions-list > .desktop-team-row').insertAdjacentHTML('afterend', '<li class="teams-show-all teams-asleep-row"><button type="button" class="btn" aria-expanded="false">Asleep · 1</button></li>'); true`);
-        // the asleep agent's row has the keyboard, as in the Operator's photo
-        await ev(`document.querySelector('#live-sessions-list .session-group-item.sleeping').focus(); true`);
-        assert.equal(await where(), 'agent:Plan Sprint', 'the asleep agent has the keyboard: ' + await where());
-        const up = [];
-        let at = await where(); for (let i = 0; i < 8; i++) { const w = await step('ArrowUp', at); if (w === at) break; up.push(w); at = w; }
-        assert.ok(up.some(w => w.startsWith('team:')), 'Up from the asleep agent reaches the team row, not stuck below it: ' + JSON.stringify(up));
-        assert.ok(up.includes('fold'), "the walk up stops on the folded 'Asleep' row: " + JSON.stringify(up));
-        assert.equal(up[up.length - 1].split(':')[0], 'team', 'the walk up ends on the first row, the team: ' + JSON.stringify(up));
-        const down = [];
-        at = await where(); for (let i = 0; i < 8; i++) { const w = await step('ArrowDown', at); if (w === at) break; down.push(w); at = w; }
-        assert.ok(down.includes('agent:Plan Sprint'), 'Down walks back through every row to the asleep agent: ' + JSON.stringify(down));
-        console.log('PASS Up and Down walk every agent-list row, the team row and the asleep agent included: up ' + JSON.stringify(up));
+        // The list is walked twice: without the folded 'Asleep · N' row (task #26576 may not be in the build) and with it, a button in a list row between the team and the folders.
+        for (const withFold of [false, true]) {
+            if (withFold) await ev(`document.querySelector('#live-sessions-list > .desktop-team-row').insertAdjacentHTML('afterend', '<li class="teams-show-all teams-asleep-row"><button type="button" class="btn" aria-expanded="false">Asleep · 1</button></li>'); true`);
+            // the asleep agent's row has the keyboard, as in the Operator's photo
+            await ev(`document.querySelector('#live-sessions-list .session-group-item.sleeping').focus(); true`);
+            assert.equal(await where(), 'agent:Plan Sprint', 'the asleep agent has the keyboard: ' + await where());
+            const up = [];
+            let at = await where(); for (let i = 0; i < 8; i++) { const w = await step('ArrowUp', at); if (w === at) break; up.push(w); at = w; }
+            assert.ok(up.some(w => w.startsWith('team:')), 'Up from the asleep agent reaches the team row, not stuck below it: ' + JSON.stringify(up));
+            assert.equal(up.includes('fold'), withFold, (withFold ? 'the walk up stops on the folded Asleep row: ' : 'no Asleep row, no stop for it: ') + JSON.stringify(up));
+            assert.equal(up[up.length - 1].split(':')[0], 'team', 'the walk up ends on the first row, the team: ' + JSON.stringify(up));
+            const down = [];
+            at = await where(); for (let i = 0; i < 8; i++) { const w = await step('ArrowDown', at); if (w === at) break; down.push(w); at = w; }
+            assert.ok(down.includes('agent:Plan Sprint'), 'Down walks back through every row to the asleep agent: ' + JSON.stringify(down));
+        }
+        console.log('PASS Up and Down walk every agent-list row, the team row and the asleep agent included: ');
     } finally { await client.close(); }
 })().catch(e => { console.error(e.message); process.exit(1); });
