@@ -64,7 +64,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26554: Orchestrator-approved +10 gz start JS (2026-12-14 21:06Z),
 // 394927 -> 394937 on go1.26.11: dedicated Needs you dashboard answer route; CSS unchanged.
 // Task #26576 (asleep teams folded, +96 gz): Orchestrator approved raising to 395200 for the v2148 batch (2026-12-15 01:46Z); measured 395151 with #26588, #26554 and #26576 in (go1.26.11); CSS unchanged. Task #26640 takes about 319 back. Remove once main carries it.
-export const ACCEPTED_START_APP = 395200;
+// rp-2148-split (v2148 without #26640, #26662 and #26573): Orchestrator approved raising to 395260 (2026-12-15 04:40Z); measured 395249 (go1.26.11), since #26640's -319 is not in. Keep it when #26640 returns with #26692 (no lowering mid-batch). Remove once main carries it.
+export const ACCEPTED_START_APP = 395260;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
