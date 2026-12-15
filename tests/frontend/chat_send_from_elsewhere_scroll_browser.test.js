@@ -1,5 +1,6 @@
 // A message another screen sent (a tab, the phone, Needs you) is added to an open chat as a pending bubble without moving a reader who has scrolled up (task #26662).
 // It used to snap every open chat to the bottom, 1,500 px and more at 1280: syncSendsFromRow called addPendingMessage, which always set scrollTop to the end.
+// (The page's own scroll handler sets state.autoScroll from where the reader is; the test sets it the same way, as its box is not the page's scroller.)
 // A send made in this chat's own box scrolls to the bottom only when the reader was already there. Run against an isolated dev server, at 1280 and 390.
 const { connect } = require('./agent_view_harness');
 
@@ -30,7 +31,7 @@ const { connect } = require('./agent_view_harness');
             const pendingCount = () => ev(`document.querySelectorAll('#live-history-messages .chat-bubble.pending').length`);
 
             let sid = await chat();
-            await ev(`document.getElementById('live-history-messages').scrollTop = 1500; true`);
+            await ev(`document.getElementById('live-history-messages').scrollTop = 1500; window.__state.autoScroll = false; true`);
             const before = await top();
             check('the reader is scrolled up 1,500 px in a long chat', before === 1500 && (await gap()) > 1000, `scrollTop ${before}`);
             await ev(`window.__pm.syncSendsFromRow({ session_id: ${JSON.stringify(sid)}, pending_sends: [{ id: 'p1', text: 'sent from the phone', at: new Date(Date.now() - 500).toISOString() }] }); true`);
@@ -38,12 +39,12 @@ const { connect } = require('./agent_view_harness');
             check('and the reader has not moved', (await top()) === before, `scrollTop ${await top()} (was ${before})`);
 
             sid = await chat();
-            await ev(`document.getElementById('live-history-messages').scrollTop = 1500; true`);
+            await ev(`document.getElementById('live-history-messages').scrollTop = 1500; window.__state.autoScroll = false; true`);
             await ev(`window.__pm.addPendingMessage(${JSON.stringify(sid)}, 'typed in this box', Date.now(), { sending: true }); true`);
             check('a send from this chat\'s own box while the reader is scrolled up leaves them where they are', (await top()) === 1500, `scrollTop ${await top()}`);
 
             sid = await chat();
-            await ev(`(() => { const b = document.getElementById('live-history-messages'); b.scrollTop = b.scrollHeight; return true; })()`);
+            await ev(`(() => { const b = document.getElementById('live-history-messages'); b.scrollTop = b.scrollHeight; window.__state.autoScroll = true; return true; })()`);
             check('the reader is at the bottom', (await gap()) <= 1, `gap ${await gap()}`);
             await ev(`window.__pm.addPendingMessage(${JSON.stringify(sid)}, 'typed in this box', Date.now(), { sending: true }); true`);
             check('a send from this chat\'s own box at the bottom keeps the chat at the bottom', (await gap()) <= 1 && (await pendingCount()) === 1, `gap ${await gap()}, bubbles ${await pendingCount()}`);
