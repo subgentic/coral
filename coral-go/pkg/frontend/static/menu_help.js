@@ -53,14 +53,21 @@ export function describe(menu) {
         const line = document.createElement('div');
         line.className = 'menu-help-text'; line.setAttribute('aria-hidden', 'true'); line.id = `menu-help-${++serial}`; line.textContent = HELP[label];
         item.after(line);
+        line.addEventListener('click', e => { e.stopPropagation(); item.click(); }); // the line reads as part of its item: a tap on it runs the item, not the row's own action under the menu (task #26646: taps on the words under a label opened the agent instead)
         item.setAttribute('aria-describedby', line.id);
+    }
+    if (!menu.dataset.tapsOwn) { // a tap on the menu's own padding, a divider or a note is the menu's: it must not run the row's action (open the agent) that the menu sits inside (task #26646)
+        menu.dataset.tapsOwn = '1';
+        menu.tabIndex = -1; // a tap on the words or the padding focuses the menu (inside the wrapper): focus that left to the page body closed the menu with nothing run (app_actions.js focusout)
+        menu.addEventListener('click', e => { const own = e.target.closest('[data-on-click]'); if (!own || !menu.contains(own)) e.stopPropagation(); });
     }
     if (!menu.querySelector('.menu-help-foot')) {
         const foot = document.createElement('div');
         foot.className = 'menu-help-foot'; foot.setAttribute('aria-hidden', 'true'); foot.textContent = HINT;
         menu.append(foot);
         const r = menu.getBoundingClientRect(); // the menu grew under its button: keep it on the screen. Its top stays where it was drawn (moving it put another item under a pointer that was already aimed, #17492): the menu ends at the screen's edge and scrolls instead.
-        if (r.height && r.bottom > innerHeight - 4) { menu.style.maxHeight = Math.max(120, innerHeight - 4 - r.top) + 'px'; menu.style.overflowY = 'auto'; }
+        const nav = document.querySelector('.phone-nav'), floor = nav && nav.getClientRects().length ? Math.min(innerHeight, nav.getBoundingClientRect().top) : innerHeight; // a phone's tab bar is not part of the room (task #26646)
+        if (r.height && r.bottom > floor - 4) { menu.style.maxHeight = Math.max(120, floor - 4 - r.top) + 'px'; menu.style.overflowY = 'auto'; }
     }
 }
 
