@@ -1,6 +1,6 @@
 // The chat never jumps while the agent works (task #26640, the Operator's Option B of task #26626's mock: "no jumping in chat"). What the agent is doing is one
 // fixed 44 px status line under the chat, above the message box, outside the scrolling chat: the pulsing dots, the step it is on, the time and the step count;
-// not working, a quiet "Ready". The line is the same height working, scrolled up and idle, and the chat's own height never changes (no Working row at its tail,
+// not working, nothing (task #26742). The line is the same height working, scrolled up and idle, and the chat's own height never changes (no Working row at its tail,
 // no 56 px lane when Jump to latest shows). A reader scrolled up while a turn streams (it starts, steps arrive, 30 s pass, step groups roll up, it ends) keeps the
 // message they read within 1 px. A small move up (a trackpad's few pixels) unpins at once: the next step does not pull the reader back down. Terminal (the
 // agent's own terminal, no new output panel) is a 44 px target on a phone. A screen reader hears the line politely, on a step change only, never on the clock.
@@ -42,7 +42,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         if (!b || !b.getClientRects().length) return chat;
         const r = b.getBoundingClientRect(), t = b.querySelector('button'), tr = t && t.getBoundingClientRect(), live = b.querySelector('[role="status"]');
         return { ...chat, h: r.height, top: r.top, chatBottom: c.getBoundingClientRect().bottom, inChat: c.contains(b), text: b.querySelector('.chat-status-text')?.textContent || '', meta: b.querySelector('.chat-status-meta')?.textContent || '',
-            state: b.dataset.state, term: t ? { h: tr.height, w: tr.width, label: t.textContent.trim(), action: t.dataset.onClick } : null, said: live ? live.textContent : null, polite: live ? (live.getAttribute('aria-live') || 'polite') : null,
+            state: b.dataset.state, term: t ? { h: tr.height, w: tr.width, label: [...t.children].filter(e => e.getClientRects().length).map(e => e.textContent).join(''), action: t.dataset.onClick } : null, said: live ? live.textContent : null, polite: live ? (live.getAttribute('aria-live') || 'polite') : null,
         }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -68,7 +68,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 if (Math.abs(b.top - b.chatBottom) > 1) problems.push(`${at}${what}: the status line is not right under the chat (${Math.round(b.top - b.chatBottom)} px)`);
             };
             fixed('idle', idle0);
-            if (idle0.state !== 'idle' || !/^Ready/.test(idle0.text)) problems.push(`${at}idle: the line says ${JSON.stringify(idle0.text)} (${idle0.state}), not Ready`);
+            if (idle0.state !== 'idle' || idle0.text !== '') problems.push(`${at}idle: the line says ${JSON.stringify(idle0.text)} (${idle0.state}), not nothing (task #26742)`);
             if (!idle0.term || idle0.term.action !== 'terminal-view-open' || idle0.term.label !== 'Terminal') problems.push(`${at}no Terminal button that opens the agent's terminal: ${JSON.stringify(idle0.term)}`);
             else if (mobile && (idle0.term.h < 44 || idle0.term.w < 44)) problems.push(`${at}Terminal is ${Math.round(idle0.term.w)}x${Math.round(idle0.term.h)}, under 44 px`);
             if (idle0.polite !== 'polite') problems.push(`${at}the line's status region is not polite: ${idle0.polite}`);
@@ -94,14 +94,14 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             if (mid.visibleGroups !== groups0) problems.push(`${at}reading: the turn's step groups show in the chat while it works (${groups0} -> ${mid.visibleGroups})`);
             const said1 = mid.said;
             await later(31); const slow = await held('30 s pass');
-            if (!/^Still working/.test(slow.text)) problems.push(`${at}30 s: the line says ${JSON.stringify(slow.text)}`);
+            if (!/^Working…/.test(slow.text)) problems.push(`${at}30 s: the line says ${JSON.stringify(slow.text)}`);
             if (slow.said !== said1) problems.push(`${at}the screen reader was told the clock: ${JSON.stringify(said1)} -> ${JSON.stringify(slow.said)}`);
             await restoreClock();
             await rollUp(); const rolled = await held('step groups roll up');
             if (rolled.said === said1 || !/roll 2/.test(rolled.said || '')) problems.push(`${at}a new step was not said: ${JSON.stringify(rolled.said)}`);
             await shot(`chat-status-${w}-${theme}-scrolled-up`);
             await setWorking(false); const end = await held('the turn ends');
-            if (end.state !== 'idle' || !/Last turn: \d+ steps?/.test(end.text)) problems.push(`${at}turn ended: the line says ${JSON.stringify(end.text)} (${end.state})`);
+            if (end.state !== 'idle' || end.text !== '') problems.push(`${at}turn ended: the line says ${JSON.stringify(end.text)} (${end.state})`);
             await add('text', 1); await held('the reply lands');
 
             // a small move up while working (a trackpad's 20 px): unpinned at once, the next step does not pull the reader down
@@ -118,7 +118,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             await setWorking(false);
             // a turn whose last thing is a reply (the usual end): the line still says the turn's steps
             const after = await bar();
-            if (after.state !== 'idle' || !/Last turn: \d+ steps?/.test(after.text)) problems.push(`${at}a turn that ended with a reply: the line says ${JSON.stringify(after.text)} (${after.state}), not its steps`);
+            if (after.state !== 'idle' || after.text !== '') problems.push(`${at}a turn that ended with a reply: the line says ${JSON.stringify(after.text)} (${after.state}), not nothing`);
             await shot(`chat-status-${w}-${theme}-idle-after`);
         }
     } finally { await client.close(); }
