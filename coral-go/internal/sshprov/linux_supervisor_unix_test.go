@@ -192,12 +192,17 @@ func TestLinuxLauncherWritesThePidAndRunsCoralWithItsArguments(t *testing.T) {
 }
 
 func (b *sdBox) assertNohupFallback(t *testing.T, why string) {
+	b.assertFallbackKind(t, why, SupervisorNohup)
+}
+
+// assertFallbackKind is assertNohupFallback for the kinds of the nohup way (nohup, nohup-linger, nohup-noboot).
+func (b *sdBox) assertFallbackKind(t *testing.T, why, kind string) {
 	t.Helper()
 	if _, err := os.Stat(b.unit()); err == nil {
 		t.Errorf("%s: a unit was left", why)
 	}
-	if got := b.supervisor(t); got != SupervisorNohup {
-		t.Errorf("%s: supervisor %q, want nohup", why, got)
+	if got := b.supervisor(t); got != kind {
+		t.Errorf("%s: supervisor %q, want %s", why, got, kind)
 	}
 	up := make(chan struct{})
 	go func() {
@@ -229,7 +234,7 @@ func TestLinuxStartFallsBackToNohupWhenLingeringCannotBeTurnedOn(t *testing.T) {
 		t.Fatalf("start exit %d", got)
 	}
 	// without lingering the user manager would end with the SSH session and take Coral with it: worse than nohup
-	b.assertNohupFallback(t, "lingering refused")
+	b.assertFallbackKind(t, "lingering refused", SupervisorNohupLinger) // task #26890: the page says the one command to run
 	if strings.Contains(b.callLog(t), "enable "+sdUnit) {
 		t.Errorf("the unit was enabled without lingering:\n%s", b.callLog(t))
 	}
@@ -332,7 +337,7 @@ func TestLinuxStopTurnsOurUnitOffBeforeEndingIt(t *testing.T) {
 	}
 }
 
-func TestLinuxRemoveDeletesOurUnitAndTheLauncherAndKeepsLingering(t *testing.T) {
+func TestLinuxRemoveDeletesOurUnitAndTheLauncherAndTurnsOffLingeringCoralTurnedOn(t *testing.T) {
 	b := newSDBox(t, false, "")
 	if got := b.start(t, b.systemdPath(t)); got != 0 {
 		t.Fatal(got)
@@ -350,8 +355,8 @@ func TestLinuxRemoveDeletesOurUnitAndTheLauncherAndKeepsLingering(t *testing.T) 
 	if !strings.Contains(log, "systemctl --user disable "+sdUnit) || !strings.Contains(log, "systemctl --user daemon-reload") {
 		t.Errorf("the unit was not taken out of the user manager:\n%s", log)
 	}
-	if strings.Contains(log, "disable-linger") {
-		t.Error("lingering may be the person's own setting: it is left on")
+	if !strings.Contains(log, "loginctl disable-linger") { // lingering was off before and this install turned it on (task #26890): it goes off again; the person's own lingering stays (a test below)
+		t.Error("lingering Coral turned on was left on")
 	}
 }
 
@@ -364,5 +369,173 @@ func TestLinuxSupervisorLinesAreOneShortSentenceEach(t *testing.T) {
 	}
 	if SupervisorNote("evil; rm -rf /") != "" || SupervisorNote("") != "" {
 		t.Error("an unknown kind has a line")
+	}
+}
+
+// Task #26890: "Start Coral when this computer starts". The real shell text again, with stand-ins for loginctl, sudo and systemctl: lingering by the user's own account, by passwordless sudo, refused (the kind that
+// says the one command to run), turned off by the person (no lingering at all), and the uninstall turning lingering off only when this install turned it on.
+
+// sdBootBox is an sdBox whose loginctl can be made to need sudo, and with a sudo stand-in that logs and does what `sudo -n` does without a password.
+func (b *sdBox) withSudo(t *testing.T, mode string) {
+	t.Helper()
+	// mode: "passwordless" runs the command, "none" is no sudo at all, "asks" fails as `sudo -n` does when it would ask for a password
+	body := "echo \"sudo $*\" >> '" + b.calls + "'\n"
+	switch mode {
+	case "passwordless":
+		body += "[ \"$1\" = -n ] && shift\nCORAL_TEST_SUDO=1 exec \"$@\""
+	case "asks":
+		body += "echo 'sudo: a password is required' >&2\nexit 1"
+	default:
+		return
+	}
+	if err := os.WriteFile(filepath.Join(b.bin, "sudo"), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// userRefusesLinger makes loginctl refuse enable-linger unless it is run by "sudo" (the stand-in exports CORAL_TEST_SUDO=1 for the command it runs).
+func (b *sdBox) lingerNeedsSudo(t *testing.T) {
+	t.Helper()
+	body := "echo \"loginctl $*\" >> '" + b.calls + "'\ncase \"$1\" in enable-linger) [ \"$CORAL_TEST_SUDO\" = 1 ] && touch '" + b.linger + "' || exit 1;; disable-linger) rm -f '" + b.linger + "';; show-user) [ -e '" + b.linger + "' ] && echo Linger=yes || echo Linger=no;; esac\nexit 0"
+	if err := os.WriteFile(filepath.Join(b.bin, "loginctl"), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (b *sdBox) bootStart(t *testing.T, choice string) {
+	t.Helper()
+	if got := b.run(t, b.systemdPath(t), CmdSetBootStart, choice); got != 0 {
+		t.Fatalf("set boot start %s: exit %d", choice, got)
+	}
+}
+
+func (b *sdBox) marker() string { return filepath.Join(b.home, InstallDir, "linger-set-by-coral") }
+
+func TestLinuxBootStartCheckedTurnsLingeringOnAndRecordsThatCoralDidIt(t *testing.T) {
+	b := newSDBox(t, false, "")
+	b.bootStart(t, "yes")
+	if got := b.start(t, b.systemdPath(t)); got != 0 {
+		t.Fatalf("start exit %d\n%s", got, b.callLog(t))
+	}
+	if sup := b.supervisor(t); strings.TrimSpace(sup) != SupervisorSystemd {
+		t.Fatalf("supervisor %q", sup)
+	}
+	if _, err := os.Stat(b.marker()); err != nil {
+		t.Fatalf("lingering was off and Coral turned it on: the marker must be there: %v", err)
+	}
+}
+
+func TestLinuxBootStartLingeringAlreadyOnIsNeverRecordedSoNeverTurnedOff(t *testing.T) {
+	b := newSDBox(t, false, "")
+	if err := os.WriteFile(b.linger, nil, 0o600); err != nil { // lingering was on before Coral came
+		t.Fatal(err)
+	}
+	if got := b.start(t, b.systemdPath(t)); got != 0 {
+		t.Fatalf("start exit %d\n%s", got, b.callLog(t))
+	}
+	if _, err := os.Stat(b.marker()); err == nil {
+		t.Fatal("lingering that was already on must not be recorded as Coral's")
+	}
+	if got := b.run(t, b.systemdPath(t), CmdRemoveAll); got != 0 {
+		t.Fatalf("remove exit %d", got)
+	}
+	if strings.Contains(b.callLog(t), "disable-linger") {
+		t.Fatalf("the person's own lingering was turned off:\n%s", b.callLog(t))
+	}
+	if _, err := os.Stat(b.linger); err != nil {
+		t.Fatal("lingering is gone")
+	}
+}
+
+func TestLinuxBootStartUsesPasswordlessSudoOnlyForEnableLinger(t *testing.T) {
+	b := newSDBox(t, false, "")
+	b.lingerNeedsSudo(t)
+	b.withSudo(t, "passwordless")
+	if got := b.start(t, b.systemdPath(t)); got != 0 {
+		t.Fatalf("start exit %d\n%s", got, b.callLog(t))
+	}
+	log := b.callLog(t)
+	if !strings.Contains(log, "sudo -n loginctl enable-linger") {
+		t.Fatalf("sudo -n was not used for lingering:\n%s", log)
+	}
+	for _, l := range strings.Split(log, "\n") {
+		if strings.HasPrefix(l, "sudo ") && !strings.HasPrefix(l, "sudo -n loginctl enable-linger ") {
+			t.Errorf("sudo ran something else: %q", l)
+		}
+	}
+	if strings.TrimSpace(b.supervisor(t)) != SupervisorSystemd {
+		t.Fatalf("supervisor %q", b.supervisor(t))
+	}
+	// the unit still runs as the user: no User= and nothing root in it
+	unit, _ := os.ReadFile(b.unit())
+	if strings.Contains(string(unit), "User=") || strings.Contains(string(unit), "sudo") {
+		t.Fatalf("unit:\n%s", unit)
+	}
+	// the uninstall turns lingering off again, since Coral turned it on (the user's own account may do it, so sudo is only the fallback)
+	if got := b.run(t, b.systemdPath(t), CmdRemoveAll); got != 0 {
+		t.Fatalf("remove exit %d", got)
+	}
+	if !strings.Contains(b.callLog(t), "loginctl disable-linger") {
+		t.Fatalf("lingering was not turned off:\n%s", b.callLog(t))
+	}
+	if _, err := os.Stat(b.linger); err == nil {
+		t.Fatal("lingering is still on after the uninstall")
+	}
+}
+
+func TestLinuxBootStartRefusedFallsBackToNohupAndSaysTheOneCommand(t *testing.T) {
+	for _, mode := range []string{"asks", "none"} {
+		b := newSDBox(t, false, "")
+		b.lingerNeedsSudo(t)
+		b.withSudo(t, mode)
+		if got := b.start(t, b.systemdPath(t)); got != 0 {
+			t.Fatalf("%s: start exit %d\n%s", mode, got, b.callLog(t))
+		}
+		if got := strings.TrimSpace(b.supervisor(t)); got != SupervisorNohupLinger {
+			t.Fatalf("%s: supervisor %q, want %q", mode, got, SupervisorNohupLinger)
+		}
+		if _, err := os.Stat(b.unit()); err == nil {
+			t.Fatalf("%s: a unit was written although lingering is off", mode)
+		}
+		if _, err := os.Stat(b.marker()); err == nil {
+			t.Fatalf("%s: lingering was not turned on, so nothing may be recorded", mode)
+		}
+		if !strings.Contains(SupervisorNote(SupervisorNohupLinger), "sudo loginctl enable-linger") {
+			t.Fatal("the note must say the one command")
+		}
+	}
+}
+
+func TestLinuxBootStartUncheckedAddsNoLingeringAndNoUnit(t *testing.T) {
+	b := newSDBox(t, false, "")
+	b.bootStart(t, "no")
+	if got := b.start(t, b.systemdPath(t)); got != 0 {
+		t.Fatalf("start exit %d\n%s", got, b.callLog(t))
+	}
+	if got := strings.TrimSpace(b.supervisor(t)); got != SupervisorNohupNoBoot {
+		t.Fatalf("supervisor %q", got)
+	}
+	log := b.callLog(t)
+	if strings.Contains(log, "enable-linger") || strings.Contains(log, "sudo") {
+		t.Fatalf("an unchecked setup touched lingering:\n%s", log)
+	}
+	if _, err := os.Stat(b.unit()); err == nil {
+		t.Fatal("a unit was written")
+	}
+	if _, err := os.Stat(b.linger); err == nil {
+		t.Fatal("lingering is on")
+	}
+}
+
+func TestSetBootStartTakesOnlyYesOrNo(t *testing.T) {
+	for _, bad := range []string{"", "maybe", "yes; rm -rf ~", "YES"} {
+		if _, err := remoteText(CmdSetBootStart, bad); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+	for _, ok := range []string{"yes", "no"} {
+		if _, err := remoteText(CmdSetBootStart, ok); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
 	}
 }

@@ -114,6 +114,10 @@ const CmdWriteLauncher Command = CmdCreateLinkKey + 4
 // CmdWaitStarted waits (25 s at most) for this release's Coral to run after a Windows start: exit 12 when it did not appear.
 const CmdWaitStarted Command = CmdCreateLinkKey + 5
 
+// CmdSetBootStart records the setup's choice "Start Coral when this computer starts" (arg 0: yes or no) in <install>/boot-start before the start (task #26890). A computer with no record behaves as yes.
+// "no" means setup adds no boot start of any kind: no lingering, no LaunchDaemon, no at-startup task.
+const CmdSetBootStart Command = CmdCreateLinkKey + 6
+
 // ourCoralPids lists, one per line, the PIDs of this user's processes that run a Coral from the install folder: the program is the first word of the command line and is exactly <install>/<version>/root/coral (the version folder is one name that does not start with a dot, so "." and ".." are not one, #16041).
 // It is what the stop and the check mean by "this install's Coral", whatever coral.pid says: a Coral that restarted itself runs under a PID the file never learned (#15997, the Operator's upgrade to v2.0.67).
 // The program is read as a word of its own, so the shell that runs this very command (its text is in its arguments) is never taken for one.
@@ -243,6 +247,9 @@ func readRunningKeyWith(places string) string {
 
 var readRunningKey = readRunningKeyWith(fixedCoralPlaces)
 
+// bootChoiceRe is the only text CmdSetBootStart takes.
+var bootChoiceRe = regexp.MustCompile(`^(yes|no)$`)
+
 var specs = map[Command]spec{
 	CmdReadRunningKey: {template: readRunningKey, args: []*regexp.Regexp{portArgRe}, timeout: 30 * time.Second},
 	CmdUname:          {template: "uname -sm"},
@@ -258,7 +265,7 @@ var specs = map[Command]spec{
 		"if [ \"$b\" = keep ]; then b=$(cat \"$bf\" 2>/dev/null); case \"$b\" in pty|tmux) ;; *) if command -v tmux >/dev/null 2>&1; then b=tmux; else b=pty; fi;; esac; fi; " +
 		"if [ \"$b\" = tmux ] && ! command -v tmux >/dev/null 2>&1; then exit 7; fi; printf %%s \"$b\" > \"$bf\"; s=; command -v setsid >/dev/null 2>&1 && s=setsid; " +
 		"l=\"$HOME/" + InstallDir + "/coral.log\"; if [ \"$(wc -c < \"$l\" 2>/dev/null || echo 0)\" -gt 10485760 ]; then mv -f \"$l\" \"$l.1\"; fi; " +
-		"P=\"$HOME/" + InstallDir + "/coral.pid\"; C=\"$HOME/" + InstallDir + "/%[1]s/root/coral\"; export P C; " + sdTry + "if sd; then :; else printf " + SupervisorNohup + " > \"$HOME/" + InstallDir + "/supervisor\"; " +
+		"P=\"$HOME/" + InstallDir + "/coral.pid\"; C=\"$HOME/" + InstallDir + "/%[1]s/root/coral\"; export P C; " + sdTry + "if sd; then :; else [ -s \"$HOME/" + InstallDir + "/supervisor\" ] || printf " + SupervisorNohup + " > \"$HOME/" + InstallDir + "/supervisor\"; " +
 		"B=$b H=\"$h\" nohup $s sh -c 'echo $$ > \"$P\"; exec \"$C\" --host 127.0.0.1 --port %[4]s --no-browser --cloud-url off --backend \"$B\" --home \"$H\"' </dev/null >>\"$l\" 2>&1 & fi; }; }", args: []*regexp.Regexp{versionRe, backendArgRe, dataDirArgRe, portArgRe}},
 	CmdEnsureInstanceID: {template: "umask 077 && mkdir -p \"$HOME/" + InstallDir + "\" && f=\"$HOME/" + InstallDir + "/instance-id\" && { [ -s \"$f\" ] || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > \"$f\"; } && cat \"$f\""},
 	CmdReadAPIKey:       {template: readDataDir + "\"$HOME/" + InstallDir + "/%s/root/coral\" api-key --home \"$h\" 2>/dev/null", args: []*regexp.Regexp{versionRe}},
@@ -274,12 +281,13 @@ var specs = map[Command]spec{
 	CmdRemoveInstalls: {template: "cd \"$HOME/" + InstallDir + "\" 2>/dev/null && for d in [0-9]*; do [ -d \"$d\" ] && rm -rf -- \"$d\"; done; true"},
 	// Never a link, never a folder that is not a Coral's (it has the instance id file this hub's setup made, and that file is no link): exit 7 for those, nothing deleted; exit 0 when there is nothing to delete (#12263).
 	CmdRemoveAll: {template: "[ -n \"$HOME\" ] || exit 1; d=\"$HOME/" + InstallDir + "\"; if [ ! -e \"$d\" ] && [ ! -L \"$d\" ]; then exit 0; fi; " +
-		"if [ -L \"$d\" ] || [ ! -d \"$d\" ] || [ -L \"$d/instance-id\" ] || [ ! -f \"$d/instance-id\" ]; then exit 7; fi; " + sdVars + sdRemove + "rm -rf -- \"$d\""},
+		"if [ -L \"$d\" ] || [ ! -d \"$d\" ] || [ -L \"$d/instance-id\" ] || [ ! -f \"$d/instance-id\" ]; then exit 7; fi; " + sdVars + sdRemove + sdUnlinger + "rm -rf -- \"$d\""},
 	CmdCheckStopped: {template: "if tmux has-session -t =coral-server 2>/dev/null; then exit 1; fi; out=$(ps -u \"$(id -u)\" -o args= 2>/dev/null) || exit 3; " +
 		"if printf '%%s\\n' \"$out\" | grep -F -- \"$HOME/" + InstallDir + "/\" | grep -Eq '/root/coral( |$)'; then exit 2; fi; exit 0"},
 	CmdCheckPort: {template: "if tmux has-session -t =coral-server 2>/dev/null; then exit 0; fi; if " + aliveTest + "; then exit 0; fi; [ -r /proc/net/tcp ] || exit 3; h=$(printf '%%04X' %[1]s); " +
 		"if grep -Eqs \"^ *[0-9]+: [0-9A-Fa-f]+:$h [0-9A-Fa-f:]+ 0A \" /proc/net/tcp /proc/net/tcp6; then exit 2; fi; exit 0", args: []*regexp.Regexp{portArgRe}},
 	CmdPortHolder:         {template: `p=$(lsof -nP -iTCP:%[1]s -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $2" "$1}'); if [ -z "$p" ]; then p=$(ss -ltnpH 'sport = :%[1]s' 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)",pid=\([0-9]*\).*/\3 \1/p' | head -1); fi; echo "$p"`, args: []*regexp.Regexp{portArgRe}},
+	CmdSetBootStart:       {template: "umask 077 && mkdir -p \"$HOME/" + InstallDir + "\" && printf %%s '%[1]s' > \"$HOME/" + InstallDir + "/boot-start\"", args: []*regexp.Regexp{bootChoiceRe}},
 	CmdReadSupervisor:     {template: "cat \"$HOME/" + InstallDir + "/supervisor\" 2>/dev/null; true"},
 	CmdTailLog:            {template: "tail -n 20 \"$HOME/" + InstallDir + "/coral.log\" 2>/dev/null"},
 	CmdInstallOwnerSecret: {template: readDataDir + "\"$HOME/" + InstallDir + "/%s/root/coral\" hub-owner-secret --home \"$h\"", args: []*regexp.Regexp{versionRe}},
