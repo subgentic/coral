@@ -329,3 +329,5 @@
 .artifact-viewer .artifact-viewer-actions[data-toolbar-slot] { min-width: 230px; }
 .artifact-viewer .artifact-viewer-sharewrap[data-toolbar-slot] { min-width: 44px; }
 .artifact-review-retry { min-height: var(--control-touch-height, 44px); }
+/* A Markdown document, viewed or edited, on the app's darkest surface in the dark theme, the chat's own: white text on the dialog's mid surface read poorly (the Operator, task #26877). Light is unchanged. */
+[data-theme="dark"] .artifact-viewer-content:is(:has(.artifact-viewer-markdown),:has(.amd-editor)){background:var(--bg-primary)}
