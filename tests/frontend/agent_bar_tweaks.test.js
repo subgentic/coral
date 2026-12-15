@@ -263,14 +263,14 @@ async function run() {
         const attn = rows.filter(r => r.attention).map(r => r.sid).join(',');
         check('needs-attention rows are sid-b and sid-c', attn === 'sid-b,sid-c', attn);
 
-        // D7 naming
-        const tab = await evalInPage(`(() => ({ sideTab: !!document.getElementById('agentic-tab-history'), chatBtn: !!document.querySelector('#chat-status-bar .chat-status-terminal') }))()`);
-        check('transcript lives in the center Chat view, not a side tab', tab && !tab.sideTab && tab.chatBtn, JSON.stringify(tab));
-
         // D1 header + placeholder + D4 mode label via selectLiveSession on the
         // unnamed first_prompt row.
         await evalInPage(`window.selectLiveSession('coral-go', 'claude', 'sid-b'); true`);
         await selected('sid-b');
+        // D7 naming: the Chat view's switch is the status line's, which an open agent draws (the header's own Chat button is gone, task #26753)
+        await until(`!!document.querySelector('#chat-status-bar .chat-status-terminal')`, 'the status line mounts (it is lazy, task #26831)', 8000);
+        const tab = await evalInPage(`(() => ({ sideTab: !!document.getElementById('agentic-tab-history'), chatBtn: !!document.querySelector('#chat-status-bar .chat-status-terminal') }))()`);
+        check('transcript lives in the center Chat view, not a side tab', tab && !tab.sideTab && tab.chatBtn, JSON.stringify(tab));
         const header = await evalInPage(`(() => ({
             name: document.getElementById('session-name').textContent,
             term: (document.getElementById('terminal-header-label') || {}).textContent || '',
