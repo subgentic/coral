@@ -122,6 +122,8 @@ func (s *Store) createBoardLookupIndexes(ctx context.Context) {
 		// The sender of a board's messages by id (#5354): "has the health monitor posted since I read?" is a seek, not a scan of the unread tail.
 		// subscriber_id is a migrated column, so this index follows its ALTER too.
 		"CREATE INDEX IF NOT EXISTS idx_board_messages_sender ON board_messages(project, subscriber_id, id)",
+		// The same lookup with the sender compared case-insensitively (task #26743): the waiting-on-agent query compares lower(subscriber_id), which idx_board_messages_sender cannot answer. Additive; a failed build only logs.
+		"CREATE INDEX IF NOT EXISTS idx_board_messages_sender_lower ON board_messages(project, lower(subscriber_id), id)",
 		// Only the replies to a task are in it, so building it touches no old row (#5463).
 		"CREATE INDEX IF NOT EXISTS idx_board_messages_task ON board_messages(project, task_id, id) WHERE task_id IS NOT NULL",
 	} {
