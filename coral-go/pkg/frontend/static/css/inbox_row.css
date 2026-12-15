@@ -196,8 +196,8 @@
     .ir-side > .ir-status { order: -2; justify-content: flex-start; }
     .ir-side > :is(.ir-status, .ir-star, .ir-fold):empty { display: none; }
     .ir-side > .ir-star { order: -3; color: var(--warning); width: auto; min-width: 0; height: auto; min-height: 20px; margin: 0; padding: 0; } /* the ★ mark takes no desktop button box (ART-MUST-2) */
-    .ir-side > .ir-team { position: relative; z-index: 3; flex: 0 100 max-content; min-width: 36px; max-width: none; margin-right: 7px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
-    .ir-team .team-label { display: contents; }
+    .ir-side > .ir-team { position: relative; z-index: 3; flex: 0 100 max-content; min-width: 36px; max-width: none; margin-right: 7px; overflow: clip; overflow-clip-margin: 12px; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 20px; } /* 'team · computer' ends in its ellipsis in its slot: the computer words are not in the link, and ran on under a row's buttons (task #26866) */
+    .ir-team .team-label { display: inline; }
     .ir-team > * { min-width: 0; max-width: 100%; }
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
     .ir-side > .ir-agent { padding: 12px; margin: -12px; flex: none; } /* a full strip: the team's ellipsis gives way, the agent keeps its 44 px target */
@@ -404,7 +404,7 @@
 }
 
 .ir-row.ir-mode-phone.goal-decision-head[data-deep~="d-ir-fold"] .ir-more { right: 0; }
-.ir-row.ir-mode-phone.goal-decision-head .ir-col[data-col=review] { position: absolute; bottom: 10px; left: calc(40px + 4.5em); }
+.ir-row.ir-mode-phone.goal-decision-head .ir-col[data-col=review] { flex-basis: 100%; order: 99; } /* its own line under the status and 'team · computer': at a fixed spot it sat on them (task #26866) */
 
 .ir-modes:not(.ir-list-modes) .ir-row.ir-mode-row[data-ir-kind=item] .ir-name { text-decoration: underline; }
 
