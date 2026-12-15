@@ -46,7 +46,9 @@ type tmuxSession struct {
 type logTail struct {
 	mu          sync.Mutex
 	subscribers map[string]chan []byte
-	lagged      map[string]bool // subscribers cut off for falling behind (#4161; guarded by mu)
+	lagged      map[string]bool  // subscribers cut off for falling behind (#4161; guarded by mu)
+	pos         int64            // the log offset the tail has read and sent to its subscribers (guarded by mu)
+	start       map[string]int64 // for each subscriber, the log offset its live stream began at (task #26663; guarded by mu)
 	cancel      context.CancelFunc
 	done        chan struct{}
 }
@@ -431,6 +433,7 @@ func (b *TmuxBackend) Attach(name, subscriberID string) (<-chan []byte, error) {
 	tail.mu.Lock()
 	tail.subscribers[subscriberID] = ch
 	delete(tail.lagged, subscriberID)
+	tail.start[subscriberID] = tail.pos // this stream carries every byte from here on (task #26663)
 	tail.mu.Unlock()
 
 	return ch, nil
@@ -501,12 +504,34 @@ func (b *TmuxBackend) Unsubscribe(name, subscriberID string) {
 		delete(tail.subscribers, subscriberID)
 	}
 	delete(tail.lagged, subscriberID)
+	delete(tail.start, subscriberID)
 	remaining := len(tail.subscribers)
 	tail.mu.Unlock()
 
 	if remaining == 0 {
 		b.stopTail(name)
 	}
+}
+
+// ReplayAtAttach is Replay for a viewer that has just attached: the last ReplayBytes() of the log up to the offset where its live stream began, not up to
+// the end of the log now, so a line written after the Attach is not in the replay as well as in the stream (task #26663). Without a recorded offset, or when the
+// log is shorter than it (it was replaced), it is Replay.
+func (b *TmuxBackend) ReplayAtAttach(name, subscriberID string) ([]byte, error) {
+	b.mu.RLock()
+	sess, ok := b.sessions[name]
+	tail := b.tails[name]
+	b.mu.RUnlock()
+	if ok && tail != nil {
+		tail.mu.Lock()
+		end, has := tail.start[subscriberID]
+		tail.mu.Unlock()
+		if has {
+			if data, err := readTailBefore(sess.logPath, ReplayBytes(), end); err == nil && len(data) > 0 {
+				return data, nil
+			}
+		}
+	}
+	return b.Replay(name)
 }
 
 // Replay reads the last ReplayBytes() of the pipe-pane log file.
@@ -637,6 +662,7 @@ func (b *TmuxBackend) startTail(name, tmuxName, logPath string) *logTail {
 	tail := &logTail{
 		subscribers: make(map[string]chan []byte),
 		lagged:      make(map[string]bool),
+		start:       make(map[string]int64),
 		cancel:      cancel,
 		done:        make(chan struct{}),
 	}
@@ -656,6 +682,7 @@ func (b *TmuxBackend) startTail(name, tmuxName, logPath string) *logTail {
 		close(tail.done)
 		return tail
 	}
+	tail.pos = offset
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
 		log.Printf("tail: fsnotify init: %v", err)
@@ -788,6 +815,7 @@ func (b *TmuxBackend) tailLoop(ctx context.Context, name string, tail *logTail, 
 
 					tail.mu.Lock()
 					fanOut(tail.subscribers, tail.lagged, data) // one that fell behind is cut off
+					tail.pos = offset
 					tail.mu.Unlock()
 				}
 				if readErr != nil || n < len(buf) {
@@ -801,6 +829,31 @@ func (b *TmuxBackend) tailLoop(ctx context.Context, name string, tail *logTail, 
 			log.Printf("tail: watcher error for %s: %v", name, watchErr)
 		}
 	}
+}
+
+// readTailBefore reads the last n bytes of a file's first end bytes; an error when the file is shorter than end.
+func readTailBefore(path string, n int, end int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() < end {
+		return nil, io.ErrUnexpectedEOF
+	}
+	from := end - int64(n)
+	if from < 0 {
+		from = 0
+	}
+	buf := make([]byte, end-from)
+	if _, err := f.ReadAt(buf, from); err != nil && err != io.EOF {
+		return nil, err
+	}
+	return buf, nil
 }
 
 // readTail reads the last n bytes from a file.
