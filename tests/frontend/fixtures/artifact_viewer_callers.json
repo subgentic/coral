@@ -53,5 +53,10 @@
     "calls": 1,
     "policy": "named",
     "note": "Opened from the header's earlier-versions list (#22258); the server is the review row's own computer, as the Needs-you row's link did"
+  },
+  "terminal_artifact_links.js": {
+    "calls": 1,
+    "policy": "named",
+    "note": "A clicked coral://artifacts/<64 hex> in an agent terminal opens that file from the terminal's own session computer (#26602)"
   }
 }

@@ -539,7 +539,13 @@ function _buildTerminal() {
     terminal.loadAddon(fitAddon);
 
     if (typeof WebLinksAddon !== 'undefined') {
-        const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+        // One add-on for both kinds of link: a web address opens in a new tab as before; coral://artifacts/<64 hex> opens the artifact viewer (task #26602). Two add-ons would not do: xterm asks its link providers in order and an
+        // earlier one that answers with an empty list hides a later one's links.
+        const webLinksAddon = new WebLinksAddon.WebLinksAddon((event, uri) => {
+            if (/^coral:/i.test(uri)) { importOnce('./terminal_artifact_links.js').then(m => m.openArtifactLink(event, uri)).catch(() => {}); return; }
+            const w = window.open();
+            if (w) { try { w.opener = null; } catch { /* a window we cannot detach still opens the link */ } w.location.href = uri; }
+        }, { urlRegex: /(?:https?:[/]{2}[^\s"'!*(){}|\\^<>`]*[^\s"':,.!?{}|\\^~[\]`()<>]|coral:\/\/artifacts\/[a-f0-9]{64}(?![a-z0-9]))/i });
         terminal.loadAddon(webLinksAddon);
     }
 
