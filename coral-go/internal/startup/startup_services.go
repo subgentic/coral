@@ -296,6 +296,7 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 	// Board notifier
 	boardNotifier := background.NewBoardNotifier(srv.BoardStore(), agentRT, time.Duration(cfg.BoardNotifierIntervalS)*time.Second)
 	boardNotifier.SetDiscoverFn(discoverFn)
+	boardNotifier.SetModelServerFn(background.PiLocalModelServer) // Pi agents on one local model server are nudged a few seconds apart (task #26728)
 	contextCompact := background.NewContextCompact(srv.BoardStore(), discoverFn)
 	boardNotifier.SetNudgeHoldFn(contextCompact.HoldNudge) // a compaction that is due goes in before a nudge starts a turn (#15066)
 	if bh := srv.BoardHandler(); bh != nil {
