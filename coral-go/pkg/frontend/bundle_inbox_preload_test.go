@@ -35,6 +35,9 @@ func TestInboxPreloadMapOffset(t *testing.T) {
 
 // Task #26702: a cold Inbox open fetched 48 stylesheets and 17 more modules one request after the module that asks for them. Hints start them with the first wave.
 func TestInboxPreloadsStylesAndColdModules(t *testing.T) {
+	groups := LazyGroups // the real Inbox group would map menu_button.js into inbox_sidebar.js; this test is about the scan of a tree with no groups
+	LazyGroups = nil
+	defer func() { LazyGroups = groups }()
 	tree := fstest.MapFS{
 		"inbox_sidebar.js": {Data: []byte("await loadStyles('main.css');\nconst first = await importOnce('./first.js');\nconst f = () => {\n    await loadStyles('dialog.css');\n};\n// await loadStyles('comment.css');\n")},
 		"first.js":         {Data: []byte("const [a, b] = await Promise.all([importOnce('./x.js'), loadStyles('first.css')]);\n")},

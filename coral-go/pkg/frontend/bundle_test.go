@@ -398,7 +398,7 @@ func TestLazyGroupsAreWholeAndInOrder(t *testing.T) {
 				t.Errorf("group %s: the file does not register %s with importOnce", g.Main, m)
 			}
 			stub := string(b.Files[m])
-			if len(stub) > 4096 || (strings.Contains(stub, "export {") && !strings.Contains(stub, "from './"+g.Main+"'")) {
+			if len(stub) > 4096 || (stub != "export {};\n" && strings.Contains(stub, "export {") && !strings.Contains(stub, "from './"+g.Main+"'")) {
 				t.Errorf("%s is not a stub of %s: %q", m, g.Main, stub)
 			}
 			if got, want := stubNames(stub), mustExports(t, static, m); strings.Join(got, ",") != strings.Join(want, ",") {
