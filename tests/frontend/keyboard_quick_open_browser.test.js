@@ -33,9 +33,9 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await shown(), null, `${mac ? 'Ctrl' : 'Cmd'}+P is not the key on this computer`);
         await key('p', 'KeyP', MOD);
         await waitFor(`!!document.getElementById('jump-modal') && getComputedStyle(document.getElementById('jump-modal')).display !== 'none'`, 'Jump to', 5000);
-        assert.equal((await shown()).title, 'Jump to');
+        assert.equal((await shown()).title, 'Search');
         await Input.insertText({ text: 'release' }); await sleep(600); // sleep-ok: a redraw settles over frames; there is no completion event
-        assert.ok((await shown()).options.includes('Ship the release (goal)'), 'a goal is found by name: ' + JSON.stringify(await shown()));
+        assert.ok((await shown()).options.some(o => o.startsWith('Ship the release')), 'a goal is found by name: ' + JSON.stringify(await shown()));
         await key('Enter', 'Enter', 0, '\r'); await sleep(300); // sleep-ok: a redraw settles over frames; there is no completion event
         assert.deepEqual(await ev(`window.__team.pop()`), ['team-z', { tab: 'goals', item: 7 }], 'the goal opens on its team page');
         await key('k', 'KeyK', MOD); await waitFor(`!!document.getElementById('jump-modal') && getComputedStyle(document.getElementById('jump-modal')).display !== 'none'`, 'Jump to by K', 5000);
@@ -108,7 +108,7 @@ const { coralReady } = require('./helpers/wait');
         // the list, in the person's own words
         const lists = await ev(`import((window.__coralStatic || '/static/') + 'shortcut_dialog.js').then(m => ({ mac: m.shortcutList(true).map(r => r[0] + ' ' + r[1]), pc: m.shortcutList(false).map(r => r[0] + ' ' + r[1]) }))`);
         const has = (l, re) => l.some(x => re.test(x));
-        for (const re of [/^Cmd\+P or Cmd\+K Jump to an agent, chat, team or goal/, /^Cmd\+Shift\+P or F1 The command list/, /^Cmd\+B /, /^Cmd\+Shift\+F Search all chats/, /^Option\+Down or Up Next or previous agent/, /^Option\+Shift\+Down or Up Next or previous team/, /^Ctrl\+` /]) assert.ok(has(lists.mac, re), `a Mac's list has ${re}: ${JSON.stringify(lists.mac)}`);
+        for (const re of [/^Cmd\+P or Cmd\+K Search goals, tasks, files, messages, agents and chats/, /^Cmd\+Shift\+P or F1 The command list/, /^Cmd\+B /, /^Cmd\+Shift\+F Search all chats/, /^Option\+Down or Up Next or previous agent/, /^Option\+Shift\+Down or Up Next or previous team/, /^Ctrl\+` /]) assert.ok(has(lists.mac, re), `a Mac's list has ${re}: ${JSON.stringify(lists.mac)}`);
         for (const re of [/^Ctrl\+P or Ctrl\+K /, /^Ctrl\+Shift\+P or F1 /, /^Ctrl\+B /, /^Ctrl\+Shift\+F /, /^Alt\+Down or Up /, /^Alt\+Shift\+Down or Up /, /^Ctrl\+` /]) assert.ok(has(lists.pc, re), `another computer's list has ${re}: ${JSON.stringify(lists.pc)}`);
         console.log('PASS Quick open and the command list: P/K, Shift+P/F1, B, Shift+F, Alt+Up/Down, Ctrl+`, the list in Cmd and Option or Ctrl and Alt');
     } finally { await client.close(); }

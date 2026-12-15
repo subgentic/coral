@@ -13,7 +13,10 @@ import { sessionServer, serverFetch, sessionTeamKey, keyLabel, isCloud } from '.
 import { debounce } from './debounce.js';
 import { whenText } from './when_text.js';
 
-let matches = [], current = -1, seq = 0, mode = 'jump', goals = [];
+let matches = [], current = -1, seq = 0, mode = 'jump', goals = [], tab = 'all';
+/** The scopes of the box, as GoLand's Search Everywhere has them (task #26571): All is the grouped view, the others show one kind as a longer list. */
+const TABS = [['all', 'All'], ['goals', 'Goals'], ['tasks', 'Tasks'], ['artifacts', 'Files'], ['messages', 'Messages'], ['agents', 'Agents & teams']];
+const KIND_OF = { goals: 'goal', tasks: 'task', artifacts: 'artifact', messages: 'message' };
 const $ = id => document.getElementById(id);
 const label = s => s.display_name || s.name || 'Agent';
 const here = () => state.selectedTeam || (state.currentSession && sessionTeamKey(state.currentSession)) || ''; // the team the person is in: its page, or its agent's
@@ -39,7 +42,7 @@ function draw(none) {
         }
         const li = document.createElement('li');
         li.className = 'menu-item jump-option'; li.id = `jump-opt-${i}`; li.dataset.i = String(i); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === current));
-        if (m.detail) { const t = document.createElement('span'), d = document.createElement('span'); t.className = 'jump-title'; t.textContent = m.label; d.className = 'jump-detail'; d.textContent = m.detail; li.append(t, d); li.setAttribute('aria-label', `${m.label}, ${m.detail}`); } else li.textContent = m.label;
+        if (m.detail) { const t = document.createElement('span'), d = document.createElement('span'); t.className = 'jump-title'; t.textContent = m.label; d.className = 'jump-detail'; d.textContent = m.detail; const col = document.createElement('div'); col.className = 'jump-col'; col.append(t, d); li.append(col); li.setAttribute('aria-label', `${m.label}, ${m.detail}`); } else li.textContent = m.label;
         nodes.push(li);
     });
     $('jump-list').replaceChildren(...nodes);
@@ -56,6 +59,15 @@ function choose(i) {
 
 const has = (words, text) => words.every(w => text.toLowerCase().includes(w));
 
+/** One result row of the box from a hit of GET /api/jump-search: the title, then the team's name, the state and the age (set as text); Enter opens it in place on its team's page. */
+const OPEN = {
+    goal: h => window.openTeamPage(h.board, { tab: 'goals', item: Number(h.id) }),
+    task: h => window.openTeamPage(h.board, { tab: 'tasks', item: Number(h.id) }),
+    artifact: (h, q) => window.openTeamPage(h.board, { tab: 'artifacts', query: q }),
+    message: (h, q) => window.openTeamPage(h.board, { tab: 'messages', query: q }),
+};
+const resultRow = (kind, q) => h => ({ group: kind, label: h.title || 'Untitled', detail: [h.team, h.state && kind !== 'message' ? h.state : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => OPEN[kind](h, q) });
+
 let searched = '';
 async function search() {
     const text = $('jump-input').value.trim().toLowerCase(), mine = ++seq, words = text.split(/\s+/).filter(Boolean);
@@ -66,7 +78,18 @@ async function search() {
         .map(s => ({ label: s.board_project ? `${label(s)} (${keyLabel(s.board_project)})` : label(s), open: () => window.selectLiveSession(s.name, s.agent_type, s.session_id || '', sessionServer(s), { focusChat: true }) }));
     const teams = [...new Set((state.liveSessions || []).map(s => sessionTeamKey(s)).filter(Boolean))].filter(k => has(words, keyLabel(k))).slice(0, 5)
         .map(k => ({ label: `${keyLabel(k)} (team)`, open: () => window.openTeamPage(k, { tab: 'goals' }) }));
-    const found = words.length ? goals.filter(g => has(words, g.title || '')).slice(0, 6).map(g => ({ label: `${g.title} (goal)`, open: () => window.openTeamPage(g.board_id, { tab: 'goals', item: g.id }) })) : [];
+    const found = words.length ? goals.filter(g => has(words, g.title || '')).slice(0, 6).map(g => ({ label: g.title, detail: keyLabel(g.board_id), key: `${g.board_id}:${g.id}`, open: () => window.openTeamPage(g.board_id, { tab: 'goals', item: g.id }) })) : [];
+    if (tab === 'agents') { matches = [...reef, ...agents.map(m => ({ ...m, group: 'agent' })), ...teams.map(m => ({ ...m, group: 'team' }))]; current = matches.length ? 0 : -1; draw(true); return; }
+    if (tab !== 'all') { // one kind, as a longer list (up to 30) and a way to its own page
+        matches = []; current = -1; draw(!words.length);
+        if (!words.length) { $('jump-status').textContent = `Type to search ${TABS.find(t => t[0] === tab)[1].toLowerCase()}`; return; }
+        const work = isCloud() ? null : await serverFetch('', `/api/jump-search?${new URLSearchParams({ q: text, kind: tab })}`).then(r => r.ok ? r.json() : null).catch(() => null);
+        if (mine !== seq) return;
+        const hits = (work && work.groups && work.groups[tab]) || [], kind = KIND_OF[tab];
+        matches = hits.map(h => resultRow(kind, text)(h));
+        if (hits.length) matches.push({ group: kind, label: `See all ${TABS.find(t => t[0] === tab)[1].toLowerCase()} in ${hits[0].team}`, open: () => window.openTeamPage(hits[0].board, { tab, query: text }) });
+        current = matches.length ? 0 : -1; draw(true); return;
+    }
     matches = [...reef, ...agents.map(m => ({ ...m, group: 'agent' })), ...teams.map(m => ({ ...m, group: 'team' })), ...found.map(m => ({ ...m, group: 'goal' }))];
     current = matches.length ? 0 : -1;
     draw(!words.length);
@@ -77,17 +100,21 @@ async function search() {
     ]);
     if (mine !== seq) return;
     const g = (work && work.groups) || {};
-    const row = (kind, open) => h => ({ group: kind, label: h.title || 'Untitled', detail: [h.team, h.state && kind !== 'message' ? h.state : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => open(h) });
     const serverRows = [
-        ...(g.goals || []).map(row('goal', h => window.openTeamPage(h.board, { tab: 'goals', item: Number(h.id) }))),
-        ...(g.tasks || []).map(row('task', h => window.openTeamPage(h.board, { tab: 'tasks', item: Number(h.id) }))),
-        ...(g.artifacts || []).map(row('artifact', h => window.openTeamPage(h.board, { tab: 'artifacts', query: text }))),
-        ...(g.messages || []).map(row('message', h => window.openTeamPage(h.board, { tab: 'messages', query: text }))),
+        ...(g.goals || []).map(resultRow('goal', text)), ...(g.tasks || []).map(resultRow('task', text)), ...(g.artifacts || []).map(resultRow('artifact', text)), ...(g.messages || []).map(resultRow('message', text)),
     ];
-    matches = [...(work ? matches.filter(m => m.group !== 'goal') : matches), ...serverRows].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+    const have = new Set((g.goals || []).map(h => `${h.board}:${h.id}`)); // the open goals read when the box opened stay unless the server found the same one
+    matches = [...matches.filter(m => m.group !== 'goal' || !have.has(m.key)), ...serverRows].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
     if (chats && chats.sessions) matches = [...matches, ...chats.sessions.filter(c => c.session_id).map(c => ({ group: 'chat', label: chatName(c), detail: whenText(c.last_timestamp || c.first_timestamp), open: () => window.selectHistorySession(c.session_id) }))];
     if (current < 0 && matches.length) current = 0;
     if (mine === seq) draw(true);
+}
+
+/** Another scope: the tabs show which one is on, the words stay and the list is read again for it. */
+function setTab(id) {
+    tab = id;
+    for (const b of document.querySelectorAll('#jump-tabs [data-tab]')) { const on = b.dataset.tab === id; b.setAttribute('aria-selected', String(on)); if (on) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
+    search();
 }
 
 /** Open the box: Jump to ('jump', Cmd/Ctrl+P or K) or the command list ('commands', Cmd/Ctrl+Shift+P). */
@@ -98,15 +125,23 @@ export async function openJumpTo(as = 'jump') {
     if (!modal.dataset.wired) {
         modal.dataset.wired = '1';
         input.addEventListener('input', debounce(() => search(), 150));
+        const tabs = document.createElement('div'); tabs.id = 'jump-tabs'; tabs.className = 'tabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Search in');
+        for (const [id, name] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tab'; b.id = `jump-tab-${id}`; b.dataset.tab = id; b.setAttribute('role', 'tab'); b.tabIndex = -1; b.textContent = name; tabs.append(b); }
+        tabs.addEventListener('mousedown', e => e.preventDefault()); // the box keeps the focus
+        tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+        input.before(tabs);
         $('jump-list').addEventListener('mousedown', e => e.preventDefault()); // the box keeps the focus
         $('jump-list').addEventListener('click', e => choose(Number(e.target.closest('li[role=option]')?.dataset.i ?? -1)));
         input.addEventListener('keydown', e => {
+            if (e.key === 'Tab' && mode === 'jump' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); setTab(TABS[(TABS.findIndex(t => t[0] === tab) + (e.shiftKey ? TABS.length - 1 : 1)) % TABS.length][0]); return; } // Tab and Shift+Tab cycle the scopes, as in GoLand; the words stay
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const to = menuMove(e.key, matches.length, current); if (to >= 0) { current = to; draw(); } } // Home and End stay the box's caret keys
             else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if ($('jump-input').value !== searched) search(); choose(current); } // typed and Enter inside the 150 ms wait: the list is the one for these words, not the last one drawn (the box set the matches before its first await)
         });
     }
-    const name = as === 'commands' ? 'Command' : 'Agent, chat, team or goal name';
-    $('jump-title').textContent = as === 'commands' ? 'Commands' : 'Jump to';
+    const name = as === 'commands' ? 'Command' : 'Search goals, tasks, files, messages, agents and chats';
+    $('jump-title').textContent = as === 'commands' ? 'Commands' : 'Search';
+    $('jump-tabs').hidden = as === 'commands'; tab = 'all';
+    for (const b of document.querySelectorAll('#jump-tabs [data-tab]')) { b.setAttribute('aria-selected', String(b.dataset.tab === 'all')); }
     input.setAttribute('aria-label', name); input.placeholder = name;
     input.value = '';
     goals = [];

@@ -12,6 +12,13 @@ import (
 // jumpGroupCap is how many hits of one kind the Jump to box asks for (it shows four and says "See all").
 const jumpGroupCap = 6
 
+// jumpKindCap is how many hits a tab of one kind (the box's Goals, Tasks, Files or Messages view) asks for; jumpMaxQuery bounds the words; jumpTextCap the text of a hit.
+const (
+	jumpKindCap  = 30
+	jumpMaxQuery = 200
+	jumpTextCap  = 120
+)
+
 // jumpHit is one row of the Jump to box (task #26571): the kind, the human name of the team (never its board id), the state and when.
 type jumpHit struct {
 	Kind    string `json:"kind"` // goal, task, artifact, message
@@ -32,6 +39,20 @@ func (h *SessionsHandler) JumpSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	text := strings.TrimSpace(r.URL.Query().Get("q"))
+	if len([]rune(text)) > jumpMaxQuery {
+		errBadRequest(w, "q is at most 200 characters")
+		return
+	}
+	kind := strings.TrimSpace(r.URL.Query().Get("kind")) // "": the grouped answer (6 of each kind); one of the four: that kind alone, up to 30 (the box's tab for it)
+	if kind != "" && kind != "goals" && kind != "tasks" && kind != "artifacts" && kind != "messages" {
+		errBadRequest(w, "kind is goals, tasks, artifacts or messages")
+		return
+	}
+	perKind := jumpGroupCap
+	if kind != "" {
+		perKind = jumpKindCap
+	}
+	want := func(k string) bool { return kind == "" || kind == k }
 	if h.bs == nil {
 		errInternalServer(w, "the board is not available")
 		return
@@ -55,7 +76,7 @@ func (h *SessionsHandler) JumpSearch(w http.ResponseWriter, r *http.Request) {
 		}
 		name := strings.TrimSpace(p.BoardLabel)
 		if name == "" {
-			name = p.Project
+			name = "Unnamed team" // never the board's key (task #26571)
 		}
 		names[p.Project], keys = name, append(keys, p.Project)
 	}
@@ -63,16 +84,26 @@ func (h *SessionsHandler) JumpSearch(w http.ResponseWriter, r *http.Request) {
 		if n := names[b]; n != "" {
 			return n
 		}
-		return b
+		return "Unnamed team"
 	}
 	var goals, tasks []jumpHit
+	var sources []string
+	if want("goals") {
+		sources = append(sources, "goals")
+	}
+	if want("tasks") {
+		sources = append(sources, "tasks")
+	}
 	for _, key := range keys {
-		hits, _, err := h.bs.SearchWork(ctx, board.WorkQuery{Board: key, Text: text, Sources: []string{"goals", "tasks"}, Limit: jumpGroupCap})
+		if len(sources) == 0 {
+			break
+		}
+		hits, _, err := h.bs.SearchWork(ctx, board.WorkQuery{Board: key, Text: text, Sources: sources, Limit: perKind})
 		if err != nil {
 			continue // a board that cannot be read leaves its hits out; the rest stay
 		}
 		for _, hit := range hits {
-			row := jumpHit{ID: strconv.FormatInt(hit.ID, 10), Board: key, Team: team(key), Title: hit.Title, Snippet: hit.Snippet, State: hit.State, At: hit.At}
+			row := jumpHit{ID: strconv.FormatInt(hit.ID, 10), Board: key, Team: team(key), Title: clip(hit.Title, jumpTextCap), Snippet: clip(hit.Snippet, jumpTextCap), State: hit.State, At: hit.At}
 			if hit.GoalID != nil {
 				row.GoalID = *hit.GoalID
 			}
@@ -86,26 +117,26 @@ func (h *SessionsHandler) JumpSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out["goals"], out["tasks"] = newestFirst(goals), newestFirst(tasks)
-	if msgs, err := h.bs.SearchMessageHits(ctx, text, 40); err == nil {
+	if msgs, err := h.bs.SearchMessageHits(ctx, text, 40); want("messages") && err == nil {
 		var rows []jumpHit
 		for _, m := range msgs {
 			if _, ok := names[m.Project]; !ok {
 				continue // an archived or unknown team's message
 			}
-			rows = append(rows, jumpHit{Kind: "message", ID: strconv.FormatInt(m.ID, 10), Board: m.Project, Team: team(m.Project), Title: board.WorkSnippet(m.Content, text), State: m.JobTitle, At: m.CreatedAt})
+			rows = append(rows, jumpHit{Kind: "message", ID: strconv.FormatInt(m.ID, 10), Board: m.Project, Team: team(m.Project), Title: clip(board.WorkSnippet(m.Content, text), jumpTextCap), State: m.JobTitle, At: m.CreatedAt})
 		}
-		out["messages"] = capRows(newestFirst(rows))
+		out["messages"] = capRows(newestFirst(rows), perKind)
 	}
-	if h.boardHandler != nil {
+	if h.boardHandler != nil && want("artifacts") {
 		if hits, err := h.boardHandler.reachArtifactHits(r, "all", "", keys, text); err == nil {
 			var rows []jumpHit
 			for _, hit := range hits {
-				rows = append(rows, jumpHit{Kind: "artifact", ID: hit.Ref, Board: hit.Board, Team: team(hit.Board), Title: hit.Title, Snippet: hit.Snippet, State: hit.State, At: hit.At})
+				rows = append(rows, jumpHit{Kind: "artifact", ID: hit.Ref, Board: hit.Board, Team: team(hit.Board), Title: clip(hit.Title, jumpTextCap), Snippet: clip(hit.Snippet, jumpTextCap), State: hit.State, At: hit.At})
 			}
 			out["artifacts"] = newestFirst(rows)
 		}
 	}
-	out["goals"], out["tasks"], out["artifacts"] = capRows(out["goals"]), capRows(out["tasks"]), capRows(out["artifacts"])
+	out["goals"], out["tasks"], out["artifacts"] = capRows(out["goals"], perKind), capRows(out["tasks"], perKind), capRows(out["artifacts"], perKind)
 	writeJSON(w, http.StatusOK, map[string]any{"q": text, "groups": out})
 }
 
@@ -114,12 +145,21 @@ func newestFirst(rows []jumpHit) []jumpHit {
 	return rows
 }
 
-func capRows(rows []jumpHit) []jumpHit {
-	if len(rows) > jumpGroupCap {
-		return rows[:jumpGroupCap]
+func capRows(rows []jumpHit, n int) []jumpHit {
+	if len(rows) > n {
+		return rows[:n]
 	}
 	if rows == nil {
 		return []jumpHit{}
 	}
 	return rows
+}
+
+// clip cuts text to n characters (an ellipsis marks the cut): a hit carries a short line, never a body.
+func clip(text string, n int) string {
+	r := []rune(strings.TrimSpace(text))
+	if len(r) <= n {
+		return string(r)
+	}
+	return string(r[:n]) + "…"
 }
