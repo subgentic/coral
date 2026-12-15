@@ -387,7 +387,7 @@ func TestProvisionDetectMac(t *testing.T) {
 	}
 }
 
-// The backend is the person's choice (#12233): pty by default (agents end when Coral restarts or is upgraded), tmux when chosen and installed there; tmux chosen where it is not installed stops at the check,
+// The backend is the person's choice (#12233), and unchosen it is tmux where the computer has it, pty where it has not (#26586); tmux when chosen and installed there; tmux chosen where it is not installed stops at the check,
 // before anything is installed. The connect step tells the page whether the computer has tmux.
 func TestProvisionBackendChoice(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -396,8 +396,8 @@ func TestProvisionBackendChoice(t *testing.T) {
 		phase   string
 		want    string
 	}{
-		"default, no tmux":    {false, "", "done", "pty backend: its agents end when Coral restarts or is upgraded."},
-		"default, tmux there": {true, "", "done", "tmux is installed there; choose it to keep agents running."},
+		"default, no tmux":    {false, "", "done", "tmux isn't installed on that computer, so Coral uses its own terminal."},
+		"default, tmux there": {true, "", "done", "tmux found: its agents survive a restart of Coral."},
 		"pty chosen":          {true, "pty", "done", "pty backend"},
 		"tmux chosen":         {true, "tmux", "done", "tmux found: its agents survive a restart of Coral."},
 		"tmux chosen, none":   {false, "tmux", "failed", "tmux was chosen, but it is not installed on that computer."},

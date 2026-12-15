@@ -23,6 +23,7 @@ const HUB = `(() => {
     if (u.endsWith('/plan')) { world.plans.push(body); const kind = body.action || 'setup';
       return json({ plan: 'p1', target: body.target || 'user@box.example.com:22', server_id: body.server_id || 'ssh-box-example-com', label: body.label || 'ssh-box-example-com', kind, phase: 'planned', steps: kind === 'setup' ? steps() : steps().slice(0, 3), delete_data: !!body.delete_data }, 201); }
     if (u.endsWith('/connect')) return json({ plan: 'p1', target: 'user@box.example.com:22', server_id: world.plans.at(-1).server_id || 'ssh-box-example-com', label: 'x', kind: world.plans.at(-1).action || 'setup', phase: world.plans.at(-1).action ? 'connected' : 'needs_keys', system: 'Linux x86_64',
+      tmux: true, // the real server reports whether that computer has tmux (task #26586: tmux is then the default)
       host_keys: world.plans.at(-1).action ? [] : [{ host: 'box.example.com', type: 'ssh-ed25519', fingerprint: 'SHA256:' + 'Zq9'.repeat(14) + '<img src=x onerror=window.__pwned=1>' }], steps: steps() });
     if (u.endsWith('/run')) { world.runBody = body; world.runs++; world.polls = 0; return json({ plan: 'p1', kind: world.plans.at(-1).action || 'setup', phase: 'running', steps: steps({ connect: 'ok' }) }, 202); }
     if (method === 'DELETE') return json({ status: 'cancelled' });
@@ -79,6 +80,9 @@ const HUB = `(() => {
             check(`${label}: the page does not widen`, await ev(`${noOverflow}`));
             check(`${label}: the one line says what the computer records, as information`, await ev(`document.querySelector('.ssh-consent').textContent === 'That computer records who accepted (hub-owner@my-mac), when, and which version.'`));
             await shot(`ssh-keys-terms-${label}`);
+            check(`${label}: the page is one sentence and Set up; the folder, the port and the terminal are behind a closed Options (task #26586)`, await ev(`(() => { const o = document.querySelector('details.ssh-options'); return !!o && !o.open && /usual settings/.test(document.querySelector('.ssh-defaults').textContent) && !document.getElementById('ssh-datadir-input').checkVisibility() && !document.getElementById('ssh-port-input').checkVisibility(); })()`));
+            check(`${label}: tmux is the default where the computer has it, and the sentence says so`, await ev(`document.getElementById('ssh-backend-tmux').checked === true && /keep running when Coral restarts/.test(document.querySelector('.ssh-defaults').textContent)`));
+            await ev(`document.querySelector('.ssh-options summary').click(); true`); await settle(150);
             // the data folder field (#12958, #12971): an invalid folder shows in the shared error colour on the words and the field, and says why Set up is closed; a valid one does not
             const typeDir = v => ev(`(() => { const i = document.getElementById('ssh-datadir-input'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input')); return true; })()`);
             const dirStyle = () => ev(`(() => { const i = document.getElementById('ssh-datadir-input'), n = document.getElementById('ssh-datadir-note'), p = document.createElement('span'); document.body.append(p);
@@ -124,7 +128,7 @@ const HUB = `(() => {
             await waitFor(`!!document.querySelector('.ssh-progress[role="status"]')`, 'the progress', 8000);
             await waitFor(`document.querySelector('.ssh-setup').textContent.includes('Done. The computer is in your list.')`, 'done', 12000); await settle(200);
             const sent = await ev(`JSON.stringify(window.__hub.runBody)`);
-            check(`${label}: Set up sent the key box with the fingerprint that was shown, and the backend choice (pty by default): no key, no terms`, sent === JSON.stringify({ accept_keys: true, key_fingerprints: ['SHA256:' + 'Zq9'.repeat(14) + '<img src=x onerror=window.__pwned=1>'], backend: "pty" }), sent);
+            check(`${label}: Set up sent the key box with the fingerprint that was shown, and the backend choice (tmux by default, as the computer has it): no key, no terms`, sent === JSON.stringify({ accept_keys: true, key_fingerprints: ['SHA256:' + 'Zq9'.repeat(14) + '<img src=x onerror=window.__pwned=1>'], backend: "tmux" }), sent);
             check(`${label}: the finished steps are all done`, await ev(`[...document.querySelectorAll('.ssh-step')].every(li => li.classList.contains('ssh-step-ok'))`));
             await shot(`ssh-done-${label}`);
             await ev(`${btn('Close')}.click(); true`);
