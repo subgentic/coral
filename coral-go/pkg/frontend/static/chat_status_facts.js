@@ -65,6 +65,7 @@ function ctxPop(bar) {
 function shellsPop(jobs) {
     return pop => {
         const live = jobs.filter(running);
+        pop.dataset.jobs = live.map(j => j.id).join();
         pop.append(el('h4', 'chat-status-pop-title', `Background shells (${live.length} running)`));
         for (const j of live.slice(0, 6)) {
             const row = el('div', 'chat-status-pop-shell'), since = Date.parse(j.started_at);
@@ -89,22 +90,29 @@ export function syncFacts(bar, session) {
     if (known) ctx.onclick = () => openPop(ctx, 'Context window', ctxPop(bar));
     const jobs = bar._jobs || [], n = jobs.filter(running).length;
     setFact(shells, n ? `${n} shell${n === 1 ? '' : 's'}` : '');
-    shells.onclick = () => openPop(shells, 'Background shells', shellsPop(bar._jobs || []));
+    shells.onclick = () => { openPop(shells, 'Background shells', shellsPop(bar._jobs || [])); if (popFor === shells) bar._shellRead?.(true); }; // a tap reads the shells once more, so it shows a shell that started or ended since the 30 s beat (task #26858)
     // the beat that reads the shells: only for the sessions whose route exists (a local computer's claude, codex or agy agent), one read every 30 s while the chat shows (6 s made an idle page 10 requests a minute, over the idle-requests guard, task #26851)
     const sid = session?.session_id, key = `${sid}`;
     if (bar._shellKey === key) return;
-    clearInterval(bar._shellTimer); bar._shellKey = key; bar._jobs = []; closePop();
+    clearInterval(bar._shellTimer); bar._shellKey = key; bar._jobs = []; bar._shellRead = null; closePop();
     if (!sid || isCloud() || !isLocalServer(currentServer()) || !SHELL_TYPES.includes(session.agent_type)) return;
-    const read = async () => {
+    let busy = false, again = false; // one read at a time for this agent; a tap while one is out reads once more after it, so its answer is from after the tap
+    const read = async (tap = false) => {
+        if (busy) { again ||= tap; return; }
         if (!bar.isConnected || bar._shellKey !== key || document.hidden) return;
+        busy = true;
         try {
             const r = await serverFetch(currentServer(), `/api/sessions/live/${encodeURIComponent(session.name)}/background-jobs?session_id=${encodeURIComponent(sid)}`), answer = r.ok ? await r.json() : null;
             if (bar._shellKey !== key || !Array.isArray(answer?.jobs)) return;
             bar._jobs = answer.jobs.filter(j => Number.isSafeInteger(j.id) && j.id > 0);
-            const live = bar._jobs.filter(running).length; setFact(bar.querySelector('.chat-status-shells'), live ? `${live} shell${live === 1 ? '' : 's'}` : '');
-            if (!live && popFor === bar.querySelector('.chat-status-shells')) closePop();
-        } catch { /* the line keeps what it had */ }
+            const btn = bar.querySelector('.chat-status-shells'), live = bar._jobs.filter(running), ids = live.map(j => j.id).join();
+            setFact(btn, live.length ? `${live.length} shell${live.length === 1 ? '' : 's'}` : '');
+            if (popFor !== btn || !pop) return;
+            if (!live.length) closePop();
+            else if (pop.dataset.jobs !== ids) { const kept = pop.contains(document.activeElement) && document.activeElement !== pop; pop.replaceChildren(); shellsPop(bar._jobs)(pop); if (kept) pop.querySelector('.chat-status-pop-link')?.focus({ preventScroll: true }); } // the open list shows what was just read
+        } catch { /* the line keeps what it had */ } finally { busy = false; if (again) { again = false; read(); } }
     };
+    bar._shellRead = read;
     read(); bar._shellTimer = pollEvery(() => { if (!bar.isConnected) { clearInterval(bar._shellTimer); return; } read(); }, 30000, { agentView: true }); // interval-ok: one slow read of the open agent's background shells, stopped when the bar is gone
     bar._shellTimer?.unref?.(); // a Node test process (jsdom) must not be held open by this read; a browser's timer id is a number
 }
