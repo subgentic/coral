@@ -40,7 +40,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
     // the line and the chat: where they are, how tall, what they say
     const bar = () => ev(`(() => { const b = document.getElementById('chat-status-bar'), c = ${C}; const chat = { chatH: c.clientHeight, visibleGroups: [...c.querySelectorAll(':scope > .work-group, :scope > .work-rollup')].filter(e => e.getClientRects().length).length, working: !!c.querySelector(':scope > .chat-working') };
         if (!b || !b.getClientRects().length) return chat;
-        const r = b.getBoundingClientRect(), t = b.querySelector('button'), tr = t && t.getBoundingClientRect(), live = b.querySelector('[role="status"]');
+        const r = b.getBoundingClientRect(), t = b.querySelector('.chat-status-terminal'), tr = t && t.getBoundingClientRect(), live = b.querySelector('[role="status"]');
         return { ...chat, h: r.height, top: r.top, chatBottom: c.getBoundingClientRect().bottom, inChat: c.contains(b), text: b.querySelector('.chat-status-text')?.textContent || '', meta: b.querySelector('.chat-status-meta')?.textContent || '',
             state: b.dataset.state, term: t ? { h: tr.height, w: tr.width, label: [...t.children].filter(e => e.getClientRects().length).map(e => e.textContent).join(''), action: t.dataset.onClick } : null, said: live ? live.textContent : null, polite: live ? (live.getAttribute('aria-live') || 'polite') : null,
         }; })()`);

@@ -1,0 +1,109 @@
+/* The facts in the chat's status bar (task #26754, the Operator-approved mock v3, Option A): "ctx 62%" (amber from 80%, red from 95% or "ctx full"; a tap opens the breakdown and offers /compact),
+ * "N shells" (the agent's running background shells; none, nothing; a tap lists them with a link to the Info tab) and "Waiting · <what>" while the agent is parked on a wait. Quiet text at rest.
+ * Every word from the agent is a text node; the popover is one small dialog under the bar's own button, closed by Escape, a tap outside, or the same button. */
+import { state } from './state.js';
+import { serverFetch, currentServer, isCloud, isLocalServer } from './server_base.js';
+import { pollEvery } from './overload.js';
+import { modelName } from './model_labels.js';
+import { getCachedAgentAvailability } from './team_availability.js';
+
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, ...(text === undefined ? {} : { textContent: text }) });
+const running = j => ['running', 'starting'].includes(j.status);
+const duration = s => s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;
+/** Tokens as the mock says them: 124k, 1.2M. */
+const formatTokens = n => n >= 1e6 ? `${Math.round(n / 1e5) / 10}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
+const SHELL_TYPES = ['claude', 'codex', 'agy', 'antigravity'];
+
+/** What a parked agent waits for, in a few words ("task #42", "commit a1b2c3d4e5f6", a board name); '' when it is not parked on a wait. */
+export function waitingWhat(session) {
+    const w = getCachedAgentAvailability(session)?.waiting_on; if (!w) return '';
+    const id = String(w.target_id || '').trim();
+    switch (w.wait_type) {
+        case 'task': return id ? `task #${id}` : 'a task update';
+        case 'commit': return id ? `commit ${id.slice(0, 12)}` : 'a commit';
+        case 'message': return id || 'a board message';
+        default: return id;
+    }
+}
+
+/** The context's level: 'ok' (quiet), 'warn' (amber, 80% and over) or 'full' (red, 95% and over or "ctx full"). */
+export const ctxLevel = pct => pct >= 95 ? 'full' : pct >= 80 ? 'warn' : 'ok';
+const ctxWords = pct => pct >= 100 ? 'ctx full' : `ctx ${Math.round(pct)}%`;
+const headroom = pct => pct >= 95 ? 'The context window is nearly full: compact it before the next long step.' : pct >= 80 ? 'Getting full: consider compacting soon.' : 'Comfortable headroom in the current context window.';
+
+let pop = null, popFor = null;
+function closePop(restore = false) {
+    if (!pop) return;
+    const owner = popFor; pop.remove(); pop = null; popFor = null;
+    owner?.setAttribute('aria-expanded', 'false'); if (restore) owner?.focus();
+    document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', onKey, true);
+}
+const outside = e => { if (pop && !pop.contains(e.target) && !popFor?.contains(e.target)) closePop(); };
+const onKey = e => { if (e.key === 'Escape' && pop) { e.stopPropagation(); closePop(true); } };
+function openPop(button, title, build) {
+    if (popFor === button) { closePop(true); return; }
+    closePop();
+    pop = el('div', 'chat-status-pop'); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', title); pop.tabIndex = -1;
+    build(pop);
+    const bar = button.closest('.chat-status-bar'); bar.append(pop); popFor = button; button.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', onKey, true);
+    pop.focus({ preventScroll: true });
+}
+const infoLink = () => { const b = el('button', 'chat-status-pop-link', 'Open Info →'); b.type = 'button'; b.addEventListener('click', () => { closePop(); window.switchAgenticTab?.('info', 'top'); }); return b; };
+
+function ctxPop(bar) {
+    const s = state.currentSession || {}, pct = Number(s.context_pct), win = Number(s.context_window) || 0;
+    return pop => {
+        pop.append(el('h4', 'chat-status-pop-title', pct >= 100 ? 'Context window · full' : `Context window · ${Math.round(pct)}%`));
+        if (win) { const used = Math.round(win * Math.min(pct, 100) / 100), model = modelName(s.agent_type, s.model, currentServer()); pop.append(el('p', 'chat-status-pop-line', `${formatTokens(used)} / ${formatTokens(win)} tokens${model ? ` (${model})` : ''}`)); }
+        pop.append(el('p', 'chat-status-pop-line chat-status-pop-quiet', headroom(pct)));
+        const row = el('div', 'chat-status-pop-actions'), ins = el('button', 'chat-status-pop-btn', 'Insert /compact'); ins.type = 'button';
+        ins.addEventListener('click', () => { const box = document.getElementById('command-input'); closePop(); if (!box) return; box.value = '/compact'; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); }); // the person sends it: nothing is sent from here
+        row.append(ins, infoLink()); pop.append(row);
+    };
+}
+function shellsPop(jobs) {
+    return pop => {
+        const live = jobs.filter(running);
+        pop.append(el('h4', 'chat-status-pop-title', `Background shells (${live.length} running)`));
+        for (const j of live.slice(0, 6)) {
+            const row = el('div', 'chat-status-pop-shell'), since = Date.parse(j.started_at);
+            row.append(el('code', 'chat-status-pop-cmd', String(j.command || j.description || 'shell').slice(0, 160)), el('span', 'chat-status-pop-quiet', Number.isFinite(since) ? duration(Math.max(0, Math.floor((Date.now() - since) / 1000))) : ''), el('span', 'chat-status-pop-quiet', 'Shell · Running'));
+            pop.append(row);
+        }
+        const row = el('div', 'chat-status-pop-actions'); row.append(infoLink()); pop.append(row);
+    };
+}
+
+function setFact(button, text, level) {
+    button.hidden = !text; if (!text) return;
+    if (button.textContent !== text) button.textContent = text;
+    if (button.dataset.level !== (level || '')) button.dataset.level = level || '';
+}
+
+/** Draw the facts of `session` into `bar`'s `.chat-status-facts` (the buttons are made by the bar). Called on every sync of the bar. */
+export function syncFacts(bar, session) {
+    const ctx = bar.querySelector('.chat-status-ctx'), shells = bar.querySelector('.chat-status-shells');
+    const pct = session && session.context_pct, known = pct !== null && pct !== undefined && Number.isFinite(Number(pct));
+    setFact(ctx, known ? ctxWords(Number(pct)) : '', known ? ctxLevel(Number(pct)) : '');
+    if (known) ctx.onclick = () => openPop(ctx, 'Context window', ctxPop(bar));
+    const jobs = bar._jobs || [], n = jobs.filter(running).length;
+    setFact(shells, n ? `${n} shell${n === 1 ? '' : 's'}` : '');
+    shells.onclick = () => openPop(shells, 'Background shells', shellsPop(bar._jobs || []));
+    // the beat that reads the shells: only for the sessions whose route exists (a local computer's claude, codex or agy agent), one read in a few seconds while the chat shows
+    const sid = session?.session_id, key = `${sid}`;
+    if (bar._shellKey === key) return;
+    clearInterval(bar._shellTimer); bar._shellKey = key; bar._jobs = []; closePop();
+    if (!sid || isCloud() || !isLocalServer(currentServer()) || !SHELL_TYPES.includes(session.agent_type)) return;
+    const read = async () => {
+        if (!bar.isConnected || bar._shellKey !== key || document.hidden) return;
+        try {
+            const r = await serverFetch(currentServer(), `/api/sessions/live/${encodeURIComponent(session.name)}/background-jobs?session_id=${encodeURIComponent(sid)}`), answer = r.ok ? await r.json() : null;
+            if (bar._shellKey !== key || !Array.isArray(answer?.jobs)) return;
+            bar._jobs = answer.jobs.filter(j => Number.isSafeInteger(j.id) && j.id > 0);
+            const live = bar._jobs.filter(running).length; setFact(bar.querySelector('.chat-status-shells'), live ? `${live} shell${live === 1 ? '' : 's'}` : '');
+            if (!live && popFor === bar.querySelector('.chat-status-shells')) closePop();
+        } catch { /* the line keeps what it had */ }
+    };
+    read(); bar._shellTimer = pollEvery(() => { if (!bar.isConnected) { clearInterval(bar._shellTimer); return; } read(); }, 6000, { agentView: true }); // interval-ok: one slow read of the open agent's background shells, stopped when the bar is gone
+}

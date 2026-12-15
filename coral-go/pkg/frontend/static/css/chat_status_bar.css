@@ -28,7 +28,7 @@
 .chat-status-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 /* The switch, one place both ways (task #26742, Option A v2): in the chat ">_ Terminal" always shows as quiet text, a bordered button on hover, keyboard focus or a tap,
    with no shift (its border is there, transparent, at rest); in the terminal "Chat" the same way (the Operator 09:11Z, on the review file), always shown: the way back. The page's 32 px control (44 on touch), the 28 px face drawn inside. */
-.chat-status-terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; min-width: 32px; margin: 0 0 0 auto; padding: 0;
+.chat-status-terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; min-width: 32px; margin: 0; padding: 0;
     border: 0; background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
 .chat-status-face { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; box-sizing: border-box; white-space: nowrap; padding: 0 9px; border: 1px solid transparent; border-radius: var(--radius-md);
     font-size: var(--fs-base); font-weight: var(--fw-medium); transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
@@ -67,3 +67,28 @@
     .capture-wrapper.chat-mode .chat-status-bar { display: none; }
     .capture-wrapper.chat-mode .chat-jump-latest { bottom: 12px; }
 }
+
+/* The facts (task #26754, mock v3 Option A): quiet text flush right beside the switch; none drawn, none takes room. Level colours are words too ("ctx 86%"), never colour alone. */
+.chat-status-facts { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.chat-status-fact { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; min-width: 32px; margin: 0; padding: 0 6px; border: 0; border-radius: var(--radius-md); background: none;
+    color: var(--text-secondary); font: inherit; font-size: var(--fs-base); font-variant-numeric: tabular-nums; cursor: pointer; }
+.chat-status-fact[hidden] { display: none; }
+.chat-status-fact:hover, .chat-status-fact:focus-visible, .chat-status-fact[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text-primary); }
+.chat-status-fact:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chat-status-fact[data-level="warn"] { color: var(--warning); }
+.chat-status-fact[data-level="full"] { color: var(--danger); font-weight: var(--fw-strong); }
+@media (pointer: coarse), (max-width: 767px) { .chat-status-fact { min-height: 44px; min-width: 44px; } }
+.chat-status-bar { position: relative; overflow: visible; }
+.chat-status-text { overflow: hidden; }
+.chat-status-pop { position: absolute; right: 8px; bottom: calc(100% + 4px); z-index: 20; box-sizing: border-box; width: min(340px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; padding: 12px 14px;
+    border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elevated, var(--bg-secondary)); color: var(--text-primary); box-shadow: var(--shadow-lg); white-space: normal; text-align: left; }
+.chat-status-pop:focus { outline: none; }
+.chat-status-pop-title { margin: 0 0 6px; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.chat-status-pop-line { margin: 0 0 6px; font-size: var(--fs-base); line-height: var(--lh-body); }
+.chat-status-pop-quiet { color: var(--text-secondary); font-size: var(--fs-base); }
+.chat-status-pop-shell { display: grid; gap: 2px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--border); }
+.chat-status-pop-cmd { overflow-wrap: anywhere; font-size: var(--fs-base); }
+.chat-status-pop-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chat-status-pop-btn, .chat-status-pop-link { min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: none; color: var(--link-text); font: inherit; font-size: var(--fs-base); cursor: pointer; }
+.chat-status-pop-link { border-color: transparent; }
+@media (pointer: coarse), (max-width: 767px) { .chat-status-pop-btn, .chat-status-pop-link { min-height: 44px; } .chat-status-pop { right: 4px; } }

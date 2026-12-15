@@ -8,6 +8,7 @@ import { loadStyles } from './lazy_styles.js';
 import { lastContent } from './chat_content.js';
 import { state } from './state.js';
 import { registerActions } from './actions.js';
+import { importOnce } from './import_once.js';
 
 await loadStyles('chat_status_bar.css');
 
@@ -44,12 +45,14 @@ function barFor(container) {
     bar.innerHTML = `<span class="chat-status-dot" aria-hidden="true"><i></i><i></i><i></i></span>`
         + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-step"></span></span>`
         + `<span class="chat-status-meta" aria-hidden="true"></span>`
+        // the facts (task #26754, mock v3): context use and running shells, quiet text; each a button for its small popover (chat_status_facts.js draws them)
+        + `<span class="chat-status-facts"><button type="button" class="chat-status-fact chat-status-shells" aria-haspopup="dialog" aria-expanded="false" hidden></button><button type="button" class="chat-status-fact chat-status-ctx" aria-haspopup="dialog" aria-expanded="false" hidden></button></span>`
         // one switch in one place, both ways (the Operator, task #26742: "if people click terminal, they won't know how to get back"): Terminal in the chat, Chat in the terminal
         + `<button type="button" class="chat-status-terminal" data-coral-hook="live-view-switch" data-on-click="terminal-view-open" aria-pressed="false"><span class="chat-status-face chat-status-to-terminal"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 5 6.5 8 3.5 11"/><line x1="8" y1="11" x2="12.5" y2="11"/></svg>Terminal</span><span class="chat-status-face chat-status-to-chat"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</span></button>`
         + `<span class="chat-status-said sr-only" role="status" aria-live="polite" aria-atomic="true"></span>`;
     container.after(bar); // under the chat, in its column: the chat's own height is what never changes
     const wrapper = document.getElementById('capture-wrapper');
-    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('button'); b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
+    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('.chat-status-terminal'); b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
     pressed();
     // Terminal is the prompt cards' terminal-view-open (the keyboard goes into the terminal, its leave key said); the chat's place is kept first, as the chat hides
     bar.addEventListener('click', e => { const c = document.getElementById('live-history-messages'); if (e.target.closest('[data-on-click="terminal-view-open"]') && c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll }; });
@@ -74,7 +77,8 @@ function draw(bar, container, session) {
     else bar._turn = null;
     bar.dataset.state = working ? 'working' : 'idle';
     // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working…" with the step, the time and the step count
-    const label = working ? 'Working…' : '', detail = working ? step : '';
+    const waits = !working && bar._waits ? bar._waits(session) : ''; // parked on an explicit wait (a task, a commit, a board message): "Waiting · task #42"; idle with none says nothing
+    const label = working ? 'Working…' : waits ? 'Waiting' : '', detail = working ? step : waits;
     const meta = working ? [secs >= 5 ? elapsedText(secs) : '', steps || ''].filter(Boolean).join(' · ') : ''; // quiet digits from 5 s (#6058), then the step count
     const set = (sel, text) => { const el = bar.querySelector(sel); if (el.textContent !== text) el.textContent = text; };
     set('.chat-status-label', label);
@@ -82,8 +86,9 @@ function draw(bar, container, session) {
     set('.chat-status-meta', meta);
     bar.querySelector('.chat-status-meta').title = steps ? `${steps} step${steps === 1 ? '' : 's'}` : '';
     // said on a change of step, never on the clock; not when the turn ends (chat_announce.js says the reply then)
-    const said = working ? (step ? `Working: ${step}` : 'Working') : ''; // emptied when it ends (an empty region says nothing), so the next turn's Working is said again
+    const said = working ? (step ? `Working: ${step}` : 'Working') : waits ? `Waiting: ${waits}` : ''; // emptied when it ends (an empty region says nothing), so the next turn's Working is said again
     if (bar._said !== said) { bar._said = said; set('.chat-status-said', said); }
+    if (bar._facts?.syncFacts) bar._facts.syncFacts(bar, session);
 }
 
 // The switch keeps the chat's place: the chat is hidden while the terminal shows, which loses its scroll position
@@ -101,6 +106,7 @@ registerActions({
 export function syncStatusBar(container, session) {
     if (!container) return;
     const bar = barFor(container);
+    if (!bar._facts) { bar._facts = {}; importOnce('./chat_status_facts.js').then(m => { bar._facts = m; bar._waits = m.waitingWhat; draw(bar, container, state.currentSession || session); }).catch(() => { bar._facts = null; }); }
     draw(bar, container, session);
     clearInterval(bar._tick);
     if (container.dataset.turn) bar._tick = setInterval(() => { // interval-ok: one second of the status line while a turn runs; cleared on the next sync and when the turn ends
