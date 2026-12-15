@@ -40,6 +40,11 @@ const BASE = require('./test_base').BASE;
    await escape();
    assert.ok(await ev(`!document.getElementById('confirm-modal').getClientRects().length&&document.getElementById('preview-pane').getClientRects().length>0`),'Escape closes dialog alone');
    await escape();
+   if(width===390){
+    assert.ok(await ev(`!document.getElementById('preview-pane').classList.contains('preview-phone-full')&&document.getElementById('preview-pane').getClientRects().length>0`),'first phone Escape leaves full screen and keeps the artifact');
+    assert.ok(await ev(`document.activeElement===document.getElementById('preview-max-btn')`),'phone Escape focuses the full-screen toggle');
+    await escape();
+   }
    assert.ok(await ev(`document.getElementById('agentic-tab-artifacts').classList.contains('active')`),'Escape keeps Artifacts active at '+width);
    assert.ok(await ev(`!document.getElementById('preview-pane').getClientRects().length`),'Escape closes preview at '+width);
    assert.ok(await ev(`document.activeElement===document.querySelector('#agentic-panel-artifacts [data-key="${hex}"] .dt-primary')`),'Escape returns focus to the artifact row at '+width);
