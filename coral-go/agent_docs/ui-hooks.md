@@ -39,4 +39,4 @@ Also relied on, and kept: `body[data-nav-tab]` (the open top tab), `[data-view-l
 
 ### For Coral Hub
 
-The Chat/Terminal switch is now the status line’s button. Use `[data-coral-hook="live-view-switch"]` or `#chat-status-bar button`; the old header IDs `live-view-btn-chat`, `live-view-btn-terminal` and `live-view-switch` are removed. The hook keeps the same name. On short landscape phones, More still offers Show terminal or Show chat.
+The Chat/Terminal switch is now the status line’s button. Use `[data-coral-hook="live-view-switch"]` or `#chat-status-bar .chat-status-terminal` (the bar has other buttons now: context and shells); the old header IDs `live-view-btn-chat`, `live-view-btn-terminal` and `live-view-switch` are removed. The hook keeps the same name. On short landscape phones, More still offers Show terminal or Show chat.
