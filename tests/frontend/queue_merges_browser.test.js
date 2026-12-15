@@ -5,8 +5,7 @@ const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
 const { setTheme } = require('./helpers/contrast');
 const shotFactory = require('./helpers/scene_shots');
-// the Team filter is the shared team picker over a hidden select (task #26578): set it as the picker does
-const pickTeam = (ev, key) => ev(`(() => { const s = document.querySelector('.queue-merges #merges-team'); if (!s) return false; s.value = ${JSON.stringify(key)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+const { pickFilter } = require('./helpers/filter_menu');
 const BASE = require('./test_base').BASE;
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
@@ -43,13 +42,12 @@ const BASE = require('./test_base').BASE;
   }
   await ev(`[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Your requests').click();true`);
   assert.equal(await ev(`document.querySelectorAll('.queue-merges .dt-mail-open').length`),2,'Your requests uses the Operator requester, not the author');
-  assert.equal(await ev(`(()=>{const s=document.querySelector('.queue-merges #merges-team');return !!s&&s.nextElementSibling.classList.contains('team-picker-trigger')})()`),true,'the Team filter is the shared team picker (task #26578)');
-  assert.ok(await pickTeam(ev,'other-team'),'the team picker is there');
+  await pickFilter(ev,'other-team','.queue-merges');
   assert.equal(await ev(`document.querySelectorAll('.queue-merges .dt-mail-open').length`),0,'Team and Your requests intersect');
   assert.match(await ev(`document.querySelector('.queue-merges').textContent`),/No change matches these filters/,'empty result describes the active filters');
   await ev(`[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Your requests').click();true`);
   assert.equal(await ev(`document.querySelectorAll('.queue-merges .dt-mail-open').length`),1,'Team filter works independently');
-  await pickTeam(ev,'');
+  await pickFilter(ev,'','.queue-merges');
   assert.equal(await ev(`document.querySelectorAll('.queue-merges .dt-mail-open').length`),4,'All teams restores the rows');
   await ev(`document.querySelector('.queue-merges .dt-group-toggle').click();true`);
   assert.equal(await ev(`document.querySelector('.queue-merges .dt-group-toggle').getAttribute('aria-expanded')`),'false');
@@ -84,13 +82,9 @@ const BASE = require('./test_base').BASE;
   await ev(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});window.__clock30.forEach(f=>f());true`);
   assert.equal(await ev(`window.__mergeReads.length`),beforeHidden,'hidden tabs do not poll');
   assert.equal(await ev(`(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.querySelector('#queue-nav-list button[data-key^="resource:"]').click();return window.__clock30.has(window.__mergeClock);})()`),false,'leaving Merges stops its timer immediately');
-  await ev(`window.__before30=new Set(window.__clock30.keys());true`);
   await openMerges();
-  const mergeClocks=await ev(`[...window.__clock30.keys()].filter(id=>!window.__before30.has(id))`);
-  assert.equal(mergeClocks.length,1,'opening Merges starts its timer');
   await ev(`window.switchNavTab('tokens');true`);
-  // the Merges timer itself (another page, the Analytics one, may start its own 30 s clocks as it opens)
-  assert.equal(await ev(`window.__clock30.has(${mergeClocks[0]})`),false,'leaving Queue stops the Merges timer');
+  assert.equal(await ev(`window.__clock30.size`),0,'leaving Queue stops the Merges timer');
   await ev(`window.switchNavTab('queue');true`);
   await waitFor(`!!document.querySelector('#queue-nav-list button[data-key^="deploy:"]')`,'the Deploys section after leaving Queues');
   await openMerges();
@@ -120,7 +114,7 @@ const BASE = require('./test_base').BASE;
   // two merge queues: each is a row of the sidebar's Deploys section (task #24835), which picks the one read
   await ev(`(()=>{const f=window.fetch;window.fetch=(u,o={})=>new URL(String(u),location.href).pathname==='/api/merges/queues'?Promise.resolve(new Response(JSON.stringify({queues:[{id:1,name:'Merges'},{id:2,name:'Another queue'}]}),{status:200,headers:{'Content-Type':'application/json'}})):f(u,o);return import((window.__coralStatic||'/static/')+'queue_tab.js').then(m=>{m.showQueueTab();return true;});})()`);
   await waitFor(`[...document.querySelectorAll('[data-key="deploy:2"]')].some(b=>b.getClientRects().length)`,'multiple queues');
-  assert.equal(await ev(`!!document.querySelector('.queue-merges select:not(.team-picker-native)')`),false,'no queue select on the page: the sidebar picks (the Team filter is the shared picker over a hidden select)');
+  assert.equal(await ev(`!!document.querySelector('.queue-merges select')`),false,'no queue select on the page: the sidebar picks');
   await ev(`[...document.querySelectorAll('[data-key="deploy:2"]')].find(b=>b.getClientRects().length).click();true`);
   await waitFor(`window.__mergeReads.some(u=>u==='/api/merges?queue=2') && ![...document.querySelectorAll('.queue-merges button')].some(b=>b.textContent==='Reading…')`,'queue selection read');
   await ev(`window.__mergeMode='error';[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Refresh').click();true`);

@@ -380,7 +380,6 @@ export function showSpend(host, period, timeHost, force = false) {
         const sel = el('select', 'field field-dense cost-time-select spend-team-select'); sel.setAttribute('aria-label', 'Team for tokens per commit and task time');
         sel.addEventListener('change', () => { model.team = sel.value; try { if (!isCloud()) browserLocal.set(TEAM_KEY, sel.value); } catch { /* the choice lasts until the page closes */ } model.data = null; loadSpend(); });
         label.append(sel); head.append(label);
-        importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(sel), () => {}); // the one team picker (task #26578)
         host.replaceChildren(head, el('div', 'spend-body'));
     }
     root = host;

@@ -713,7 +713,6 @@ async function _loadAgentBoardProjects() {
     const select = document.getElementById("launch-board-select");
     if (!select) return;
     select.innerHTML = '<option value="">None</option><option value="__new__">Create new board...</option>';
-    importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(select), () => {}); // the one team picker (task #26578)
     // Add agent (#7778): the team is the one it was opened from: it is the select's value, and the field is not shown (nor is anything that would change it).
     const preset = launch.addTo && launch.addTo.board ? bareBoardName(launch.addTo.board) : '';
     const label = select.closest('.form-row');

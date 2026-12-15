@@ -421,10 +421,7 @@ async function createMergesView() {
         const bar = el('div', 'queue-tab-bar');
         const teams = [...new Set((result?.rows || []).map(r => r.board))].sort();
         if (team && !teams.includes(team)) team = '';
-        const teamSel = el('select', 'field'); teamSel.id = 'merges-team'; teamSel.setAttribute('aria-label', 'Team');
-        for (const [key, label] of [['', 'All teams'], ...teams.map(key => [key, words(key)])]) teamSel.append(new Option(label, key));
-        teamSel.value = team; teamSel.addEventListener('change', () => { team = teamSel.value; changed(); });
-        bar.append(teamSel); importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(teamSel), () => {}); // the one team picker (task #26578)
+        bar.append(FM.filterMenu('merges-team', { name: 'Team', items: [{ key: '', label: 'All' }, ...teams.map(key => ({ key, label: words(key) }))], current: team, onPick: key => { team = key; changed(); } }));
         bar.append(toolbarToggle('Your requests', yours, on => { yours = on; changed(); }));
         const refresh = el('button', 'btn btn-small', loading ? 'Reading…' : 'Refresh'); refresh.type = 'button'; refresh.disabled = loading || isCloud(); refresh.addEventListener('click', read); bar.append(refresh); host.append(bar);
         const note = text => { const p = el('p', 'queue-tab-note', text); p.setAttribute('role', 'status'); host.append(p); return p; };

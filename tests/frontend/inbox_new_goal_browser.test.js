@@ -47,7 +47,6 @@ const GOALS = [
             await waitFor(`!!document.querySelector('dialog.goals-dialog[open]') && !!document.getElementById('goal-new-team')`, `${label}: the New goal form with a Team field`, 10000);
             const team = await ev(`({ value: document.getElementById('goal-new-team').value, options: [...document.getElementById('goal-new-team').options].map(o => o.value) })`);
             assert.deepEqual(team.options, ['team-a', 'team-b'], `${label}: the form offers the teams`);
-            assert.equal(await ev(`document.getElementById('goal-new-team').nextElementSibling?.classList.contains('team-picker-trigger')`), true, `${label}: the Team field is the shared team picker (task #26578)`);
             assert.equal(team.value, 'team-b', `${label}: the Team filter's team is the one chosen (QA Engineer's SHOULD): ${JSON.stringify(team)}`);
             // a slow answer for the team the person left (QA Engineer's SHOULD): team-a is asked, the person goes back to team-b, and team-a's agents arrive late
             await ev(`(() => { const s = document.getElementById('goal-new-team'); s.value = 'team-a'; s.dispatchEvent(new Event('change', { bubbles: true })); s.value = 'team-b'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
