@@ -69,8 +69,8 @@
 1	board_export_render.js	tag
 1	board_row_head.js	CHEV
 1	board_row_head.js	ago
-1	board_row_head.js	bylineHtml(p)
-1	board_row_head.js	bylineHtml(person, { card: false })
+1	board_row_head.js	bylineHtml(p, { here: false })
+1	board_row_head.js	bylineHtml(person, { card: false, here: false })
 1	board_row_head.js	contextHtml(chips)
 1	board_row_head.js	d
 1	board_row_head.js	markHtml(person)

@@ -82,7 +82,7 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
             await settle(300);
         };
         const rowOf = i => `document.querySelector('#mb-messages > .mb-message[data-message-id="${ids[i]}"]')`;
-        const sender = i => ev(`(() => { const s = ${rowOf(i)}.querySelector('.mb-row-sender'), by = s.querySelector('.by'), mark = s.querySelector('.pav'); return { name: by ? by.querySelector('b').textContent : s.textContent.trim(), you: !!by?.querySelector('i'), via: by ? by.querySelector('.via').textContent : '', mark: mark ? mark.textContent : '', cls: mark ? mark.className : '', round: !!s.querySelector('.mb-row-avatar'), bg: mark ? getComputedStyle(mark).backgroundColor : '' }; })()`);
+        const sender = i => ev(`(() => { const s = ${rowOf(i)}.querySelector('.mb-row-sender'), by = s.querySelector('.by'), mark = s.querySelector('.pav'); return { name: by ? by.querySelector('b').textContent : s.textContent.trim(), you: !!by?.querySelector('i'), via: by ? by.querySelector('.via')?.textContent || '' : '', mark: mark ? mark.textContent : '', cls: mark ? mark.className : '', round: !!s.querySelector('.mb-row-avatar'), bg: mark ? getComputedStyle(mark).backgroundColor : '' }; })()`);
 
         console.log('2. Each person\'s row: mark, name, where from; the agent keeps its round mark (1280, dark)');
         await open(1280, 900, false, 'dark');
@@ -91,7 +91,7 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         assert.ok(s[1].round && !s[1].mark && /Lead Developer/.test(s[1].name), `the agent keeps its look: ${JSON.stringify(s[1])}`);
         assert.deepEqual([s[2].name, s[2].via, s[2].mark], ['Operator', 'Coral Hub', 'Op'], 'a Coral Hub person: Operator until Coral receives their email');
         assert.match(s[2].cls, /\banon\b/);
-        assert.deepEqual([s[3].name, s[3].via, s[3].mark, s[3].you], ['Alex Kim', 'this computer', 'AK', true]);
+        assert.deepEqual([s[3].name, s[3].via, s[3].mark, s[3].you], ['Alex Kim', '', 'AK', true], 'the person looking, their own post from this computer: "(you)", no "this computer" (task #26756)');
         assert.deepEqual([s[4].name, s[4].via, s[4].mark], ['Jonas Weber', 'team-hub', 'JW']);
         assert.deepEqual([s[5].name, s[5].via, s[5].mark], ['Operator', 'team-hub', 'Op'], 'no name yet: Operator, with the Hub after it');
         const colours = new Set([s[0], s[3], s[4]].map(x => x.bg));
@@ -125,11 +125,20 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         assert.equal(await ev(`document.activeElement === ${rowOf(4)}.querySelector(':scope > .mb-row-byline .by')`), true, 'the focus is back on the byline');
         console.log('   \u2713');
 
+        console.log('3a. The Operator\'s own post from this computer, opened: "(you)", no "this computer"; another computer\'s post keeps where it comes from (task #26756)');
+        await ev(`${rowOf(3)}.querySelector('.mb-row-toggle').click(); true`);
+        await waitFor(`!!${rowOf(3)}.querySelector(':scope > .mb-row-byline .by[role="button"]')`, 'my opened post\'s byline', { timeout: 5000 });
+        const mine = await ev(`(() => { const by = ${rowOf(3)}.querySelector(':scope > .mb-row-byline .by'); return { label: by.getAttribute('aria-label'), text: by.textContent, via: !!by.querySelector('.via') }; })()`);
+        assert.deepEqual(mine, { label: 'Alex Kim (you)', text: 'Alex Kim(you)', via: false }, JSON.stringify(mine));
+        assert.equal(await ev(`${rowOf(4)}.querySelector(':scope > .mb-row-byline .by').getAttribute('aria-label')`), 'Jonas Weber, team-hub');
+        await shot('people-board-mine-open-1280-dark');
+        console.log('   \u2713');
+
         console.log('3b. The Chat view: each person\'s post has the byline in its header (it opens the card); the agent\'s keeps its name');
         await ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Chat' && b.closest('.mb-table-tools, .board-view-toggle, [role="group"]')).click(); true`);
         await waitFor(`!document.getElementById('mb-messages').classList.contains('mb-table')`, 'the Chat view', { timeout: 5000 });
-        const heads = await ev(`[...document.querySelectorAll('#mb-messages > .mb-message .mb-message-header .mb-agent-name')].map(h => { const by = h.querySelector('.by[role="button"]'); return by ? by.querySelector('b').textContent + '|' + by.querySelector('.via').textContent : 'agent:' + h.textContent.trim(); })`);
-        assert.ok(heads.includes('Jonas Weber|team-hub') && heads.includes('Alex Kim|this computer') && heads.some(h => /^agent:.*Lead Developer/.test(h)), JSON.stringify(heads));
+        const heads = await ev(`[...document.querySelectorAll('#mb-messages > .mb-message .mb-message-header .mb-agent-name')].map(h => { const by = h.querySelector('.by[role="button"]'); return by ? by.querySelector('b').textContent + '|' + (by.querySelector('.via')?.textContent || '') : 'agent:' + h.textContent.trim(); })`);
+        assert.ok(heads.includes('Jonas Weber|team-hub') && heads.includes('Alex Kim|') && heads.some(h => /^agent:.*Lead Developer/.test(h)), JSON.stringify(heads));
         assert.equal(await ev(`document.querySelectorAll('#mb-messages .mb-hub-user-badge').length`), 0, 'no "Operator via Coral Hub" chip beside a byline');
         assert.equal(await ev(`[...document.querySelectorAll('#mb-messages .by b')].filter(b => b.offsetParent && b.textContent === 'Jonas Weber').length`), 1, 'one byline a post, also for the post opened in the Table view');
         await shot('people-board-chat-1280-dark');

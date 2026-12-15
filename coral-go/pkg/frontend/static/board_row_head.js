@@ -32,7 +32,7 @@ export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self =
     const status = tags.ask ? askBadge(m, true) : replies > 0 ? `<span class="chip mb-row-n">${Number(replies)} ${replies === 1 ? 'reply' : 'replies'}</span>` : tags.mine && !replyName ? '<span class="chip mb-row-wait" title="It names you and nobody has replied">Waiting</span>' : ''; // a post that names you and has no answer waits on you (mock v4)
     if (m.person && m.person !== 'local') loadPeople(false, server); // a post from a person through a Hub: the board has more than one writer, so it reads the people (at most once a minute; through the Hub it asks the person's name on that computer, once). A board only this computer's Operator and its agents wrote fetches nothing new (task #25414)
     const person = personOf(m.person, server); // a person on a shared Coral: their mark and byline in the sender slot (mock part 1); else the round mark and the name as before
-    const sender = person ? `${markHtml(person)}<span class="mb-row-who" title="${escapeAttr(agent)}" data-server="${escapeAttr(server || '')}">${bylineHtml(person, { card: false })}</span>` : `<span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span>`;
+    const sender = person ? `${markHtml(person)}<span class="mb-row-who" title="${escapeAttr(agent)}" data-server="${escapeAttr(server || '')}">${bylineHtml(person, { card: false, here: false })}</span>` : `<span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span>`;
     const ago = timeHtml.replace(AGO, (_, open) => `${open.replace('class="message-time', 'class="message-time mb-row-ago')}>${escapeHtml(rowTime(m.created_at))}</time>`);
     const op = open ? openParts(m.id, agent, moreLabel, more, layoutChips(chips, { all: true })) : null;
     return {
@@ -53,12 +53,12 @@ export function replyCounts(messages) {
 }
 
 /** The line an opened person's post starts with: their byline (it opens their card). */
-export function bylineLine(p) { return p ? `<div class="mb-row-byline">${bylineHtml(p)}</div>` : ''; }
+export function bylineLine(p) { return p ? `<div class="mb-row-byline">${bylineHtml(p, { here: false })}</div>` : ''; }
 
 /** The sender in an opened message's header: the person's byline (it opens their card) on a shared Coral, else the given HTML (the name as before). */
 export function senderHtml(m, fallback, server) {
     const p = personOf(m && m.person, server);
-    return p ? bylineHtml(p, { withMark: true }) : fallback; // the mark first, as each post in the mock
+    return p ? bylineHtml(p, { withMark: true, here: false }) : fallback; // the mark first, as each post in the mock; the Operator's own post from this computer says no "this computer" (task #26756, as #26738 for the chat)
 }
 
 /** A question's answered line on a shared Coral (task #25366, mock part 1): "Asked by Jonas Weber · answered by Sofia Rossi: "The copy from Monday."", grey under the text. The server names the
