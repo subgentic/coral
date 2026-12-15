@@ -30,15 +30,15 @@ const FAKE = `(() => { const R=window.WebSocket; class Fake { constructor(url) {
     const g=await ev(`(()=>{const h=document.querySelector('#live-session-view .terminal-header'),f=document.getElementById('command-pane'),vis=e=>!!e?.getClientRects().length;return {head:h.getBoundingClientRect().height,nav:vis(document.querySelector('.phone-nav')),bar:vis(document.getElementById('terminal-statusbar')),more:vis(document.getElementById('phone-agent-more-btn')),width:document.documentElement.scrollWidth,footer:f?.getBoundingClientRect().height};})()`);
     if(width<640) {
      console.log(mode,width,JSON.stringify(g));
-     assert.equal(await ev(`Array.from(document.querySelectorAll('.terminal-header-actions > *')).filter(e=>e.getClientRects().length).length`),3,'exactly two quick actions and More');
+     const quick=mode==='terminal'?['terminal-fit-width-btn','popout-panel-toggle-btn']:['popout-panel-toggle-btn'];
+     assert.equal(await ev(`Array.from(document.querySelectorAll('.terminal-header-actions > *')).filter(e=>e.getClientRects().length).length`),quick.length+1,'only the quick actions for this view and More');
      assert.ok(g.footer<=52,'52px resting composer: '+JSON.stringify(g));
      assert.ok(g.head<=49,'one 48px '+mode+' header: '+JSON.stringify(g));
      assert.equal(g.nav,false,'no global nav in a drilled-in agent workspace');
      assert.equal(g.more,true,'one overflow menu beside the quick actions');
      assert.ok(g.width<=width+1,'no page overflow');
      assert.equal(g.bar,false,'terminal state belongs in the header, not a footer strip');
-     const quick=mode==='terminal'?['terminal-fit-width-btn','popout-panel-toggle-btn']:['popout-panel-toggle-btn'];
-     assert.equal(await ev(`${JSON.stringify(quick)}.every(id=>!!document.getElementById(id)?.getClientRects().length)`),true,'the two quick actions remain visible');
+     assert.equal(await ev(`${JSON.stringify(quick)}.every(id=>!!document.getElementById(id)?.getClientRects().length)`),true,'the quick actions for this view remain visible');
      await ev(`document.getElementById('phone-agent-more-btn').click(); true`);
      await waitFor(`!document.getElementById('phone-agent-more-btn-menu').hidden`,'phone action menu');
      assert.equal(await ev(`document.querySelector('[data-agent-action="live-view-switch-menu"]').textContent`),mode==='terminal'?'Show chat':'Show terminal','the view action has a clear label');

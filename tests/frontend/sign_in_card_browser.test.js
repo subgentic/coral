@@ -64,9 +64,11 @@ async function run() {
   // The button opens the terminal view (the saved Chat/Terminal choice stays).
   const opened = await ev(`(async () => { const before = localStorage.getItem('coral-live-view-mode');
     ${C}.querySelector('.chat-needs-input .cni-login-open').click();
-    const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), terminalActive: document.querySelector('#chat-status-bar .chat-status-terminal')?.classList.contains('active'), saved: localStorage.getItem('coral-live-view-mode'), before };
+    // The status switch reflects the wrapper class via a MutationObserver.
+    await Promise.resolve();
+    const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), terminalActive: document.querySelector('#chat-status-bar .chat-status-terminal')?.getAttribute('aria-pressed') === 'true', saved: localStorage.getItem('coral-live-view-mode'), before };
     await ${viewModeJs('chat')}; return r; })()`);
-  check('Open terminal shows the terminal', !opened.chat && opened.terminalActive !== false && opened.saved === opened.before, JSON.stringify(opened));
+  check('Open terminal shows the terminal', !opened.chat && opened.terminalActive && opened.saved === opened.before, JSON.stringify(opened));
 
   // Signed in; then the CLI reports its usage limit: the card goes, the notice is the CLI's own text.
   await ev(`window.__chat = { needs_login: false, login_reason: null, limit_notice: "You've hit your limit \u00b7 resets 3pm (UTC)" };
