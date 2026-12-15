@@ -312,6 +312,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             if (s.detail && !notes.has(s.detail)) {
                 notes.add(s.detail);
                 const more = el('details', 'ssh-more ssh-details');
+                more.open = s.state === 'failed';
                 more.append(el('summary', '', 'Details'), el('span', 'ssh-step-detail', s.detail));
                 body.append(more);
             }
