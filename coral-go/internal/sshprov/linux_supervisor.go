@@ -18,6 +18,10 @@ const (
 	SupervisorSystemd = "systemd"
 	// SupervisorNohup is the old way: a detached process, no restart after a crash or a reboot.
 	SupervisorNohup = "nohup"
+	// SupervisorNohupLinger is a Linux computer with systemd where lingering could not be turned on without a password (task #26890): Coral runs as a plain process and does not return after a reboot until one command is run there.
+	SupervisorNohupLinger = "nohup-linger"
+	// SupervisorNohupNoBoot is a Linux computer where the person turned "Start Coral when this computer starts" off: a plain process, no start at boot, none after a crash.
+	SupervisorNohupNoBoot = "nohup-noboot"
 	// SupervisorLaunchd is a Mac: a LaunchAgent that restarts Coral after a crash and starts it at login.
 	SupervisorLaunchd = "launchd"
 	// SupervisorTaskRestart is a Windows PC whose task runs the launcher (task #26615): Coral restarts after a crash (3 times, a minute apart) and starts at logon.
@@ -33,6 +37,10 @@ func SupervisorNote(kind string) string {
 		return "Coral restarts by itself after a crash and starts when the computer boots."
 	case SupervisorNohup:
 		return "Coral does not restart by itself here (no systemd user service or lingering): start it again after a crash or a reboot."
+	case SupervisorNohupLinger:
+		return "Coral does not start by itself after a restart: run once on that computer, as its administrator, sudo loginctl enable-linger $USER, then set it up again from here."
+	case SupervisorNohupNoBoot:
+		return "Coral does not start when this computer starts (you turned that off) and does not restart by itself after a crash."
 	case SupervisorLaunchd:
 		return "Coral restarts by itself after a crash and starts when you log in to this Mac."
 	case SupervisorTaskRestart:
@@ -53,14 +61,25 @@ const (
 	sdOff = "if command -v systemctl >/dev/null 2>&1 && " + sdOurs + "; then systemctl --user disable " + sdUnit + " >/dev/null 2>&1; systemctl --user stop " + sdUnit + " >/dev/null 2>&1; fi; "
 	// sdLauncher is what the unit runs: a fixed text. Every value reaches it as a positional argument ($1 program, $2 port, $3 backend, $4 data folder, $5 pid file, $6 log), never inside this text.
 	sdLauncher = `echo $$ > "$5"; exec "$1" --host 127.0.0.1 --port "$2" --no-browser --cloud-url off --backend "$3" --home "$4" >> "$6" 2>&1`
+	// sdLinger turns lingering on for this user (the user manager and Coral then start at boot and outlive the SSH session) or returns 1 from sd. It never takes a password: loginctl for the user's own account first, then
+	// `sudo -n` (passwordless sudo only; a sudo that would ask fails at once), and only for `loginctl enable-linger <this user>`. Lingering that was off and that Coral turned on is recorded in <install>/linger-set-by-coral
+	// so the uninstall turns it off again; lingering that was already on is never recorded, and so never turned off. A refusal is recorded as the kind nohup-linger: the page says the one command to run there.
+	sdLinger = "lg() { loginctl show-user \"$u\" -p Linger 2>/dev/null | grep -Fxq Linger=yes; }; " +
+		"if ! lg; then loginctl enable-linger \"$u\" >/dev/null 2>&1; lg || sudo -n loginctl enable-linger \"$u\" >/dev/null 2>&1; " +
+		"lg || { printf " + SupervisorNohupLinger + " > \"$I/supervisor\"; return 1; }; printf 1 > \"$I/linger-set-by-coral\"; fi; "
+	// sdUnlinger is part of the remove: lingering goes off again only when this install turned it on (<install>/linger-set-by-coral, a regular file, no link); lingering that was on before, or that the person set, stays.
+	// Like the turning on it takes no password: loginctl for the user's own account, then `sudo -n`.
+	sdUnlinger = "if [ -f \"$HOME/" + InstallDir + "/linger-set-by-coral\" ] && [ ! -L \"$HOME/" + InstallDir + "/linger-set-by-coral\" ] && command -v loginctl >/dev/null 2>&1; then u=$(id -un); " +
+		"loginctl disable-linger \"$u\" >/dev/null 2>&1 || sudo -n loginctl disable-linger \"$u\" >/dev/null 2>&1; fi; "
 	// sdTry is the systemd way to start Coral. It is a shell function, sd, that returns 0 only when the unit is installed, enabled and started with lingering on; anything else (no systemctl, no user manager, lingering
 	// refused, a path with a character outside the plain ones, a unit file that is not ours, a start that failed) returns 1 and the caller falls back to nohup. It expects C (the coral program), b (backend), h (the data
 	// folder), P (the pid file), l (the log) and the port in %[4]s. It records what it did in <install>/supervisor.
-	sdTry = "sd() { command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 || return 1; " + sdVars +
+	sdTry = "sd() { rm -f \"$HOME/" + InstallDir + "/supervisor\"; bs=$(cat \"$HOME/" + InstallDir + "/boot-start\" 2>/dev/null); if [ \"$bs\" = no ]; then printf " + SupervisorNohupNoBoot + " > \"$HOME/" + InstallDir + "/supervisor\"; return 1; fi; " +
+		"command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 || return 1; " + sdVars +
 		"case \"$id\" in ''|*[!0-9a-f]*) return 1;; esac; [ ${#id} -eq 32 ] || return 1; " +
 		"case \"$HOME$C$h$P$l$PATH\" in *[!A-Za-z0-9_./:@+-]*) return 1;; esac; " +
 		"if [ -e \"$f\" ] || [ -L \"$f\" ]; then " + sdOurs + " || return 1; fi; " +
-		"command -v loginctl >/dev/null 2>&1 || return 1; u=$(id -un); loginctl enable-linger \"$u\" >/dev/null 2>&1; loginctl show-user \"$u\" -p Linger 2>/dev/null | grep -Fxq Linger=yes || return 1; " +
+		"command -v loginctl >/dev/null 2>&1 || return 1; u=$(id -un); " + sdLinger +
 		"mkdir -p \"$U\" || return 1; t=\"$w.tmp.$$\"; printf '%%s\\n' '#!/bin/sh' '" + sdLauncher + "' > \"$t\" && chmod 700 \"$t\" && mv -f \"$t\" \"$w\" || { rm -f \"$t\"; return 1; }; " +
 		"t=\"$f.tmp.$$\"; printf '%%s\\n' \"# coral-instance: $id\" '[Unit]' 'Description=Coral server (set up from a Coral Hub)' '[Service]' 'Type=simple' " +
 		"\"ExecStart=/bin/sh $w $C %[4]s $b $h $P $l\" 'Restart=on-failure' 'RestartSec=30' 'KillMode=process' \"Environment=PATH=$PATH\" '[Install]' 'WantedBy=default.target' > \"$t\" && mv -f \"$t\" \"$f\" || { rm -f \"$t\"; return 1; }; " +
