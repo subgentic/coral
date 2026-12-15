@@ -108,7 +108,7 @@ let viewOn = false, watched = null, watcher = null, queued = 0;
 const opened = new WeakSet(); // the first element of each turn the person opened, so a rebuild keeps it open
 
 
-/** Turn the view on or off (the header button and Cmd/Ctrl+Shift+M). Resolves when it is drawn. */
+/** Turn the view on or off (the header button). Resolves when it is drawn. */
 export async function toggleMineView(on = !viewOn) {
     viewOn = on;
     if (on) await loadStyles('chat_my_messages.css');
@@ -190,8 +190,12 @@ function foldRow(run) {
         for (const el of d._run) el.classList.toggle(OPEN, d.open);
         const at = d._top; d._top = null;
         if (at == null || !d.isConnected) return;
-        const keep = () => { const sc = scroller(d.parentElement), moved = d.getBoundingClientRect().top - at; if (Math.abs(moved) >= 1) sc.scrollTop += moved; };
-        keep(); requestAnimationFrame(keep);
+        // the turn's rows can still change height after this (copy buttons, code blocks), and a chat near its bottom pins again on its own scroll event:
+        // for a short while every resize puts the row back where it was (this observer runs after the pin's, which was made first)
+        const keep = () => { state.autoScroll = false; const sc = scroller(d.parentElement), moved = d.getBoundingClientRect().top - at; if (Math.abs(moved) >= 1) sc.scrollTop += moved; };
+        keep();
+        if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(keep); ro.observe(d.parentElement); for (const el of d._run) ro.observe(el); setTimeout(() => ro.disconnect(), 800); }
+        requestAnimationFrame(keep);
     });
     return d;
 }
