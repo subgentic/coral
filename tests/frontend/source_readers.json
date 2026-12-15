@@ -911,6 +911,10 @@
     "team_startup_kind.test.js": [
       "coral-go/pkg/frontend/static/team_startup_waits.js"
     ],
+    "terminal_external_links_browser.test.js": [
+      "coral-go/cmd/coral-app/links.go",
+      "coral-go/pkg/frontend/static/xterm_renderer.js"
+    ],
     "title_repeats_census.test.mjs": [
       "coral-go/pkg/frontend/static/data_table.js",
       "coral-go/pkg/frontend/static/pending_messages.js"
