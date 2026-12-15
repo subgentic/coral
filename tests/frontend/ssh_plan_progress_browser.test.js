@@ -22,6 +22,11 @@ const BASE = require('./test_base').BASE;
                     await shot(`ssh-plan-${kind}-${width}-${theme}`);
                     const checks = await ev(`(() => { const root=document.getElementById('progress-fixture'), list=root.querySelector('ol'), rows=[...root.querySelectorAll('.ssh-step')]; return {owner:root.textContent.includes('Coral runs these steps for you'), list:list?.getAttribute('role')==='list', numbers:rows.every((r,i)=>r.querySelector('.ssh-step-glyph')?.textContent===String(i+1)), current:rows[1].getAttribute('aria-current')==='step', pending:rows[2].textContent.includes('Not started yet'), passive:rows.every(r=>!r.querySelector('button,input,[role="button"]') && getComputedStyle(r).cursor!=='pointer' && getComputedStyle(r.querySelector('.ssh-step-glyph')).borderTopStyle==='none'), states:rows.every(r=>r.querySelector('.ssh-step-state')?.textContent.trim()), notes:root.querySelectorAll('.ssh-step-detail').length===1 && !!root.querySelector('details:not([open]) .ssh-step-detail'), fits:root.scrollWidth<=root.clientWidth+1}; })()`);
                     for (const [name, ok] of Object.entries(checks)) { console.log(`${ok?'PASS':'FAIL'} ${kind}/${width}/${theme}: ${name}`); if(!ok) failures.push(`${kind}/${width}/${theme}: ${name}`); }
+                    await ev(`(async () => { window.__progressMount.unmount(); window.__progressPlan.steps[0].state='failed'; window.__progressPlan.steps[0].detail='SSH refused the sign-in.'; window.__progressMount=(await import((window.__coralStatic||'/static/')+'server_ssh_setup.js')).mountSshSetup(document.getElementById('progress-fixture'),{resume:'progress',pollMs:60000}); return true; })()`);
+                    await waitFor(`!!document.querySelector('.ssh-step-failed .ssh-step-detail')`, 'failed step detail', 10000);
+                    const failureVisible=await ev(`document.querySelector('.ssh-step-failed details').open`);
+                    if(!failureVisible) failures.push(`${kind}/${width}/${theme}: failed detail opens`);
+
                 }
             }
         }
