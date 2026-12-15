@@ -1,0 +1,48 @@
+// Task #26652 (QA's SHOULD on #26576): the first draw of the Teams view and the Agents list, before active_teams.js has arrived, leaves out an all-asleep team, but never the team the person has open
+// (the selected team, or the team of the open agent): it must not blink out. active_teams.js is held for the whole check, so only that first draw is looked at; released, the Asleep row appears. At 1280
+// for the desktop Teams view and the Agents list grouped by team.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { safePaused } = require('./helpers/paused');
+const { coralReady } = require('./helpers/wait');
+const BASE = require('./test_base').BASE;
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { Fetch } = client;
+    const found = [];
+    const check = (ok, msg) => { if (!ok) found.push(msg); };
+    try {
+        await Page.enable();
+        const views = [['teams', `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '.desktop-team-row'],
+            ['list', `[...document.querySelectorAll('li.session-board-card')].filter(li => !li.closest('.board-card-agents')).map(li => li.querySelector('.board-card-header').dataset.groupName)`, 'li.session-board-card']];
+        for (const [mode, names, rowSel] of views) {
+            const added = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-desktop-agent-view', '${mode === 'teams' ? 'teams' : 'agents'}'); localStorage.setItem('coral-group-team', 'true'); localStorage.removeItem('coral-teams-show-all');` });
+            let held = [], hold = true;
+            await Fetch.enable({ patterns: [{ urlPattern: '*/active_teams.js*', requestStage: 'Request' }] });
+            safePaused(client, e => { if (hold) held.push(e.requestId); else Fetch.continueRequest({ requestId: e.requestId }); });
+            await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            const draw = async (extra) => {
+                await ev(`(() => { const m = window.__m; m.agents = {};
+                    m.add('alpha-orch', 'A', 3, { sleeping: false, board_project: 'alpha', board_is_orchestrator: true, display_name: 'Orchestrator' });
+                    m.add('beta-orch', 'B', 3, { sleeping: true, board_project: 'beta', board_is_orchestrator: true, display_name: 'Orchestrator' });
+                    T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a));
+                    T.state.selectedTeam = null; T.state.currentSession = null; ${extra}
+                    T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+                await waitFor(`document.querySelectorAll('${rowSel}').length >= 1`, mode + ': the list is drawn', 6000);
+                return ev(names);
+            };
+            check(JSON.stringify(await draw('')) === JSON.stringify(['alpha']), mode + ': first draw, nothing open: only the team with an awake agent: ' + JSON.stringify(await ev(names)));
+            const sel = await draw(`T.state.selectedTeam = 'beta';`);
+            check(sel.includes('beta') && sel.includes('alpha'), mode + ': first draw, beta is the selected team: it stays listed: ' + JSON.stringify(sel));
+            const cur = await draw(`T.state.currentSession = T.state.liveSessions.find(s => s.board_project === 'beta');`);
+            check(cur.includes('beta') && cur.includes('alpha'), mode + ': first draw, the open agent is in beta: it stays listed: ' + JSON.stringify(cur));
+            check(mode !== 'teams' || held.length > 0, mode + ': active_teams.js was held, so only the first draw was looked at');
+            hold = false; for (const id of held) await Fetch.continueRequest({ requestId: id }).catch(() => {});
+            await Fetch.disable();
+            await Page.removeScriptToEvaluateOnNewDocument({ identifier: added.identifier });
+        }
+        assert.deepEqual(found, [], found.join('\n'));
+        console.log('PASS the first draw keeps the selected team and the team of the open agent (Teams view and Agents list)');
+    } finally { await client.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

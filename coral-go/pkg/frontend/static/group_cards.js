@@ -16,11 +16,13 @@ import { getListFilters } from './agent_filter.js';
 import { isFiltered as barFiltered } from './agent_list_filters.js';
 import { isGoneAsleep } from './terminal_gone.js';
 import { killAllItem, deleteTeamItem, teamHealthItem, _rowNameWithServer, _rowServerLine, _boardAccentStyle, _pinMenuItem, FOLDER_GROUP_ICON } from './list_card_parts.js';
-// quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents (unless Show asleep teams is on), so the list never flashes them and folds them later.
+// quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents, but never the open team or the team of the open agent, as pick() does (task #26652). Show asleep teams (#26657) and a State, Board or Computer filter (#26660) still list every team.
 export function quickPick(entries) {
     // the same store active_teams.js writes; a State, Board or Computer filter lists every team that matches (task #26660: State: Asleep showed nothing). Search text keeps the first draw as it was (live_list golden).
     const all = browserLocal.get('coral-teams-show-all') === 'true' || barFiltered(getListFilters());
-    return all ? entries : entries.filter(([, list]) => !asleepOnly(list));
+    if (all) return entries;
+    const open = state.selectedTeam, here = state.currentSession && sessionTeamKey(state.currentSession); // never the open team or the open agent's team (task #26652)
+    return entries.filter(([k, list]) => k === open || k === here || !asleepOnly(list));
 }
 /** A team that can wait behind the Asleep row: every agent is asleep, none has a message waiting, and none is a terminal-gone sleeper (its row still asks for Sleep, and the team's
  *  "Sleep N terminal-gone agents" row with it: task #26671). active_teams.js reads the same test. */
