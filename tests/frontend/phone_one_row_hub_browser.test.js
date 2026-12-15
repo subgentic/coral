@@ -36,7 +36,8 @@ const overlap = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.mi
             assert.equal(m.topBar, 'none', `${fs}: the top bar is hidden while an agent is open`);
             const names = m.parts.map(p => p[0]);
             for (const n of ['back', 'identity', 'more']) assert.ok(names.includes(n), `${fs}: ${n} is in the row: ` + JSON.stringify(m.parts));
-            assert.ok(names.includes('switch'), 'the Hub keeps Terminal beside Sidebar and More');
+            // the phone header has no switch of its own (task #26753, #26822): the status line under the chat keeps Terminal, and it draws once the lazy line has mounted
+            await waitFor(`(() => { const b = document.querySelector('#chat-status-bar .chat-status-terminal'); return !!b && b.getClientRects().length > 0 && b.getBoundingClientRect().width > 1; })()`, `${fs}: the Hub keeps Terminal in the status line`, 8000);
             const mids = m.parts.filter(p => /menu|back|chat|more/.test(p[0])).map(p => (p[1].t + p[1].b) / 2);
             assert.ok(Math.max(...mids) - Math.min(...mids) <= 2, `${fs}: one row (the menu, back, switch and ⋯ on one centre line): ` + JSON.stringify(m.parts));
             for (const [n, b] of m.parts) if (/menu|back|chat|terminal|more/.test(n)) assert.ok(b.r - b.l >= 43 && b.b - b.t >= 43, `${fs}: ${n} is a 44 px target: ` + JSON.stringify(b));
