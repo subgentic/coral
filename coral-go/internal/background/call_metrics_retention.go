@@ -2,6 +2,7 @@ package background
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -107,25 +108,38 @@ func (j *CallMetricsRetention) RunOnce(ctx context.Context) int64 {
 }
 
 // pruneHourly deletes the hourly rows past the window in short batches with Pause between them, as the raw prune does: one long delete would hold the database's one writer (#22013).
-func (j *CallMetricsRetention) pruneHourly(ctx context.Context, cutoff time.Time) (total int64) {
-	tune := newBatchTuner(j.BatchSize, j.Pause)
+func (j *CallMetricsRetention) pruneHourly(ctx context.Context, cutoff time.Time) int64 {
+	return j.pruneHourlyWith(ctx, cutoff, j.db.PruneCallMetricsHourlyBatch)
+}
+
+func (j *CallMetricsRetention) pruneHourlyWith(ctx context.Context, cutoff time.Time, remove func(context.Context, time.Time, int) (int64, error)) (total int64) {
+	// A fast streak used to grow a single DELETE to 5000 rows. A slowdown
+	// then hit that entire write before Took could react (#26790).
+	const maxHourlyBatch = 500
+	tune := newBatchTuner(min(j.BatchSize, maxHourlyBatch), j.Pause)
 	for ctx.Err() == nil {
 		j.checkpoint(ctx) // the writes that came in during the pause may have grown the log past the threshold: copy it out before this batch adds to it (#22490)
 		batch := tune.Size()
 		t0 := time.Now()
-		n, err := j.db.PruneCallMetricsHourlyBatch(ctx, cutoff, batch)
+		// Interrupt a slow statement within the tuner's budget. An interrupted
+		// DELETE rolls back, so yield and retry the same cutoff at a smaller
+		// size. Keep the caller's cancellation and ordinary errors terminal.
+		writeCtx, cancel := context.WithTimeout(ctx, batchHold)
+		n, err := remove(writeCtx, cutoff, batch)
+		cancel()
 		if err == nil && n > 0 {
 			j.checkpoint(ctx)
 		}
 		pause := tune.Took(time.Since(t0))
-		if err != nil {
+		retry := errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil && batch > batchFloor
+		if err != nil && !retry {
 			if ctx.Err() == nil {
 				j.logger.Warn("call metrics retention: deleting old hourly rows failed", "error", err)
 			}
 			break
 		}
 		total += n
-		if n < int64(batch) {
+		if !retry && n < int64(batch) {
 			break
 		}
 		select {
