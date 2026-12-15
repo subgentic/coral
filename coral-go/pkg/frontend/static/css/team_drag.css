@@ -1,0 +1,10 @@
+/* Drag a team's row by its grip (task #26577; team_drag.js). The grip is a 44 px high button, muted, shown on the row's hover and focus and always where there is no hover (a phone, a pen). */
+.team-grip { display: inline-flex; align-items: center; justify-content: center; width: 28px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-muted); cursor: grab; touch-action: none; border-radius: var(--radius-md); }
+.team-grip .material-icons { font-size: var(--fs-xl); }
+.team-grip:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.team-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .team-grip { opacity: 0; } :is(.desktop-team-row, .tl-row):is(:hover, :focus-within) .team-grip { opacity: 1; } }
+.team-dragging { opacity: 0.6; }
+.team-dragging .team-grip { cursor: grabbing; }
+.team-drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
+.team-drop-after { box-shadow: 0 2px 0 0 var(--accent); }

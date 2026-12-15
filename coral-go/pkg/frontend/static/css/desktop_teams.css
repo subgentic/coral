@@ -37,4 +37,5 @@
  .desktop-team-dot.needs { background: var(--warning); border-color: var(--warning); }
  .desktop-team-dot.asleep { border: 2px dotted var(--text-muted); background: none; } /* asleep: the regular sidebar's mark (agent_rows.css mk-sleep) and its dimmed name (task #26436) */
  .desktop-team-page { padding: 8px 12px; color: var(--link-text); }
+ .desktop-team-line > .team-grip { flex: none; margin-left: -4px; } /* the grip leads the row's line (team_drag.css), 28 by 44 px like the fold */
 }

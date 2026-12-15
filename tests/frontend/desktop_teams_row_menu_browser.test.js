@@ -35,7 +35,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             assert.equal(p.label, 'Team actions for coral-go-team', at + 'its name ' + JSON.stringify(p));
             assert.ok(p.area.w >= 43.5 && p.area.h >= 43.5, at + 'a 44 px target ' + JSON.stringify(p));
             assert.ok(p.visible && Math.abs(p.level) <= 3, at + 'shown, on the name line ' + JSON.stringify(p));
-            assert.deepEqual(p.order, ['desktop-team-open', 'desktop-team-page', 'kebab-toggle', 'desktop-team-fold'], at + 'Tab order: row, Team page, menu, chevron ' + JSON.stringify(p));
+            assert.deepEqual(p.order, [null /* the grip, task #26577 */, 'desktop-team-open', 'desktop-team-page', 'kebab-toggle', 'desktop-team-fold'], at + 'Tab order: row, Team page, menu, chevron ' + JSON.stringify(p));
             assert.ok(p.nameRight <= p.toolsLeft, at + 'the name stops before the icons ' + JSON.stringify(p));
             // from the keyboard: focus the button, Enter opens the menu with the Agents view's items and handlers
             await ev(`document.querySelector('.desktop-team-tools .sidebar-kebab-btn').focus(), true`);

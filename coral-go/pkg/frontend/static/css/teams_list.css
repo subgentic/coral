@@ -53,3 +53,6 @@
     #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .list-bar-toggle { order: 3; margin-left: auto; position: relative; min-height: 32px; height: 32px; }
     #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .list-bar-toggle::after { content: ""; position: absolute; inset: -6px 0; } /* the row's three controls one height (the mock), a 44 px tap target each */
 }
+
+.tl-row { position: relative; }
+.tl-row > .team-grip { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 20px; } /* over the row's left edge, so the columns keep their places (task #26577) */

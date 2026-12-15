@@ -68,7 +68,7 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             assert.equal(line.times, 0, at + 'the team row has no time ' + JSON.stringify(line));
             assert.match(line.smalls.at(-1), /^1 working · (6 ready|1 needs you) · 4 asleep$/, at + 'the pulse counts awake idle agents as ready (Waiting One becomes "1 needs you" once the Needs you count arrives) and says how many are asleep ' + JSON.stringify(line));
             assert.ok(line.smalls.some(x => /Opus 5\.5/.test(x)), at + "the Orchestrator's model is on the team row " + JSON.stringify(line));
-            assert.deepEqual(line.order, ['desktop-team-open', 'desktop-team-page', 'desktop-team-fold'], at + 'the Team page icon sits just left of the chevron ' + JSON.stringify(line));
+            assert.deepEqual(line.order, [null /* the grip, task #26577 */, 'desktop-team-open', 'desktop-team-page', 'desktop-team-fold'], at + 'the Team page icon sits just left of the chevron ' + JSON.stringify(line));
             const icon = await ev(`(() => { const b = document.querySelector('.desktop-team-row .desktop-team-page-icon'); const a = (${TOUCH_AREA})(b); return { label: b.getAttribute('aria-label'), title: b.title, w: a.w, h: a.h, glyph: b.querySelector('.material-icons')?.textContent }; })()`);
             assert.deepEqual([icon.label, icon.title, icon.glyph], ['Open team page', 'Open team page', 'group'], at + 'the icon is named ' + JSON.stringify(icon));
             assert.ok(icon.w >= 43.5 && icon.h >= 43.5, at + 'and a 44 px target ' + JSON.stringify(icon));

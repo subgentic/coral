@@ -2,6 +2,7 @@
 import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { state } from './state.js';
 import { getListComparator } from './agent_filter.js';
+import { importOnce } from './import_once.js';
 
 /** The board whose chat the panel currently shows (or null). */
    // older messages not loaded yet
@@ -109,42 +110,10 @@ export function _sortGroups(groupEntries) {
     });
 }
 
-async function _saveGroupOrder(orderedNames) {
-    state.settings.group_order = JSON.stringify(orderedNames);
-    try {
-        await fetch("/api/settings", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ group_order: state.settings.group_order }),
-        });
-    } catch (e) {
-        console.error("Failed to save group order:", e);
-    }
-}
-
-function _getCurrentGroupNames() {
-    // Get current group names from the rendered sidebar
-    const headers = document.querySelectorAll('.session-group-header[data-group-name]');
-    return Array.from(headers).map(el => el.dataset.groupName);
-}
-
-export async function moveGroupUp(groupName) {
-    const names = _getCurrentGroupNames();
-    const idx = names.indexOf(groupName);
-    if (idx <= 0) return;
-    [names[idx - 1], names[idx]] = [names[idx], names[idx - 1]];
-    await _saveGroupOrder(names);
-    redrawLiveList();
-}
-
-export async function moveGroupDown(groupName) {
-    const names = _getCurrentGroupNames();
-    const idx = names.indexOf(groupName);
-    if (idx < 0 || idx >= names.length - 1) return;
-    [names[idx], names[idx + 1]] = [names[idx + 1], names[idx]];
-    await _saveGroupOrder(names);
-    redrawLiveList();
-}
+// Move up / Move down in a team's menu: team_order.js (lazy, task #26577) puts the team in the one saved order, whichever list it is drawn in.
+const _moveGroup = (name, delta) => importOnce('./team_order.js').then(m => m.moveTeam(name, delta));
+export const moveGroupUp = name => _moveGroup(name, -1);
+export const moveGroupDown = name => _moveGroup(name, 1);
 
 // ── Session reorder (Move Up/Down) ───────────────────────────────────
 
