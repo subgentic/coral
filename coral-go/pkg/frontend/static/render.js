@@ -45,7 +45,7 @@ import { _passesFilters, _pinMatchesFilter } from './list_filter_match.js';
 import { _renderGroups } from './group_cards.js';
 import { UPDOWN, W, dirOf, menu, withAgent, withBoard } from './action_helpers.js';
 // Every row the keys walk: the same list as kbd_areas.js LIST_STOPS, so Up and Down never skip a team row, a folder or an asleep fold (task #26588).
-const LIST_STOPS = 'li.desktop-team-row > .desktop-team-line > button:first-child, li.session-group-header, li.session-group-item[data-session-id], li.sleeping-summary-row:not(.sleep-gone-row) > button';
+const LIST_STOPS = 'li.desktop-team-row > .desktop-team-line > button:first-child, li.session-group-header, li.session-group-item[data-session-id], li.sleeping-summary-row:not(.sleep-gone-row) > button, li.teams-show-all.teams-asleep-row > button';
 export { KILL_LOG_NOTE, KILL_LOG_NOTE_MANY, RESET_LOG_NOTE, attachDirect, killSessionDirect, restartDirect, restartSameDirect, showInfoDirect, toggleAgentArchive, toggleAgentSleep, sleepTerminalGone, setAgentAutoSleep, setKeepFullAccess } from './agent_actions.js';
 export { copyFolderPath, hideAlertModal, hidePromptModal, showAlertModal, showPromptModal } from './prompt_modals.js';
 export { killBoard, killGroup, saveTeamFromSidebar, shareAgentTeam, toggleTeamSleep } from './team_actions.js';
