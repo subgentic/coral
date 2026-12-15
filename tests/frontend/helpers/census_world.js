@@ -45,7 +45,7 @@ const DATA_WORLD = `(() => {
     // the chat's Working row has been working for 10 s, always: it shows its quiet digits ("· 10 s", from 5 s) and never the 30 s "Still
     // working" line. It counts from the send, and the stand-in agent works for the whole suite, so what a scene showed depended on how fast
     // the suite got there (#416).
-    setInterval(() => { for (const w of document.querySelectorAll('.chat-working')) w.dataset.since = String(Date.now() - 10000); }, 250); // interval-ok: holds every Working row at 10 s for the page's life
+    setInterval(() => { for (const c of document.querySelectorAll('#live-history-messages[data-turn]')) c.dataset.turn = String(Date.now() - 10000); }, 250); // interval-ok: holds the chat's turn (its status line, task #26640) at 10 s for the page's life
     window.fetch = (url, opts = {}) => {
         const u = String(url && url.url || url).replace(/^https?:\\/\\/[^/]+/, ''), path = u.split('?')[0], m = (opts.method || 'GET').toUpperCase();
         const CHANGED = { files: [{ filepath: 'src/main.go', status: 'M' }, { filepath: 'docs/README.md', status: '??' }], is_git: true };

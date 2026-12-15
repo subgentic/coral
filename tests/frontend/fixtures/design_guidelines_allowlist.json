@@ -39,7 +39,7 @@
    "radius: 18px": 1,
    "radius: 20px 20px 20px 6px": 1,
    "radius: 20px 20px 6px 20px": 1,
-   "radius: 2px": 2,
+   "radius: 2px": 1,
    "radius: 5px": 1,
    "radius: 999px": 2
   },

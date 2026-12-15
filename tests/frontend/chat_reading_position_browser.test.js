@@ -1,6 +1,7 @@
 // The chat's text does not jump (#10846, the operator: "a lot of jumping of the text up and down"). Pinned at the bottom, the chat stays at the bottom when the Working row appears, grows its "Still working" line (30 s),
 // a message arrives and the row goes: it was left 36 px short when the row appeared and moved 63 px (88 on a phone) at 30 s and again when the row went. Scrolled up, the message being read moves no more than 2 px while
 // messages (text, tool calls, a code block) arrive, the Working row comes, grows and goes, an image loads late, a block changes height, and the needs-input card comes and goes. Pinned, also: a message is Sending, Sent and lands. 1280 and 390 px, a real chat page (the agent's transcript is served by an in-page mock).
+// Since task #26640 (the Operator's no-jump Option B) Working is the fixed status line under the chat, not a row in it; the checks for Working starting, 30 s passing and Working ending stay, and any step up now unpins.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -24,10 +25,13 @@ const { framesJs } = require('./helpers/wait');
     const addRows = (kind, n) => ev(`(async () => { const a = window.__m.agents['jl-id']; const mk = ${MSGS[kind].toString()}; for (let i = 0; i < ${n}; i++) a.msgs.push(mk(a.msgs.length));
         await (await import(${S} + 'live_chat.js')).refreshLiveHistory(); await ${frames}; return true; })()`);
     const setWorking = on => ev(`(async () => { const m = await import(${S} + 'pending_messages.js'); const sid = T.state.currentSession.session_id; T.state.liveSessions = [{ session_id: sid, name: 'jl', working: ${on}, agent_type: 'claude' }]; m.syncWorkingIndicator(${C}, T.state.currentSession); await ${frames}; return true; })()`);
-    const still = () => ev(`(async () => { const m = await import(${S} + 'pending_messages.js'); const el = ${C}.querySelector(':scope > .chat-working'); const t0 = Number(el.dataset.since); const real = Date.now; Date.now = () => t0 + 31000; m.tickWorking(el); Date.now = real; await ${frames}; return true; })()`);
+    // 31 s into the turn: the status line under the chat says "Still working" (task #26640: no row in the chat grows)
+    const still = () => ev(`(async () => { const b = await import(${S} + 'chat_status_bar.js'); const t0 = Number(${C}.dataset.turn); const real = Date.now; Date.now = () => t0 + 31000; b.syncStatusBar(${C}, T.state.currentSession); Date.now = real; await ${frames}; return true; })()`);
     const dist = () => ev(`Math.round(${C}.scrollHeight - ${C}.scrollTop - ${C}.clientHeight)`);
     const scrollToDist = d => ev(`(async () => { const c = ${C}; c.scrollTop = c.scrollHeight - c.clientHeight - ${d}; c.dispatchEvent(new Event('scroll')); await new Promise(r => setTimeout(r, 250)); return true; })()`); // sleep-ok: the scroll handlers run
     const stamp = () => ev(`(() => { const c = ${C}, cr = c.getBoundingClientRect(); c.querySelectorAll('[data-qa]').forEach(e => delete e.dataset.qa); const inView = [...c.querySelectorAll('.chat-bubble')].filter(e => e.getBoundingClientRect().bottom > cr.top + 40 && e.getBoundingClientRect().top < cr.bottom - 40), el = inView.find(e => e.getBoundingClientRect().top > cr.top + 40) || inView[0]; /* the one being read: the first whose top is on screen, else the one that fills it (a tall message in a short chat, e.g. under the launch notice); its offset is what must not move */ el.dataset.qa = 'A'; return Math.round(el.getBoundingClientRect().top - cr.top); })()`);
+    // the message at the top of the view (the one being read 30 px from the bottom: the rows under it are the chat's tail, and a reply goes in above the Sent bubble there by design)
+    const stampTop = () => ev(`(() => { const c = ${C}, cr = c.getBoundingClientRect(); c.querySelectorAll('[data-qa]').forEach(e => delete e.dataset.qa); const el = [...c.querySelectorAll('.chat-bubble')].find(e => e.getBoundingClientRect().bottom > cr.top + 40); el.dataset.qa = 'A'; return Math.round(el.getBoundingClientRect().top - cr.top); })()`);
     const off = () => ev(`(() => { const c = ${C}, e = c.querySelector('[data-qa="A"]'); return e ? Math.round(e.getBoundingClientRect().top - c.getBoundingClientRect().top) : null; })()`);
     const SVG = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400'><rect width='600' height='400' fill='%23888'/></svg>`;
     const lateImage = () => ev(`(async () => { const b = [...${C}.querySelectorAll('.chat-bubble')].pop(); const img = new Image(); img.style.maxWidth = '100%'; b.appendChild(img); await new Promise(res => { img.onload = res; img.onerror = res; img.src = ${JSON.stringify(SVG)}; }); await ${frames}; return true; })()`);
@@ -50,11 +54,11 @@ const { framesJs } = require('./helpers/wait');
             await scrollToDist(0);
             const pinned = async (what, fn) => { await fn(); const d = await dist(); if (d > 2) problems.push(`${at}pinned, ${what}: ${d} px short of the bottom`); };
             await pinned('a message arrives', () => add('text', 1));
-            await setWorking(true); await pinned('the Working row appears', async () => {});
-            await still(); await pinned('the "Still working" line shows (30 s)', async () => {});
+            await setWorking(true); await pinned('Working starts', async () => {});
+            await still(); await pinned('30 s pass (Still working)', async () => {});
             await pinned('a tool call arrives', () => add('tool', 2));
             await pinned('a code block arrives', () => add('code', 1));
-            await setWorking(false); await pinned('the Working row goes', async () => {});
+            await setWorking(false); await pinned('Working ends', async () => {});
             await add('code', 1); await pinned('a late-loading image arrives', lateImage);
             await pinned('a code block changes height after it is drawn', lateCode);
             await sendMessage('a message from the reader'); await pinned('a message is Sending', async () => {});
@@ -70,18 +74,18 @@ const { framesJs } = require('./helpers/wait');
             await add('text', 2); await held('messages arrive');
             await add('tool', 3); await held('tool calls arrive');
             await add('code', 1); await held('a code block arrives');
-            await setWorking(true); await held('the Working row appears');
-            await still(); await held('the "Still working" line shows');
-            await setWorking(false); await held('the Working row goes');
+            await setWorking(true); await held('Working starts');
+            await still(); await held('30 s pass (Still working)');
+            await setWorking(false); await held('Working ends');
             await lateImage(); await held('a late-loading image arrives');
             await lateCode(); await held('a code block changes height after it is drawn');
             // (sending a message takes the chat to the bottom on purpose, so there is no reading case for Sending and Sent)
             await needsInput(true); await held('the needs-input card appears');
             await needsInput(false); await held('the needs-input card goes');
 
-            // back down at the bottom the chat is pinned again, and a small step up (under 50 px) leaves it pinned (task #24120: only the reader moving up unpins)
+            // back down at the bottom the chat is pinned again; any step up unpins, even under 50 px (task #26640: a trackpad's few pixels up snapped the reader back down)
             await scrollToDist(0); await pinned('the reader scrolled back to the bottom, then a message arrives', () => add('text', 1));
-            await scrollToDist(30); await pinned('the reader moved up 30 px, then a message arrives', () => add('text', 1));
+            await scrollToDist(30); { const a = await stampTop(); await add('text', 1); const o = await off(); if (o === null || Math.abs(o - a) > 2) problems.push(`${at}moved up 30 px, a message arrives: the message at the top moved ${o === null ? '(gone)' : o - a} px`); if (await dist() < 30) problems.push(`${at}moved up 30 px, a message arrives: pulled back down to ${await dist()} px from the bottom`); }
             await scrollToDist(450); const a1 = await stamp(); await add('text', 1);
             const o1 = await off(); if (o1 === null || Math.abs(o1 - a1) > 2) problems.push(`${at}reading again after re-pinning, a message arrives: the message being read moved ${o1 === null ? '(gone)' : o1 - a1} px`);
         }

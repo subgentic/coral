@@ -1,9 +1,9 @@
 /* How the live chat's content is appended to its container (#3837). Moved out of live_chat.js as it was; no behaviour change.
  *
  * The interface between the transcript renderer (live_chat.js) and the features that add rows of their own to the bottom of the
- * chat (pending messages, the Working row, the needs-input card, the empty state):
+ * chat (pending messages, the needs-input card, the empty state):
  *   - The container holds transcript content first, then at most a few "trailing chrome" rows (TRAILING_CHROME is the selector:
- *     .chat-working, .chat-needs-input, .chat-empty, .pending-messages, .first-team-ideas).
+ *     .chat-needs-input, .chat-empty, .pending-messages, .first-team-ideas).
  *   - lastContent(container): the last transcript element, skipping the trailing chrome.
  *   - appendContent(container, el): add transcript content before the trailing chrome, so chrome stays at the bottom.
  *   - appendWork / appendTurnFinal: the same for the turn's folded work group and its final reply.
@@ -48,11 +48,11 @@ export function updateWorkGroupSummary(group) {
     group.querySelector(".work-group-latest").textContent = latest;
 }
 
-// The Working row and pending (Sent/Queued) bubbles live at the bottom of the
+// Pending (Sent/Queued) bubbles and the other chrome rows live at the bottom of the
 // live chat but are not part of the transcript. Rendering reads and appends
 // transcript content as if they were not there, so a new tool call still
-// joins the turn's group while the Working row is showing.
-export const TRAILING_CHROME = ".chat-working, .chat-needs-input, .chat-empty, .pending-messages, .first-team-ideas";
+// joins the turn's group while one is showing.
+export const TRAILING_CHROME = ".chat-needs-input, .chat-empty, .pending-messages, .first-team-ideas";
 
 export function lastContent(container) {
     let el = container.lastElementChild;
