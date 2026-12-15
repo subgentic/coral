@@ -17,6 +17,14 @@ import (
 var inboxModuleAwait = regexp.MustCompile(`(?m)^(?:(?:export )?(?:const|let) [^=\n]+ = |)await importOnce[^\n]*`)
 var inboxImportTarget = regexp.MustCompile(`await importOnce\(['"]\./([^'"]+)['"]`)
 
+// A module-scope loadStyles('x.css') (a line with no indent) is a stylesheet the module waits for before it draws: its request starts only after the module has run,
+// so each one is a round trip in a chain. The hint starts it with the module's own fetch (task #26702).
+var inboxStyleTarget = regexp.MustCompile(`loadStyles\(['"]([^'"]+\.css)['"]\)`)
+
+// inboxColdModules are the modules a cold Inbox open imports from a .then, a call inside a row or a parenthesised await: the scan above does not see them, so each
+// was found one request after the module that asks for it (17 files, 330 to 980 ms after the click on loopback). A name that is not a lazy file here is skipped.
+var inboxColdModules = []string{"team_tasks_rows.js", "selection_bar.js", "backlog_word.js", "review_pool.js", "inbox_row_tasks.js", "inbox_row_keys.js", "live_needs.js", "inbox_waiting_rows.js", "owner_refusal.js", "goal_done_listed.js", "query_skew_read.js", "inbox_task_pages.js", "inbox_kind_menu.js", "menu_button.js", "inbox_away.js", "live_links.js", "menu_above_bar.js"}
+
 func inboxPreloads(static fs.FS, startup map[string]bool) []string {
 	seen := map[string]bool{"inbox_sidebar.js": true}
 	groups := map[string]string{}
@@ -31,6 +39,13 @@ func inboxPreloads(static fs.FS, startup map[string]bool) []string {
 		data, err := fs.ReadFile(static, name)
 		if err != nil {
 			return
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			if line != "" && line[0] != ' ' && line[0] != '\t' && line[0] != '/' {
+				for _, css := range inboxStyleTarget.FindAllStringSubmatch(line, -1) {
+					hints["./css/"+css[1]] = true
+				}
+			}
 		}
 		for _, line := range inboxModuleAwait.FindAllString(string(data), -1) {
 			for _, target := range inboxImportTarget.FindAllStringSubmatch(line, -1) {
@@ -49,8 +64,27 @@ func inboxPreloads(static fs.FS, startup map[string]bool) []string {
 		}
 	}
 	visit("inbox_sidebar.js")
+	for _, dep := range inboxColdModules {
+		if startup[dep] || seen[dep] {
+			continue
+		}
+		if _, err := fs.Stat(static, dep); err != nil {
+			continue
+		}
+		seen[dep] = true
+		hint := dep
+		if main := groups[dep]; main != "" {
+			hint = main
+		}
+		hints[hint] = true
+		visit(dep)
+	}
 	result := make([]string, 0, len(hints))
 	for name := range hints {
+		if strings.HasPrefix(name, "./css/") {
+			result = append(result, name)
+			continue
+		}
 		result = append(result, "./"+name)
 	}
 	sort.Strings(result)
@@ -62,7 +96,7 @@ func inboxPreloadPrelude(names []string) []byte {
 		return nil
 	}
 	data, _ := json.Marshal(names)
-	return []byte(`for(const p of ` + string(data) + `){const l=document.createElement('link');l.rel='modulepreload';l.href=new URL(p,import.meta.url);document.head.append(l);}` + "\n")
+	return []byte(`for(const p of ` + string(data) + `){const l=document.createElement('link');if(p.endsWith('.css')){l.rel='preload';l.as='style'}else l.rel='modulepreload';l.href=new URL(p,import.meta.url);document.head.append(l);}` + "\n")
 }
 
 // Keep this helper's output out of app.js: only opening the lazy Inbox starts
