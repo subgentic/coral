@@ -31,7 +31,7 @@ const { axName } = require('./helpers/ax_tree');
             const seq = [await act()]; for (let i = 0; i < 9; i++) { await key('Tab'); const a = await act(); seq.push(a); if (!a.inHeader) break; }
             const names = seq.filter(a => a.inHeader).map(a => a.id || a.label);
             const idxId = names.indexOf('terminal-header-identity'), idxMore = names.indexOf(mobile ? 'phone-agent-more-btn' : 'agent-bar-more');
-            check(idxId >= 0 && (!mobile || idxMore > idxId) && !names.some(n => /^live-view/.test(n)), `the name and header actions have no duplicate view switch: ${JSON.stringify(names)}`);
+            check(idxId >= 0 && (!mobile || idxMore > idxId) && (mobile ? !names.some(n => /^live-view/.test(n)) : names.filter(n => /^live-view/.test(n)).join() === 'live-view-switch-icon'), `the name and header actions carry the one view-switch icon on a desktop (task #26822, the Operator 15:52Z) and none on a phone: ${JSON.stringify(names)}`);
             // the folder: a tip on the name's keyboard focus, dismissed with Escape, and said to a screen reader
             await key('Tab'); await ev(`document.getElementById('terminal-header-identity').focus(); true`); await new Promise(r => setTimeout(r, 120)); // sleep-ok: a Tab first, so the focus is a keyboard focus (focus-visible; only a navigation key arms the folder tip, #11391)
             const onName = (await act()).id === 'terminal-header-identity';

@@ -69,6 +69,15 @@ export function applyLiveViewMode(override) {
         const ic = sw.querySelector('.material-icons'); if (ic && ic.textContent !== to) ic.textContent = to;
         const tx = sw.querySelector('.live-view-switch-text'); if (tx && tx.textContent !== word) tx.textContent = word;
     }
+    // The header's one switch icon (task #26822): the view it goes to, hidden where the switch is not offered (a plain terminal).
+    const swi = document.getElementById('live-view-switch-icon');
+    if (swi) {
+        const to = mode === 'chat' ? 'Terminal' : 'Chat', word = `Switch to ${to}`, title = `${word} (Ctrl+\`)`;
+        swi.hidden = !canChat;
+        if (swi.title !== title) { swi.title = title; swi.setAttribute('aria-label', word); }
+        swi.querySelector('.lvs-to-terminal').toggleAttribute('hidden', mode !== 'chat'); // an SVG element has no .hidden property
+        swi.querySelector('.lvs-to-chat').toggleAttribute('hidden', mode === 'chat');
+    }
     if (mode === "chat") {
         // The terminal is not shown: its socket closes (sessions.js), and opens again when it is.
         fireAgentView("coral:terminal-unwanted");
