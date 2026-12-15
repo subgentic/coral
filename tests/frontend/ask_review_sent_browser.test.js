@@ -25,8 +25,8 @@ const { coralReady } = require('./helpers/wait');
                 window.__posts = []; const orig = window.fetch.bind(window);
                 window.fetch = (u, o) => { const url = String(u); const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
                     if (url === '/api/operator-asks') return json(window.__asks);
-                    const m = /^\\/api\\/board\\/([^/]+)\\/messages$/.exec(url);
-                    if (m && o && o.method === 'POST') { const body = JSON.parse(o.body); window.__posts.push(body); window.__asks = window.__asks.filter(x => x.id !== body.reply_to); return json({ ok: true, id: 900 + window.__posts.length }); }
+                    const m = /^\\/api\\/board\\/([^/]+)\\/asks\\/(\\d+)\\/answer$/.exec(url);
+                    if (m && o && o.method === 'POST') { const body = JSON.parse(o.body); window.__posts.push({ ...body, ask_id: +m[2] }); window.__asks = window.__asks.filter(x => x.id !== +m[2]); return json({ ok: true, id: 900 + window.__posts.length }); }
                     return orig(u, o); }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 3`, at + 'the three questions', 10000);
@@ -74,7 +74,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(() => { const b = document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-box'); b.value = 'add tests'; b.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('dialog.inbox-ask-dialog[open] .inbox-ask-review button')].find(x => x.textContent === 'Request changes').click(); return true; })()`);
             await waitFor(`window.__posts.length === 2`, at + 'Request changes posts', 4000);
             const p = await ev(`window.__posts[1]`);
-            check(at + 'Request changes says so and carries the words', /Changes requested:\s+add tests/.test(p.content) && p.reply_to === 51, JSON.stringify(p));
+            check(at + 'Request changes says so and carries the words', /Changes requested:\s+add tests/.test(p.content) && p.ask_id === 51, JSON.stringify(p));
             await waitFor(`[...document.querySelectorAll('.toast')].some(x => /Sent: Request changes/.test(x.textContent))`, at + 'a toast says it');
             // the task left review after the list was read: Approve is refused, says why, and the buttons go (#15111)
             await closeDlg().catch(() => {});
