@@ -334,6 +334,15 @@ func TestMergesReleaseBranchAdvancesToTagged(t *testing.T) {
 			assert.Equal(t, "released", doc.Items[0].Stage)
 			assert.Equal(t, tag, doc.Items[0].StageValue)
 			assert.Equal(t, 1, doc.Counts["released"])
+			// Main can later carry a different commit for the same patch;
+			// that must not erase the tag already holding the approved head.
+			mergesCommit(t, e.repo, "main-moved.txt")
+			mergesGit(t, e.repo, "cherry-pick", head)
+			e.h.git = landedcommits.Ancestry{}
+			_, got = e.read(t, "")
+			require.Len(t, got.Rows, 1)
+			assert.Equal(t, "released", got.Rows[0].Stage)
+			assert.Equal(t, tag, got.Rows[0].StageValue)
 		})
 	}
 }

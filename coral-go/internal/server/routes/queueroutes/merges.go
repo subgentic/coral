@@ -605,6 +605,13 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 		return
 	}
 	prev := stages[0].Key
+	tagHeads := []string{row.ApprovedHead}
+	if row.Landed.AsSHA != "" {
+		tagHeads = append(tagHeads, row.Landed.AsSHA)
+	}
+	if row.StageMatch != nil && row.StageMatch.SHA != "" {
+		tagHeads = append(tagHeads, row.StageMatch.SHA)
+	}
 	for _, st := range stages[1:] {
 		reached, value, why := "no", "", ""
 		switch {
@@ -662,18 +669,29 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 					row.Release = mergesRelease{State: "planned", Version: row.Batch.Release}
 				}
 				row.StageMatch = m
+				if m != nil && m.SHA != "" {
+					tagHeads = append(tagHeads, m.SHA)
+				}
 			}
 		default:
 			// Tags can hold the release-branch match before main does. Read
 			// that commit directly, including prereleases, rather than treating
 			// classify's main-branch release group as the tag check.
-			sha := row.ApprovedHead
-			if row.StageMatch != nil && row.StageMatch.SHA != "" {
-				sha = row.StageMatch.SHA
-			} else if row.Landed.AsSHA != "" {
-				sha = row.Landed.AsSHA
+			// Keep the approved and earlier branch matches: a later main
+			// cherry-pick may have a different SHA with no tag of its own yet.
+			var tag string
+			var err error
+			seen := map[string]bool{}
+			for _, sha := range tagHeads {
+				if seen[sha] {
+					continue
+				}
+				seen[sha] = true
+				tag, err = h.git.TagOf(ctx, root, sha, st.Reached.InTag)
+				if tag != "" || errors.Is(err, landedcommits.ErrChecking) {
+					break
+				}
 			}
-			tag, err := h.git.TagOf(ctx, root, sha, st.Reached.InTag)
 			switch {
 			case errors.Is(err, landedcommits.ErrChecking):
 				row.Checking = true
