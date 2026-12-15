@@ -1,0 +1,3 @@
+/* The address a terminal hyperlink (OSC 8) really points to, near the pointer (task #26681); loaded when the terminal's links load. */
+.terminal-link-tip { position: fixed; z-index: 3000; max-width: min(90vw, 560px); padding: 6px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--text-primary); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; pointer-events: none; box-shadow: var(--shadow-md); }
+.terminal-link-tip[hidden] { display: none; }
