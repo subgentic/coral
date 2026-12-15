@@ -7,7 +7,7 @@ const sendAction = action => [...document.querySelectorAll('.mobile-send-menu [d
 const header = document.querySelector('#live-session-view .terminal-header');
 if (header && !document.body.classList.contains('popout-mode') && !byId('phone-agent-more-btn')) {
     const sources = [
-        ['chat-find-btn', 'Find'], ['chat-mine-btn', 'Your messages'], ['terminal-copy-screen-btn', 'Copy screen'], // Your messages is in More on a phone: the header stays one row (task #26796)
+        ['chat-find-btn', 'Find'], ['terminal-copy-screen-btn', 'Copy screen'], // Your messages (in More on a phone, task #26796) is held out of v2.1.48 with the header toggle (task #26820)
         ['notice-pause-btn', 'Pause'], ['agent-reminders-open', 'Reminder'],
         ['live-view-switch-menu', 'Switch view'],
     ];

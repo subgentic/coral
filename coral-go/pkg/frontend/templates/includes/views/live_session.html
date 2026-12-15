@@ -60,10 +60,12 @@
                                     <button class="btn btn-quiet btn-icon btn-xs terminal-header-btn" id="chat-find-btn" data-word="Find" type="button" data-on-click="chat-find-toggle" title="Find in conversation (Ctrl/Cmd+F)" aria-label="Find in conversation">
                                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
                                     </button>
+                                    {{- if false }}{{/* Your messages is held out of v2.1.48 for rework (task #26820, the Operator 16:00Z): the toggle is not drawn at any width; "if true" shows it again */}}
                                     <!-- Your messages (task #26741): folds each agent turn to one line so the person's own messages are quick to scan (chat_my_messages.js); shown with Find, in the chat view only (session.css) -->
                                     <button class="btn btn-quiet btn-xs terminal-header-btn chat-mine-btn" id="chat-mine-btn" type="button" data-on-click="chat-mine-toggle" aria-pressed="false" title="Your messages: fold the agent's turns to one line">
                                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11"/><path d="M2.5 8h8"/><path d="M2.5 12h5"/></svg><span class="chat-mine-word">Your messages</span><span class="chat-mine-short">Yours<span class="sr-only">, your messages</span></span>
                                     </button>
+                                    {{- end }}
                                     <!-- Terminal view, while it shows a pane wider than this window: scale the font to fit (#3455, xterm_renderer.js) -->
                                     <button class="btn btn-quiet btn-icon btn-xs terminal-header-btn terminal-fit-width-btn" id="terminal-fit-width-btn" data-word="Fit width" type="button" aria-pressed="false" title="Fit the terminal to the screen width" aria-label="Fit the terminal to the screen width" hidden>
                                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8h13"/><path d="M4 5.5L1.5 8 4 10.5"/><path d="M12 5.5l2.5 2.5-2.5 2.5"/></svg>
