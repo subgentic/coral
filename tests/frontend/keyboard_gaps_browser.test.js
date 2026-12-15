@@ -21,6 +21,7 @@ const { coralReady } = require('./helpers/wait');
             const mk = (tag, id) => document.body.appendChild(Object.assign(document.createElement(tag), { id }));
             const bar = mk('div', 'chat-status-bar'), term = bar.appendChild(document.createElement('button')), box = mk('textarea', 'command-input'), cont = mk('div', 'terminal-container');
             document.getElementById('capture-wrapper').classList.add('chat-mode');
+            term.className = 'chat-status-terminal';
             term.textContent = 'Terminal';
             term.addEventListener('click', () => { const w = document.getElementById('capture-wrapper'); w.classList.toggle('chat-mode'); if (!w.classList.contains('chat-mode')) setTimeout(() => { const t = cont.appendChild(document.createElement('textarea')); t.setAttribute('aria-label', 'Terminal: stand-in'); }, 60); });
             box.focus(); return true; })()`);
