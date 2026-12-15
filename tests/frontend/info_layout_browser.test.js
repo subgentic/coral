@@ -45,7 +45,7 @@ const PROMPT = 'You are the DevOps engineer of this team. You own the release wo
         console.log('The summary: name and state, what it runs on, team, task, folder, branch, last commit');
         assert.equal(await text('#info-agent-name'), 'DevOps Engineer');
         assert.match(await text('#info-state'), / · 4 min$/, 'the state word and how long');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sum .info-kv:not([hidden]) dt')].map(d => d.textContent)`), ['Runs on', 'Team', 'Task', 'Folder', 'Branch', 'Last commit', 'Permissions']);
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sum .info-kv:not([hidden]) dt')].map(d => d.textContent)`), ['Runs on', 'Team', 'Task', 'Folder', 'Branch', 'Last commit', 'Permissions', 'Search access']);
         assert.equal(await text('#info-agent-type'), 'Claude Code · Opus 5.5');
         assert.equal(await text('#info-board a'), 'coral-hub'); assert.equal(await text('#info-task a'), 'Release cycle speedup'); assert.match(await text('#info-task'), /task #4759$/);
         assert.equal(await text('#info-folder'), '~/Software/coral-hub'); assert.equal(await ev(`document.getElementById('info-folder').title`), '/Users/you/Software/coral-hub', 'the whole path on hover');
