@@ -55,7 +55,7 @@ const { connect } = require('./agent_view_harness');
                 const [c1, c2, c6] = [await ev(card('f1')), await ev(card('f2')), await ev(card('f6'))];
                 assert.match(c1.pulse, /^! Last turn failed: rate limit · claude$/, `${label}: the solo card says the turn failed, not Ready: ${JSON.stringify(c1)}`);
                 assert.match(c2.pulse, /^! Last turn failed: HTTP 529/, `${label}: and which error: ${JSON.stringify(c2)}`);
-                assert.match(c6.pulse, /^○ Ready/, `${label}: a fine agent is still Ready: ${JSON.stringify(c6)}`);
+                assert.match(c6.pulse, /^Ready/, `${label}: a fine agent is still Ready: ${JSON.stringify(c6)}`);
                 assert.deepEqual([c1.h, c1.w], [c6.h, c6.w], `${label}: the failed card is the size of any other`);
             }
             await shot(`agent_turn_failed_${label}`);

@@ -6,36 +6,41 @@
     #mobile-agent-list[data-phone-teams] .phone-bar { display: flex; min-height: 50px; height: auto; padding: 0 4px; gap: 0; flex-wrap: wrap; border-bottom: 1px solid var(--border-color); }
     #mobile-agent-list[data-phone-teams] .phone-bar-title { display: flex; flex: 0 0 auto; padding: 2px; border: 1px solid var(--border-color); border-radius: 9px; height: 32px; font-size: var(--fs-md); align-items: center; }
     .phone-teams-toggle button { display: block; position: relative; isolation: isolate; border: 0; background: none; color: var(--text-muted); padding: 0 7px; min-width: 44px; min-height: 44px; border-radius: 7px; font: inherit; font-weight: var(--fw-strong); }
-    .phone-teams-toggle button[aria-pressed="true"] { color: var(--link-text); }
-    .phone-teams-toggle button[aria-pressed="true"]::before { content: ''; position: absolute; inset: 8px 0; z-index: -1; border-radius: inherit; background: var(--chat-human-bg); }
+    .phone-teams-toggle button[aria-pressed="true"] { color: var(--text-primary); }
+    .phone-teams-toggle button[aria-pressed="true"]::before { content: ''; position: absolute; inset: 8px 0; z-index: -1; border-radius: inherit; background: var(--bg-tertiary); }
     #mobile-agent-list[data-phone-teams] .phone-menu-btn, #mobile-agent-list[data-phone-teams] .phone-account-btn { flex: none; width: 44px; min-width: 44px; height: 44px; }
     .phone-teams-tools { display: flex; margin-left: auto; }
     .phone-teams-tools button { width: 44px; height: 44px; padding: 0; border: 0 solid transparent; background: none; color: var(--text-secondary); font-size: var(--fs-2xl); }
     .phone-teams-tools .material-icons { font-size: var(--fs-lg); line-height: 1; }
-    .phone-teams-tools button:last-child { color: var(--link-text); background: var(--chat-human-bg); border-radius: var(--radius-ml); height: 44px; margin: 0; }
+    .phone-teams-tools button:last-child { color: var(--text-primary); background: none; height: 44px; margin: 0; } /* a bare + (task #26888) */
+    #mobile-agent-list[data-phone-teams="teams"] .phone-menu-btn[data-waiting] .material-icons::after { display: none; } /* the Inbox tab says it (the mock; #19082) */
     #mobile-agent-list[data-phone-teams] .phone-bar-search-row { display: none; }
     #mobile-agent-list[data-phone-teams] .phone-bar-search-row [data-display-button] { display: none; }
     #mobile-agent-list.phone-teams-searching[data-phone-teams] .phone-bar { height: auto; flex-wrap: wrap; }
     #mobile-agent-list.phone-teams-searching[data-phone-teams] .phone-bar-search-row { display: flex; flex-basis: 100%; }
     #mobile-agent-list[data-phone-teams="teams"]:not(.phone-teams-no-cards) #mobile-session-list { display: none; }
-    #mobile-agent-list[data-phone-teams="teams"]:not(.phone-teams-no-cards) .phone-teams-list { display: block; padding: 0 12px 14px; }
+    #mobile-agent-list[data-phone-teams="teams"]:not(.phone-teams-no-cards) .phone-teams-list { display: block; padding: 0 0 14px; }
     body.agent-home-active .phone-fab { display: none !important; }
     body.agent-home-active .phone-fab-menu:not([hidden]) { top: var(--phone-team-menu-top, 54px); bottom: auto; max-height: calc(100dvh - 130px); overflow-y: auto; }
-    .phone-teams-section { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); padding: 13px 3px 6px; }
+    .phone-teams-section { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); padding: 12px 16px 7px; border-bottom: 1px solid var(--border); }
     .phone-teams-section strong { letter-spacing: var(--ls-caps); }
-    .phone-team-row, .phone-solo-row { display: flex; text-align: left; align-items: flex-start; width: 100%; gap: 11px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--control-border); border-radius: 15px; background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
-    .phone-team-row.needs-you { border-color: var(--warning); }
-    .phone-team-avatar, .phone-solo-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: var(--success); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); }
-    .phone-team-row:nth-of-type(2n) .phone-team-avatar { background: color-mix(in srgb, var(--accent) 25%, rgb(var(--black-rgb))); }
-    .phone-solo-avatar { border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); }
+    .phone-team-row, .phone-solo-row { display: flex; text-align: left; align-items: flex-start; width: 100%; gap: 10px; padding: 11px 16px 11px 13px; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; border-radius: 0; background: var(--bg-primary); color: var(--text-primary); font: inherit; } /* flat hairline rows (task #26888): the 3 px left slot and 13 px make the text edge 16 px */
+    .phone-team-row.needs-you { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 6%, var(--bg-primary)); }
+    .phone-team-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; flex: none; border: 1.5px solid var(--text-muted); box-sizing: border-box; }
+    .phone-team-dot.working { background: var(--success); border-color: var(--success); }
+    .phone-team-dot.needs { background: var(--warning); border-color: var(--warning); }
+    .phone-team-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+    .phone-team-needs-text { flex: none; white-space: nowrap; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--warning-text); }
+    .pt-working-count { color: var(--success-text); font-weight: var(--fw-strong); }
+    .pt-muted-seg { color: var(--text-muted); }
+    .pt-sep { color: var(--text-muted); opacity: 0.7; }
+    .phone-solo-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team sheet's agent rows keep their initial tile */
+    .phone-team-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: var(--success); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team chat header's tile (the Teams list drops it) */
     .phone-team-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
     .phone-team-copy strong { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: 20px; overflow-wrap: anywhere; }
     .phone-team-row.needs-you .phone-team-copy strong { font-weight: var(--fw-strong); }
     .phone-team-summary { font-size: var(--fs-md); line-height: 18px; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .phone-team-pulse { color: var(--text-muted); font-size: var(--fs-sm); margin-top: 4px; }
-    .phone-team-pulse.working { color: var(--success-text); }
-    .phone-team-count { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: white; font-size: var(--fs-sm); }
-    .phone-team-count.needs { background: var(--warning); color: var(--bg-primary); }
     .phone-team-chat #terminal-header-identity, .phone-team-chat #terminal-status-dot { display: none; }
     .phone-team-chat #phone-team-chat-identity { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); text-align: left; font: inherit; }
     #phone-team-chat-identity .phone-team-avatar { width: 30px; height: 30px; font-size: var(--fs-base); border-radius: var(--radius-lg); }
@@ -118,4 +123,15 @@
 @media (max-width: 639px) {
  body:not(.popout-mode) #live-session-view.phone-team-chat .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { flex: 1 1 0; max-width: none; } /* the name takes all the room between Back and the buttons */
  body:not(.popout-mode) #live-session-view.phone-team-chat #phone-team-chat-identity { flex: 1 1 0; }
+}
+
+@media (forced-colors: active) {
+    .phone-team-row, .phone-solo-row { border-bottom-color: CanvasText; }
+    .phone-team-row.needs-you { border-left-color: Highlight; }
+    .phone-team-dot { border-color: CanvasText; background: transparent; }
+    .phone-team-dot.working { background: CanvasText; }
+    .phone-team-dot.needs { background: Highlight; border-color: Highlight; border-radius: 0; transform: rotate(45deg); }
+    .phone-team-needs-text { color: Highlight; }
+    .pt-working-count, .pt-muted-seg { color: CanvasText; }
+    .phone-teams-toggle button[aria-pressed="true"]::before { background: none; outline: 2px solid Highlight; outline-offset: -2px; }
 }

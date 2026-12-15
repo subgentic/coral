@@ -35,14 +35,6 @@ function refreshAttention() {
           .finally(() => attentionPending.delete(t.key));
     }
 }
-function elapsed(s) {
-    const at = s?.last_activity || s?.last_activity_at || s?.summary_at;
-    if (!at) return '';
-    const ms = typeof at === 'number' ? (at < 1e12 ? at * 1000 : at) : Date.parse(at);
-    if (!Number.isFinite(ms)) return '';
-    const minutes = Math.max(0, Math.floor((Date.now()-ms)/60000));
-    return minutes < 1 ? 'now' : minutes < 60 ? minutes+'m' : minutes < 1440 ? Math.floor(minutes/60)+'h' : Math.floor(minutes/1440)+'d';
-}
 export function teamInitials(name) {
     const words = String(name).split(/[-_\s]+/).filter(Boolean);
     if (words.at(-1)?.toLowerCase() === 'team') words.pop();
@@ -75,27 +67,35 @@ function collect() {
 const pulse = t => teamActivityText ? teamActivityText(t, t.needs, true) : 'Loading counts…';
 const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
+// Task #26888 (the approved Teams colors mock): flat hairline rows, an 8 px status dot instead of the avatar tile, and colour only for what needs you (amber) and the working count (green); every other word is grey.
+function pulseHtml(t) {
+    if (!teamActivityText) return esc(pulse(t));
+    const parts = [`<span class="${t.working ? 'pt-working-count' : 'pt-muted-seg'}">${t.working}/${t.awake} working</span>`];
+    if (!t.needs) parts.push(`<span class="pt-muted-seg">${t.ready} ready</span>`);
+    if (t.asleep) parts.push(`<span class="pt-muted-seg">${t.asleep} asleep</span>`);
+    return parts.join(' <span class="pt-sep" aria-hidden="true">·</span> ');
+}
+const dotClass = (needs, st) => needs || st.attention ? 'needs' : st.working ? 'working' : 'idle';
 function row(t) {
     const s = t.lead || t.agents[0];
-    const count = t.needs || t.unread;
     const awake = t.agents.filter(a => !a.sleeping);
     const asking = awake.find(a => SESSION_STATES[sessionStateInfo(a).key]?.attention);
     const busy = awake.find(a => ['working', 'compacting'].includes(sessionStateInfo(a).key));
     const st = agentState(asking || busy || (awake.includes(s) ? s : awake[0]) || s);
-    const text = st.working ? '● Working' : st.text;
-    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}>${avatar(t.name, st.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')}<span class="phone-team-copy"><strong>${esc(t.name)}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse${escapeAttr(st.working ? ' working' : '')}">${esc(text)} · ${esc(pulse(t))}</span></span><span class="phone-team-end"><span>${esc(elapsed(s))}</span>${count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''}</span></button>`;
+    const lead = st.working || st.text === 'Ready' ? '' : esc(st.text) + ' · ';
+    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}><span class="phone-team-dot ${dotClass(t.needs, st)}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(t.name)}</strong>${t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''}</span><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse">${lead}${pulseHtml(t)}</span></span></button>`;
 }
 // An agent's state on the phone's cards says what the desktop row says (session_state.js), not only Working or Ready: an agent asking a question says Needs input (task #26782), a failed last turn says so (task #26727).
 // Ready stays the word for a turn that ended and an idle agent; a state that needs you wears '!', a calm one '○'. text is the card's words; short is the team sheet's pill word.
 function agentState(s) {
     const i = sessionStateInfo(s), working = i.key === 'working' || i.key === 'compacting';
     if (working) return { working, text: i.label };
-    if (i.key === 'your_turn' || (i.key === 'idle' && i.label === 'Idle')) return { working, text: '○ Ready', short: 'Ready' };
-    return { working, text: `${i.attention ? '!' : '○'} ${i.label}`, short: SESSION_STATES[i.key]?.pill || i.label };
+    if (i.key === 'your_turn' || (i.key === 'idle' && i.label === 'Idle')) return { working, text: 'Ready', short: 'Ready' };
+    return { working, attention: !!i.attention, text: i.attention ? `! ${i.label}` : i.label, short: SESSION_STATES[i.key]?.pill || i.label };
 }
 function soloRow(s) {
     const st = agentState(s);
-    return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${s.agent_type === 'terminal' ? '&gt;_' : esc(label(s)[0] || 'A')}</span><span class="phone-team-copy"><strong>${esc(label(s))}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse${escapeAttr(st.working ? ' working' : '')}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : (st.working ? '● ' : '') + st.text + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span><span class="phone-team-end">${esc(elapsed(s))}</span></button>`;
+    return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-team-dot ${dotClass(0, st)}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(label(s))}</strong></span><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse"><span class="${st.working ? 'pt-working-count' : 'pt-muted-seg'}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : st.text + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span></span></button>`;
 }
 export function syncPhoneTeams() {
     const host = document.getElementById('mobile-agent-list'); if (!host) return;
