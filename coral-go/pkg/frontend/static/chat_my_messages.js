@@ -192,7 +192,8 @@ function foldRow(run) {
         if (at == null || !d.isConnected) return;
         // the turn's rows can still change height after this (copy buttons, code blocks), and a chat near its bottom pins again on its own scroll event:
         // for a short while every resize puts the row back where it was (this observer runs after the pin's, which was made first)
-        const keep = () => { state.autoScroll = false; const sc = scroller(d.parentElement), moved = d.getBoundingClientRect().top - at; if (Math.abs(moved) >= 1) sc.scrollTop += moved; };
+        const keep = () => { if (!d.isConnected) return; state.autoScroll = false; // rows rebuilt inside the window: this row is gone, its top is 0 and it has no parent (task #26784)
+            const sc = scroller(d.parentElement), moved = d.getBoundingClientRect().top - at; if (Math.abs(moved) >= 1) sc.scrollTop += moved; };
         keep();
         if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(keep); ro.observe(d.parentElement); for (const el of d._run) ro.observe(el); setTimeout(() => ro.disconnect(), 800); }
         requestAnimationFrame(keep);
