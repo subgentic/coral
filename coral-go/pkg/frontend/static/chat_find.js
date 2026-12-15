@@ -3,6 +3,7 @@
 // and the live poll re-rendering messages cannot strip the marks.
 import { chatHasOlder, loadMoreHistory } from './live_chat.js';
 import { revealRolledGroup } from './chat_content.js';
+import { loadedModule } from './import_once.js';
 import { platform } from './platform/detect.js';
 import { debounce } from './debounce.js';
 
@@ -86,7 +87,7 @@ function collectRanges(query) {
             if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
             const p = n.parentElement;
             // A steps group's bar (and a roll-up's) repeats text that is in its body: only the body is searched, so one match is one.
-            if (p && p.closest('.load-more-btn, script, style, .work-group-count, .work-group-latest')) return NodeFilter.FILTER_REJECT;
+            if (p && p.closest('.load-more-btn, script, style, .work-group-count, .work-group-latest, .chat-turn-fold')) return NodeFilter.FILTER_REJECT;
             return NodeFilter.FILTER_ACCEPT;
         },
     });
@@ -128,6 +129,7 @@ function reveal(range) {
     if (!el) return;
     // A match in a group folded under a roll-up bar: open the bar in front of its run first, then the details.
     revealRolledGroup(el.closest('.work-group'));
+    loadedModule('./chat_my_messages.js')?.revealFolded(el); // a match in an agent turn the Your messages view folded: open that turn (task #26741)
     for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
     el.scrollIntoView({ block: 'center' });
 }

@@ -210,6 +210,7 @@ registerActions({
     'live-view-switch': () => { const t = document.getElementById('live-view-btn-terminal'); window.setLiveViewMode(t && t.classList.contains('active') ? 'chat' : 'terminal'); }, // a phone's one switch: the view it is not on (#11187)
     'live-view-mode': el => { if (el.dataset.mode === 'chat' || el.dataset.mode === 'terminal') window.setLiveViewMode(el.dataset.mode); },
     'chat-find-toggle': () => window.toggleChatFind(),
+    'chat-mine-toggle': () => importOnce('./chat_my_messages.js').then(m => m.toggleMineView()),
     'phone-nav': el => { // the phone's bottom bar (#11472, #11535): Agents, Inbox, Automations, Analytics; Tasks and Chats are in the drawer (the ☰ in the top bar opens the menu: m-top-menu)
         const arg = el.dataset.arg;
         const tab = { 'nav-agents': 'agents', 'nav-automations': 'automations', 'nav-analytics': 'tokens' }[arg];

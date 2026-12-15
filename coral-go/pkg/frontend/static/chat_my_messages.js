@@ -2,7 +2,10 @@
  * Ctrl elsewhere; Alt+Up and Down are Next and previous agent). It moves over the bubbles the chat draws for the person's own turns (".chat-bubble.human": chat_messages.js draws a turn Coral delivered itself, by the origin
  * the server records (coral_notice), as a notice and not as a bubble), so agent replies, tool output and board notices are skipped. Where the one before is on an older page, older history is loaded until it comes or
  * there is no more. The message is scrolled to near the top of the chat and marked for a moment. The place is where the view is (the last bubble above the top edge), so it needs no state to forget when the view is scrolled. */
+import { state } from './state.js';
 import { chatHasOlder, loadMoreHistory } from './live_history.js';
+import { loadStyles } from './lazy_styles.js';
+import { TRAILING_CHROME } from './chat_content.js';
 
 const MINE = '.chat-bubble.human';
 const GAP = 12;      // px the message is left below the top edge
@@ -94,4 +97,127 @@ export async function jumpMine(key) {
         say(c, b);
         return b;
     } finally { busy = false; }
+}
+
+/* Your messages (task #26741, the Operator's option A of task #26739's mock): the header's toggle folds each agent turn (everything the chat drew between two of the person's messages: replies, steps, notices)
+ * to one 44 px line, a native <details> row with the turn's first line and "N lines · M tools", so the person's own messages are quick to scan. A row opens its turn in place. The turn's elements stay where they
+ * are, siblings in the transcript as work-group roll-ups are (chat_content.js), only hidden by a class, so everything that appends to or walks the chat is unchanged; the rows are rebuilt as the chat changes.
+ * The turn still running (the chat's Working row is showing) is not folded: it folds when it ends. Find in chat opens the turn of the match it steps to (revealFolded). A view, not a layer: Esc leaves it on. */
+const FOLD = 'chat-turn-fold', PART = 'cmm-part', OPEN = 'cmm-open', VIEW = 'chat-mine-view';
+let viewOn = false, watched = null, watcher = null, queued = 0;
+const opened = new WeakSet(); // the first element of each turn the person opened, so a rebuild keeps it open
+
+
+/** Turn the view on or off (the header button and Cmd/Ctrl+Shift+M). Resolves when it is drawn. */
+export async function toggleMineView(on = !viewOn) {
+    viewOn = on;
+    if (on) await loadStyles('chat_my_messages.css');
+    const btn = document.getElementById('chat-mine-btn');
+    btn?.setAttribute('aria-pressed', String(on));
+    const c = document.getElementById('live-history-messages');
+    if (!c) return;
+    watch(on ? c : null);
+    apply(c);
+    const status = document.getElementById('chat-reply-status');
+    if (status) { flip = !flip; status.textContent = (on ? `Your messages view on: ${mine(c).length} prompts, agent turns collapsed` : 'Your messages view off: full chat') + (flip ? '' : ' '); }
+}
+
+function watch(c) {
+    if (watched === c) return;
+    watcher?.disconnect();
+    watched = c;
+    if (!c) return;
+    watcher = new MutationObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; apply(c); }); });
+    watcher.observe(c, { childList: true });
+}
+
+const isFold = el => el.classList.contains(FOLD);
+const isMine = el => el.matches(MINE);
+
+/** The turns of the chat: runs of the elements between two of the person's messages (the trailing Working row, Sent bubbles and the like are not the transcript's). */
+export function turns(c) {
+    const out = [];
+    let run = [];
+    for (const el of c.children) {
+        if (isFold(el)) continue;
+        if (isMine(el) || el.matches(TRAILING_CHROME) || el.matches('.history-load-earlier, .load-more-btn')) { if (run.length) out.push(run); run = []; continue; }
+        run.push(el);
+    }
+    if (run.length) out.push(run);
+    return out;
+}
+
+const live = (c, run) => !!c.querySelector(':scope > .chat-working') && run[run.length - 1] === lastTranscript(c);
+function lastTranscript(c) {
+    let el = c.lastElementChild;
+    while (el && (el.matches(TRAILING_CHROME) || isFold(el))) el = el.previousElementSibling;
+    return el;
+}
+
+const textOf = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+
+/** The fold row's words for a run: the first line of its reply (else of what it shows first), the lines it would take and its tool steps. */
+export function foldLabel(run) {
+    const reply = run.find(el => el.matches('.turn-final')) || run.find(el => el.matches('.chat-bubble.assistant')) || run.find(el => textOf(el.querySelector('.message-text') || el));
+    const text = reply?.querySelector('.message-text') || reply;
+    const first = textOf(text?.querySelector('p, li, h1, h2, h3, h4, pre, blockquote') || text).slice(0, 200) || 'Agent turn';
+    let lines = 0, tools = 0;
+    for (const el of run) {
+        tools += [el, ...el.querySelectorAll('.tool-call')].filter(t => t.matches('.tool-call[data-tool-use-id]')).length; // a call's card (an output whose call is on an older page is not one more tool)
+        for (const b of el.querySelectorAll('.message-text p, .message-text li, .message-text h1, .message-text h2, .message-text h3, .message-text h4, .message-text tr, .message-text blockquote, pre')) lines += b.matches('pre') ? b.textContent.replace(/\n$/, '').split('\n').length : 1;
+        if (!el.querySelector('.message-text, pre') && textOf(el)) lines += 1;
+    }
+    lines = Math.max(lines, 1);
+    return { first, count: `${lines} line${lines === 1 ? '' : 's'}` + (tools ? ` \u00b7 ${tools} tool${tools === 1 ? '' : 's'}` : '') };
+}
+
+function foldRow(run) {
+    const d = document.createElement('details');
+    d.className = FOLD;
+    const s = document.createElement('summary');
+    s.className = 'chat-turn-fold-summary';
+    const { first, count } = foldLabel(run);
+    const a = document.createElement('span'); a.className = 'chat-turn-fold-first'; a.textContent = first;
+    const b = document.createElement('span'); b.className = 'chat-turn-fold-count'; b.textContent = count;
+    s.append(a, b);
+    s.setAttribute('aria-label', `Agent turn: ${first}, ${count}`);
+    d.append(s);
+    d.open = opened.has(run[0]);
+    d._run = run;
+    s.addEventListener('click', () => { d._top = d.getBoundingClientRect().top; if (!d.open) state.autoScroll = false; }); // where the row was: it opens in place; a reader who opens a turn is reading it, so the chat's pin to the bottom (chat_keep_pinned.js) lets go and does not move it
+    d.addEventListener('toggle', () => {
+        if (d.open) opened.add(d._run[0]); else opened.delete(d._run[0]);
+        for (const el of d._run) el.classList.toggle(OPEN, d.open);
+        const at = d._top; d._top = null;
+        if (at == null || !d.isConnected) return;
+        const keep = () => { const sc = scroller(d.parentElement), moved = d.getBoundingClientRect().top - at; if (Math.abs(moved) >= 1) sc.scrollTop += moved; };
+        keep(); requestAnimationFrame(keep);
+    });
+    return d;
+}
+
+/** Draw the view as it is now: one fold row in front of each finished agent turn while on, none and nothing hidden while off. */
+export function apply(c) {
+    watcher?.disconnect();
+    try {
+        for (const old of c.querySelectorAll(`:scope > .${FOLD}`)) old.remove();
+        for (const el of c.querySelectorAll(`:scope > .${PART}`)) el.classList.remove(PART, OPEN);
+        c.classList.toggle(VIEW, viewOn);
+        if (!viewOn) return;
+        for (const run of turns(c)) {
+            if (live(c, run)) continue;
+            const row = foldRow(run);
+            run[0].before(row);
+            for (const el of run) el.classList.add(PART), el.classList.toggle(OPEN, row.open);
+        }
+    } finally {
+        if (watcher && watched === c) { watcher.takeRecords(); watcher.observe(c, { childList: true }); }
+    }
+}
+
+/** Open the folded turn that holds el (Find in chat steps to a match in it). */
+export function revealFolded(el) {
+    const part = el?.closest?.(`.${PART}`);
+    if (!part || part.classList.contains(OPEN)) return;
+    for (let r = part.previousElementSibling; r; r = r.previousElementSibling) if (r.classList.contains(FOLD)) { r.open = true; for (const x of r._run) x.classList.add(OPEN); opened.add(r._run[0]); return; }
 }
