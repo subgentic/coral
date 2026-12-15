@@ -311,6 +311,7 @@ node inbox_back_label.test.js
 node button_family_census.test.mjs
 node empty_state_census.test.mjs
 node back_link_census.test.mjs
+node window_open_census.test.mjs
 node board_export_agents.test.mjs
 node reply_with.test.mjs
 node tab_family_census.test.mjs
