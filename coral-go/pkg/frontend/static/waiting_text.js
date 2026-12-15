@@ -20,3 +20,22 @@ export function shortWait(since, now = Date.now()) {
 }
 /** Past the limit (a day, the age pill's old red, #16576) a wait takes the amber triangle: colour alone never marks it. */
 export const WAIT_LIMIT_MS = 864e5;
+
+/** The phone rows' compact elapsed time ("12m", "2h", "<1m") from the waitingText words. */
+export const elapsedMark = text => text.replace(/^waiting /, '').replace('under 1 min', '<1m').replace(/ min/g, 'm').replace(/ (h|d)/g, '$1').split(' ')[0];
+/** A row's age is drawn once and kept up to date in place (task #26717): the element carries data-wait-since and data-wait-form ('short', 'long' or 'mark'), and a tick rewrites only the words that changed, so the age moving on does not rebuild a row. */
+export function refreshWaitAges(root, now = Date.now()) {
+    if (!root) return;
+    for (const node of root.querySelectorAll('[data-wait-since]')) {
+        const since = node.dataset.waitSince, form = node.dataset.waitForm;
+        if (form === 'short') { const t = shortWait(since, now); if (t && node.textContent !== t) node.textContent = t; }
+        else if (form === 'long') { const t = waitingText(since, now); if (t && node.textContent !== t) node.textContent = t; }
+        else if (form === 'mark') {
+            const t = waitingText(since, now); if (!t) continue;
+            if (node.title !== t) node.title = t;
+            const sr = node.querySelector('.sr-only'), vis = node.querySelector('.inbox-review-elapsed');
+            if (sr && sr.textContent !== t) sr.textContent = t;
+            if (vis && vis.dataset.elapsed !== elapsedMark(t)) vis.dataset.elapsed = elapsedMark(t);
+        }
+    }
+}

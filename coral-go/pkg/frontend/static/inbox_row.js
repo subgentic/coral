@@ -55,6 +55,19 @@ export function rowTime(at, style = 'ago', now = Date.now()) {
 const timeSaid = (at, now = Date.now()) => { const t = Date.parse(at); if (!Number.isFinite(t)) return ''; const s = ago(at, now) / 1000, n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'} ago`;
     return s < 60 ? 'just now' : s < 3600 ? n(Math.floor(s / 60), 'minute') : s < 86400 ? n(Math.floor(s / 3600), 'hour') : s < 604800 ? n(Math.floor(s / 86400), 'day') : dateWords(t, now); };
 
+/** A list's ages move on in place (task #26717): each ago-style time node is rewritten when its words changed, and so is the row's spoken label; nothing is rebuilt, so a selection, a hover or the row's own nodes stay. */
+export function refreshRowTimes(root, now = Date.now()) {
+    if (!root) return;
+    for (const t of root.querySelectorAll('time.ir-time[data-ago]')) {
+        const words = rowTime(t.dateTime, 'ago', now); if (!words) continue;
+        if (t.textContent !== words) t.textContent = words;
+        const said = timeSaid(t.dateTime, now), old = t.dataset.said;
+        if (said === old) continue;
+        t.dataset.said = said;
+        const row = t.closest('[aria-label][data-row-key]'), label = row?.getAttribute('aria-label');
+        if (label && old && label.includes(old)) row.setAttribute('aria-label', label.replace(old, said));
+    }
+}
 // ── parts: the builders rowOf uses, for cells outside a row grid too ──
 /** A link goes only to an in-app route ('/' or '#', never '//' or '/\\', which a browser reads as another host) or an https: address (Security's MUST on task #22459). */
 export const safeHref = h => typeof h === 'string' && !/[\t\r\n]/.test(h) && (/^#/.test(h) || /^\/(?![/\\])/.test(h) || /^https:\/\//i.test(h));
@@ -84,7 +97,7 @@ export const parts = {
     },
     goalFlag() { const f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); return f; }, // the goal's flag in its colour, the same before every goal link (mock v4)
     labelNode(text) { return make('span', 'ir-time ir-passive', txt(text)); }, // R4 as a literal word ('Local', 'Hub linked'), not a time
-    timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'long' }); return t; }, // the hover names the zone (task #23400)
+    timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; if (style === 'ago') { t.dataset.ago = ''; t.dataset.said = timeSaid(at); } const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'long' }); return t; }, // the hover names the zone (task #23400)
     progress(done, total, tone = '') { const w = make('span', `ir-prog${tone ? ` ir-prog-${tone}` : ''}`); w.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(make('b', '', `${done}/${total}`), ' tasks done'); return w; }, // the bar is the strip's ::before; N/M bold, the words muted; tone: the fill's colour
     starButton(star, name) { const b = btn('btn btn-small btn-quiet btn-icon ir-star', '★', 'star'); b.setAttribute('aria-pressed', String(!!star?.on)); b.setAttribute('aria-label', `Star ${name}`); b.title = star?.on ? 'Starred' : 'Star'; return b; },
     hoverBar(actions, more, name, { zone = 186, phone = false } = {}) {

@@ -474,6 +474,7 @@ export function waitingCell(s, hidden, byAgent) {
     const late = Date.now() - Date.parse(s.waiting_since) >= (byAgent ? 36e5 : WAIT_LIMIT_MS), /* Waiting on an agent: the mock flags an hour (3 h, 1 d) and not 25 min (#20147) */ span = mk('span', late ? 'inbox-age inbox-age-late' : 'inbox-age');
     span.append(...(late ? [mk('span', 'material-icons inbox-age-flag', 'warning')] : []), mk('span', 'inbox-age-t', t), mk('span', 'sr-only', late ? ' waiting, late' : ' waiting'));
     if (late) span.firstChild.setAttribute('aria-hidden', 'true');
+    const words = span.querySelector('.inbox-age-t'); words.dataset.waitSince = s.waiting_since; words.dataset.waitForm = 'short'; // kept up to date in place (task #26717)
     return span;
 }
 
