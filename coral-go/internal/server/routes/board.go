@@ -253,6 +253,7 @@ func NewBoardHandler(bs *board.Store) *BoardHandler {
 		},
 	}
 	if bs != nil {
+		bs.SetTaskArtifactPrep(h.prepTaskArtifactScans)
 		bs.SetTaskArtifactCounter(h.taskArtifactCounts) // the lists say the number the task page's section lists (#8591)
 	}
 	return h

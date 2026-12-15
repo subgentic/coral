@@ -39,6 +39,7 @@ type Store struct {
 	readDB                  *sqlx.DB
 	scopeSlots              chan struct{}                       // the read scopes holding a transaction (read_scope.go, #25663); nil: no separate reader pool
 	sessionsDB              *sqlx.DB                            // optional reference to the main sessions DB for cross-DB queries
+	artifactPrep            atomic.Pointer[TaskArtifactPrep]    // prefetch of several boards' scans for the counter (#26744)
 	artifactCounter         atomic.Pointer[TaskArtifactCounter] // the exact artifact counts of a board's tasks (#8591), set by the server; none: the workflow's own
 	completionCheckRunner   CompletionCheckRunner
 	completionChecksEnabled bool

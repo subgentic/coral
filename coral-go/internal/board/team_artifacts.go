@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/subgentic/coral/internal/naming"
 )
 
@@ -127,6 +129,124 @@ func ArtifactProducer(t TeamArtifactTask, source string, subs map[string]string)
 	return producer, subs[producer]
 }
 
+// teamArtifactRow is one flagged task of the scan with the workflow column the list reads.
+type teamArtifactRow struct {
+	ID          int64   `db:"id"`
+	Title       string  `db:"title"`
+	CreatedAt   string  `db:"created_at"`
+	CompletedAt *string `db:"completed_at"`
+	AssignedTo  *string `db:"assigned_to"`
+	CompletedBy *string `db:"completed_by"`
+	SessionID   *string `db:"session_id"`
+	GoalID      *int64  `db:"goal_id"`
+	GoalTitle   string  `db:"goal_title"`
+	Data        string  `db:"data"`
+}
+
+// task is the row as a TeamArtifactTask; false for a task whose column cannot be read or holds no artifact.
+func (row teamArtifactRow) task() (TeamArtifactTask, bool) {
+	// the column holds only what this list reads of the workflow (lst_art_refs, #9594), not the whole document
+	var w struct {
+		Artifacts        []TaskArtifact    `json:"artifacts"`
+		CompletionReview *CompletionReview `json:"completion_review"`
+	}
+	if json.Unmarshal([]byte(row.Data), &w) != nil {
+		return TeamArtifactTask{}, false
+	}
+	if len(w.Artifacts) == 0 && (w.CompletionReview == nil || len(w.CompletionReview.Artifacts) == 0) {
+		return TeamArtifactTask{}, false
+	}
+	completed := ""
+	if row.CompletedAt != nil {
+		completed = *row.CompletedAt
+	}
+	t := TeamArtifactTask{TaskID: row.ID, Title: row.Title, CreatedAt: row.CreatedAt, CompletedAt: completed, Artifacts: w.Artifacts, Review: w.CompletionReview}
+	if row.AssignedTo != nil {
+		t.AssignedTo = *row.AssignedTo
+	}
+	if row.CompletedBy != nil {
+		t.CompletedBy = *row.CompletedBy
+	}
+	if row.SessionID != nil {
+		t.SessionID = *row.SessionID
+	}
+	t.GoalID, t.GoalTitle = row.GoalID, row.GoalTitle
+	return t, true
+}
+
+// teamScanKey carries the scans PrefetchTeamArtifactTasks made in the context of one request.
+type teamScanKey struct{}
+
+type teamScan struct {
+	tasks     []TeamArtifactTask
+	truncated bool
+}
+
+// PrefetchTeamArtifactTasks scans the artifact-bearing tasks of several boards with ONE statement (task #26744: one statement per board walked the whole partial index each time, 17 ms a board on a real install)
+// and returns a context in which ListTeamArtifactTasksQuery answers those boards, unfiltered by session and at the same limit, from the result. The answer for each board is what its own scan would give.
+func (s *Store) PrefetchTeamArtifactTasks(ctx context.Context, projects []string, limit int) context.Context {
+	if len(projects) < 2 {
+		return ctx
+	}
+	if limit <= 0 || limit > MaxTeamArtifactTaskScan {
+		limit = MaxTeamArtifactTaskScan
+	}
+	query, args, err := sqlx.In(`SELECT board_id, id, title, created_at, completed_at, assigned_to, completed_by, session_id, goal_id, goal_title, data FROM (
+			SELECT t.board_id AS board_id, t.id AS id, t.title AS title, t.created_at AS created_at, t.completed_at AS completed_at, t.assigned_to AS assigned_to, t.completed_by AS completed_by, t.session_id AS session_id,
+			       t.goal_id AS goal_id, COALESCE(g.title, '') AS goal_title, w.lst_art_refs AS data,
+			       ROW_NUMBER() OVER (PARTITION BY t.board_id ORDER BY w.task_id DESC) AS rn
+			FROM task_workflows w INDEXED BY idx_task_workflows_artifacts CROSS JOIN board_tasks t ON t.id = w.task_id
+			LEFT JOIN board_goals g ON g.board_id = t.board_id AND g.id = t.goal_id
+			WHERE t.board_id IN (?) AND w.has_artifacts = 1)
+		WHERE rn <= ? ORDER BY board_id, rn`, projects, limit+1)
+	if err != nil {
+		return ctx
+	}
+	var rows []struct {
+		BoardID string `db:"board_id"`
+		teamArtifactRow
+	}
+	if err := s.reader().SelectContext(ctx, &rows, s.reader().Rebind(query), args...); err != nil {
+		return ctx // each board then runs its own scan
+	}
+	got := make(map[string]*teamScan, len(projects))
+	for _, p := range projects {
+		got[p] = &teamScan{}
+	}
+	counted := map[string]int{}
+	for _, row := range rows {
+		sc := got[row.BoardID]
+		if sc == nil {
+			continue
+		}
+		counted[row.BoardID]++
+		if counted[row.BoardID] > limit {
+			sc.truncated = true
+			continue
+		}
+		if t, ok := row.task(); ok {
+			sc.tasks = append(sc.tasks, t)
+		}
+	}
+	scans := map[teamScanID]teamScan{}
+	for p, sc := range got {
+		scans[teamScanID{project: p, limit: limit}] = *sc
+	}
+	if prior, ok := ctx.Value(teamScanKey{}).(map[teamScanID]teamScan); ok {
+		for k, v := range prior {
+			if _, dup := scans[k]; !dup {
+				scans[k] = v
+			}
+		}
+	}
+	return context.WithValue(ctx, teamScanKey{}, scans)
+}
+
+type teamScanID struct {
+	project string
+	limit   int
+}
+
 // TeamArtifactQuery bounds a team artifact scan. SessionID, when set, narrows
 // the scan itself (before the limit) to tasks the session's subscribers
 // could have produced; exact attribution is then checked per artifact by
@@ -156,18 +276,14 @@ func (s *Store) ListTeamArtifactTasksQuery(ctx context.Context, q TeamArtifactQu
 	if limit <= 0 || limit > MaxTeamArtifactTaskScan {
 		limit = MaxTeamArtifactTaskScan
 	}
-	var rows []struct {
-		ID          int64   `db:"id"`
-		Title       string  `db:"title"`
-		CreatedAt   string  `db:"created_at"`
-		CompletedAt *string `db:"completed_at"`
-		AssignedTo  *string `db:"assigned_to"`
-		CompletedBy *string `db:"completed_by"`
-		SessionID   *string `db:"session_id"`
-		GoalID      *int64  `db:"goal_id"`
-		GoalTitle   string  `db:"goal_title"`
-		Data        string  `db:"data"`
+	if q.SessionID == "" {
+		if scans, ok := ctx.Value(teamScanKey{}).(map[teamScanID]teamScan); ok {
+			if sc, ok := scans[teamScanID{project: project, limit: limit}]; ok {
+				return sc.tasks, sc.truncated, nil
+			}
+		}
 	}
+	var rows []teamArtifactRow
 	// Prefilter in SQL so tasks without any artifacts are not read at all: has_artifacts is kept by saveWorkflow and indexed (#9114).
 	// The flagged rows lead (CROSS JOIN fixes the order of the loops, INDEXED BY the index): the walk is down the partial index of tasks that have artifacts, joining each to its task and keeping this board's,
 	// not over every task of the board with a lookup of its workflow blob each.
@@ -202,33 +318,9 @@ func (s *Store) ListTeamArtifactTasksQuery(ctx context.Context, q TeamArtifactQu
 		rows = rows[:limit]
 	}
 	for _, row := range rows {
-		// the column holds only what this list reads of the workflow (lst_art_refs, #9594), not the whole document
-		var w struct {
-			Artifacts        []TaskArtifact    `json:"artifacts"`
-			CompletionReview *CompletionReview `json:"completion_review"`
+		if t, ok := row.task(); ok {
+			tasks = append(tasks, t)
 		}
-		if json.Unmarshal([]byte(row.Data), &w) != nil {
-			continue
-		}
-		if len(w.Artifacts) == 0 && (w.CompletionReview == nil || len(w.CompletionReview.Artifacts) == 0) {
-			continue
-		}
-		completed := ""
-		if row.CompletedAt != nil {
-			completed = *row.CompletedAt
-		}
-		t := TeamArtifactTask{TaskID: row.ID, Title: row.Title, CreatedAt: row.CreatedAt, CompletedAt: completed, Artifacts: w.Artifacts, Review: w.CompletionReview}
-		if row.AssignedTo != nil {
-			t.AssignedTo = *row.AssignedTo
-		}
-		if row.CompletedBy != nil {
-			t.CompletedBy = *row.CompletedBy
-		}
-		if row.SessionID != nil {
-			t.SessionID = *row.SessionID
-		}
-		t.GoalID, t.GoalTitle = row.GoalID, row.GoalTitle
-		tasks = append(tasks, t)
 	}
 	return tasks, truncated, nil
 }

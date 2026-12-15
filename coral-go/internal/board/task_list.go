@@ -437,6 +437,11 @@ func (s *Store) ListNeedsReview(ctx context.Context, project string, limit int) 
 // once for its place, the way the task page's list collapses them, #8579).
 func (s *Store) fillListArtifactCounts(ctx context.Context, items []TaskListItem) {
 	if s.artifactCounter.Load() != nil { // the exact counts, a board at a time (a list is of one board; a goal's page too)
+		boards := make([]string, len(items))
+		for i := range items {
+			boards[i] = items[i].BoardID
+		}
+		ctx = s.prepArtifactCounts(ctx, boards)
 		byBoard := map[string]map[int64]int{}
 		for i := range items {
 			counts, seen := byBoard[items[i].BoardID]

@@ -827,6 +827,9 @@ func (s *Store) addVerification(ctx context.Context, tasks []map[string]any, vTa
 	if err != nil {
 		return err
 	}
+	if wantCount {
+		ctx = s.prepArtifactCounts(ctx, boards)
+	}
 	for i, t := range vTasks {
 		// A task whose workflow cannot be read has no state, as in the whole rows.
 		var state any
