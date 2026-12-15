@@ -18,7 +18,7 @@ const BASE = require('./test_base').BASE;
             const orig = window.fetch.bind(window);
             window.fetch = (u, o = {}) => { const url = String(u);
                 if (url === '/api/operator-asks') { if (o.signal) window.__lists++; /* the dialog's own read of choices carries a timeout signal; the Inbox's list read does not */ if (window.__mode === 'fail') return json({ error: 'boom' }, 500); if (window.__mode === 'hang') return new Promise((_, rej) => o.signal && o.signal.addEventListener('abort', () => rej(new DOMException('t', 'TimeoutError')))); return json([plain]); }
-                if (url === '/api/board/hub-team/messages' && o.method === 'POST') { window.__posts.push(JSON.parse(o.body)); return json({ id: 99 }); }
+                if (url === '/api/board/hub-team/asks/71/answer' && o.method === 'POST') { window.__posts.push(JSON.parse(o.body)); return json({ id: 99 }); }
                 return orig(u, o); };
             window.switchNavTab('hub-inbox'); await window.__m.refreshOperatorAsks(true); return true;
         })()`);
@@ -43,7 +43,8 @@ const BASE = require('./test_base').BASE;
             assert.equal(await ev(`(() => { const t = document.querySelector('dialog.inbox-ask-dialog textarea'); t.value = 'Use the work account'; t.dispatchEvent(new Event('input', { bubbles: true })); return !([...document.querySelectorAll('dialog.inbox-ask-dialog button')].find(b => /Send reply/.test(b.textContent))?.disabled); })()`), true, mode + ': Send reply is enabled');
             await ev(`[...document.querySelectorAll('dialog.inbox-ask-dialog button')].find(b => /Send reply/.test(b.textContent)).click(); true`);
             await waitFor(`window.__posts.length === 1`, mode + ': the reply was sent', 5000);
-            assert.match(await ev(`window.__posts[0].content`), /Use the work account/);
+            assert.equal(await ev(`window.__posts[0].content`), '@Orchestrator Use the work account');
+            assert.equal(await ev(`'reply_to' in window.__posts[0]`), false, mode + ': the typed answer binds its question in the URL, not client JSON');
             await close();
         }
         console.log('PASS a plain question shows no error; a failed read of buttons is a note and the reply still sends');

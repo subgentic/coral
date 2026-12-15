@@ -1,5 +1,5 @@
 // Questions to the Operator in their Needs you (#11417): an agent's `post --ask "@Operator ..."` and `wait --operator "..."` are rows of the Inbox's Needs you (the asker, the question on one line with hidden
-// characters written out, counted in the badge), each opens whole in a dialog with a Reply box, and Send posts the board reply as the Operator (reply_to for an ask, the asker's @name for both); a refused post keeps
+// characters written out, counted in the badge), each opens whole in a dialog with a Reply box, and Send posts the board reply as the Operator (the dedicated answer URL for an ask, the asker's @name for both); a refused post keeps
 // the text and says why. The route is stubbed with the server's shape (the Go tests read the real one); a real isolated server serves the page. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -25,8 +25,8 @@ const LONG = 'Which of the two \u202edesigns do we ship? ' + 'We have weighed th
                 window.__posts = []; window.__failPost = false; const orig = window.fetch.bind(window);
                 window.fetch = (u, o) => { const url = String(u); const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
                     if (url === '/api/operator-asks') return json(window.__asks);
-                    if (/^\\/api\\/board\\/[^/]+\\/messages$/.test(url) && o && o.method === 'POST') { const body = JSON.parse(o.body); window.__posts.push({ url, body }); if (window.__failPost) return json({ error: 'too many messages; retry in 20s' }, 429);
-                        window.__asks = window.__asks.filter(a => !(body.content.startsWith('@' + a.asker + ' ') && (a.kind === 'wait' || body.reply_to === a.id))); return json({ id: 99 }); }
+                    if (/^\\/api\\/board\\/[^/]+\\/(?:messages|asks\\/[0-9]+\\/answer)$/.test(url) && o && o.method === 'POST') { const body = JSON.parse(o.body); window.__posts.push({ url, body }); if (window.__failPost) return json({ error: 'too many messages; retry in 20s' }, 429);
+                        window.__asks = window.__asks.filter(a => !(body.content.startsWith('@' + a.asker + ' ') && (a.kind === 'wait' ? url.endsWith('/messages') : url.endsWith('/asks/' + a.id + '/answer')))); return json({ id: 99 }); }
                     return orig(u, o); }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, at + 'two rows of Needs you', 10000);
@@ -70,8 +70,8 @@ const LONG = 'Which of the two \u202edesigns do we ship? ' + 'We have weighed th
             await click('dialog.inbox-ask-dialog .btn-primary');
             await waitFor(`!document.querySelector('dialog.inbox-ask-dialog')`, at + 'the dialog closes after Send', 4000);
             const post = await ev(`window.__posts[window.__posts.length - 1]`);
-            assert.equal(post.url, '/api/board/team/messages'); assert.equal(post.body.subscriber_id, 'Operator'); assert.equal(post.body.as, 'Operator');
-            assert.equal(post.body.content, '@Lead Ship the second.', at + 'the asker is @named'); assert.equal(post.body.reply_to, 41, at + 'an ask is answered with reply_to');
+            assert.equal(post.url, '/api/board/team/asks/41/answer'); assert.equal(post.body.subscriber_id, 'Operator'); assert.equal(post.body.as, 'Operator');
+            assert.equal(post.body.content, '@Lead Ship the second.', at + 'the asker is @named'); assert.ok(!('reply_to' in post.body), at + 'the server binds an ask by its URL rather than client JSON');
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1`, at + 'the answered row leaves', 6000);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent === '1'`, at + 'the badge counts one', 6000);
 
@@ -84,7 +84,7 @@ const LONG = 'Which of the two \u202edesigns do we ship? ' + 'We have weighed th
             await click('dialog.inbox-ask-dialog .btn-primary');
             await waitFor(`!document.querySelector('dialog.inbox-ask-dialog')`, at + 'closed', 4000);
             const p2 = await ev(`window.__posts[window.__posts.length - 1]`);
-            assert.equal(p2.body.content, '@Dev yes, delete it'); assert.ok(!('reply_to' in p2.body), at + 'a wait has no reply_to');
+            assert.equal(p2.url, '/api/board/team/messages', at + 'a wait remains a generic post'); assert.equal(p2.body.content, '@Dev yes, delete it'); assert.ok(!('reply_to' in p2.body), at + 'a wait has no reply_to');
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, at + 'no rows left', 6000);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').hidden`, at + 'the badge is gone', 6000);
 
