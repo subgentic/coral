@@ -29,7 +29,17 @@ try { changed = git('diff', '--name-status', '--no-renames', `${base}..${head}`)
 catch (e) { console.error(`cannot diff ${base}..${head}: ${String(e.stderr || e.message).trim()}`); process.exit(2); }
 
 const suiteFiles = git('ls-tree', '-r', '--name-only', head, '--', SUITES).split('\n').filter(f => /^tests\/frontend\/[^/]+_browser\.test\.js$/.test(f));
-const text = Object.fromEntries(suiteFiles.map(f => [f, git('show', `${head}:${f}`)]));
+// One git process reads every suite file (git cat-file --batch): a git show per file was 2500+ processes, a minute or more when the machine is busy (task #26800).
+const text = {};
+{
+  const out = execFileSync('git', ['cat-file', '--batch'], { cwd: top, input: suiteFiles.map(f => `${head}:${f}\n`).join(''), maxBuffer: 1 << 29 });
+  let at = 0;
+  for (const f of suiteFiles) {
+    const eol = out.indexOf(10, at), [, type, size] = out.toString('utf8', at, eol).split(' ');
+    if (type !== 'blob') throw new Error(`cannot read ${head}:${f}`);
+    text[f] = out.toString('utf8', eol + 1, eol + 1 + Number(size)); at = eol + 1 + Number(size) + 1;
+  }
+}
 const nameOf = f => f.slice(SUITES.length).replace(/\.test\.js$/, '');
 const why = new Map(); // suite file -> reasons
 const note = (f, reason) => { if (!why.has(f)) why.set(f, []); if (!why.get(f).includes(reason)) why.get(f).push(reason); };
