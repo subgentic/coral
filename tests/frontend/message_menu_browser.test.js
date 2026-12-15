@@ -41,7 +41,7 @@ const { coralReady } = require('./helpers/wait');
             // the menu a person's own message opens is as solid as a reply's (#10768): a surface of the shared menu colour, in both themes, not the page showing through
             for (const theme of ['dark', 'light']) {
                 await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); true`);
-                await waitFor(`document.getAnimations().length === 0`, `${w}/${theme}: the menu has finished opening`, 3000);
+                await waitFor(`document.getElementById('chat-msg-menu').getAnimations({ subtree: true }).length === 0`, `${w}/${theme}: the menu has finished opening`, 3000); // only the menu's own animations: the chat status line's Working… dots pulse forever by design (task #26742)
                 const own = await ev(`(() => { const m = document.getElementById('chat-msg-menu'), c = getComputedStyle(m), t = document.createElement('div'); t.className = 'menu'; t.hidden = false; document.body.append(t); const shared = getComputedStyle(t).backgroundColor; t.remove(); return { bg: c.backgroundColor, opacity: c.opacity, shared, shadow: c.boxShadow !== 'none', border: c.borderTopWidth }; })()`);
                 assert.ok(/^rgb\(/.test(own.bg) && own.opacity === '1', `${w}/${theme}: the sent message's menu has a solid background: ${JSON.stringify(own)}`);
                 assert.ok(own.shadow && own.border !== '0px', `${w}/${theme}: and the shared menu's edge and shadow: ${JSON.stringify(own)}`);
@@ -51,7 +51,7 @@ const { coralReady } = require('./helpers/wait');
             const bare = await ev(`(() => { const c = getComputedStyle(document.getElementById('chat-msg-menu')); return { bg: c.backgroundColor, rest: getComputedStyle(document.documentElement).getPropertyValue('--bg-secondary').trim() }; })()`);
             assert.ok(/^rgb\(/.test(bare.bg), `${w}: with --bg-elevated unset the menu is still solid: ${JSON.stringify(bare)}`);
             await ev(`document.documentElement.style.removeProperty('--bg-elevated'); document.documentElement.setAttribute('data-theme', 'dark'); true`);
-            await waitFor(`document.getAnimations().length === 0`, `${w}: the menu has finished opening`, 3000); // a shot of a menu mid-fade shows the reply through it
+            await waitFor(`document.getElementById('chat-msg-menu').getAnimations({ subtree: true }).length === 0`, `${w}: the menu has finished opening`, 3000); // a shot of a menu mid-fade shows the reply through it
             await shot(`message-menu-${w}`);
             // Escape gives the focus back to the button
             await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
