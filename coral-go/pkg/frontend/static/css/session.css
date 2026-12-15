@@ -1098,7 +1098,7 @@ summary.sidebar-kebab-btn::-webkit-details-marker { display: none; }
     margin-left: auto;
 }
 .terminal-header-actions > .terminal-header-btn { flex-shrink: 0; }
-#chat-mine-btn{display:inline-flex;align-items:center;gap:6px;font-weight:var(--fw-strong);position:relative;height:max(32px,2.2em);box-sizing:border-box}#chat-mine-btn::after{content:"";position:absolute;inset:50% 0 auto;height:44px;transform:translateY(-50%)}#chat-find-btn[hidden]+#chat-mine-btn,.chat-mine-short{display:none}@media (max-width:767px),(pointer:coarse){#chat-mine-btn{height:44px}}@container agent-header (max-width:45em){#chat-mine-btn .chat-mine-word{display:none}#chat-mine-btn .chat-mine-short{display:inline}}@container agent-header (max-width:42em){#chat-mine-btn .chat-mine-short{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}#chat-mine-btn{min-width:44px;justify-content:center}}
+#chat-find-btn[hidden]+#chat-mine-btn{display:none}
 /* A phone (#4081): the 44 px buttons (the toggle, Find, Open agent tab, side panel) need the width, so the name gives way first
    instead of pushing the last buttons off the screen at 320 to 414 px. */
 /* The view toggle moved into the actions (#9836), so at 200% text a header in a pane under 1000 px was wider than its pane (Find and Open agent tab ran off the right edge at 1024, #9899): the buttons go to a second row at any width, as on a phone below, only when even 3.5em of name cannot fit beside them. */

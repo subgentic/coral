@@ -1,7 +1,6 @@
 /* Your messages (task #26741, chat_my_messages.js): the header toggle and the one-line rows each agent turn folds to; the turn's own elements are hidden until its row is opened. Loaded when the view is turned on. */
 .chat-mine-view > .cmm-part:not(.cmm-open) { display: none !important; }
-#chat-mine-btn[aria-pressed="true"]:not(#_) { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); padding-inline: 10px; border-radius: var(--radius-md); } /* on: the filled pill of the approved mock */
-#chat-mine-btn[aria-pressed="true"]:not(#_):hover { filter: brightness(1.08); }
+#chat-mine-btn[aria-pressed="true"]:not(#_) { color: var(--accent); } /* on: the icon takes the accent, no pill (task #26807) */
 .chat-turn-fold { margin: 0 0 10px; }
 .chat-turn-fold-summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary, transparent); cursor: pointer; list-style: none; font-size: var(--fs-base); color: var(--text-primary); min-width: 0; }
 .chat-turn-fold-summary::-webkit-details-marker { display: none; }
