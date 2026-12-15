@@ -37,12 +37,26 @@ type Event struct {
 	At time.Time
 	// Started is when a tool_use's call began (its PreToolUse), when the event says how long it took; zero when unknown (#11352).
 	Started time.Time
+	// Failed: a stop whose turn ended on an error (a provider's: the context filled, it was overloaded, a rate limit, a sign-in; task #26726). ErrorClass is which, one of the ErrorClass values or
+	// "" when not known. Never the provider's own text.
+	Failed     bool
+	ErrorClass string
 }
 
 // NewEvent builds an Event from a stored event, reading its kind from detailJSON.
 func NewEvent(eventType, summary string, detailJSON *string) Event {
 	e := Event{Type: eventType, Summary: summary}
-	if detailJSON == nil || *detailJSON == "" || (eventType != "permission_request" && eventType != "request_resolved" && eventType != "notification") {
+	if detailJSON == nil || *detailJSON == "" || (eventType != "permission_request" && eventType != "request_resolved" && eventType != "notification" && eventType != "stop") {
+		return e
+	}
+	if eventType == "stop" {
+		var f struct {
+			Failed     bool   `json:"failed"`
+			ErrorClass string `json:"error_class"`
+		}
+		if json.Unmarshal([]byte(*detailJSON), &f) == nil && f.Failed {
+			e.Failed, e.ErrorClass = true, NormalizeErrorClass(f.ErrorClass)
+		}
 		return e
 	}
 	var d struct {
@@ -165,6 +179,11 @@ type State struct {
 	Since      time.Time
 	LastEvent  time.Time
 	LastStop   time.Time
+
+	// LastTurnFailed: the agent's latest turn ended on an error, not with its answer (task #26726): it is idle, but nothing it was asked was done. LastErrorClass is which error (ErrorClass), or "".
+	// Both are cleared by the next turn (a prompt, a tool, the turn going on, a reset or a compaction) and by a stop that ended normally.
+	LastTurnFailed bool
+	LastErrorClass string
 
 	// WaitingSince is when the agent's own request to the user began (zero: it waits for nothing, or only on Coral's held notice, a sign-in or a launch prompt, which are not its request). It does not move when a second
 	// request opens while the first is open, nor when Coral's held notice came first; Since is the phase's start and is left to the paste gate (#6981).
@@ -305,6 +324,10 @@ func (d *deriver) apply(event Event) bool {
 		d.state.Compacting = false
 	}
 	switch event.Type {
+	case "prompt_submit", "session_reset", "turn_activity", "compact_start", "tool_use", "auto_accept": // a new turn: the failed one is over
+		d.state.LastTurnFailed, d.state.LastErrorClass = false, ""
+	}
+	switch event.Type {
 	case "compact_start":
 		// A turn of its own kind: the agent works, nothing is typed into it, and no request is open (a compaction runs where no dialog does).
 		d.latestType = "prompt_submit"
@@ -337,6 +360,10 @@ func (d *deriver) apply(event Event) bool {
 		d.clearRequest()
 		d.state.AwaitingUser = true
 		d.state.LastStop = event.At
+		d.state.LastTurnFailed, d.state.LastErrorClass = event.Failed, ""
+		if event.Failed {
+			d.state.LastErrorClass = NormalizeErrorClass(event.ErrorClass)
+		}
 	case "permission_request":
 		// The agent's own hook (Claude's PermissionRequest or Elicitation) says a
 		// request to the user is open, at once rather than ~6 s later (#3481).

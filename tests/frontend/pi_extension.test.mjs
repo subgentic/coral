@@ -83,7 +83,7 @@ const killer = s.timers.find(t => t.ms === 3000); assert.ok(killer, 'a hook that
 console.log('pi_extension: the one program, no shell, listed env only, unref, kill timer ok');
 
 // 5. the payload is the allow-list, whatever the event carries
-const ALLOWED = new Set(['reason', 'tool_name', 'tool_use_id', 'is_error', 'aborted', 'model', 'input_tokens', 'output_tokens', 'cost_usd', 'num_turns']);
+const ALLOWED = new Set(['reason', 'tool_name', 'tool_use_id', 'is_error', 'aborted', 'model', 'input_tokens', 'output_tokens', 'cost_usd', 'num_turns', 'failed', 'error_class']);
 const h = rig();
 const hostile = { prompt: CANARY, text: CANARY, args: { command: CANARY }, result: { content: CANARY }, messages: [{ role: 'user', content: CANARY }, { role: 'assistant', content: CANARY, model: 'm-1', usage: { input: 3, output: 2, cost: { total: 0.25 } } }], message: { content: CANARY }, systemPrompt: CANARY, apiKey: CANARY, images: [CANARY], toolName: 'bash', toolCallId: 'call_1', isError: true, reason: 'startup', aborted: true, cwd: CANARY };
 for (const [i, name] of ext.EVENTS.entries()) { h.advance(1000 * (i + 1)); h.fire(name, hostile); if (name !== 'session_shutdown') h.run(); }
@@ -108,6 +108,27 @@ assert.deepEqual(payloads(u)[0], { aborted: false, input_tokens: 0, output_token
 const t = rig(); t.fire('tool_execution_start', { toolName: 'a\nb', toolCallId: 'x' }); t.fire('tool_execution_start', { toolName: 'x'.repeat(500) }); t.run();
 assert.equal(t.spawned.length, 0, 'a tool name with a control character, or a very long one, is dropped');
 console.log('pi_extension: values cleaned ok');
+
+// 6b. a run that ended on a provider error (task #26726): failed and a CLASS, never the provider's text; an Escape is not a failure; the next run starts clean
+const fe = rig();
+fe.fire('agent_end', { messages: [{ role: 'assistant', model: 'qwen', stopReason: 'error', errorMessage: 'Context size has been exceeded. ' + CANARY, usage: { input: 9, output: 0 } }] });
+fe.fire('agent_settled', { aborted: false }); fe.run();
+assert.deepEqual(payloads(fe)[0], { aborted: false, input_tokens: 9, output_tokens: 0, cost_usd: 0, num_turns: 1, model: 'qwen', failed: true, error_class: 'context' });
+assert.ok(!JSON.stringify(payloads(fe)).includes(CANARY), 'no provider text in the payload');
+for (const [text, cls] of [['429 Too Many Requests', 'rate'], ['Invalid API key', 'auth'], ['503 Service Unavailable', 'overloaded'], ['HTTP 500', 'http_500'], ['weird', 'other'], [undefined, 'other'], ['prompt is too long', 'context']]) {
+  const r = rig(); r.fire('agent_end', { messages: [{ role: 'assistant', stopReason: 'error', errorMessage: text }] }); r.fire('agent_settled', { aborted: false }); r.run();
+  assert.equal(payloads(r)[0].error_class, cls, String(text));
+}
+const fr = rig(); // the error was retried and the run's last answer is a normal one: not failed
+fr.fire('agent_end', { messages: [{ role: 'assistant', stopReason: 'error', errorMessage: 'overloaded' }, { role: 'assistant', stopReason: 'stop' }] }); fr.fire('agent_settled', { aborted: false }); fr.run();
+assert.equal(payloads(fr)[0].failed, undefined, 'the last answer says how the run ended');
+const fa = rig();
+fa.fire('agent_end', { messages: [{ role: 'assistant', stopReason: 'error', errorMessage: '429' }] }); fa.fire('agent_settled', { aborted: true }); fa.run();
+assert.equal(payloads(fa)[0].failed, undefined, 'an Escape is not a failure');
+const fn = rig();
+fn.fire('agent_end', { messages: [{ role: 'assistant', stopReason: 'error', errorMessage: '429' }] }); fn.fire('agent_settled', { aborted: false }); fn.run(); fn.fire('agent_settled', { aborted: false }); fn.run();
+assert.equal(payloads(fn)[1].failed, undefined, 'the next run starts clean');
+console.log('pi_extension: a failed run says failed and its class ok');
 
 // 7. tool events are rate limited, state events are not
 const q = rig();

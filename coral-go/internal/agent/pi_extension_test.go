@@ -122,8 +122,16 @@ func TestPiExtensionRegistersNotificationEventsOnly(t *testing.T) {
 	assert.Equal(t, want, got)
 	assert.Equal(t, 2, strings.Count(piExtensionSource, "pi.on("), "two registration sites: the notification events (over EVENTS) and the one gate, tool_call (#13647)")
 	assert.Equal(t, 1, strings.Count(piExtensionSource, "pi.on('tool_call', gate)"), "the gate is registered once, and only for tool_call")
+	// errorClass (task #26726) returns a failed run's class, and one class is named "context" like Pi's context gate: its body is checked on its own below (it returns class names and nothing else, and
+	// registers nothing), and the gate scan reads the rest of the file.
+	classFn := regexp.MustCompile(`(?s)const errorClass = text => \{.*?\n\};\n`).FindString(piExtensionSource)
+	require.NotEmpty(t, classFn, "errorClass")
+	assert.NotContains(t, classFn, "pi.", "errorClass registers nothing and calls nothing of Pi")
+	for _, lit := range regexp.MustCompile(`'([^']*)'`).FindAllStringSubmatch(regexp.MustCompile(`/[^/\n]+/\.test\(t\)`).ReplaceAllString(classFn, ""), -1) {
+		assert.Contains(t, []string{"string", "", "context", "rate", "auth", "overloaded", "other", "http_"}, lit[1], "errorClass names only the classes")
+	}
 	for _, gate := range []string{"tool_result", "input", "before_agent_start", "context", "context_with_system", "before_provider_request", "before_provider_headers", "message_end", "turn_end", "agent_before_settle", "user_bash", "session_before_switch", "session_before_fork", "session_before_compact"} {
-		for _, g := range regexp.MustCompile(`['"]`+gate+`['"]`).FindAllString(regexp.MustCompile(`(?m)//.*$`).ReplaceAllString(piExtensionSource, ""), -1) {
+		for _, g := range regexp.MustCompile(`['"]`+gate+`['"]`).FindAllString(regexp.MustCompile(`(?m)//.*$`).ReplaceAllString(strings.Replace(piExtensionSource, classFn, "", 1), ""), -1) {
 			t.Errorf("the extension names the gate event %s (%s): it registers notification events only", gate, g)
 		}
 	}

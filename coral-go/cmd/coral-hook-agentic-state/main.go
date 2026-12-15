@@ -18,6 +18,7 @@ import (
 	"github.com/subgentic/coral/internal/claudeartifact"
 	"github.com/subgentic/coral/internal/hooks"
 	"github.com/subgentic/coral/internal/safefs"
+	"github.com/subgentic/coral/internal/sessionstate"
 	"github.com/subgentic/coral/internal/transcriptlink"
 )
 
@@ -600,6 +601,10 @@ func stopEvent(d map[string]any, hookType, sessionID string) map[string]any {
 		"summary":    "Agent stopped: " + reason,
 		"session_id": sessionID,
 	}
+	// A Pi turn that ended on a provider error (task #26726): fromPi carries the extension's failed flag and class here; no other agent's Stop has these keys.
+	if failed, _ := d["_pi_failed"].(bool); failed {
+		event["detail_json"] = map[string]any{"failed": true, "error_class": sessionstate.NormalizeErrorClass(hooks.StrVal(d, "_pi_error_class"))}
+	}
 	// A claude.ai artifact link in the reply this turn ended with (#6583): only the ids, read from the end of the agent's own transcript.
 	if hookType == "Stop" && strings.HasPrefix(os.Getenv("CORAL_SESSION_NAME"), "claude-") {
 		if ids := claudeartifact.LastAssistantIDs(hooks.StrVal(d, "transcript_path")); len(ids) > 0 {
@@ -781,7 +786,7 @@ func parseRequestEvent(d map[string]any, hookType, sessionID string) map[string]
 		return map[string]any{
 			"event_type":  "stop",
 			"summary":     "Agent stopped: error",
-			"detail_json": map[string]any{"failed": true, "error": hooks.Truncate(msg, 300)},
+			"detail_json": map[string]any{"failed": true, "error": hooks.Truncate(msg, 300), "error_class": sessionstate.ClassifyError(msg)}, // Claude's error type (rate_limit, server_error...) read as a class (task #26726)
 			"session_id":  sessionID,
 		}
 	case "SessionEnd":

@@ -84,7 +84,7 @@ func TestFromPiNeverReadsAnythingOutsideTheAllowList(t *testing.T) {
 		rawEvent, _ := json.Marshal(posted)
 		assert.NotContains(t, string(rawEvent), piCanary, event+": the event that would be posted")
 		for k := range out {
-			assert.Contains(t, append([]string{"hook_event_name", "source", "reason", "error", "model", "tool_name", "tool_use_id", "session_id", "total_input_tokens", "total_output_tokens", "total_cost_usd", "num_turns", "_pi_stop"}, piAllowedKeys...), k, event+": key "+k+" is not one fromPi may write")
+			assert.Contains(t, append([]string{"hook_event_name", "source", "reason", "error", "model", "tool_name", "tool_use_id", "session_id", "total_input_tokens", "total_output_tokens", "total_cost_usd", "num_turns", "_pi_stop", "_pi_failed", "_pi_error_class"}, piAllowedKeys...), k, event+": key "+k+" is not one fromPi may write")
 		}
 	}
 }
