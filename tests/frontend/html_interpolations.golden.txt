@@ -192,7 +192,8 @@
 1	cost_charts.js	points[points.length - 1].split(',')[0]
 1	cost_charts.js	points[points.length - 1].split(',')[1]
 1	cost_dashboard.js	checked
-1	desktop_teams.js	_renderGroups(solo,false,false)
+1	desktop_teams.js	CHEV_DOWN
+1	desktop_teams.js	_renderGroups(solo,false,false,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="
 1	desktop_teams.js	d
 1	desktop_teams.js	dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!at
 1	desktop_teams.js	kebab(t)
@@ -226,7 +227,7 @@
 1	folder_tags.js	currentHtml
 1	folder_tags.js	currentTags.map(t => `<span class="chip tag-pill" style="background:${escapeAttr(tagColor(t.color))}"> ${escap
 1	folder_tags.js	tags.map(t => `<span class="sidebar-color-dot" style="background:${escapeAttr(tagColor(t.color))}" title="${es
-2	group_cards.js	CHEVRON_DECO
+1	group_cards.js	CHEVRON_DECO
 1	group_cards.js	FOLDER_GROUP_ICON
 3	group_cards.js	MORE_DOTS_SVG
 14	group_cards.js	SVGO.o0
@@ -256,6 +257,8 @@
 1	group_cards.js	countBadge
 1	group_cards.js	deleteTeamItem(boardName)
 1	group_cards.js	distillChip(boardName)
+1	group_cards.js	endChevron ? '' : CHEVRON_DECO
+1	group_cards.js	endChevron || ''
 1	group_cards.js	groupKebab
 1	group_cards.js	killAllItem(boardName)
 1	group_cards.js	loadedModule('./active_teams.js')?.needsItem(boardName) || ''

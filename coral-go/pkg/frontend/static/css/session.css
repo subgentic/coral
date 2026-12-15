@@ -1671,6 +1671,8 @@ button.group-chevron:is(:hover, :focus-visible, :active) { color: var(--text-pri
 .group-chevron-deco { pointer-events: none; margin-left: -8px; height: 16px; } /* decorative: the whole header is the control, so it does not set the header's height */
 .session-group-header[aria-expanded="false"] > .group-chevron-deco svg { transform: rotate(-90deg); }
 @media (pointer: coarse) { .group-chevron-deco { width: 44px; height: 24px; margin-left: -12px; } }
+.session-group-header > .group-chevron-end { width: 44px; height: 16px; margin: 0 -12px 0 0; padding-left: 6px; justify-content: flex-start; color: var(--text-muted); } /* a folder row's chevron in a team row's fold spot (task #26838): a 44 px box at the row's edge, the glyph 6 px in from its left, beside the ⋯ */
+.session-group-header:is(:hover, :focus-visible) > .group-chevron-end { color: var(--text-primary); } /* the row is the control: hovering it brightens the glyph, no fill (as the team row's fold, task #26809) */
 .availability-help { margin: 0; align-self: center; } /* beside the counts, not on a row of its own (#6065); open, its note takes the whole row */
 .availability-help[open] { flex-basis: 100%; }
 .availability-help > summary { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; color: var(--text-secondary); font-weight: var(--fw-strong); list-style: none; border: 1px solid var(--border); border-radius: var(--radius-md); }

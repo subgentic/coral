@@ -24,7 +24,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1`, 'Teams renders its team', 5000);
         await ev(framesJs(4));
         await shot('solo-1280');
-        const folders = `(() => { const list = document.getElementById('live-sessions-list'); return [...list.children].filter(e => e.matches('.session-group-header, .session-group-item, .sleeping-summary-row')).map(e => e.outerHTML.replace(/ tabindex="[^"]*"/g, '')); })()`;
+        const folders = `(() => { const list = document.getElementById('live-sessions-list'); return [...list.children].filter(e => e.matches('.session-group-header, .session-group-item, .sleeping-summary-row')).map(e => e.outerHTML.replace(/ tabindex="[^"]*"/g, '').replace(/<span class="group-chevron[^"]*" aria-hidden="true">.*?<\\/span>/g, '')); })()`; // the one difference: a Teams folder row's chevron is at its end, the Agents view's first (the Operator, task #26838)
         assert.equal(await ev(`document.querySelectorAll('#live-sessions-list > .session-group-header').length`), 2, 'solo agents have the two regular folder headers');
         assert.equal(await ev(`!!document.querySelector('.desktop-solo-row, .desktop-worker') || document.getElementById('live-sessions-list').textContent.includes('No team')`), false, 'no separate solo box or No team label');
         const teamsFolders = await ev(folders);
