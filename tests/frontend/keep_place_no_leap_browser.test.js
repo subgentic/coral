@@ -7,6 +7,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { framesJs } = require('./helpers/wait'); // bounded frame waits: a hidden page (the Mac) never runs animation frames (raf_hygiene)
 
 (async () => {
     const { client, Page, ev, PRELOAD, install } = await connect();
@@ -30,7 +31,7 @@ const BASE = require('./test_base').BASE;
             const place = () => read.getBoundingClientRect().top - sc.getBoundingClientRect().top;
             const before = place();
             kp.follow(host, snap());
-            const settle = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const settle = () => ${framesJs(2)};
             if (${JSON.stringify(what)} === 'copy-above-hidden') { rowAt(10).hidden = true; await settle(); return { moved: place() - before, st: sc.scrollTop }; }
             if (${JSON.stringify(what)} === 'only-far-copy') { const st = sc.scrollTop; read.dataset.rowKey = 'gone'; rowAt(81).className = 'ir-row x'; await settle(); return { st: sc.scrollTop, was: st }; }
             if (${JSON.stringify(what)} === 'scroll-then-change') { sc.scrollTop += 40; const st = sc.scrollTop; rowAt(300).className = 'ir-row y'; await settle(); return { takenBack: st - sc.scrollTop }; }
