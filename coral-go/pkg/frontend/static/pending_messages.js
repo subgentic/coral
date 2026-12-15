@@ -1,5 +1,5 @@
-/* Pending (sent, not yet in the transcript) messages, the Working row and the Coral notices (#3837). Moved out of live_chat.js as it
- * was; no behaviour change. They are the chat's trailing chrome rows (.pending-messages, .chat-working): each builds its row with
+/* Pending (sent, not yet in the transcript) messages, whether a turn runs (the status line, task #26640) and the Coral notices (#3837). Moved out of live_chat.js as it
+ * was. The pending messages are the chat's trailing chrome rows (.pending-messages): each builds its row with
  * makeBubble (chat_bubbles.js) and places it with lastContent and appendContent (chat_content.js), which keep the rows below the
  * transcript. live_chat.js calls syncPendingBubbles and syncWorkingIndicator after it renders. */
 import { markHidden } from './visible_marks.js';
@@ -21,7 +21,7 @@ import { flushReply } from './chat_announce.js';
 // agent takes it, which can be a whole turn later. Until then it is shown at
 // the bottom of the chat so it does not seem to vanish: "Sent" when the agent
 // was free and is taking it now, "Queued" when it was busy and the message
-// waits behind the current work. The Working row sits between the two.
+// waits behind the current work.
 // Before either, "Sending…" while the server has not yet said the agent's
 // input box took it and it was submitted (#4587): Sent means submitted.
 const PENDING_TTL_MS = 15 * 60 * 1000;
@@ -279,7 +279,7 @@ export function confirmPendingMessage(sessionId, sentAt, unconfirmed) {
     const container = document.getElementById("live-history-messages");
     if (container && state.currentSession && state.currentSession.session_id === sessionId) {
         syncPendingBubbles(container, sessionId);
-        syncWorkingIndicator(container, state.currentSession); // the Sent bubble moves to the end: Working goes back below it
+        syncWorkingIndicator(container, state.currentSession); // the Sent bubble moves to the end
     }
     announceSend(sessionId, unconfirmed ? "Message sent, but not confirmed" : p.queued ? "Message queued" : "Message sent");
 }
@@ -446,7 +446,7 @@ function syncPendingGroup(container, cls, items, label) {
     return wrap;
 }
 
-/** The agent's CLI ended with these messages unanswered (#10439): each stays in the chat, marked "Not answered", instead of vanishing with the Working row; what waited behind a turn (queued) and what was still being sent are not claimed as sent. The "Working" clock stops: it is not working. */
+/** The agent's CLI ended with these messages unanswered (#10439): each stays in the chat, marked "Not answered", instead of vanishing when the turn ends; what waited behind a turn (queued) and what was still being sent are not claimed as sent. The status line stops working: it is not. */
 export function markUnanswered(sessionId) {
     const list = pendingBySession.get(sessionId) || [];
     let changed = false;
@@ -506,59 +506,16 @@ function agentIsWorking(session) {
 // Busy for queueing purposes: working, or still on a message just sent
 const agentIsBusy = agentIsWorking;
 
-/** "12 s", "1 min 05 s": the elapsed time as short digits. */
-function workingElapsedText(secs) {
-    if (secs < 60) return `${secs} s`;
-    return `${Math.floor(secs / 60)} min ${String(secs % 60).padStart(2, "0")} s`;
-}
-
-/** A chat pinned to the bottom stays pinned when the Working row at its tail comes, grows or goes (#10846): it was left short of the bottom when the row came, and the text moved up and down by the row's height at 30 s and when it went. A reader who has scrolled up is not touched: the row is below them. */
-function keepPinned(container) {
-    if (state.autoScroll && container.isConnected) container.scrollTop = container.scrollHeight;
-}
-
-/** One second of the Working row: the quiet digits from 5 s; at 30 s the "Still working" line with its terminal link and one polite status; then a status once a minute. A row that left the page stops its own timer. */
-export function tickWorking(el) {
-    if (!el.isConnected) { clearInterval(el._tick); return; }
-    const secs = Math.max(0, Math.floor((Date.now() - Number(el.dataset.since)) / 1000));
-    el.querySelector(".chat-working-time").textContent = secs >= 5 ? ` · ${workingElapsedText(secs)}` : "";
-    if (secs < 30) return;
-    const stillLine = el.querySelector(".chat-working-still");
-    const grew = stillLine.hidden;
-    stillLine.hidden = false;
-    if (grew) keepPinned(el.parentElement);
-    const live = el.querySelector(".chat-working-live");
-    const minutes = Math.floor(secs / 60);
-    const said = secs >= 60 ? `Still working, ${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "Still working, 30 seconds";
-    if (live.textContent !== said && (secs === 30 || secs % 60 === 0 || !live.textContent)) live.textContent = said;
-}
-
+/** Whether the agent is on a turn (task #26640, the Operator's Option B): the chat's fixed status line says it, never a row in the chat, so a turn starting, growing or
+ *  ending moves no text (the Working row at the chat's tail came, grew at 30 s and went: #10846, #26616). The container carries data-turn, the turn's start in ms (from the send
+ *  when there was one), while it runs; the line itself is lazy (chat_status_bar.js). A card asking for input ends the turn, and the reply is said once when it ends. */
 export function syncWorkingIndicator(container, session) {
-    let el = container.querySelector(":scope > .chat-working");
-    // A card asking for input replaces the Working row
-    if (!agentIsWorking(session) || container.querySelector(":scope > .chat-needs-input")) {
-        if (el) { clearInterval(el._tick); el.remove(); keepPinned(container); if (!container.querySelector(":scope > .chat-needs-input")) flushReply(session.session_id); } // the turn is over: the reply is said once
-        return;
+    const asking = !!container.querySelector(":scope > .chat-needs-input");
+    if (agentIsWorking(session) && !asking) {
+        if (!container.dataset.turn) container.dataset.turn = String(lastSendAt.get(session.session_id) || Date.now());
+    } else if (container.dataset.turn) {
+        delete container.dataset.turn;
+        if (!asking) flushReply(session.session_id);
     }
-    if (!el) {
-        el = document.createElement("div");
-        el.className = "chat-working";
-        // One status for a screen reader, in its own element (the visible line next to it is never re-read): "Working" now, "Still working, 30 seconds" at 30 s, then once a minute (#6058).
-        // Just the state: the latest step is already the group summary above
-        el.innerHTML = `<span class="chat-working-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-working-label">Working</span>`
-            + `<span class="chat-working-time" aria-hidden="true"></span><span class="chat-working-live sr-only" role="status">Working</span>`
-            + `<span class="chat-working-still" hidden>Still working. <button type="button" class="chat-working-link" data-on-click="terminal-view-open">See live output</button>.</span>`;
-        // How long it has been (#6058): quiet digits from 5 s, a polite status at 30 s and then once a minute, and a way to look after 30 s. Counted from the send when there was one, else from when the row first showed.
-        el.dataset.since = String(lastSendAt.get(session.session_id) || Date.now());
-        el._tick = setInterval(() => tickWorking(el), 1000); // interval-ok: one second of the Working row; tickWorking clears it when the row leaves the page, and syncWorkingIndicator clears it when it removes the row
-    }
-    // Below what the agent is working on (including Sent messages), above
-    // anything Queued behind it
-    const queued = container.querySelector(":scope > .pending-messages.pending-queued");
-    if (queued) {
-        if (el.nextElementSibling !== queued) container.insertBefore(el, queued);
-    } else if (container.lastElementChild !== el) {
-        container.appendChild(el);
-    }
-    keepPinned(container);
+    importOnce("./chat_status_bar.js").then(m => m.syncStatusBar(container, session)).catch(() => {});
 }

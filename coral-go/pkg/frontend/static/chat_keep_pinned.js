@@ -2,12 +2,16 @@
 import { state } from './state.js';
 
 /** A chat pinned to the bottom stays there when a row of it changes height after it was drawn (#10851): an image that loads late, a block that is restyled, the needs-input card, a pending row. Every row is watched, and the pane itself;
- *  a reader who has scrolled up is not touched (the browser's own scroll anchoring holds their place). Only moving up unpins: growth's scroll event comes before the pin (#24120). */
+ *  a reader who has scrolled up is not touched (the browser's own scroll anchoring holds their place). Only moving up unpins: growth's scroll event comes before the pin (#24120); any move up does (#26640). */
 export function keepChatPinned(container) {
     let top = 0;
     container.addEventListener("scroll", () => {
-        const { scrollTop, scrollHeight, clientHeight } = container;
-        state.autoScroll = (scrollHeight - scrollTop - clientHeight) < 50 || state.autoScroll && scrollTop >= top - 1;
+        const { scrollTop, scrollHeight, clientHeight } = container, dist = scrollHeight - scrollTop - clientHeight;
+        // Any move up unpins at once, however small (a trackpad's few pixels, an arrow key): within 50 px of the bottom it stayed pinned and the next row snapped the
+        // reader back down (task #26640). A move up that ends on the bottom is the browser pulling the view back as the chat got shorter: still pinned.
+        // Moving down to within 50 px of the bottom pins again (a scroll event that did not move, such as the browser's own after a script's scroll, changes nothing).
+        if (scrollTop < top - 1) state.autoScroll = dist <= 1;
+        else if (dist <= 1 || scrollTop > top + 1 && dist < 50) state.autoScroll = true;
         top = scrollTop;
     });
     if (typeof ResizeObserver === 'undefined') return;

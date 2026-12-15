@@ -25,18 +25,18 @@ const STUB = `(() => { const real = window.fetch; window.__keys = []; window.__o
             await select('sw');
             await waitFor(`window.__rendered && window.__rendered().length >= 3`, at + 'the chat', 15000);
             await row({ working: false });
-            // a message sent to an idle agent: nothing has come back yet, so the row is up through the grace once the agent is working
+            // a message sent to an idle agent: nothing has come back yet, so Working holds through the grace once the agent is working (the chat's status line, task #26640)
             await ev(`import((window.__coralStatic || '/static/') + 'pending_messages.js').then(m => { m.addPendingMessage('sw-id', 'Do the thing', Date.now()); return true; })`);
             await row({ working: true });
-            await waitFor(`!!document.querySelector('#live-history-messages .chat-working')`, at + 'the Working row', 5000);
+            await waitFor(`document.getElementById('chat-status-bar')?.dataset.state === 'working'`, at + 'the status line says Working', 5000);
             await waitFor(mobile ? `document.getElementById('mobile-send-btn').classList.contains('is-stop')` : `document.getElementById('command-pane').getAttribute('data-stop-now') === 'true'`, at + 'Stop is shown', 8000);
             await ev(mobile ? `document.getElementById('mobile-send-btn').click(); true` : `document.querySelector('#command-pane .btn-esc').click(); true`);
             await waitFor(`window.__keys.length === 1`, at + 'the Escape was sent', 3000);
-            // the agent stops: its state is idle, and the Working row goes with it, not 90 s later
+            // the agent stops: its state is idle, and Working ends with it, not 90 s later
             await row({ working: false });
-            try { await waitFor(`!document.querySelector('#live-history-messages .chat-working')`, at + 'the Working row ends with the agent\'s Stop', 4000); }
-            catch (e) { assert.fail(at + 'after Stop and the agent idle the Working row is still up: ' + await ev(`(document.querySelector('#live-history-messages .chat-working') || {}).textContent`)); }
+            try { await waitFor(`document.getElementById('chat-status-bar')?.dataset.state === 'idle'`, at + 'Working ends with the agent\'s Stop', 4000); }
+            catch (e) { assert.fail(at + 'after Stop and the agent idle the status line still says Working: ' + await ev(`(document.querySelector('#chat-status-bar .chat-status-text') || {}).textContent`)); }
         }
-        console.log('\nPASS Stop ends the Working row with the agent, not after the send grace');
+        console.log('\nPASS Stop ends Working (the chat status line, task #26640) with the agent, not after the send grace');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

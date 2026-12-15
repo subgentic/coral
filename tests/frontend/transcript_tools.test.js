@@ -188,7 +188,9 @@ async function run() {
   await ev(`document.getElementById('command-input').value = 'Please also fix the header'; window.sendCommand(); true`);
   await until(`!!${C}.querySelector('.chat-bubble.human.pending')`, 'the pending bubble');
   const pend = await ev(`(() => { const p = ${C}.querySelector('.chat-bubble.human.pending'); const kids = Array.from(${C}.children); return { shown: !!p, label: p && p.querySelector('.pending-label').textContent, tail: kids.slice(-2).map(e => e.className), text: p && p.querySelector('.message-text').textContent.trim() }; })()`);
-  check('a message sent to an idle agent appears at once as Sent, with Working below it', pend.shown && pend.label === 'Sent' && pend.text === 'Please also fix the header' && JSON.stringify(pend.tail) === '["pending-messages pending-sent","chat-working"]', JSON.stringify(pend));
+  // Working is the chat's status line under the chat (task #26640), not a row in it: the Sent message is the chat's last row
+  await until(`document.getElementById('chat-status-bar')?.dataset.state === 'working'`, 'the status line says Working');
+  check('a message sent to an idle agent appears at once as Sent, at the bottom, and the status line says Working', pend.shown && pend.label === 'Sent' && pend.text === 'Please also fix the header' && pend.tail[pend.tail.length - 1] === 'pending-messages pending-sent', JSON.stringify(pend));
   await ev(`window.__msgs.push({ type: 'assistant', text: 'Still working on the modal.' }); true`);
   await cycles(3);
   const still = await ev(`({ pending: !!${C}.querySelector('.chat-bubble.human.pending'), last: ${C}.lastElementChild.classList.contains('pending-messages') })`);
@@ -209,51 +211,51 @@ async function run() {
   await settleUntil(`${C}.querySelectorAll('.chat-bubble.human.pending').length === 0`);
   check('the remaining queued message settles when it arrives', (await ev(`${C}.querySelectorAll('.chat-bubble.human.pending').length`)) === 0);
 
-  // Working indicator: right after a send, and while the agent's state is Working
-  const W = () => ev(`(() => { const w = ${C}.querySelector(':scope > .chat-working'); return w ? { shown: true, text: [...w.children].filter(c => !c.classList.contains('sr-only') && !c.hidden).map(c => c.textContent).join('').trim(), abovePending: !w.nextElementSibling || w.nextElementSibling.classList.contains('pending-messages') } : { shown: false }; })()`);
+  // Working: right after a send, and while the agent's state is Working; said by the status line under the chat (task #26640), never a row in the chat
+  const W = () => ev(`(() => { const b = document.getElementById('chat-status-bar'); return b && b.dataset.state === 'working' ? { shown: true, text: b.querySelector('.chat-status-text').textContent.trim(), inChat: ${C}.contains(b) || !!${C}.querySelector(':scope > .chat-working') } : { shown: false }; })()`);
   let w = await W();
-  check('after a send, a Working row shows before the agent has output anything', w.shown && /^Working/.test(w.text) && w.abovePending, JSON.stringify(w));
+  check('after a send, the status line says Working before the agent has output anything, and no row is in the chat', w.shown && /^Working/.test(w.text) && !w.inChat, JSON.stringify(w));
   await ev(`window.__msgs.push({ type: 'assistant', text: 'All three received.', timestamp: new Date().toISOString() }); true`);
   await cycles(3);
   w = await W();
-  check('the row goes away once the agent replies and is no longer working', !w.shown, JSON.stringify(w));
+  check('Working ends once the agent replies and is no longer working', !w.shown, JSON.stringify(w));
   await ev(`import((window.__coralStatic||'/static/')+'state.js').then(st => { st.state.liveSessions.find(s => s.session_id === ${JSON.stringify(SID)}).working = true; window.__msgs.push({ type: 'assistant', text: '', tool_uses: [{ name: 'Bash', tool_use_id: 'tw', description: 'Run the test suite', command: 'npm test' }] }); return true; })`);
   await cycles(3);
   w = await W();
-  check('while the agent is Working the row shows just "Working" (the step is in the group summary)', w.shown && w.text === 'Working', JSON.stringify(w));
+  check('while the agent is Working the status line says Working and the step it is on', w.shown && /^Working · \S/.test(w.text), JSON.stringify(w));
   const groupsBefore = await ev(`${C}.querySelectorAll(':scope > .work-group').length`);
   for (const [id, desc] of [['tw2', 'Build the app'], ['tw3', 'Lint the code']]) {
     await ev(`window.__msgs.push({ type: 'assistant', text: '', tool_uses: [{ name: 'Bash', tool_use_id: '${id}', description: '${desc}', command: 'make' }] }, { type: 'tool_result', tool_use_id: '${id}', content: 'ok' }); true`);
     await cycles(3);
   }
-  const grp = await ev(`(() => { const gs = ${C}.querySelectorAll(':scope > .work-group'); const g = gs[gs.length - 1]; return { groups: gs.length, steps: g.querySelector('.work-group-count').textContent, rows: g.querySelectorAll('.tool-call').length, rowText: (${C}.querySelector(':scope > .chat-working') || {}).textContent }; })()`);
+  const grp = await ev(`(() => { const gs = ${C}.querySelectorAll(':scope > .work-group'); const g = gs[gs.length - 1]; return { groups: gs.length, steps: g.querySelector('.work-group-count').textContent, rows: g.querySelectorAll('.tool-call').length}; })()`);
   check('tool calls arriving while Working is shown join the same group (no new little groups)', grp.groups === groupsBefore && grp.rows === 3 && grp.steps === '3 steps', JSON.stringify({ before: groupsBefore, ...grp }));
   await ev(`import((window.__coralStatic||'/static/')+'state.js').then(st => { const r = st.state.liveSessions.find(s => s.session_id === ${JSON.stringify(SID)}); r.working = false; r.awaiting_user = true; return true; })`);
   await cycles(3);
   w = await W();
-  check('the row hides when the turn ends', !w.shown, JSON.stringify(w));
+  check('Working ends when the turn ends', !w.shown, JSON.stringify(w));
 
-  // Sent while busy: Queued, below the Working row
+  // Sent while busy: Queued, at the bottom
   await ev(`import((window.__coralStatic||'/static/')+'state.js').then(st => { const r = st.state.liveSessions.find(s => s.session_id === ${JSON.stringify(SID)}); r.working = true; r.awaiting_user = false; return true; })`);
   await ev(`document.getElementById('command-input').value = 'Then update the docs'; window.sendCommand(); true`);
   await until(`!!${C}.querySelector('.pending-queued .chat-bubble.pending')`, 'the queued bubble');
-  const busy = await ev(`(() => { const q = ${C}.querySelector('.pending-queued .chat-bubble.pending'); const w = ${C}.querySelector(':scope > .chat-working'); return { label: q && q.querySelector('.pending-label').textContent, rowAbove: !!w && w.nextElementSibling === q.parentElement }; })()`);
-  check('a message sent while the agent is working says it waits for the agent to finish, below the Working row', busy.label === 'Waiting for the agent to finish' && busy.rowAbove, JSON.stringify(busy));
+  const busy = await ev(`(() => { const q = ${C}.querySelector('.pending-queued .chat-bubble.pending'); return { label: q && q.querySelector('.pending-label').textContent, last: !!q && ${C}.lastElementChild === q.parentElement, working: document.getElementById('chat-status-bar')?.dataset.state === 'working' }; })()`);
+  check('a message sent while the agent is working says it waits for the agent to finish, at the bottom, Working on the status line', busy.label === 'Waiting for the agent to finish' && busy.last && busy.working, JSON.stringify(busy));
 
   // Esc: the interrupt shows as a note, and the queued message is now being worked on
   await ev(`import((window.__coralStatic||'/static/')+'state.js').then(st => { const r = st.state.liveSessions.find(s => s.session_id === ${JSON.stringify(SID)}); r.working = false; r.awaiting_user = true; window.__msgs.push({ type: 'user', content: '[Request interrupted by user]', timestamp: new Date().toISOString() }); return true; })`);
   await cycles(3);
   const intr = await ev(`(() => { const notes = Array.from(${C}.querySelectorAll('.chat-note')).map(n => n.textContent); const asUser = Array.from(${C}.querySelectorAll('.chat-bubble.human')).some(b => b.textContent.includes('Request interrupted'));
-    const p = ${C}.querySelector('.chat-bubble.pending'); const w = ${C}.querySelector(':scope > .chat-working');
-    return { notes, asUser, label: p && p.querySelector('.pending-label').textContent, rowBelow: !!w && !!p && w.previousElementSibling === p.parentElement }; })()`);
+    const p = ${C}.querySelector('.chat-bubble.pending');
+    return { notes, asUser, label: p && p.querySelector('.pending-label').textContent, working: document.getElementById('chat-status-bar')?.dataset.state === 'working' }; })()`);
   check('an interrupt shows as an "Interrupted" note, not a user message', intr.notes.includes('Interrupted') && !intr.asUser, JSON.stringify(intr));
-  check('after an interrupt the queued message flips to Sent and Working moves below it', intr.label === 'Sent' && intr.rowBelow, JSON.stringify(intr));
+  check('after an interrupt the queued message flips to Sent and the status line says Working', intr.label === 'Sent' && intr.working, JSON.stringify(intr));
   await ev(`window.__msgs.push({ type: 'user', content: 'Then update the docs', timestamp: new Date().toISOString() }, { type: 'assistant', text: 'Docs updated.', timestamp: new Date(Date.now() + 1000).toISOString() }); true`);
-  await settleUntil(`${C}.querySelectorAll('.chat-bubble.pending').length === 0 && !${C}.querySelector(':scope > .chat-working')`);
-  const done = await ev(`({ pending: ${C}.querySelectorAll('.chat-bubble.pending').length, working: !!${C}.querySelector(':scope > .chat-working') })`);
+  await settleUntil(`${C}.querySelectorAll('.chat-bubble.pending').length === 0 && document.getElementById('chat-status-bar')?.dataset.state !== 'working'`);
+  const done = await ev(`({ pending: ${C}.querySelectorAll('.chat-bubble.pending').length, working: document.getElementById('chat-status-bar')?.dataset.state === 'working' })`);
   check('once it lands and the agent replies, nothing is pending and Working is gone', done.pending === 0 && !done.working, JSON.stringify(done));
 
-  // Needs input: an open question (PreToolUse) shows as a card in place of Working
+  // Needs input: an open question (PreToolUse) shows as a card and ends Working
   const setRow = (o) => ev(`import((window.__coralStatic||'/static/')+'state.js').then(st => { Object.assign(st.state.liveSessions.find(s => s.session_id === ${JSON.stringify(SID)}), ${JSON.stringify(o)}); return true; })`);
   const card = () => ev(`(() => { const c = ${C}.querySelector(':scope > .chat-needs-input'); if (!c) return null;
     const t = (sel) => (c.querySelector(sel) || {}).textContent || '';
@@ -262,12 +264,12 @@ async function run() {
       layout: c.querySelector('.cni-options-cards') ? 'cards' : c.querySelector('.cni-options-chips') ? 'chips' : '',
       textForm: (c.querySelector('.cni-text-form input') || {}).placeholder || '', chat: t('.cni-foot .cni-answer[data-action="chat"]'),
       foot: Array.from(c.querySelectorAll('.cni-foot .btn.cni-answer')).map(b => b.textContent), review: Array.from(c.querySelectorAll('.cni-review-row')).map(r => [r.querySelector('dt').textContent, r.querySelector('dd').textContent]),
-      working: !!${C}.querySelector(':scope > .chat-working'), last: ${C}.lastElementChild === c }; })()`);
+      working: !!${C}.dataset.turn, last: ${C}.lastElementChild === c }; })()`);
   await setRow({ working: true, awaiting_user: false, waiting_for_input: false });
   await ev(`window.__pendingTool = { tool_use_id: 'q1', tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Which layout?', options: [{ label: 'Compact', description: 'Denser rows' }, { label: 'Roomy' }] }] } }; true`);
   await cycles(4);
   let cd = await card();
-  check('an open question shows as a card with the question up front, replacing the Working row', cd && cd.kicker === 'Question' && cd.question === 'Which layout?' && !cd.working && cd.last, JSON.stringify(cd));
+  check('an open question shows as a card with the question up front, and Working ends', cd && cd.kicker === 'Question' && cd.question === 'Which layout?' && !cd.working && cd.last, JSON.stringify(cd));
 
   // Answer from the chat: every option on screen, numbered like the terminal's keys
   await ev(`window.__promptScreen = { question: 'Which layout?', options: [{ n: 1, label: 'Compact', selected: true, action: 'select' }, { n: 2, label: 'Roomy', action: 'select' }, { n: 3, label: 'Type something.', action: 'text' }, { n: 4, label: 'Chat about this', action: 'chat' }] }; true`);

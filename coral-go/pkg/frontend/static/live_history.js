@@ -169,6 +169,9 @@ export async function refreshLiveHistory() {
     const container = document.getElementById("live-history-messages");
     if (!container) return;
 
+    // The status line under the chat comes with the first page, not after it: arriving later it made the chat 44 px shorter once it was drawn (task #26640)
+    if (!initialLoadDone) importOnce("./chat_status_bar.js").then(m => m.syncStatusBar(container, session)).catch(() => {});
+
     // An agent seen in the last few minutes: its kept page shows at once, and only what came after is asked for
     // below (a poll from the page's end), not the first page again (#3726).
     if (!initialLoadDone && keptRenderGeneration !== historyGeneration) {
@@ -407,6 +410,7 @@ async function _loadMoreHistory(generation) {
             // Preserve scroll position: measure just before inserting
             const prevScrollHeight = container.scrollHeight;
             const prevScrollTop = container.scrollTop;
+            const anchor = readingAnchor(container);
 
             // Find the insertion point (after the Load More button)
             const loadMoreBtn = container.querySelector(".load-more-btn");
@@ -421,14 +425,16 @@ async function _loadMoreHistory(generation) {
 
             historyStart = data.start;
             historyHasMore = (data.has_more || false) && historyStart > 0;
+            _updateLoadMoreButton(container);
 
-            // Restore scroll position so the view doesn't jump
-            container.scrollTop = prevScrollTop + (container.scrollHeight - prevScrollHeight);
+            // Restore scroll position so the view doesn't jump: the message being read stays where it was, after the stitch, the roll-up and the button going (task #26640)
+            keepAnchor(container, anchor, () => prevScrollTop + (container.scrollHeight - prevScrollHeight));
         } else {
             historyHasMore = false;
+            const anchor = readingAnchor(container);
+            _updateLoadMoreButton(container);
+            keepAnchor(container, anchor, () => container.scrollTop);
         }
-
-        _updateLoadMoreButton(container);
         return true;
     } catch (e) {
         if (e.name === 'AbortError') return false;
@@ -461,6 +467,23 @@ function observeSentinel(container, btn) {
         }, { root: container, rootMargin: `${AUTO_LOAD_PX}px 0px 0px 0px` });
     }
     sentinelObserver.observe(btn);
+}
+
+/** The first message on screen and how far its top is from the chat's top. Not a step group: the stitch at a page seam and the roll-up can fold or hide one. */
+function readingAnchor(container) {
+    const top = container.getBoundingClientRect().top;
+    for (const el of container.children) {
+        if (el.matches(".work-group, .work-rollup, .load-more-btn")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.height && r.bottom > top) return { el, off: r.top - top };
+    }
+    return null;
+}
+
+/** Put the anchor back at its offset, whatever moved above it (older messages, the Load button, the browser's own anchoring); else the fallback's scrollTop. */
+function keepAnchor(container, a, fallback) {
+    if (a && a.el.isConnected && a.el.getClientRects().length) container.scrollTop += a.el.getBoundingClientRect().top - container.getBoundingClientRect().top - a.off;
+    else container.scrollTop = fallback();
 }
 
 function _updateLoadMoreButton(container) {
@@ -563,7 +586,7 @@ export function resetLiveHistory({ resume = false, keepEarlier = false, forSessi
         sentinelObserver = null;
     }
     const container = document.getElementById("live-history-messages");
-    if (container) { if (keepEarlier) freezeEarlier(container); else container.innerHTML = ""; }
+    if (container) { if (keepEarlier) freezeEarlier(container); else container.innerHTML = ""; delete container.dataset.turn; } // the turn was the agent before's
     historyGeneration++;
     refreshInFlight = -1;
     // A new chat opens at the bottom. Only scroll events set autoScroll, and

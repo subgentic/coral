@@ -29,11 +29,11 @@ function container(kinds) { // a list of 'turn' or a trailing class; just enough
 const order = c => c.kids.map(k => k.kind).join(' ');
 
 // 8,000 turns and two trailing rows: the new turn goes before the trailing rows, and only the end is read.
-const big = container([...Array(8000).fill('turn'), 'chat-working', 'pending-messages']);
+const big = container([...Array(8000).fill('turn'), 'chat-needs-input', 'pending-messages']);
 calls = 0;
 appendContent(big, big.node('new'));
 const bigReads = calls;
-assert.equal(order(big).split(' ').slice(-4).join(' '), 'turn new chat-working pending-messages');
+assert.equal(order(big).split(' ').slice(-4).join(' '), 'turn new chat-needs-input pending-messages');
 assert.ok(bigReads <= 4, `appendContent read ${bigReads} rows of an 8,000-turn chat; it must read only the trailing rows (task #25535)`);
 
 // No trailing rows: appended at the end.
@@ -42,9 +42,9 @@ appendContent(plain, plain.node('new'));
 assert.equal(order(plain), 'turn turn new');
 
 // Only trailing rows (an empty chat): the first turn goes above them.
-const empty = container(['chat-empty', 'chat-working']);
+const empty = container(['chat-empty', 'chat-needs-input']);
 appendContent(empty, empty.node('new'));
-assert.equal(order(empty), 'new chat-empty chat-working');
+assert.equal(order(empty), 'new chat-empty chat-needs-input');
 
 // Empty container.
 const none = container([]);
