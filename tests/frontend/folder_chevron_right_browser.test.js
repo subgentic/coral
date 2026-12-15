@@ -38,7 +38,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const h = ${folder}, d = h.querySelector(':scope > .group-chevron-deco'), g = d.querySelector('svg').getBoundingClientRect(), s = getComputedStyle(d), hr = h.getBoundingClientRect();
                 const kebab = h.querySelector('.group-kebab-btn').getBoundingClientRect(), name = h.querySelector('.group-name-text').getBoundingClientRect();
                 const fold = [...document.querySelectorAll('.desktop-team-fold')].find(b => b.getClientRects().length), fg = fold && (fold.querySelector('svg') || fold).getBoundingClientRect();
-                return { last: h.lastElementChild === d, first: h.firstElementChild === d, end: d.classList.contains('group-chevron-end'), x: g.left + g.width / 2, y: hr.top + hr.height / 2, gw: Math.round(g.width), rightOfMenu: g.left >= kebab.right - 1, rightOfName: g.left > name.right, edge: Math.round(hr.right - (g.left + g.width / 2)),
+                const icon = h.querySelector('.folder-group-icon')?.getBoundingClientRect(), label = document.querySelector('.desktop-teams-section strong'), lr = label && document.createRange(); lr?.selectNodeContents(label);
+                return { iconL: icon ? Math.round((icon.left + icon.width * 3 / 24) * 10) / 10 : null, labelL: lr ? Math.round(lr.getBoundingClientRect().left * 10) / 10 : null, last: h.lastElementChild === d, first: h.firstElementChild === d, end: d.classList.contains('group-chevron-end'), x: g.left + g.width / 2, y: hr.top + hr.height / 2, gw: Math.round(g.width), rightOfMenu: g.left >= kebab.right - 1, rightOfName: g.left > name.right, edge: Math.round(hr.right - (g.left + g.width / 2)),
                     teamX: fg ? fg.left + fg.width / 2 : null, teamW: fg ? Math.round(fg.width) : null, color: s.color, bg: s.backgroundColor, expanded: h.getAttribute('aria-expanded'), hidden: d.getAttribute('aria-hidden') };
             })()`);
             // the live list can re-render after the mock (a slow CPU lands it later), moving the row: read it once its spot holds for 10 frames, and hover only when the header is under the pointer
@@ -58,6 +59,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             if (rest.hidden !== 'true') problems.push(tag + ': the chevron is decorative (the header is the control): aria-hidden');
             // the Agents view is as it was (the Operator narrowed task #26838 to the Teams view): the chevron leads the row
             if (!teams && (!rest.first || rest.end)) problems.push(tag + ': the Agents view changed: its folder chevron should still lead the row ' + JSON.stringify(rest));
+            if (teams && (rest.iconL == null || rest.labelL == null || Math.abs(rest.iconL - rest.labelL) > 1)) problems.push(`${tag}: the folder icon's drawn edge is not in line with the "Teams · 1" heading (the Operator on the before/after; the path starts 3/24 in): icon ${rest.iconL} vs heading ${rest.labelL}`);
             if (teams && !rest.last) problems.push(tag + ': the chevron is not the row\'s last item (it should follow the copy and ⋯ icons)');
             if (teams && (!rest.rightOfMenu || !rest.rightOfName)) problems.push(tag + ': the chevron is not right of the name and the ⋯');
             if (view === 'teams' && (rest.teamX == null || Math.abs(rest.x - rest.teamX) > 1)) problems.push(`${tag}: the folder's chevron is not in the team row's chevron spot (x ${rest.x} vs ${rest.teamX})`);
