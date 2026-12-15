@@ -538,9 +538,9 @@ function _buildTerminal() {
     fitAddon = new FitAddon.FitAddon();
     terminal.loadAddon(fitAddon);
 
-    if (typeof WebLinksAddon !== 'undefined') {
-        const webLinksAddon = new WebLinksAddon.WebLinksAddon();
-        terminal.loadAddon(webLinksAddon);
+    if (typeof WebLinksAddon !== 'undefined') { // web addresses and coral://artifacts/<hex> (task #26602): one add-on, in a lazy module; the plain one if that cannot load
+        const linked = terminal;
+        importOnce('./terminal_artifact_links.js').then(m => { if (terminal === linked) m.loadLinks(linked, WebLinksAddon.WebLinksAddon); }).catch(() => { if (terminal === linked) linked.loadAddon(new WebLinksAddon.WebLinksAddon()); });
     }
 
     if (typeof UnicodeGraphemesAddon !== 'undefined') {
