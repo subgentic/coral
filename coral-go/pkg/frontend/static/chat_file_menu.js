@@ -173,7 +173,8 @@ export async function showFileRefMenu(el) {
 // and a Files panel to open them in).
 document.addEventListener("click", (e) => {
     if (!e.target.closest) return;
-    if (!e.target.closest(".chat-file-menu")) closeFileRefMenu();
+    // A cached import can open the menu before this same click reaches document.
+    if (!e.target.closest(".chat-file-menu, #live-history-messages .chat-file-ref")) closeFileRefMenu();
 });
 
 document.addEventListener("keydown", (e) => {
