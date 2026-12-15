@@ -90,7 +90,7 @@ export function syncFacts(bar, session) {
     const jobs = bar._jobs || [], n = jobs.filter(running).length;
     setFact(shells, n ? `${n} shell${n === 1 ? '' : 's'}` : '');
     shells.onclick = () => openPop(shells, 'Background shells', shellsPop(bar._jobs || []));
-    // the beat that reads the shells: only for the sessions whose route exists (a local computer's claude, codex or agy agent), one read in a few seconds while the chat shows
+    // the beat that reads the shells: only for the sessions whose route exists (a local computer's claude, codex or agy agent), one read every 30 s while the chat shows (6 s made an idle page 10 requests a minute, over the idle-requests guard, task #26851)
     const sid = session?.session_id, key = `${sid}`;
     if (bar._shellKey === key) return;
     clearInterval(bar._shellTimer); bar._shellKey = key; bar._jobs = []; closePop();
@@ -105,6 +105,6 @@ export function syncFacts(bar, session) {
             if (!live && popFor === bar.querySelector('.chat-status-shells')) closePop();
         } catch { /* the line keeps what it had */ }
     };
-    read(); bar._shellTimer = pollEvery(() => { if (!bar.isConnected) { clearInterval(bar._shellTimer); return; } read(); }, 6000, { agentView: true }); // interval-ok: one slow read of the open agent's background shells, stopped when the bar is gone
+    read(); bar._shellTimer = pollEvery(() => { if (!bar.isConnected) { clearInterval(bar._shellTimer); return; } read(); }, 30000, { agentView: true }); // interval-ok: one slow read of the open agent's background shells, stopped when the bar is gone
     bar._shellTimer?.unref?.(); // a Node test process (jsdom) must not be held open by this read; a browser's timer id is a number
 }
