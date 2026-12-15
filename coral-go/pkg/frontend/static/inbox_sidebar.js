@@ -36,7 +36,7 @@ import { testHooksOn, serverFetch, sessionServer, normServer, boardTeamKey, keyL
 import { teamLabel, serverLabel } from './server_status.js';
 import { showView, showToast, OPERATOR_ID, versionLineOf } from './utils.js';
 import { registerActions, textOf } from './actions.js';
-import { hooks, tableMarkup, registerGroupSource, refreshGroupTable as refreshSharedGroupTable, openGroupTable, foldWayBack } from './sidebar_groups.js';
+import { hooks, tableMarkup, registerGroupSource, refreshGroupTable as refreshSharedGroupTable, openGroupTable, foldWayBack, dropPlace } from './sidebar_groups.js';
 import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { markReady } from './ready.js';
@@ -2251,7 +2251,7 @@ export async function openInboxGroup(name) {
     if (name === 'goals') restoreGoalList();
     const opener = itemOpeners.get(name), table = $('group-table-view');
     if (opener && table) { itemOpeners.delete(name); putBack(table, opener); } // spent once used (#12319)
-    else if (table) table.scrollTop = 0; // A fresh folder starts at its top, not the previous folder's offset (#14532).
+    else if (table) { table.scrollTop = 0; dropPlace(); } // A fresh folder starts at its top, not the previous folder's offset (#14532), nor a place keep_place.js would put back after (task #26848).
 }
 
 /** The list a person came back to is drawn (and redrawn) after the route, so its rows may not be there yet and a draw can put the scroll back to the top: for about a second keep its place and the row's focus where they were, until
