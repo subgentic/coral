@@ -22,17 +22,29 @@ let chiefMounted = false; // one mount per open of Settings: going to another gr
 const mountChief = () => { if (chiefMounted) return; chiefMounted = true; importOnce('./chief_setup.js').then(m => m.mountChiefSetup(document.getElementById('settings-chief-host'))).catch(() => { chiefMounted = false; }); }; // Settings > Chief: one screen (#11796); the hub has none
 document.addEventListener('coral-settings-group', e => { if (e.detail?.id === 'chief' && !isCloud()) mountChief(); });
 
-/** The search box over every section (task #26433): Team settings' box (settings_search.js, #15058), at the header's right, under the header on a phone. Loaded with the dialog, not at startup; a failure leaves Settings without it. */
-async function mountSettingsSearch(modal) {
-    if (!modal || modal.querySelector('.modal-header .tsg-search')) return;
-    const [{ searchBox }] = await Promise.all([importOnce('./settings_search.js'), loadStyles('team_settings_groups.css')]);
-    const head = modal.querySelector('.modal-header');
-    if (!head || head.querySelector('.tsg-search')) return;
-    const box = searchBox(modal, {
-        sectionOf: pane => pane?.dataset.group,
-        openSection: id => document.getElementById(`settings-tab-${id}`)?.click(), // as a tap on the section: on a phone its screen opens
-        onlyMatches: true, slashKey: modal,
-    });
+/** The search box over every section (task #26433): Team settings' box (settings_search.js, #15058), at the header's right, under the header on a phone. The box is drawn
+ *  with the dialog (its look is in settings.css); the search itself (settings_search.js and its match styles) loads on the box's first focus, press or '/', so opening
+ *  Settings loads no more files than before (modals_lazy). A failure to load leaves the box doing nothing. */
+function mountSettingsSearch(modal) {
+    const head = modal?.querySelector('.modal-header');
+    if (!head || modal.querySelector('.tsg-search')) return;
+    const box = document.createElement('div'); box.className = 'tsg-search'; box.setAttribute('role', 'search');
+    const input = document.createElement('input'); input.className = 'field field-dense tsg-search-input'; input.type = 'search'; input.autocomplete = 'off'; input.placeholder = 'Search settings'; input.setAttribute('aria-label', 'Search settings');
+    const status = document.createElement('p'); status.className = 'tsg-search-status'; status.setAttribute('role', 'status'); status.hidden = true;
+    box.append(input, status);
+    let wired = null;
+    const wire = () => wired || (wired = Promise.all([importOnce('./settings_search.js'), loadStyles('team_settings_groups.css')]).then(([{ searchBox }]) => {
+        modal.removeEventListener('keydown', slash);
+        searchBox(modal, {
+            box, sectionOf: pane => pane?.dataset.group,
+            openSection: id => document.getElementById(`settings-tab-${id}`)?.click(), // as a tap on the section: on a phone its screen opens
+            onlyMatches: true, slashKey: modal,
+        });
+    }).catch(e => { wired = null; console.error('Settings search could not be loaded', e); }));
+    // '/' before the search is loaded: the box takes the focus (which loads it); settings_search.js has the same key once loaded
+    const slash = e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input, select, textarea, [contenteditable=""], [contenteditable="true"]') && input.getClientRects().length) { e.preventDefault(); input.focus(); } };
+    modal.addEventListener('keydown', slash);
+    input.addEventListener('focus', wire); input.addEventListener('input', wire); box.addEventListener('pointerdown', wire); // input: a value set without a focus (autofill, a script) searches too
     // wide: at the header's right, on the title's row, as in Team settings (#16542); narrow (a phone, the two screens of #10000): under the 56 px bar, over the list of sections.
     // Narrow is what the stylesheet's container rule says it is (the shell turns to a column), so the place and the layout never disagree.
     const body = modal.querySelector('.settings-modal-body'), shell = modal.querySelector('.settings-shell');
@@ -48,7 +60,7 @@ async function mountSettingsSearch(modal) {
 export async function showSettingsModal(group, { current = () => true } = {}) {
     chiefMounted = false; // a fresh open reads the settings again
     await settingsRowsReady(); // the dialog's rows that are fields (settings_fields.js) are in the page before anything reads them by id
-    await mountSettingsSearch(document.getElementById('settings-modal')).catch(e => console.error('Settings search could not be loaded', e));
+    mountSettingsSearch(document.getElementById('settings-modal'));
     if (!current()) return;
     // Focus moves in on open, Tab stays inside, and focus comes back on close (accessibility pass).
     attachDialogFocus(document.getElementById('settings-modal'));

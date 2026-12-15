@@ -115,7 +115,14 @@
 /* The search over every section (task #26433): Team settings' box (team_settings_groups.css). Wide: at the header's right, on the title's row,
    and the header keeps its height. Narrow (settings_dialog.js moves it): under the 56 px bar, over the list of sections, 44 px tall; a
    search shows the matching rows of every section in place of that list, each under its section's name; a section's screen has its own bar. */
-#settings-modal .modal-header.has-search .tsg-search { margin-block: -8px; }
+#settings-modal .tsg-search { display: flex; flex-direction: column; gap: 6px; } /* drawn with the dialog: its look before the search loads (team_settings_groups.css has the same) */
+#settings-modal .modal-header.has-search { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+#settings-modal .modal-header.has-search > h3 { flex: 1 1 auto; min-width: 0; }
+#settings-modal .modal-header.has-search .tsg-search { position: relative; flex: 0 0 260px; width: 260px; max-width: 100%; margin-block: -8px; }
+#settings-modal .modal-header.has-search .tsg-search-status { position: absolute; top: 100%; right: 0; margin-top: 1px; white-space: nowrap; font-size: var(--fs-base); z-index: 2; background: var(--bg-secondary); padding: 0 4px; }
+#settings-modal .tsg-search-status { margin: 0; color: var(--text-secondary); }
+#settings-modal .tsg-search-status[hidden] { display: none; }
+@media (max-width: 760px) { #settings-modal .modal-header.has-search .tsg-search { flex: 1 1 100%; width: 100%; } #settings-modal .modal-header.has-search .tsg-search-status { position: static; margin: 0; padding: 0; background: none; } }
 #settings-modal .settings-modal-body > .tsg-search { max-width: none; margin: 0 0 8px; }
 #settings-modal.tsg-searching .settings-pane :is(.agent-copy, .agent-copy-labelled) { display: none; } /* a search lists settings: Copy for an agent is for the open section */
 @container settings (max-width: 50rem) {
