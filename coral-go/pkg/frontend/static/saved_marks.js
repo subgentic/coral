@@ -155,9 +155,12 @@ document.addEventListener('keydown', (e) => {
     if ([...document.querySelectorAll('dialog[open], .modal')].some(m => m.getClientRects().length)) return; // a dialog or the file viewer is open over the page: Escape is its, wherever the focus is (#12290: it left the page for /agents and left the viewer open)
     if (document.querySelector('.detail-pane:not([hidden])')) return; // any detail pane (including Inbox Artifacts) owns Escape before the page beneath it
     if (document.querySelector('#agentic-saved-detail-pane:not([hidden])')) return; // a message's sheet over the dock is one level back (detail_pane.js closes it); the next Escape leaves
+    if (savedViewShowing()) { // the Inbox is a page, not a layer (task #26608): Escape on a message's (or a task's) page is one level back, to its table with the focus on its row; on the table it does nothing
+        const back = document.querySelector('#inbox-page:not([hidden]) > .back-link');
+        if (back) { e.preventDefault(); back.click(); }
+        return;
+    }
     e.preventDefault();
-    const back = savedViewShowing() ? document.querySelector('#inbox-page:not([hidden]) > .back-link') : null; // on a message's (or a task's) page inside the Inbox Escape is one level back, to its table with the focus on its row; the next Escape leaves
-    if (back) { back.click(); return; }
     importOnce('./saved.js').then(m => m.closeSaved()).catch(() => {});
 });
 

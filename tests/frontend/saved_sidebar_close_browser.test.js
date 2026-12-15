@@ -1,5 +1,5 @@
 // The Saved for later sidebar closes (#4742, the operator's report: on the home view Saved opened a right-hand sidebar with only the Saved list and no way to close it). Real isolated server.
-// On the home view (the full-screen Saved page, #4811) and from an agent's page (the scoped sidebar): Escape in the sidebar closes it with the focus on the page's top tab, closing it again
+// On the home view (the full-screen Saved page, #4811) Escape does nothing (task #26608: the Inbox is a page, not a layer); from an agent's page (the scoped sidebar) Escape closes it; closing it again
 // (what the sidebar's own close does) leaves it, and the top bar's panel icon says whether it is open. From an agent's page the dock is left as it was: open on the tab it had, or shut.
 // A phone's overlay opens and closes the same way. The top bar's bookmark is gone (#9929): Saved is opened by the Inbox's Saved folder, the toast's link and the jump bar, all through saved.js.
 //
@@ -28,7 +28,7 @@ async function run() {
     const { Page, Runtime, Emulation, Input } = client;
     await Promise.all([Page.enable(), Runtime.enable()]);
     const ev = async (x) => { const r = await Runtime.evaluate({ expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error('page eval: ' + JSON.stringify(r.exceptionDetails).slice(0, 300)); return r.result.value; };
-    const { waitFor, coralReady } = require('./helpers/wait').bind(ev);
+    const { waitFor, coralReady } = require('./helpers/wait').bind(ev), { framesJs } = require('./helpers/wait');
     const until = (expression, what, timeout = 8000) => waitFor(expression, what, { soft: true, timeout });
     const open = () => ev(`(() => { const d = document.getElementById('agentic-state'); return window.innerWidth <= 767 ? d.classList.contains('mobile-panel-overlay') : !d.classList.contains('collapsed'); })()`);
     const state = () => ev(`(() => ({ saved: document.getElementById('agentic-tab-saved').classList.contains('active'), tab: (document.querySelector('#agentic-block-top .agentic-tab.active') || {}).dataset.tab, panelBtn: document.getElementById('panel-toggle-btn').getAttribute('aria-pressed'), focus: document.activeElement && (document.activeElement.id || document.activeElement.tagName) }))()`);
@@ -49,7 +49,7 @@ async function run() {
         await clickSaved(); check('Saved opens the full-screen page with no sidebar (its X is in the hidden dock)', await until(`(() => { const t = document.getElementById('group-table-view'); return t.getClientRects().length > 0 && t.dataset.group === 'hub-inbox:saved'; })() && getComputedStyle(document.getElementById('agentic-state')).display === 'none'`, 'the page'), JSON.stringify(await page()));
         await clickSaved(); check('closing it again leaves it, with the focus on the top tab', await until(`!(() => { const t = document.getElementById('group-table-view'); return t.getClientRects().length > 0 && t.dataset.group === 'hub-inbox:saved'; })() && document.activeElement.classList.contains('top-nav-tab')`, 'left'), JSON.stringify(await page()));
         await clickSaved(); check('it opens again', await until(`(() => { const t = document.getElementById('group-table-view'); return t.getClientRects().length > 0 && t.dataset.group === 'hub-inbox:saved'; })()`, 'the page'));
-        await esc(); check('Escape leaves it (the focus is inside the page after opening), the focus on the top tab', await until(`!(() => { const t = document.getElementById('group-table-view'); return t.getClientRects().length > 0 && t.dataset.group === 'hub-inbox:saved'; })() && document.activeElement.classList.contains('top-nav-tab')`, 'left by Escape'), JSON.stringify(await page()));
+        await esc(); await ev(framesJs(6)); check('Escape on the page does nothing: the Inbox is a page, not a layer (task #26608)', (await page()).view && (await page()).nav === 'hub-inbox', JSON.stringify(await page()));
         console.log('Escape is left alone where something else has it');
         // Open it through the page's own opener and wait for the promise it returns: its last step is moving the focus into the page (a list button, or the
         // tab), after the list has loaded, and where that lands depends on the host (#4992). With the promise done there is no focus move left to come, so the
