@@ -154,7 +154,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     }
 
     /** Ask the hub for this action's plan. When it is already doing something on that computer (task #26559) the hub names it: that is shown, with Watch it and Cancel it, not an error. */
-    async function planManage() {
+    async function planManage(autoStart = true) {
         const body = { server_id: server.id, action };
         if (action === REMOVE) body.delete_data = !!deleteData;
         const r = await api('POST', '/api/servers/provision/plan', body);
@@ -163,7 +163,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (atLimit(r, planManage)) return;
         if (!apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
         st.step = 'plan';
-        if (action === START) { draw(); return connect(true); } // Start Coral is one press (task #26560): it connects and starts at once, and stops on the way only for a host key to confirm
+        if (action === START && autoStart === true) { draw(); return connect(true); } // Start Coral is one press (task #26560): it connects and starts at once, and stops on the way only for a host key to confirm
         draw();
     }
 
@@ -687,6 +687,26 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         root.append(bar);
     }
 
+    // A failed plan cannot be connected again: make a fresh plan and keep every
+    // confirmation gate. Editing a new setup returns to its original target form.
+    async function recover(edit = false) {
+        const p = st.plan;
+        if (!st.form.host && !st.form.picked && p) {
+            const target = p.target || '';
+            if ((st.options?.hosts || []).includes(target)) st.form.picked = target;
+            else st.form.host = target;
+            st.form.label = p.label || '';
+        }
+        st.error = ''; st.keysOk = false; st.typed = ''; st.uploads = {};
+        if (mode === 'manage') {
+            st.busy = true; st.step = 'loading'; draw();
+            return planManage(!edit);
+        }
+        st.plan = null; st.step = 'target';
+        if (edit || (!st.form.host && !st.form.picked)) return draw();
+        return makePlan();
+    }
+
     function drawFailed(root) {
         const p = st.plan;
         if (st.elsewhere && p && p.label) root.append(el('p', 'ssh-on', `On ${p.label}.`));
@@ -700,7 +720,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             root.append(el('p', 'ssh-help', 'If you expected this (the computer was rebuilt or reinstalled), forget the saved key: Coral removes only this computer\'s key from its own list, then shows you the key it finds now to confirm. If you did not expect it, do not: it may be a different computer.'));
             bar.append(button('Forget this host key', '', forgetKey));
         }
-        bar.append(button('Close', 'btn-primary', close));
+        if (!st.elsewhere) bar.append(button('Retry', 'btn-primary', () => recover(), st.busy), button('Edit', '', () => recover(true), st.busy));
+        bar.append(button('Close', '', close));
         root.append(bar);
     }
 
