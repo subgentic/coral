@@ -63,3 +63,7 @@ dialog.dropbox-share-dialog .dropbox-share-choice > span, dialog.dropbox-share-d
 
 /* Consent stays pressable so an unticked press can explain the required box. */
 .dropbox-share-dialog .btn[aria-disabled="true"], .dropbox-share-dialog .btn[aria-disabled="true"]:hover { background: transparent; border-color: var(--border); color: var(--text-muted); }
+/* a share that cannot connect from this address (task #26566): one calm line, one button, the address it opens folded under Details */
+.dropbox-share-elsewhere { margin: 0 0 var(--space-sm); }
+.dropbox-share-elsewhere-more summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--text-secondary); text-decoration: underline; }
+.dropbox-share-elsewhere-more code { display: block; font-family: var(--font-mono); font-size: var(--fs-sm); overflow-wrap: anywhere; }
