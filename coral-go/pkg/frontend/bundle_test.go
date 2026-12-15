@@ -354,12 +354,34 @@ func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 // answered with no request), comes before the modules that await it, and is awaited by something in the group (else it has no business there).
 // A module the group awaits at its top level (a file of its own) that itself awaits one of the group's members at its top level is a deadlock when that module is imported first:
 // it waits for the group, the group waits for it (task #26710: mailbox_chats.js awaited teams_list.js, so a page that imported mailbox_chats.js first never finished).
-var topLevelImportOnce = regexp.MustCompile(`(?m)^(?:(?:export )?(?:const|let|var) [^\n]*?= ?)?await importOnce\(\s*['"]\./([^'"]+)['"]`)
+var importOnceSpecOf = regexp.MustCompile(`importOnce\(\s*['"]\./([^'"]+)['"]`)
 
+// topLevelAwaits are the modules a file awaits at its top level: the statements that start in column 0 and hold an await (one importOnce, a destructured one, or several in a Promise.all, on one line or more).
 func topLevelAwaits(data []byte) []string {
 	var out []string
-	for _, m := range topLevelImportOnce.FindAllSubmatch(data, -1) {
-		out = append(out, string(m[1]))
+	lines := strings.Split(string(data), "\n")
+	for i := 0; i < len(lines); i++ {
+		l := lines[i]
+		if l == "" || strings.ContainsAny(l[:1], " \t/}") || !strings.Contains(l, "await ") || strings.Contains(l, "=>") || strings.HasPrefix(l, "function") || strings.HasPrefix(l, "async function") || strings.HasPrefix(l, "export function") || strings.HasPrefix(l, "export async function") {
+			continue
+		}
+		stmt := l
+		for j := i; j < len(lines); j++ {
+			code := lines[j]
+			if k := strings.Index(code, " //"); k >= 0 {
+				code = code[:k]
+			}
+			if j > i {
+				stmt += "\n" + lines[j]
+			}
+			if strings.HasSuffix(strings.TrimSpace(code), ";") || j-i > 12 {
+				i = j
+				break
+			}
+		}
+		for _, m := range importOnceSpecOf.FindAllStringSubmatch(stmt, -1) {
+			out = append(out, m[1])
+		}
 	}
 	return out
 }
