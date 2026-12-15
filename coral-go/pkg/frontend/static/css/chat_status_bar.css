@@ -42,7 +42,14 @@
 @media (prefers-reduced-motion: reduce) { .chat-status-dot i { animation: none; opacity: 0.7; } }
 
 /* The turn's steps wait out of the chat while it works: the line says them (shown when the turn ends, or above a reply written mid-turn) */
-#live-history-messages > .turn-live { display: none !important; }
+@media not all and (max-height: 500px) and (orientation: landscape) { #live-history-messages > .turn-live { display: none !important; } }
 
 /* Jump to latest floats over the chat, clear of the line (it took a 56 px lane from the chat before, which moved the text: task #26640) */
 .capture-wrapper.chat-mode .chat-jump-latest { bottom: calc(44px + 12px); }
+
+/* A phone turned sideways (500 px tall at most) has no 44 px to give: the chat keeps the room it had before the line (task #26692: the landscape chat, fold and
+   question minimums), so the line is not drawn there and the turn's steps show in the chat as they did. The phone's switch still opens the terminal. */
+@media (max-height: 500px) and (orientation: landscape) {
+    .capture-wrapper.chat-mode .chat-status-bar { display: none; }
+    .capture-wrapper.chat-mode .chat-jump-latest { bottom: 12px; }
+}
