@@ -122,7 +122,6 @@
   },
   "coral-go/pkg/frontend/static/css/mobile.css": {
    "height: .command-pane textarea { height: 3rem }": 1,
-   "height: .command-pane textarea { min-height: 2.25rem }": 1,
    "height: .command-pane textarea { min-height: 3rem }": 1,
    "height: .nav-more-menu.nav-drawer > button, .nav-more-menu.nav-drawer > a, .na { min-height: 48px }": 1,
    "radius: 0 16px 16px 0": 1,

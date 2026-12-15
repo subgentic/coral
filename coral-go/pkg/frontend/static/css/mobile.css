@@ -436,7 +436,7 @@
     .command-pane .command-pane-body .image-attachment img { width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); } /* the thumbnail is as tall as its remove button */
 
     .command-pane textarea {
-        min-height: 2.25rem !important;   /* 36px; rem, so the box grows with the text size (#4086) */
+        min-height: var(--control-touch-height, 44px) !important; /* matches the 44px attach/send controls (#26874) */
         flex: 0 1 auto;                   /* its own height (command_autosize.js grows it with the text): flex: 1 from command-pane.css took the row's content height instead (#10281) */
         max-height: min(40vh, calc(5lh + 20px)); /* about five lines, then it scrolls, and never more than 40% of the screen: the messages keep the room above the keyboard (the team board's rule, #10088; the chat's was 80 px, #10281) */
         font-size: var(--fs-xl) !important; /* 16px at the default size: prevents iOS zoom on focus, and follows the text size */
@@ -1224,6 +1224,14 @@
     .terminal-header-actions .terminal-header-btn, .terminal-header-actions .terminal-header-btn.terminal-fit-width-btn, .terminal-header-actions .terminal-header-btn.terminal-copy-screen-btn, #terminal-open-window-link, #popout-panel-toggle-btn { min-width: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); justify-content: center; }
     .attach-image-btn { right: 2px; top: 0; }
     .command-editor[data-kids~="k-attach-btn"] textarea { padding-right: 50px !important; }
+}
+/* Phone composer image button sits concentrically inside the rounded input border: 44 px hit target, painted circle inset inside the 1 px border (#26874). */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    #command-pane .attach-image-btn { right: 0; top: 0; border-radius: 50%; padding: 3px; background-clip: content-box; outline-offset: -4px; }
+}
+@media (hover: none) and (pointer: coarse) {
+    #command-pane .attach-image-btn:hover,
+    #board-chat-input-pane .attach-image-btn:hover { background-color: transparent; color: var(--text-secondary); }
 }
 
 /* The on-screen keyboard is open in the Terminal view (#6694): the terminal needs the rows more than the banner, the chips and the status bar; the key bar and a one-line message box stay. keyboard_open.js sets kb-open. */
