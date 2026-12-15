@@ -1,6 +1,6 @@
 // prefers-reduced-motion stops every infinite animation, and no dot has an expanding ring (#5140, from the #5138 inventory).
 //   - a populated dashboard (agents working, needing input and stuck, in the list and in the collapsed rail; toasts) plus one specimen of every looping indicator the stylesheets define
-//     (spinners, shimmer, pulses, the cost Live dot, the workflow dots, the chat's working dots): with reduced motion emulated, document.getAnimations() holds no running animation that loops;
+//     (spinners, shimmer, pulses, the cost Live dot, the workflow dots, the chat status line's working dots): with reduced motion emulated, document.getAnimations() holds no running animation that loops;
 //   - the same page WITHOUT it still has them looping (so the check is not vacuous), and none of them is a ring (a ::after on a status dot);
 //   - toasts and overlays run once and at once (no slide that outlasts a frame), smooth scrolling asks for "auto" (motion.js) and no source file asks for 'smooth' by itself.
 // Real isolated server, mock agents; drives Chrome over CDP through agent_view_harness.js.
@@ -20,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
         '<span class="team-distill-chip"><span class="team-distill-dot"></span></span>', '<span class="hub-indicator" data-state="connecting">hub</span>',
         '<span class="cost-live-indicator"><span class="cost-live-dot"></span></span>', '<span class="task-spinner"></span>', '<button class="refresh-files-btn refreshing"><span class="material-icons">refresh</span></button>',
         '<span class="restart-spinner"></span>', '<span class="notes-spinner"><span></span><span></span><span></span></span>', '<span class="theme-generate-spinner"></span>', '<span class="loading-indicator">Loading</span>',
-        '<div class="loading-skeleton" style="width:120px;height:14px"></div>', '<span class="chat-working-dots"><i></i><i></i><i></i></span>', '<span class="cni-head"><span class="cni-dot"></span></span>',
+        '<div class="loading-skeleton" style="width:120px;height:14px"></div>', '<span class="chat-status-dot"><i></i><i></i><i></i></span>', '<span class="cni-head"><span class="cni-dot"></span></span>',
         '<span class="wf-status-dot running"></span>', '<div class="wf-timeline-node running" style="position:relative"></div>', '<span class="material-icons spin">sync</span>'];
     const RING = x => /::after/.test(x) && /(status-dot|session-dot|avatar-status-dot|team-distill-dot|waiting-badge)/.test(x); // a ring on a dot (the skeleton's shimmer is also an ::after)
     const looping = () => ev(`(() => { const sel = (e, p) => { if (!e) return '?'; const cls = (e.className && typeof e.className === 'string' ? e.className : '').trim().split(/\\s+/).filter(Boolean).slice(0, 3).map(c => '.' + c).join(''); return (e.tagName || '').toLowerCase() + cls + (p || ''); };
@@ -44,11 +44,11 @@ const { coralReady } = require('./helpers/wait');
         // 1. normal motion: the page loops, and no dot has a ring
         // Say so: a Windows runner has Settings > Accessibility > Animation effects off, which makes the browser's own answer "reduce" before this test emulates anything.
         await Emulation.setEmulatedMedia({ features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-        await ev(`import((window.__coralStatic || '/static/') + 'lazy_styles.js').then(m => m.loadStyles('cost_dashboard.css')).then(() => true)`); // the cost Live dot's rules arrive with the Analytics page since #10706 (lazy stylesheet): the specimen needs them loaded, as the page has them once it is open
+        await ev(`import((window.__coralStatic || '/static/') + 'lazy_styles.js').then(m => Promise.all([m.loadStyles('cost_dashboard.css'), m.loadStyles('chat_status_bar.css')])).then(() => true)`); // the cost Live dot's rules arrive with the Analytics page since #10706, the chat's working dots with its status line (task #26640): lazy stylesheets, so the specimens need them loaded, as the page has them once it is open
         await specimens(); await notices(); await sleep(600); // sleep-ok: an animation's first frames; there is no event for "started"
         const normal = await looping();
         const loops = new Set(normal.map(x => x.split(' @ ')[0]));
-        check('without reduced motion the indicators loop (the check below is not vacuous)', ['task-spin', 'skeleton-shimmer', 'loading-spin', 'cost-pulse', 'chat-working-pulse', 'wf-pulse', 'spin', 'pulse-working'].every(n => loops.has(n)), JSON.stringify([...loops]));
+        check('without reduced motion the indicators loop (the check below is not vacuous)', ['task-spin', 'skeleton-shimmer', 'loading-spin', 'cost-pulse', 'chat-status-pulse', 'wf-pulse', 'spin', 'pulse-working'].every(n => loops.has(n)), JSON.stringify([...loops]));
         check('and no status dot has an expanding ring: no ::after animation on a dot, in the list, the specimens or the rail', !normal.some(RING) && !loops.has('pulse-ring'), JSON.stringify(normal.filter(RING)));
         const rowDots = await ev(`['working', 'waiting', 'stuck'].map(k => { const e = document.querySelector('#live-sessions-list .session-dot.' + k); return e ? [k, getComputedStyle(e).animationName, getComputedStyle(e, '::after').animationName] : [k, 'missing', '']; })`);
         check('each agent row\'s mark is still (the approved sidebar mock v2 sets animation: none on the marks, task #22105: nothing flashes, no ring)', JSON.stringify(rowDots) === JSON.stringify([['working', 'none', 'none'], ['waiting', 'none', 'none'], ['stuck', 'none', 'none']]), JSON.stringify(rowDots));

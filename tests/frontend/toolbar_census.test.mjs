@@ -35,7 +35,8 @@ export const NOT_A_TOOLBAR = {
     'gt-toolbar': 'the goals page header', 'hooks-bar': 'a settings row of buttons', 'item-bar': 'the item page\'s footer actions',
     'list-bar-bar': 'the list bar\'s own wrapper (its rows are the toolbar)', 'mb-select-bar': 'the message board selection bar', 'model-chip-bar': 'the composer\'s model chips',
     'preview-toolbar': 'the file preview header', 'prompt-inspection-bar': 'a card header', 'sv-bar': 'the settings save bar', 'terminal-key-bar': 'the phone terminal keys',
-    'settings-pane-bar': 'a phone\'s Settings section title bar (task #26252): the ←, the section\'s name, ⋯ and ✕ in one 56 px header, as phone-bar is the page\'s; not a list bar',     'top-bar': 'the app\'s top bar', 'phone-bar': 'the phone\'s one top bar (phone_bar.js): a menu, a pill and the account, not a list bar',
+    'settings-pane-bar': 'a phone\'s Settings section title bar (task #26252): the ←, the section\'s name, ⋯ and ✕ in one 56 px header, as phone-bar is the page\'s; not a list bar',     'chat-status-bar': 'the chat\'s one live status line above the message box (chat_status_bar.css, #26640): a fixed 44 px sentence of state and the one Terminal button, not a row of controls',
+    'top-bar': 'the app\'s top bar', 'phone-bar': 'the phone\'s one top bar (phone_bar.js): a menu, a pill and the account, not a list bar',
     'goal-toolbar': 'the New goal editor\'s formatting row (bold, italic, lists): the editor\'s own edge, not a list bar (#12724)',
     'command-pane-toolbar': 'the composer\'s action bar (send, macros): an instance of the row (.toolbar, checked below); its per-pane and phone variants are tighter than the tokens on purpose',
 };

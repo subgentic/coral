@@ -16,5 +16,6 @@ for (const f of FAMILIES) for (const at of f.at.split(',').map(s => s.trim()))
 const jump = fs.readFileSync(path.join(STATIC, 'chat_jump_latest.js'), 'utf8');
 assert.match(jump, /container\.classList\.toggle\('jump-latest', /, 'the jump button\'s state is a class on the messages (chat_jump_latest.js)');
 const css = fs.readFileSync(path.join(STATIC, 'css', 'chat_team_instructions.css'), 'utf8');
-assert.ok(!/d-jump-latest/.test(css) && /\.live-history-center\.jump-latest/.test(css), 'the jump lane reads the class, not a has_flags name');
+// the jump button floats over the chat (task #26640): no lane under the text that opens and closes with it, which moved what the reader was reading
+assert.ok(!/d-jump-latest/.test(css) && !/\.jump-latest[^{]*\{[^}]*margin-bottom/.test(css), 'the jump button reads no has_flags name and takes no lane from the chat');
 console.log(`ok - no has_flags family on the chat's box (${FAMILIES.length} families); the jump state is a class (task #25762)`);

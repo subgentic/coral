@@ -96,7 +96,7 @@ function syncInstructionsLine(el, session) {
 // A brand-new agent has no transcript yet; say so, and what to do, instead of a blank pane.
 export function syncEmptyState(container) {
     const hasContent = Array.from(container.children).some(c => !c.matches(TRAILING_CHROME + ", .load-more-btn, .loading-indicator"));
-    const busy = container.querySelector(":scope > .chat-working, :scope > .chat-needs-input, :scope > .pending-messages");
+    const busy = container.dataset.turn || container.querySelector(":scope > .chat-needs-input, :scope > .pending-messages");
     let el = container.querySelector(":scope > .chat-empty");
     if (hasContent || busy) {
         if (el) el.remove();

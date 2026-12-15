@@ -1,0 +1,48 @@
+/* The chat's live status line (chat_status_bar.js, task #26640, the Operator's Option B): one 44 px line under the chat, above the message box, the same height
+   working and not, its words on one line (cut with an ellipsis, never wrapped), so nothing in the chat moves when a turn starts, grows or ends. */
+.chat-status-bar {
+    flex: none;
+    box-sizing: border-box;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 max(16px, calc((100% - 780px) / 2));
+    border-top: 1px solid var(--border);
+    background: var(--bg-secondary);
+    font-family: var(--font-sans);
+    font-size: var(--fs-md);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+}
+.capture-wrapper:not(.chat-mode) .chat-status-bar { display: none; }
+.chat-status-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-status-label { font-weight: var(--fw-strong); color: var(--text-primary); }
+.chat-status-meta { flex: none; font-variant-numeric: tabular-nums; }
+/* Terminal: a quiet accent chip, as the mock's; on a phone a 44 px target, the chip drawn inside it (transparent borders, the background on the padding only) */
+.chat-status-bar .chat-status-terminal { flex: none; min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--link-text); font-weight: var(--fw-strong); }
+.chat-status-bar .chat-status-terminal:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+@media (pointer: coarse), (max-width: 767px) {
+    .chat-status-bar { padding: 0 0 0 12px; gap: 6px; }
+    .chat-status-bar .chat-status-terminal { min-height: 44px; min-width: 44px; border: 8px solid transparent; border-radius: var(--radius-xl); background-clip: padding-box; }
+}
+
+/* Working: three pulsing dots; not working, one quiet ring */
+.chat-status-dot { flex: none; display: inline-flex; gap: 3px; }
+.chat-status-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: chat-status-pulse 1.2s infinite ease-in-out; }
+.chat-status-dot i:nth-child(2) { animation-delay: 0.15s; }
+.chat-status-dot i:nth-child(3) { animation-delay: 0.3s; }
+.chat-status-bar[data-state="idle"] .chat-status-dot i { animation: none; width: 8px; height: 8px; box-sizing: border-box; background: none; border: 1.5px solid var(--success); }
+.chat-status-bar[data-state="idle"] .chat-status-dot i + i { display: none; }
+@keyframes chat-status-pulse {
+    0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .chat-status-dot i { animation: none; opacity: 0.7; } }
+
+/* The turn's steps wait out of the chat while it works: the line says them (shown when the turn ends, or above a reply written mid-turn) */
+#live-history-messages > .turn-live { display: none !important; }
+
+/* Jump to latest floats over the chat, clear of the line (it took a 56 px lane from the chat before, which moved the text: task #26640) */
+.capture-wrapper.chat-mode .chat-jump-latest { bottom: calc(44px + 12px); }
