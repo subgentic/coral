@@ -344,6 +344,7 @@
   "inbox_browser_row_browser.test.js": 2,
   "inbox_chats_one_line_browser.test.js": 1,
   "inbox_cloud_census_browser.test.js": 1,
+  "inbox_cold_open_hints_browser.test.js": 2,
   "inbox_cold_reads_browser.test.js": 4,
   "inbox_command_row_browser.test.js": 21,
   "inbox_comment_row_browser.test.js": 2,
