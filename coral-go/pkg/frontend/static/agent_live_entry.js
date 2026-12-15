@@ -76,22 +76,25 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
     const link = linkFor(links, t);
     let hub = true;
     if (!link || link.state === 'draft') {
-        hub = await hubConnected();
+        hub = await hubLiveOn();
         if (mine !== generation) return;
-        if (!hub) { hideSlot(slot); if (stopped !== null) showStopped(stopped); return; } // no Coral Hub connected: no Go live, no line, no Connect (Operator, task #26536); a Stop just made still says so
+        // No Coral Hub connected, or none whose Live is on (a self-hosted hub, or a Hub before its Live: task #26634): no Go live, no line, no Connect (Operator, task #26536); a Stop just made still
+        // says so. The Live page says why (task #26618).
+        if (!hub) { hideSlot(slot); if (stopped !== null) showStopped(stopped); return; }
     }
     await paint(slot, t, link, { off: false });
     if (mine !== generation) return;
     if (stopped !== null) showStopped(stopped);
 }
 
-/** Whether this computer has an active Coral Hub link to share through. */
-export async function hubConnected() {
+/** Whether this computer has an active Coral Hub link whose Hub said its Live is on ("live": true, task #26618), the only kind a live view can be shared through. UI availability only: the Hub
+ *  still decides every Live action. A self-hosted hub never says so, and a link with no tunnel now says nothing: both are no. */
+export async function hubLiveOn() {
     try {
         const r = await fetch('/api/cloud/links');
         if (!r.ok) return false;
         const data = await r.json();
-        return Array.isArray(data.links) && data.links.some(l => l && l.state === 'active');
+        return Array.isArray(data.links) && data.links.some(l => l && l.state === 'active' && l.live === true);
     } catch { return false; }
 }
 

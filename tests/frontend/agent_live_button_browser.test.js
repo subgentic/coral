@@ -5,6 +5,7 @@
 // Task #26582 (the Operator: "Go live notifications is still showing on remote Coral servers connected to self hosted local", over a photo of "Go live works only at the computer this agent runs on."):
 // an agent on another computer, through the self-hosted hub or through Coral Hub, with this computer linked to a Hub or not, shows NOTHING of Go live: no button, no line. Only a link that is live there
 // shows Live and Stop.
+// Task #26634: at this computer, a Hub linked whose Live is not on (a self-hosted hub, or a Hub before its Live: no "live": true from /api/cloud/links, task #26618) is the same as no Hub: no Go live.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -28,7 +29,7 @@ const FAKE = `(() => {
         const far = at > 0 || url.origin !== location.origin; H.calls.push(m + ' ' + p); if (far) (H.remote = H.remote || []).push(m + ' ' + url.origin + raw);
         if (far && H.hubMissing) return err(404, 'not_found');
         if (p === '/api/live/links/stop-targets') return far ? json({ links: H.links.filter(l => l.state === 'live' || l.state === 'paused').map(l => ({ id: l.id, team: l.team, agent_key: l.draft.agent_key, state: l.state })) }) : err(404, 'not_found');
-        if (p === '/api/cloud/links') return json({ links: H.hub ? [{ link_id: 'lnk-0123abcd', state: 'active', label: 'Coral Hub (app.coralhub.dev)', live: true }] : [] });
+        if (p === '/api/cloud/links') return json({ links: H.hub ? [{ link_id: 'lnk-0123abcd', state: 'active', label: 'Coral Hub (app.coralhub.dev)', ...(H.hub === 'unknown' ? {} : { live: H.hub === true }) }] : [] });
         if (p === '/api/live/links' && m === 'GET') return json({ links: H.links.map(linkView), team_open: false });
         if (p === '/api/live/links' && m === 'POST') {
             H.created = body;
@@ -292,6 +293,21 @@ const FAKE = `(() => {
                 { note: false, connect: false, needs: false, w: 0, h: 0 }, 'no line, no Connect, no empty space');
             await shot(`live-14-no-hub-${tag}`);
 
+            // 14b. A Hub is linked but its Live is not on (task #26634): a self-hosted hub, or a Hub before its Live ("live": false), or one with no tunnel now (no "live" key). The same as no Hub: no Go
+            //      live, no line, no room taken. When the Hub says Live is on, Go live is back.
+            for (const hub of ['no_live', 'unknown']) {
+                await ev(`window.__lh.hub = ${JSON.stringify(hub)}; window.__lh.calls = []; window.__le.syncLiveEntry(window.__rs.currentSession); true`);
+                await waitFor(`window.__lh.calls.includes('GET /api/cloud/links') && document.getElementById('agent-live-slot').hidden && !document.querySelector('#agent-live-slot > *')`, `${hub}: no Go live`);
+                assert.deepEqual(await ev(`(() => { const n = document.getElementById('agent-live-note'), r = document.getElementById('agent-live-slot').getBoundingClientRect();
+                    return { note: !!n && !n.hidden && n.getClientRects().length > 0, said: /Go live/.test(document.getElementById('capture-wrapper')?.innerText || ''), w: r.width, h: r.height }; })()`),
+                    { note: false, said: false, w: 0, h: 0 }, `${hub}: no Go live, no line, no empty space`);
+                if (hub === 'no_live') await shot(`live-14b-hub-no-live-${tag}`);
+            }
+            await ev(`window.__lh.hub = true; window.__le.syncLiveEntry(window.__rs.currentSession); true`);
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-go') && !document.getElementById('agent-live-slot').hidden`, 'the Hub says Live is on: Go live is back');
+            await ev(`window.__lh.hub = false; window.__le.syncLiveEntry(window.__rs.currentSession); true`);
+            await waitFor(`document.getElementById('agent-live-slot').hidden`, 'back to no Hub');
+
             // 15. Not at this computer (task #26582): a remote set up through the self-hosted hub, or one through Coral Hub, with this computer linked to a Hub or not: no Go live, no line, no room taken;
             //     nothing local is read.
             const nothing = `(() => { const n = document.getElementById('agent-live-note'), slot = document.getElementById('agent-live-slot'), r = slot.getBoundingClientRect();
@@ -327,6 +343,6 @@ const FAKE = `(() => {
             await ev(`window.__lh.hubMissing = false; true`);
             console.log(`agent_live_button ${tag}: ok`);
         }
-        console.log('agent_live_button_browser: ok (17 states at 1280 and 390)');
+        console.log('agent_live_button_browser: ok (18 states at 1280 and 390)');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
