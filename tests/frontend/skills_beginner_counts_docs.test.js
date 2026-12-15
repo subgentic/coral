@@ -20,14 +20,18 @@ assert.ok(vm.runInNewContext(order).includes('skills'), 'Skills belongs in Getti
 const artifacts = fs.readFileSync(path.join(root, 'inbox_artifacts.js'), 'utf8');
 const hookStart = artifacts.indexOf('const hooks = () =>');
 const hookEnd = artifacts.indexOf('\n', hookStart);
-const count = {textContent: '3'};
+let text = '3', writes = 0;
+const count = { get textContent() { return text; }, set textContent(value) { text = value; writes++; } };
 const hooks = vm.runInNewContext(artifacts.slice(hookStart, hookEnd) + '\nhooks()', {
+    setText: require(path.join(root, 'dom_write.js')).setText,
     pageHost: {querySelector: selector => selector.includes('.session-group-count') ? count : null},
     document: { querySelector: selector => selector.includes('.session-group-count') ? count : null }, shownCount: null, count: 3, countAt: 0, onCount: () => {}, Date
 });
 assert.equal(typeof hooks.onShown, 'function', 'the rendered list reports its visible population');
 hooks.onShown(1, 3, false);
 assert.equal(count.textContent, '1 shown of 3', 'search shows visible count and total separately');
+hooks.onShown(1, 3, false);
+assert.equal(writes, 1, 'an unchanged count keeps its text node on refresh');
 hooks.onCount(3);
 assert.equal(count.textContent, '1 shown of 3', 'background total refresh cannot overwrite the filtered count');
 hooks.onShown(0, 3, false);
