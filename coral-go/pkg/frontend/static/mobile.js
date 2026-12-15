@@ -405,17 +405,15 @@ function _initKeyboardDetection() {
 
     // What the visual viewport leaves of the screen, in the page's own pixels: its height times its scale. A pinch zoom shrinks visualViewport.height (at 2x it is half the screen's), which is not
     // a keyboard and leaves the page its whole screen: read plainly, the zoom made the page, and the viewer (position fixed, height from this) half as tall, a screen with its lower half empty (#5493).
-    const visibleHeight = () => Math.round(window.visualViewport.height * (window.visualViewport.scale || 1));
+    const visibleHeight = () => Math.round(Math.min(innerHeight, window.visualViewport.height * (window.visualViewport.scale || 1))); // never taller than the layout viewport (#26875)
 
     // The page's height follows the visible screen on a phone's layout and on any touch screen (#7326): an iPad is wider than the phone layout, and its Safari answers a rotation, the keyboard going
     // away or a toolbar changing size with a stale 100dvh (a band under the page, sidebar and composer). A mouse-and-window desktop keeps the CSS's own 100dvh.
     const coarse = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     const follows = () => isMobile() || coarse();
 
-    // Chrome on Android resizes the page itself for the keyboard (the viewport meta's interactive-widget=resizes-content, honoured from Chrome 108; navigator.virtualKeyboard is there from Chrome 94 and says nothing
-    // about it): the layout viewport, and so the CSS's own 100dvh, is already what the keyboard leaves, and it settles with the URL bar. A copy of the visual viewport read at a resize event can be read before it
-    // settles and stay short (a ~70 px band over the keyboard, the composer cut in half, #13236 from the Android report through the Hub), so there the page keeps 100dvh and stores nothing. Chrome 94-107 (and the
-    // older WebViews, #13359) and iOS Safari keep the stored height: the keyboard shrinks only their visual viewport.
+    // Chrome on Android (108+, interactive-widget=resizes-content) resizes the page itself for the keyboard: 100dvh is already what it leaves, and a copy of the visual viewport read at a resize event can be read before
+    // it settles and stay short (#13236, #13359), so there the page stores nothing. Chrome 94-107 and iOS Safari keep the stored height: the keyboard shrinks only their visual viewport.
     const chromeMajor = () => { const m = /\bChrome\/(\d+)/.exec(navigator.userAgent || ''); return m ? Number(m[1]) : 0; };
     const resizesContent = () => 'virtualKeyboard' in navigator && chromeMajor() >= 108;
 
@@ -446,9 +444,7 @@ function _initKeyboardDetection() {
 
     window.visualViewport.addEventListener('scroll', () => {
         // Prevent unwanted visualViewport scroll offset on mobile
-        if (window.visualViewport.pageTop > 0) {
-            window.scrollTo(0, 0);
-        }
+        if (visualViewport.pageTop > 0) scrollTo(0, 0);
     });
 
     // #26255: keep the bar and + on the visible screen (iOS bounce, toolbar)
