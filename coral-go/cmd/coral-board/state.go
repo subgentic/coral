@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/cliauth"
 	"github.com/subgentic/coral/internal/clierr"
@@ -9,6 +11,7 @@ import (
 	"github.com/subgentic/coral/internal/hooks"
 	"github.com/subgentic/coral/internal/testguard"
 	"github.com/subgentic/coral/internal/tmux"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -16,6 +19,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // State file stores current project/job_title per session.
@@ -102,7 +106,9 @@ func resolveSessionName() string {
 	}
 	// Fallback: try tmux session name
 	if os.Getenv("TMUX") != "" {
-		out, err := exec.Command(tmux.BinaryFromEnv(), "display-message", "-p", "#S").Output()
+		ctx, cancel := helperContext()
+		out, err := exec.CommandContext(ctx, tmux.BinaryFromEnv(), "display-message", "-p", "#S").Output()
+		cancel()
 		if err == nil {
 			name := strings.TrimSpace(string(out))
 			if name != "" {
@@ -178,7 +184,12 @@ func resolveViaPID() *pidResolution {
 		pidStrs[i] = strconv.Itoa(p)
 	}
 
-	resp, err := http.Get(serverURL + "/api/sessions/resolve?pids=" + strings.Join(pidStrs, ","))
+	wait := clierr.Timeout(10 * time.Second) // http.Get has no timeout: a server that never answered held a bare wake for 31 h (task #26889)
+	resp, err := (&http.Client{Timeout: wait}).Get(serverURL + "/api/sessions/resolve?pids=" + strings.Join(pidStrs, ","))
+	if isTimeout(err) {
+		fmt.Fprintln(os.Stderr, clierr.CannotReach(redactedServerURL(), err, wait))
+		clierr.Exit1()
+	}
 	if msg, ok := withheldMessage(err); ok {
 		// The token was withheld (#99): no request of this command can reach Coral, and the caller's "Not subscribed to any
 		// board. Run: coral-board join …" would send the agent the wrong way (#279). Say why, and exit refused (5).
@@ -241,10 +252,23 @@ func getParentPID(pid int) int {
 		return ppid
 	}
 	// macOS/BSD: use ps
-	out, err := exec.Command("ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
+	ctx, cancel := helperContext()
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return 0
 	}
 	ppid, _ := strconv.Atoi(strings.TrimSpace(string(out)))
 	return ppid
+}
+
+// helperContext bounds a helper program (tmux, ps) to CORAL_TIMEOUT (default 10 s): a hung one must not hold a command for ever (task #26889).
+func helperContext() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), clierr.Timeout(10*time.Second))
+}
+
+// isTimeout is whether a request failed because it ran out of time.
+func isTimeout(err error) bool {
+	var ne net.Error
+	return err != nil && errors.As(err, &ne) && ne.Timeout()
 }
