@@ -694,6 +694,7 @@
   "team_needs_empty_browser.test.js": 1,
   "team_page_messages_browser.test.js": 1,
   "team_page_pane_browser.test.js": 1,
+  "team_picker_idle_browser.test.js": 1,
   "team_recap_live_browser.test.js": 1,
   "team_redraw_keeps_scroll_browser.test.js": 2,
   "team_release_alert_browser.test.js": 1,
