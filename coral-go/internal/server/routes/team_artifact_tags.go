@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -68,6 +69,47 @@ func (h *BoardHandler) attachArtifactTags(ctx context.Context, project string, i
 				items[i].Review = &rv
 			}
 		}
+	}
+}
+
+// attachArtifactTagsInOrder is attachArtifactTags for the list a page is cut from: the rows are in the plain order again when a sent time was set.
+func (h *BoardHandler) attachArtifactTagsInOrder(ctx context.Context, project string, items []teamArtifact) {
+	h.attachArtifactTags(ctx, project, items)
+	for i := range items {
+		if items[i].ReviewSentAt != "" {
+			sortNewestFirst(items)
+			return
+		}
+	}
+}
+
+// sortNewestFirst puts items in the plain list's order again (newestAfter, the order a page is cut from) after a time that decides it was set: a file waiting for review sorts by when it was sent, not
+// when it was made, and files sent in the same clock tick (a coarse clock, as on Windows) tie on that time and fall to the hashed id, which the order the list was made in does not know. Out of order,
+// every page of a walk copied and sorted the whole list (20 GB for 20,000 files, task #26776); the check that finds the list in order reads this order.
+func sortNewestFirst(items []teamArtifact) {
+	order := make([]int, len(items))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(x, y int) int {
+		a, b := &items[x], &items[y]
+		ta, tb := artifactSortKey{At: listedAt(a), TaskID: a.TaskID, Source: a.Source, Index: a.index}, artifactSortKey{At: listedAt(b), TaskID: b.TaskID, Source: b.Source, Index: b.index}
+		if ta != tb {
+			if newestAfter(ta, tb) {
+				return 1
+			}
+			return -1
+		}
+		ha, hb := tieHash(a), tieHash(b)
+		return bytes.Compare(ha[:], hb[:])
+	})
+	sorted := make([]teamArtifact, len(items))
+	for n, i := range order {
+		sorted[n] = items[i]
+	}
+	copy(items, sorted)
+	for i := range items { // each row keeps its digest: a page's check of the list reads it, and does not hash 20,000 ids again for every page
+		items[i].tieSum, items[i].tieFor, items[i].tieSet = tieHashOf(&items[i]), items[i].BoardID, true
 	}
 }
 

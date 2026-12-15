@@ -134,10 +134,13 @@ type teamArtifact struct {
 	Team    string `json:"team,omitempty"`
 
 	index      int
-	managed    string // 64-hex Coral object id for coral-managed artifacts
-	fromRecord bool   // an upload row whose record holds the name, the type and the digest: the list needs no read of the sidecar for it (#13552)
-	uploadGoal int64  // the goal an Operator's file was added for (#15317): shown only once the board says the goal is the team's (linkUploadTasks)
-	uploadTask int64  // the task an upload's record says it is linked to (#7739): shown only once the board says the task is the team's (linkUploadTasks)
+	managed    string   // 64-hex Coral object id for coral-managed artifacts
+	tieSum     [32]byte // the digest of the sort key's id (tieHash), kept for a row of a list built in key order; valid only while tieSet and tieFor is still the row's BoardID
+	tieFor     string
+	tieSet     bool
+	fromRecord bool  // an upload row whose record holds the name, the type and the digest: the list needs no read of the sidecar for it (#13552)
+	uploadGoal int64 // the goal an Operator's file was added for (#15317): shown only once the board says the goal is the team's (linkUploadTasks)
+	uploadTask int64 // the task an upload's record says it is linked to (#7739): shown only once the board says the task is the team's (linkUploadTasks)
 }
 
 func (h *BoardHandler) artifactObjectDir() string {
@@ -423,7 +426,7 @@ func (h *BoardHandler) buildProjectArtifactItems(r *http.Request, project, sessi
 		items = h.mergeCrossTeamRows(items, project)
 	}
 	h.linkUploadTasks(r.Context(), project, items)
-	h.attachArtifactTags(r.Context(), project, items)
+	h.attachArtifactTagsInOrder(r.Context(), project, items)
 	h.markPrivateArtifacts(r.Context(), items)
 	return items, scanTruncated, nil
 }
