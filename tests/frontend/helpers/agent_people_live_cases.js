@@ -22,7 +22,15 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
             const OriginalWS = window.WebSocket;
             function CapturedWS(url, protocols) {
                 const socket = protocols === undefined ? new OriginalWS(url) : new OriginalWS(url, protocols);
-                if (String(url).includes('/ws/terminal/')) window.__agentPeopleSocket = socket;
+                if (String(url).includes('/ws/terminal/')) {
+                    window.__agentPeopleSocket = socket;
+                    function onHello(event) {
+                        if (typeof event.data !== 'string' || JSON.parse(event.data).type !== 'terminal_hello') return;
+                        socket.__receivedHello = true;
+                        socket.removeEventListener('message', onHello);
+                    }
+                    socket.addEventListener('message', onHello);
+                }
                 return socket;
             }
             CapturedWS.prototype = OriginalWS.prototype;
@@ -73,6 +81,9 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
         }
         await ev(`import(${root}+'live_chat.js').then(m=>{m.setLiveViewMode('terminal');return true;})`); // window.setLiveViewMode went with the header switch (01f3cfb89d, #26753)
         await waitFor(`document.querySelector('#xterm-container .xterm-screen')?.clientHeight > 0`, 'production terminal view');
+        // The screen can paint before this socket is subscribed to input.
+        // The server sends terminal_hello after registering the view and replaying output.
+        await waitFor(`window.__agentPeopleSocket?.__receivedHello && window.__agentPeopleSocket.readyState === WebSocket.OPEN`, 'terminal subscribed to input');
         const sent = await api('POST', `/api/sessions/live/${encodeURIComponent(agent.name)}/send`, { command: 'Check the export retry', agent_type: 'claude', session_id: agent.sid });
         assert.equal(sent.status, 200, JSON.stringify(sent.body));
         await waitFor(`!!document.querySelector('#xterm-container .terminal-person-rule:not([hidden])')`, 'real HTTP send broadcasts a terminal mark');
