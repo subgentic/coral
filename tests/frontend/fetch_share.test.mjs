@@ -36,6 +36,22 @@ calls = []; clock += 5000;
 await get('/api/board/alpha/status'); await get('/api/board/alpha/tasks', { method: 'POST' }); await get('/api/board/alpha/status');
 assert.equal(n(), 3, 'a POST to /api between two reads: the second read is asked: ' + calls.join(', '));
 
+// Cold Inbox (#26855): the badge and goals list straddle a tracking POST.
+// A real skill decision must still invalidate the old answer.
+calls = []; clock += 5000;
+const pendingSkills = '/api/skills?status=pending';
+const track = () => get('/api/tracking/event', { method: 'POST' });
+await Promise.all([track(), get(pendingSkills), get(pendingSkills)]);
+await track();
+await get(pendingSkills);
+assert.deepEqual(calls, ['POST /api/tracking/event', 'GET ' + pendingSkills, 'POST /api/tracking/event'],
+    'telemetry neither interrupts in-flight sharing nor evicts the completed read');
+calls = [];
+await get('/api/skills/one/approve', { method: 'POST' });
+await Promise.all([get(pendingSkills), get(pendingSkills)]);
+assert.deepEqual(calls, ['POST /api/skills/one/approve', 'GET ' + pendingSkills],
+    'after a skill decision both readers share one fresh request');
+
 // never shared: a read with an abort signal, a read of another route, another origin, a read with headers
 calls = []; clock += 5000;
 await Promise.all([get('/api/board/alpha/status', { signal: new AbortController().signal }), get('/api/board/alpha/status', { signal: new AbortController().signal }), get('/api/sessions/history'), get('/api/sessions/history'),
@@ -57,6 +73,18 @@ async function over(stub, clockFn = () => clock, loadMs = Infinity) {
     const m = await import(`../../coral-go/pkg/frontend/static/fetch_share.js?i=${++instance}`);
     m.installFetchShare(clockFn, loadMs);
 }
+
+// Under load the badge and cold Inbox can be more than a second apart.
+clock = 0; calls = [];
+await over(async url => { calls.push(url); return Response.json({ skills: [] }); }, () => clock, 3000);
+await get(pendingSkills);
+clock = 1500;
+await get('/api/cloud/status'); // cleanup of expired entries must keep this read
+await get(pendingSkills);
+assert.deepEqual(calls, [pendingSkills, '/api/cloud/status'], 'the cold Inbox uses the pending list already read by the badge');
+clock = 3000;
+await get(pendingSkills);
+assert.equal(n(), 3, 'the next read after startup is fresh');
 
 // the Security Reviewer's probe: a write takes 50 ms; a poll at 10 ms gets the old state; after the write the UI's own read must be the new state
 let state = 'old';
