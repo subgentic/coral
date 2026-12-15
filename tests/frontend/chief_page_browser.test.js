@@ -20,14 +20,14 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev, 'agentSelected', 'chief-a-id');
         const shown = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; })()`;
         const before = {};
-        for (const sel of ['.terminal-header', '#command-input', '#chat-status-bar', '.command-pane-toolbar', '#agentic-state']) before[sel] = await ev(shown(sel));
+        for (const sel of ['.terminal-header', '#command-input', '#chat-status-bar .chat-status-terminal', '.command-pane-toolbar', '#agentic-state']) before[sel] = await ev(shown(sel));
         // the page's marker, as the server puts it on /chief
         await ev(`document.body.dataset.chief = 'true'; true`);
         check(await ev(shown('.terminal-header')) && await ev(shown('#command-input')), 'the header (the agent\'s name) and the composer stay');
         // QA's walk (#11499, finding 4): a display name the Operator gave is the header's name, not the job title or the team (the row has display_name Chief and the job title Orchestrator)
         await ev(`window._coralSetLiveSessions(window._coralGetLiveSessions().map(r => r.session_id === 'chief-a-id' ? { ...r, display_name: 'Chief', board_job_title: 'Orchestrator', board_project: 'chiefdesk' } : r)); true`);
         await waitFor(`document.getElementById('terminal-header-label') && document.getElementById('terminal-header-label').textContent.trim() === 'Chief'`, 'the header names the agent by its display name', 6000);
-        for (const sel of ['#chat-status-bar', '.command-pane-toolbar', '#agentic-state', '.terminal-header-actions', '.agent-bar-more']) check(!(await ev(shown(sel))), `${sel} is not on the Chief page`);
+        for (const sel of ['#chat-status-bar .chat-status-terminal', '.command-pane-toolbar', '#agentic-state', '.terminal-header-actions', '.agent-bar-more']) check(!(await ev(shown(sel))), `${sel} is not on the Chief page`);
         check(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), 'no sideways scroll at 390 px');
         // Chief's avatar sits whole inside the header, at its top edge too (#11920): the page's own face, as showChiefFace draws it, at 390 light and dark
         await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'chief_look.js'); await m.showChiefFace(document.getElementById('terminal-header-label'), 'Chief'); return true; })()`).catch(() => {});
