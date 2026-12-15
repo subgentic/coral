@@ -1,5 +1,6 @@
 // First run (#6048): a new agent that has not started, on a computer where its CLI is installed but signed out, gets one plain card (Claude's from the status, Codex's asked once for the card) with Check again,
 // which asks the CLI's own status command now (GET /api/system/cli-check?signin=1) and clears or keeps the card by its answer. Drives Chrome over CDP; the status, the CLI check and the chat are answered by the test.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -32,7 +33,7 @@ const CODEX = [{ name: 'first-codex', display_name: 'Agent', agent_type: 'codex'
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.__signedIn = false; window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-        await ev(`Promise.resolve(window.selectLiveSession('first-agent', 'claude', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+        await ev(`Promise.resolve(window.selectLiveSession('first-agent', 'claude', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
         await waitFor(`/Claude is not signed in/.test((document.querySelector('#live-history-messages > .chat-needs-input') || {}).textContent || '')`, 'the signed-out card', 15000);
         const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); await new Promise(r => setTimeout(r, 300)); // sleep-ok: a screenshot settles layout
             fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
@@ -60,7 +61,7 @@ const CODEX = [{ name: 'first-codex', display_name: 'Agent', agent_type: 'codex'
 
         console.log('2. Codex: asked once for its card; signed out says so; Check again');
         await ev(`window.__sessions = ${JSON.stringify(CODEX)}; window.__cliSigned = false; window.__checks = []; window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-        await ev(`Promise.resolve(window.selectLiveSession('first-codex', 'codex', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+        await ev(`Promise.resolve(window.selectLiveSession('first-codex', 'codex', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
         await waitFor(`/Codex is not signed in/.test((document.querySelector('#live-history-messages > .chat-needs-input') || {}).textContent || '')`, 'the Codex card', 15000);
         assert.ok((await ev(`window.__checks`)).some(u => /type=codex&signin=1/.test(u)), 'Codex was asked, with signin=1');
         await ev(`window.__cliSigned = true; document.querySelector('#live-history-messages > .chat-needs-input .cni-recheck').click(); true`);

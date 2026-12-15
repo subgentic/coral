@@ -7,6 +7,7 @@
 // above that noise and well under what one missed removeEventListener per round (+50) or one stray interval per round (+50) adds.
 // CYCLES=n runs more rounds; TEARDOWN_HANG_SELFTEST=1 makes round 3 wait on a promise that never settles (the suite must fail within TEARDOWN_STEP_ms naming the step); TEARDOWN_LEAK_SELFTEST=1 adds a deliberate leak (a listener on window, an interval, a ResizeObserver per round) the bounds must catch; TEARDOWN_NODE_MUTANT=attached|detached leaks one element with a text child (2 nodes) per round (left in the page, or held in a JS array, never attached) and the nodes bound must catch it.
 // nodes (#21381): what our code can leak, not Chrome's Nodes metric. That metric also counts removed nodes Chrome itself keeps for a while with no JS object, about 100 on a slow runner (a heap snapshot of a red run: 2500 DOM objects in the heap against 12 100 counted, nothing detached growing), so it stepped +102 on a cold first run with the DOM and the mutations identical to a green run. The count here is every node in the document (elements, text, comments, shadow roots) plus detached nodes of the fixed classes below that a script can still reach after a forced GC. Chrome's number is printed for information.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -126,7 +127,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)); // a settle for the page
             await waitFor(`!!document.querySelector('.artifact-viewer-close') && !document.querySelector('.artifact-viewer-close').closest('[hidden]')`, 'the artifact viewer', 8000);
             await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
             await ev(`(() => { const s = T.state.liveSessions[${n} % 6]; window.selectLiveSession(s.name, 'claude', s.session_id, ''); return true; })()`);
-            for (const v of TERMINAL ? ['chat', 'terminal', 'chat'] : ['chat', 'chat']) { await ev(`window.setLiveViewMode(${JSON.stringify(v)}); true`); await wait(15); }
+            for (const v of TERMINAL ? ['chat', 'terminal', 'chat'] : ['chat', 'chat']) { await ev(viewModeJs(v)); await wait(15); }
             await ev(`(async () => { const m = await import(${S} + 'preview_pane.js');
                 m.openArtifactTab('coral://artifacts/${HEX}', { filename: 'a.md' }); m.openPreviewTab('/tmp/x/readme.md', 1); m.openPreviewTab('/tmp/x/code.js', 3, { diff: true });
                 await new Promise(r => setTimeout(r, 50)); m.closeAllTabs(); return true; })()`);

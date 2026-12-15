@@ -1,6 +1,7 @@
 // A terminal that follows a pane taller than its window (Coral Hub's View mode, a viewer, a phone) keeps the prompt line in view (#4586): at 1280x756 and on a phone, the pane's
 // rows arrive (terminal_size, 100 rows), and the cursor line is inside the container's visible area, stays there as output moves it, is left alone once the person scrolls it out of
 // view, and comes back when they type. On the real xterm with a fake terminal socket. Run against an isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -26,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev);
         await ev(`localStorage.setItem('coral-live-view-mode', 'terminal'); window.__m.add('cur-bot', 'A', 3, { sleeping: false }); (async () => { const x = await import((window.__coralStatic || '/static/') + 'xterm_renderer.js'); window.__term = x.getTerminal; window.__stateMod = await import((window.__coralStatic || '/static/') + 'state.js'); })(); true`);
         await sleep(700); // sleep-ok: layout settles over a few frames; there is no completion event
-        await ev(`window.selectLiveSession('cur-bot', 'claude', 'cur-bot-id', 'local'); window.setLiveViewMode('terminal'); true`);
+        await ev(`window.selectLiveSession('cur-bot', 'claude', 'cur-bot-id', 'local'); ${viewModeJs('terminal')}`);
         await waitFor(`!!window.__tws && !!document.querySelector('#xterm-container .xterm')`, 'the terminal', 15000);
         // A viewer (as the hub's View mode makes one) cannot resize the pane, so the terminal follows the pane's own size.
         await ev(`window.__stateMod.state.currentSession.hubReadOnly = true; true`);

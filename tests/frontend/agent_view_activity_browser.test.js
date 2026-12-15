@@ -8,6 +8,7 @@
 // Network counts come from wrappers installed in the page before the app loads (fetch and WebSocket).
 'use strict';
 
+const { viewModeJs } = require('./helpers/live_view_mode');
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { launchStandIn } = require('./helpers/stand_in_agent');
@@ -95,7 +96,7 @@ async function httpJson(method, path, body) {
         check('back on the page in Chat view: still no terminal socket', (await terminalSockets()) === 0);
 
         // ── Terminal view: the socket and xterm.js appear, and go with the view ──
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(viewModeJs('terminal'));
         await until(`window.__ws.some(w => /\\/ws\\/terminal\\//.test(w.url) && w.s.readyState <= 1)`, 'the terminal socket', 15000);
         check('Terminal view opens the terminal socket', (await terminalSockets()) === 1, String(await terminalSockets()));
         check('Terminal view loads xterm.js', await xtermLoaded());
@@ -105,12 +106,12 @@ async function httpJson(method, path, body) {
         await showView('live-session-view');
         await until(`window.__ws.some(w => /\\/ws\\/terminal\\//.test(w.url) && w.s.readyState <= 1)`, 'the terminal socket to reopen', 8000);
         check('Terminal view, back on the page: the socket reopens', (await terminalSockets()) === 1, String(await terminalSockets()));
-        await ev(`window.setLiveViewMode('chat'); true`);
+        await ev(viewModeJs('chat'));
         await until(`!window.__ws.some(w => /\\/ws\\/terminal\\//.test(w.url) && w.s.readyState <= 1)`, 'the terminal socket to close in Chat view', 4000);
         check('back to Chat view: the socket closes', (await terminalSockets()) === 0);
 
         // ── A hidden tab ───────────────────────────────────────────────────
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(viewModeJs('terminal'));
         await until(`window.__ws.some(w => /\\/ws\\/terminal\\//.test(w.url) && w.s.readyState <= 1)`, 'the terminal socket again', 15000);
         await ev(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); true`);
         await until(`!window.__ws.some(w => /\\/ws\\/terminal\\//.test(w.url) && w.s.readyState <= 1)`, 'the socket to close in a hidden tab', 4000);
@@ -118,7 +119,7 @@ async function httpJson(method, path, body) {
         await ev(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); true`);
         await until(`window.__ws.some(w => /\\/ws\\/terminal\\//.test(w.url) && w.s.readyState <= 1)`, 'the socket to reopen when the tab shows', 8000);
         check('tab visible again: the terminal socket reopens', (await terminalSockets()) === 1);
-        await ev(`window.setLiveViewMode('chat'); true`);
+        await ev(viewModeJs('chat'));
 
         // ── The Agent UI panel polls fast only while its tab is open ───────
         await ev(`window.switchAgenticTab('files', 'top'); true`);

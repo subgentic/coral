@@ -5,6 +5,7 @@
 // one collapsed "N steps" group (commentary, exec_command, shell, apply_patch,
 // view_image), then the final answer. Also appends to the rollout while the
 // tab is open to check live polling folds a superseded reply into the group.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const CDP = require('./helpers/cdp');
 const fs = require('fs');
 const os = require('os');
@@ -50,7 +51,7 @@ async function run() {
   await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
   for (let i = 0; i < 50; i++) { if (await ev(`typeof window._coralSetLiveSessions === 'function' && typeof window.selectLiveSession === 'function'`)) break; await sleep(100); }
   await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-  await ev(`Promise.resolve(window.selectLiveSession('game', 'codex', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+  await ev(`Promise.resolve(window.selectLiveSession('game', 'codex', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
   for (let i = 0; i < 40; i++) { if (await ev(`!!document.querySelector('#live-history-messages .work-group')`)) break; await sleep(100); }
 
   const C = `document.getElementById('live-history-messages')`;

@@ -6,6 +6,7 @@
 // The phone touch-target census, on this computer's own dashboard (#6130): at 390 px with touch, every visible control on each main screen is at least 44 x 44 px (helpers/phone_targets.js holds the measure and
 // the reviewed allow list: a link inside running text is exempt, nothing else is). A stand-in agent and a team board give the screens real content; the Hub's screens are phone_targets_census_hub_browser's.
 // PHONE_TARGETS_REPORT=<file> writes every scene's control count and the controls under 44 px to that file instead of failing.
+const { viewModeJs } = require('./live_view_mode');
 const assert = require('node:assert/strict');
 const { teamDir } = require('./team_dir');
 const { connect } = require('../agent_view_harness');
@@ -79,7 +80,7 @@ module.exports = (part, preload = '') => (async () => {
             await ev(`Promise.all([import(${S} + 'state.js'), import(${S} + 'needs_input_card.js')]).then(([st, ni]) => { const sid = ${JSON.stringify(standIn.sid)}; const row = (st.state.liveSessions || []).find(x => x.session_id === sid) || st.state.currentSession; row.waiting_for_input = false; row.waiting_kind = ''; ni.pendingToolBySession.delete(sid); ni.promptOptionsBySession.delete(sid); ni.syncNeedsInputCard(document.getElementById('live-history-messages'), row); return true; })`); // the approval question is taken down at once: the next scenes are not about it, and a slow machine kept it until the chat's next poll (#6755)
             await waitFor(`!document.querySelector('.chat-needs-input')`, 'the approval card to go', 10000);
             await ev(`import(${S} + 'model_chip.js').then(m => m.updateModelChip({ session_id: ${JSON.stringify(standIn.sid)}, name: ${JSON.stringify(standIn.name)}, agent_type: 'claude', model: 'claude-sonnet-5-5', sleeping: false, archived: false }, 'local')).then(() => true)`);
-            await sc('composer: the keys strip', async () => { await ev(`window.setLiveViewMode('terminal'); true`); await phone.open(); }, { min: 7, expect: `!!document.querySelector('[data-agent-action="send-menu-keys"]')?.getClientRects().length` });
+            await sc('composer: the keys strip', async () => { await ev(viewModeJs('terminal')); await phone.open(); }, { min: 7, expect: `!!document.querySelector('[data-agent-action="send-menu-keys"]')?.getClientRects().length` });
             await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`); await waitFor(`document.getElementById('command-pane').classList.contains('chat-mode')`, 'the chat view again', 10000);
             await sc('composer: Stop in place of Send', async () => { await ev(`import(${S} + 'session_header_updates.js').then(m => m.updateWaitingIndicator({ session_id: ${JSON.stringify(standIn.sid)}, name: ${JSON.stringify(standIn.name)}, agent_type: 'claude', working: true })).then(() => true)`); await waitFor(`document.getElementById('mobile-send-btn').classList.contains('is-stop')`, 'Stop in place of Send', 10000); }, { min: 5, expect: `document.getElementById('mobile-send-btn').getAttribute('aria-label') === 'Stop the agent'` });
             await ev(`import(${S} + 'session_header_updates.js').then(m => m.updateWaitingIndicator({ session_id: ${JSON.stringify(standIn.sid)}, name: ${JSON.stringify(standIn.name)}, agent_type: 'claude', working: false })).then(() => true)`);

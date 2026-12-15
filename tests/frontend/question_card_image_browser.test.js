@@ -1,6 +1,7 @@
 // An image into the question card's answer box (#11386, the operator: "a user should be able to paste an image to this screen to direct the agent"): "Or type your own answer" takes a pasted image (or Add image) through the
 // message box's own uploader, shows it as a chip with a remove button inside the card, and sends it WITH the typed words as the answer: the artifact link and the one hint to fetch it, then the text. One upload, one answer, the
 // message box's strip untouched; a picture that is too big or is not one is refused in words. The fetches and the feed are stubbed. 1280 and 390 px.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -39,7 +40,7 @@ const STUB = `
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'history', 'settings');
             await ev(`window.__sessions = ${JSON.stringify(SESSIONS)}; window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-            await ev(`Promise.resolve(window.selectLiveSession('coral-go', 'claude', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+            await ev(`Promise.resolve(window.selectLiveSession('coral-go', 'claude', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
             await coralReady(ev, 'agentSelected', SID);
             await ev(`window.__pendingTool = { tool_use_id: 'q1', tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Which layout?', options: [{ label: 'Compact' }, { label: 'Roomy' }] }] } };
                 window.__promptScreen = { question: 'Which layout?', options: [{ n: 1, label: 'Compact', selected: true, action: 'select' }, { n: 2, label: 'Roomy', action: 'select' }, { n: 3, label: 'Type something.', action: 'text' }, { n: 4, label: 'Chat about this', action: 'chat' }] }; window.__answers = []; window.__uploads = 0; true`);

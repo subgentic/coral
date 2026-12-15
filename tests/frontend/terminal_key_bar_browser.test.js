@@ -1,6 +1,7 @@
 // The phone's terminal key bar (#6676, the phone terminal audit #6669 finding 1): a phone's keyboard has no Esc, Tab, Ctrl or arrows, so the Terminal view gets a row of keys under the terminal: Esc, Tab, Ctrl-C, the four arrows,
 // Enter and | ~ / - (shown and hidden by the Keys chip, #8745), each a 44 px target with a name, two rows with every key on the screen, phone width and the Terminal view only. A tap sends the key to the agent (the keys route, the names the server takes) and leaves focus
 // where it is. The message box says it is a message and not the terminal; the terminal's own input says what it is. 390 and 360 px, 1280 for "not on a desktop"; both themes for contrast. The agent is the harness's mock.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -25,14 +26,14 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
             await coralReady(ev); await ev(STUB);
             await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); localStorage.removeItem('coral-agent-keys'); window.__m.add('tk-a', 'A', 4, { sleeping: false }); true`);
             await select('tk-a');
-            await ev(`window.setLiveViewMode('chat'); true`);
+            await ev(viewModeJs('chat'));
             await waitFor(`!window.__vis('#terminal-statusbar')`, 'the Chat view', 8000);
             await installAudit(ev);
 
             // Chat view: no key bar, and the message box keeps its label
             assert.equal(await ev(`window.__vis('#terminal-key-bar')`), false, at + 'no key bar in the Chat view');
             assert.equal(await ev(`document.getElementById('command-input').getAttribute('aria-label')`), 'Message');
-            await ev(`window.setLiveViewMode('terminal'); true`);
+            await ev(viewModeJs('terminal'));
             await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'the terminal view', 8000);
             if (!mobile) { assert.equal(await ev(`window.__vis('#terminal-key-bar')`), false, at + 'a desktop has a keyboard: no key bar'); continue; }
 
@@ -66,7 +67,7 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
             await setTheme(ev, 'dark');
 
             // back in the Chat view the bar goes
-            await ev(`window.setLiveViewMode('chat'); true`);
+            await ev(viewModeJs('chat'));
             await waitFor(`!window.__vis('#terminal-key-bar')`, 'the key bar to go with the terminal', 8000);
             assert.equal(await ev(`document.getElementById('command-input').getAttribute('aria-label')`), 'Message', at + 'the message box is itself again');
         }

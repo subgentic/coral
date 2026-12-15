@@ -5,6 +5,7 @@
 //  - View-only through the Coral Hub dims Send (and its menu) so it looks unavailable; the CSS named the inline onclick that
 //    #3645 removed, so nothing was dimmed.
 // Drives Chrome over CDP through agent_view_harness.js; run_cdp_suites.mjs finds CDP suites by that name.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 
@@ -32,19 +33,19 @@ const BASE = require('./test_base').BASE;
         console.log('1. A sleeping or archived agent\'s Terminal view keeps its wake bar and drops the typing hint');
         for (const [name, buttons] of [['cs-sleep', ['#sleeping-wake-btn', '#sleeping-restart-btn']], ['cs-arch', ['#sleeping-unarchive-btn', '#sleeping-wake-btn']]]) {
             await select(name);
-            await ev(`window.setLiveViewMode('terminal'); true`);
+            await ev(viewModeJs('terminal'));
             await waitFor(`!!document.getElementById('xterm-container') && getComputedStyle(document.getElementById('xterm-container')).display !== 'none'`, 'the terminal view', 8000);
             assert.equal(await ev(shown('#sleeping-composer')), true, `${name}: the sleeping bar is visible in the Terminal view`);
             for (const b of buttons) assert.equal(await ev(shown(b)), true, `${name}: ${b} is visible`);
             assert.equal(await ev(`getComputedStyle(document.querySelector('#terminal-statusbar .xterm-focus-hint')).display`), 'none', `${name}: no "Click to type" over a terminal that takes no typing`);
-            await ev(`window.setLiveViewMode('chat'); true`);
+            await ev(viewModeJs('chat'));
         }
         await select('cs-awake');
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(viewModeJs('terminal'));
         await waitFor(`!!document.getElementById('xterm-container') && getComputedStyle(document.getElementById('xterm-container')).display !== 'none'`, 'the awake terminal view', 8000);
         assert.equal(await ev(shown('#command-pane')), false, 'an awake agent\'s Terminal view still hides the composer pane (typing goes into the terminal)');
         assert.notEqual(await ev(`getComputedStyle(document.querySelector('#terminal-statusbar .xterm-focus-hint')).display`), 'none', 'and still offers "Click to type"');
-        await ev(`window.setLiveViewMode('chat'); true`);
+        await ev(viewModeJs('chat'));
         console.log('   ✓ sleeping and archived: wake bar and its buttons shown, hint hidden; awake: unchanged');
 
         console.log('2. View-only through the Hub dims Send and its menu, with the reason (#3769 marks the rest)');

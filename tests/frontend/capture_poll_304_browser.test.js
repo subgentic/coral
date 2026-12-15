@@ -1,4 +1,5 @@
 // #26328: deleting a board reserves its name until server restart.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Unchanged terminal polls are 304s (#3439). A real terminal agent on the isolated test server:
 //   1. an idle terminal's polls come back 304 with no body (seen on the wire), and the screen stays
@@ -58,7 +59,7 @@ async function httpJson(method, path, body) {
         await Page.navigate({ url: BASE + '/' });
         await Page.loadEventFired();
         await waitFor(`typeof window.selectLiveSession === 'function'`, 'the dashboard');
-        await ev(`(() => { setLiveViewMode('terminal'); selectLiveSession(${JSON.stringify(sname)}, 'terminal', ${JSON.stringify(sid)}); return true; })()`);
+        await ev(`(async () => { await ${viewModeJs('terminal')}; selectLiveSession(${JSON.stringify(sname)}, 'terminal', ${JSON.stringify(sid)}); return true; })()`);
         // The shell has printed its prompt and the screen stopped changing.
         const settled = async prefix => {
             let last = '';

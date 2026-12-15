@@ -14,6 +14,7 @@
 // Run against an isolated dev server and headless Chrome via CDP. The suite is seven files so the shards run them side by side (#5027, #5443): terminal_switch_<desktop|phone>
 // (1 at 1280 px / 390 px, the idle agent), ..._stream (2, output streaming), ..._agent (after switching to another agent, and the switch made in Terminal view) and
 // terminal_switch_cold (3 and 4); this module is their body, `parts` says which to run ('desktop:idle', 'phone:stream', 'desktop:agent', 'cold' ...).
+const { viewModeJs } = require('./live_view_mode');
 const assert = require('node:assert/strict');
 const CDP = require('./cdp');
 const BASE = require('../test_base').BASE;
@@ -67,7 +68,7 @@ module.exports = parts => (async () => {
         const ink = () => { let n = 0; for (const c of document.querySelectorAll('#xterm-container canvas')) { if (!c.width || !c.height) continue; const g = c.getContext('2d'); if (!g) continue;
             const d = g.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] && ++n > 50) return n; } return n; };
         return { chars, ink }; })()`;
-    const switchToTerminal = async (limitMs = 3000) => ev(`(async () => { const { chars, ink } = ${PROBE}; const t0 = performance.now(); window.setLiveViewMode('terminal');
+    const switchToTerminal = async (limitMs = 3000) => ev(`(async () => { const { chars, ink } = ${PROBE}; const t0 = performance.now(); await ${viewModeJs('terminal')};
         while (performance.now() - t0 < ${limitMs}) { if (chars() > 0 && ink() > 50) return performance.now() - t0; await new Promise(r => setTimeout(r, 4)); }
         return -1; })()`);
     try {
@@ -84,7 +85,7 @@ module.exports = parts => (async () => {
             const streamer = streamFor ? (async () => { while (!stop) { await httpJson('POST', `/api/sessions/live/${encodeURIComponent(streamFor.name)}/send`, { command: `echo tick-${++n}`, agent_type: 'claude', session_id: streamFor.sid }); await sleep(80); } })() : null;
             const ms = [];
             for (let i = 0; i < 20; i++) {
-                await ev(`window.setLiveViewMode('chat'); true`);
+                await ev(viewModeJs('chat'));
                 await sleep(waits[i % 4]);   // sleep-ok: how long Chat view has been showing before the switch is the variable under test (30 ms to 2 s)
                 ms.push(Math.round(await switchToTerminal()));
             }
@@ -109,7 +110,7 @@ module.exports = parts => (async () => {
                 await sleep(1200);   // sleep-ok: lets the selected agent settle in Chat view before the timed switches; there is no completion event for "idle"
                 await toggles(`${vp.width} px, after switching to another agent`);
                 // An agent switch made while the Terminal view is showing paints the new agent's terminal too.
-                await ev(`window.setLiveViewMode('terminal'); true`);
+                await ev(viewModeJs('terminal'));
                 await sleep(600);   // sleep-ok: the agent switch must happen with the Terminal view already settled; a window for nothing to change, not a condition
                 await select(standIns[0]);
                 let t = -1;
@@ -162,9 +163,9 @@ module.exports = parts => (async () => {
         await select(standIns[0]);
         await sleep(1000);   // sleep-ok: lets the page go idle before the link is throttled; there is no completion event for "idle"
         await slow();
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(viewModeJs('terminal'));
         await sleep(200);   // sleep-ok: the Terminal view is left after a fixed 200 ms, the interval under test
-        await ev(`window.setLiveViewMode('chat'); true`);
+        await ev(viewModeJs('chat'));
         await waitFor(`import(${MOD} + 'vendor_loader.js').then(m => m.xtermReady())`, 'the terminal scripts, addons and stylesheet are prefetched', { timeout: 20000 });
         await sleep(600);   // sleep-ok: the agent switch must happen with the Terminal view already settled; a window for nothing to change, not a condition
         const sockets = await ev(`window.__tws.map(s => s.readyState)`);

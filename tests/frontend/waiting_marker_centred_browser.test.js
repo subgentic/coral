@@ -1,6 +1,7 @@
 // The waiting marker stays on the transcript's column (task #24171): its label is centred on the same column as the messages and the message box, at 1280 and 1920 px, with the
 // right sidebar (the files panel) open and collapsed, also with the left rail collapsed, and on a phone (390). Task #24022 drew the marker the width of the chat pane, so with the right sidebar collapsed it sat left of the column.
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server. CORAL_SCREENSHOT_DIR takes the pictures.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -27,7 +28,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`(window._coralGetLiveSessions() || []).some(r => r.session_id === 'wait-agent-id')`, `${w}: the agent is listed`, 8000);
             await ev(`window.selectLiveSession('wait-agent', 'claude', 'wait-agent-id', 'local'); true`);
             await waitFor(`T.state.currentSession?.name === 'wait-agent' && !!document.getElementById('command-input')?.getClientRects().length`, `${w}: the agent is open`, 10000);
-            await ev(`window.setLiveViewMode('chat'); true`);
+            await ev(viewModeJs('chat'));
             await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble, #live-history-messages .message-text').length >= 10`, `${w}: the chat is drawn`, 10000);
             await feed('wait-agent-id', { board_unread: 1, skipped_send: { why: 'the agent has a prompt open', what: 'board message' } }); await settle();
             for (const [right, rail] of mobile ? [[false, false]] : [[false, false], [true, false], [true, true]]) {

@@ -1,6 +1,7 @@
 // The Files panel's changed-files list keeps the reader's place across its periodic refresh (#12520, the operator: "each periodic refresh redraws and loses scroll and open files"). With two files' diffs open, the panel
 // scrolled down into the second and one of its collapsed "unchanged lines" blocks opened, a refresh that brings in one more file (the list moved) must leave: the same scroll position, both diffs open, the same editors
 // (not drawn again from "Loading the changes…"), and the opened block still open. The panel's reads are answered in the page. 1280 px, and 390 px. Drives Chrome over CDP against the isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -47,7 +48,7 @@ const FILES = {
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'changed_files.js'); await m.loadChangedFiles('wp', 'wp-id'); return true; })()`);
             await waitFor(`document.querySelectorAll('#changed-files-list .file-item').length === 2`, `${tag}: the two changed files`, 8000);
             // A file read that lands during real input paints after typing pauses, rather than blocking a key.
-            await ev(`window.setLiveViewMode('chat'); document.getElementById('command-input').focus(); true`);
+            await ev(`(async () => { await ${viewModeJs('chat')}; document.getElementById('command-input').focus(); return true; })()`);
             await client.Input.insertText({ text: 'typing while files arrive' });
             await ev(`window.__files['typing.txt'] = { status: 'added', original: '', current: 'new\\n', additions: 1, deletions: 0 }; import((window.__coralStatic || '/static/') + 'changed_files.js').then(m => m.loadChangedFiles('wp', 'wp-id')).then(() => true)`);
             check(`${tag}: a file arrival does not paint inside the typing burst`, !await ev(`!!document.querySelector('#changed-files-list .file-item[data-filepath="typing.txt"]')`));
@@ -95,7 +96,7 @@ const FILES = {
             check(`${tag}: a retained open slot is never replaced with itself`, await ev(`Element.prototype.replaceWith = window.__replaceWith; window.__selfReplacements === 0`));
             // Exercise the queued callback at the agent-switch boundary before B's read paints.
             // Hold only 300ms timers during this synchronous setup; all timers are restored afterwards.
-            await ev(`window.setLiveViewMode('chat'); document.getElementById('command-input').focus(); true`);
+            await ev(`(async () => { await ${viewModeJs('chat')}; document.getElementById('command-input').focus(); return true; })()`);
             await client.Input.insertText({ text: 'queue A' });
             await ev(`(async () => {
                 const m = await import((window.__coralStatic || '/static/') + 'changed_files.js');

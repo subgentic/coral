@@ -1,6 +1,7 @@
 // The terminal view's controls on a phone are 44 x 44 targets whatever the pointer says (#6689, the phone terminal audit #6669 finding 4): the header's Fit width, Open agent tab and side-panel buttons and the composer's
 // Add image and Send were 22 to 36 px unless the browser reported a coarse pointer (a phone-width window with a mouse, or a phone browser that does not say so), the same width rule the rest of the phone layout follows
 // (max-width: 767px). Here the pointer is fine and the window is 390 or 360 px wide; with a coarse pointer the sizes were already 44 (touch.css). The header does not crowd: nothing overlaps and nothing scrolls sideways.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -19,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
             await coralReady(ev);
             assert.equal(await ev(`matchMedia('(pointer: coarse)').matches`), false, at + 'the pointer is fine');
             await ev(`window.__m.add('th-a', 'A', 4, { sleeping: false }); true`); await select('th-a');
-            await ev(`window.setLiveViewMode('terminal'); true`);
+            await ev(viewModeJs('terminal'));
             await waitFor(`!!document.querySelector('.terminal-header[data-phone-mode="terminal"]')`, 'the terminal chrome', 8000);
             const SEL = ['#terminal-fit-width-btn', '#popout-panel-toggle-btn', '#phone-agent-more-btn', '.phone-terminal-interrupt', '.mobile-send-btn'];
             await waitFor(`!!document.querySelector('#live-session-view .terminal-header[data-more]')`, 'the phone agent row (robot.js sets it once its sheet is loaded)', 8000);

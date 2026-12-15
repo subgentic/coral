@@ -1,5 +1,6 @@
 // The notice pill (#waiting-banner) over the agent view, after QA's first-run walk (#5892, #5895): a sign-in is said once, by the card in the chat (no pill for it), and the Terminal tab shows no
 // waiting pill, which sat on top of the terminal's first lines; a generic "waiting for input" pill still shows over the chat. fetch and the coral WebSocket are stubbed; the terminal is the view's own.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -33,7 +34,7 @@ const SESSIONS = [
         const pill = () => ev(`(() => { const b = document.getElementById('waiting-banner'); const r = b.getBoundingClientRect(); return { hidden: b.hidden, display: getComputedStyle(b).display, h: Math.round(r.height), text: b.textContent.trim() }; })()`);
         const settle = () => ev(`new Promise(r => setTimeout(() => r(true), 1800))`); // the page's own timer, longer than the pill's 1.5 s show delay
         const open = async (name, sid, mode) => {
-            await ev(`Promise.resolve(window.selectLiveSession(${JSON.stringify(name)}, 'claude', ${JSON.stringify(sid)})).then(() => { window.setLiveViewMode(${JSON.stringify(mode)}); return true; })`);
+            await ev(`Promise.resolve(window.selectLiveSession(${JSON.stringify(name)}, 'claude', ${JSON.stringify(sid)})).then(() => ${viewModeJs(mode)})`);
             await waitFor(`!!window.__coralReady && true`, 'ready', 5000);
             await ev(`import((window.__coralStatic || '/static/') + 'session_header_updates.js').then(m => { m.updateWaitingIndicator(window.__sessions.find(s => s.session_id === ${JSON.stringify(sid)})); return true; })`);
             await settle();
@@ -59,7 +60,7 @@ const SESSIONS = [
         assert.ok(p.display !== 'none' && p.h > 0 && /waiting for input/.test(p.text), 'with no card the pill shows: ' + JSON.stringify(p));
 
         console.log('3. the Terminal tab: no waiting pill on top of the terminal');
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(viewModeJs('terminal'));
         await settle();
         p = await pill();
         assert.ok(p.display === 'none' && p.h === 0, 'no pill over the terminal: ' + JSON.stringify(p));

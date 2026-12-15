@@ -5,6 +5,7 @@
 //   not run in the push gate (it skips at once). SOAK=1 runs a 45 s smoke of the same loop, no guard (too few samples); a dispatch of cdp-gate.yml whose suites input names it is the hour: 60 min; SOAK_MINUTES=n overrides either.
 //   SOAK_LEAK_SELFTEST=1 adds a deliberate leak per cycle (a node, a listener and a retained string): the guard must catch it.
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -91,10 +92,10 @@ const settle = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: a soak wa
         let nextSample = start, cycle = 0, posts = 0;
         const view = async (v, i) => {
             const s = sessions[i % sessions.length];
-            if (v === 'chat') { await ev(`window.switchNavTab('agents'); window.selectLiveSession(${JSON.stringify(s.name)}, 'claude', ${JSON.stringify(s.id)}, ''); window.setLiveViewMode('chat'); true`); }
-            else if (v === 'terminal') { await ev(`window.setLiveViewMode('terminal'); true`); }
+            if (v === 'chat') { await ev(`window.switchNavTab('agents'); window.selectLiveSession(${JSON.stringify(s.name)}, 'claude', ${JSON.stringify(s.id)}, ''); ${viewModeJs('chat')}`); }
+            else if (v === 'terminal') { await ev(viewModeJs('terminal')); }
             else if (v === 'board') { await ev(`window.switchNavTab('board'); window.selectBoardProject(${JSON.stringify(board)}); true`); }
-            else { await ev(`window.switchNavTab('agents'); window.setLiveViewMode('chat'); window.switchAgenticTab('artifacts', 'top'); true`); }
+            else { await ev(`(async () => { window.switchNavTab('agents'); await ${viewModeJs('chat')}; window.switchAgenticTab('artifacts', 'top'); return true; })()`); }
             await ev(`${framesJs(3)}`);
         };
         while (Date.now() < end) {

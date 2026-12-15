@@ -5,6 +5,7 @@
 // the agent's own prose stay visible, and more work after a reply starts a new group. Same isolation pattern as the other suites: fetch
 // and the coral WebSocket are stubbed; /chat answers slowly so the initial
 // loads started by session select and tab switch overlap.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const CDP = require('./helpers/cdp');
 const fs = require('fs');
 const BASE = require('./test_base').BASE;
@@ -87,7 +88,7 @@ async function run() {
   // Startup done, except the feed: this suite stubs /ws/coral, so it never connects.
   await coralReady('startup', 'liveList', 'liveListLoaded', 'history', 'settings');
   await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-  await ev(`Promise.resolve(window.selectLiveSession('coral-go', 'claude', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+  await ev(`Promise.resolve(window.selectLiveSession('coral-go', 'claude', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
   await coralReady('agentSelected', 'coral-go');
   await until(`document.querySelectorAll('#live-history-messages .tool-call').length > 0`, 'the first history page');
 
@@ -176,13 +177,13 @@ async function run() {
   const workingBar = await bar();
   check('in chat mode, while the agent works, the command bar keeps just Cancel (Esc) and Send', workingBar.some(t => /^(Cancel|stop)$/i.test(t)) && !workingBar.includes('Esc') && workingBar.length <= 4 && !workingBar.some(t => /Bash|Undo|\u2191|\u2193/.test(t)), JSON.stringify(workingBar));
   await ev(`document.getElementById('command-pane').dataset.canStop = 'false'; true`);
-  await ev(`window.setLiveViewMode('terminal'); true`);
+  await ev(viewModeJs('terminal'));
   // On desktop the bottom command bar is hidden in terminal view on purpose (chat.css: the xterm takes keystrokes itself;
   // mobile keeps it). It still carries the full control set with Esc, which shows on mobile: read it from the DOM.
   const termPaneHidden = await ev(`getComputedStyle(document.getElementById('command-pane')).display === 'none'`);
   const termBar = await ev(`Array.from(document.querySelectorAll('#command-toolbar button')).filter(b => !b.closest('.send-btn-menu')).map(b => (b.textContent || b.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim())`);
   check('terminal mode: the command bar is hidden on desktop but keeps the full control set with Esc', termPaneHidden && termBar.some(t => /^Esc/.test(t)) /* the label holds both words: Esc (terminal) and stop (chat) */ && !termBar.includes('Cancel') && termBar.length > 6, JSON.stringify({ termPaneHidden, termBar }));
-  await ev(`window.setLiveViewMode('chat'); true`);
+  await ev(viewModeJs('chat'));
 
   // A sent message shows as Queued until the transcript records it
   await ev(`document.getElementById('command-input').value = 'Please also fix the header'; window.sendCommand(); true`);
@@ -344,7 +345,7 @@ async function run() {
 
   // Open terminal switches this view without changing the saved Chat default
   await waitEl('#live-history-messages .chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]'); // the confirmed answer above removed its card; the next history read draws the open question again (#26405)
-  const openTerm = await ev(`(() => { const before = localStorage.getItem('coral-live-view-mode'); ${C}.querySelector('.chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]').click(); const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), saved: localStorage.getItem('coral-live-view-mode'), before }; window.setLiveViewMode('chat'); return r; })()`);
+  const openTerm = await ev(`(async () => { const before = localStorage.getItem('coral-live-view-mode'); ${C}.querySelector('.chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]').click(); const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), saved: localStorage.getItem('coral-live-view-mode'), before }; await ${viewModeJs('chat')}; return r; })()`);
   check('Open terminal shows the terminal without changing the saved view choice', !openTerm.chat && openTerm.saved === openTerm.before, JSON.stringify(openTerm));
 
   // A permission prompt: the Notification sets waiting_for_input; PreToolUse says what for

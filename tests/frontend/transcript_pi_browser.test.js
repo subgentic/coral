@@ -5,6 +5,7 @@
 // and the assistant replies show, the tool calls fold into a work group with their commands and outputs, the
 // turn Pi ended with an error is shown, the system prompt entry is not. Then appends a turn while the chat is
 // open to check live polling.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const CDP = require('./helpers/cdp');
 const fs = require('fs');
 const path = require('path');
@@ -46,7 +47,7 @@ async function run() {
   await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
   for (let i = 0; i < 50; i++) { if (await ev(`typeof window._coralSetLiveSessions === 'function' && typeof window.selectLiveSession === 'function'`)) break; await sleep(100); }
   await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-  await ev(`Promise.resolve(window.selectLiveSession('pi-dev', 'pi', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+  await ev(`Promise.resolve(window.selectLiveSession('pi-dev', 'pi', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
   for (let i = 0; i < 40; i++) { if (await ev(`!!document.querySelector('#live-history-messages .message-text')`)) break; await sleep(100); }
 
   const C = `document.getElementById('live-history-messages')`;

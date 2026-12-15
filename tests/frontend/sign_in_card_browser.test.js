@@ -4,6 +4,7 @@
 // done the card goes, and a real usage-limit error shows the CLI's message as the notice. Same
 // isolation pattern as transcript_tools: fetch and the coral WebSocket are stubbed, and the chat
 // reply carries needs_login / login_reason / limit_notice as the server sends them.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
@@ -42,7 +43,7 @@ async function run() {
   await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
   await coralReady('startup', 'liveList', 'liveListLoaded', 'history', 'settings');
   await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-  await ev(`Promise.resolve(window.selectLiveSession('qa-login', 'claude', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+  await ev(`Promise.resolve(window.selectLiveSession('qa-login', 'claude', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
   await coralReady('agentSelected', 'qa-login');
   await cycles(2);
 
@@ -61,10 +62,10 @@ async function run() {
   check('the agent list marks it like other requests: Needs input \u00b7 Sign in', row.key === 'needs_input' && row.label === 'Needs input \u00b7 Sign in' && row.attention, JSON.stringify(row));
 
   // The button opens the terminal view (the saved Chat/Terminal choice stays).
-  const opened = await ev(`(() => { const before = localStorage.getItem('coral-live-view-mode');
+  const opened = await ev(`(async () => { const before = localStorage.getItem('coral-live-view-mode');
     ${C}.querySelector('.chat-needs-input .cni-login-open').click();
     const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), terminalActive: document.querySelector('#chat-status-bar .chat-status-terminal')?.classList.contains('active'), saved: localStorage.getItem('coral-live-view-mode'), before };
-    window.setLiveViewMode('chat'); return r; })()`);
+    await ${viewModeJs('chat')}; return r; })()`);
   check('Open terminal shows the terminal', !opened.chat && opened.terminalActive !== false && opened.saved === opened.before, JSON.stringify(opened));
 
   // Signed in; then the CLI reports its usage limit: the card goes, the notice is the CLI's own text.

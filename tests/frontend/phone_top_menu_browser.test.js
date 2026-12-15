@@ -1,6 +1,7 @@
 // #9021 (the Operator, phone shot): reclaim space on the agent page under 640 px. The top row (the view dropdown, Home, Settings, the account) is ONE hamburger button that names the view and opens the views, Home, Saved,
 // Settings, Themes (and on the Hub the account); the chips under the composer (Model and thinking, Keys) are items of the chevron beside Send. 44 px targets, Escape closes both menus. 640 to 767 px keeps the dropdown and
 // the buttons. 390 px, light and dark; a mock agent is open. Drives Chrome over CDP through agent_view_harness.js.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { connect } = require('./agent_view_harness');
@@ -73,7 +74,7 @@ const { coralReady } = require('./helpers/wait');
             await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape' }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape' });
             await waitFor(`document.getElementById('phone-agent-more-btn-menu').hidden`, 'Escape closes header More', 4000);
             assert.equal(await ev(`document.activeElement?.id`), 'phone-agent-more-btn', 'focus returns to header More');
-            await ev(`window.setLiveViewMode('terminal'); true`);
+            await ev(viewModeJs('terminal'));
             await waitFor(`document.querySelector('#live-session-view .terminal-header').dataset.phoneMode === 'terminal'`, 'the terminal header');
             await phone.open();
             assert.ok(await ev(`${vis('#phone-agent-more-btn-menu [data-agent-action="send-menu-keys"]')}.length === 1`), 'Keys is in header More in terminal view');

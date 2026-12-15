@@ -1,6 +1,7 @@
 // The waiting pill and the card in the chat say the same thing, so the pill is not drawn beside the card while the card is ON SCREEN (#5895); scrolled away from it (up in a long chat, a phone with no
 // sidebar and only a small dot in the header) the pill is the cue again. Held, at 1280 and 390 px, for a permission wait and for a sign-in: at the bottom (card in view) no pill; at the top of a long chat
 // the pill is shown with its words; back at the bottom it is gone again. fetch and the coral WebSocket are stubbed.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -36,7 +37,7 @@ const SESSIONS = [
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-            await ev(`Promise.resolve(window.selectLiveSession(${JSON.stringify(name)}, 'claude', ${JSON.stringify(sid)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+            await ev(`Promise.resolve(window.selectLiveSession(${JSON.stringify(name)}, 'claude', ${JSON.stringify(sid)})).then(() => ${viewModeJs('chat')})`);
             await waitFor(`document.querySelectorAll('#live-history-messages > *').length > 20 && !!document.querySelector('#live-history-messages > .chat-needs-input')`, `${tag}: the long chat and its card`, 15000);
             await ev(`import((window.__coralStatic || '/static/') + 'session_header_updates.js').then(m => { m.updateWaitingIndicator(window.__sessions.find(s => s.session_id === ${JSON.stringify(sid)})); return true; })`);
             assert.ok(await scrollTo('bottom'), `${tag}: the chat scrolls`);

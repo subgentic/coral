@@ -4,6 +4,7 @@
 // view. Plus (#4086): a sleeping agent's wake bar, the Launch dialog's second step, the Servers tab with a hub fixture, the terminal with real
 // xterm output (a fake terminal socket), landscape at 640 x 320 and 200 percent text on the home and agent views. A real board on the test
 // server, mock agents. Run against an isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 
@@ -57,7 +58,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await scan('agents list');
             await ev(`window.selectLiveSession('phone-bot-with-a-long-name', 'claude', 'phone-bot-with-a-long-name-id', 'local'); true`); await settle(1800);
             await scan('agent chat');
-            await ev(`window.setLiveViewMode('terminal'); true`); await settle(1500); await scan('agent terminal'); await ev(`window.setLiveViewMode('chat'); true`); await settle(500);
+            await ev(viewModeJs('terminal')); await settle(1500); await scan('agent terminal'); await ev(viewModeJs('chat')); await settle(500);
             for (const tab of ['history', 'automations', 'tokens', 'docs', 'board']) { await ev(`window.switchNavTab('${tab}'); true`).catch(() => {}); await settle(1500); await scan('tab ' + tab); }
             await ev(`window.switchNavTab('agents'); true`); await settle(500);
             // the side panel overlay: Tasks and Board
@@ -102,10 +103,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`window.selectLiveSession('archived-bot', 'claude', 'archived-bot-id', 'local'); true`); await settle(1500);
             await scan('archived agent (unarchive bar)');
             // the terminal with real xterm output
-            await ev(`window.selectLiveSession('phone-bot-with-a-long-name', 'claude', 'phone-bot-with-a-long-name-id', 'local'); window.setLiveViewMode('terminal'); true`);
+            await ev(`window.selectLiveSession('phone-bot-with-a-long-name', 'claude', 'phone-bot-with-a-long-name-id', 'local'); ${viewModeJs('terminal')}`);
             await waitFor(`!!window.__tws && !!document.querySelector('#xterm-container .xterm')`, 'the terminal', 15000);
             await ev(`(() => { const b = new TextEncoder().encode(Array.from({ length: 80 }, (_, i) => 'line ' + i + ' of the build output with a fairly long line of text that wraps at phone width\\r\\n').join('')); window.__tws.onmessage({ data: b.buffer }); return true; })()`); await settle(1200);
-            await scan('terminal with output'); await ev(`window.setLiveViewMode('chat'); true`); await settle(500);
+            await scan('terminal with output'); await ev(viewModeJs('chat')); await settle(500);
             // the Launch dialog, step 1 and step 2 (and the Agent Configuration section open)
             await ev(`document.querySelector('[data-on-click="launch-show"]').click(); true`); await settle(1000);
             await scan('launch dialog step 1', '#launch-modal');

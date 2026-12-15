@@ -14,6 +14,7 @@
 //      with the setting on.
 //
 // Drives Chrome over CDP (chrome-remote-interface); run_cdp_suites.mjs finds CDP suites by that name.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 require('./helpers/requires_tmux')('terminal_fit_width_browser');
 const { execFileSync } = require('./helpers/child_process.js');
@@ -146,7 +147,7 @@ async function openTab({ contextId, width, height, mobile, fakeHubView = false, 
     };
     const load = async () => {
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
-        await waitFor(`typeof window.selectLiveSession === 'function' && typeof window.setLiveViewMode === 'function'`, 'the dashboard');
+        await waitFor(`typeof window.selectLiveSession === 'function'`, 'the dashboard');
     };
     // Leave the dashboard before closing: a closing tab loses its emulated size (#3422 test notes).
     // The sockets are closed first: a tab that is going away can lose its emulated phone (the pointer and the size) a moment before the navigation ends, and on a Linux runner the dashboard then fit itself as a desktop window and set the shared pane (68x8,
@@ -170,7 +171,7 @@ async function openTab({ contextId, width, height, mobile, fakeHubView = false, 
 
 // Shows agent `a` in the terminal view and waits until the xterm renders the pane (cols x rows).
 async function show(tab, a, pane) {
-    await tab.ev(`(() => { setLiveViewMode('terminal'); selectLiveSession(${JSON.stringify(a.name)}, 'terminal', ${JSON.stringify(a.sid)}); return true; })()`);
+    await tab.ev(`(async () => { await ${viewModeJs('terminal')}; selectLiveSession(${JSON.stringify(a.name)}, 'terminal', ${JSON.stringify(a.sid)}); return true; })()`);
     if (!pane) return tab.waitFor(`(async () => { const v = await ${VIEW}; return v && v.wsOpen && v.cols > 0 && v.screenW > 0 ? v : null; })()`, 'the xterm'); // a window that owns the pane sizes it to itself
     // A window an earlier step opened (a desktop one sizes the shared pane to itself, 69x42) can size the pane back while this one waits: when the pane is not the size asked for after a few seconds, ask for it again, then wait again.
     const want = `(async () => { const v = await ${VIEW}; return v && v.wsOpen && v.cols === ${pane.cols} && v.rows === ${pane.rows} && v.screenW > 0 ? v : null; })()`;
@@ -324,7 +325,7 @@ function assertFits(v, what) {
         tabs.push(desk);
         await desk.ev(`localStorage.setItem('coral-terminal-fit-width', '1'); true`);
         await desk.load();
-        await desk.ev(`(() => { setLiveViewMode('terminal'); selectLiveSession(${JSON.stringify(A.name)}, 'terminal', ${JSON.stringify(A.sid)}); return true; })()`);
+        await desk.ev(`(async () => { await ${viewModeJs('terminal')}; selectLiveSession(${JSON.stringify(A.name)}, 'terminal', ${JSON.stringify(A.sid)}); return true; })()`);
         v = await desk.waitFor(`(async () => { const v = await ${VIEW}; return v && v.wsOpen && !v.following && v.sent > 0 ? v : null; })()`, 'the desktop sizing the pane');
         // the pane is sized first and the Settings font and the hidden toggle follow it a moment later (the follow state turns off, then the font and the button are redrawn): wait for them as the phone steps do, and say what the window showed if they never come (#10621)
         try { v = await settled(desk, 'the Settings font and no toggle on a desktop that sets the size', `v.font === 13 && v.btn && v.btn.shown === false`); }
@@ -342,7 +343,7 @@ function assertFits(v, what) {
         tabs.push(deskHub);
         await deskHub.ev(`localStorage.setItem('coral-terminal-fit-width', '1'); true`);
         await deskHub.load();
-        await deskHub.ev(`(() => { setLiveViewMode('terminal'); selectLiveSession(${JSON.stringify(A.name)}, 'terminal', ${JSON.stringify(A.sid)}); return true; })()`);
+        await deskHub.ev(`(async () => { await ${viewModeJs('terminal')}; selectLiveSession(${JSON.stringify(A.name)}, 'terminal', ${JSON.stringify(A.sid)}); return true; })()`);
         v = await deskHub.waitFor(`(async () => { const v = await ${VIEW}; return v && v.wsOpen && v.following && v.btn && v.btn.pressed === 'true' ? v : null; })()`, 'the desktop following a pane with fit on');
         assert.ok(v.font >= DESKTOP_MIN_FONT, `a desktop never fits below ${DESKTOP_MIN_FONT} px (it was ${v.font}, ${v.cols} columns in ${v.clientW} px)`);
         console.log(`   ✓ ${v.font} px at 1280 px with ${v.cols} columns in ${v.clientW} px (${v.scrolls ? 'the rest scrolls' : 'all fit'}), never below ${DESKTOP_MIN_FONT}`);

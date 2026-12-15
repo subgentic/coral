@@ -1,5 +1,6 @@
 // A phone's chat controls are 44 px touch targets (#16356, Beta Tester's walk #16339): the prompt card's Open terminal and Dismiss (they were 81x26 and 44x26) and the composer's image button (33x33), in the
 // chat view at 390 and 360 px, in a window up to 767 px wide with a mouse, and on a touch screen of any width (a phone turned sideways, a tablet). On a wide screen the card's links keep their small size. The card is drawn on its own as dismiss_wait_browser does.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -17,7 +18,7 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`import((window.__coralStatic || '/static/') + 'settings_core.js').then(m => m.applyTheme('${theme}')).then(() => true)`);
             await ev(`window.__m.add('ct-a', 'A', 4, { sleeping: false }); true`); await select('ct-a');
-            await ev(`window.setLiveViewMode && window.setLiveViewMode('chat'); true`);
+            await ev(viewModeJs('chat'));
             await waitFor(`!!document.querySelector('.attach-image-btn')?.checkVisibility()`, `${tag}: the composer`, 10000);
             await ev(`window.__row = { session_id: 'ct-id', name: 'claude-ct-id', display_name: 'Agent 1', agent_type: 'claude', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to run: npm test', waiting_since: new Date().toISOString(), status: 'idle', server: 'local' };
                 window.__host = document.createElement('div'); window.__host.id = 'ct-host'; window.__host.style.cssText = 'position:fixed;left:0;right:0;bottom:120px;z-index:9999;background:var(--bg-primary)'; document.body.append(window.__host);

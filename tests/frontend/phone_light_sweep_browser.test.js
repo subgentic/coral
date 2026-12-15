@@ -3,6 +3,7 @@
 // (a hub fixture), Settings (every tab) and every dialog, the Launch dialog's two steps, the artifact viewer with its comments sheet: the page is not wider than the screen, no control clipped off an edge,
 // no text cut without an ellipsis, every control 44 x 44 px, and every piece of text 4.5:1 (3:1 for large text and icons) against what is behind it (helpers/contrast.js).
 // CORAL_SCREENSHOT_DIR keeps one screenshot per scene. Run against an isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -67,7 +68,7 @@ const TASKS = ['Fix the lock taken twice in the update path of the store', 'Writ
         await ev(`window.selectLiveSession('phone-bot-with-a-long-name', 'claude', 'phone-bot-with-a-long-name-id', 'local'); true`); await settle(1800);
         await scan('agent chat'); await picker('agent chat');
         await ev(`document.querySelector('.code-block') && document.querySelector('.code-block').scrollIntoView({ block: 'center' }); true`); await settle(500); await scan('agent chat, code block');
-        await ev(`window.setLiveViewMode('terminal'); true`); await settle(1500); await scan('agent terminal'); await picker('agent terminal'); await ev(`window.setLiveViewMode('chat'); true`); await settle(500);
+        await ev(viewModeJs('terminal')); await settle(1500); await scan('agent terminal'); await picker('agent terminal'); await ev(viewModeJs('chat')); await settle(500);
         for (const tab of ['history', 'automations', 'tokens', 'docs', 'board', 'hub-inbox']) { await ev(`window.switchNavTab('${tab}'); true`).catch(() => {}); await settle(1500); await scan('tab ' + tab); await picker('tab ' + tab); }
         await ev(`window.switchNavTab('agents'); true`); await settle(500);
         await ev(`window.switchNavTab('agents'); true`); await settle(500);

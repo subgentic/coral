@@ -1,5 +1,6 @@
 // #16464: real composer/send, mock CLI, Claude JSONL reader and live chat.
 // No live-list, history or send responses are mocked. The runner owns all data.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -14,7 +15,7 @@ if (process.platform === 'win32') { console.log('SKIP shell mock wrapper on Wind
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'coral-midturn-')));
     let originalCli, row;
     const messages = ['MIDTURN-PLAIN Please focus on this test', 'MIDTURN-QUEUED Please prepare a test build'];
-    const select = async () => { await ev(`(async()=>{await window.selectLiveSession(${JSON.stringify(row.session_name || row.name)},'claude',${JSON.stringify(row.session_id)},'');window.setLiveViewMode('chat');return true;})()`); };
+    const select = async () => { await ev(`(async()=>{await window.selectLiveSession(${JSON.stringify(row.session_name || row.name)},'claude',${JSON.stringify(row.session_id)},'');await ${viewModeJs('chat')};return true;})()`); };
     const delivered = async label => {
         await waitFor(`(()=>{const c=document.getElementById('live-history-messages');const turns=[...c.querySelectorAll('.human:not(.pending) .message-text')].map(e=>e.textContent);return ${JSON.stringify(messages)}.every(t=>turns.some(s=>s.includes(t)))&&!c.querySelector('.chat-bubble.pending');})()`, label, 20000);
         console.log('PASS', label);

@@ -3,6 +3,7 @@
 // generous bottom padding and a sweep of window heights (so every remainder of height over row height comes up), on the real xterm with a
 // fake terminal socket: the last row ends inside the padding box, the fit used every row that fits, and the last resize sent to the
 // server is the size on screen. Run against an isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -28,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev);
         await ev(`localStorage.setItem('coral-live-view-mode', 'terminal'); window.__m.add('fit-bot', 'A', 3, { sleeping: false }); (async () => { const x = await import((window.__coralStatic || '/static/') + 'xterm_renderer.js'); window.__term = x.getTerminal; })(); true`);
         await sleep(700); // sleep-ok: layout settles over a few frames; there is no completion event
-        await ev(`window.selectLiveSession('fit-bot', 'claude', 'fit-bot-id', 'local'); window.setLiveViewMode('terminal'); true`);
+        await ev(`window.selectLiveSession('fit-bot', 'claude', 'fit-bot-id', 'local'); ${viewModeJs('terminal')}`);
         await waitFor(`!!window.__tws && !!document.querySelector('#xterm-container .xterm')`, 'the terminal', 15000);
         await ev(`document.getElementById('xterm-container').style.paddingBottom = '20px'; true`);
         await sleep(600); // sleep-ok: layout settles over a few frames; there is no completion event

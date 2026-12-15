@@ -2,6 +2,7 @@
 // no script and showing no dialog, for 20 s, right after the switch back to Chat. This suite is that loop alone, with every page call raced against a step limit; when a step stalls it ends the browser's trace
 // (started before the loop, with the main thread's work in it) and prints what the renderer was busy with: the longest tasks of its main thread by name and, for a function call, its script, so the next stall names
 // its cause. ROUNDS=n (default 40), TERMINAL_STEP_MS=n (default 15000). A real agent is not needed: the mock agent the other suites use has no terminal, and the stall was seen with it.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const THROTTLE = Number(process.env.THROTTLE || 1);
@@ -46,7 +47,7 @@ const logs = []; const say = (...a) => { const l = a.join(' '); logs.push(l); co
         for (let n = 0; n < ROUNDS; n++) {
             round = n;
             await ev(`(() => { const s = T.state.liveSessions[${n} % 3]; window.selectLiveSession(s.name, 'claude', s.session_id, ''); return true; })()`);
-            for (const v of ['chat', 'terminal', 'chat']) { if (v === 'terminal') await rawEv(`window.__rz = []; true`); const t0 = Date.now(); await ev(`window.setLiveViewMode(${JSON.stringify(v)}); true`); const dt = Date.now() - t0; if (dt > 500) slow.push(`round ${n} ${v} ${dt} ms`); if (v === 'terminal' && n > 0) { await settle(250); const rz = await ev(`window.__rz.slice()`), settled = await ev(`window.__coralTest.getTerminal().rows`);
+            for (const v of ['chat', 'terminal', 'chat']) { if (v === 'terminal') await rawEv(`window.__rz = []; true`); const t0 = Date.now(); await ev(viewModeJs(v)); const dt = Date.now() - t0; if (dt > 500) slow.push(`round ${n} ${v} ${dt} ms`); if (v === 'terminal' && n > 0) { await settle(250); const rz = await ev(`window.__rz.slice()`), settled = await ev(`window.__coralTest.getTerminal().rows`);
                     // the first fit after the switch asks for the rows the terminal settles at (#5407): no overshoot (a row height read a frame late asked for 2,339 and 113,987), no collapse to a row
                     if (rz.length && (rz[0] !== settled || Math.max(...rz) > settled || Math.min(...rz) < Math.min(settled, 2))) throw new Error(`round ${n}: the fits after the switch asked for ${JSON.stringify(rz)} rows and the terminal settled at ${settled}`); }
                 await settle(15); }

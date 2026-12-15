@@ -1,6 +1,7 @@
 // The terminal with the phone's on-screen keyboard open (#6694, the phone terminal audit #6669 finding 5): at 390 x 464 (the keyboard takes 55% of an 844 px screen) the terminal had 130 px, 10 rows, under the
 // sign-in banner, the Model and Thinking chips, the status bar and a three-line message box. While the keyboard is open on a phone (a coarse pointer, phone width, the viewport under 75% of its height) the banner, the chips and the
 // status bar step aside and the message box is one line; the key bar stays; they all come back when the keyboard closes. A desktop window, and a narrow window with a mouse, are not a phone with a keyboard: nothing changes there.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -20,7 +21,7 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev);
             await ev(`window.__m.add('kb-a', 'A', 4, { sleeping: false }); true`); await select('kb-a');
-            await ev(`window.setLiveViewMode('terminal'); true`);
+            await ev(viewModeJs('terminal'));
             await waitFor(`!!document.querySelector('.terminal-header[data-phone-mode="terminal"]')`, 'the terminal view chrome', 8000);
             await ev(`document.getElementById('model-chip-bar').hidden = false; true`); // the chips show once the agent's model is known: here they are made to show
             const closed = await boxes();

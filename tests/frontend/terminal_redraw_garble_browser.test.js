@@ -5,6 +5,7 @@
 // lines, wrapped at its terminal's size), and the viewer's screen must equal it. Runs on pty (the default). On tmux a line can land twice after a reconnect (the backend follow-up to
 // task #26603); that follow-up adds this suite to CROSS_SUITES, where tmux's own screen is checked too.
 'use strict';
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 if (process.platform === 'win32') { console.log('terminal_redraw_garble_browser: SKIPPED, the stand-in program is a POSIX one'); process.exit(0); }
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -98,7 +99,7 @@ process.stdin.resume();`;
         const quiet = () => require('./helpers/wait').bind(ev).waitStable(`import(${mod}).then(m => { const t = m.getTerminal(), b = t.buffer.active; return [b.length, b.baseY, b.getLine(b.length - 1)?.translateToString(true), b.getLine(b.length - 2)?.translateToString(true)]; })`, 'the stream went quiet', 600, { timeout: 8000 });
 
         // 1. connect while it streams
-        await ev(`setLiveViewMode('terminal');selectLiveSession(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local');true`);
+        await ev(`(async () => { await ${viewModeJs('terminal')};selectLiveSession(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local'); return true; })()`);
         await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen())`, 'terminal open', 15000);
         await streaming(); await check('connect while streaming');
         // a long turn while the terminal is open, then chat and back: the replay is cut and holds changed cells only
@@ -106,16 +107,16 @@ process.stdin.resume();`;
         for (let i = 0; i < 200 && !fs.existsSync(path.join(DIR, 'burst')); i++) await ev(`new Promise(r => setTimeout(r, 50))`); // sleep-ok: the program writes a file when its burst is out
         assert.ok(fs.existsSync(path.join(DIR, 'burst')), 'fixture: the program ran its long turn');
         await check('a long turn, watched');
-        await ev(`setLiveViewMode('chat');true`); await streaming();
-        await ev(`setLiveViewMode('terminal');true`);
+        await ev(viewModeJs('chat')); await streaming();
+        await ev(viewModeJs('terminal'));
         await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen())`, 'terminal open after the long turn', 15000);
         await streaming(); await check('chat and back after a long turn');
         // 2. the window resizes while it streams
         await size(1000, 760); await streaming(); await check('window narrower');
         await size(1280, 900); await streaming(); await check('window wider');
         // 3. chat and back
-        await ev(`setLiveViewMode('chat');true`); await streaming();
-        await ev(`setLiveViewMode('terminal');true`);
+        await ev(viewModeJs('chat')); await streaming();
+        await ev(viewModeJs('terminal'));
         await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen())`, 'terminal open again', 15000);
         await streaming(); await check('chat and back');
         // 3b. back from chat with the agent quiet, the page hands xterm a scroll event at the hidden container's position, 0, the top of the scrollback (Chrome sends one when a
@@ -123,8 +124,8 @@ process.stdin.resume();`;
         await streaming(); // it streams again: the last check's resume is in (a resume and a pause sent close together arrive in signal order, the pause first)
         process.kill(pid, 'SIGUSR1'); seq++;
         for (let i = 0; i < 100; i++) { try { if (JSON.parse(fs.readFileSync(path.join(DIR, 'expect.json'), 'utf8')).seq === seq) break; } catch {} await ev(`new Promise(r => setTimeout(r, 20))`); }
-        await ev(`setLiveViewMode('chat');true`);
-        await ev(`setLiveViewMode('terminal');true`);
+        await ev(viewModeJs('chat'));
+        await ev(viewModeJs('terminal'));
         await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen())`, 'terminal open, the agent quiet', 15000);
         await quiet();
         await ev(`(() => { const v = document.querySelector('.xterm-viewport'); v.scrollTop = 0; v.dispatchEvent(new Event('scroll')); return true; })()`);
@@ -138,7 +139,7 @@ process.stdin.resume();`;
         await ev(`import(${mod}).then(m=>{m.sendTerminalInputWs('\\x1b');return true})`);
         await waitFor(`import(${mod}).then(m=>m.terminalScreenText().includes('Interrupted'))`, 'the program got the Esc (it drew the panel)', 8000);
         await check('interrupt');
-        await ev(`setLiveViewMode('chat');true`); await ev(`setLiveViewMode('terminal');true`);
+        await ev(viewModeJs('chat')); await ev(viewModeJs('terminal'));
         await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen())`, 'terminal open after interrupt', 15000);
         await check('reopen after the interrupt');
         assert.deepEqual(problems, [], 'the terminal must show what the pane shows:\n' + problems.join('\n'));

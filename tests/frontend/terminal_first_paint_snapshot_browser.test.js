@@ -2,6 +2,7 @@
 // status line) leaves a replay tail with no copy of the rest of the screen once its output passes the replay size: the first paint showed the prompt half drawn (options missing) until the app redrew.
 // Stand-in agent on a real tmux pane (helpers/stand_in_agent.js): the prompt is drawn once, then 400 KB of status-line updates follow; the viewer's first screen must equal tmux's own (capture-pane).
 'use strict';
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 require('./helpers/requires_tmux')('terminal_first_paint_diff_browser');
 const fs = require('node:fs'), path = require('node:path');
@@ -31,7 +32,7 @@ setInterval(() => {}, 1000);`);
         await Page.enable(); await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
         await waitFor(`typeof selectLiveSession==='function'`, 'dashboard');
-        await ev(`setLiveViewMode('terminal');selectLiveSession(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local');true`);
+        await ev(`(async () => { await ${viewModeJs('terminal')};selectLiveSession(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local'); return true; })()`);
         await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>{m.state.currentSession.hubReadOnly=true;return true})`); // a viewer that only watches: the pane keeps its size
         // The first connection fits this window and resizes the pane (to something other than 120x40) a moment after it opens: let that land before the pane is put back, or it would land after (as in task #26553).
         for (let i = 0; i < 150 && tmux('display-message', '-p', '-t', `=${agent.name}:0.0`, '#{pane_width}x#{pane_height}').trim() === '120x40'; i++) await new Promise(r => setTimeout(r, 100)); // sleep-ok: waiting for the server to apply the first connection's resize, no event

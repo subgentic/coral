@@ -20,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`window.__m.add('oat-a', 'A', 4, { sleeping: false, session_id: 'oat-sid' }); true`);
             await ev(`window.switchNavTab('agents'); Promise.resolve(window._coralLoadLiveSessions && window._coralLoadLiveSessions()).then(() => true)`);
             await waitFor(`document.querySelectorAll('#mobile-agent-list .sidebar-kebab-btn[aria-controls^="kebab-agent-"]').length >= 1`, 'an agent row', 10000);
-            const hdr = await ev(`(async () => { window.setLiveViewMode && 0; return getComputedStyle(document.getElementById('terminal-open-window-link')).display; })()`);
+            const hdr = await ev(`(async () => { return getComputedStyle(document.getElementById('terminal-open-window-link')).display; })()`);
             assert.equal(hdr, 'none', at + 'the header has no Open agent tab');
             await ev(`document.querySelector('#mobile-agent-list .sidebar-kebab-btn[aria-controls^="kebab-agent-"]').click(); true`);
             await waitFor(`!!document.querySelector('.overflow-menu-open-window') && document.querySelector('.overflow-menu-open-window').checkVisibility()`, 'the Open agent tab item in the agent\'s menu', 6000);

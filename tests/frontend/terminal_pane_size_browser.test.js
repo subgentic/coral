@@ -19,6 +19,7 @@
 // After each of 7-10 the owner's window still matches the pane.
 //
 // Drives Chrome over CDP (chrome-remote-interface); run_cdp_suites.mjs finds CDP suites by that name.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 require('./helpers/requires_tmux')('terminal_pane_size_browser');
 const { safePaused } = require('./helpers/paused');
@@ -162,7 +163,7 @@ async function matches(tab, tmuxName, what, ms = 10000) {
 }
 
 async function select(tab, a) {
-    await tab.ev(`(() => { setLiveViewMode('terminal'); selectLiveSession(${JSON.stringify(a.name)}, 'terminal', ${JSON.stringify(a.sid)}); return true; })()`);
+    await tab.ev(`(async () => { await ${viewModeJs('terminal')}; selectLiveSession(${JSON.stringify(a.name)}, 'terminal', ${JSON.stringify(a.sid)}); return true; })()`);
     await tab.waitFor(`(async () => { const x = await ${XTERM}; return !!x && x.wsOpen; })()`, `the terminal socket for ${a.name}`);
     // A window decides whether it is the session's interactive owner over 200 ms (ownership.js OWNER_PING_MS).
     await sleep(400); // sleep-ok: no event says the 200 ms ownership ping has settled
@@ -183,7 +184,7 @@ async function select(tab, a) {
 
         const main = await openTab(BASE + '/');
         tabs.push(main);
-        await main.waitFor(`typeof window.selectLiveSession === 'function' && typeof window.setLiveViewMode === 'function'`, 'the dashboard');
+        await main.waitFor(`typeof window.selectLiveSession === 'function'`, 'the dashboard');
 
         console.log('1. The owner window on open');
         await select(main, A);
@@ -203,10 +204,10 @@ async function select(tab, a) {
 
         console.log('3. Chat -> terminal, resized while in chat');
         const wide = m.p.cols;
-        await main.ev(`setLiveViewMode('chat'); true`);
+        await main.ev(viewModeJs('chat'));
         await main.size(1200, 800);
         await sleep(300); // sleep-ok: negative check, the hidden terminal must not be fitted to zero meanwhile
-        await main.ev(`setLiveViewMode('terminal'); true`);
+        await main.ev(viewModeJs('terminal'));
         m = await matches(main, A.name, 'after chat -> terminal');
         assert.ok(m.p.cols < wide && m.p.cols > 20, `the terminal's new width (${m.p.cols}), not the old (${wide}) or a zero-size one`);
         console.log(`   ✓ pane ${m.p.cols} cols after returning to the terminal`);

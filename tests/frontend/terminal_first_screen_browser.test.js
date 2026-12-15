@@ -1,5 +1,6 @@
 // #26183: a 220x78 screen must survive the first phone attach without a key.
 'use strict';
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert=require('node:assert/strict');
 require('./helpers/requires_tmux')('terminal_first_screen_browser');
 const fs=require('node:fs'),path=require('node:path');
@@ -23,7 +24,7 @@ const api=async(method,route,body)=>{const r=await fetch(BASE+route,{method,head
   await Page.enable();await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});await Emulation.setTouchEmulationEnabled({enabled:true});
   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();
   await waitFor(`typeof selectLiveSession==='function'`,'dashboard');
-  await ev(`setLiveViewMode('terminal');selectLiveSession(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local');true`);
+  await ev(`(async () => { await ${viewModeJs('terminal')};selectLiveSession(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local'); return true; })()`);
   const mod=`(window.__coralStatic||'/static/')+'xterm_renderer.js'`;
   await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen()&&m.getTerminal()?.cols===220&&m.getTerminal()?.rows===78)`,'pane dimensions',15000);
   // Flush xterm's parser queue before comparing its screen with the real pane.

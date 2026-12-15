@@ -1,5 +1,6 @@
 // #13421: wake with no browser attached, then render an empty-log capture at
 // 137x42. Snapshot rows start at column zero; a reconnect repairs a dead pipe.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 require('./helpers/requires_tmux')('terminal_restart_replay_browser');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -71,7 +72,7 @@ const q = s => "'" + s.replaceAll("'", "'\\''") + "'";
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
         await waitFor(`typeof window.selectLiveSession === 'function'`, 'dashboard');
         await waitFor(`matchMedia('(max-width: 767px)').matches`, 'viewer layout');
-        await ev(`setLiveViewMode('terminal'); selectLiveSession(${JSON.stringify(standIn.name)}, 'claude', ${JSON.stringify(standIn.sid)}, 'local'); true`);
+        await ev(`(async () => { await ${viewModeJs('terminal')}; selectLiveSession(${JSON.stringify(standIn.name)}, 'claude', ${JSON.stringify(standIn.sid)}, 'local'); return true; })()`);
         const modulePath = `(window.__coralStatic || '/static/') + 'xterm_renderer.js'`;
         await waitFor(`(async()=>{const m=await import(${modulePath});return m.isTerminalWsOpen()&&m.getTerminal()?.cols===137&&m.getTerminal()?.rows===42&&m.terminalScreenText().includes('REPLAY_GAMMA')})()`, 'captured replay at 137x42', 15000);
         const rows = await ev(`(async()=>{const t=(await import(${modulePath})).getTerminal();return Array.from({length:t.buffer.active.length},(_,i)=>t.buffer.active.getLine(i)?.translateToString(true)||'')})()`);

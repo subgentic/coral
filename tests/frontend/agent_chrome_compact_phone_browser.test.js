@@ -1,4 +1,5 @@
 // #26220: generic phone chat/terminal chrome. Team identity, roster and Needs are #26217's.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
@@ -17,7 +18,7 @@ const FAKE = `(() => { const R=window.WebSocket; class Fake { constructor(url) {
    await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await quietLaunchNotice(Page,ev,BASE+'/'); await install(); await coralReady();
    await ev(`T.state.settings.terminal_font_size=13; window.__m.add('phone-chrome','A',8,{sleeping:false,display_name:'Demo Shell'}); true`); await select('phone-chrome');
    for(const mode of ['terminal','chat']) {
-    await ev(`window.setLiveViewMode('${mode}'); true`);
+    await ev(viewModeJs(mode));
     await waitFor(mode==='terminal'?`!!window.__phoneTerminal && !!document.querySelector('#xterm-container .xterm')`:`!!document.getElementById('live-history-messages')?.getClientRects().length`,'the '+mode+' workspace',15000);
     if(mode==='terminal') {
      await waitFor(`window.__phoneTerminal.readyState===1`, 'terminal connected');

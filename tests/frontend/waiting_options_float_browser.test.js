@@ -3,6 +3,7 @@
 // neither the message box nor the transcript (0 px). Close, Escape and a click outside close it; Close and Escape give focus back to Options. Phone targets are 44 px. The terminal
 // view keeps the line above the box. At 1280 and 390 px. WAIT_SHOTS_ONLY=1 takes only the pictures (the before shots on a build without the change).
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const SHOTS_ONLY = !!process.env.WAIT_SHOTS_ONLY;
 const assert = SHOTS_ONLY ? { ok() {}, equal() {}, match() {} } : require('node:assert/strict');
 const fs = require('node:fs');
@@ -36,7 +37,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             if (!SHOTS_ONLY) {
             await ev(`window.selectLiveSession('wait-agent', 'claude', 'wait-agent-id', 'local'); true`);
             await waitFor(`T.state.currentSession?.name === 'wait-agent' && !!document.getElementById('command-input')?.getClientRects().length`, at + 'the agent is open', 10000);
-            await ev(`window.setLiveViewMode('chat'); true`);
+            await ev(viewModeJs('chat'));
             await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble, #live-history-messages .message-text').length >= 10`, at + 'the chat is drawn', 10000);
             await ev(`(() => { const c = document.getElementById('live-history-messages'); c.scrollTop = c.scrollHeight; return true; })()`); await settle();
             await feed('wait-agent-id', {}); await settle();
@@ -83,7 +84,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             // 2. A short chat, as the mock: the pictures, dark and light, nothing waiting and Options open.
             await ev(`window.selectLiveSession('short-agent', 'claude', 'short-agent-id', 'local'); true`);
             await waitFor(`T.state.currentSession?.name === 'short-agent'`, at + 'the short agent is open', 10000);
-            await ev(`window.setLiveViewMode('chat'); true`);
+            await ev(viewModeJs('chat'));
             await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble, #live-history-messages .message-text').length >= 1`, at + 'the short chat is drawn', 10000);
             for (const theme of ['dark', 'light']) {
                 await ev(`document.documentElement.dataset.theme = '${theme}'; true`);
@@ -105,10 +106,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
             // 3. The terminal view keeps the line above the box.
             await feed('short-agent-id', { board_unread: 2 });
-            await ev(`window.setLiveViewMode('terminal'); true`); await settle();
+            await ev(viewModeJs('terminal')); await settle();
             const term = await ev(`(() => { const m = document.getElementById('composer-waiting-notice'); return { home: m.previousElementSibling === document.getElementById('composer-waiting-home'), inPane: !!m.closest('#command-pane'), text: document.getElementById('composer-waiting-text').textContent }; })()`);
             assert.ok(term.home && term.inPane && term.text === '2 team messages waiting', at + `in the terminal view the notice is back in its line above the box (shown with the box): ${JSON.stringify(term)}`);
-            await ev(`window.setLiveViewMode('chat'); true`); await settle();
+            await ev(viewModeJs('chat')); await settle();
             assert.ok(await ev(`document.getElementById('live-history-messages').lastElementChild === document.getElementById('composer-waiting-notice')`), at + 'back in the chat it is the marker again');
             await feed('short-agent-id', {});
             console.log(`   ✓ ${w}`);

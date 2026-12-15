@@ -1,6 +1,7 @@
 // First run (#5835): the card of an agent that has not started (it may be at a startup prompt: trusting the folder, signing in) is readable from its first line and says what to do. The
 // notice pill floats over the top of the agent view; the card, the first thing in an empty chat, used to sit under it. Held, at 1280 and 390 px: the pill does not cover the card, the pill
 // and the card name the terminal as a tab to open (not "below"), the card has the Open terminal button, and the first-message advice. fetch and the coral WebSocket are stubbed.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -31,7 +32,7 @@ const SESSIONS = [{ name: 'first-agent', display_name: 'Agent', agent_type: 'cla
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-            await ev(`Promise.resolve(window.selectLiveSession('first-agent', 'claude', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+            await ev(`Promise.resolve(window.selectLiveSession('first-agent', 'claude', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
             await waitFor(`!!document.querySelector('#live-history-messages > .chat-needs-input')`, `${w}: the card`, 15000);
             await ev(`import((window.__coralStatic || '/static/') + 'session_header_updates.js').then(m => { m.updateWaitingIndicator(window.__sessions[0]); return new Promise(r => setTimeout(() => r(true), 1800)); })`); // the page's own timer, longer than the pill's 1.5 s show delay
             const g = await ev(`(() => { const b = document.getElementById('waiting-banner').getBoundingClientRect(), c = document.querySelector('#live-history-messages > .chat-needs-input'), r = c.getBoundingClientRect();

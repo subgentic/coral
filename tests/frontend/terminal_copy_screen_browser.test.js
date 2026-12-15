@@ -1,5 +1,6 @@
 // Copy screen (#6694, the phone terminal audit #6669 finding 6): a long press on the terminal's canvas selects nothing, so the Terminal view's header has a "Copy screen" button that copies the text on the screen
 // (the rows shown, trailing spaces and blank rows dropped). It is in the Terminal view only, 44 px on a phone, and says what happened in a toast.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -15,9 +16,9 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev);
         await ev(`window.__m.add('cp-a', 'A', 4, { sleeping: false }); true`); await select('cp-a');
-        await ev(`window.setLiveViewMode('chat'); true`);
+        await ev(viewModeJs('chat'));
         // (no "not in the Chat view" check at 390: the phone agent row of the approved mock (task #21257, phone_agent_top_bar) shows Copy, Search, Files and Chat beside each other in both views; whether the row's sheet had loaded decided this check)
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(viewModeJs('terminal'));
         const phone = require('./helpers/agent_phone_menu')(ev, waitFor);
         await phone.open();
         const box = await ev(`(() => { const b = document.querySelector('[data-agent-action="terminal-copy-screen-btn"]'), r = b.getBoundingClientRect(); return { w: r.width, h: r.height, name: b.textContent }; })()`);

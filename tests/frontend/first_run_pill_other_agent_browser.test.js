@@ -1,5 +1,6 @@
 // The generic "hasn't done anything yet" pill is hidden only beside the signed-out card, which is for a Claude agent on this computer (#5852): a status that says Claude is not signed in
 // (applySigninStatus) must not hide the pill of another agent that has not started, here a Codex agent. The pill's own state is read (hidden), not its look: over the chat the card is the one message and CSS hides the pill (#5895). Drives Chrome over CDP against the isolated dev server; fetch and the coral WebSocket are stubbed.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -23,7 +24,7 @@ const SID = require('crypto').randomUUID();
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
         await require('./helpers/wait').coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
-        await ev(`Promise.resolve(window.selectLiveSession('cx', 'codex', ${JSON.stringify(SID)})).then(() => { window.setLiveViewMode('chat'); return true; })`);
+        await ev(`Promise.resolve(window.selectLiveSession('cx', 'codex', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
         await waitFor(`(() => { const b = document.getElementById('waiting-banner'); return !!b && !b.hidden; })()`, 'the pill for a not-started codex agent', 15000);
         // Claude is not signed in on this computer: a codex agent's pill must stay
         await ev(`import((window.__coralStatic || '/static/') + 'signin_line.js').then(m => { m.applySigninStatus({ claude_signed_in: false }); return true; })`);

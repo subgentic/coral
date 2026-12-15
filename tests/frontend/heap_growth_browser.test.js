@@ -8,6 +8,7 @@
 // the terminals and History (HEAP_PARTS=terminal,history: the three stand-in agents in turn, one a round) and heap_growth_board_browser the window size and the Board tab (HEAP_PARTS=resize,board). HEAP_PARTS=all does
 // every part in one run (the long run on epoch); HEAP_TERMINAL=0 leaves the terminal, window, Board and History parts out. The bounds and the rounds are the same in each.
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -104,13 +105,13 @@ async function httpJson(method, path, body) {
         const terminalPart = async n => {
             for (const si of parts.includes('terminal') ? [standIns[n % standIns.length]] : []) { // one of the three a round, in turn (each is opened every third round)
                 mark(`round ${n}: ${si.name}: opening it in the terminal view`);
-                await ev(`window.selectLiveSession(${JSON.stringify(si.name)}, 'claude', ${JSON.stringify(si.sid)}, ''); window.setLiveViewMode('terminal'); true`);
+                await ev(`window.selectLiveSession(${JSON.stringify(si.name)}, 'claude', ${JSON.stringify(si.sid)}, ''); ${viewModeJs('terminal')}`);
                 mark(`round ${n}: ${si.name}: waiting for its terminal canvas`);
                 await waitFor(`!!document.querySelector('#xterm-container canvas')`, 'the terminal', 10000);
                 mark(`round ${n}: ${si.name}: two frames in the terminal view`);
                 await ev(`(async () => { await ${framesJs(2)}; return true; })()`);
                 mark(`round ${n}: ${si.name}: back to the chat view`);
-                await ev(`window.setLiveViewMode('chat'); true`);
+                await ev(viewModeJs('chat'));
             }
             mark(`round ${n}: resize, board and history`);
             if (parts.includes('resize')) await Emulation.setDeviceMetricsOverride({ width: n % 2 ? 1100 : 1280, height: 900, deviceScaleFactor: 1, mobile: false });

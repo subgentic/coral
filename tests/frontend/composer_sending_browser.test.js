@@ -10,6 +10,7 @@
 //     Message not sent, your text is back in the box; the bubbles' own labels carry no role.
 // The agent and its chat and send routes are mocked in the page (agent_view_harness.js); the rest is the isolated
 // test server. Drives Chrome over CDP; run_cdp_suites.mjs finds CDP suites by the harness's name.
+const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -73,10 +74,10 @@ const HOLD = `(() => {
         await ev(`window.__hold.chatMode = 'pass'; true`);
 
         console.log('Terminal view: its bar names the terminal');
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(viewModeJs('terminal'));
         await waitFor(`window.__vis('#terminal-statusbar')`, 'the terminal bar');
         assert.match(await ev(`document.querySelector('#terminal-statusbar .terminal-statusbar-state-text').textContent`), /^(Connecting to terminal…|Terminal connected|Terminal disconnected)$/);
-        await ev(`window.setLiveViewMode('chat'); true`);
+        await ev(viewModeJs('chat'));
         await waitFor(`!window.__vis('#terminal-statusbar')`, 'the bar to go with the terminal');
 
         console.log('A message: Sending… until its request answers, Sent only on a submitted answer');
