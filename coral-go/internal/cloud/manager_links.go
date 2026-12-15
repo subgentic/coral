@@ -243,24 +243,38 @@ func (m *Manager) runLink(ctx context.Context, lc *linkConn, origin string) {
 	}
 }
 
-// Live sends one Coral Live request (tunnel.LiveFramePath, LiveConfirmPath or LivePausedPath) through the tunnel of the Hub link linkID and no other (#21074): an added link's own connector, or the Manager's own tunnel
-// when linkID is the enrollment's link. An id with no tunnel now is ErrNotLinked; it never falls back to another Hub link. tunnel.ErrLiveUnsupported when that Hub does not take live pushes.
-func (m *Manager) Live(ctx context.Context, linkID string, path string, body []byte) (tunnel.RelayResponse, error) {
-	if linkID == "" {
-		return tunnel.RelayResponse{}, ErrNotLinked
+// HubLive says whether the Hub of link linkID has a Live a person can use (task #26618): true or false from what its tunnel's Welcome advertised (tunnel.CapabilityLiveOn), and known false when there is
+// no tunnel for that link now (the Hub cannot be asked). UI availability only: it decides what the share page offers, never what a call may do.
+func (m *Manager) HubLive(ctx context.Context, linkID string) (live, known bool) {
+	if cs := m.linkSession(ctx, linkID); cs != nil {
+		return cs.HubLiveOn(), true
 	}
-	var cs *tunnel.ClientSession
+	return false, false
+}
+
+// linkSession is the tunnel of the Hub link linkID and no other: an added link's own connector, or the Manager's own tunnel when linkID is the enrollment's active link; nil when there is none now.
+func (m *Manager) linkSession(ctx context.Context, linkID string) *tunnel.ClientSession {
+	if linkID == "" {
+		return nil
+	}
 	m.lmu.Lock()
 	lc := m.extras[linkID]
 	m.lmu.Unlock()
 	switch {
 	case lc != nil:
-		cs = lc.session.Load()
+		return lc.session.Load()
 	case m.o.Store != nil && m.o.HubURL != "":
 		if l, err := m.o.Store.LinkByOrigin(ctx, m.o.HubURL); err == nil && l.LinkID == linkID && l.State == store.LinkStateActive {
-			cs = m.session.Load()
+			return m.session.Load()
 		}
 	}
+	return nil
+}
+
+// Live sends one Coral Live request (tunnel.LiveFramePath, LiveConfirmPath or LivePausedPath) through the tunnel of the Hub link linkID and no other (#21074): an added link's own connector, or the Manager's own tunnel
+// when linkID is the enrollment's link. An id with no tunnel now is ErrNotLinked; it never falls back to another Hub link. tunnel.ErrLiveUnsupported when that Hub does not take live pushes.
+func (m *Manager) Live(ctx context.Context, linkID string, path string, body []byte) (tunnel.RelayResponse, error) {
+	cs := m.linkSession(ctx, linkID)
 	if cs == nil {
 		return tunnel.RelayResponse{}, ErrNotLinked
 	}

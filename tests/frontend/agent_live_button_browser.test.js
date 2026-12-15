@@ -25,7 +25,7 @@ const FAKE = `(() => {
         const far = at > 0 || url.origin !== location.origin; H.calls.push(m + ' ' + p); if (far) (H.remote = H.remote || []).push(m + ' ' + url.origin + raw);
         if (far && H.hubMissing) return err(404, 'not_found');
         if (p === '/api/live/links/stop-targets') return far ? json({ links: H.links.filter(l => l.state === 'live' || l.state === 'paused').map(l => ({ id: l.id, team: l.team, agent_key: l.draft.agent_key, state: l.state })) }) : err(404, 'not_found');
-        if (p === '/api/cloud/links') return json({ links: H.hub ? [{ link_id: 'lnk-0123abcd', state: 'active', label: 'Coral Hub (app.coralhub.dev)' }] : [] });
+        if (p === '/api/cloud/links') return json({ links: H.hub ? [{ link_id: 'lnk-0123abcd', state: 'active', label: 'Coral Hub (app.coralhub.dev)', live: true }] : [] });
         if (p === '/api/live/links' && m === 'GET') return json({ links: H.links.map(linkView), team_open: false });
         if (p === '/api/live/links' && m === 'POST') {
             H.created = body;

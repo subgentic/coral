@@ -53,6 +53,7 @@ type fakeHub struct {
 	pairing    atomic.Value // map[string]any: the pairing{} object the poll answer carries (#16726); unset: none
 	signin     atomic.Value // signinFunc: answers Hub sign-in (#3966); unset: not advertised
 	liveHook   atomic.Value // func(tunnel.LiveRequest) []byte: takes Coral Live pushes (#21074); unset: live_push/1 is not advertised
+	liveOn     atomic.Bool  // the Hub's Live is on and its intake bound (task #26618): "live" is advertised too
 	onMode     atomic.Value // func(tunnel.Mode): takes the local mode message (#5918); unset: local_mode/1 is not advertised
 	routeMu    sync.Mutex
 	routeSeen  []string // the X-Coral-Route header of each /tunnel dial
@@ -170,6 +171,9 @@ func newFakeHub(t *testing.T) *fakeHub {
 				}
 				if _, ok := h.liveHook.Load().(func(tunnel.LiveRequest) []byte); ok {
 					caps = append(caps, tunnel.CapabilityLive)
+				}
+				if h.liveOn.Load() {
+					caps = append(caps, tunnel.CapabilityLiveOn)
 				}
 				return caps
 			},

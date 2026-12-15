@@ -98,6 +98,11 @@ func (c SessionConfig) advertisedHooks(chosen []string) ([]string, map[Kind]inbo
 			}
 		}
 	}
+	// "live" (task #26618, coral-hub's #26620) is not a stream kind: it says the Hub's Live is on. It goes out only with live_push/1, when this hub's live intake is bound (its OnLive hook), so the two
+	// always come together or not at all.
+	if hooks[KindLive] != nil && contains(chosen, CapabilityLiveOn) && !contains(caps, CapabilityLiveOn) {
+		caps = append(caps, CapabilityLiveOn)
+	}
 	return caps, hooks
 }
 

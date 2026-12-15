@@ -76,6 +76,9 @@ type linkView struct {
 	CreatedAt string  `json:"created_at"`
 	LastSeen  *string `json:"last_seen"`
 	LastError *string `json:"last_error"`
+	// Live is whether this link's Hub has a Live a person can use (task #26618, tunnel.CapabilityLiveOn in its Welcome): absent when there is no tunnel for the link now, so it cannot be known. UI
+	// availability only (the share page offers Live or says it is not on that Hub); every Live call is still checked by the Hub and by this computer's own routes.
+	Live *bool `json:"live,omitempty"`
 }
 
 func (h *CloudHandler) linkList(ctx context.Context) ([]linkView, error) {
@@ -84,8 +87,15 @@ func (h *CloudHandler) linkList(ctx context.Context) ([]linkView, error) {
 		return nil, err
 	}
 	out := make([]linkView, 0, len(ls))
+	m := h.manager()
 	for _, l := range ls {
-		out = append(out, linkView{l.LinkID, l.HubOrigin, l.Label, l.State, l.MaxMode, l.CreatedAt, l.LastSeen, l.LastError})
+		v := linkView{LinkID: l.LinkID, HubOrigin: l.HubOrigin, Label: l.Label, State: l.State, MaxMode: l.MaxMode, CreatedAt: l.CreatedAt, LastSeen: l.LastSeen, LastError: l.LastError}
+		if m != nil && l.State == store.LinkStateActive {
+			if on, known := m.HubLive(ctx, l.LinkID); known {
+				v.Live = &on
+			}
+		}
+		out = append(out, v)
 	}
 	return out, nil
 }

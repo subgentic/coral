@@ -78,6 +78,14 @@ type LiveRequest struct {
 // LiveFunc handles one live request on the hub. It must check the account, the link and its state on every call.
 type LiveFunc func(ctx context.Context, s *Session, req LiveRequest) RelayResponse
 
+// CapabilityLiveOn is what a Hub advertises in Welcome when its Coral Live is on and its intake is bound for this tunnel (coral-hub's task #26620; Coral's task #26618). Unlike live_push/1, which a Hub
+// that can take pushes sends whether or not Live is on there, it says the Hub has a Live a person can use. It is UI availability only, never authorization: the Hub still checks the account, the link and
+// its state on every call. The exact string, with no version, is coral-hub's (msg #339867); it comes only with live_push/1, once the Hub's Live intake is bound.
+const CapabilityLiveOn = "live"
+
+// HubLiveOn reports whether the hub advertised CapabilityLiveOn for this tunnel.
+func (c *ClientSession) HubLiveOn() bool { return c.advertised(CapabilityLiveOn) }
+
 // CanLive reports whether the hub advertised live_push/1 for this tunnel.
 func (c *ClientSession) CanLive() bool { return c.advertised(CapabilityLive) }
 

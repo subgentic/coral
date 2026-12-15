@@ -109,8 +109,13 @@ class LivePage {
             this.link = linkFor(data.links, this.t);
         } catch (e) { this.link = null; this.msg = sayFor(e.code); }
         if (!this.link || this.link.state === 'draft') {
-            try { const d = await call('/api/cloud/links'); this.hubLinks = (Array.isArray(d.links) ? d.links : []).filter(l => l && l.state === 'active' && /^lnk-[0-9a-f]{8}$/.test(l.link_id)); } catch { this.hubLinks = []; }
-            this.hubOk = this.hubLinks.length > 0;
+            // Which Hubs can take a live view (task #26618): an active link whose Hub said "live" in its tunnel's Welcome (live: true). none: no active Hub link; no_live: every one answered and none
+            // has Live; unknown: one has no tunnel now (no live key) or the list could not be read. UI availability only: the routes and the Hub still check every call.
+            let active = null;
+            try { const d = await call('/api/cloud/links'); active = (Array.isArray(d.links) ? d.links : []).filter(l => l && l.state === 'active' && /^lnk-[0-9a-f]{8}$/.test(l.link_id)); } catch { active = null; }
+            this.hubLinks = (active || []).filter(l => l.live === true);
+            this.hub = active === null ? 'unknown' : !active.length ? 'none' : this.hubLinks.length ? 'live' : active.some(l => typeof l.live !== 'boolean') ? 'unknown' : 'no_live';
+            this.hubOk = this.hub === 'live';
         }
         if (!this.link && this.hubOk && !this.pasteStep) await this.createLink('', this.hubLinks.length === 1 ? this.hubLinks[0].link_id : '');
         if (this.link?.draft?.period_days && ASK_AGAIN_DAYS.includes(this.link.draft.period_days)) this.period = this.link.draft.period_days;
@@ -266,11 +271,14 @@ class LivePage {
         if (!this.t.local) { main.append(this.sharedLists()); cols.append(main); d.append(back, cols); return; }
         if (live) main.append(this.liveCard());
         if (paused) main.append(this.pausedCard());
+        // No Hub with Live (task #26618): one line says why, and nothing that leads nowhere (no paste box, no steps, no list or box) until a link is live or paused here.
+        const noHub = !this.hubOk && !live && !paused;
         if (!live && !paused) {
             main.append(this.sharedLists());
-            if (!this.link && (this.pasteStep || !this.hubOk)) main.append(this.linkStep());
+            if (noHub) main.append(this.noLive());
+            else if (!this.link && this.pasteStep) main.append(this.linkStep());
         }
-        if (this.link) main.append(this.whoCanWatch());
+        if (this.link && !noHub) main.append(this.whoCanWatch());
         const pending = (this.viewers?.viewers || []).filter(v => this.addedSinceConfirm(v));
         if (live && pending.length) {
             const n = el('div', 'notice notice-warn alp-notice');
@@ -281,7 +289,7 @@ class LivePage {
             c.disabled = this.busy; n.append(c); main.append(n);
         }
         if (live || paused) main.append(this.sharedLists());
-        if (!live && !paused && this.link) main.append(this.choices(), this.box(), this.foot());
+        if (!live && !paused && this.link && !noHub) main.append(this.choices(), this.box(), this.foot());
         if (paused && this.preview) main.append(this.box(), this.resumeFoot());
         cols.append(main, this.previewPanel());
         d.append(back, cols);
@@ -299,15 +307,21 @@ class LivePage {
         return two;
     }
 
+    /** Why there is nothing to set up here (task #26618): no Hub linked (with the way to link one), a Hub with no Live yet, or a Hub this computer cannot reach now. One line each. */
+    noLive() {
+        const f = el('div', 'alp-fld alp-nolive'); f.setAttribute('role', 'status'); f.dataset.hub = this.hub || 'unknown';
+        if (this.hub === 'none') {
+            const why = el('p', 'alp-why', 'Link a Coral Hub to share a live view. ');
+            why.append(btn('Link a Coral Hub', 'alp-lnk', () => importOnce('./settings_modal.js').then(m => m.openSettings?.('hub')).catch(() => {}))); f.append(why);
+        } else if (this.hub === 'no_live') f.append(el('p', 'alp-why', "Coral Live isn't available on your Coral Hub yet."));
+        else f.append(el('p', 'alp-why', "Coral Hub isn't connected right now, so a live view can't be set up. Try again in a moment."));
+        return f;
+    }
+
     /** No link yet: the Hub makes it. The person makes it there and pastes its id (coral-hub, #329134). */
     linkStep() {
         const f = el('div', 'alp-fld alp-linkstep');
         const lab = el('label', '', 'Link from Coral Hub'); lab.htmlFor = 'alp-hub-link'; f.append(lab);
-        if (!this.hubOk) {
-            const why = el('p', 'alp-why', 'Go live needs this computer connected to Coral Hub. ');
-            const c = btn('Connect', 'alp-lnk', () => importOnce('./settings_modal.js').then(m => m.openSettings?.('hub')).catch(() => {})); why.append(c); f.append(why);
-            return f;
-        }
         const row = el('div', 'alp-addrow');
         const inp = el('input', 'alp-inp'); inp.id = 'alp-hub-link'; inp.type = 'text'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.placeholder = 'Paste the link id'; inp.value = this.linkValue || '';
         inp.oninput = () => { this.linkValue = inp.value; use.disabled = this.busy || !newHubLink(inp.value); };
