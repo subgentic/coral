@@ -160,7 +160,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const r = await api('POST', '/api/servers/provision/plan', body);
         if (st.dead) return;
         if (r.status === 409 && r.data && r.data.code === 'in_progress' && r.data.plan) { st.other = r.data; st.step = 'busy'; st.busy = false; st.error = ''; return draw(); }
-        if (atLimit(r, planManage)) return;
+        if (atLimit(r, () => planManage(autoStart))) return;
         if (!apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
         st.step = 'plan';
         if (action === START && autoStart === true) { draw(); return connect(true); } // Start Coral is one press (task #26560): it connects and starts at once, and stops on the way only for a host key to confirm
@@ -698,6 +698,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             st.form.label = p.label || '';
         }
         st.error = ''; st.keysOk = false; st.typed = ''; st.uploads = {};
+        if (!st.options) return begin();
         if (mode === 'manage') {
             st.busy = true; st.step = 'loading'; draw();
             return planManage(!edit);
@@ -712,9 +713,14 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (st.elsewhere && p && p.label) root.append(el('p', 'ssh-on', `On ${p.label}.`));
         if (p && p.steps) root.append(stepList(p.steps));
         const msg = (p && p.error) || st.error || 'It did not finish.';
-        const e = el('div', 'servers-form-error', msg); e.setAttribute('role', 'alert');
+        const auth = /refused the sign-in|permission denied|authentication failed/i.test(msg);
+        const e = el('div', 'servers-form-error ssh-failure-summary', auth ? 'SSH refused the sign-in.' : `${words().go} did not finish.`);
+        e.setAttribute('role', 'alert');
         root.append(e);
-        root.append(details('Nothing more was done. You can start again; a setup that already finished its earlier steps skips them.')); // the least text that works, the rest one click away (Operator 2026-12-14)
+        if (auth) root.append(el('p', 'ssh-help', `Check the SSH user in ${p?.target || st.form.host || st.form.picked || 'the target'}. If it is correct, check that the hub's SSH key is allowed for that user and its SSH agent has the key loaded. SSH does not say whether the user or the key was rejected.`));
+        const full = el('details', 'ssh-more ssh-details ssh-failure-detail');
+        full.append(el('summary', '', 'Details'), el('p', 'ssh-help', msg), el('p', 'ssh-help', 'Nothing more was done. You can start again; a setup that already finished its earlier steps skips them.'));
+        root.append(full);
         const bar = el('div', 'servers-form-actions');
         if (p && p.key_changed) { // the computer's key is not the one Coral saved: forgetting the saved one is the way on when the change is expected (a rebuilt machine), and the next connect shows the new key to confirm
             root.append(el('p', 'ssh-help', 'If you expected this (the computer was rebuilt or reinstalled), forget the saved key: Coral removes only this computer\'s key from its own list, then shows you the key it finds now to confirm. If you did not expect it, do not: it may be a different computer.'));
