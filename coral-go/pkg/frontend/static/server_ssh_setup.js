@@ -555,7 +555,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         }
         if (kind() === SETUP) { // task #26586: the page takes the defaults and says so in one sentence; every choice is behind Options (a problem with one opens it)
             const win = isWindows(p.system), tmuxOn = !win && backendChoice(st.backend, p.tmux) === 'tmux';
-            root.append(el('p', 'ssh-intro ssh-defaults', win ? 'Coral will be set up there with the usual settings.' : `Coral will be set up there${tmuxOn ? ', with tmux so agents keep running when Coral restarts' : ' with the usual settings'}.`));
+            root.append(el('p', 'ssh-intro ssh-defaults', win ? 'Coral will be set up there with the usual settings.' : `Coral will be set up there${tmuxOn ? ', with tmux so agents keep running when Coral restarts (see Options for the trade-off)' : ' with the usual settings'}.`));
             if (!win && p.tmux === false) root.append(el('p', 'ssh-help ssh-no-tmux', "No tmux on that computer, so Coral uses its own terminal."));
             const opts = el('details', 'ssh-more ssh-options');
             opts.open = !!st.optionsOpen || !!st.error;
