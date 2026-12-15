@@ -7,21 +7,30 @@
  .desktop-team-choice [aria-pressed="true"] { background: var(--chat-human-bg); color: var(--link-text); }
  .desktop-teams-list { padding: 4px 8px; }
  .desktop-teams-list > .session-group-header { min-height: 44px; }
- .desktop-teams-section { display: flex; justify-content: space-between; gap: 6px; padding: 16px 8px 4px; color: var(--text-muted); font-size: var(--fs-sm); }
+ .desktop-teams-list .desktop-teams-section { display: flex; justify-content: space-between; gap: 6px; padding: 16px 8px 4px; color: var(--text-muted); font-size: var(--fs-sm); }
  .desktop-teams-section strong { text-transform: uppercase; font-size: var(--fs-sm); }
- .desktop-teams-list .desktop-team-row { display: block; margin: 0 0 4px; } /* the list's own .session-list li (display: flex) out-ranked a bare .desktop-team-row: an open team's members sat in a column beside its line (task #26436) */
+ .desktop-teams-list .desktop-team-row { display: block; margin: 0 0 4px; padding: 0; } /* the row's text starts where the mock's does (task #26605): the shared .list-row's 16 px inset left the long names cut once ⋯ and › show */ /* the list's own .session-list li (display: flex) out-ranked a bare .desktop-team-row: an open team's members sat in a column beside its line (task #26436) */
  .desktop-team-agents { padding: 0; margin: 0; list-style: none; }
  .desktop-team-row.is-selected { background: var(--chat-human-bg); }
- .desktop-team-line { position: relative; display: flex; align-items: center; width: 100%; --dt-tools: 116px; }
- .desktop-team-tools { position: absolute; top: 0; right: 0; display: flex; } /* the Team page icon and the fold sit on the name's line; the lines under the name run the row's full width beneath them (task #26532, the Operator) */
+ .desktop-team-line { position: relative; display: flex; align-items: center; width: 100%; --dt-tools: 88px; }
+ .desktop-team-tools { position: absolute; top: 0; right: 0; display: flex; } /* the menu and the fold sit on the name's line; the lines under the name run the row's full width beneath them (task #26532, the Operator) */
+ /* mock Option 1 (task #26605): no icons at rest; the selected row, a row under the pointer or holding the keyboard focus, and an open team show a muted ⋯ and ›, and an open menu keeps its ⋯ (no :has(), task #25535) */
+ .desktop-team-tools .group-kebab-btn, .desktop-team-fold { opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+ .desktop-team-row:is(.is-selected, .is-open, :hover, :focus-within) :is(.group-kebab-btn, .desktop-team-fold), .desktop-team-tools .group-kebab-btn[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
+ @media (prefers-reduced-motion: reduce) { .desktop-team-tools .group-kebab-btn, .desktop-team-fold { transition: none; } }
  .desktop-team-tools > button { align-items: flex-start; padding-top: calc(8px + (var(--fs-md) * var(--lh-ui) - var(--fs-xl)) / 2); }
- .desktop-team-tools .group-kebab-btn { opacity: 1; width: 44px; height: 44px; min-height: 44px; align-items: flex-start; padding-top: calc(8px + (var(--fs-md) * var(--lh-ui) - 16px) / 2); color: var(--text-muted); } /* the team's menu (group_cards.js teamKebab, task #26538): a 44 px target between the Team page icon and the chevron, its dots level with the name */
- .desktop-team-head { display: flex; align-items: baseline; min-width: 0; padding-right: var(--dt-tools); white-space: nowrap; }
+ .desktop-team-tools .group-kebab-btn { display: inline-flex; width: 44px; height: 44px; min-height: 44px; align-items: flex-start; justify-content: flex-end; padding: calc(8px + (var(--fs-md) * var(--lh-ui) - 16px) / 2) 2px 0 0; color: var(--text-muted); } /* ⋯ sits at its target's right and › at its left, so the two read as one pair (the Operator on task #26605: "slide it a bit closer to the chevron"); each target stays 44 px */ /* the team's menu (group_cards.js teamKebab, task #26538): a 44 px target between the Team page icon and the chevron, its dots level with the name */
+ .desktop-team-head { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; } /* at rest the name has the row's full width */
+ .desktop-team-row:is(.is-selected, .is-open, :hover, :focus-within) .desktop-team-head { padding-right: var(--dt-tools); }
+ .desktop-team-menu-page { font-weight: var(--fw-strong); color: var(--link-text); }
+ .desktop-team-menu-page .material-icons { font-size: var(--fs-lg); vertical-align: -2px; }
  .desktop-team-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a long name is cut, never its count (task #26538: three icons share the line) */
  .desktop-team-head > span { flex: none; }
  .desktop-team-line > [data-on-click="desktop-team-open"] { display: flex; align-items: flex-start; flex: 1; gap: 8px; padding: 8px; min-width: 0; text-align: left; }
  .desktop-team-line > button, .desktop-team-tools > button, .desktop-team-page { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
  .desktop-team-line > button:hover, .desktop-team-tools > button:hover, .desktop-team-page:hover { background: var(--bg-tertiary); border-radius: var(--radius-md); }
+ #live-sessions-list .desktop-team-row:hover { box-shadow: none; } /* the row's hover is its background alone, as the mock (task #26605) */
+ .desktop-team-line > [data-on-click="desktop-team-open"]:hover { background: none; } /* the row's own hover is the one background (mock Option 1), not a box inside it */
  .desktop-team-line > [data-on-click="desktop-team-open"] > span:not(.desktop-team-dot) { flex: 1; min-width: 0; }
  .desktop-team-line strong { font-size: var(--fs-md); }
  .desktop-team-line small { display: block; color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -29,9 +38,8 @@
  .desktop-team-count { margin-left: 4px; }
  .desktop-team-count, .desktop-team-computer { color: var(--text-muted); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
  .desktop-team-computer { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0 3px; }
- .desktop-team-fold { flex: none; display: inline-flex; justify-content: center; width: 28px; min-height: 44px; padding: 0; color: var(--text-muted); }
- .desktop-team-page-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; color: var(--text-muted); } /* the Team page, a 44 px icon button at the row's right (task #26436, the Operator) */
- .desktop-team-page-icon .material-icons { font-size: var(--fs-xl); }
+ .desktop-team-fold { flex: none; display: inline-flex; justify-content: flex-start; width: 44px; min-height: 44px; padding: 0 0 0 6px; color: var(--text-muted); }
+ .desktop-team-tools > .desktop-team-fold { padding-top: calc(8px + (var(--fs-md) * var(--lh-ui) - 16px) / 2); } /* the same top as the menu's dots: both 14 px icons, so their middles line up (the Operator on task #26605) */
  .desktop-team-dot { width: 8px; height: 8px; border: 1px solid var(--success); border-radius: 50%; flex: none; margin-top: 7px; }
  .desktop-team-dot.working { background: var(--success); }
  .desktop-team-dot.needs { background: var(--warning); border-color: var(--warning); }

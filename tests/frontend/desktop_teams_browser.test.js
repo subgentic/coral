@@ -33,7 +33,8 @@ const BASE=require('./test_base').BASE;
    await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'an open team lists the Agents view rows (task #26436)');
    await ev(`document.querySelector('.desktop-team-fold').focus();T.render.renderLiveSessions(T.state.liveSessions);true`);
    assert.equal(await ev(`document.activeElement?.className`),'desktop-team-fold','redraw retains focused fold');
-   for(const entry of ['.desktop-team-row > .desktop-team-page','.desktop-team-line .desktop-team-page-icon']){
+   for(const entry of ['.desktop-team-row > .desktop-team-page','.desktop-team-tools .sidebar-kebab-menu [data-on-click=desktop-team-page]']){ // the roster's Team page, and the team menu's first item (task #26605: the people icon is gone)
+    if(entry.includes('kebab'))await ev(`document.querySelector('.desktop-team-tools .sidebar-kebab-btn').click();true`);
     await ev(`document.querySelector(${JSON.stringify(entry)}).click();true`);
     await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length&&T.state.selectedTeam==='desktop-team'`,'Team page entry '+entry);
     await ev(`document.querySelector('[data-on-click=desktop-team-open]').click();true`);
