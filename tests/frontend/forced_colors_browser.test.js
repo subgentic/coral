@@ -109,8 +109,12 @@ const MD = '# Migration plan\n\n## Steps\n\n1. Add the new columns behind a flag
             await waitFor(`document.querySelectorAll('.ac-card').length >= 3`, 'the comment cards', 10000);
             await ev(`document.querySelector('.ac-card[data-id="3"]').click(); true`);
             await waitFor(`!!document.querySelector('.ac-card[data-id="3"].ac-active')`, 'the current card', 5000);
-            await ev(`document.querySelector('.ac-card[data-id="1"]').dispatchEvent(new PointerEvent('pointerenter')); true`);
-            const look = await ev(`(() => { const st = e => { const c = getComputedStyle(e); return { border: c.borderTopColor, outline: c.outlineStyle + ' ' + c.outlineWidth }; };
+            // Comments can redraw after document anchoring. Wait for the forced-colors sheet,
+            // then dispatch and sample in one browser task so a redraw cannot discard hover between calls.
+            await waitFor(`(() => { const card = document.querySelector('.ac-card[data-id="1"]'); return card && getComputedStyle(card).transitionDuration.split(',').every(t => parseFloat(t) === 0); })()`, mode + ': the forced-colors card style');
+            const look = await ev(`(() => {
+                document.querySelector('.ac-card[data-id="1"]').dispatchEvent(new PointerEvent('pointerenter'));
+                const st = e => { const c = getComputedStyle(e); return { border: c.borderTopColor, outline: c.outlineStyle + ' ' + c.outlineWidth }; };
                 return { rest: st(document.querySelector('.ac-card[data-id="4"]')), active: st(document.querySelector('.ac-card[data-id="3"]')), hover: st(document.querySelector('.ac-card[data-id="1"]')), avatar: getComputedStyle(document.querySelector('.ac-avatar')).borderTopWidth }; })()`);
             assert.notEqual(look.active.border, look.rest.border, mode + ': the current card has a border of its own: ' + JSON.stringify(look));
             assert.ok(look.active.outline.startsWith('solid') && parseFloat(look.active.outline.split(' ')[1]) >= 2, mode + ': the current card has an outline: ' + JSON.stringify(look));
