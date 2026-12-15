@@ -66,8 +66,10 @@ const WORLD = `(() => {
    await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length===3`,'team rows',5000);
    await ev(`document.querySelector('#group-table-view .ia-table .ir-row[data-key] .ir-name').click()`);
    await waitFor(`document.querySelector('.inbox-detail-pane .detail-doc')?.textContent.includes('the text')`,'artifact detail',10000);
+   await ev(`(()=>{const b=document.querySelector('.inbox-detail-pane .details-toggle');if(b.getAttribute('aria-expanded')!=='true')b.click();})()`);
+   await waitFor(`document.querySelector('.inbox-detail-pane .detail-facts')?.getClientRects().length>0`,'visible detail facts',5000);
    await shot('artifact-search-'+width+'-detail');
-   check(await ev(`document.querySelector('.inbox-detail-pane').textContent.includes('Atlas design')`),width+' detail shows team name from team choices');
+   check(await ev(`[...document.querySelectorAll('.inbox-detail-pane .detail-chip')].some(e=>e.getClientRects().length>0&&e.textContent==='Team: Atlas design')`),width+' detail shows team name from team choices');
   }
   assert.deepEqual(failures,[]);
  }finally{await client.close();}
