@@ -57,7 +57,7 @@ function ctxPop(bar) {
         pop.append(el('h4', 'chat-status-pop-title', pct >= 100 ? 'Context window · full' : `Context window · ${Math.round(pct)}%`));
         if (win) { const used = Math.round(win * Math.min(pct, 100) / 100), model = modelName(s.agent_type, s.model, currentServer()); pop.append(el('p', 'chat-status-pop-line', `${formatTokens(used)} / ${formatTokens(win)} tokens${model ? ` (${model})` : ''}`)); }
         pop.append(el('p', 'chat-status-pop-line chat-status-pop-quiet', headroom(pct)));
-        const row = el('div', 'chat-status-pop-actions'), ins = el('button', 'chat-status-pop-btn', 'Insert /compact'); ins.type = 'button';
+        const row = el('div', 'chat-status-pop-actions'), ins = el('button', 'btn btn-small', 'Insert /compact'); ins.type = 'button';
         ins.addEventListener('click', () => { const box = document.getElementById('command-input'); closePop(); if (!box) return; box.value = '/compact'; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); }); // the person sends it: nothing is sent from here
         row.append(ins, infoLink()); pop.append(row);
     };
@@ -106,4 +106,5 @@ export function syncFacts(bar, session) {
         } catch { /* the line keeps what it had */ }
     };
     read(); bar._shellTimer = pollEvery(() => { if (!bar.isConnected) { clearInterval(bar._shellTimer); return; } read(); }, 6000, { agentView: true }); // interval-ok: one slow read of the open agent's background shells, stopped when the bar is gone
+    bar._shellTimer?.unref?.(); // a Node test process (jsdom) must not be held open by this read; a browser's timer id is a number
 }

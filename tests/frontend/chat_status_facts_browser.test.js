@@ -57,7 +57,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             if (f.pop.role !== 'dialog' || !/Context window · 62%/.test(f.pop.title) || !/124k \/ 200k tokens/.test(f.pop.text) || !/Insert \/compact/.test(f.pop.text) || !/Open Info/.test(f.pop.text)) problems.push(`${at}the breakdown says: ${JSON.stringify(f.pop)}`);
             if (f.chatH !== chatH || f.h !== 44) problems.push(`${at}the popover moved the chat or the bar: ${JSON.stringify({ chatH: f.chatH, h: f.h })}`);
             await shot(`chat-facts-${w}-${theme}-ctx-popover`);
-            await ev(`[...document.querySelectorAll('#chat-status-bar .chat-status-pop-btn')].find(b => /compact/.test(b.textContent)).click(); true`);
+            await ev(`[...document.querySelectorAll('#chat-status-bar .btn')].find(b => /compact/.test(b.textContent)).click(); true`);
             const box = await ev(`({ value: document.getElementById('command-input').value, open: !!document.querySelector('#chat-status-bar .chat-status-pop'), active: document.activeElement.id })`);
             if (box.value !== '/compact' || box.open || box.active !== 'command-input') problems.push(`${at}Insert /compact: ${JSON.stringify(box)}`);
             await ev(`document.getElementById('command-input').value = ''; document.querySelector('#chat-status-bar .chat-status-ctx').focus(); document.querySelector('#chat-status-bar .chat-status-ctx').click(); true`);
