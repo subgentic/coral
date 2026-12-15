@@ -13,8 +13,7 @@ await loadStyles('ssh_setup.css'); // the page's rules are not in the start's st
 
 const POLL_MS = 1000;
 
-const STEP_WORDS = { pending: 'Waiting', running: 'Working', ok: 'Done', failed: 'Failed', skipped: 'Skipped' };
-const STEP_GLYPH = { pending: 'radio_button_unchecked', running: 'hourglass_top', ok: 'check_circle', failed: 'error', skipped: 'block' };
+const STEP_WORDS = { pending: 'Not started yet', running: 'Working', ok: 'Done', failed: 'Failed', skipped: 'Skipped' };
 
 function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -297,14 +296,25 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     // ── drawing ────────────────────────────────────────────────────────────
 
     function stepList(steps) {
+        const group = el('div', 'ssh-plan-progress');
+        group.append(el('p', 'ssh-help', 'Coral runs these steps for you'));
         const ol = el('ol', 'ssh-steps');
+        ol.setAttribute('role', 'list'); // keep list semantics when list-style is none (Safari)
+        const notes = new Set();
+        let index = 0;
         for (const s of steps || []) {
             const li = el('li', `ssh-step ssh-step-${s.state}`);
-            const g = el('span', 'material-icons ssh-step-glyph', STEP_GLYPH[s.state] || STEP_GLYPH.pending);
+            const g = el('span', 'ssh-step-glyph', String(++index));
+            if (s.state === 'running') li.setAttribute('aria-current', 'step');
             g.setAttribute('aria-hidden', 'true');
             const body = el('span', 'ssh-step-body');
             body.append(el('span', 'ssh-step-title', s.title), el('span', 'ssh-step-state', ` ${STEP_WORDS[s.state] || ''}`));
-            if (s.detail) body.append(el('span', 'ssh-step-detail', s.detail));
+            if (s.detail && !notes.has(s.detail)) {
+                notes.add(s.detail);
+                const more = el('details', 'ssh-more ssh-details');
+                more.append(el('summary', '', 'Details'), el('span', 'ssh-step-detail', s.detail));
+                body.append(more);
+            }
             if (Array.isArray(s.help) && s.help.length) { // what to run on that computer by hand, from the hub's own constants: text, one line to a line, in one block that can be selected (#12947)
                 const pre = el('pre', 'ssh-step-help');
                 pre.tabIndex = 0;
@@ -315,7 +325,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             li.append(g, body);
             ol.append(li);
         }
-        return ol;
+        group.append(ol);
+        return group;
     }
 
     function button(label, cls, onClick, disabled = false) {
