@@ -12,8 +12,8 @@
 .ssh-step { display: flex; gap: var(--space-sm); align-items: flex-start; min-width: 0; }
 .ssh-plan-progress { display: flex; flex-direction: column; gap: var(--space-sm); }
 .ssh-step-glyph { font-size: var(--fs-base); color: var(--text-secondary); min-width: 1.5em; font-variant-numeric: tabular-nums; }
-.ssh-step-running .ssh-step-title { font-weight: 600; }
-.ssh-step-running .ssh-step-state { color: var(--text-primary); font-weight: 600; }
+.ssh-step-running .ssh-step-title { font-weight: var(--fw-strong); }
+.ssh-step-running .ssh-step-state { color: var(--text-primary); font-weight: var(--fw-strong); }
 .ssh-step-ok .ssh-step-glyph { color: var(--success); }
 .ssh-step-failed .ssh-step-glyph { color: var(--error); }
 .ssh-step-body { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
