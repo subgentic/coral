@@ -587,12 +587,16 @@ func ptrOr(p *string) string {
 // textMatch matches every query word, in any order, across the visible artifact fields.
 // Callers redact Hub-visible rows before matching, so hidden words cannot affect results.
 func (q *teamArtifactQuery) textMatch(it teamArtifact) bool {
+	words := strings.Fields(strings.ToLower(q.q))
+	if len(words) == 0 {
+		return true
+	}
 	fields := []string{it.Name, it.TaskTitle, it.GoalTitle, it.ReviewQuestion, it.Team, ptrOr(it.ProducedBy), it.Uploader, it.Role, it.SentBy, it.SharedTo, it.ReceivedFrom, it.FromBoard, it.MediaType}
 	fields = append(fields, it.AlsoReceivedFrom...)
 	for i, f := range fields {
 		fields[i] = strings.ToLower(f)
 	}
-	for _, word := range strings.Fields(strings.ToLower(q.q)) {
+	for _, word := range words {
 		matched := false
 		for _, f := range fields {
 			if strings.Contains(f, word) {
