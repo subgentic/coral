@@ -126,6 +126,9 @@ type SeamReplayer interface {
 
 // ReplayForAttach is the replay a viewer that has just attached is seeded with.
 func ReplayForAttach(b TerminalBackend, name, subscriberID string) ([]byte, error) {
+	if s, ok := b.(SeamReplayer); ok {
+		return s.ReplayAtAttach(name, subscriberID)
+	}
 	return b.Replay(name)
 }
 
