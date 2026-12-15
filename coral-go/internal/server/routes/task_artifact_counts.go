@@ -103,3 +103,20 @@ func (h *BoardHandler) taskUploads(ctx context.Context, project string, taskID i
 	}
 	return nil
 }
+
+// prepTaskArtifactScans is the store's prefetch for the counter (board.TaskArtifactPrep): of the boards a list is about to count, the ones with no valid kept answer have their artifact scans read with one statement
+// (task #26744) instead of one each. With fewer than two such boards nothing is read here: the counter's own scan is the single statement.
+func (h *BoardHandler) prepTaskArtifactScans(ctx context.Context, projects []string) context.Context {
+	now := time.Now()
+	gen := artifactGeneration.Load()
+	var missing []string
+	h.taskCounts.mu.Lock()
+	for _, p := range projects {
+		if e, ok := h.taskCounts.entries[p]; ok && e.gen == gen && now.Sub(e.at) < taskCountTTL {
+			continue
+		}
+		missing = append(missing, p)
+	}
+	h.taskCounts.mu.Unlock()
+	return h.bs.PrefetchTeamArtifactTasks(ctx, missing, board.MaxTeamArtifactTaskScan)
+}
