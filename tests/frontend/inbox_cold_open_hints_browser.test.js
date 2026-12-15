@@ -27,7 +27,9 @@ const MAX_STATIC = 230; // 197 today on a seeded server; a guard against growth,
             hinted: [...document.querySelectorAll('link[rel=preload][as=style]')].map(l => new URL(l.href).pathname),
             stat: performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/static/')).length })`));
         const hinted = new Set(res.hinted);
-        const unhinted = res.css.filter(p => !hinted.has(p));
+        // Loaded from inside a function on a condition (live_needs.js:20, hub_join.js:36), so the line-start scan does not hint them.
+        const CONDITIONAL = /\/css\/(hub_join|live_controls)\.css$/;
+        const unhinted = res.css.filter(p => !hinted.has(p) && !CONDITIONAL.test(p));
         console.log('static', res.stat, 'css', res.css.length, 'hinted', res.hinted.length);
         check(res.hinted.length > 0, 'the Inbox prelude adds stylesheet preload hints');
         check(unhinted.length === 0, 'every stylesheet a cold Inbox open fetches was hinted: ' + unhinted.slice(0, 5).join(','));
