@@ -1,6 +1,7 @@
 package queueroutes
 
 import (
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/landedcommits"
 )
 
 func stageKeys(cs []mergesStageCount) []string {
@@ -292,4 +294,75 @@ func TestARunningBatchTakesItsReleaseBranchFromTheQueuesRuleOnlyWhenNoneIsNamed(
 	assert.Empty(t, note)
 	got, _ = e.bs.ReleaseBranchOf(ctx, id, "v0.9.5")
 	assert.Empty(t, got, "no rule and no name: the release has no branch, Coral does not guess")
+}
+
+// A tag on the release branch must be read even before the change reaches main.
+func TestMergesReleaseBranchAdvancesToTagged(t *testing.T) {
+	for _, tag := range []string{"v9.9.9", "v9.9.9-rc1"} {
+		t.Run(tag, func(t *testing.T) {
+			e := newMergesEnv(t, true)
+			mergesCommit(t, e.repo, "base.txt")
+			mergesGit(t, e.repo, "checkout", "-q", "-b", "release/v9.9.9")
+			head := mergesCommit(t, e.repo, "feature.txt")
+			mergesGit(t, e.repo, "checkout", "-q", "main")
+			tid := e.approve(t, "release feature", head)
+			id := e.queue(t, "Main", e.repo, "mt")
+			rule := "release/{version}"
+			_, err := e.bs.UpdateMergeQueue(t.Context(), id, board.MergeQueuePatch{ReleaseBranch: &rule})
+			require.NoError(t, err)
+			b, err := e.bs.StartMergeBatch(t.Context(), id, "Operator", "", "v9.9.9")
+			require.NoError(t, err)
+			_, err = e.bs.AddToMergeBatch(t.Context(), id, b.Number, []int64{tid}, "", "Operator")
+			require.NoError(t, err)
+			_, got := e.read(t, "")
+			require.Len(t, got.Rows, 1)
+			require.Equal(t, "on_release", got.Rows[0].Stage)
+			mergesGit(t, e.repo, "tag", tag, head)
+			// Clear the negative tag cache without sleeping or changing the task/queue.
+			e.h.git = landedcommits.Ancestry{}
+			_, got = e.read(t, "")
+			require.Len(t, got.Rows, 1)
+			assert.Equal(t, "released", got.Rows[0].Stage)
+			assert.Equal(t, tag, got.Rows[0].StageValue)
+			assert.Equal(t, "released", got.Rows[0].Release.State)
+			assert.Equal(t, tag, got.Rows[0].Release.Version)
+			q, err := e.bs.GetMergeQueue(t.Context(), id)
+			require.NoError(t, err)
+			doc, err := (&QueuesHandler{B: e.bs, M: e.h}).deployDoc(httptest.NewRequest("GET", "/api/queues/Main", nil), *q, true)
+			require.NoError(t, err)
+			require.Len(t, doc.Items, 1)
+			assert.Equal(t, "released", doc.Items[0].Stage)
+			assert.Equal(t, tag, doc.Items[0].StageValue)
+			assert.Equal(t, 1, doc.Counts["released"])
+		})
+	}
+}
+
+// The shared queue has all stored entries, even when its old approvals would
+// fall beyond the Merges page's 200-row window or its team is no longer active.
+func TestQueuesTagStagesIncludeOlderStoredEntries(t *testing.T) {
+	e := newMergesEnv(t, true)
+	head := mergesCommit(t, e.repo, "base.txt")
+	mergesGit(t, e.repo, "tag", "v9.9.9")
+	tid := e.approve(t, "old queued change", head)
+	id := e.queue(t, "Main", e.repo, "mt")
+	b, err := e.bs.StartMergeBatch(t.Context(), id, "Operator", "", "v9.9.9")
+	require.NoError(t, err)
+	_, err = e.bs.AddToMergeBatch(t.Context(), id, b.Number, []int64{tid}, "", "Operator")
+	require.NoError(t, err)
+	for i := 0; i <= MergesMaxRows; i++ {
+		e.approve(t, "new unrelated approval", head)
+	}
+	q, err := e.bs.GetMergeQueue(t.Context(), id)
+	require.NoError(t, err)
+	noTeams := []string{}
+	_, err = e.bs.UpdateMergeQueue(t.Context(), id, board.MergeQueuePatch{Teams: &noTeams})
+	require.NoError(t, err)
+	doc, err := (&QueuesHandler{B: e.bs, M: e.h}).deployDoc(httptest.NewRequest("GET", "/api/queues/Main", nil), *q, true)
+	require.NoError(t, err)
+	require.Len(t, doc.Items, 1)
+	assert.Equal(t, tid, doc.Items[0].Task)
+	assert.Equal(t, "released", doc.Items[0].Stage)
+	assert.Equal(t, "v9.9.9", doc.Items[0].StageValue)
+	assert.Equal(t, 1, doc.Counts["released"])
 }

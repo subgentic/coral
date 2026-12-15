@@ -154,6 +154,12 @@ type mergesStageCount struct {
 // Merges answers GET /api/merges?queue=<id>: the queue's definition and its rows, from every team it covers. No queue exists until the Operator asks for one: then queue is null and queues empty. Without ?queue the
 // oldest queue is read.
 func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
+	h.merges(w, r, false)
+}
+
+// queueEntries reads the complete stored queue for the shared queues API, rather
+// than applying the Merges page's newest-approval cap and history filter.
+func (h *MergesHandler) merges(w http.ResponseWriter, r *http.Request, queueEntries bool) {
 	if routekit.RefuseNonOwner(w, r) { // the owner's alone through Coral Hub
 		return
 	}
@@ -191,11 +197,35 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	repo, root, ref := h.repo(ctx, q)
 	stages := q.EffectiveStages()
 	checks := h.urlChecks(ctx, q, stages, repo, root)
+	entries, err := h.bs.MergeEntriesOf(ctx0, q.ID)
+	if err != nil {
+		routekit.ErrInternalServer(w, err.Error())
+		return
+	}
 	teams := h.teams(ctx, q, root)
+	if queueEntries {
+		seen := map[string]bool{}
+		for _, team := range teams {
+			seen[team] = true
+		}
+		for _, entry := range entries {
+			if !seen[entry.Board] {
+				teams = append(teams, entry.Board)
+				seen[entry.Board] = true
+			}
+		}
+	}
 	var approved []board.ApprovedMerge
 	capped := false
 	for _, t := range teams {
-		got, more, err := h.bs.ApprovedMerges(ctx0, t, MergesMaxRows)
+		var got []board.ApprovedMerge
+		var more bool
+		var err error
+		if queueEntries {
+			got, err = h.bs.ApprovedMergesInQueue(ctx0, t, q.ID)
+		} else {
+			got, more, err = h.bs.ApprovedMerges(ctx0, t, MergesMaxRows)
+		}
 		if err != nil {
 			routekit.ErrInternalServer(w, err.Error())
 			return
@@ -204,7 +234,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		capped = capped || more
 	}
 	sort.SliceStable(approved, func(i, j int) bool { return approved[i].ApprovedAt > approved[j].ApprovedAt })
-	if len(approved) > MergesMaxRows {
+	if !queueEntries && len(approved) > MergesMaxRows {
 		approved, capped = approved[:MergesMaxRows], true
 	}
 	next, since := "", ""
@@ -217,11 +247,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	entries, err := h.bs.MergeEntriesOf(ctx0, q.ID)
-	if err != nil {
-		routekit.ErrInternalServer(w, err.Error())
-		return
-	}
+
 	ctx, cancel := context.WithTimeout(ctx0, h.wait) // from here the rows are read, in the time one request gives them
 	defer cancel()
 	// Only what was approved after the newest release tag is shown (the Operator, #24759): older approvals are history, so no git search runs for them and a page of them cannot time out. A row the Operator
@@ -245,7 +271,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if !sinceTime.IsZero() {
+	if !queueEntries && !sinceTime.IsZero() {
 		touched := map[int64]bool{}
 		for _, e := range entries {
 			touched[e.TaskID] = true
@@ -333,7 +359,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	// tasks sent back out of the queue are no longer approved; the record is what lists them, and only the teams the queue covers
 	var backIDs []int64
 	for _, e := range entries {
-		if e.SentBack && !have[e.TaskID] && slices.Contains(teams, e.Board) && len(backIDs) < MergesMaxSentBack {
+		if e.SentBack && !have[e.TaskID] && slices.Contains(teams, e.Board) && (queueEntries || len(backIDs) < MergesMaxSentBack) {
 			backIDs = append(backIDs, e.TaskID)
 		}
 	}
@@ -569,8 +595,9 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 	}
 }
 
-// placeStage sets the row's stage: the last stage of the list whose check says yes. The default template's checks are the ones classify already read, so a queue with no list asks git nothing new. A check git cannot
-// answer makes the row unknown, never a stage (the Merges rule); the first stage, approved, is always reached.
+// placeStage sets the row's stage: the last stage whose check says yes. Tag
+// membership is independent of landing on main. A check git cannot answer makes
+// the row unknown; the first stage, approved, is always reached.
 func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages []board.MergeStage, q *board.MergeQueue, repo mergesRepo, root, ref string, checks []*mergesURLCheck) {
 	row.Stage = stages[0].Key
 	if !repo.Available {
@@ -636,18 +663,17 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 				}
 				row.StageMatch = m
 			}
-		case st.Reached.InTag == "v*":
-			switch row.Release.State {
-			case "released":
-				reached, value = landedcommits.Yes, row.Release.Version
-			case "unknown":
-				reached, why = landedcommits.Unknown, row.Landed.Error
-				if row.Checking {
-					why = landedcommits.CheckingText
-				}
-			}
 		default:
-			tag, err := h.git.TagOf(ctx, root, row.ApprovedHead, st.Reached.InTag)
+			// Tags can hold the release-branch match before main does. Read
+			// that commit directly, including prereleases, rather than treating
+			// classify's main-branch release group as the tag check.
+			sha := row.ApprovedHead
+			if row.StageMatch != nil && row.StageMatch.SHA != "" {
+				sha = row.StageMatch.SHA
+			} else if row.Landed.AsSHA != "" {
+				sha = row.Landed.AsSHA
+			}
+			tag, err := h.git.TagOf(ctx, root, sha, st.Reached.InTag)
 			switch {
 			case errors.Is(err, landedcommits.ErrChecking):
 				row.Checking = true
@@ -656,6 +682,13 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 				reached, why = landedcommits.Unknown, err.Error()
 			case tag != "":
 				reached, value = landedcommits.Yes, tag
+				if st.Reached.InTag == "v*" {
+					row.Release = mergesRelease{State: "released", Version: tag}
+					row.NotFoundIn, row.ReleaseNote = "", ""
+				}
+			case st.Reached.InTag == "v*" && row.Release.State == "released":
+				// Explicit shipped records also prove release membership.
+				reached, value = landedcommits.Yes, row.Release.Version
 			}
 		}
 		switch reached {

@@ -1,6 +1,8 @@
 package queueroutes
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -24,7 +26,7 @@ import (
 type QueuesHandler struct {
 	R *ResourcesHandler
 	B *board.Store
-	M *MergesHandler // the deploys queues' own create and edit, for apply (task #24849)
+	M *MergesHandler // the deploys queues' stage reader and create/edit routes
 	// Spend reads the spend queues (task #24844); nil leaves them out.
 	Spend *SpendQueuesHandler
 }
@@ -37,18 +39,19 @@ type QueueStage struct {
 
 // QueueItem is one item of a queue, in the shared shape. Fields that do not apply to a type are left out.
 type QueueItem struct {
-	ID      string `json:"id"`
-	Stage   string `json:"stage"`
-	Who     string `json:"who,omitempty"`  // resources: the agent that holds or waits
-	Task    int64  `json:"task,omitempty"` // the task it serves
-	Board   string `json:"board,omitempty"`
-	Place   int    `json:"place,omitempty"` // the place in line
-	Since   string `json:"since,omitempty"` // when it joined the line, or was granted
-	Until   string `json:"until,omitempty"` // resources: when the lease ends
-	Batch   int    `json:"batch,omitempty"` // deploys: the batch it is in
-	BatchIs string `json:"batch_state,omitempty"`
-	Note    string `json:"note,omitempty"`
-	Why     string `json:"why,omitempty"` // why a waiter cannot be granted a slot now
+	ID         string `json:"id"`
+	Stage      string `json:"stage"`
+	StageValue string `json:"stage_value,omitempty"`
+	Who        string `json:"who,omitempty"`  // resources: the agent that holds or waits
+	Task       int64  `json:"task,omitempty"` // the task it serves
+	Board      string `json:"board,omitempty"`
+	Place      int    `json:"place,omitempty"` // the place in line
+	Since      string `json:"since,omitempty"` // when it joined the line, or was granted
+	Until      string `json:"until,omitempty"` // resources: when the lease ends
+	Batch      int    `json:"batch,omitempty"` // deploys: the batch it is in
+	BatchIs    string `json:"batch_state,omitempty"`
+	Note       string `json:"note,omitempty"`
+	Why        string `json:"why,omitempty"` // why a waiter cannot be granted a slot now
 }
 
 // QueueDoc is a queue as one document. The top level is the same for every type (spec section 1).
@@ -159,19 +162,9 @@ func (h *QueuesHandler) deployDoc(r *http.Request, q board.MergeQueue, withItems
 	}
 	// The queue's stage list (its own, or the default Waiting, Landed, Released), then sent_back: an item can be sent back out of the queue, so the list and the counts name the same places.
 	stages := []QueueStage{}
-	firstKey, landedKey := "", ""
-	for i, st := range q.EffectiveStages() {
+	for _, st := range q.EffectiveStages() {
 		stages = append(stages, QueueStage{Key: st.Key, Word: st.Word})
 		words["stage."+st.Key] = st.Word
-		if i == 0 {
-			firstKey = st.Key
-		}
-		if landedKey == "" && st.Reached != nil && st.Reached.InTag == "" && st.Reached.URL == "" { // the first on_branch stage
-			landedKey = st.Key
-		}
-	}
-	if landedKey == "" {
-		landedKey = firstKey
 	}
 	stages = append(stages, QueueStage{Key: "sent_back", Word: "Sent back"})
 	words["stage.sent_back"] = "Sent back"
@@ -195,25 +188,44 @@ func (h *QueuesHandler) deployDoc(r *http.Request, q board.MergeQueue, withItems
 	if err != nil {
 		return d, err
 	}
-	batches, err := h.B.MergeBatchesOf(r.Context(), q.ID)
-	if err != nil {
+	if len(entries) == 0 {
+		return d, nil
+	}
+	if h.M == nil {
+		return d, fmt.Errorf("the merge reader is unavailable")
+	}
+	// Use precisely the same git checks as Merges, including release tags. The
+	// stored batch state alone cannot tell whether a change has shipped.
+	req := r.Clone(r.Context())
+	req.URL = &url.URL{Path: "/api/merges", RawQuery: "queue=" + strconv.FormatInt(q.ID, 10)}
+	c := &captured{h: http.Header{}}
+	h.M.merges(c, req, true)
+	if c.code != http.StatusOK {
+		return d, fmt.Errorf("could not read merge stages (HTTP %d)", c.code)
+	}
+	var view struct {
+		Rows        []mergesRow        `json:"rows"`
+		StageCounts []mergesStageCount `json:"stage_counts"`
+	}
+	if err := json.Unmarshal(c.buf.Bytes(), &view); err != nil {
 		return d, err
 	}
-	state := map[int]string{}
-	for _, b := range batches {
-		state[b.Number] = b.State
-	}
-	for _, e := range entries {
-		stage := firstKey // the store alone is read here: a batch that landed is on the branch, how far past it is git's answer, which /api/merges reads
-		switch {
-		case e.SentBack:
-			stage = "sent_back"
-		case e.Batch > 0 && state[e.Batch] == "landed":
-			stage = landedKey
+	for _, count := range view.StageCounts {
+		if count.Key == "unknown" {
+			d.Stages = append(d.Stages, QueueStage{Key: count.Key, Word: count.Word})
 		}
-		d.Counts[stage]++
+	}
+	for _, row := range view.Rows {
+		d.Counts[row.Stage]++
 		if withItems {
-			d.Items = append(d.Items, QueueItem{ID: "task-" + strconv.FormatInt(e.TaskID, 10), Stage: stage, Task: e.TaskID, Board: e.Board, Place: e.Place, Batch: e.Batch, BatchIs: state[e.Batch]})
+			item := QueueItem{ID: "task-" + strconv.FormatInt(row.TaskID, 10), Stage: row.Stage, StageValue: row.StageValue, Task: row.TaskID, Board: row.Board}
+			if row.Place != nil {
+				item.Place = *row.Place
+			}
+			if row.Batch != nil {
+				item.Batch, item.BatchIs = row.Batch.Number, row.Batch.State
+			}
+			d.Items = append(d.Items, item)
 		}
 	}
 	return d, nil

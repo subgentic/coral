@@ -222,3 +222,10 @@ func TestQueuesSpendRecordsAPaidCallOrWaitsForRoom(t *testing.T) {
 		assert.Equal(t, 1, runQueuesExit(t, bad...), "%v", bad)
 	}
 }
+
+func TestQueuesReleasedItemNamesItsTag(t *testing.T) {
+	var q queueDoc
+	require.NoError(t, json.Unmarshal([]byte(`{"name":"Main","type":"deploys","stages":[{"key":"released","word":"Released"}],"items":[{"stage":"released","stage_value":"v9.9.9-rc1","task":42}]}`), &q))
+	require.Len(t, q.Items, 1)
+	assert.Equal(t, "Released v9.9.9-rc1 (task #42)", queueItemLine(q.Items[0], q))
+}

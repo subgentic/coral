@@ -60,18 +60,19 @@ type queueStage struct {
 }
 
 type queueItem struct {
-	ID      string `json:"id"`
-	Stage   string `json:"stage"`
-	Who     string `json:"who"`
-	Task    int64  `json:"task"`
-	Board   string `json:"board"`
-	Place   int    `json:"place"`
-	Since   string `json:"since"`
-	Until   string `json:"until"`
-	Batch   int    `json:"batch"`
-	BatchIs string `json:"batch_state"`
-	Note    string `json:"note"`
-	Why     string `json:"why"`
+	ID         string `json:"id"`
+	Stage      string `json:"stage"`
+	StageValue string `json:"stage_value"`
+	Who        string `json:"who"`
+	Task       int64  `json:"task"`
+	Board      string `json:"board"`
+	Place      int    `json:"place"`
+	Since      string `json:"since"`
+	Until      string `json:"until"`
+	Batch      int    `json:"batch"`
+	BatchIs    string `json:"batch_state"`
+	Note       string `json:"note"`
+	Why        string `json:"why"`
 }
 
 func cmdQueues() {
@@ -240,6 +241,9 @@ func queueItemLine(it queueItem, q queueDoc) string {
 	}
 	var b strings.Builder
 	b.WriteString(word)
+	if it.StageValue != "" {
+		b.WriteString(" " + it.StageValue)
+	}
 	if it.Who != "" {
 		b.WriteString(": " + it.Who)
 	}
