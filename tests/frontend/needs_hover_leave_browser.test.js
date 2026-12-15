@@ -7,6 +7,7 @@ const { connect } = require('./agent_view_harness');
 const { INBOX_WORLD } = require('./helpers/inbox_world');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
+const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
 
 const iso = ms => new Date(Date.now() - ms).toISOString();
 const AGENTS = [
@@ -22,6 +23,8 @@ const AGENTS = [
         await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 820, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+        // the rows' local agents run in Auto, so the launch notice comes (once its module sees them) and moves every row 53 px down under the pointer: acknowledged first, as a person's Continue does (helpers/launch_notice.js)
+        if (await quietLaunchNotice(Page, ev, BASE + '/')) { await install(); await coralReady(ev); }
         await ev(INBOX_WORLD);
         await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = ${JSON.stringify(AGENTS)}; m.updateInboxTab(); return true; })()`);
         await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
@@ -55,5 +58,5 @@ const AGENTS = [
         const eased = await ev(`[...document.querySelectorAll('${T} .nl-hover-actions .btn, ${T} .nl-hover-actions.btn')].map(b => getComputedStyle(b).transitionProperty).filter(p => /\\b(all|visibility)\\b/.test(p))`);
         assert.deepEqual(eased, [], 'no hover control eases all or visibility');
         console.log('PASS a Needs you row\'s hover controls go at once when the pointer or the keyboard leaves it');
-    } finally { await client.close(); }
+    } finally { await restoreLaunchNotice(ev); await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
