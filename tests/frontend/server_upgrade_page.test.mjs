@@ -122,14 +122,14 @@ async function toReady(host, mode, extra) {
     assert.equal(pty.checked, false);
     assert.equal(tmux.disabled, false);
     const sentence = host.querySelector('.ssh-defaults').textContent;
-    assert.ok(/usual settings/.test(sentence) && /keep running when Coral restarts/.test(sentence) && !/\n/.test(sentence) && sentence.split('. ').length === 1, 'one sentence says what will happen: ' + sentence);
+    assert.ok(/Coral will be set up there/.test(sentence) && /keep running when Coral restarts/.test(sentence) && !/\n/.test(sentence) && sentence.split('. ').length === 1, 'one sentence says what will happen: ' + sentence);
     assert.equal(host.querySelector('.ssh-no-tmux'), null, 'no reason line where tmux is there');
     const opts = host.querySelector('details.ssh-options');
     assert.ok(opts && !opts.open && opts.querySelector('summary').textContent === 'Options', 'every choice is behind a closed Options');
     for (const sel of ['.ssh-backend', '.ssh-datadir', '.ssh-port', '.ssh-source']) { const e = host.querySelector(sel); if (e) assert.ok(opts.contains(e), sel + ' is inside Options'); }
     assert.ok(opts.contains(host.querySelector('#ssh-datadir-input')) && opts.contains(host.querySelector('#ssh-port-input')), 'the folder and the port are inside Options');
     const text = host.querySelector('.ssh-backend').textContent;
-    assert.ok(/agents end whenever Coral restarts/.test(text) && /Agents keep running when Coral restarts/.test(text), 'each says what it costs: ' + text);
+    assert.ok(/to sleep when Coral restarts/.test(text) && /Keep agents running when Coral restarts/.test(text) && /Recommended/.test(text), 'each choice is named by what it does: ' + text);
     host.querySelector('[data-ssh-go]').click();
     await until(() => runBody, 'the run');
     assert.equal(runBody.backend, 'tmux', 'untouched, the run sends tmux');
@@ -150,8 +150,8 @@ async function toReady(host, mode, extra) {
     await toReady(host, 'setup');
     assert.equal(host.querySelector('#ssh-backend-tmux').disabled, true, 'tmux is closed where it is not installed');
     assert.equal(host.querySelector('#ssh-backend-pty').checked, true, 'and pty is the default there');
-    assert.ok(/tmux is not installed on that computer/.test(host.querySelector('.ssh-backend').textContent));
-    assert.equal(host.querySelector('.ssh-no-tmux').textContent, "tmux isn't installed on that computer, so Coral uses its own terminal.", 'one plain line says why');
+    assert.ok(/tmux is not installed there/.test(host.querySelector('.ssh-backend').textContent));
+    assert.equal(host.querySelector('.ssh-no-tmux').textContent, "No tmux on that computer, so Coral uses its own terminal.", 'one plain line says why');
     assert.ok(!/keep running when Coral restarts/.test(host.querySelector('.ssh-defaults').textContent), 'the sentence does not promise tmux');
     host.querySelector('[data-ssh-go]').click();
     await until(() => runBody, 'the run');
