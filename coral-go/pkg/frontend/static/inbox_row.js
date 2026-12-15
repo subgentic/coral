@@ -416,10 +416,11 @@ export function swapRows(listEl, nodes) {
     const open = listEl.querySelector('[data-ir-ctl][aria-haspopup][aria-expanded=true]'), menu = open ? { key: open.closest('.ir-row')?.dataset.rowKey, ctl: open.dataset.irCtl } : null;
     let sc = listEl; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
     let place = null;
-    if (sc && sc !== document.body && rows.length) { const b = sc.getBoundingClientRect(), hit = document.elementFromPoint?.(b.left + 24, b.top + 2)?.closest('.ir-row'); place = { top: sc.scrollTop, key: hit?.dataset.rowKey, off: hit ? hit.getBoundingClientRect().top - b.top : 0 }; }
+    // The place is what sits at the top of the view: a row of this list is found again by its key; anything else the redraw keeps (another goal's list on Inbox Goals, a head) is held as it is (task #26696).
+    if (sc && sc !== document.body && rows.length) { const b = sc.getBoundingClientRect(), at = document.elementFromPoint?.(b.left + 24, b.top + 2), hit = at?.closest('.ir-row'), kept = at && sc.contains(at) && !(listEl.contains(at) && !at.closest('.ir-head')) ? at : null, mark = kept || hit; place = { top: sc.scrollTop, key: kept ? null : hit?.dataset.rowKey, kept, off: mark ? mark.getBoundingClientRect().top - b.top : 0 }; }
     listEl.replaceChildren(...[...listEl.children].filter(n => n.classList.contains('ir-head')), ...nodes); if (flags) for (const n of nodes) flags.flagNow(n); // flags set before the focus below (task #25461)
     const byKey = k => k == null ? null : [...listEl.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === k);
-    if (place) { const r = byKey(place.key); sc.scrollTop = r ? sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - place.off : Math.min(place.top, sc.scrollHeight - sc.clientHeight); }
+    if (place) { const r = place.kept?.isConnected ? place.kept : byKey(place.key); sc.scrollTop = r ? sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - place.off : Math.min(place.top, sc.scrollHeight - sc.clientHeight); }
     if (focus) { const r = byKey(focus.key), c = r && focus.ctl && r.querySelector(`[data-ir-ctl="${focus.ctl}"]`); r?.classList.add('ir-refocus'); (c || r || (focus.at >= 0 ? visibleRows(listEl)[Math.min(focus.at, visibleRows(listEl).length - 1)] : null) || listEl).focus({ preventScroll: true }); r?.classList.remove('ir-refocus'); } // a control hidden at rest (an off star) is shown while it takes the focus back: a hidden element takes no focus (task #22460)
     if (menu) { const c = byKey(menu.key)?.querySelector(`[data-ir-ctl="${menu.ctl}"]`); if (c) c.click(); }
 }
