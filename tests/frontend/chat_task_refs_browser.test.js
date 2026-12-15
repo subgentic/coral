@@ -42,6 +42,9 @@ const sceneShots = require('./helpers/scene_shots');
             for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
             if (mobile) { await waitFor(`!!document.querySelector('.ref-preview-open')`, `${at}phone goal preview sheet`); await ev(`document.querySelector('.ref-preview-open').click(); true`); }
             await waitFor(`/257/.test(location.href)`, `${at}Enter on the goal link to go to goal 257`, 8000);
+            // The goal URL changes before its route finishes and closes previews.
+            // Open the board reference in a fresh scene so it owns its sheet (#26884).
+            await scene();
             // The same rule in a board message (one helper), and an unknown number is still a link: no fetch at render, the task page says not found.
             await ev(`(async () => { const { resolveBoardArtifacts } = await import(${S} + 'board_artifacts.js');
                 const m = document.createElement('div'); m.className = 'mb-message'; m.innerHTML = '<div class="mb-message-body"><p>Review task #20001 for goal #258 and see <code>task #20002</code>; task #999999 is unknown; bare #20003 is text.</p></div>'; m.id = 'board-msg'; document.getElementById('ref-bubble').parentNode.append(m);
