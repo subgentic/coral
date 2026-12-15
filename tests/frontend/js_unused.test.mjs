@@ -33,6 +33,7 @@ export const ALLOW = new Map([
     ['mountSettingsView', 'settings_view.js (#7744) has no product caller until its first surface is converted (step 1: the team page\'s Settings tab); settings_view_browser imports the module by URL. Remove this entry in that commit.'],
     ['mountSelection', 'the toolbar\'s place for the selection bar of data_table (#7743, Frontend Dev builds it on this contract); team_toolbar_browser drives it by URL until that table is built'],
     ['__coralReady', 'the suites wait on it (ready.js): a promise-like with the page\'s startup parts, in 117 suites and the harness preload'],
+    ['__coralFind', 'called from the macOS native app Edit > Find menu in coral-go/cmd/coral-app/menu_darwin.go (task #26878)'],
     ['__coralTest', 'the namespace test_hooks.js installs when the page\'s boot data asks for it (dev build, CORAL_TEST_HOOKS=1)'],
     ['_resetForTests', 'artifact_readers.js remembers once per page whether this person may see who can read an artifact; the suite forgets it between its cases; query_skew.js (#14317) remembers which computers refused a newer query key, and version_skew_reads forgets them between its cases'],
     ['_setHubForTests', 'update_settings.js and team_cross_team_fields.js load lazily, so test_hooks.js cannot import them; update_channel_browser and team_messaging_tab_browser import the module by URL to draw the Hub view of the pane or tab'],

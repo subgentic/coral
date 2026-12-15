@@ -15,6 +15,7 @@ const (
 	targetResponder menuTarget = iota // the key window first (performClose:, performMiniaturize: act on it)
 	targetApp                         // NSApp (hide:, hideOtherApplications:, unhideAllApplications:, orderFrontStandardAboutPanel:, arrangeInFront:)
 	targetQuit                        // quitFromMenu, below
+	targetFind                        // CoralFindTarget: evaluates window.__coralFind in WKWebView (task #26878)
 )
 
 // menuItem is one item; the title "-" is a separator. Key is the key with Cmd; Option adds Option.
@@ -56,6 +57,18 @@ func macAppMenus() []appMenu {
 			{Title: "-"},
 			{Title: "Bring All to Front", Action: "arrangeInFront:", Target: targetApp},
 		}},
+	}
+}
+
+// macEditFindItems lists the Find items added to the Mac's Edit menu (task #26878): WKWebView has no
+// built-in visual find bar, so Cmd+F, Cmd+G and Cmd+Shift+G invoke window.__coralFind in the page
+// (which searches the open markdown preview first, then chat).
+func macEditFindItems() []menuItem {
+	return []menuItem{
+		{Title: "-"},
+		{Title: "Find…", Key: "f", Action: "coralFind:", Target: targetFind},
+		{Title: "Find Next", Key: "g", Action: "coralFindNext:", Target: targetFind},
+		{Title: "Find Previous", Key: "G", Action: "coralFindPrev:", Target: targetFind},
 	}
 }
 

@@ -11,6 +11,7 @@ const MAX_MATCHES = 2000;
 const MAX_OLDER_PAGES = 100;
 
 let bar = null;
+let input = null;
 let ranges = [];
 let current = -1;
 let observer = null;
@@ -24,6 +25,7 @@ function container() {
 }
 
 function chatVisible() {
+    if (document.getElementById('artifact-viewer')?.hidden === false) return false;
     const c = container();
     return !!c && c.offsetParent !== null;
 }
@@ -42,7 +44,7 @@ function ensureBar() {
         <button type="button" class="chat-find-next" title="Next match (Enter)" aria-label="Next match">&#x2193;</button>
         <button type="button" class="chat-find-close ic-close" title="Close (Esc)" aria-label="Close find"></button>`;
     document.body.appendChild(bar);
-    const input = bar.querySelector('.chat-find-input');
+    input = bar.querySelector('.chat-find-input');
     input.addEventListener('input', () => runSearch(true));
     input.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
@@ -136,7 +138,7 @@ function reveal(range) {
 
 function runSearch(jump) {
     if (!bar || bar.hidden) return;
-    const query = bar.querySelector('.chat-find-input').value;
+    const query = input.value;
     const prev = current >= 0 ? ranges[current] : null;
     ranges = collectRanges(query);
     if (!ranges.length) current = -1;
@@ -155,14 +157,14 @@ function step(dir) {
     if (!ranges.length) return;
     current = (current + dir + ranges.length) % ranges.length;
     paint();
-    updateCount(bar.querySelector('.chat-find-input').value);
+    updateCount(input.value);
     reveal(ranges[current]);
 }
 
 async function loadAllOlder() {
     if (loadingOlder) return;
     loadingOlder = true;
-    updateCount(bar.querySelector('.chat-find-input').value);
+    updateCount(input.value);
     try {
         for (let i = 0; i < MAX_OLDER_PAGES && chatHasOlder(); i++) await loadMoreHistory();
     } finally {
@@ -177,7 +179,6 @@ async function loadAllOlder() {
     bar.hidden = false;
     setFindBtn(true);
     placeBar();
-    const input = bar.querySelector('.chat-find-input');
     const sel = String(window.getSelection() || '').trim();
     if (sel && sel.length < 200 && !sel.includes('\n')) input.value = sel;
     input.focus();

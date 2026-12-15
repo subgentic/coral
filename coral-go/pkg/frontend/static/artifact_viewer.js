@@ -14,7 +14,7 @@ import { manifestDownload } from './artifact_address.js';
 import { downloadArtifact, sanitizeDownloadName } from './artifact_download.js';
 import { trapTab } from './dialog_focus.js';
 import { visibleName } from './artifact_names.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 
 import { pushOverlay, popOverlay } from './overlay_history.js';
 import { setDialogHide } from './modal_chrome.js';
@@ -41,6 +41,7 @@ const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, load
     importOnce('./artifact_review.js'),
     importOnce('./artifact_version_changes.js'),
     importOnce('./artifact_sharing.js'),
+    importOnce('./preview_find.js'),
     Promise.all([loadStyles('artifact-comments.css'), loadStyles('detail_more.css'), loadStyles('artifact_viewer_header.css'), loadStyles('artifact_sharing.css'), loadStyles('theme_pictures.css')])
 ]);
 
@@ -139,8 +140,9 @@ function followLink(d, hex, opts) {
     const entry = { hex: _hex, opts: _lastOpts, name, scroll: bodyScroller(d).scrollTop };
     openArtifactViewer(hex, { ...opts, keepTrail: true, trailFrom: entry });
 }
-/* Escape cancels an edit, else steps Back in the link trail, else closes; full screen is left to its own button, so the saved choice is kept (#22085). */
+/* Escape closes an open find bar, else cancels an edit, else steps Back in the link trail, else closes; full screen is left to its own button, so the saved choice is kept (#22085). */
 function escapeViewer() {
+    if (loadedModule('./preview_find.js')?.closeIfOpen(_dialog)) return;
     if (_editor) { _editor.cancel(); return; }
     if (_trail.length) backInViewer();
     else closeArtifactViewer();
@@ -156,6 +158,7 @@ function escapeViewer() {
         linkArtifactRefsIn(el, { asWritten: true, server });
         const markdown = el.firstElementChild, opts = { server, board: _lastOpts.board };
         importOnce('./artifact_sibling_links.js').then(m => { if (markdown.isConnected) return m.linkSiblings(markdown, { ...opts, filename: path, open: (hex, filename) => openArtifactViewer(hex, { ...opts, filename }) }); });
+        importOnce('./preview_find.js').catch(() => {});
     } else {
         el.innerHTML = `<pre class="preview-pane-code artifact-viewer-text"><code>${escapeHtml(content)}</code></pre>`;
     }
@@ -741,6 +744,7 @@ export function openArtifactViewer(hex, opts = {}) {
         }
     }
     _dialog._sharing.reset();
+    loadedModule('./preview_find.js')?.closeIfOpen(_dialog);
     stopEditSend(); stopMarkdownEdit();
     leaveTrail(); showTrail(_dialog);
     _versions?.close();

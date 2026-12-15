@@ -45,8 +45,8 @@ func TestMacMenusCarryQuitHideCloseAndMinimize(t *testing.T) {
 			if w, ok := byKey[k]; ok && (it.Title != w.title || it.Action != w.action || it.Target != w.target) {
 				t.Errorf("Cmd+%s: got %+v, want %+v", k, it, w)
 			}
-			// the Edit menu (z Z x c v a), the View menu (0 + = -) and the top tabs (1 to 9, task #23249) keep their keys
-			if strings.Contains("zZxcva0+=-123456789", it.Key) {
+			// the Edit menu (z Z x c v a f g G), the View menu (0 + = -) and the top tabs (1 to 9, task #23249) keep their keys
+			if strings.Contains("zZxcvafgG0+=-123456789", it.Key) {
 				t.Errorf("Cmd+%s is taken from the Edit or View menu or the top tabs: %+v", it.Key, it)
 			}
 		}
@@ -76,5 +76,35 @@ func TestQuitFromTheMenuEndsTheWindowAsSIGTERMDoes(t *testing.T) {
 	quitFromMenu(func() terminator { return nil }, func(c int) { code = c })
 	if code != 1 {
 		t.Errorf("without a window: exit = %d, want 1, as SIGTERM", code)
+	}
+}
+
+// Task #26878: macOS Edit menu carries Find (Cmd+F), Find Next (Cmd+G), and Find Previous (Cmd+Shift+G),
+// routing to CoralFindTarget -> window.__coralFind without colliding with other menu keys.
+func TestMacEditFindMenuItems(t *testing.T) {
+	items := macEditFindItems()
+	if len(items) != 4 || items[0].Title != "-" {
+		t.Fatalf("want separator + 3 Find items, got %+v", items)
+	}
+	want := []struct {
+		title, key, action string
+		target             menuTarget
+	}{
+		{"Find…", "f", "coralFind:", targetFind},
+		{"Find Next", "g", "coralFindNext:", targetFind},
+		{"Find Previous", "G", "coralFindPrev:", targetFind},
+	}
+	for i, w := range want {
+		got := items[i+1]
+		if got.Title != w.title || got.Key != w.key || got.Action != w.action || got.Target != w.target {
+			t.Errorf("item %d: got %+v, want %+v", i, got, w)
+		}
+	}
+	for _, m := range macAppMenus() {
+		for _, it := range m.Items {
+			if it.Key == "f" || it.Key == "g" || it.Key == "G" {
+				t.Errorf("Cmd+%s in %s collides with Edit > Find", it.Key, m.Title)
+			}
+		}
 	}
 }
