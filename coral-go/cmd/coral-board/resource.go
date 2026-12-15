@@ -180,8 +180,36 @@ type resView struct {
 	HasProposal     bool       `json:"has_cleanup_proposal"`
 	Dirty           []resDirty `json:"dirty"`
 	Stats           *resStats  `json:"stats"`
+	Orphans         []resBusy  `json:"orphans"` // task #26883
 	Holders         []resEntry `json:"holders"`
 	Queue           []resEntry `json:"queue"`
+}
+
+// resBusy is a process the machine reports as running for an hour or more at 80% of a core or more with no active claim that could own it.
+type resBusy struct {
+	PID     int     `json:"pid"`
+	AgeMin  int     `json:"age_min"`
+	CPU     float64 `json:"cpu"`
+	Program string  `json:"program"`
+}
+
+// orphanLines are the info lines for processes nothing owns: what they are and how to stop them by hand. Coral never stops one.
+func orphanLines(v resView) []string {
+	if len(v.Orphans) == 0 {
+		return nil
+	}
+	lines := []string{fmt.Sprintf("  WARNING: %d CPU-bound process(es) over 1 h old that no active claim on this machine could own (they skew every run here; Coral reports them and stops nothing):", len(v.Orphans))}
+	for _, o := range v.Orphans {
+		lines = append(lines, plainText(fmt.Sprintf("    pid %d %s, running %s, %.0f%% of a core", o.PID, o.Program, orphanAge(o.AgeMin), o.CPU)))
+	}
+	return append(lines, "    check each (ps -p <pid> -o command=), then stop it by pid if it is yours: kill <pid>")
+}
+
+func orphanAge(min int) string {
+	if min >= 48*60 {
+		return fmt.Sprintf("%.1f days", float64(min)/(24*60))
+	}
+	return fmt.Sprintf("%d h %d min", min/60, min%60)
 }
 
 type resStats struct {
@@ -271,6 +299,9 @@ func resourceInfo(rest []string) {
 		fmt.Println(plainText(line))
 	}
 	howTo(v, 6)
+	for _, l := range orphanLines(v) {
+		fmt.Println(l)
+	}
 }
 
 // claimHowTo prints the how-to after a claim is granted or given a place (a few lines, so it does not flood the output); a failed read prints nothing.

@@ -715,6 +715,9 @@
     "no_native_dialogs.test.mjs": [
       "coral-go/pkg/frontend/static/**"
     ],
+    "no_raw_busy_loops.test.js": [
+      "coral-go/agent_docs/**"
+    ],
     "notice_census.test.mjs": [
       "coral-go/pkg/frontend/templates/index.html"
     ],

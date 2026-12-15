@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"runtime"
@@ -15,6 +16,7 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/load"
 	"github.com/shirou/gopsutil/v4/mem"
+	"github.com/subgentic/coral/internal/proctree"
 	"github.com/subgentic/coral/internal/safego"
 )
 
@@ -27,6 +29,7 @@ type Stats struct {
 	MemAvailMB   int64   `json:"mem_available_mb,omitempty"`
 	DiskFreeGB   float64 `json:"disk_free_gb,omitempty"`
 	SampledAtUTC string  `json:"sampled_at,omitempty"`
+	Busy         []Busy  `json:"busy,omitempty"` // processes running for an hour or more at 80% of a core or more (task #26883); Orphans says which no claim could own
 }
 
 // Words is the one short line the CLI prints.
@@ -54,7 +57,7 @@ type RemoteExit struct{ Code int }
 func (e *RemoteExit) Error() string { return fmt.Sprintf("the remote command exited %d", e.Code) }
 
 // statsScript is the whole command a remote machine is asked to run: fixed text, read-only, with no input from anywhere.
-const statsScript = `uptime; echo '---'; (nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null); echo '---'; df -k . | tail -1; echo '---'; free -m 2>/dev/null | sed -n 2p`
+const statsScript = `uptime; echo '---'; (nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null); echo '---'; df -k . | tail -1; echo '---'; free -m 2>/dev/null | sed -n 2p; echo '---'; ps xo pid=,ppid=,etime=,pcpu=,command= 2>/dev/null | sort -k4,4 -rn | head -20`
 
 var (
 	loadRe     = regexp.MustCompile(`load averages?: *([0-9.]+)`)
@@ -89,6 +92,9 @@ func ParseRemoteStats(out string) Stats {
 				st.MemAvailMB = mb
 			}
 		}
+	}
+	if len(parts) > 4 {
+		st.Busy = ParseBusy(strings.Join(parts[4:], "---")) // a command line may hold the separator itself: the rest is all ps
 	}
 	if st.CPUCount > 0 {
 		st.State = "ok"
@@ -277,6 +283,9 @@ func localStats() Stats {
 	}
 	if u, err := disk.UsageWithContext(ctx, "/"); err == nil {
 		st.DiskFreeGB = float64(u.Free) / (1 << 30)
+	}
+	if procs, ok := proctree.SnapshotLoad(ctx); ok {
+		st.Busy = busyFrom(procs, os.Getpid())
 	}
 	return st
 }

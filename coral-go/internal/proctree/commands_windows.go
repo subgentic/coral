@@ -36,3 +36,6 @@ func CommandsBelow(ctx context.Context, root int) (cmds []string, ok bool) {
 func Snapshot(ctx context.Context) (procs []Proc, ok bool) { return nil, false }
 
 func SnapshotCPU(ctx context.Context) (procs []Proc, ok bool) { return Snapshot(ctx) }
+
+// SnapshotLoad: not known on Windows.
+func SnapshotLoad(ctx context.Context) (procs []LoadProc, ok bool) { return nil, false }

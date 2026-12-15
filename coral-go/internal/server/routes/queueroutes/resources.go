@@ -108,6 +108,7 @@ type resourceView struct {
 	Needs       []string                `json:"needs,omitempty"`
 	Handouts    []resourcequeue.Handout `json:"handouts,omitempty"` // task #24837: what each slot hands its holder
 	Stats       *resources.Stats        `json:"stats,omitempty"`
+	Orphans     []resources.Orphan      `json:"orphans,omitempty"` // task #26883: busy processes an hour old or more that no active claim on this machine could own; reported, never stopped
 	Holders     []entryView             `json:"holders"`
 	Queue       []entryView             `json:"queue"`
 }
@@ -769,6 +770,9 @@ func (h *ResourcesHandler) addStats(views []resourceView) {
 	for i := range views {
 		if len(views[i].Members) == 0 {
 			views[i].Stats = h.Stats.Get(views[i].Machine, views[i].Where)
+			if views[i].Stats != nil {
+				views[i].Orphans = resources.Orphans(views[i].Stats.Busy, resources.HeldAges(h.M.Queue().All(), views[i].Machine, time.Now()))
+			}
 		}
 	}
 }

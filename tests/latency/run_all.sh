@@ -131,9 +131,9 @@ bash "$HERE/measure.sh" "$BASE" "$TARGETS" idle "$N" "$WORK"
 # ---- start hog ----
 log "starting CPU hog: $HOG busy-loop procs (nice 0)"
 : > "$HOGPIDS"
-# Each hog carries its own 900 s timeout (Security on #3740): even if this script is killed before
-# the trap runs, no busy-loop outlives the run (the #3712 "8 loops left on epoch 10 min" lesson).
-for ((i=0;i<HOG;i++)); do timeout 900 sh -c 'while :; do :; done' & echo $! >> "$HOGPIDS"; done
+# The loops come from tests/stress/cpu_load.sh (#18213, task #26883): each ends with this script ($$) and after 900 s at most, so none outlives the run even when this script is killed before the trap runs
+# (the #3712 "8 loops left on epoch 10 min" lesson; 8 raw loops spun on the Mac for 4.7 days in December 2026). A raw `while` busy loop is refused by tests/frontend/no_raw_busy_loops.test.js.
+for p in $(sh "$HERE/../stress/cpu_load.sh" "$HOG" 900 $$); do echo "$p" >> "$HOGPIDS"; done
 sleep 3
 log "hog pids: $(wc -l < "$HOGPIDS") ; load: $(cat /proc/loadavg)"
 

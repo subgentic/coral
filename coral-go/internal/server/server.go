@@ -80,6 +80,7 @@ type Server struct {
 	cfg             *config.Config
 	db              *store.DB
 	boardStore      *board.Store
+	resourceStats   *resources.StatsBoard      // the machines' last samples (registerResources); nil when the queue is off
 	resourceQueue   *resourcequeue.Queue       // the resource lines (registerResources); nil when the queue is off
 	spendQueues     *routes.SpendQueuesHandler // the spend queues (task #24844)
 	backend         ptymanager.TerminalBackend
@@ -643,6 +644,32 @@ func (s *Server) StartMachineHealth(ctx context.Context, wd *stallwatch.Watchdog
 
 // ResourceQueue is the resource queue's lines, for the health check (#13707); nil when the queue is off.
 func (s *Server) ResourceQueue() *resourcequeue.Queue { return s.resourceQueue }
+
+// OrphanReports are the CPU-bound processes over an hour old that no active claim could own, on each machine of the queue (task #26883), from the last samples: it reads nothing itself, so it never waits on ssh.
+func (s *Server) OrphanReports() []background.OrphanReport {
+	if s.resourceQueue == nil || s.resourceStats == nil {
+		return nil
+	}
+	all := s.resourceQueue.All()
+	now := time.Now()
+	var out []background.OrphanReport
+	seen := map[string]bool{}
+	for _, st := range all {
+		r := st.Resource
+		if len(r.Members) > 0 || r.Where == "" || seen[r.Machine] {
+			continue
+		}
+		seen[r.Machine] = true
+		sample := s.resourceStats.Cached(r.Machine, r.Where)
+		if sample == nil {
+			continue
+		}
+		for _, o := range resources.Orphans(sample.Busy, resources.HeldAges(all, r.Machine, now)) {
+			out = append(out, background.OrphanReport{Machine: r.Machine, PID: o.PID, Age: time.Duration(o.AgeMin) * time.Minute, CPU: o.CPU, Program: o.Program})
+		}
+	}
+	return out
+}
 
 // SetBranches gives the sessions routes the git poller's worktree snapshot (the Branches tab).
 func (s *Server) SetBranches(src routes.BranchesSource) {

@@ -54,3 +54,14 @@ func SnapshotCPU(ctx context.Context) (procs []Proc, ok bool) {
 	}
 	return ParseCPU(string(out)), true
 }
+
+// SnapshotLoad runs ps once and answers the user's own processes (ps x: root's system daemons are not ours to report) with its age and CPU share; ok is false when that cannot be known.
+func SnapshotLoad(ctx context.Context) (procs []LoadProc, ok bool) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, psPath(), "xo", "pid=,ppid=,etime=,pcpu=,command=").Output()
+	if err != nil {
+		return nil, false
+	}
+	return ParseLoad(string(out)), true
+}
