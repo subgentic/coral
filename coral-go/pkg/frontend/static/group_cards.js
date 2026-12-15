@@ -12,6 +12,11 @@ import { getFolderTags, renderFolderTagPills } from './folder_tags.js';
 import { pinPathForKey, emptyPins, notePinKeys } from './pinned_folders.js';
 import { localFirst } from './server_status.js';
 import { killAllItem, deleteTeamItem, teamHealthItem, _rowNameWithServer, _rowServerLine, _boardAccentStyle, _pinMenuItem, FOLDER_GROUP_ICON } from './list_card_parts.js';
+// quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents (unless Show asleep teams is on), so the list never flashes them and folds them later.
+export function quickPick(entries) {
+    let all = false; try { all = localStorage.getItem('coral-teams-show-all') === 'true'; } catch { /* no storage */ }
+    return all ? entries : entries.filter(([, list]) => !(list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0)));
+}
 import { _pinMatchesFilter } from './list_filter_match.js';
 import { SVGO } from './svg_open.js';
 const _mk0 = "<line x1=\"4\" y1=\"4\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"4\" x2=\"4\" y2=\"12\"/></svg>\n                    Stop all\n                </button>";
@@ -223,7 +228,7 @@ export function _renderGroups(sessions, groupByTeam, withPins = true) {
     // Secondary sort: if no saved order, put sleeping teams after active
     if (!_getGroupOrder().length) teamEntries.sort((a, b) => a[1].every(s => s.sleeping) - b[1].every(s => s.sleeping)); // false - true: a stable sort that keeps the order inside each kind
 
-    const AT = loadedModule('./active_teams.js'), shown = AT?.pick(teamEntries) ?? teamEntries; // the idle teams are one row away (#15744), once the module is in
+    const AT = loadedModule('./active_teams.js'), shown = AT?.pick(teamEntries) ?? quickPick(teamEntries); // the asleep teams are one row away (#26576), once the module is in
     if (!AT && teamEntries.length) importOnce('./active_teams.js');
     for (const [boardName, boardSessions] of shown) html += _renderTeamCard(boardName, boardSessions);
     html += shown.row || '';
