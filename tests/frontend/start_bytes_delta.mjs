@@ -64,7 +64,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26554: Orchestrator-approved +10 gz start JS (2026-12-14 21:06Z),
 // 394927 -> 394937 on go1.26.11: dedicated Needs you dashboard answer route; CSS unchanged.
 // Task #26576 (asleep teams folded, +96 gz): Orchestrator approved raising to 395200 for the v2148 batch (2026-12-15 01:46Z); measured 395151 with #26588, #26554 and #26576 in (go1.26.11); CSS unchanged. Task #26640 takes about 319 back. Remove once main carries it.
-export const ACCEPTED_START_APP = 395200;
+// Task #26696 (Inbox lists keep the row being read, +88 gz): Orchestrator approved 2026-12-15 06:10Z; measured 395213 on 0554cb4cfb.
+export const ACCEPTED_START_APP = 395213;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
