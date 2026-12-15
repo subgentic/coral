@@ -72,3 +72,23 @@ func ClassifyError(text string) string {
 	}
 	return ErrorOther
 }
+
+// ErrorClassWords is a failed turn's class in plain words for the dashboard's row and the Orchestrator's health item (task #26727): "" for none or a class Coral does not know, never the provider's text.
+func ErrorClassWords(class string) string {
+	switch class {
+	case ErrorContext:
+		return "context full"
+	case ErrorOverloaded:
+		return "provider overloaded"
+	case ErrorRate:
+		return "rate limit"
+	case ErrorAuth:
+		return "sign-in or key"
+	case ErrorOther:
+		return "error"
+	}
+	if strings.HasPrefix(class, "http_") && NormalizeErrorClass(class) == class {
+		return "HTTP " + strings.TrimPrefix(class, "http_")
+	}
+	return ""
+}

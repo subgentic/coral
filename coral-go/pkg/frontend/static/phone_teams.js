@@ -5,7 +5,7 @@ import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
 import { escapeAttr, escapeHtml } from './html_escape.js';
 import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_base.js';
-import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity } from './session_state.js';
+import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity, sessionStateInfo } from './session_state.js';
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
 let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
@@ -77,8 +77,10 @@ function row(t) {
     const count = t.needs || t.unread;
     return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}>${avatar(t.name, t.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')}<span class="phone-team-copy"><strong>${esc(t.name)}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse${escapeAttr(t.working ? ' working' : '')}">${t.working ? '●' : '○'} ${pulse(t)}</span></span><span class="phone-team-end"><span>${esc(elapsed(s))}</span>${count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''}</span></button>`;
 }
+// A solo agent whose last turn failed says so where Ready would be (task #26727): the words the desktop row's name and the Info tab use.
+const soloFailed = s => { const i = sessionStateInfo(s); return i.key === 'turn_failed' ? `! ${i.label}` : ''; };
 function soloRow(s) {
-    return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${s.agent_type === 'terminal' ? '&gt;_' : esc(label(s)[0] || 'A')}</span><span class="phone-team-copy"><strong>${esc(label(s))}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse${escapeAttr(s.working ? ' working' : '')}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : (s.working ? '● Working' : '○ Ready') + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span><span class="phone-team-end">${esc(elapsed(s))}</span></button>`;
+    return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${s.agent_type === 'terminal' ? '&gt;_' : esc(label(s)[0] || 'A')}</span><span class="phone-team-copy"><strong>${esc(label(s))}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse${escapeAttr(s.working ? ' working' : '')}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : (s.working ? '● Working' : soloFailed(s) || '○ Ready') + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span><span class="phone-team-end">${esc(elapsed(s))}</span></button>`;
 }
 export function syncPhoneTeams() {
     const host = document.getElementById('mobile-agent-list'); if (!host) return;

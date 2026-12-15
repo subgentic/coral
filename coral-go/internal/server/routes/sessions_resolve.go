@@ -15,6 +15,7 @@ import (
 	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/ptr"
 	"github.com/subgentic/coral/internal/ptymanager"
+	"github.com/subgentic/coral/internal/sessionstate"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -113,37 +114,40 @@ func (h *SessionsHandler) ResolveSession(w http.ResponseWriter, r *http.Request)
 	}
 	displayHint, displayHintAt := h.singleDisplayActivityHint(r.Context(), ls.AgentType, naming.SessionName(ls.AgentType, sessionID), sessionID, liveState)
 	out := map[string]any{
-		"session_id":        ls.SessionID,
-		"state":             state,
-		"active":            active,
-		"sleeping":          sleeping,
-		"archived":          sleeping && ls.IsArchived == 1,
-		"agent_type":        ls.AgentType,
-		"name":              ls.AgentName,
-		"tmux_session":      tmuxSession,
-		"working_directory": ls.WorkingDir,
-		"display_name":      h.renamedDisplayName(r.Context(), ls),
-		"auto_name":         nil,
-		"board_project":     ls.BoardName,
-		"board_label":       h.boardLabel(ptr.Value(ls.BoardName)),
-		"board_job_title":   ls.DisplayName,
-		"icon":              ls.Icon,
-		"name_color":        ls.NameColor,
-		"status":            ptr.NullIfEmpty(initialStatus),
-		"summary":           ptr.NullIfEmpty(summary),
-		"summary_at":        nil,
-		"first_prompt":      firstPrompt,
-		"waiting_for_input": liveState.NeedsInput,
-		"awaiting_user":     liveState.AwaitingUser,
-		"waiting_reason":    ptr.NullIfEmpty(liveState.WaitingReason),
-		"waiting_summary":   waitingLine(waitingSource(liveState.WaitingWants, liveState.WaitingSummary)),
-		"waiting_since":     waitingSince(liveState),
-		"waiting_kind":      ptr.NullIfEmpty(liveState.WaitingKind),
-		"working":           liveState.Working,
-		"done":              false,
-		"stuck":             false,
-		"not_started":       false,
-		"starting":          false,
+		"session_id":          ls.SessionID,
+		"state":               state,
+		"active":              active,
+		"sleeping":            sleeping,
+		"archived":            sleeping && ls.IsArchived == 1,
+		"agent_type":          ls.AgentType,
+		"name":                ls.AgentName,
+		"tmux_session":        tmuxSession,
+		"working_directory":   ls.WorkingDir,
+		"display_name":        h.renamedDisplayName(r.Context(), ls),
+		"auto_name":           nil,
+		"board_project":       ls.BoardName,
+		"board_label":         h.boardLabel(ptr.Value(ls.BoardName)),
+		"board_job_title":     ls.DisplayName,
+		"icon":                ls.Icon,
+		"name_color":          ls.NameColor,
+		"status":              ptr.NullIfEmpty(initialStatus),
+		"summary":             ptr.NullIfEmpty(summary),
+		"summary_at":          nil,
+		"first_prompt":        firstPrompt,
+		"waiting_for_input":   liveState.NeedsInput,
+		"awaiting_user":       liveState.AwaitingUser,
+		"last_turn_failed":    liveState.LastTurnFailed, // as the list row (task #26727): said even when false, the popout merges it over the row
+		"last_error_words":    nilIf(!liveState.LastTurnFailed, sessionstate.ErrorClassWords(liveState.LastErrorClass)),
+		"last_turn_failed_at": timeIf(liveState.LastTurnFailed, liveState.LastStop),
+		"waiting_reason":      ptr.NullIfEmpty(liveState.WaitingReason),
+		"waiting_summary":     waitingLine(waitingSource(liveState.WaitingWants, liveState.WaitingSummary)),
+		"waiting_since":       waitingSince(liveState),
+		"waiting_kind":        ptr.NullIfEmpty(liveState.WaitingKind),
+		"working":             liveState.Working,
+		"done":                false,
+		"stuck":               false,
+		"not_started":         false,
+		"starting":            false,
 	}
 	withDisplayActivityHint(out, displayHint, displayHintAt)
 	for k, v := range h.autoAcceptPayload(r.Context(), ls.SessionID) {

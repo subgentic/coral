@@ -153,3 +153,11 @@ func waitingSince(s sessionstate.State) any {
 	}
 	return s.WaitingSince.UTC().Format(time.RFC3339Nano)
 }
+
+// timeIf is t as the list's RFC 3339 time when cond holds and t is set, else nil (left out of the row): last_turn_failed_at, the stop that ended the failed turn (task #26727).
+func timeIf(cond bool, t time.Time) any {
+	if !cond || t.IsZero() {
+		return nil
+	}
+	return t.UTC().Format(time.RFC3339Nano)
+}

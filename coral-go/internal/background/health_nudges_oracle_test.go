@@ -48,7 +48,7 @@ func TestRunProjectAgreesWithBefore4599(t *testing.T) {
 	// Each seed has its own boards, databases and random source: the seeds run in parallel (#4982: 139 s of the package on epoch),
 	// inside one group so the floors are read after every seed has finished.
 	t.Run("seeds", func(t *testing.T) {
-		for seed := int64(1); seed <= int64(oracleSeeds(13)); seed++ {
+		for seed := int64(1); seed <= int64(oracleSeeds(20)); seed++ { // 20 since task #26727 (13 before): waits now hold back the status nudge too, which thinned that rule out
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
 				runHealthOracle(t, seed)
@@ -62,7 +62,7 @@ func TestRunProjectAgreesWithBefore4599(t *testing.T) {
 	for kind, floor := range map[string]int{
 		"claim nudge": 15, "status nudge": 15, "claim escalation": 5, "status escalation": 5,
 		"mention renudge": 10, "held notice": 10, "claim held back by a wait": 10, "failed delivery": 10, "budget line": 5,
-		"parked task": 10, "snoozed reminder": 10,
+		"parked task": 10, "snoozed reminder": 10, "status held back by a wait": 5,
 	} {
 		require.GreaterOrEqual(t, healthKinds[kind], floor, "the %s rule went (almost) unexercised", kind)
 	}
@@ -225,6 +225,7 @@ func runHealthOracle(t *testing.T, seed int64) {
 				}
 			case op <= 2 && task.AssignedTo != nil:
 				bs.ClaimTask(ctx, "team", strings.TrimSpace(*task.AssignedTo), id)
+				bs.CancelActiveWait(ctx, "team", strings.TrimSpace(*task.AssignedTo)) // claiming is acting: its wait is over (since task #26727 a wait holds back the status nudge)
 			case op == 3 && task.AssignedTo != nil:
 				bs.CompleteTask(ctx, "team", id, strings.TrimSpace(*task.AssignedTo), nil)
 			case op == 4:
@@ -275,6 +276,9 @@ func runHealthOracle(t *testing.T, seed int64) {
 			if _, live := bySession[session(w.SubscriberID)]; live && known[sid(w.SubscriberID)] && !sig.InTurn && !sig.NeedsInput &&
 				len(mine) == 0 && len(pending) > 0 && now.Sub(sig.Since) >= time.Duration(hs.ClaimNudge.AfterMin)*time.Minute {
 				healthAdd("claim held back by a wait", 1)
+			}
+			if _, live := bySession[session(w.SubscriberID)]; live && len(mine) > 0 {
+				healthAdd("status held back by a wait", len(mine)) // task #26727: a member in a wait with work in progress gets no status nudge
 			}
 		}
 
@@ -426,6 +430,10 @@ func (h *HealthNudges) runProjectBefore4599(ctx context.Context, project string,
 		for _, t := range mine {
 			if !hs.StatusNudge.On {
 				break
+			}
+			if waiting[sub.SubscriberID] { // task #26727 changed the rule on purpose: a member in a plain coral-board wait is not silent (mirrored here so the rest is still compared)
+				h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, fmt.Sprint(t.ID))
+				continue
 			}
 			if until, _ := h.store.TaskSnoozedUntil(ctx, project, t.ID); until.After(now) {
 				continue // the reminder is snoozed (long tests, a release gate)
