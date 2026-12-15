@@ -712,7 +712,7 @@ type terminalStream struct {
 // reconnects don't stack duplicate scrollback. Also sent again to a viewer that fell
 // behind (#4161); false when the write failed.
 func (t *terminalStream) sendReplay() bool {
-	replay, err := t.h.backend.Replay(t.name)
+	replay, err := ptymanager.ReplayForAttach(t.h.backend, t.name, t.subID)
 	t.snapshotted = false
 	if ss, ok := t.h.backend.(ptymanager.ScreenSnapshotter); ok && cutReplay(t.h.backend, t.name) { // a tail cut short of the stream may miss what an app drew once: send the screen as the backend holds it (task #26438)
 		if snap, serr := ss.Snapshot(t.name, 1000); serr == nil && len(snap) > 0 {

@@ -118,6 +118,17 @@ type ReplayRedrawer interface {
 	Redraw(name string) error
 }
 
+// SeamReplayer is implemented by a backend whose replay and live stream can be cut at one point (task #26663): ReplayAtAttach gives the replay that ends exactly
+// where this subscriber's live stream began, so a byte is in one or the other, never both (a line written between the Attach and the Replay was drawn twice).
+type SeamReplayer interface {
+	ReplayAtAttach(name, subscriberID string) ([]byte, error)
+}
+
+// ReplayForAttach is the replay a viewer that has just attached is seeded with.
+func ReplayForAttach(b TerminalBackend, name, subscriberID string) ([]byte, error) {
+	return b.Replay(name)
+}
+
 // ScreenSnapshotter is implemented by a backend that can say what the screen shows now (task #26438: tmux holds it). Snapshot returns bytes that paint the
 // last `history` scrollback rows and the screen, with its colours and cursor, on a terminal of the pane's size that was just cleared: a first paint that
 // does not depend on how much of the output the replay tail kept.
