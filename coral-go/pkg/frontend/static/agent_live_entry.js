@@ -1,5 +1,5 @@
 /* One-agent Coral Live in the agent header (task #25884, the approved mock of task #25840): "Go live" with an empty ring while off, a red "Live" mark and "Stop sharing" while live, "Live paused" and
- * "Review" while paused. Only at this computer: through Coral Hub (or any other server) the button is off and says why. Stop has no "are you sure". Nothing here ever shows an email: the header says
+ * "Review" while paused. Only at this computer: for an agent on another computer (through the self-hosted hub or Coral Hub) nothing of Go live shows, only a link live there (task #26582). Stop has no "are you sure". Nothing here ever shows an email: the header says
  * only the state. The page itself (who can watch, the preview, the box) is agent_live_page.js. */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
@@ -59,13 +59,13 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
     const mine = ++generation; shown = s || null;
     if (note && stopped === null && !note.hidden) note.hidden = true;
     if (!t) { hideSlot(slot); return; }
-    if (!t.local) { // through Coral Hub or another computer: Go live is off and says why; a link that is live there shows Live and Stop only (task #25887)
+    if (!t.local) { // an agent on another computer, through the self-hosted hub or Coral Hub: a link that is live there shows Live and Stop only (task #25887); otherwise nothing of Go live, not even a
+        // line saying why (the Operator, task #26582: "Go live works only at the computer this agent runs on." showed on every remote agent). Go live itself is refused through the Hub (tunnel.TierNever).
         const rows = await remoteLinks(t.server);
         if (mine !== generation) return;
-        const link = rows === MISSING ? null : linkFor(rows, t);
+        const link = rows === MISSING || rows === null ? null : linkFor(rows, t);
         if (link && (link.state === 'live' || link.state === 'paused')) { await paint(slot, t, link, { off: true, remote: true }); return; }
-        await paint(slot, t, null, { off: true });
-        say(`Go live works only at the computer this agent runs on.${rows === MISSING ? ' ' + NO_HUB_STOP : ''}`);
+        hideSlot(slot);
         if (stopped !== null) showStopped(stopped);
         return;
     }
@@ -96,7 +96,7 @@ export async function hubConnected() {
 }
 
 /** The agent's computer's one-agent links as Coral Hub may read them (task #25896's owner-only stop-targets: id, team, agent_key and state, nothing else), shaped as linkFor reads a link. null when
- *  the read is refused, MISSING when the Hub has not opened the route yet: Go live is then off with its reason, and no Stop is drawn. */
+ *  the read is refused, MISSING when the Hub has not opened the route yet: nothing is drawn then (task #26582). */
 // The Hub answers a route it has not opened yet with its missing-route 404 (coral-hub, task #25884): that is a plain state, said as such, not an error.
 const MISSING = Symbol('missing');
 const NO_HUB_STOP = 'Stop is not available through the Hub yet.';

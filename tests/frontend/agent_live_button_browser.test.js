@@ -2,6 +2,9 @@
 // Every state at 1280 and 390, against a FAKE server answered in the page (never the real Hub, ~/.coral or :8420): the header's Go live / Live / Stop sharing / Live paused, the page as it opens
 // (link made, the Hub's list read, kept names offered), the preview and the box, Go live, a person added and confirmed, Pause and confirm again, Stop with no confirm, the Needs you row, the Hub
 // down or refusing (never looks live), the list changing on the Hub before Go live, a Hub that cannot make the link (paste step), not at this computer, no Hub connection (no Go live at all), and emails as text only.
+// Task #26582 (the Operator: "Go live notifications is still showing on remote Coral servers connected to self hosted local", over a photo of "Go live works only at the computer this agent runs on."):
+// an agent on another computer, through the self-hosted hub or through Coral Hub, with this computer linked to a Hub or not, shows NOTHING of Go live: no button, no line. Only a link that is live there
+// shows Live and Stop.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -289,11 +292,16 @@ const FAKE = `(() => {
                 { note: false, connect: false, needs: false, w: 0, h: 0 }, 'no line, no Connect, no empty space');
             await shot(`live-14-no-hub-${tag}`);
 
-            // 15. Not at this computer (an agent shown through Coral Hub or from another server): Go live off with the reason; nothing local is read.
-            await ev(`window.__lh.hub = true; window.__lh.calls = []; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: 'https://other.example:8420' }); true`);
-            await waitFor(`/works only at the computer this agent runs on/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'not local');
-            assert.equal(await ev(`document.querySelector('.agent-live-go').disabled`), true);
-            assert.deepEqual(await ev(`window.__lh.calls`), ['GET /api/live/links/stop-targets'], 'from another computer only the narrow stop-targets read');
+            // 15. Not at this computer (task #26582): a remote set up through the self-hosted hub, or one through Coral Hub, with this computer linked to a Hub or not: no Go live, no line, no room taken;
+            //     nothing local is read.
+            const nothing = `(() => { const n = document.getElementById('agent-live-note'), slot = document.getElementById('agent-live-slot'), r = slot.getBoundingClientRect();
+                return { hidden: slot.hidden, kids: slot.childElementCount, note: !!n && !n.hidden && n.getClientRects().length > 0, said: /Go live/.test(document.getElementById('capture-wrapper')?.innerText || ''), w: r.width, h: r.height }; })()`;
+            for (const [hub, server] of [[false, 'https://ssh-box.local:8420'], [true, 'https://ssh-box.local:8420'], [true, 'https://other.example:8420']]) {
+                await ev(`window.__lh.hub = ${hub}; window.__lh.calls = []; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: ${JSON.stringify(server)} }); true`);
+                await waitFor(`window.__lh.calls.length > 0 && document.getElementById('agent-live-slot').hidden`, `not local (${server}, hub ${hub}): nothing`);
+                assert.deepEqual(await ev(nothing), { hidden: true, kids: 0, note: false, said: false, w: 0, h: 0 }, `not local (${server}, hub ${hub}): no Go live and no line`);
+                assert.deepEqual(await ev(`window.__lh.calls`), ['GET /api/live/links/stop-targets'], 'from another computer only the narrow stop-targets read');
+            }
             await shot(`live-15-not-local-${tag}`);
 
             // 16. Live there, opened from a phone or another computer through Coral Hub: Live and Stop only (task #25887's Stop, task #25896's read). Go live, the page and the viewers stay at that computer.
@@ -303,17 +311,18 @@ const FAKE = `(() => {
             assert.equal(await ev(`!!document.querySelector('#agent-live-slot .agent-live-go, #agent-live-slot .agent-live-review')`), false, 'no Go live or Review from there');
             await shot(`live-16-remote-stop-${tag}`);
             await click('#agent-live-slot .agent-live-stop');
-            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-go') && /Sharing stopped at/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'stopped from the phone');
+            await waitFor(`document.getElementById('agent-live-slot').hidden && /Sharing stopped at/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'stopped from the phone');
+            assert.equal(await ev(`/Go live/.test(document.getElementById('capture-wrapper')?.innerText || '')`), false, 'stopped there: the line says so, and no Go live comes back (task #26582)');
             const remote = await ev(`window.__lh.remote`);
             assert.ok(remote.some(c => /^POST \S+\/api\/remote\/https%3A%2F%2Fother\.example%3A8420\/api\/live\/links\/lv\d+\/stop$/.test(c)), `Stop went to that computer, through the Hub's proxy: ${remote}`);
             assert.deepEqual(await ev(`window.__lh.calls.filter(c => !/stop-targets$/.test(c))`).then(a => a.map(c => c.replace(/lv\d+/, 'ID'))), ['POST /api/live/links/ID/stop'], 'nothing but the read and Stop through the Hub');
             assert.equal(await ev(`window.__confirmed`), 0, 'no are-you-sure from a phone either');
 
-            // 17. The Hub has not opened the rows yet: its missing-route 404 for both the read and Stop is a plain state, said as such, not an error.
-            await ev(`window.__lh.links[window.__lh.links.length - 1].state = 'live'; window.__lh.hubMissing = true; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: 'https://other.example:8420' }); true`);
-            await waitFor(`/Stop is not available through the Hub yet\./.test(document.getElementById('agent-live-note')?.textContent || '')`, 'missing-route said');
-            assert.equal(await text('#agent-live-note'), 'Go live works only at the computer this agent runs on. Stop is not available through the Hub yet.');
-            assert.deepEqual(await ev(`[document.querySelector('.agent-live-go').disabled, !!document.querySelector('#agent-live-slot .agent-live-stop'), document.getElementById('agent-live-note').className, !!document.querySelector('dialog.alp')]`), [true, false, 'agent-live-note agent-live-why', false], 'Go live off, no Stop, a plain line (not an error), no page');
+            // 17. The Hub has not opened the rows yet (its missing-route 404): nothing can be read or stopped from here, so nothing is shown (task #26582), never an error.
+            await ev(`window.__lh.links[window.__lh.links.length - 1].state = 'live'; window.__lh.hubMissing = true; window.__lh.calls = []; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: 'https://other.example:8420' }); true`);
+            await waitFor(`window.__lh.calls.length > 0 && document.getElementById('agent-live-slot').hidden`, 'missing route: nothing');
+            assert.deepEqual(await ev(nothing), { hidden: true, kids: 0, note: false, said: false, w: 0, h: 0 }, 'no Go live, no Stop, no line');
+            assert.equal(await ev(`!!document.querySelector('dialog.alp')`), false, 'no page');
             await shot(`live-17-hub-missing-${tag}`);
             await ev(`window.__lh.hubMissing = false; true`);
             console.log(`agent_live_button ${tag}: ok`);
