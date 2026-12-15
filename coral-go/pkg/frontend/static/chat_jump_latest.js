@@ -2,6 +2,7 @@
 import { state } from './state.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
+import { setLiveViewMode } from './live_view_mode.js';
 
 // ── Jump to latest (#4511, operator request) ────────────────────────────
 // Reading higher up in an agent's Chat view, a round down-arrow button above the chat input jumps to the latest message and pins
@@ -88,8 +89,9 @@ function jumpToLatest() {
 
 // A prompt card's Open terminal (#3645): the terminal shows, and the keyboard goes into it, where the person answers; a screen reader is told once how to leave it (#10247, the first run by keyboard: it
 // dropped to the page). The terminal is built after its view shows, so its input is waited for (up to 5 s); when it never comes the view is simply shown, as before.
-async function openTerminalFromCard() {
-    window.showTerminalView();
+async function openTerminalFromCard(el) {
+    if (el?.closest?.('.chat-status-terminal')) setLiveViewMode('terminal'); // the status line's switch is a chosen view, saved as the old header toggle was (task #26854); a card's Open terminal is this opening only (#4711)
+    else window.showTerminalView();
     for (let i = 0; i < 50; i++) {
         const input = document.querySelector('textarea[aria-label^="Terminal:"]');
         if (input && input.getClientRects().length > 0) {

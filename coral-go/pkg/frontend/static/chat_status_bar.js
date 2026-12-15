@@ -9,6 +9,7 @@ import { lastContent } from './chat_content.js';
 import { state } from './state.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
+import { setLiveViewMode } from './live_view_mode.js';
 
 await loadStyles('chat_status_bar.css');
 
@@ -97,7 +98,7 @@ function draw(bar, container, session) {
 let kept = null;
 const backToChat = () => {
     const c = document.getElementById('live-history-messages');
-    window.showChatView?.();
+    setLiveViewMode('chat'); // a chosen view: saved (task #26854); the chat's place comes back below
     if (kept && c && kept.sid === state.currentSession?.session_id) { c.scrollTop = kept.top; state.autoScroll = kept.pinned; }
     kept = null;
 };
@@ -107,7 +108,7 @@ registerActions({
         const c = document.getElementById('live-history-messages');
         if (!document.getElementById('capture-wrapper')?.classList.contains('chat-mode')) return backToChat();
         if (c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll };
-        window.showTerminalView?.();
+        setLiveViewMode('terminal');
     },
     'chat-status-switch': backToChat,
 });
