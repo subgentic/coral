@@ -112,3 +112,18 @@
     .text-size-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .text-size-seg > .text-size-btn { min-height: var(--control-touch-height); }
 }
+/* The search over every section (task #26433): Team settings' box (team_settings_groups.css). Wide: at the header's right, on the title's row,
+   and the header keeps its height. Narrow (settings_dialog.js moves it): under the 56 px bar, over the list of sections, 44 px tall; a
+   search shows the matching rows of every section in place of that list, each under its section's name; a section's screen has its own bar. */
+#settings-modal .modal-header.has-search .tsg-search { margin-block: -8px; }
+#settings-modal .settings-modal-body > .tsg-search { max-width: none; margin: 0 0 8px; }
+#settings-modal.tsg-searching .settings-pane :is(.agent-copy, .agent-copy-labelled) { display: none; } /* a search lists settings: Copy for an agent is for the open section */
+@container settings (max-width: 50rem) {
+    #settings-modal .settings-modal-body { flex-direction: column; } /* the box over the list, not beside it */
+    #settings-modal .settings-modal-body > .tsg-search { flex: none; margin: 8px 0; } /* the body's own padding lines it up with the list */
+    #settings-modal .settings-modal-body > .tsg-search .tsg-search-input { min-height: 44px; }
+    #settings-modal[data-screen="pane"] .settings-modal-body > .tsg-search { display: none; }
+    #settings-modal.tsg-searching[data-screen] .settings-nav { display: none; }
+    #settings-modal.tsg-searching[data-screen] .settings-panes { display: block; }
+    #settings-modal.tsg-searching :is(.settings-back, .settings-pane-bar) { display: none; }
+}

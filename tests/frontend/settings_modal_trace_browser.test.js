@@ -51,7 +51,7 @@ const SCEN = [
         await Emulation.setDeviceMetricsOverride({ width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
         const SNAP = `(() => {
             const m = document.getElementById('settings-modal');
-            const controls = [...m.querySelectorAll('input, select, textarea')].map(e => [e.id || e.name || e.className, e.type, e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value, e.disabled, e.readOnly, e.placeholder || '', e.hidden || !!e.closest('[hidden]'), e.tagName === 'SELECT' ? [...e.options].map(o => o.value + (o.disabled ? '!' : '')).join('|') : '', e.dataset.filled || '']);
+            const controls = [...m.querySelectorAll('input:not(.tsg-search-input), select, textarea')].map(e => [e.id || e.name || e.className, e.type, e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value, e.disabled, e.readOnly, e.placeholder || '', e.hidden || !!e.closest('[hidden]'), e.tagName === 'SELECT' ? [...e.options].map(o => o.value + (o.disabled ? '!' : '')).join('|') : '', e.dataset.filled || '']);
             const lists = [...m.querySelectorAll('datalist')].map(d => [d.id, [...d.options].map(o => o.value).join('|')]);
             const text = id => { const e = document.getElementById(id); return e ? e.textContent.replace(/\\\\s+/g, ' ').trim() : null; };
             return { display: m.style.display, controls, lists, notice: text('settings-default-models-notice'), version: text('app-version-label'), apiKey: (document.getElementById('settings-api-key') || {}).value + '|' + (document.getElementById('settings-api-key') || {}).placeholder,
