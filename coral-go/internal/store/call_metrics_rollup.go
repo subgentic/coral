@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"os"
+	"runtime"
 	"sort"
 	"time"
 )
@@ -199,7 +200,11 @@ func (d *DB) CheckpointPassive(ctx context.Context) (complete bool, err error) {
 		return false, err
 	}
 	complete = busy == 0 && done >= logFrames
-	if complete {
+	// Linux reuses the WAL from frame one after a complete checkpoint.
+	// Truncating even small logs added an 831ms sync on the sole writer
+	// (#26790). Keep 256 KiB of headroom under the prune's 1 MiB bound.
+	// Windows needs the explicit reset even for small logs (#23248).
+	if complete && (runtime.GOOS != "linux" || d.WALBytes() >= 768<<10) {
 		complete = d.truncateWAL(ctx) // a truncate a writer or reader beat leaves the file at its size and the next writes append to it (4 MB on a loaded Windows disk, #23248): not complete, so the prune tries again before its next batch
 	}
 	return complete, nil
