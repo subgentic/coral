@@ -36,7 +36,7 @@ module.exports = (part, preload = '') => (async () => {
     const settleJob = () => new Promise(r => setTimeout(r, 800)); // sleep-ok: a selected job's detail draws
     const phone = require('./agent_phone_menu')(ev, waitFor);
     const tap = async sel => { if (sel === '.mobile-send-menu .send-menu-keys') return phone.action('send-menu-keys'); return tapSel(ev,sel); };
-    const tapSwitch = async () => { if (await ev(`!!document.querySelector('#chat-status-bar button')?.getClientRects().length`)) await tap('#chat-status-bar button'); else await phone.action('live-view-switch-menu'); }; // a phone's one Chat/Terminal switch: the status line, or More on a short landscape phone (#26753)
+    const tapSwitch = async () => { if (await ev(`!!document.querySelector('#chat-status-bar .chat-status-terminal')?.getClientRects().length`)) await tap('#chat-status-bar .chat-status-terminal'); else await phone.action('live-view-switch-menu'); }; // a phone's one Chat/Terminal switch: the status line, or More on a short landscape phone (#26753)
     const click = js => ev(`(${js}) ; true`);
     const load = async () => { await Page.navigate({ url: 'about:blank' }); await Page.loadEventFired(); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); };
     try {
@@ -80,7 +80,7 @@ module.exports = (part, preload = '') => (async () => {
             await waitFor(`!document.querySelector('.chat-needs-input')`, 'the approval card to go', 10000);
             await ev(`import(${S} + 'model_chip.js').then(m => m.updateModelChip({ session_id: ${JSON.stringify(standIn.sid)}, name: ${JSON.stringify(standIn.name)}, agent_type: 'claude', model: 'claude-sonnet-5-5', sleeping: false, archived: false }, 'local')).then(() => true)`);
             await sc('composer: the keys strip', async () => { await ev(`window.setLiveViewMode('terminal'); true`); await phone.open(); }, { min: 7, expect: `!!document.querySelector('[data-agent-action="send-menu-keys"]')?.getClientRects().length` });
-            await ev(`document.querySelector('#chat-status-bar button').click(); true`); await waitFor(`document.getElementById('command-pane').classList.contains('chat-mode')`, 'the chat view again', 10000);
+            await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`); await waitFor(`document.getElementById('command-pane').classList.contains('chat-mode')`, 'the chat view again', 10000);
             await sc('composer: Stop in place of Send', async () => { await ev(`import(${S} + 'session_header_updates.js').then(m => m.updateWaitingIndicator({ session_id: ${JSON.stringify(standIn.sid)}, name: ${JSON.stringify(standIn.name)}, agent_type: 'claude', working: true })).then(() => true)`); await waitFor(`document.getElementById('mobile-send-btn').classList.contains('is-stop')`, 'Stop in place of Send', 10000); }, { min: 5, expect: `document.getElementById('mobile-send-btn').getAttribute('aria-label') === 'Stop the agent'` });
             await ev(`import(${S} + 'session_header_updates.js').then(m => m.updateWaitingIndicator({ session_id: ${JSON.stringify(standIn.sid)}, name: ${JSON.stringify(standIn.name)}, agent_type: 'claude', working: false })).then(() => true)`);
             await sc('composer: model menu', async () => {

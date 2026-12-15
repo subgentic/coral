@@ -277,7 +277,7 @@ function wire() {
         if (!row || !isTerminalToggleKey(e) || e.defaultPrevented || e.isComposing || row.getAttribute('aria-disabled') === 'true' || dialogOpen()) return;
         e.preventDefault();
         const { name, agentType, sessionId, server } = row.dataset;
-        importOnce('./sessions.js').then(async m => { await m.selectLiveSession(name, agentType, sessionId, server); if ($('capture-wrapper')?.classList.contains('chat-mode')) document.querySelector('#chat-status-bar button')?.click(); else focusTerminalBox(90); }).catch(() => {});
+        importOnce('./sessions.js').then(async m => { await m.selectLiveSession(name, agentType, sessionId, server); if ($('capture-wrapper')?.classList.contains('chat-mode')) document.querySelector('#chat-status-bar .chat-status-terminal')?.click(); else focusTerminalBox(90); }).catch(() => {});
     }, true);
     document.addEventListener('keydown', e => {
         if (e.isComposing || e.keyCode === 229) return;

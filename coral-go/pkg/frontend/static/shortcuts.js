@@ -26,7 +26,7 @@ export const searchAllChats = () => navKeys().then(m => m.searchAllChats());
 
 /** The agent's terminal view, and back to its chat (Ctrl+`). */
 function toggleTerminal() {
-    const button = document.querySelector('#chat-status-bar button') || document.getElementById('live-view-switch-menu');
+    const button = document.querySelector('#chat-status-bar .chat-status-terminal') || document.getElementById('live-view-switch-menu');
     if (!button || button.hidden) return;
     const back = !document.getElementById('capture-wrapper')?.classList.contains('chat-mode');
     button.click();

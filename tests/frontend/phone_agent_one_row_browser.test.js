@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
             for (const [n,b] of m.shown) if (/back|live-view|more/.test(n)) assert.ok(b.r-b.l>=43 && b.b-b.t>=43, `${n}: 44px target`);
             for (let i=0;i<m.shown.length;i++) for(let j=i+1;j<m.shown.length;j++) assert.ok(!overlap(m.shown[i][1],m.shown[j][1]), `${fs}: ${m.shown[i][0]} and ${m.shown[j][0]} overlap`);
             assert.ok(m.shown.every(([,b])=>b.l>=0&&b.r<=390) && m.sideways<=0,'all controls stay inside the phone');
-            await ev(`document.querySelector('#chat-status-bar button').click(); true`);
+            await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
             await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'quick Terminal opens');
             const phone=require('./helpers/agent_phone_menu')(ev,waitFor);
             await phone.action('live-view-switch-menu');

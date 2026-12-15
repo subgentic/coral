@@ -224,7 +224,7 @@ const REPLIES = [
             const head = await box('#live-session-view .terminal-header');
             await keep(4, theme, [{ png: await cut(0, 0, W, Math.round(head ? head.y + head.h : 92)) }]);
             // 5: the header's controls, the bell on and then paused
-            const ctl = async () => { const a = await box('#chat-find-btn'), b = await box('#chat-status-bar button'), h = await box('#live-session-view .terminal-header'); return cutZoom(a.x - 12, h.y, b.x + b.w - a.x + 24, h.h, 3); };
+            const ctl = async () => { const a = await box('#chat-find-btn'), b = await box('#chat-status-bar .chat-status-terminal'), h = await box('#live-session-view .terminal-header'); return cutZoom(a.x - 12, h.y, b.x + b.w - a.x + 24, h.h, 3); };
             const on = await ctl();
             await ev(`document.getElementById('notice-pause-btn').click(); true`); await settle(800);
             const paused = await ctl();
@@ -235,10 +235,10 @@ const REPLIES = [
             await waitFor(chatHas('wrap to two rows'), 'Frontend\'s chat', { timeout: 20000 }); await settle(1200);
             const pane = await box('#live-session-view');
             const chat = await cutZoom(pane.x, pane.y, pane.w, pane.h, 1.25);
-            await ev(`document.querySelector('#chat-status-bar button').click(); true`);
+            await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
             await waitFor(`!!document.getElementById('xterm-container') && getComputedStyle(document.getElementById('xterm-container')).display !== 'none' && !!document.querySelector('#xterm-container .xterm')`, 'the terminal', { timeout: 20000 }); await settle(2500); // xterm draws on a canvas: its text is not in the DOM
             const term = await cutZoom(pane.x, pane.y, pane.w, pane.h, 1.25);
-            await ev(`document.querySelector('#chat-status-bar button').click(); true`); await settle(500);
+            await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`); await settle(500);
             await keep(6, theme, [{ png: chat }, { png: term }], { gap: 10 });
             // 3: New agent, step 3 (the agent: provider, model, thinking, Launch)
             await ev(require('./helpers/new_agent').SOURCE); await ev(MODELS); await require('./helpers/new_agent').stubCliChecks(ev);

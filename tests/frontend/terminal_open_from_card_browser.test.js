@@ -79,7 +79,7 @@ async function run() {
         check('the saved choice is still Chat', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'chat');
 
         // Chat from the Terminal view that Open terminal opened: the view is Chat and no socket stays attached (the one-time switch must not outlive a choice).
-        await ev(`document.querySelector('#chat-status-bar button').click(); true`);
+        await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
         check('the Chat toggle after Open terminal shows Chat', await until(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'Chat view'));
         check('and no terminal socket stays attached', await until(`window.__ws.filter(w => w.events.includes('open') && !w.events.includes('close')).length === 0`, 'the socket closed'), String(await open()));
         check('and the saved choice is Chat', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'chat');
@@ -96,7 +96,7 @@ async function run() {
         check('the next agent is in Chat view with no socket', await until(`window.__ws.filter(w => w.events.includes('open') && !w.events.includes('close')).length === 0`, "the previous agent's terminal socket closed on switch") && (await ev(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`)), String(await open()));
 
         // The toggle does the same for an agent that needs input, and saves the choice.
-        await ev(`document.querySelector('#chat-status-bar button').click(); true`);
+        await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
         check('the Terminal toggle connects too', await until(`(() => (document.getElementById('terminal-statusbar') || { dataset: {} }).dataset.state === 'connected')()`, 'the bar says connected again'), await bar());
         check('and saves the choice', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'terminal');
     } finally {

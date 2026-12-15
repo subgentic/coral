@@ -207,7 +207,7 @@ registerActions({
     'mobile-back': () => window.mobileBack(),
     'goal-refresh': () => window.refreshGoal(),
     'goal-edit': () => window.editGoal(),
-    'live-view-switch': () => document.querySelector('#chat-status-bar button')?.click(), // More uses the status switch even when the line is hidden (#26753)
+    'live-view-switch': () => document.querySelector('#chat-status-bar .chat-status-terminal')?.click(), // More uses the status switch even when the line is hidden (#26753)
     'chat-find-toggle': () => window.toggleChatFind(),
     'chat-mine-toggle': () => importOnce('./chat_my_messages.js').then(m => m.toggleMineView()),
     'phone-nav': el => { // the phone's bottom bar (#11472, #11535): Agents, Inbox, Automations, Analytics; Tasks and Chats are in the drawer (the ☰ in the top bar opens the menu: m-top-menu)

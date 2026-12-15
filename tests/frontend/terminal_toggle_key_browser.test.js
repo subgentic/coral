@@ -49,7 +49,7 @@ const { coralReady } = require('./helpers/wait');
         check(await ev(`document.activeElement && document.activeElement.id === 'command-input'`), 'and the chat\'s message box has the focus');
 
         // the other page shortcuts are still the terminal's own keys there
-        await ev(`document.querySelector('#chat-status-bar button').click(); true`);
+        await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
         await key({ key: 'p', code: 'KeyP', keyCode: 80, ctrlKey: true }); await sleep(80);
         check((await sentData()).includes('\x10'), 'Ctrl+P is still typed to the agent (a shell\'s previous line): ' + JSON.stringify(await sentData()));
         check(!(await ev(`!!document.getElementById('jump-modal') && getComputedStyle(document.getElementById('jump-modal')).display !== 'none'`)), 'and does not open Jump to from the terminal');

@@ -70,7 +70,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                     await moveTo(5, 5); await ev(`document.activeElement?.blur(); document.getElementById('chat-status-bar').focus(); true`); // Tab from the line itself, a real key: the button's keyboard focus
                     await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
                     await ev(frames);
-                    if (!(await ev(`document.activeElement === document.querySelector('#chat-status-bar button')`))) problems.push(`${at}Tab from the line does not reach Terminal`);
+                    if (!(await ev(`document.activeElement === document.querySelector('#chat-status-bar .chat-status-terminal')`))) problems.push(`${at}Tab from the line does not reach Terminal`);
                     const kb = await line(); if (!kb.bordered || kb.pill !== work.pill) problems.push(`${at}on keyboard focus Terminal is not a bordered button in the same place: ${JSON.stringify({ bordered: kb.bordered, pill: kb.pill, rest: work.pill })}`);
                 }
 
@@ -90,7 +90,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                     if (!/^Working…/.test(term.text)) problems.push(`${at}terminal view: the line says ${JSON.stringify(term.text)}, not Working…`);
                 }
                 await shot(`${name}-terminal-view`);
-                await ev(`document.querySelector('#chat-status-bar button').click(); true`);
+                await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
                 await waitFor(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`, at + 'back to the chat', 4000); await ev(frames);
                 const top1 = await ev(`${C}.scrollTop`);
                 if (Math.abs(top1 - top0) > 1) problems.push(`${at}back in the chat at scrollTop ${top1}, the reader was at ${top0}`);

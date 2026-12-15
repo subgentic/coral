@@ -189,7 +189,7 @@ async function freshServer(standIn) {
             assert.ok(agent, `Launch started no agent (screen: ${JSON.stringify(await screen())})`);
             const opened = await ev(`Promise.race([window.__coralReady.agentSelected(${JSON.stringify(agent.session_id)}).then(() => true), new Promise(r => setTimeout(() => r(false), 10000))])`);
             assert.ok(opened, `after Launch the new agent is NOT opened (#5835 finding 1). Screen: ${JSON.stringify(await screen())}`);
-            const tab = await waitFor(`(() => { const t = document.querySelector('#chat-status-bar button'); if (!t || t.offsetParent === null) return null; t.click(); return true; })()`, 'a visible Terminal tab on the new agent', { timeout: 10000, diag: `[...document.querySelectorAll('#chat-status-bar button')].map(b => b.id + '|' + b.textContent.trim())` });
+            const tab = await waitFor(`(() => { const t = document.querySelector('#chat-status-bar .chat-status-terminal'); if (!t || t.offsetParent === null) return null; t.click(); return true; })()`, 'a visible Terminal tab on the new agent', { timeout: 10000, diag: `[...document.querySelectorAll('#chat-status-bar .chat-status-terminal')].map(b => b.id + '|' + b.textContent.trim())` });
             assert.ok(tab);
             await waitFor(`!!document.querySelector('.xterm, #terminal-container .xterm, .terminal-container')`, 'the terminal view mounting', { timeout: 10000 });
             assert.equal(fs.existsSync(s.ran), false, 'terminal mount does not imply the stand-in has written its marker');

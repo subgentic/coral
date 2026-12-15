@@ -21,7 +21,7 @@ const SID = '5c1d7e2a-3b4f-4a60-9d81-2e3f4a5b6c7d';
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
             await ev(`localStorage.setItem('coral-live-view-mode', ${JSON.stringify(saved)}); true`);
             await Page.navigate({ url: BASE + '/agents/' + SID + query }); await Page.loadEventFired();
-            await waitFor(`!!document.querySelector('#chat-status-bar button') && document.querySelector('#chat-status-bar button').getClientRects().length > 0`, `the agent's page for "${query}"`, 20000);
+            await waitFor(`!!document.querySelector('#chat-status-bar .chat-status-terminal') && document.querySelector('#chat-status-bar .chat-status-terminal').getClientRects().length > 0`, `the agent's page for "${query}"`, 20000);
         };
 
         // the link: the terminal, this visit only, the address without the query

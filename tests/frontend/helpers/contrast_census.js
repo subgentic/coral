@@ -74,8 +74,8 @@ module.exports = part => (async () => {
                 await tap('#model-chip');
             }, { min: 10, expect: `!document.getElementById('model-chip-menu').hidden` });
             await ev(`document.body.click(); true`);
-            await sc('terminal view', async () => { await terminalAtWindowSize(ev, waitFor, () => tap('#chat-status-bar button')); }, { min: 8, expect: `!document.getElementById('capture-wrapper').classList.contains('chat-mode') || !document.getElementById('capture-wrapper').classList.contains('chat-mode')` });
-            await tap('#chat-status-bar button');
+            await sc('terminal view', async () => { await terminalAtWindowSize(ev, waitFor, () => tap('#chat-status-bar .chat-status-terminal')); }, { min: 8, expect: `!document.getElementById('capture-wrapper').classList.contains('chat-mode') || !document.getElementById('capture-wrapper').classList.contains('chat-mode')` });
+            await tap('#chat-status-bar .chat-status-terminal');
             await ev(`window.toggleAgenticPanel && window.toggleAgenticPanel(true); true`);
             for (const tab of await ev(`[...document.querySelectorAll('#agentic-block-top .agentic-tab[data-tab]')].filter(e => e.getClientRects().length).map(e => e.dataset.tab)`)) await sc(`side panel: ${tab}`, async () => { await ev(`window.switchAgenticTab(${JSON.stringify(tab)}, 'top'); true`); }, { min: 5, expect: `document.querySelector('#agentic-block-top .agentic-tab[data-tab="${tab}"]').classList.contains('active')` });
             await sc('side panel: board composer', async () => { await openBoardComposer(ev, waitFor, TEAM); }, { min: 5, expect: BOARD_COMPOSER_UP }); // the team's message box (#6239)

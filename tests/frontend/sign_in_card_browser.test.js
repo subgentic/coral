@@ -63,7 +63,7 @@ async function run() {
   // The button opens the terminal view (the saved Chat/Terminal choice stays).
   const opened = await ev(`(() => { const before = localStorage.getItem('coral-live-view-mode');
     ${C}.querySelector('.chat-needs-input .cni-login-open').click();
-    const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), terminalActive: document.querySelector('#chat-status-bar button')?.classList.contains('active'), saved: localStorage.getItem('coral-live-view-mode'), before };
+    const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), terminalActive: document.querySelector('#chat-status-bar .chat-status-terminal')?.classList.contains('active'), saved: localStorage.getItem('coral-live-view-mode'), before };
     window.setLiveViewMode('chat'); return r; })()`);
   check('Open terminal shows the terminal', !opened.chat && opened.terminalActive !== false && opened.saved === opened.before, JSON.stringify(opened));
 

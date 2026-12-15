@@ -44,9 +44,9 @@ const { axName } = require('./helpers/ax_tree');
                 await ev(`document.getElementById(${JSON.stringify(mobile ? 'phone-agent-more-btn' : 'chat-find-btn')}).focus(); true`); await key('Tab'); await ev(`document.getElementById('terminal-header-identity').focus(); true`); await new Promise(r => setTimeout(r, 120)); check(JSON.stringify(await tip()) === JSON.stringify(`"${FOLDER}"`), `the tip is back when the keyboard returns to the name: ${await tip()}`); // sleep-ok: the focus returns to the name
             }
             // The status line is the one switch; native keys still operate both ways (#26753).
-            await ev(`document.querySelector('#chat-status-bar button').focus(); true`); await key('Enter');
+            await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').focus(); true`); await key('Enter');
             check(await ev(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`), 'Enter on status Terminal shows the terminal');
-            await ev(`document.querySelector('#chat-status-bar button').focus(); true`); await key(' ');
+            await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').focus(); true`); await key(' ');
             check(await ev(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`), 'Space on status Chat returns');
             // Details at every width
             const det = await ev(`(() => { const d = document.getElementById('agent-phone-details'), m = document.getElementById(innerWidth < 640 ? 'phone-agent-more-btn' : 'agent-bar-more'); return d && !d.hidden && m && m.getClientRects().length > 0; })()`);

@@ -85,7 +85,7 @@ const { coralReady } = require('./helpers/wait');
         assert.equal((await ev(`window.__team`)).length, 1, 'Alt/Option+Shift+Down opens the next team: ' + JSON.stringify(await ev(`window.__team`)));
 
         // the agent's terminal and back (Ctrl+`, on every computer), where the agent has one
-        if (await ev(`(() => { const b = document.querySelector('#chat-status-bar button'); return !!b && b.getClientRects().length > 0; })()`)) {
+        if (await ev(`(() => { const b = document.querySelector('#chat-status-bar .chat-status-terminal'); return !!b && b.getClientRects().length > 0; })()`)) {
             await key('`', 'Backquote', CTRL); await sleep(500); // sleep-ok: a redraw settles over frames; there is no completion event
             assert.equal(await ev(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`), true, 'Ctrl+` shows the terminal');
             await key('`', 'Backquote', CTRL); await sleep(500); // sleep-ok: a redraw settles over frames; there is no completion event
