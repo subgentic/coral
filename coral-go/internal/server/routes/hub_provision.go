@@ -103,7 +103,8 @@ type provisionPlan struct {
 	uploads   provisionUploads
 	// backend is the terminal backend the person chose for a set up ("pty" when they said nothing, or "tmux"), sent with the run (#12233); tmux is what the connect step found out about that computer:
 	// "yes", "no", or "" before it was asked. An upgrade keeps the backend the computer was started with.
-	backend string
+	backend      string
+	backendAsked bool // the person named a backend; unnamed, a computer with tmux gets tmux (task #26586)
 	// dataDir is the data folder of a set up, relative to the home folder on that computer; "" is the default (~/.coral-server/data). An upgrade keeps the one recorded there.
 	dataDir string
 	// port is the port the far Coral listens on, the person's choice for a set up (1024 to 65535); 0 is the default, 8420. An upgrade uses the one stored with the computer.
@@ -794,8 +795,11 @@ func (pr *Provisioner) Run(w http.ResponseWriter, r *http.Request) {
 	if k := p.kind(); k == kindSetup || k == kindUpgrade {
 		p.pkgSource = req.PackageSource
 	}
-	if p.kind() == kindSetup && req.Backend == sshprov.BackendTmux {
-		p.backend = sshprov.BackendTmux
+	if p.kind() == kindSetup {
+		p.backendAsked = req.Backend != ""
+		if req.Backend == sshprov.BackendTmux {
+			p.backend = sshprov.BackendTmux
+		}
 	}
 	if p.kind() == kindSetup && req.DataDir != "" && req.DataDir != sshprov.DefaultDataDir {
 		p.dataDir = req.DataDir
@@ -979,6 +983,11 @@ func (pr *Provisioner) detect(ctx context.Context, p *provisionPlan) (sshprov.Ar
 	p.mu.Lock()
 	p.tmux = map[bool]string{true: "yes", false: "no"}[hasTmux]
 	p.mu.Unlock()
+	if p.kind() == kindSetup && !p.backendAsked && hasTmux { // nothing chosen: tmux where it is there, so the agents survive a restart of Coral (task #26586)
+		p.mu.Lock()
+		p.backend = sshprov.BackendTmux
+		p.mu.Unlock()
+	}
 	switch {
 	case p.kind() != kindSetup: // an upgrade starts the new release the way the old one was started
 		p.setStep("detect", stepOK, sys+".")
@@ -987,10 +996,12 @@ func (pr *Provisioner) detect(ctx context.Context, p *provisionPlan) (sshprov.Ar
 		return "", false
 	case p.backendOrDefault() == sshprov.BackendTmux:
 		p.setStep("detect", stepOK, sys+", tmux found: its agents survive a restart of Coral.")
+	case hasTmux && !p.backendAsked:
+		p.setStep("detect", stepOK, sys+", tmux found: its agents survive a restart of Coral.")
 	case hasTmux:
 		p.setStep("detect", stepOK, sys+". Coral will run in the background with the pty backend: its agents end when Coral restarts or is upgraded. tmux is installed there; choose it to keep agents running.")
 	default:
-		p.setStep("detect", stepOK, sys+". Coral will run in the background with the pty backend: its agents end when Coral restarts or is upgraded.")
+		p.setStep("detect", stepOK, sys+". Coral will run in the background with the pty backend: its agents end when Coral restarts or is upgraded. tmux isn't installed on that computer, so Coral uses its own terminal.")
 	}
 	_, arch, _ := sshprov.PlatformOf(sys)
 	return arch, true

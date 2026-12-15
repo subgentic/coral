@@ -32,7 +32,7 @@ async function api(method, path, body) {
 
 const sayError = (r, fallback) => (r.data && (r.data.error || r.data.message)) || fallback;
 
-/** The backend to show chosen (#12271): the person's choice, except tmux where the computer turned out not to have it, which goes back to pty (the default). Exported for the test. */
+/** The backend to show chosen (#12271, #26586): the person's choice, except tmux where the computer turned out not to have it, which goes back to pty; unchosen (''), tmux where the computer has it, pty otherwise. Exported for the test. */
 /** The data folder as the person typed it, ready to send: relative to the home folder there, no leading ~/ or /, no trailing slash. "" is the default. Exported for the test. */
 export const cleanDataDir = (v) => String(v || '').trim().replace(/^(~\/|\/)+/, '').replace(/\/+$/, '');
 /** Why a folder is not one the hub accepts (the server checks again), in a plain sentence; '' when it is fine or empty (the default). Up to five names of letters, digits, dot, underscore and hyphen; not the folders of keys and settings. */
@@ -62,7 +62,7 @@ export const isWindows = system => /^Windows_NT /.test(String(system || ''));
 export const windowsNote = system => (isWindows(system) ? WINDOWS_NOTE : '');
 /** The system as the person reads it: the answer the hub read ("Windows_NT AMD64") is not a name. */
 export const systemLabel = system => (isWindows(system) ? (/ ARM64$/.test(system) ? 'Windows (Arm)' : 'Windows (x64)') : String(system || ''));
-export const backendChoice = (current, tmux) => (tmux === false && current === 'tmux' ? 'pty' : (current === 'tmux' ? 'tmux' : 'pty'));
+export const backendChoice = (current, tmux) => (current === 'tmux' ? (tmux === false ? 'pty' : 'tmux') : current === 'pty' ? 'pty' : (tmux === true ? 'tmux' : 'pty'));
 
 /** What each kind of plan is called and does, in the words the person confirms. */
 const KINDS = {
@@ -85,7 +85,7 @@ const [SETUP, UPGRADE, STOP, REMOVE, START] = Object.keys(KINDS); // approvals i
  * onClose() is called when the person leaves it; onChanged() when the server list changed (a server was added or removed, or upgraded). Returns { unmount }.
  */
 export function mountSshSetup(host, { mode = 'setup', server = null, action = null, deleteData = false, resume = '', pollMs = POLL_MS, onClose = () => {}, onChanged = () => {} } = {}) {
-    const st = { step: 'loading', options: null, plan: null, other: null, full: null, elsewhere: false, error: '', busy: false, keysOk: false, typed: '', backend: 'pty', dataDir: '', port: '', allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
+    const st = { step: 'loading', options: null, plan: null, other: null, full: null, elsewhere: false, error: '', busy: false, keysOk: false, typed: '', backend: '', dataDir: '', port: '', allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
 
     const kind = () => (st.plan ? st.plan.kind : mode === 'manage' ? action : 'setup');
     const words = () => KINDS[kind()] || KINDS.setup;
@@ -254,7 +254,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const body = {};
         if (st.plan.host_keys && st.plan.host_keys.length) { body.accept_keys = true; body.key_fingerprints = st.plan.host_keys.map(k => k.fingerprint); } // the fingerprints the person saw and confirmed: the hub trusts the keys only when these are exactly the ones it holds (#13088)
         if (kind() === REMOVE) body.confirm = st.typed.trim();
-        if (kind() === SETUP) { body.backend = st.backend === 'tmux' ? 'tmux' : 'pty'; const d = cleanDataDir(st.dataDir); if (d) body.data_dir = d; const pt = String(st.port || '').trim(); if (pt && portOk(pt) && Number(pt) !== 8420) body.port = Number(pt); }
+        if (kind() === SETUP) { body.backend = backendChoice(st.backend, st.plan.tmux); const d = cleanDataDir(st.dataDir); if (d) body.data_dir = d; const pt = String(st.port || '').trim(); if (pt && portOk(pt) && Number(pt) !== 8420) body.port = Number(pt); }
         if (kind() === UPGRADE && downgrade()) body.allow_downgrade = !!st.allowDowngrade;
         if (needsTerms() && (st.source === 'hub' || st.source === 'upload')) body.package_source = st.source; // left out, the computer downloads it, as before
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/run`, body);
@@ -433,13 +433,12 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     /** How agents run on that computer (#12233): the two choices side by side with what each costs, as Settings > Terminal backend says it. pty is the default. */
     function drawBackend(root) {
         const p = st.plan, noTmux = p.tmux === false;
-        st.backend = backendChoice(st.backend, p.tmux);
         const box = el('fieldset', 'ssh-backend');
         box.append(el('legend', 'ssh-subhead', 'How agents run on that computer'));
         const opt = (value, title, text, note, off) => { // off: the choice is closed (with the note saying why); a note alone only says something
             const label = el('label', 'ssh-backend-opt' + (off ? ' ssh-backend-off' : ''));
             const r = el('input', 'check'); r.type = 'radio'; r.name = 'ssh-backend'; r.value = value; r.id = `ssh-backend-${value}`;
-            r.checked = st.backend === value; r.disabled = !!off;
+            r.checked = backendChoice(st.backend, p.tmux) === value; r.disabled = !!off;
             r.addEventListener('change', () => { if (r.checked) st.backend = value; });
             const body = el('span', 'ssh-backend-text'); body.append(el('strong', '', title), el('span', '', text));
             if (note) body.append(el('em', '', note));
@@ -448,8 +447,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         };
         const grid = el('div', 'ssh-backend-grid');
         grid.append(
-            opt('pty', 'Background process (pty), the default', 'Coral holds each terminal itself, so there is no shared socket for one agent to use against another. The price: agents end whenever Coral restarts, upgrades or crashes (Coral puts them to sleep first when it stops cleanly).'),
-            opt('tmux', 'Keep agents running when Coral restarts (tmux)', 'Agents keep running when Coral restarts, upgrades or crashes, and Coral picks them up again. Coral keeps its terminals in tmux, whose socket sits in its data folder on that computer: any agent, and any other program running as that user, can find it and read or type into other agents\' terminals.',
+            opt('pty', 'Background process (pty)', 'Coral holds each terminal itself, so there is no shared socket for one agent to use against another. The price: agents end whenever Coral restarts, upgrades or crashes (Coral puts them to sleep first when it stops cleanly).'),
+            opt('tmux', 'Keep agents running when Coral restarts (tmux), the default where it is installed', 'Agents keep running when Coral restarts, upgrades or crashes, and Coral picks them up again. Coral keeps its terminals in tmux, whose socket sits in its data folder on that computer: any agent, and any other program running as that user, can find it and read or type into other agents\' terminals.',
                 noTmux ? (isWindows(p.system) ? 'Windows has no tmux: Coral uses its own terminals there.' : 'tmux is not installed on that computer.') : (p.tmux === undefined ? 'Checked when you press Set up.' : ''), noTmux));
         box.append(grid);
         root.append(box);
@@ -554,18 +553,26 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             row.append(cb, el('span', '', ' These fingerprints are the computer I mean to set up.'));
             root.append(row);
         }
-        if (kind() === SETUP) {
-            if (isWindows(p.system)) { // Windows has no tmux: no choice is shown, the answer is pty. Where Coral comes from first, then Advanced (the port) and More about how it runs.
+        if (kind() === SETUP) { // task #26586: the page takes the defaults and says so in one sentence; every choice is behind Options (a problem with one opens it)
+            const win = isWindows(p.system), tmuxOn = !win && backendChoice(st.backend, p.tmux) === 'tmux';
+            root.append(el('p', 'ssh-intro ssh-defaults', win ? 'Coral will be set up there with the usual settings, as a background process of its own.' : `Coral will be set up there with the usual settings${tmuxOn ? ', and its agents keep running when Coral restarts' : ''}.`));
+            if (!win && p.tmux === false) root.append(el('p', 'ssh-help ssh-no-tmux', "tmux isn't installed on that computer, so Coral uses its own terminal."));
+            const opts = el('details', 'ssh-more ssh-options');
+            opts.open = !!st.optionsOpen || !!st.error;
+            opts.addEventListener('toggle', () => { st.optionsOpen = opts.open; });
+            opts.append(el('summary', '', 'Options'));
+            if (win) { // Windows has no tmux: no choice is shown, the answer is pty. Where Coral comes from first, then Advanced (the port) and More about how it runs.
                 st.backend = 'pty';
-                drawSource(root);
+                drawSource(opts);
                 const adv = el('details', 'ssh-more ssh-advanced');
                 adv.append(el('summary', '', 'Advanced'));
                 drawPort(adv);
-                root.append(adv);
+                opts.append(adv);
                 const more = el('details', 'ssh-more ssh-windows-more');
                 more.append(el('summary', '', 'More about how it runs'), el('p', 'ssh-help', windowsNote(p.system)), el('p', 'ssh-help ssh-windows-notmux', 'Windows has no tmux, so agents run as background processes of Coral and end when Coral restarts.'), el('p', 'ssh-help ssh-windows-data', 'Its data is kept in the Coral-server folder under that user\'s AppData\\Local; only that user can open it.'));
-                root.append(more);
-            } else { drawBackend(root); drawDataDir(root); drawPort(root); drawSource(root); }
+                opts.append(more);
+            } else { drawBackend(opts); drawDataDir(opts); drawPort(opts); drawSource(opts); }
+            root.append(opts);
         }
         if (kind() === UPGRADE) {
             const v = versions();
