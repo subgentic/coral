@@ -9,7 +9,7 @@ const BASE = require('./test_base').BASE;
     const { Input } = client;
     const VK = { ArrowDown: 40, ArrowUp: 38 };
     const press = async k => { await Input.dispatchKeyEvent({ type: 'rawKeyDown', key: k, code: k, windowsVirtualKeyCode: VK[k] }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: VK[k] }); };
-    const where = () => ev(`(() => { const a = document.activeElement; const r = a && (a.closest('.desktop-team-row') ? 'team:' + a.closest('.desktop-team-row').querySelector('strong').textContent : a.closest('.session-group-header') ? 'folder:' + (a.closest('.session-group-header').dataset.group || '') : a.closest('.session-group-item') ? 'agent:' + a.closest('.session-group-item').dataset.name : a.closest('.sleeping-summary-row') ? 'fold' : a.tagName); return r || ''; })()`);
+    const where = () => ev(`(() => { const a = document.activeElement; const r = a && (a.closest('.desktop-team-row') ? 'team:' + a.closest('.desktop-team-row').querySelector('strong').textContent : a.closest('.session-group-header') ? 'folder:' + (a.closest('.session-group-header').dataset.group || '') : a.closest('.session-group-item') ? 'agent:' + a.closest('.session-group-item').dataset.name : a.closest('.sleeping-summary-row, .teams-asleep-row') ? 'fold' : a.tagName); return r || ''; })()`);
     // one key, then the new place: it waits for the focus to move (the key module loads on the first arrow) and gives up when it does not
     const step = async (k, from) => { await press(k); for (let i = 0; i < 40; i++) { const w = await where(); if (w !== from) return w; await ev(`new Promise(r => setTimeout(r, 50))`); } return from; };
     try {
@@ -31,12 +31,15 @@ const BASE = require('./test_base').BASE;
             document.querySelector('#live-sessions-list').closest('.sidebar-section').classList.remove('collapsed'); return true;
         })()`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && !!document.querySelector('#live-sessions-list .session-group-item.sleeping')`, 'the team, the folders and the asleep agent', 8000);
+        // the folded 'Asleep · N' row of task #26576 (a button in a list row) sits between the team and the folders: the walk has to stop on it
+        await ev(`document.querySelector('#live-sessions-list > .desktop-team-row').insertAdjacentHTML('afterend', '<li class="teams-show-all teams-asleep-row"><button type="button" class="btn" aria-expanded="false">Asleep · 1</button></li>'); true`);
         // the asleep agent's row has the keyboard, as in the Operator's photo
         await ev(`document.querySelector('#live-sessions-list .session-group-item.sleeping').focus(); true`);
         assert.equal(await where(), 'agent:Plan Sprint', 'the asleep agent has the keyboard: ' + await where());
         const up = [];
         let at = await where(); for (let i = 0; i < 8; i++) { const w = await step('ArrowUp', at); if (w === at) break; up.push(w); at = w; }
         assert.ok(up.some(w => w.startsWith('team:')), 'Up from the asleep agent reaches the team row, not stuck below it: ' + JSON.stringify(up));
+        assert.ok(up.includes('fold'), "the walk up stops on the folded 'Asleep' row: " + JSON.stringify(up));
         assert.equal(up[up.length - 1].split(':')[0], 'team', 'the walk up ends on the first row, the team: ' + JSON.stringify(up));
         const down = [];
         at = await where(); for (let i = 0; i < 8; i++) { const w = await step('ArrowDown', at); if (w === at) break; down.push(w); at = w; }
