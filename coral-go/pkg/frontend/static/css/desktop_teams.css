@@ -50,4 +50,5 @@
  .desktop-team-dot.needs { background: var(--warning); border-color: var(--warning); }
  .desktop-team-dot.asleep { border: 2px dotted var(--text-muted); background: none; } /* asleep: the regular sidebar's mark (agent_rows.css mk-sleep) and its dimmed name (task #26436) */
  .desktop-team-page { padding: 8px 12px; color: var(--link-text); }
+ .sidebar-kebab-menu .overflow-menu-item:disabled, .sidebar-kebab-menu .overflow-menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }
 }

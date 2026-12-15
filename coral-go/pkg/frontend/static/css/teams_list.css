@@ -53,3 +53,4 @@
     #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .list-bar-toggle { order: 3; margin-left: auto; position: relative; min-height: 32px; height: 32px; }
     #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .list-bar-toggle::after { content: ""; position: absolute; inset: -6px 0; } /* the row's three controls one height (the mock), a 44 px tap target each */
 }
+.tl-list .menu-item:disabled, .tl-list .menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }

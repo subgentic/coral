@@ -31,7 +31,9 @@ const row = (hide, n) => `<li class="teams-show-all teams-asleep-row" style="lis
 export function pick(entries) {
     const open = state.selectedTeam, here = state.currentSession && sessionTeamKey(state.currentSession), ordered = _getGroupOrder().length > 0;
     const idle = entries.filter(([k, list]) => asleepOnly(list) && k !== open && k !== here);
-    const ranked = ordered ? entries : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (newest(b[1]) - newest(a[1])));
+    const ranked = ordered
+        ? [...entries].sort((a, b) => asleepOnly(a[1]) - asleepOnly(b[1]))
+        : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (newest(b[1]) - newest(a[1])));
     const hide = !(showingAll() || searching()) && idle.length > 0, shown = hide ? ranked.filter(e => !idle.includes(e)) : ranked;
     shown.row = idle.length && !searching() ? row(hide, idle.length) : '';
     Object.assign(shown, { idle: searching() ? 0 : idle.length, hide }); // for a list that draws its own row (the phone drawer, #18744)

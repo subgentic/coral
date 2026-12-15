@@ -380,8 +380,13 @@ export function menuItems(m, x) {
 }
 async function openMenu(toggle, items, x) {
     toggle.dataset.irOpening = '1'; // a second redraw path (menu_button's) does not press it again while this opens
+    const prevId = toggle.getAttribute('aria-controls');
+    if (prevId && toggle.getAttribute('aria-expanded') !== 'true') { // rebuild closed menus from the latest rebound model so updated disabled states (e.g. Move up/down) are fresh
+        document.getElementById(prevId)?.remove();
+        toggle.removeAttribute('aria-controls');
+    }
     if (!toggle.getAttribute('aria-controls')) {
-        const id = `ir-m-${++menuSeq}`, menu = (x.moreMenu || moreMenu)(`${id}-t`, items.map(a => ({ label: a.label, title: a.title, danger: a.danger, separatorBefore: a.separatorBefore, description: a.description, run: () => a.run(toggle) })), { label: toggle.getAttribute('aria-label') || 'More actions' }).querySelector('[role=menu]');
+        const id = `ir-m-${++menuSeq}`, menu = (x.moreMenu || moreMenu)(`${id}-t`, items.map(a => ({ label: a.label, title: a.title, danger: a.danger, disabled: a.disabled, separatorBefore: a.separatorBefore, description: a.description, run: () => a.run(toggle) })), { label: toggle.getAttribute('aria-label') || 'More actions' }).querySelector('[role=menu]');
         menu.id = id; toggle.setAttribute('aria-controls', id); toggle.after(menu);
     }
     const key = toggle.closest('.ir-row')?.dataset.rowKey, ctl = toggle.dataset.irCtl, kind = [...(toggle.closest('.ir-list')?.classList || [])].filter(c => !c.startsWith('ir-')), menus = await importOnce('./menu_button.js');

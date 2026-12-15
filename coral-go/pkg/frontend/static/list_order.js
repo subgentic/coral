@@ -2,6 +2,7 @@
 import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { state } from './state.js';
 import { getListComparator } from './agent_filter.js';
+import { importOnce } from './import_once.js';
 
 /** The board whose chat the panel currently shows (or null). */
    // older messages not loaded yet
@@ -90,7 +91,8 @@ export async function _saveSessionOrder(orderedIds) {
 
 export function _getGroupOrder() {
     try {
-        return JSON.parse(state.settings.group_order || "[]");
+        const parsed = JSON.parse(state.settings.group_order || "[]");
+        return Array.isArray(parsed) ? parsed.filter(k => typeof k === "string" && k) : [];
     } catch { return []; }
 }
 
@@ -100,51 +102,19 @@ const _firstSeen = new Map();
 export function _sortGroups(groupEntries) {
     for (const [name] of groupEntries) if (!_firstSeen.has(name)) _firstSeen.set(name, _firstSeen.size);
     const order = _getGroupOrder();
-    const posMap = {};
-    order.forEach((name, i) => { posMap[name] = i; });
+    const posMap = new Map();
+    order.forEach((name, i) => { if (!posMap.has(name)) posMap.set(name, i); });
     return [...groupEntries].sort((a, b) => {
-        const pa = posMap[a[0]] ?? 9999;
-        const pb = posMap[b[0]] ?? 9999;
+        const pa = posMap.has(a[0]) ? posMap.get(a[0]) : 9999;
+        const pb = posMap.has(b[0]) ? posMap.get(b[0]) : 9999;
         return pa !== pb ? pa - pb : _firstSeen.get(a[0]) - _firstSeen.get(b[0]);
     });
 }
 
-async function _saveGroupOrder(orderedNames) {
-    state.settings.group_order = JSON.stringify(orderedNames);
-    try {
-        await fetch("/api/settings", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ group_order: state.settings.group_order }),
-        });
-    } catch (e) {
-        console.error("Failed to save group order:", e);
-    }
-}
-
-function _getCurrentGroupNames() {
-    // Get current group names from the rendered sidebar
-    const headers = document.querySelectorAll('.session-group-header[data-group-name]');
-    return Array.from(headers).map(el => el.dataset.groupName);
-}
-
-export async function moveGroupUp(groupName) {
-    const names = _getCurrentGroupNames();
-    const idx = names.indexOf(groupName);
-    if (idx <= 0) return;
-    [names[idx - 1], names[idx]] = [names[idx], names[idx - 1]];
-    await _saveGroupOrder(names);
-    redrawLiveList();
-}
-
-export async function moveGroupDown(groupName) {
-    const names = _getCurrentGroupNames();
-    const idx = names.indexOf(groupName);
-    if (idx < 0 || idx >= names.length - 1) return;
-    [names[idx], names[idx + 1]] = [names[idx + 1], names[idx]];
-    await _saveGroupOrder(names);
-    redrawLiveList();
-}
+// Move Up / Move Down in a team or group menu: team_order.js (lazy, task #26577) updates the one shared group_order across all team lists.
+const _moveGroup = (name, delta) => importOnce('./team_order.js').then(m => m.moveTeam(name, delta));
+export const moveGroupUp = name => _moveGroup(name, -1);
+export const moveGroupDown = name => _moveGroup(name, 1);
 
 // ── Session reorder (Move Up/Down) ───────────────────────────────────
 
