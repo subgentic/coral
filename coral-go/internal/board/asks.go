@@ -1096,8 +1096,11 @@ func (s *Store) prefetchAsks(ctx context.Context, project string, asks []askRow)
 			By string `db:"subscriber_id"`
 			ID int64  `db:"id"`
 		}
-		if err := s.inSelect(ctx, &reps, `SELECT r.reply_to AS reply_to, m.subscriber_id AS subscriber_id, m.id AS id FROM board_messages m JOIN board_replies r ON r.message_id = m.id
-			WHERE m.project = ? AND r.reply_to IN (?) AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0`, project, chunk); err != nil {
+		repsQ, repsArgs, err := sqlx.In(askRepliesSQL, project, project, chunk)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.reader().SelectContext(ctx, &reps, s.reader().Rebind(repsQ), repsArgs...); err != nil {
 			return nil, err
 		}
 		for _, r := range reps {
@@ -1117,6 +1120,10 @@ func (s *Store) prefetchAsks(ctx context.Context, project string, asks []askRow)
 	}
 	return pre, nil
 }
+
+// askRepliesSQL reads the replies to a chunk of questions. r.project = ? matters: without it the planner, told by sqlite_stat1 that a board has a few hundred messages, scans every message of a big board once the list holds 10 or more ids (about 95 ms on a 300k-message board, 1.5 ms with it; task #26722).
+const askRepliesSQL = `SELECT r.reply_to AS reply_to, m.subscriber_id AS subscriber_id, m.id AS id FROM board_messages m JOIN board_replies r ON r.message_id = m.id
+			WHERE m.project = ? AND r.project = ? AND r.reply_to IN (?) AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0`
 
 // inSelect runs a read with one IN (?) list.
 func (s *Store) inSelect(ctx context.Context, dest any, query, project string, ids []int64) error {
