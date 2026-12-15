@@ -15,21 +15,35 @@ Task numbers in brackets. Built on v2.1.47. Fixes and a few small changes the Op
 - **Search reach "All" is easy to find and wider**: the Operator can raise an agent to All from the agent's page, and All now also covers artifacts and the agents on joined boards (#26557).
 - **Cmd+K finds goals, artifacts, tasks and messages**, not only the pages and agents it knew before (#26571).
 - **Goals keeps its search box visible**, and the search finds done and dropped goals too (#26570).
+- **Opening Settings loads its search only when you first use it**, so Settings opens with fewer files again (#26433). (TODO: not yet on release/v2148)
 
 #### Chat
 
-- **One fixed status line in agent chat**: the working row and the growing step cards are gone from the scrolling chat. A single 44 px line above the composer shows the pulsing dot, the current step, the time and the step count, and keeps the same height when the agent is idle, so starting or ending a turn no longer moves the chat (#26640).
+- **One fixed status line in agent chat**: the working row and the growing step cards are gone from the scrolling chat. A single 44 px line above the composer shows the pulsing dot, the current step, the time and the step count, and keeps the same height when the agent is idle, so starting or ending a turn no longer moves the chat (#26640). (TODO: not yet on release/v2148)
 - **Chat history hides automated runs by default**, and a restart reads only the runs it has not recorded yet (#26579, #26606).
 - **Agents take the Operator's yes** when it comes through Needs you: an answer from the Operator carries a mark the agent can check and nobody else can add (#26554).
 - **In the agent list, the keyboard no longer sticks** on an asleep agent inside a folder (#26588).
+- **Sending a message keeps you at the end of the chat** if you were reading the latest messages (#26662). (TODO: not yet on release/v2148)
+- **A busy chat stops re-asking for the glossary** after a failed read (#26638). (TODO: not yet on release/v2148)
 
 #### Teams, artifacts and the phone
 
 - **An Orchestrator can create a team template**, with the Operator's approval (#26535).
 - **A team whose agents are all asleep folds behind one Asleep row** in the Teams view and on the phone (#26576).
+- **The Asleep fold stays honest**: only a State, Board or Computer filter lifts it on the first draw, not search text, and a team with a terminal-gone agent is never folded away (#26660, #26671). (TODO: not yet on release/v2148)
+- **Teams sidebar shows icons only on the selected, hovered or focused row** (#26605). (TODO: not yet on release/v2148)
 - **The Artifacts page keeps your preview open** when the list refreshes, on the file you chose (#26563).
+- **An artifact link opens its preview and it stays open**; it no longer vanishes after the first open, and a repeat open is cheap (#26614). (TODO: not yet on release/v2148)
+- **Esc in an artifact preview or on the Inbox page stays where you are** instead of jumping back to the agent view (#26573, #26608). (TODO: not yet on release/v2148)
+- **A cross-team artifact list that asks for a digest shows just those rows** without waiting for the full list, which fixes the phone Approve stall through a Hub (#26632). (TODO: not yet on release/v2148)
+- **Opened marks**: a retry on the next open only goes for reads of the same team (#26642). (TODO: not yet on release/v2148)
 - **Phone**: Saved shows Reopen on done items (#26558); the artifact viewer shows Approve instead of "Loading" (#26584); the large-text layout follows a text-size change at once (#26540).
+- **Phone**: a tap on the words under an item in the row menu runs the item, and the menu ends above the tab bar (#26646). (TODO: not yet on release/v2148)
+- **Needs you on a phone: a review file's ... menu offers Approve and Request changes** (#26694). TODO: drop this line if #26694 is not approved and landed by 10:00Z.
 - **A terminal's first paint comes from the server's own screen state**, so a reconnect draws the exact screen (#26438).
+- **A terminal at the bottom stays at the bottom** after the chat view changes or you resize (#26603). (TODO: not yet on release/v2148)
+- **A tmux terminal no longer shows a line twice** after a reconnect (#26663). (TODO: not yet on release/v2148)
+- **coral://artifacts links in an agent terminal open the artifact**, and other links (OSC 8 hyperlinks, http and https only) open in your system browser (#26675, #26677). (TODO: not yet on release/v2148)
 
 #### Computers over SSH
 
