@@ -404,7 +404,7 @@
 }
 
 .ir-row.ir-mode-phone.goal-decision-head[data-deep~="d-ir-fold"] .ir-more { right: 0; }
-.ir-row.ir-mode-phone.goal-decision-head .ir-col[data-col=review] { flex-basis: 100%; order: 99; } /* its own line under the status and 'team · computer': at a fixed spot it sat on them (task #26866) */
+.ir-row.ir-mode-phone.goal-decision-head .ir-col[data-col=review] { display: block; width: max-content; margin-top: 4px; } /* its own line under the tasks count: at a fixed spot it sat on 'team · computer', and inline it shared the tasks line (task #26866) */
 
 .ir-modes:not(.ir-list-modes) .ir-row.ir-mode-row[data-ir-kind=item] .ir-name { text-decoration: underline; }
 

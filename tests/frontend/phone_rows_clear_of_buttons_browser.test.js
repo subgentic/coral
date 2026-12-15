@@ -28,6 +28,22 @@ const OVERLAPS = (rowSel, obstacles) => `(() => {
     }
     return out; })()`;
 
+// in the page: what of the goal head with the chip is drawn in the chip's height band (words, icons, chips); empty when the chip has its own line
+const SHARES_CHIP_LINE = `(() => {
+    const h = [...document.querySelectorAll('.goal-decision-head')].find(h => h.querySelector('[data-col=review] .chip')?.getClientRects().length);
+    const col = h.querySelector('[data-col=review]'), c = col.querySelector('.chip').getBoundingClientRect(), out = [], band = r => Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 1 && r.right - r.left > 1;
+    const walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+        const host = t.parentElement; if (!t.textContent.trim() || !host || col.contains(host) || getComputedStyle(host).visibility === 'hidden') continue;
+        const range = document.createRange(); range.selectNodeContents(t);
+        for (const r of range.getClientRects()) if (band(r)) out.push(t.textContent.trim().slice(0, 30));
+    }
+    for (const el of h.querySelectorAll('svg, img, .chip, .ir-avatar')) { // what is drawn; a button's 44 px touch area is not a line
+        if (col.contains(el) || el.contains(col) || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+        if (band(el.getBoundingClientRect())) out.push((el.className?.baseVal ?? el.className) || el.tagName);
+    }
+    return out; })()`;
+
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`, problems = [], shot = require('./helpers/browser_shot')(Page);
@@ -66,6 +82,9 @@ const OVERLAPS = (rowSel, obstacles) => `(() => {
             const head = await ev(`(() => { const h = [...document.querySelectorAll('.goal-decision-head')].find(h => h.querySelector('[data-col=review] .chip')?.getClientRects().length); return h.querySelector('.ir-team')?.textContent.trim() || ''; })()`);
             if (!/·/.test(head)) problems.push(`${at}Goals: the head with the chip shows no "team · computer" line, the check proves nothing: ${JSON.stringify(head)}`);
             if (goals.length) problems.push(`${at}Goals: words under the chip or a button: ${JSON.stringify(goals)}`);
+            // the chip has a line of its own: no other word, button or mark of the head shares its height band
+            const shared = await ev(SHARES_CHIP_LINE);
+            if (shared.length) problems.push(`${at}Goals: the "to review" chip shares its line with: ${JSON.stringify(shared)}`);
             const wide = await ev(`document.documentElement.scrollWidth - innerWidth`);
             if (wide > 0) problems.push(`${at}the page is ${wide} px wider than the screen`);
         }
