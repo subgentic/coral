@@ -52,7 +52,9 @@ function barFor(container) {
         + `<span class="chat-status-said sr-only" role="status" aria-live="polite" aria-atomic="true"></span>`;
     container.after(bar); // under the chat, in its column: the chat's own height is what never changes
     const wrapper = document.getElementById('capture-wrapper');
-    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('.chat-status-terminal'); b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal'; b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
+    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('.chat-status-terminal'); b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal'; if (b.getAttribute('aria-pressed') !== String(term) && document.activeElement === bar) bar.blur(); b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
+    // A click in WebKit (the Mac app, a phone) leaves the focus on the line, not the button; the line's :focus draws the face as a button, so once the view has
+    // changed the line lets it go, or the new face stays highlighted at rest (task #26825). The keyboard's focus on the button itself stays.
     pressed();
     // Terminal is the prompt cards' terminal-view-open (the keyboard goes into the terminal, its leave key said); the chat's place is kept first, as the chat hides
     bar.addEventListener('click', e => { const c = document.getElementById('live-history-messages'); if (e.target.closest('[data-on-click="terminal-view-open"]') && c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll }; });
