@@ -61,7 +61,8 @@ const (
 	// task #25461: has_flags.js (9,982 bytes, lazy) and the data-kids/data-deep attribute selectors that replace 319 :has() rules bring the measured tree to 9,400,613 bytes (1,317 over); plus 64 KiB rounded to KiB under the standing policy. Startup JS/CSS caps are unchanged. Picked onto v2.1.38 after v2.1.37 raised the budget to 9,470,976, which already covers it, so that value stays.
 	// task #25813: the Calendar on Chats, Activity and Artifacts (calendar_panel.js and calendar_button.js lazy, the month's styles, the day reads) on the v2.1.40 trial bring the measured tree to 9,475,040 bytes (4,064 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
 	// v2.1.46 combined head (task #26399, v2.1.46 + all v2.1.47 picks): Reef, one-agent Live, keyboard areas, Playbooks, the patch view and background jobs put the tree at 9,717,436 bytes (+103,835 over H 37ece779fd, 103,100 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
-	staticBudget = 9_783_296
+	// v2.1.48 split (rp-2148-split 70ca0994d0, standing OK for approved work, not the start-CSS cap): the v2.1.48 picks put the tree at 9,784,988 bytes (1,692 over); plus 64 KiB rounded to KiB.
+	staticBudget = 9_850_880
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.
