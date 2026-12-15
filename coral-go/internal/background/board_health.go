@@ -45,6 +45,9 @@ type BoardHealthMonitor struct {
 	// queue lists the resource lines (pkg/resourcequeue.Queue.All); nil: none (#13707)
 	queue func() []resourcequeue.Status
 
+	// orphans lists CPU-bound processes over an hour old that no claim could own, per pool machine (board_health_orphans.go, task #26883); nil: none
+	orphans func() []OrphanReport
+
 	// paused says whether a board is paused: nothing is nudged on it, and the check says so (#11182); nil: not said.
 	paused func(project string) bool
 
@@ -265,6 +268,7 @@ func (m *BoardHealthMonitor) composeCheck(ctx context.Context, project, orch str
 	items = append(items, m.noReviewTaskItems(ctx, project, now)...)                                    // a task in review nobody was asked to review (#17832)
 	items = append(items, m.idleReviewItems(ctx, project, orch, subs, bySession, tasks, waits, now)...) // a review waiting 20+ minutes with its reviewer idle (#19910)
 	items = append(items, m.poolReviewItems(ctx, project, now)...)                                      // a review that has waited in the pool (#8957)
+	items = append(items, m.orphanItems(ctx)...)                                                        // busy processes no claim owns on a pool machine (task #26883)
 	items = append(items, m.spreadWaitItems(ctx, now)...)                                               // an agent waits on one box while a capable one is free (#24197)
 	items = append(items, m.deviationItems(ctx, project, rcpt, tasks, parked, waits, subs, now)...)     // far past their own usual (#11729)
 	sleepers := m.sleeperTagsOf(ctx, project, subs, rcpt, tasks)

@@ -337,6 +337,7 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 		healthMonitor.SetAgents(taskStore, agentRT, discoverFn)
 		healthMonitor.SetLandingWatch(landingWatch)
 		healthMonitor.SetResourceQueue(srv.ResourceQueue()) // a wait in the mac-heavy line is a queue wait, not a wait on the agent ahead (#13707)
+		healthMonitor.SetOrphanSource(srv.OrphanReports)    // CPU-bound processes over an hour old that no claim could own on a pool machine (task #26883)
 		if bh := srv.BoardHandler(); bh != nil {
 			healthMonitor.SetNoticeFns(bh.NoticeText, bh.PostNotice) // a limit notice quotes the open task's title: defused, posted through the notice path (#21018)
 			healthMonitor.SetPausedFn(bh.IsPaused)                   // the check says when the board is paused, so no nudges can go missing unseen (#11182)

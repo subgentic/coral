@@ -543,3 +543,15 @@ func TestTheWaitPollBacksOffWhileThePlaceDoesNotMove(t *testing.T) {
 		t.Fatalf("poll after 0 same looks %v, after 50 %v", a, b)
 	}
 }
+
+func TestOrphanLinesWarnAndStopNothing(t *testing.T) {
+	if got := orphanLines(resView{}); got != nil {
+		t.Fatalf("none: %v", got)
+	}
+	lines := strings.Join(orphanLines(resView{Orphans: []resBusy{{PID: 96997, AgeMin: (4*24 + 17) * 60, CPU: 99.4, Program: "zsh"}, {PID: 5, AgeMin: 125, CPU: 88, Program: "spin"}}}), "\n")
+	for _, want := range []string{"2 CPU-bound process(es) over 1 h old", "pid 96997 zsh, running 4.7 days, 99% of a core", "pid 5 spin, running 2 h 5 min, 88% of a core", "stops nothing"} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("output lacks %q:\n%s", want, lines)
+		}
+	}
+}
