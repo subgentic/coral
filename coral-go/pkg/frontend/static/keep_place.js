@@ -8,7 +8,7 @@ let stopLast = null;
 
 function putBack([e, n, top, rows], host) {
     const at = rows.findIndex(([, t]) => t >= top - 0.5), read = rows[at], nth = read ? rows.slice(0, at).filter(([k]) => k === read[0]).length : 0; // a key a list shows twice (a file in two groups): the same copy
-    const now = read && [...host.querySelectorAll(KEYED)].filter(r => (r.dataset.key ?? r.dataset.rowKey) === read[0] && r.getClientRects().length)[nth];
+    const now = read && [...host.querySelectorAll(KEYED)].filter(r => (r.dataset.key ?? r.dataset.rowKey) === read[0] && r.getClientRects().length && (read[2] == null || r.closest('[data-goal-key]')?.dataset.goalKey === read[2]))[read[2] == null ? nth : 0];
     const want = now ? e.scrollTop + now.getBoundingClientRect().top - topOf(e) - (read[1] - top) : n;
     if (Math.abs(e.scrollTop - want) >= 1) e.scrollTop = want;
     set.set(e, e.scrollTop);
