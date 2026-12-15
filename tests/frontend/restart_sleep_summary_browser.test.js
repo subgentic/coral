@@ -19,6 +19,7 @@ const { coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev);
+            await ev(`localStorage.setItem('coral-teams-show-all', 'true'); true`); // napping-team is all asleep, so it is behind the Asleep row unless that is open (task #26576)
             await ev(`(() => {
                 window.__m.add('lead', 'L', 2, { sleeping: false, board_project: 'restart-team' });
                 window.__m.add('dev-a', 'A', 2, { sleeping: true, sleep_reason: 'coral_stopped', board_project: 'restart-team' });
