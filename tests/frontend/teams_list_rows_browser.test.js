@@ -25,6 +25,7 @@ const AGENTS = { 'harbor-web': [['Orchestrator', 'work'], ['UI Designer', 'work'
         const sessions = T.map(row);
         const json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } }));
         window.fetch = (u, o = {}) => { const url = new URL(String(u && u.url || u), location.origin);
+            if (url.pathname === '/api/launch-disclosure') return Promise.resolve(new Response('', { status: 404 })); // the first-run Auto mode banner is not what this suite measures: it drew between the toolbar and the list when the stub's agents landed before the offer was read (task #26764)
             if (url.pathname === '/api/sessions/history/counts') return json({ all: 0, group: T.length, notes: 0, active: 0, starred: 1, archived: 0, by_agent_type: {}, tags: [] });
             if (url.pathname === '/api/sessions/history') { const g = url.searchParams.get('type') === 'group'; return json({ sessions: g ? sessions : [], total: g ? T.length : 0, page: 1, page_size: 50 }); }
             if (url.pathname === '/api/board/projects') return json(T.map(([p, , open]) => ({ project: p, board_id: p, board_label: p, subscriber_count: 2, message_count: 4, goals_brief: { open, seq: 1 }, ...(p === 'q2-promo-sprint' ? { archived: true, archived_at: '2026-11-17T10:00:00Z', goals_kept: 3 } : {}) })));
