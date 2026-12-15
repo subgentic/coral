@@ -24,9 +24,32 @@ export function openExternal(event, uri) {
     if (/^https?:\/\//i.test(String(uri || ''))) window.open(uri, '_blank', 'noopener,noreferrer');
 }
 
-/** The terminal's links: one web-links add-on for a web address (new window) and a coral://artifacts/<64 hex> (the artifact viewer), and the handler for OSC 8 hyperlinks a program prints (xterm itself leaves out every scheme but http and
- *  https; its own handler asks with confirm() and opens a window with no target, which the app window drops). */
+let tip = null, armed = '';
+const touchOnly = () => !!(globalThis.matchMedia && matchMedia('(hover: none)').matches);
+/** The address an OSC 8 link really points to, near the pointer (a program can label a link "docs" and point it anywhere), as text. */
+function showTip(event, uri) {
+    if (!tip) { tip = document.createElement('div'); tip.className = 'terminal-link-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.appendChild(tip); }
+    tip.textContent = String(uri).slice(0, 1000);
+    tip.hidden = false;
+    const x = Number.isFinite(event?.clientX) ? event.clientX : 16, y = Number.isFinite(event?.clientY) ? event.clientY : 16, r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.max(4, Math.min(x + 12, innerWidth - r.width - 4))}px`;
+    tip.style.top = `${Math.max(4, Math.min(y + 18, innerHeight - r.height - 4))}px`;
+}
+function hideTip() { if (tip) tip.hidden = true; }
+
+/** The terminal's links: one web-links add-on for a web address (new window) and a coral://artifacts/<64 hex> (the artifact viewer), and the handler for OSC 8 hyperlinks a program prints (xterm itself leaves out every scheme but
+ *  http and https; its own handler asks with confirm() and opens a window with no target, which the app window drops). The real address shows on hover; where there is no hover (a phone) the first tap shows it and the second opens. */
 export function loadLinks(terminal, WebLinks) {
+    importOnce('./lazy_styles.js').then(m => m.loadStyles('terminal_link_tip.css')).catch(() => {});
     terminal.loadAddon(new WebLinks((event, uri) => (/^coral:/i.test(uri) ? openArtifactLink(event, uri) : openExternal(event, uri)), { urlRegex: LINK_RE }));
-    terminal.options.linkHandler = { activate: (event, uri) => openExternal(event, uri) };
+    let timer = 0;
+    const disarm = () => { clearTimeout(timer); armed = ''; hideTip(); };
+    terminal.options.linkHandler = {
+        activate: (event, uri) => {
+            if (touchOnly() && armed !== uri) { armed = uri; showTip(event, uri); clearTimeout(timer); timer = setTimeout(disarm, 6000); return; } // first tap: the address, for a few seconds; the same link again: open
+            disarm(); openExternal(event, uri);
+        },
+        hover: (event, uri) => { if (!touchOnly() || armed !== uri) { armed = ''; showTip(event, uri); } },
+        leave: () => { if (!touchOnly()) { armed = ''; hideTip(); } }, // xterm also says "leave" when it redraws under a tap: on a phone the 6 s timer ends it
+    };
 }

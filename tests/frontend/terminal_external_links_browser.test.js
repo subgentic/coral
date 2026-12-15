@@ -1,6 +1,6 @@
 // Task #26677: in the app window every link a terminal shows opens in the system browser: a plain https address, one that wraps across rows, and an OSC 8 hyperlink (also wrapped) each hand
 // their address to the page-facing _coralOpenExternal through the app's own window.open shim (read from cmd/coral-app/links.go as it is), never to the webview, with no confirm() box; an OSC 8
-// link to javascript:, file: or data: is no link at all. 1280 and 390. Real isolated server, a real terminal agent, a real mouse. No app window is launched.
+// link to javascript:, file: or data: is no link at all. An OSC 8 link shows the address it really points to near the pointer (task #26681); with no hover (the 390 pass emulates hover: none) the first tap shows it and the second opens. 1280 and 390. Real isolated server, a real terminal agent, a real mouse. No app window is launched.
 // Expects CORAL_TEST_URL + CDP_PORT from the runner. Exit 0 / 1.
 'use strict';
 
@@ -39,13 +39,14 @@ async function run() {
     const where = needle => ev(`(async () => { const t = ${XT}.getTerminal(), b = t.buffer.active; for (let y = 0; y < t.rows; y++) { const l = b.getLine(b.viewportY + y); if (!l) continue; const i = l.translateToString(false).indexOf(${JSON.stringify(needle)}); if (i >= 0) return { col: i + 1, row: y + 1 }; } return null; })()`);
     const shoot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } };
     // move over the cell, wait for xterm to have found a link under the mouse (its pointer cursor class; a lookalike never gets one, so that wait is short), then press and release
-    const click = async (x, y, expectLink = true, shot = '') => {
+    const click = async (x, y, expectLink = true, shot = '', beforePress = null) => {
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 3, y: 3 }); // off the terminal first: a pointer class left by an earlier hover must not stand for this one
         await until(`document.querySelectorAll('.xterm-cursor-pointer').length === 0`, 'the earlier hover is gone', 3000);
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x, y }); await Input.dispatchMouseEvent({ type: 'mouseMoved', x: x + 1, y });
         if (expectLink) await until(`document.querySelectorAll('.xterm-cursor-pointer').length > 0`, 'xterm found a link under the mouse', 3000);
         else await waitStable(`document.querySelectorAll('.xterm-cursor-pointer').length`, 'the hover to stay quiet (no link may appear)', 300);
         if (shot) await shoot(shot + '-hover');
+        if (beforePress) await beforePress();
         await Input.dispatchMouseEvent({ type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
     };
     const APP_SCRIPT = /const linkInterceptScript = `([\s\S]*?)`/.exec(fs.readFileSync(path.join(__dirname, '..', '..', 'coral-go', 'cmd', 'coral-app', 'links.go'), 'utf8'))[1];
@@ -58,7 +59,8 @@ async function run() {
         await Page.addScriptToEvaluateOnNewDocument({ source: WEBVIEW });
         for (const [w, h] of [[1280, 820], [390, 844]]) {
             const tag = `${w}px`;
-            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: false });
+            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: w === 390 }); await Emulation.setTouchEmulationEnabled({ enabled: w === 390 });
+            await Emulation.setEmulatedMedia({ features: w === 390 ? [{ name: 'hover', value: 'none' }, { name: 'pointer', value: 'coarse' }] : [] }); // a phone has no hover
             await Page.navigate({ url: BASE + '/' });
             await coralReady();
             const r = await httpJson('POST', '/api/sessions/launch', { working_dir: require('node:os').tmpdir(), agent_type: 'terminal', display_name: 'qa-extlink' + w });
@@ -70,7 +72,7 @@ async function run() {
             await ev(`(async () => { ${XT}.getTerminal().focus(); return true; })()`);
             { const b = await cell(2, 20); await Input.dispatchMouseEvent({ type: 'mousePressed', x: b.x, y: b.y, button: 'left', buttons: 1, clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: b.x, y: b.y, button: 'left', buttons: 0, clickCount: 1 }); await nextFrame(); } // the first click takes interactive control (a resize and redraw)
             const cols = await ev(`(async () => ${XT}.getTerminal().cols)()`);
-            const expectOpened = async (what, url) => { const ok = await until(`window.__ext.length > 0`, `${what} handed to the system browser`); const x = JSON.parse(await went()); check(`${tag}: ${what} opens in the system browser`, ok && x.ext.length === 1 && x.ext[0] === url && x.webview.length === 0 && x.confirm === 0, JSON.stringify(x)); await ev(`window.__ext.length = 0; true`); };
+            const expectOpened = async (what, url) => { const ok = await until(`window.__ext.length > 0`, `${what} handed to the system browser`); const x = JSON.parse(await went()); check(`${tag}: ${what} opens in the system browser`, ok && x.ext.length === 1 && x.ext[0] === url && x.webview.length === 0 && x.confirm === 0, JSON.stringify(x) + (ok ? '' : ' pointer=' + await ev(`document.querySelectorAll('.xterm-cursor-pointer').length`) + ' tip=' + await ev(`(() => { const t = document.querySelector('.terminal-link-tip'); return t ? !t.hidden : 'none'; })()`))); await ev(`window.__ext.length = 0; true`); };
             const cellOf = async (needle, shift = 0, rowShift = 0) => { const at = await where(needle); if (!at) throw new Error('not on screen: ' + needle); return cell(at.col + shift, at.row + rowShift); };
             // 1. plain
             await output('\r\nPlain: https://example.org/plain-link\r\n');
@@ -82,11 +84,24 @@ async function run() {
             await expectOpened('a wrapped https address (click on its second row)', `https://example.org/${'w'.repeat(40)}`);
             // 3. OSC 8 hyperlink
             await output(`\r\nOSC: ${OSC('https://example.org/osc', 'Open the report')}\r\n`);
-            p = await cellOf('Open the report', 4); await click(p.x, p.y, true, `${tag}-osc8`);
+            const tipText = () => ev(`(() => { const t = document.querySelector('.terminal-link-tip'); return t && !t.hidden ? t.textContent : null; })()`);
+            check(`${tag}: the page has ${w === 390 ? 'no hover (emulated)' : 'hover'}`, (await ev(`matchMedia('(hover: none)').matches`)) === (w === 390));
+            p = await cellOf('Open the report', 4);
+            await click(p.x, p.y, true, `${tag}-osc8`, async () => { // the pointer is over the link, nothing pressed yet
+                check(`${tag}: the real address shows for an OSC 8 link`, (await until(`!!document.querySelector('.terminal-link-tip') && !document.querySelector('.terminal-link-tip').hidden`, 'the address tip', 3000)) && (await tipText()) === 'https://example.org/osc', JSON.stringify(await tipText()));
+                check(`${tag}: the tip is on screen`, await ev(`(() => { const r = document.querySelector('.terminal-link-tip').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`));
+                await shoot(`${tag}-osc8-tip`);
+            });
+            if (w === 390) { // no hover: that tap only showed the address; the second tap on the same link opens it
+                await nothing(`${tag}: the first tap on an OSC 8 link`);
+                await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await Input.dispatchMouseEvent({ type: 'mousePressed', x: p.x, y: p.y, button: 'left', buttons: 1, clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: p.x, y: p.y, button: 'left', buttons: 0, clickCount: 1 });
+            }
             await expectOpened('an OSC 8 hyperlink', 'https://example.org/osc');
+            if (w !== 390) { const off = await cell(2, 20); await Input.dispatchMouseEvent({ type: 'mouseMoved', x: off.x, y: off.y }); check(`${tag}: the tip goes when the pointer leaves`, await until(`!!document.querySelector('.terminal-link-tip') && document.querySelector('.terminal-link-tip').hidden`, 'the tip gone', 3000)); } // on a phone the tip ends with the second tap or after 6 s
             // 4. OSC 8 hyperlink whose text wraps
             await output(`\r\n${OSC('https://example.org/osc-wrapped', 'L'.repeat(cols + 10))}\r\n`);
             p = await cellOf('LLLLLLLL', 0, 1); await click(p.x, p.y, true);
+            if (w === 390) { await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await Input.dispatchMouseEvent({ type: 'mousePressed', x: p.x, y: p.y, button: 'left', buttons: 1, clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: p.x, y: p.y, button: 'left', buttons: 0, clickCount: 1 }); }
             await expectOpened('an OSC 8 hyperlink that wraps (click on its second row)', 'https://example.org/osc-wrapped');
             // 5. dangerous schemes are no link
             for (const [name, uri] of [['javascript:', 'javascript:window.__pwn=1'], ['file:', 'file:///etc/passwd'], ['data:', 'data:text/html,<script>window.__pwn=1</script>']]) {
