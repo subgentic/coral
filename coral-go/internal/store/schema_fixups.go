@@ -78,6 +78,8 @@ var columnMigrations = []struct {
 	// 1: an ssh server this hub connected to where Coral already ran (task #25318, ConnectSSH): this hub did not install it, so Upgrade, Start, Stop and Remove Coral are refused for it; 0: set up by this hub
 	// (AddSSH), or not an ssh server.
 	{"remote_servers", "ssh_connected", "INTEGER NOT NULL DEFAULT 0"},
+	// What keeps Coral up on an ssh server this hub set up (task #26611): the kind read after its last good Start, setup or upgrade; '' on every older row (its page then says nothing about it).
+	{"remote_servers", "supervisor", "TEXT NOT NULL DEFAULT ''"},
 	// A job's runs work in a worktree of its folder (0, as every job before this did) or in the folder itself (1): a folder that is not a git repository can be one (#10276).
 	{"scheduled_jobs", "no_worktree", "INTEGER NOT NULL DEFAULT 0"},
 	// 1: each run trusts exactly the worktree it made for itself, so the CLI's trust card does not stop an unattended run. Set only by the person on their own dashboard, cleared when the job's folder changes (#16421).

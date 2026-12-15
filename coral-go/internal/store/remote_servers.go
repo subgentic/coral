@@ -79,6 +79,9 @@ type RemoteServer struct {
 	KeyKind string `json:"key_kind" db:"key_kind"`
 	// SSHConnected is an ssh server this hub connected to where Coral already ran (task #25318): this hub did not install it, so nothing that runs Coral's own install there is offered or allowed.
 	SSHConnected bool `json:"ssh_connected" db:"ssh_connected"`
+	// Supervisor is what keeps Coral up on an ssh server this hub set up (task #26611): the kind sshprov.Runner.Supervisor read after its last good Start, setup or upgrade ("systemd", "nohup", "launchd",
+	// "task-restart" or "task"); "" when never read (a row from before, an http server, or a read that failed). The computer's page says it in one line. Set only by SetSupervisor.
+	Supervisor string `json:"supervisor,omitempty" db:"supervisor"`
 }
 
 // The kinds of a registered server's key.
@@ -403,7 +406,7 @@ func (s *RemoteServerStore) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-const remoteCols = "id, label, url, allow_private, status, created_at, last_seen, last_error, key_renew_since, transport, ssh_target, remote_port, instance_id, (owner_secret != '') AS owner_stamp, key_kind, ssh_connected"
+const remoteCols = "id, label, url, allow_private, status, created_at, last_seen, last_error, key_renew_since, transport, ssh_target, remote_port, instance_id, (owner_secret != '') AS owner_stamp, key_kind, ssh_connected, supervisor"
 
 // Get returns one server (without its key). Status is key_unreadable when the
 // stored key cannot be decrypted.
@@ -517,6 +520,24 @@ func (s *RemoteServerStore) DecryptedKey(ctx context.Context, id string) (string
 // SetStatus records the outcome of a contact attempt. status online sets
 // last_seen and clears last_error; other statuses record errMsg (truncated).
 // errMsg must not contain key material.
+// supervisorKindRe is the shape of a kind SetSupervisor keeps: a short lowercase word (the caller checks it is one sshprov knows); anything else is refused, so the column never holds what a far computer printed.
+var supervisorKindRe = regexp.MustCompile(`^[a-z][a-z-]{0,19}$`)
+
+// SetSupervisor records what keeps Coral up on a server (task #26611). Only the provisioner calls it, with a kind sshprov.SupervisorNote knows.
+func (s *RemoteServerStore) SetSupervisor(ctx context.Context, id, kind string) error {
+	if !supervisorKindRe.MatchString(kind) {
+		return errors.New("not a supervisor kind")
+	}
+	res, err := s.db.ExecContext(ctx, "UPDATE remote_servers SET supervisor = ? WHERE id = ?", kind, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrRemoteNotFound
+	}
+	return nil
+}
+
 func (s *RemoteServerStore) SetStatus(ctx context.Context, id, status, errMsg string) error {
 	if len(errMsg) > 500 {
 		errMsg = errMsg[:500]

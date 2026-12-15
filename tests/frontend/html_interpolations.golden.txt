@@ -360,6 +360,7 @@
 1	registered_server_view.js	label
 1	registered_server_view.js	m.cls
 1	registered_server_view.js	online
+1	registered_server_view.js	restartFact(s)
 1	registered_server_view.js	s.transport === 'ssh' && !s.ssh_connected && !running ? `${sshManage(s, version, busy, !!down)} <button type="
 1	registered_server_view.js	s.transport === 'ssh' ? factHtml('How', escapeHtml(howWords(s))) : ''
 1	registered_server_view.js	setup

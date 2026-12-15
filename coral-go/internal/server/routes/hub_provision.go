@@ -296,6 +296,8 @@ type Provisioner struct {
 	startedAt          time.Time
 	beforeUploadCommit func(p *provisionPlan) // test seam (hub_provision_upload.go)
 	uploadRoot         string                 // where uploaded packages are held (SetUploadDir); "" refuses uploads
+	// readSupervisor reads what keeps Coral up on the far computer (sshprov.Runner.Supervisor, a fixed command), after a good Start, setup or upgrade (task #26611); a variable for tests.
+	readSupervisor func(ctx context.Context, t sshprov.Target) string
 	// eula says whether this tier asks for the terms and whether this hub's own EULA marker holds the current version and digest. A variable so a test does not read the real marker.
 	eula func() (required, accepted bool)
 }
@@ -340,6 +342,7 @@ func NewProvisioner(s *store.RemoteServerStore) *Provisioner {
 	pr.startRemote = pr.realStartRemote
 	pr.checkHealth = pr.realCheckHealth
 	pr.connectProbe = realConnectProbe
+	pr.readSupervisor = func(ctx context.Context, t sshprov.Target) string { return pr.runner.Supervisor(ctx, t) }
 	pr.readKey = func(ctx context.Context, t sshprov.Target, port int) (string, error) {
 		return pr.runner.ReadRunningKey(ctx, t, port)
 	}
@@ -1029,6 +1032,7 @@ func (pr *Provisioner) finish(ctx context.Context, p *provisionPlan) error {
 			return &sshprov.ErrInstall{Step: "register", Msg: "That computer is already registered under another name."}
 		}
 		p.setStep("register", stepOK, "Already registered; nothing was changed.") // a re-run: the key and the row stay as they are
+		pr.noteSupervisor(ctx, p)
 		return nil
 	}
 	// The owner stamp (#11378): a new secret for this computer, installed on it by its own command line before it is registered, so Approve and Request changes can work through this hub. A failure here does
@@ -1056,7 +1060,24 @@ func (pr *Provisioner) finish(ctx context.Context, p *provisionPlan) error {
 		detail += " Approve and Request changes through this hub are not set up for it."
 	}
 	p.setStep("register", stepOK, detail)
+	pr.noteSupervisor(ctx, p)
 	return nil
+}
+
+// noteSupervisor records what keeps Coral up on the plan's computer, for the one line on its page (task #26611). It runs only after Coral there started and answered; a read that says nothing, or a
+// kind sshprov does not know, only warns and keeps what was stored: it never fails the Start, setup or upgrade it follows.
+func (pr *Provisioner) noteSupervisor(ctx context.Context, p *provisionPlan) {
+	if pr.readSupervisor == nil {
+		return
+	}
+	kind := pr.readSupervisor(ctx, p.Target)
+	if sshprov.SupervisorNote(kind) == "" {
+		slog.Warn("[provision] could not tell how Coral restarts on that computer; its page says nothing about it", "plan", p.ID)
+		return
+	}
+	if err := pr.store.SetSupervisor(ctx, p.ServerID, kind); err != nil {
+		slog.Warn("[provision] could not save how Coral restarts on that computer", "plan", p.ID, "err", err)
+	}
 }
 
 func (pr *Provisioner) realStartRemote(ctx context.Context, p *provisionPlan) (string, string, error) {

@@ -185,6 +185,22 @@ export function howWords(s) {
     return 'By address';
 }
 
+/** What keeps Coral up on a computer set up over SSH, by the kind the hub read after its last good Start, setup or upgrade (task #26611): whether Coral comes back by itself after a crash, and the whole
+ *  sentence. The page says the first in three words and folds the sentence under Details (the Operator: the least text that works, every detail behind an expander). */
+const RESTART = {
+    systemd: [true, 'Coral restarts after a crash and starts when the computer boots (a systemd user service).'],
+    launchd: [true, 'Coral restarts after a crash and starts when you log in to this Mac.'],
+    'task-restart': [true, 'Coral restarts after a crash, up to 3 times, and starts when you log in to this PC.'],
+    nohup: [false, 'This computer has no systemd user service for Coral, so start Coral again from here after a crash or a reboot.'],
+    task: [false, 'Coral starts when you log in to this PC. After a crash, start it again from here.'],
+};
+/** The "After a crash" fact of a computer set up over SSH; '' for a row with no kind (one from before), a kind this page does not know, or a computer reached by its address. */
+function restartFact(s) {
+    const r = s.transport === 'ssh' && typeof s.supervisor === 'string' && Object.hasOwn(RESTART, s.supervisor) ? RESTART[s.supervisor] : null;
+    if (!r) return '';
+    return factHtml('After a crash', `<span class="servers-restart-say">${escapeHtml(r[0] ? 'Restarts by itself' : "Won't restart by itself")}</span> <details class="servers-row-detail servers-restart"><summary>Details</summary><span class="servers-restart-more">${escapeHtml(r[1])}</span></details>`);
+}
+
 /** A fact of the server's page: a label (13/500) and its value (13/400). */
 function factHtml(label, value) {
     return value ? `<div class="servers-fact"><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>` : '';
@@ -280,6 +296,7 @@ function pageHtml(s) {
         <div class="servers-page-start" data-start-host="${escapeHtml(s.id)}"></div>
         <dl class="facts servers-facts">
             ${s.transport === 'ssh' ? factHtml('How', escapeHtml(howWords(s))) : ''}
+            ${restartFact(s)}
             ${factHtml('URL', escapeHtml(s.url || ''))}
             ${!away || version ? factHtml('Coral', `${escapeHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && version && state.localVersion && compareVersions(version, state.localVersion) !== 0 ? escapeHtml(` (this hub runs ${state.localVersion})`) : ''}${badge ? ' ' + badge : ''}`) : ''}
             ${away ? factHtml(version ? 'Agents and trusted devices' : 'Version, agents and trusted devices', 'Shown when the computer is back') : `${factHtml('Agents', escapeHtml(agentsText(agents)))}
