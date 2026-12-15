@@ -48,6 +48,9 @@ const nativePolicy = fs.readFileSync(require('node:path').join(__dirname,'../../
     if(width<768)await ev(`window.toggleAgenticPanel(false);true`);
    }
   }
+ }catch(error){
+  if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/failure.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+  throw error;
  }finally{await client.close();}
  console.log('PASS chat artifact opens three times and survives redraw at desktop and phone');
 })().catch(e=>{console.error(e);process.exit(1);});
