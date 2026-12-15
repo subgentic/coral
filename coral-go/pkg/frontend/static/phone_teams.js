@@ -61,7 +61,10 @@ function collect() {
     }
     for (const t of teams.values()) {
         t.lead = t.agents.find(orchestrator);
-        if (teamActivity) Object.assign(t, teamActivity(t.agents));
+        if (teamActivity) Object.assign(t, teamActivity(t.agents.map(s => {
+            const i = sessionStateInfo(s);
+            return {...s, working: i.key === 'working' || i.key === 'compacting', waiting_for_input: SESSION_STATES[i.key]?.attention || s.waiting_for_input};
+        })));
         t.needs = (loadedModule('./operator_asks.js')?.operatorAsks() || []).filter(a => a.board === t.board && normServer(a.server) === normServer(t.server)).length;
         t.needs = Math.max(t.needs, attention.get(t.key)?.value || 0);
         t.firstReviewName = attention.get(t.key)?.firstReviewName || '';
@@ -75,7 +78,12 @@ function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAt
 function row(t) {
     const s = t.lead || t.agents[0];
     const count = t.needs || t.unread;
-    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}>${avatar(t.name, t.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')}<span class="phone-team-copy"><strong>${esc(t.name)}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse${escapeAttr(t.working ? ' working' : '')}">${t.working ? '●' : '○'} ${pulse(t)}</span></span><span class="phone-team-end"><span>${esc(elapsed(s))}</span>${count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''}</span></button>`;
+    const awake = t.agents.filter(a => !a.sleeping);
+    const asking = awake.find(a => SESSION_STATES[sessionStateInfo(a).key]?.attention);
+    const busy = awake.find(a => ['working', 'compacting'].includes(sessionStateInfo(a).key));
+    const st = agentState(asking || busy || (awake.includes(s) ? s : awake[0]) || s);
+    const text = st.working ? '● Working' : st.text;
+    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}>${avatar(t.name, st.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')}<span class="phone-team-copy"><strong>${esc(t.name)}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse${escapeAttr(st.working ? ' working' : '')}">${esc(text)} · ${esc(pulse(t))}</span></span><span class="phone-team-end"><span>${esc(elapsed(s))}</span>${count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''}</span></button>`;
 }
 // An agent's state on the phone's cards says what the desktop row says (session_state.js), not only Working or Ready: an agent asking a question says Needs input (task #26782), a failed last turn says so (task #26727).
 // Ready stays the word for a turn that ended and an idle agent; a state that needs you wears '!', a calm one '○'. text is the card's words; short is the team sheet's pill word.
