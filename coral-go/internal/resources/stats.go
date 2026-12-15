@@ -57,7 +57,7 @@ type RemoteExit struct{ Code int }
 func (e *RemoteExit) Error() string { return fmt.Sprintf("the remote command exited %d", e.Code) }
 
 // statsScript is the whole command a remote machine is asked to run: fixed text, read-only, with no input from anywhere.
-const statsScript = `uptime; echo '---'; (nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null); echo '---'; df -k . | tail -1; echo '---'; free -m 2>/dev/null | sed -n 2p; echo '---'; ps xo pid=,ppid=,etime=,pcpu=,command= 2>/dev/null | sort -k4,4 -rn | head -20`
+const statsScript = `uptime; echo '---'; (nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null); echo '---'; df -k . | tail -1; echo '---'; free -m 2>/dev/null | sed -n 2p; echo '---'; ps xo pid=,ppid=,etime=,pcpu=,command= 2>/dev/null | cut -c1-160`
 
 var (
 	loadRe     = regexp.MustCompile(`load averages?: *([0-9.]+)`)
@@ -94,7 +94,7 @@ func ParseRemoteStats(out string) Stats {
 		}
 	}
 	if len(parts) > 4 {
-		st.Busy = ParseBusy(strings.Join(parts[4:], "---")) // a command line may hold the separator itself: the rest is all ps
+		st.Busy = ParseBusy(strings.Join(parts[4:], "---")) // a command line may hold the separator itself: the rest is all ps (the whole list, cut to 160 columns, since a process counts only by its parents)
 	}
 	if st.CPUCount > 0 {
 		st.State = "ok"

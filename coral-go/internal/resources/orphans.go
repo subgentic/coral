@@ -30,11 +30,37 @@ type Busy struct {
 // Orphan is a Busy process that no active claim on the machine started before: nothing it could belong to is running.
 type Orphan = Busy
 
-// busyFrom keeps the processes of procs that are old and CPU-bound (self, the process asking, is left out), the oldest first, at most maxBusy.
+// systemPrefixes are where the system's own programs live: a daemon there is not an agent's run.
+var systemPrefixes = []string{"/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"}
+
+// runnerPrograms are what an agent's run starts under: a shell or tmux (a loop started with `&` is itself a forked shell).
+var runnerPrograms = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "fish": true, "tcsh": true, "csh": true, "tmux": true}
+
+// underARun says whether the process, or any process above it in procs, is a shell or tmux: the mark of work an agent started (an orphan whose shell is gone was reparented, but a forked loop is a shell itself).
+func underARun(p proctree.LoadProc, byPID map[int]proctree.LoadProc) bool {
+	for i := 0; i < 64; i++ {
+		if runnerPrograms[programName(p.Command)] {
+			return true
+		}
+		parent, ok := byPID[p.PPID]
+		if !ok || p.PPID <= 1 || parent.PID == p.PID {
+			return false
+		}
+		p = parent
+	}
+	return false
+}
+
+// busyFrom keeps the processes of procs that are old, CPU-bound and an agent's run (task #26883: macOS daemons such as secd are busy for hours and are nobody's to stop): under a shell or tmux, not a system
+// program. self, the process asking, is left out. Oldest first, at most maxBusy. procs are the user's own processes (ps x), so root's are never in it.
 func busyFrom(procs []proctree.LoadProc, self int) []Busy {
+	byPID := make(map[int]proctree.LoadProc, len(procs))
+	for _, p := range procs {
+		byPID[p.PID] = p
+	}
 	var out []Busy
 	for _, p := range procs {
-		if p.PID == self || p.PID <= 1 || p.Age < OrphanMinAge || p.CPU < OrphanMinCPU {
+		if p.PID == self || p.PID <= 1 || p.Age < OrphanMinAge || p.CPU < OrphanMinCPU || systemProgram(p.Command) || !underARun(p, byPID) {
 			continue
 		}
 		out = append(out, Busy{PID: p.PID, AgeMin: int(p.Age / time.Minute), CPU: p.CPU, Program: programName(p.Command)})
@@ -44,6 +70,15 @@ func busyFrom(procs []proctree.LoadProc, self int) []Busy {
 		out = out[:maxBusy]
 	}
 	return out
+}
+
+func systemProgram(command string) bool {
+	for _, p := range systemPrefixes {
+		if strings.HasPrefix(command, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // programName is the base name of a command line's first word, cut to plain characters and 40 of them.
