@@ -787,6 +787,11 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
 
     /** Show the team's artifacts in `host`; with `scope` ({ session, server, standalone, name }) one agent's (standalone: it has no team, its list has no search). hooks: onCount(n), emptyText() (the empty list's line, the team page says where its files land). */
     let external = false; // the Inbox folder draws this list's bar itself, on the folder toolbar (inbox_toolbar.js): useBar
+    function disposeOwnedBar() {
+        if (external) return;
+        bar?.dispose?.(); // Release the list bar's document listener before switching agents or hosts.
+        bar = null;
+    }
     function initModel(project, scope, key) {
         clearPendingBoard(); retryLabels = false;
         artifactState = DT.tableState();
@@ -796,7 +801,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         Object.assign(model, { project, scope, key, loaded: false, waiting: false, partial: null, versionless: [], items: [], hasMore: false, cursor: '', counts: null, tagCounts: {}, truncated: false, loading: false, error: '', loadingMore: false, filters: scope && scope.standalone ? { ...F.EMPTY } : F.load(scope ? `${project}::agent::${scope.session}` : goalId ? `${project}::goal::${goalId}` : project), kept: new Set() });
         if (goalId) model.filters = { ...model.filters, goal: '', group: 'task' }; // a goal's files open grouped by task (No grouping lasts the visit); the goal is the page's, never a filter
         model.filters = { ...model.filters, sort: serverArtifactSort() };
-        if (!external) bar = null;
+        disposeOwnedBar();
     }
     /** The Inbox folder's bar (a list bar built by the folder toolbar) is this list's bar: the list neither builds nor places one, and tells it what it holds (names, counts, filters). */
     function useBar(b, project) {
@@ -827,7 +832,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             const status = el('div', 'team-artifacts-status-live sr-only'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
             page.append(status, el('div', 'team-artifacts-body'));
             host.replaceChildren(page);
-            if (!external) bar = null;
+            disposeOwnedBar();
         }
         root = host.firstChild;
         root.classList.toggle('team-artifacts-layout', !scope && !external && !inbox);
