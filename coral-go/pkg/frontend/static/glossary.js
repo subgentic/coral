@@ -115,7 +115,14 @@ export async function decorateGlossary(root, ctx, options = {}) {
         const signature = JSON.stringify(words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
         binding.observer.disconnect(); draw(root, ctx, words, options); binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     };
-    binding.observer = new MutationObserver(records => { if (records.every(r => r.type === 'attributes' && r.target.matches('.glossary-word'))) return; clearTimeout(binding.timer); binding.timer = setTimeout(refresh, 40); }); for (const [r,b] of bindings) if (!r.isConnected) { b.observer.disconnect(); clearTimeout(b.timer); bindings.delete(r); } bindings.set(root, binding); binding.refresh = refresh; if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
+    const mine = r => { // only a change in the words it reads or the nodes that bring them (task #26758): a time or a count ticking elsewhere in the row leaves the drawn words alone
+        if (r.type === 'attributes' && r.target.matches('.glossary-word')) return false;
+        const sel = options.selector; if (!sel) return true;
+        const inScope = n => { const e = n.nodeType === 1 ? n : n.parentElement; return !!e && !!e.closest(sel); };
+        if (inScope(r.target)) return true;
+        return [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel)));
+    };
+    binding.observer = new MutationObserver(records => { if (!records.some(mine)) return; clearTimeout(binding.timer); binding.timer = setTimeout(refresh, 40); }); for (const [r,b] of bindings) if (!r.isConnected) { b.observer.disconnect(); clearTimeout(b.timer); bindings.delete(r); } bindings.set(root, binding); binding.refresh = refresh; if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
 }
 function redrawAll() { for (const [root, b] of bindings) { if (!root.isConnected) { b.observer.disconnect(); bindings.delete(root); } else b.refresh(); } }
 document.addEventListener('coral-glossary-changed', () => { closeCard(); redrawAll(); });
