@@ -329,7 +329,7 @@ for (const [phase, word] of [['done', /Done/], ['failed', /did not|could not|Cou
     assert.equal(btn(host, 'Set up').disabled, true);
     btn(host, 'Use .coral (a Coral set up by hand)').click();
     assert.equal($(host, '#ssh-datadir-input').value, '.coral');
-    assert.match($(host, '#ssh-datadir-note').textContent, /~\/\.coral there/, 'the note says what will be used');
+    assert.match($(host, '#ssh-datadir-note').textContent, /~\/\.coral\./, 'the note says what will be used');
     assert.equal(btn(host, 'Set up').disabled, false, 'and open again once it is');
     btn(host, 'Set up').click();
     await until(() => runBody, 'the run');
@@ -355,13 +355,13 @@ for (const [phase, word] of [['done', /Done/], ['failed', /did not|could not|Cou
     const pin = $(host, '#ssh-port-input');
     assert.ok(pin, 'the port is a field of the set up');
     assert.equal(pin.value, '', 'empty is the default');
-    assert.match($(host, '#ssh-port-note').textContent, /The default: 8420/);
+    assert.match($(host, '#ssh-port-note').textContent, /Default: 8420/);
     pin.value = '80'; pin.dispatchEvent(new dom.window.Event('input'));
     assert.equal(pin.getAttribute('aria-invalid'), 'true', 'a port below 1024 is flagged');
     assert.match($(host, '#ssh-port-note').textContent, /Set up waits until this is fixed/);
     assert.equal(btn(host, 'Set up').disabled, true, 'Set up is closed while the port is not one Coral can use');
     pin.value = '8461'; pin.dispatchEvent(new dom.window.Event('input'));
-    assert.match($(host, '#ssh-port-note').textContent, /127\.0\.0\.1:8461/, 'the note says where Coral will listen');
+    assert.match($(host, '#ssh-port-note').textContent, /port 8461/, 'the note says where Coral will listen');
     assert.equal(btn(host, 'Set up').disabled, false, 'and Set up opens again');
     btn(host, 'Set up').click();
     await until(() => runBody, 'the run');

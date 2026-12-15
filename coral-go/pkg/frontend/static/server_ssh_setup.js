@@ -396,9 +396,9 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const win = isWindows(st.plan && st.plan.system);
         box.append(el('legend', 'ssh-subhead', win ? 'Get Coral from' : 'Where the package comes from'));
         const choices = [
-            { source: 'far', title: 'This computer downloads it', text: 'That computer fetches the release from GitHub itself, after this hub has checked the signed list of hashes. It needs to reach GitHub.' },
-            { source: 'hub', title: 'The hub downloads it and sends it', text: 'This hub downloads and verifies the release, then copies it to that computer over SSH. That computer needs no access to GitHub, and checks the hash again before installing.' },
-            { source: 'upload', title: 'Upload a package', text: 'Choose a release file you already downloaded. This hub checks it against the signed list for its own version, and refuses one that does not match.' },
+            { source: 'far', title: 'This computer downloads it', text: 'It fetches the release from GitHub itself.' },
+            { source: 'hub', title: 'The hub downloads it and sends it', text: 'For a computer that cannot reach GitHub.' },
+            { source: 'upload', title: 'Upload a package', text: 'A release file you already have. The hub checks it first.' },
         ];
         if (isWindows(st.plan && st.plan.system) && st.source === 'far') st.source = 'hub'; // the ZIP is read on this hub before anything is sent (#24046): the PC never downloads it
         for (const { source: value, title, text } of choices.filter(c => !(isWindows(st.plan && st.plan.system) && c.source === 'far'))) {
@@ -447,9 +447,9 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         };
         const grid = el('div', 'ssh-backend-grid');
         grid.append(
-            opt('pty', 'Background process (pty)', 'Coral holds each terminal itself, so there is no shared socket for one agent to use against another. The price: agents end whenever Coral restarts, upgrades or crashes (Coral puts them to sleep first when it stops cleanly).'),
-            opt('tmux', 'Keep agents running when Coral restarts (tmux), the default where it is installed', 'Agents keep running when Coral restarts, upgrades or crashes, and Coral picks them up again. Coral keeps its terminals in tmux, whose socket sits in its data folder on that computer: any agent, and any other program running as that user, can find it and read or type into other agents\' terminals.',
-                noTmux ? (isWindows(p.system) ? 'Windows has no tmux: Coral uses its own terminals there.' : 'tmux is not installed on that computer.') : (p.tmux === undefined ? 'Checked when you press Set up.' : ''), noTmux));
+            opt('pty', 'Put agents to sleep when Coral restarts (pty)', "Coral's own terminal. Safer: no shared socket."),
+            opt('tmux', 'Keep agents running when Coral restarts (tmux)', 'Recommended. Other programs of that user can reach the terminals.',
+                noTmux ? (isWindows(p.system) ? 'Windows has no tmux.' : 'tmux is not installed there.') : (p.tmux === undefined ? 'Checked when you press Set up.' : ''), noTmux));
         box.append(grid);
         root.append(box);
     }
@@ -457,8 +457,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     /** Where Coral keeps its data on that computer (set up only): a folder under its home folder. The default is a new one of its own; a Coral that was already there (set up by hand) keeps its data in .coral, which this can point at. */
     function drawDataDir(root) {
         const box = el('fieldset', 'ssh-datadir');
-        box.append(el('legend', 'ssh-subhead', 'Where Coral keeps its data on that computer'));
-        const lab = el('label', 'form-label', 'Folder under its home folder'); lab.htmlFor = 'ssh-datadir-input';
+        box.append(el('legend', 'ssh-subhead', 'Data folder on that computer'));
+        const lab = el('label', 'form-label', 'Folder in its home folder'); lab.htmlFor = 'ssh-datadir-input';
         const row = el('div', 'ssh-datadir-row');
         const input = el('input', 'field'); input.type = 'text'; input.id = 'ssh-datadir-input'; input.value = st.dataDir;
         input.placeholder = '.coral-server/data'; input.autocomplete = 'off'; input.spellcheck = false; input.disabled = st.busy;
@@ -470,8 +470,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             note.classList.toggle('ssh-datadir-bad', !ok);
             refreshGo(); // Set up is closed while the folder is not one Coral will use (and for any other reason that still holds): it never falls back to the default without the person knowing
             note.textContent = !ok ? dataDirProblem(d) + ' Set up waits until this is fixed.'
-                : (d === '' || d === '.coral-server/data' ? 'The default: a new folder of its own, ~/.coral-server/data. Leave it empty for that.'
-                    : `Coral will use ~/${d} there, and create it if it is not there. Make sure no other Coral is running on that folder.`);
+                : (d === '' || d === '.coral-server/data' ? 'Default: ~/.coral-server/data. Leave empty for that.'
+                    : `Coral will use ~/${d}. No other Coral may run on it.`);
         };
         input.addEventListener('input', () => { st.dataDir = input.value; show(); });
         const mine = button('Use .coral (a Coral set up by hand)', '', () => { st.dataDir = '.coral'; input.value = '.coral'; show(); }, st.busy);
@@ -484,7 +484,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     /** The port Coral listens on over there, loopback only (#13081): default 8420. The hub reaches it through SSH, so any free port from 1024 to 65535 will do; the far side refuses a port that is taken. */
     function drawPort(root) {
         const box = el('fieldset', 'ssh-datadir ssh-port');
-        box.append(el('legend', 'ssh-subhead', 'Port Coral listens on over there'));
+        box.append(el('legend', 'ssh-subhead', 'Port on that computer'));
         const lab = el('label', 'form-label', 'Port (1024 to 65535)'); lab.htmlFor = 'ssh-port-input';
         const row = el('div', 'ssh-datadir-row');
         const input = el('input', 'field'); input.type = 'text'; input.id = 'ssh-port-input'; input.value = st.port; input.inputMode = 'numeric';
@@ -497,8 +497,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             refreshGo();
             const t = String(st.port || '').trim();
             note.textContent = !ok ? bad + ' Set up waits until this is fixed.'
-                : (t === '' || t === '8420' ? 'The default: 8420. Use another when that one is taken there (several Corals on one computer need one each); it is only reachable from that computer.'
-                    : `Coral will listen on 127.0.0.1:${t} there. Set up checks it is free first.`);
+                : (t === '' || t === '8420' ? 'Default: 8420. Change it only if that port is taken.'
+                    : `Coral will listen on port ${t}. Set up checks it is free.`);
         };
         input.addEventListener('input', () => { st.port = input.value; show(); });
         row.append(input);
@@ -539,7 +539,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (keys.length) {
             root.append(el('h5', 'ssh-subhead', 'Check the host key'));
             if ((p.forgotten_keys || []).length) { const was = el('p', 'ssh-help'); was.append('Before (forgotten): '); for (const k of p.forgotten_keys) was.append(el('code', 'ssh-key-fp', `${k.type} ${k.fingerprint} `)); was.append(' Now, below, is what the computer presents. If they differ you must be sure why.'); root.append(was); }
-            root.append(el('p', 'ssh-help', 'This computer has not been connected to from here before. Compare these fingerprints with the ones the computer shows (ssh-keygen -lf on its host key). If you cannot tell, stop here.'));
+            root.append(el('p', 'ssh-help', 'First time here. Compare with the fingerprints on that computer (ssh-keygen -lf). Not sure? Stop.'));
             const ul = el('ul', 'ssh-keys');
             for (const k of keys) {
                 const li = el('li', 'ssh-key');
@@ -555,8 +555,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         }
         if (kind() === SETUP) { // task #26586: the page takes the defaults and says so in one sentence; every choice is behind Options (a problem with one opens it)
             const win = isWindows(p.system), tmuxOn = !win && backendChoice(st.backend, p.tmux) === 'tmux';
-            root.append(el('p', 'ssh-intro ssh-defaults', win ? 'Coral will be set up there with the usual settings, as a background process of its own.' : `Coral will be set up there with the usual settings${tmuxOn ? ', and its agents keep running when Coral restarts' : ''}.`));
-            if (!win && p.tmux === false) root.append(el('p', 'ssh-help ssh-no-tmux', "tmux isn't installed on that computer, so Coral uses its own terminal."));
+            root.append(el('p', 'ssh-intro ssh-defaults', win ? 'Coral will be set up there with the usual settings.' : `Coral will be set up there${tmuxOn ? ', with tmux so agents keep running when Coral restarts' : ' with the usual settings'}.`));
+            if (!win && p.tmux === false) root.append(el('p', 'ssh-help ssh-no-tmux', "No tmux on that computer, so Coral uses its own terminal."));
             const opts = el('details', 'ssh-more ssh-options');
             opts.open = !!st.optionsOpen || !!st.error;
             opts.addEventListener('toggle', () => { st.optionsOpen = opts.open; });
