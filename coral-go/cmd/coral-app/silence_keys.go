@@ -1,3 +1,5 @@
+//go:build webview
+
 package main
 
 // silenceUnhandledKey says whether the app swallows what the window is about to do with a message nobody answered (#26580).
