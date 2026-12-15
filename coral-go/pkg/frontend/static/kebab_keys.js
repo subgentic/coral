@@ -24,10 +24,12 @@ export function placeSidebarMenu(btn, menu, event) {
     const r = btn.getBoundingClientRect(), sb = menu.closest('.tablet-open');
     const x = sb ? sb.getBoundingClientRect() : new DOMRect(0, 0, innerWidth, innerHeight);
     // A menu longer than the screen scrolls inside it and never runs past its edge: a phone's row menu is 16 items (#17333), and Stop at the foot must be reachable.
-    menu.style.maxHeight = Math.max(120, Math.min(x.height, innerHeight) - 16) + 'px'; menu.style.overflowY = 'auto';
+    // On a phone the bottom tab bar is on screen under the menu: the menu ends above it, so its last items are not drawn over the bar's taps (task #26646).
+    const nav = document.querySelector('.phone-nav'), floor = nav && nav.getClientRects().length ? Math.min(innerHeight, nav.getBoundingClientRect().top) : innerHeight;
+    menu.style.maxHeight = Math.max(120, Math.min(x.height, floor) - 16) + 'px'; menu.style.overflowY = 'auto';
     const h = menu.offsetHeight, w = menu.offsetWidth;
-    const want = r.bottom + h > x.bottom ? r.top - h : r.bottom + 2;
-    menu.style.top = Math.max(8, Math.min(want - x.top, Math.min(x.height, innerHeight) - h - 8)) + 'px';
+    const want = r.bottom + h > Math.min(x.bottom, floor) ? r.top - h : r.bottom + 2;
+    menu.style.top = Math.max(8, Math.min(want - x.top, Math.min(x.height, floor) - h - 8)) + 'px';
     menu.style.left = Math.min(r.left - x.left, x.width - w - 8) + 'px';
     menu.style.visibility = '';
     // Opened from the keyboard (Enter or Space is a click with no pointer): the focus goes to the first item.
