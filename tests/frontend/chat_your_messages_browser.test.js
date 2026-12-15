@@ -103,6 +103,20 @@ const SHOTS = process.env.CHAT_MINE_SHOTS; // a folder: the side-by-side screens
             await ev(`document.querySelectorAll('#live-history-messages > .chat-turn-fold summary')[1].click(), true`);
             await waitFor(`!document.querySelectorAll('#live-history-messages > .chat-turn-fold')[1].open`, `${mode}: the row closes again`, 4000);
 
+            // the rows are rebuilt inside the 0.8 s after a row opens (a new message, a history page): the removed row's keep must not scroll anything (task #26784). A removed row's top is 0 and it has
+            // no parent, so the page itself would be scrolled by minus where the row was; the page's scrollTop writes are counted
+            const rebuilt = await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'chat_my_messages.js'), c = document.getElementById('live-history-messages');
+                const doc = document.scrollingElement, proto = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop'); let writes = 0;
+                Object.defineProperty(doc, 'scrollTop', { configurable: true, get() { return proto.get.call(this); }, set(v) { writes++; proto.set.call(this, v); } });
+                const old = c.querySelectorAll(':scope > .chat-turn-fold')[0]; const toggled = new Promise(r => old.addEventListener('toggle', r, { once: true })); old.querySelector('summary').click();
+                await toggled; m.apply(c); // inside the window: the old row is gone
+                const grow = document.createElement('div'); grow.style.height = '40px'; c.append(grow); // a resize of the chat while the old row's observer still listens
+                await ${framesJs(4)}; grow.remove();
+                delete doc.scrollTop; return { gone: !old.isConnected, writes, open: c.querySelectorAll(':scope > .chat-turn-fold')[0].open }; })()`);
+            check(`${mode}: rows rebuilt while an opened row settles: the removed row scrolls nothing`, rebuilt.gone && rebuilt.writes === 0, JSON.stringify(rebuilt));
+            await ev(`(r => { if (r.open) r.querySelector('summary').click(); return true; })(document.querySelectorAll('#live-history-messages > .chat-turn-fold')[0])`);
+            await waitFor(`!document.querySelectorAll('#live-history-messages > .chat-turn-fold')[0].open`, `${mode}: the first row closes again`, 4000);
+
             // Find in chat opens the folded turn of the match it steps to
             await ev(`window.toggleChatFind(), true`);
             await waitFor(`!!document.querySelector('.chat-find-bar') && !document.querySelector('.chat-find-bar').hidden`, `${mode}: Find opens`, 4000);
