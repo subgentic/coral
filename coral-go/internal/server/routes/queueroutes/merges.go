@@ -648,6 +648,11 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 				}
 				branch = row.Batch.Branch
 				if !landedcommits.BranchExists(ctx, root, branch) {
+					if ctx.Err() != nil { // out of time for git: it may well exist (task #26870), and the row is not left at an older stage
+						row.Checking = true
+						row.Stage, row.StageValue, row.StageError = "unknown", "", landedcommits.CheckingText
+						return
+					}
 					row.StageNote = "branch " + branch + " does not exist yet"
 					continue
 				}
@@ -708,6 +713,11 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 				// Explicit shipped records also prove release membership.
 				reached, value = landedcommits.Yes, row.Release.Version
 			}
+		}
+		if reached != landedcommits.Yes && reached != landedcommits.Unknown && ctx.Err() != nil && st.Reached != nil && st.Reached.URL == "" && st.Reached.Marker == "" {
+			// A "no" from git's kept answers after this request's time is up is not a finished check (task #26870): the change may be further on than the answers say. The row says Checking; the next read places it.
+			row.Checking = true
+			reached, why = landedcommits.Unknown, landedcommits.CheckingText
 		}
 		switch reached {
 		case landedcommits.Yes:

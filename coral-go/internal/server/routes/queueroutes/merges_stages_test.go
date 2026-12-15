@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -148,7 +149,17 @@ func TestMergesReleaseBranchStageReadsWhereAChangeReallyLanded(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, e.bs.SetMergeReleaseBranch(ctx, id, "v0.9.4", "release/v0.9.4", "Operator"))
 
-	_, got := e.read(t, "")
+	// A request gives git 4 s for its rows; on a loaded machine a row it did not finish shows Checking and is placed by the next read: read until none is checking.
+	var got mergesReply
+	require.Eventually(t, func() bool {
+		_, got = e.read(t, "")
+		for _, r := range got.Rows {
+			if r.Checking {
+				return false
+			}
+		}
+		return len(got.Rows) > 0
+	}, 60*time.Second, 200*time.Millisecond, "every row is placed within a few reads")
 	by := map[int64]mergesRow{}
 	for _, r := range got.Rows {
 		by[r.TaskID] = r
@@ -374,4 +385,82 @@ func TestQueuesTagStagesIncludeOlderStoredEntries(t *testing.T) {
 	assert.Equal(t, "released", doc.Items[0].Stage)
 	assert.Equal(t, "v9.9.9", doc.Items[0].StageValue)
 	assert.Equal(t, 1, doc.Counts["released"])
+}
+
+// A stage whose check did not finish says so (task #26870): with no time for git, a change that is on the release branch, on main or cherry-picked reads Checking, never an older stage such as Approved, and the
+// next reads place it where it landed.
+func TestMergesStageOutOfGitTimeShowsCheckingNotAnOlderStage(t *testing.T) {
+	e := newMergesEnv(t, true)
+	ctx := t.Context()
+	mergesCommit(t, e.repo, "base.txt")
+	mergesGit(t, e.repo, "branch", "release/v0.9.4")
+	fix := mergesCommit(t, e.repo, "fix.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "release/v0.9.4")
+	onRelease := mergesCommit(t, e.repo, "feature.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	t1 := e.approve(t, "release work", onRelease)
+	t2 := e.approve(t, "fix to main", fix)
+	id := e.queue(t, "Mobile", e.repo, "mt")
+	list := releaseBranchStages()
+	_, err := e.bs.UpdateMergeQueue(ctx, id, board.MergeQueuePatch{StageList: &list})
+	require.NoError(t, err)
+	b, err := e.bs.StartMergeBatch(ctx, id, "Operator", "", "v0.9.4")
+	require.NoError(t, err)
+	_, err = e.bs.AddToMergeBatch(ctx, id, b.Number, []int64{t1, t2}, "", "Operator")
+	require.NoError(t, err)
+	require.NoError(t, e.bs.SetMergeReleaseBranch(ctx, id, "v0.9.4", "release/v0.9.4", "Operator"))
+
+	e.h.wait = time.Nanosecond
+	_, first := e.read(t, "")
+	require.Len(t, first.Rows, 2)
+	for _, r := range first.Rows {
+		assert.NotEqual(t, "approved", r.Stage, "%s: a check that ran out of time is not the first stage", r.Title)
+		assert.Equal(t, "unknown", r.Stage, r.Title)
+		assert.True(t, r.Checking, r.Title)
+		require.NotNil(t, r.Waiting, r.Title)
+		assert.Equal(t, "Checking…", r.Waiting.Text, r.Title)
+	}
+	e.h.wait = 4 * time.Second
+	require.Eventually(t, func() bool {
+		_, got := e.read(t, "")
+		stages := map[int64]string{}
+		for _, r := range got.Rows {
+			if !r.Checking {
+				stages[r.TaskID] = r.Stage
+			}
+		}
+		return stages[t1] == "on_release" && stages[t2] == "on_main"
+	}, 60*time.Second, 200*time.Millisecond, "the next reads place each change where it landed")
+}
+
+// The same with git's answers for main already kept (an earlier read filled them): the release-branch check still needs git, and with no time for it the row is not left at Approved, where it never was.
+func TestMergesReleaseBranchStageOutOfGitTimeAfterAWarmReadIsNotAnOlderStage(t *testing.T) {
+	e := newMergesEnv(t, true)
+	ctx := t.Context()
+	mergesCommit(t, e.repo, "base.txt")
+	mergesGit(t, e.repo, "branch", "release/v0.9.4")
+	mergesGit(t, e.repo, "checkout", "-q", "release/v0.9.4")
+	onRelease := mergesCommit(t, e.repo, "feature.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	t1 := e.approve(t, "release work", onRelease)
+	id := e.queue(t, "Mobile", e.repo, "mt")
+	list := releaseBranchStages()
+	_, err := e.bs.UpdateMergeQueue(ctx, id, board.MergeQueuePatch{StageList: &list})
+	require.NoError(t, err)
+	b, err := e.bs.StartMergeBatch(ctx, id, "Operator", "", "v0.9.4")
+	require.NoError(t, err)
+	_, err = e.bs.AddToMergeBatch(ctx, id, b.Number, []int64{t1}, "", "Operator")
+	require.NoError(t, err)
+	require.NoError(t, e.bs.SetMergeReleaseBranch(ctx, id, "v0.9.4", "release/v0.9.4", "Operator"))
+
+	require.Eventually(t, func() bool { // warm: every answer for main is kept
+		_, got := e.read(t, "")
+		return len(got.Rows) == 1 && !got.Rows[0].Checking && got.Rows[0].Stage == "on_release"
+	}, 60*time.Second, 200*time.Millisecond, "the row is placed on the release branch")
+	e.h.wait = time.Nanosecond
+	_, cold := e.read(t, "")
+	require.Len(t, cold.Rows, 1)
+	r := cold.Rows[0]
+	assert.NotEqual(t, "approved", r.Stage, "a check that ran out of time is not the first stage")
+	assert.True(t, r.Stage == "on_release" || (r.Stage == "unknown" && r.Checking), "it keeps its place or says it is checking: %s, checking %v", r.Stage, r.Checking)
 }
