@@ -101,6 +101,9 @@ type codexTurnCache struct {
 	activity bool
 	model    string // the newest turn_context's model (#4065)
 	effort   string // the newest turn_context's effort: the reasoning level that turn ran at (#4969)
+	// failed: the newest turn ended on an error event_msg (task #26726), until the next turn starts; errorClass is its class (sessionstate.ClassifyError).
+	failed     bool
+	errorClass string
 }
 
 type agyTurnCache struct {

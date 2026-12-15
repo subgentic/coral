@@ -54,6 +54,9 @@ func (h *SessionsHandler) applyTranscriptState(input *SessionStateInput, events 
 			kind = "turn_activity" // the turn going on, not a new turn: it never answers an open request (#6672)
 		}
 		mergeTranscriptTurnEvent(input, events, kind, atTime)
+		if failed, class := h.jsonl.CodexTurnFailed(sessionID); failed && kind == "stop" {
+			markTurnFailed(input, atTime, class)
+		}
 		h.applyCodexCompletedPermission(input, sessionID, workingDir)
 	case at.Pi:
 		// Pi fires no hook: its session file says a turn is going on (a prompt, a tool call, a tool result) or ended (stop, error), like Codex's rollout (#11091).
@@ -141,6 +144,18 @@ func mergeTranscriptTurnEvent(input *SessionStateInput, events []store.AgentEven
 	// model/tool operation can be silent while the turn remains in progress.
 	input.StalenessSeconds = 0
 	input.NotStarted = false
+}
+
+// markTurnFailed marks the stop that ended the turn as failed, with its class (task #26726): Codex says so only in its rollout (an error record), so the stop it ended with, from the rollout or the Stop hook
+// that fired for the same turn (at the error or after it, within the hooks' second precision), is the one. A newer turn's events are left alone: the latest event is then not a stop.
+func markTurnFailed(input *SessionStateInput, at time.Time, class string) {
+	n := len(input.Events)
+	if n == 0 || input.Events[n-1].Type != "stop" {
+		return
+	}
+	if e := &input.Events[n-1]; e.At.IsZero() || !e.At.Before(at.Add(-2*time.Second)) {
+		e.Failed, e.ErrorClass = true, sessionstate.NormalizeErrorClass(class)
+	}
 }
 
 // turnOpenIn reports whether the latest state event leaves a turn or a request open (a working agent's screen is not read for a notice).

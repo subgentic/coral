@@ -8,6 +8,7 @@ import (
 	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
+	"github.com/subgentic/coral/internal/sessionstate"
 )
 
 // ReadCodexTurnEvent reuses the session reader's resolved path so frequent UI
@@ -34,6 +35,14 @@ func (r *SessionReader) ReadCodexTurn(sessionID, workingDir string) (kind string
 	return kind, at, c.codexState.activity
 }
 
+// CodexTurnFailed says whether the newest Codex turn ReadCodexTurn read ended on an error, and its class (sessionstate.ClassifyError; task #26726). It reads nothing: call it after ReadCodexTurn.
+func (r *SessionReader) CodexTurnFailed(sessionID string) (failed bool, class string) {
+	c := r.getOrCreateSessionCache(sessionID)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.codexState.failed, c.codexState.errorClass
+}
+
 // readCodexTurnEventIncremental tracks lifecycle records by byte offset. A
 // cold read scans the transcript once (including turns larger than the bounded
 // UI tail); ordinary refreshes read only newly appended complete lines. Header
@@ -41,6 +50,7 @@ func (r *SessionReader) ReadCodexTurn(sessionID, workingDir string) (kind string
 func readCodexTurnEventIncremental(path string, state *codexTurnCache) (string, time.Time) {
 	scanTranscriptAppend(path, &state.transcriptReadState, func() {
 		state.event, state.at, state.active, state.activity, state.model, state.effort = "", time.Time{}, false, false, "", ""
+		state.failed, state.errorClass = false, ""
 		state.calls = codexCallTracker{}
 		state.approvalPolicy, state.approvalsReviewer = "", ""
 		state.liveApproval, state.liveSandbox = "", ""
@@ -60,7 +70,8 @@ func updateCodexTurnState(state *codexTurnCache, line []byte) {
 		Timestamp string `json:"timestamp"`
 		Type      string `json:"type"`
 		Payload   struct {
-			Type string `json:"type"`
+			Type    string `json:"type"`
+			Message string `json:"message"`
 		} `json:"payload"`
 	}
 	if json.Unmarshal(line, &entry) == nil && entry.Type == "event_msg" {
@@ -68,10 +79,20 @@ func updateCodexTurnState(state *codexTurnCache, line []byte) {
 		switch entry.Payload.Type {
 		case "task_started", "user_message":
 			kind, state.active = "prompt_submit", true
+			state.failed, state.errorClass = false, ""
 		case "task_complete":
-			kind, state.active = "stop", false
+			kind, state.active = "stop", false // after an error in the same turn the turn stays failed
 		case "turn_aborted":
 			kind, state.active = "session_reset", false
+			state.failed, state.errorClass = false, ""
+		case "error":
+			// The turn ended on an error (a provider's, the context, a limit; task #26726): Codex may write no task_complete and fire no Stop after it, so this is the turn's end. Only its class is
+			// kept, never the text. A stream_error is a retry Codex is still making, not an end.
+			kind, state.active = "stop", false
+			state.failed, state.errorClass = true, sessionstate.ClassifyError(entry.Payload.Message)
+			if state.errorClass == "" {
+				state.errorClass = sessionstate.ErrorOther
+			}
 		}
 		if kind != "" {
 			if timestamp, err := time.Parse(time.RFC3339Nano, entry.Timestamp); err == nil {

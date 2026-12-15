@@ -21,7 +21,7 @@ import (
 var piExtensionSource string
 
 // piExtensionDigest is the SHA-256 of pi_extension/coral_pi.js as embedded: a test pins it, so the file cannot change without this line and its review changing too.
-const piExtensionDigest = "41f3bbfd6c3b8646b3ebfa8f4bebd1d4e4b9d8966a97b8fdd055295c25ee11b8"
+const piExtensionDigest = "d76ad5bf8a16a96aeae62f1bcb7321ec5dd27763857e51ddcd7a0f1305c8d1bf"
 
 // piConfigPlaceholder is what the extension file holds where Coral writes its configuration.
 const piConfigPlaceholder = "/*__CORAL_PI_CONFIG__*/ null"

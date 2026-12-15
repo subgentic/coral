@@ -7,6 +7,7 @@ import (
 
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/hooks"
+	"github.com/subgentic/coral/internal/sessionstate"
 )
 
 // Pi (#11093, #11102): Coral's bundled Pi extension (internal/agent/pi_extension) posts these hooks the way Antigravity's do, through this binary: `coral-hook-agentic-state --pi <event>` with a MINIMAL JSON
@@ -15,7 +16,7 @@ import (
 // The state it gives is display only: whatever posts here (the extension, or anything running as the user) can claim any state, as the Claude hooks can.
 
 // piAllowedKeys are the only keys of a Pi payload this program reads.
-var piAllowedKeys = []string{"session_id", "reason", "tool_name", "tool_use_id", "is_error", "aborted", "model", "thinking_level", "input_tokens", "output_tokens", "cost_usd", "num_turns", "stop"}
+var piAllowedKeys = []string{"session_id", "reason", "tool_name", "tool_use_id", "is_error", "aborted", "model", "thinking_level", "input_tokens", "output_tokens", "cost_usd", "num_turns", "stop", "failed", "error_class"}
 
 var piSafeID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
@@ -55,7 +56,7 @@ func piCount(v any) any {
 //   - session_start: SessionStart (source: startup, or resume for a resumed or forked session, clear for /new).
 //   - agent_start: UserPromptSubmit (the agent is Working).
 //   - tool_execution_start / tool_execution_end: PreToolUse / PostToolUse by tool NAME only (no arguments, no result); a failed tool is a fixed "tool error", never its text.
-//   - agent_settled: Stop, with the run's token counts when it carries them; aborted (Escape) says "aborted".
+//   - agent_settled: Stop, with the run's token counts when it carries them; aborted (Escape) says "aborted"; failed (a provider error) says "error", with its class (task #26726).
 //   - session_shutdown: SessionEnd.
 func fromPi(d map[string]any, event string) (map[string]any, bool) {
 	out := map[string]any{"hook_event_name": event}
@@ -88,6 +89,12 @@ func fromPi(d map[string]any, event string) (map[string]any, bool) {
 		out["reason"] = "end_turn"
 		if aborted, _ := d["aborted"].(bool); aborted {
 			out["reason"] = "aborted"
+		} else if failed, _ := d["failed"].(bool); failed { // the run ended on a provider error (task #26726): a class, never the provider's text
+			out["reason"] = "error"
+			out["_pi_failed"] = true
+			if c := sessionstate.NormalizeErrorClass(piName(d["error_class"], 20)); c != "" {
+				out["_pi_error_class"] = c
+			}
 		}
 		if m := piModel(d["model"]); m != "" {
 			out["model"] = m

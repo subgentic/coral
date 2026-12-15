@@ -28,6 +28,21 @@ const CHILD_MS = 3000;     // a hook that has not ended by then is killed
 const SAFE_NAME = /^[\x20-\x7e]{1,200}$/;
 const NOTICE_OPENER = '[Coral board] ';        // the fixed start of what Coral hands over (board.PiNoticeOpener)
 const NOTICE_MAX = 300;                         // its longest, in characters
+
+// errorClass reads the error a run ended on as a CLASS (task #26726): context, rate, auth, overloaded, http_<4xx/5xx> or other. Only the class leaves this file, never the provider's text (it may quote the prompt,
+// a file or a key). The same rules as sessionstate.ClassifyError, which the hook program checks the class against.
+const errorClass = text => {
+  const t = (typeof text === 'string' ? text : '').trim().toLowerCase().slice(0, 4096);
+  if (!t) return 'other';
+  if (/context[ _-]?(length|window|size|limit|overflow)|prompt is too long|too many tokens|maximum context|exceeds? (the )?(model'?s? )?(context|max(imum)? (input )?tokens)|exceed_context|context_length_exceeded|n_ctx|request too large for model/.test(t)) return 'context';
+  if (/rate[ _-]?limit|too many requests|quota|usage limit|insufficient_quota|limit reached|resource[ _]exhausted/.test(t)) return 'rate';
+  if (/auth|unauthori[sz]ed|forbidden|api[ _-]?key|credential|permission denied|billing|log ?in|sign ?in|invalid[ _]token|expired token|token expired/.test(t)) return 'auth';
+  if (/overload|server[ _]error|internal server error|service unavailable|bad gateway|gateway time-?out|temporarily unavailable|connection (refused|reset)|econnrefused|econnreset|upstream/.test(t)) return 'overloaded';
+  const m = /(?:^|[^0-9.])([45][0-9]{2})(?:[^0-9.]|$)/.exec(t);
+  if (!m) return 'other';
+  const n = Number(m[1]);
+  return n === 429 ? 'rate' : n === 401 || n === 403 ? 'auth' : n === 413 ? 'context' : n === 503 || n === 529 ? 'overloaded' : 'http_' + m[1];
+};
 const NOTICE_TEXT = /^[\x20-\x7e]+$/;           // printable ASCII, one line
 const STDOUT_MAX = 1024;                        // what is read of a hook's standard output
 const GATE_MS = 1500;                           // the longest a bash call waits for Coral's hook program (a ceiling, not a delay: the program answers at once when no resource has patterns)
@@ -47,7 +62,7 @@ function create(deps) {
   const childEnv = () => { const out = {}; for (const k of config.envNames) { if (typeof k === 'string' && env[k] !== undefined) out[k] = env[k]; } return out; };
   const queue = []; let sending = false; let lastTool = -Infinity;
   const asked = new Set(); // ids of bash calls the hook program was asked about: their end is reported whatever the throttle says, so a held slot is given back
-  const usage = { input: 0, output: 0, cost: 0, turns: 0, model: undefined, seen: false };
+  const usage = { input: 0, output: 0, cost: 0, turns: 0, model: undefined, seen: false, failed: null }; // failed: the class of the error the run's last answer ended on (task #26726), or null
   let running = false; // an agent run has started and not settled
   let runs = 0;        // how many runs have started: a settle's delivery is for the latest run only
   let closing = false; // Pi is shutting down
@@ -113,12 +128,14 @@ function create(deps) {
       usage.input += num(u.input) || 0; usage.output += num(u.output) || 0;
       usage.cost += num(typeof u.cost === 'object' && u.cost ? u.cost.total : u.cost) || 0;
       usage.model = name(m.model, 80) || usage.model;
+      usage.failed = m.stopReason === 'error' ? errorClass(m.errorMessage) : null; // the last answer says how the run ended
     }
   };
   const settledPayload = e => {
     const p = { aborted: !!(e && e.aborted) };
     if (usage.seen) { p.input_tokens = usage.input; p.output_tokens = usage.output; p.cost_usd = usage.cost; p.num_turns = usage.turns; if (usage.model) p.model = usage.model; }
-    usage.input = usage.output = usage.cost = usage.turns = 0; usage.model = undefined; usage.seen = false;
+    if (usage.failed && !p.aborted) { p.failed = true; p.error_class = usage.failed; }
+    usage.input = usage.output = usage.cost = usage.turns = 0; usage.model = undefined; usage.seen = false; usage.failed = null;
     return p;
   };
   // The process ends with the extension: ONE event carries the last of it (a Stop that was not sent yet, with its usage) and the session's end; the program posts Stop, then SessionEnd, in this order, in one process.
