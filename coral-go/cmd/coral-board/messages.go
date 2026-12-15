@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func cmdJoin() {
@@ -650,9 +651,10 @@ func cmdPeek() {
 	path := fmt.Sprintf("/%s/peek?target=%s&subscriber_id=%s&lines=%d",
 		url.PathEscape(st.Project), url.QueryEscape(target), url.QueryEscape(subscriberID), lines)
 
-	resp, err := http.Get(serverURL + "/api/board" + path)
+	wait := clierr.Timeout(10 * time.Second)
+	resp, err := (&http.Client{Timeout: wait}).Get(serverURL + "/api/board" + path)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, clierr.CannotReach(redactedServerURL(), err, wait))
 		clierr.Exit1()
 	}
 	defer resp.Body.Close()
