@@ -74,7 +74,7 @@
  #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .page-header-actions { order: 5; margin-left: 0; } /* the page's actions (none today) after Filters: their auto margin would split the row */
  #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .page-header-actions:empty { display: none; } /* and an empty one keeps no gap */
 }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .list-bar-search-row[data-kids~="k-artifact-table-controls"] > .list-bar-toggle { display: none; } } /* a phone's bar is Sort and Group only (the mock) */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .list-bar-search-row[data-kids~="k-artifact-table-controls"]:not(.gt-toolbar) > .list-bar-toggle { display: none; } } /* Inbox keeps Filters on a phone so Type, Team and dates stay reachable (#26572). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
  .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] { justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
  .list-bar-search-row > .artifact-table-controls { padding: 0; gap: 4px; min-width: 0; flex: 1 1 auto; }
