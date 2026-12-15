@@ -1,5 +1,5 @@
 // The Inbox Artifacts page against inbox mock v4 (task #22620, UI/UX round 2 on task #22473). At 1280 px the table shows Size between Type and Team and a Team column (a team link) before Uploaded by; the
-// toolbar reads search, "Group by: None", then Filters at the far right. The Operator's comment on the task: the star right after the checkbox, and the toolbar on the title's line. At 390 px the toolbar is Sort and Group only: no Select button and no filter icon. Dark and light.
+// toolbar reads search, "Group by: None", then Filters at the far right. The Operator's comment on the task: the star right after the checkbox, and the toolbar on the title's line. At 390 px the toolbar keeps Sort, Group, Filters and Calendar (#26572); no Select button. Dark and light.
 // The route is stood in by a fetch wrapper: two teams, four files of the mock's sizes.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -79,12 +79,12 @@ const WORLD = `(() => {
                 check(gq.title && gq.team && gq.title[0] <= gq.team[0] && gq.title[1] >= gq.nameHead - 2, `${at}grouped, a goal head's title is in the name column with its team under it`, JSON.stringify([gq.title, gq.team, gq.nameHead]));
             } else {
                 const t = m.controls.map(c => c.text);
-                check(t.length === 3 && /^Sort: /.test(t[0]) && t[1] === 'Group: None' && t[2] === 'Calendar', `${at}the toolbar is Sort and Group, and the Calendar icon (MUST 4; calendar mock v2, task #25813)`, JSON.stringify(t));
-                check(!m.select && !m.toggle, `${at}no Select button and no filter icon on a phone (MUST 4)`, JSON.stringify([m.select, m.toggle]));
+                check(t.length === 4 && /^Sort: /.test(t[0]) && t[1] === 'Group: None' && m.toggle && t[3] === 'Calendar', `${at}the toolbar keeps Sort, Group, Filters and Calendar (task #26572)`, JSON.stringify(t));
+                check(!m.select && m.toggle, `${at}no Select button; Filters stays reachable on a phone (#26572)`, JSON.stringify([m.select, m.toggle]));
             }
             await shot('artifacts-mock-v4-' + label.replace(/ /g, '-') + (mobile ? '' : '-grouped'));
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'Artifacts vs mock v4:\n  ' + problems.join('\n  '));
-    console.log('PASS Artifacts vs mock v4: Size and Team columns at 1280, Group by and Filters at the far right; Sort and Group only at 390');
+    console.log('PASS Artifacts vs mock v4: Size and Team columns at 1280, Group by and Filters at the far right; Sort, Group and Filters at 390');
 })().catch(e => { console.error(e); process.exit(1); });

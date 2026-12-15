@@ -753,3 +753,21 @@ func TestAHubWalkOfTheForReviewTagIsRedactedAndReturnsEveryFileOnce(t *testing.T
 	plain, _ := hubGet("tag=for%20review&limit=50")
 	assert.Equal(t, namesOf(plain), order[:len(namesOf(plain))], "the walk starts with the first page of the plain list, in its order")
 }
+
+// #26572: each query word can match a different visible field, in any order.
+func TestArtifactSearchWordsInAnyOrder(t *testing.T) {
+	it := teamArtifact{Name: "login-screen.png", Team: "Atlas design", MediaType: "image/png", TaskTitle: "Review mobile", AlsoReceivedFrom: []string{"Harbor"}}
+	for _, query := range []string{"login screen png", "png login", "atlas login", "harbor mobile", "  SCREEN\tLOGIN  "} {
+		q := teamArtifactQuery{q: strings.ToLower(query)}
+		assert.True(t, q.textMatch(it), query)
+	}
+	for _, query := range []string{"login missing", "atlas jpeg"} {
+		q := teamArtifactQuery{q: query}
+		assert.False(t, q.textMatch(it), query)
+	}
+	secret := "ghp_" + strings.Repeat("a1B2c3D4e5", 4)
+	it.ReviewQuestion = "Deploy with " + secret
+	redactItemForTunnel(&it)
+	assert.False(t, (&teamArtifactQuery{q: "login " + secret[:12]}).textMatch(it), "a visible word cannot expose a redacted one")
+	assert.True(t, (&teamArtifactQuery{q: "deploy login"}).textMatch(it), "visible words remain searchable through Hub")
+}

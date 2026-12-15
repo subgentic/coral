@@ -125,7 +125,7 @@ The same route searches, filters, sorts and pages (for the dashboard's Team Arti
 
 | Parameter | Values |
 |---|---|
-| `q` | Text search, case-insensitive, over the name (as shown), the task title, who produced or sent it, the board or `<server>/<board>` a file was sent to or received from, and the media type. It is a plain substring match: `%` and `_` are ordinary characters (`q=100%` finds only a name with `100%` in it). At most 200 characters; an empty `q` is no search. The message a file was shared with is not stored on the row and is not searched. |
+| `q` | Text search, case-insensitive, over the name (as shown), the task title, who produced or sent it, the board or `<server>/<board>` a file was sent to or received from, and the media type. Each whitespace-separated word must match one of these fields, in any order (for example, `login screen png` finds `login-screen.png`); each word is a substring: `%` and `_` are ordinary characters (`q=100%` finds only a name with `100%` in it). At most 200 characters; an empty `q` is no search. The message a file was shared with is not stored on the row and is not searched. |
 | `kind` | Multi: `image`, `pdf`, `text` (text, JSON, XML, YAML, JavaScript), `other` (everything else, including a file with no known type and an unlisted link) |
 | `origin` | Multi: `task` (a task result, completion or review), `upload` (an agent's upload), `shared`, `received`, `unlisted` (a `coral://artifacts` link the team never uploaded: its `provenance` is `unverified`). There is no separate "pending" row: a pending receipt becomes a `received` row when its message arrives. |
 | `by` | Multi: the producer of a task result or upload, or the sender of a shared or received file, by exact name (case-insensitive) |
