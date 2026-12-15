@@ -22,6 +22,8 @@ const SHOTS = process.env.CHAT_MINE_SHOTS; // a folder: the side-by-side screens
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     let failed = 0;
+    // the toggle: the header button, or on a phone its check item in More (⋯) (task #26796), opened and pressed like a person would
+    const toggleMine = mobile => ev(mobile ? `(async () => { document.getElementById('phone-agent-more-btn').click(); await ${framesJs(2)}; document.querySelector('.phone-agent-menu [data-agent-action="chat-mine-btn"]').click(); return true; })()` : `document.getElementById('chat-mine-btn').click(), true`);
     const check = (name, ok, detail = '') => { if (ok) console.log('PASS', name); else { failed++; console.log('FAIL', name, detail); } };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -33,19 +35,25 @@ const SHOTS = process.env.CHAT_MINE_SHOTS; // a folder: the side-by-side screens
                 window.__m.add('mine', 'mine', 0, { sleeping: false }); window.__m.agents['mine-id'].msgs = ${JSON.stringify(msgs)};
                 await window.selectLiveSession('mine', 'claude', 'mine-id', 'local'); return true; })()`);
             await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble.human').length === 3 && !!document.querySelector('#live-history-messages .turn-final')`, `${mode}: the chat is drawn`, 10000);
-            await waitFor(`(b => b && b.getClientRects().length)(document.getElementById('chat-mine-btn'))`, `${mode}: the Your messages button shows in the chat view`, 6000);
+            if (!mobile) {
+                await waitFor(`(b => b && b.getClientRects().length)(document.getElementById('chat-mine-btn'))`, `${mode}: the Your messages button shows in the chat view`, 6000);
 
-            const btn = await ev(`(() => { const b = document.getElementById('chat-mine-btn'), r = b.getBoundingClientRect(), f = document.getElementById('chat-find-btn'); const hd = b.closest('.terminal-header'), em = hd.getBoundingClientRect().width / parseFloat(getComputedStyle(hd).fontSize); return { em, wide: em > 45, narrow: em <= 42,  text: [...b.querySelectorAll('.chat-mine-word, .chat-mine-short')].filter(x => x.getBoundingClientRect().width > 1).map(x => x.firstChild.textContent).join('').trim(), pressed: b.getAttribute('aria-pressed'), w: r.width, h: Math.max(r.height, parseFloat(getComputedStyle(b, '::after').height) || 0), inHeader: !!b.closest('.terminal-header'), rows: document.querySelectorAll('.chat-turn-fold').length }; })()`);
-            check(`${mode}: the toggle is in the chat header, off, with no folded rows`, btn.inHeader && btn.pressed === 'false' && btn.rows === 0, JSON.stringify(btn));
-            { const { DOM, Accessibility } = client; await DOM.enable(); await Accessibility.enable(); const doc = await DOM.getDocument({ depth: 0 });
-              const { nodeId } = await DOM.querySelector({ nodeId: doc.root.nodeId, selector: '#chat-mine-btn' }); const { nodes } = await Accessibility.getPartialAXTree({ nodeId, fetchRelatives: false }); btn.name = nodes[0].name?.value?.replace(/\s+,/g, ','); } // the hidden words are their own box, so the tree joins them with a space; a screen reader reads the same
-            check(`${mode}: its label is "Your messages" in a wide header, "Yours" on a phone or from 42 to 45em, the icon alone under 42em`, btn.text === (mobile ? 'Yours' : btn.wide ? 'Your messages' : btn.narrow ? '' : 'Yours'), JSON.stringify(btn));
-            check(`${mode}: its name holds the words it shows: "Your messages" when wide, else "Yours, your messages"`, btn.name === (!mobile && btn.wide ? 'Your messages' : 'Yours, your messages'), JSON.stringify(btn));
-            check(`${mode}: the toggle is at least 44 x 44 px`, btn.w >= 44 && btn.h >= 44, JSON.stringify(btn));
-            const header = await ev(`(() => { const h = () => Math.round(document.querySelector('#live-session-view .terminal-header').getBoundingClientRect().height), b = document.getElementById('chat-mine-btn'), shown = h(); b.hidden = true; const without = h(); b.hidden = false; return { shown, without }; })()`);
-            check(`${mode}: the toggle does not make the header taller`, header.shown === header.without, JSON.stringify(header));
+                const btn = await ev(`(() => { const b = document.getElementById('chat-mine-btn'), r = b.getBoundingClientRect(), f = document.getElementById('chat-find-btn'); const hd = b.closest('.terminal-header'), em = hd.getBoundingClientRect().width / parseFloat(getComputedStyle(hd).fontSize); return { em, wide: em > 45, narrow: em <= 42,  text: [...b.querySelectorAll('.chat-mine-word, .chat-mine-short')].filter(x => x.getBoundingClientRect().width > 1).map(x => x.firstChild.textContent).join('').trim(), pressed: b.getAttribute('aria-pressed'), w: r.width, h: Math.max(r.height, parseFloat(getComputedStyle(b, '::after').height) || 0), inHeader: !!b.closest('.terminal-header'), rows: document.querySelectorAll('.chat-turn-fold').length }; })()`);
+                check(`${mode}: the toggle is in the chat header, off, with no folded rows`, btn.inHeader && btn.pressed === 'false' && btn.rows === 0, JSON.stringify(btn));
+                { const { DOM, Accessibility } = client; await DOM.enable(); await Accessibility.enable(); const doc = await DOM.getDocument({ depth: 0 });
+                  const { nodeId } = await DOM.querySelector({ nodeId: doc.root.nodeId, selector: '#chat-mine-btn' }); const { nodes } = await Accessibility.getPartialAXTree({ nodeId, fetchRelatives: false }); btn.name = nodes[0].name?.value?.replace(/\s+,/g, ','); } // the hidden words are their own box, so the tree joins them with a space; a screen reader reads the same
+                check(`${mode}: its label is "Your messages" in a wide header, "Yours" on a phone or from 42 to 45em, the icon alone under 42em`, btn.text === (mobile ? 'Yours' : btn.wide ? 'Your messages' : btn.narrow ? '' : 'Yours'), JSON.stringify(btn));
+                check(`${mode}: its name holds the words it shows: "Your messages" when wide, else "Yours, your messages"`, btn.name === (!mobile && btn.wide ? 'Your messages' : 'Yours, your messages'), JSON.stringify(btn));
+                check(`${mode}: the toggle is at least 44 x 44 px`, btn.w >= 44 && btn.h >= 44, JSON.stringify(btn));
+                const header = await ev(`(() => { const h = () => Math.round(document.querySelector('#live-session-view .terminal-header').getBoundingClientRect().height), b = document.getElementById('chat-mine-btn'), shown = h(); b.hidden = true; const without = h(); b.hidden = false; return { shown, without }; })()`);
+                check(`${mode}: the toggle does not make the header taller`, header.shown === header.without, JSON.stringify(header));
+            } else { // a phone: the toggle is a check item in More (⋯), the header keeps two quick actions and More on one row (task #26796)
+                check(`${mode}: no Your messages button in the phone's header`, await ev(`!document.getElementById('chat-mine-btn').getClientRects().length`));
+                const item = await ev(`(async () => { document.getElementById('phone-agent-more-btn').click(); await ${framesJs(2)}; const i = [...document.querySelectorAll('.phone-agent-menu [data-agent-action="chat-mine-btn"]')][0]; const r = i && i.getBoundingClientRect(); const out = i && { text: i.textContent.trim(), role: i.getAttribute('role'), checked: i.getAttribute('aria-checked'), shown: !i.hidden && r.height > 0, h: r.height }; document.getElementById('phone-agent-more-btn').click(); return out; })()`);
+                check(`${mode}: More has "Your messages" as a check item, off, 44 px`, item && item.text === 'Your messages' && item.role === 'menuitemcheckbox' && item.checked === 'false' && item.shown && item.h >= 44, JSON.stringify(item));
+            }
 
-            await ev(`document.getElementById('chat-mine-btn').click(), true`);
+            await toggleMine(mobile);
             await waitFor(`document.querySelectorAll('#live-history-messages > .chat-turn-fold').length === 3`, `${mode}: on, each agent turn folds to one row`, 6000);
             const on = await ev(`(() => { const c = document.getElementById('live-history-messages'), seen = el => el.getClientRects().length > 0;
                 const rows = [...c.querySelectorAll(':scope > .chat-turn-fold')];
@@ -64,6 +72,12 @@ const SHOTS = process.env.CHAT_MINE_SHOTS; // a folder: the side-by-side screens
                 for (const theme of ['dark', 'light']) {
                     await ev(`document.documentElement.dataset.theme = '${theme}', true`); await ev(framesJs(2));
                     const { data } = await Page.captureScreenshot({}); fs.writeFileSync(`${SHOTS}/${mode}-on-${theme}.png`, Buffer.from(data, 'base64'));
+                }
+                if (mobile) { // the More menu with the item checked (task #26796)
+                    await ev(`document.getElementById('phone-agent-more-btn').click(), true`); await ev(framesJs(2));
+                    check(`${mode}: on, More shows "Your messages" checked`, await ev(`document.querySelector('.phone-agent-menu [data-agent-action="chat-mine-btn"]').getAttribute('aria-checked') === 'true'`));
+                    const { data } = await Page.captureScreenshot({}); fs.writeFileSync(`${SHOTS}/${mode}-more-on.png`, Buffer.from(data, 'base64'));
+                    await ev(`document.getElementById('phone-agent-more-btn').click(), true`); await ev(framesJs(2));
                 }
                 if (!mobile) { // the wide header, with its words: the side panel closed (1280 with it open shows the icon alone, above)
                     const frames = framesJs(2);
@@ -112,7 +126,7 @@ const SHOTS = process.env.CHAT_MINE_SHOTS; // a folder: the side-by-side screens
             check(`${mode}: it folds when the turn ends`, live.after === 3, JSON.stringify(live));
 
             // off is today's chat
-            await ev(`document.getElementById('chat-mine-btn').click(), true`);
+            await toggleMine(mobile);
             await waitFor(`!document.querySelector('#live-history-messages > .chat-turn-fold')`, `${mode}: off removes the rows`, 4000);
             const off = await ev(`(() => { const c = document.getElementById('live-history-messages'); return { pressed: document.getElementById('chat-mine-btn').getAttribute('aria-pressed'), hidden: [...c.querySelectorAll('.chat-bubble')].filter(b => !b.getClientRects().length).length, parts: c.querySelectorAll('.cmm-part').length }; })()`);
             check(`${mode}: off, the chat is shown in full again`, off.pressed === 'false' && off.hidden === 0 && off.parts === 0, JSON.stringify(off));

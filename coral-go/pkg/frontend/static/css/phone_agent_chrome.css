@@ -14,10 +14,6 @@
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) #terminal-fit-width-btn:not([hidden]),
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="chat"]:not(#_) #live-view-switch:not([hidden]) { display: inline-flex !important; flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; order: 2; align-items: center; justify-content: center; margin: 0; padding: 0; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) [data-word]::before { display: none; }
-    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="chat"]:not(#_) #chat-mine-btn:not([hidden]) { display: inline-flex !important; order: 2; align-items: center; gap: 6px; height: 44px; min-height: 44px; min-width: 44px; padding: 0 12px; } /* Your messages stays in the phone's header as "Yours" (task #26741, the approved mock) */
-    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #chat-mine-btn .chat-mine-word { display: none; }
-    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #chat-mine-btn .chat-mine-short { display: inline; position: static; width: auto; height: auto; overflow: visible; clip: auto; }
-    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #chat-mine-btn::after { display: none; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .phone-agent-more { position: relative; order: 3; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #popout-panel-toggle-btn { order: 3; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more { order: 4; }
@@ -28,6 +24,7 @@
     body:not(.popout-mode) #phone-agent-more-btn { width: 44px; height: 44px; border: 0; background: none; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
     body:not(.popout-mode) #phone-agent-more-btn svg { width: 1.25rem; height: 1.25rem; }
     body:not(.popout-mode) #live-session-view .phone-agent-menu { right: 0; left: auto; max-width: calc(100vw - 16px); max-height: calc(100dvh - 64px); overflow-y: auto; }
+    body:not(.popout-mode) #live-session-view .phone-agent-menu [role="menuitemcheckbox"][aria-checked="true"]::after { content: "\2713"; float: right; margin-left: 12px; color: var(--accent); } /* a check item that is on (Your messages, Pause) shows a check mark (task #26796) */
     body:not(.popout-mode) .phone-terminal-context { white-space: normal; overflow-wrap: anywhere; padding: 8px 12px; color: var(--text-muted); font-size: var(--fs-sm); }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) #terminal-status-dot { display: none; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) .phone-terminal-connection { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--warning); }
