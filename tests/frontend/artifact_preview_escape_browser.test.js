@@ -54,6 +54,9 @@ const BASE = require('./test_base').BASE;
     await ev(`document.getElementById('preview-dock-btn').click();document.getElementById('preview-max-btn').click()`);
     await waitFor(`document.querySelector('.live-body').classList.contains('preview-maximised')`,'maximized artifact preview',10000);
     await escape();
+    assert.ok(await ev(`!document.querySelector('.live-body').classList.contains('preview-maximised')&&document.getElementById('preview-pane').getClientRects().length>0`),'first desktop Escape restores the preview beside Chat');
+    assert.ok(await ev(`document.activeElement===document.getElementById('preview-max-btn')`),'desktop Escape focuses the maximise toggle');
+    await escape();
     assert.ok(await ev(`!document.getElementById('preview-pane').getClientRects().length&&document.getElementById('agentic-tab-artifacts').classList.contains('active')`),'maximized artifact closes without switching tabs');
     assert.ok(await ev(`document.activeElement===document.querySelector('#agentic-panel-artifacts [data-key="${hex}"] .dt-primary')`),'maximized preview returns to file row');
    }
