@@ -1323,7 +1323,7 @@ func macRefusalSentence(err error, again string) string {
 	case errors.Is(err, sshprov.ErrWinPortUnknown):
 		return "Coral could not tell whether the port is free on that Windows PC, so it was not started. Choose another port or check what is using this one, then " + again + "."
 	case errors.Is(err, sshprov.ErrWinNotOurs):
-		return "That Windows PC has a scheduled task named Coral Server that this Coral did not make, so it was left alone and Coral was not started. Rename or delete that task in Task Scheduler on that PC, then " + again + "."
+		return "That Windows PC has a scheduled task named Coral Server that this Coral did not make, or that was changed outside Coral (for example its restart file is gone), so it was left alone and Coral was not started. Delete that task in Task Scheduler on that PC (or rename it), then " + again + "."
 	case errors.Is(err, sshprov.ErrWinFolderOpen):
 		return "The Coral folder on that Windows PC (in this user's AppData\\Local) is not private to this user, or its path is not one Coral can use, so nothing was started. Delete the folder Coral-server there, then " + again + "."
 	case errors.Is(err, sshprov.ErrNobodyLoggedIn):

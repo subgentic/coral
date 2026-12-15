@@ -163,7 +163,7 @@ const (
 	// winTask reads the scheduled task of the name, and $ours is true only for a task that carries THIS install's marker (its description holds the instance id), has one action whose program is a release of this
 	// install, and runs at RunLevel Limited. Stop, Start, Upgrade and Remove act on no other task.
 	winTask = `$n='` + WindowsTaskName + `';$t=Get-ScheduledTask -TaskName $n -EA 0;$id='';$g=Join-Path $I 'instance-id';` +
-		`if(Test-Path -LiteralPath $g -PathType Leaf){$id=(Get-Content -LiteralPath $g -Raw).Trim()};$ours=$false;$L=Join-Path $I 'run-coral.ps1';$ps="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe";$ap='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "';$a=$t.Actions[0];` +
+		`if(Test-Path -LiteralPath $g -PathType Leaf){$id=(Get-Content -LiteralPath $g -Raw).Trim()};$ours=$false;$L=Join-Path $I 'run-coral.ps1';$ps="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe";$ap='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "';$a=@($t.Actions)[0];` +
 		`if($t -and $id.Length -eq 32 -and $t.Description -ceq ('coral-instance:'+$id) -and @($t.Actions).Count -eq 1 -and ($t.Actions[0].Execute -imatch ` + winOurExe + ` -or ` + winOurLauncher + `) -and $t.Principal.RunLevel -eq 'Limited'){$ours=$true};`
 	// winOurLauncher is the other shape of our task's action (task #26615): the System32 powershell.exe, arguments that start with the fixed prefix naming this install's run-coral.ps1, and that file a regular file, no link.
 	winOurLauncher = `($a.Execute -ieq $ps -and $a.Arguments.StartsWith($ap+$L+'" ',5) -and ($f=Get-Item -LiteralPath $L -Force -EA 0) -and -not $f.PSIsContainer -and -not($f.Attributes -band 1024))`
