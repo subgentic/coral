@@ -29,7 +29,8 @@
     .phone-team-row:nth-of-type(2n) .phone-team-avatar { background: color-mix(in srgb, var(--accent) 25%, rgb(var(--black-rgb))); }
     .phone-solo-avatar { border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); }
     .phone-team-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    .phone-team-copy strong { font-size: var(--fs-title); line-height: 20px; overflow-wrap: anywhere; }
+    .phone-team-copy strong { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: 20px; overflow-wrap: anywhere; }
+    .phone-team-row.needs-you .phone-team-copy strong { font-weight: var(--fw-strong); }
     .phone-team-summary { font-size: var(--fs-md); line-height: 18px; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .phone-team-pulse { color: var(--text-muted); font-size: var(--fs-sm); margin-top: 4px; }
     .phone-team-pulse.working { color: var(--success-text); }

@@ -18,8 +18,8 @@
  .desktop-team-tools .group-kebab-btn, .desktop-team-fold { opacity: 0; pointer-events: none; transition: opacity .12s ease; }
  .desktop-team-row:is(.is-selected, .is-open, :hover, :focus-within) :is(.group-kebab-btn, .desktop-team-fold), .desktop-team-tools .group-kebab-btn[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
  @media (prefers-reduced-motion: reduce) { .desktop-team-tools .group-kebab-btn, .desktop-team-fold { transition: none; } }
- .desktop-team-tools > button { align-items: flex-start; padding-top: calc(8px + (var(--fs-md) * var(--lh-ui) - var(--fs-xl)) / 2); }
- .desktop-team-tools .group-kebab-btn { display: inline-flex; width: 44px; height: 44px; min-height: 44px; align-items: flex-start; justify-content: flex-end; padding: calc(8px + (var(--fs-md) * var(--lh-ui) - 16px) / 2) 2px 0 0; color: var(--text-muted); } /* ⋯ sits at its target's right and › at its left, so the two read as one pair (the Operator on task #26605: "slide it a bit closer to the chevron"); each target stays 44 px */ /* the team's menu (group_cards.js teamKebab, task #26538): a 44 px target between the Team page icon and the chevron, its dots level with the name */
+ .desktop-team-tools > button { align-items: flex-start; padding-top: calc(8px + (var(--fs-lg) * var(--lh-ui) - var(--fs-xl)) / 2); }
+ .desktop-team-tools .group-kebab-btn { display: inline-flex; width: 44px; height: 44px; min-height: 44px; align-items: flex-start; justify-content: flex-end; padding: calc(8px + (var(--fs-lg) * var(--lh-ui) - 16px) / 2) 2px 0 0; color: var(--text-muted); } /* ⋯ sits at its target's right and › at its left, so the two read as one pair (the Operator on task #26605: "slide it a bit closer to the chevron"); each target stays 44 px */ /* the team's menu (group_cards.js teamKebab, task #26538): a 44 px target between the Team page icon and the chevron, its dots level with the name */
  .desktop-team-head { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; } /* at rest the name has the row's full width */
  .desktop-team-row:is(.is-selected, .is-open, :hover, :focus-within) .desktop-team-head { padding-right: var(--dt-tools); }
  .desktop-team-menu-page { font-weight: var(--fw-strong); color: var(--link-text); }
@@ -32,7 +32,8 @@
  #live-sessions-list .desktop-team-row:hover { box-shadow: none; } /* the row's hover is its background alone, as the mock (task #26605) */
  .desktop-team-line > [data-on-click="desktop-team-open"]:hover { background: none; } /* the row's own hover is the one background (mock Option 1), not a box inside it */
  .desktop-team-line > [data-on-click="desktop-team-open"] > span:not(.desktop-team-dot) { flex: 1; min-width: 0; }
- .desktop-team-line strong { font-size: var(--fs-md); }
+ .desktop-team-line strong { font-size: var(--fs-lg); font-weight: var(--fw-medium); }
+ .desktop-team-row.is-selected .desktop-team-line strong { font-weight: var(--fw-strong); }
  .desktop-team-line small { display: block; color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
  .desktop-team-line .desktop-team-pulse { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
  .desktop-team-count { margin-left: 4px; }
