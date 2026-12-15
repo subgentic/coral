@@ -11,6 +11,7 @@
 
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
+const { viewModeJs } = require('./helpers/live_view_mode');
 
 const results = [];
 const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' — ' + detail : ''}`); };
@@ -119,8 +120,9 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
 
         // ── View toggle, side panel ────────────────────────────────────────
         // The mode is saved per viewer (a terminal agent has no chat to show, so the button state alone can't tell).
-        const mode = await ev(`(() => { const out = {}; for (const m of ['terminal', 'chat', 'terminal']) { document.querySelector('[data-on-click="live-view-mode"][data-mode="' + m + '"]').click();
-            out[m + Object.keys(out).length] = localStorage.getItem('coral-live-view-mode'); } return out; })()`);
+        // (the header's Chat and Terminal buttons are gone, task #26753: the dashboard module's own switch, task #26824)
+        const mode = {};
+        for (const m of ['terminal', 'chat', 'terminal']) { await ev(viewModeJs(m)); mode[m + Object.keys(mode).length] = await ev(`localStorage.getItem('coral-live-view-mode')`); }
         check('the Chat/Terminal toggle switches the view', JSON.stringify(Object.values(mode)) === JSON.stringify(['terminal', 'chat', 'terminal']), JSON.stringify(mode));
         // The side panel may start collapsed on a small runner (QA's run): open it first.
         await ev(`window.toggleAgenticPanel(true); true`);

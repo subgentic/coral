@@ -11,6 +11,7 @@ const { setTheme, installAudit, auditRegion } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
 const HOLD_MAX = 4500; // the latest end the 3 s Stop hold may have, in ms after the press: measured 3001 to 3027 ms in 30 readings (10 runs at a 4x CPU throttle, 5 without, two widths), #352
 const { coralReady } = require('./helpers/wait');
+const { viewModeJs } = require('./helpers/live_view_mode');
 
 const KEYS = [['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab'], ['Ctrl-C', 'C-c', 'Ctrl-C, interrupt'], ['←', 'Left', 'Left arrow'], ['↑', 'Up', 'Up arrow'], ['↓', 'Down', 'Down arrow'], ['→', 'Right', 'Right arrow'], ['Enter', 'Enter', 'Enter'], ['|', '|', 'Pipe'], ['~', '~', 'Tilde'], ['/', '/', 'Slash'], ['-', '-', 'Dash']];
 const STUB = `(() => { const real = window.fetch; window.__keys = [];
@@ -55,7 +56,7 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
             if (w === 390) await shot('agent-keys-chat-question-390');
             await row({ waiting_for_input: false }); await sleep(150); // sleep-ok: the layout, the status frame or the 3 s Stop hold settles; there is no completion event
             await ev(`document.getElementById('command-pane').style.display = 'none'; true`); await row({ working: false }); await ev(`document.getElementById('command-pane').style.display = ''; true`); await row({ working: false }); await sleep(200); // sleep-ok: a new visit, closed (nothing chosen)
-            await ev(`document.querySelector('[aria-label="Terminal view"]').click(); true`);
+            await ev(viewModeJs('terminal')); // the header's Terminal button is gone (task #26753): the module's own switch, task #26824
             await waitFor(`!document.getElementById('command-pane').classList.contains('chat-mode')`, 'the terminal view', 8000);
             // closed by default, the chip
             // Approved proposal #4 (#26220) moves terminal actions into header More.
@@ -185,7 +186,7 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); await ev(STUB);
             await ev(`window.__m.add('ak', 'A', 6, { sleeping: false, session_id: 'ak-sid' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
             await select('ak'); await waitFor(`window.__rendered && window.__rendered().length >= 3`, 'the chat after a reload', 15000);
-            await ev(`document.getElementById('model-chip-bar').hidden = false; document.querySelector('[aria-label="Terminal view"]').click(); true`);
+            await ev(`document.getElementById('model-chip-bar').hidden = false; true`); await ev(viewModeJs('terminal'));
             await waitFor(`!document.getElementById('command-pane').classList.contains('chat-mode')`, 'the terminal view after a reload', 8000);
             await row({ working: false }); await sleep(300); // sleep-ok: the layout, the status frame or the 3 s Stop hold settles; there is no completion event
             assert.equal(await ev(`localStorage.getItem('coral-agent-keys')`), 'off', at + 'the choice is kept in this browser');
@@ -220,7 +221,7 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
         }
         // the keyboard up at 390 x 464: the strip must not push the chat out; under three lines it closes itself and says so
         await load(390, 844, true);
-        await ev(`document.querySelector('[aria-label="Terminal view"]').click(); true`);
+        await ev(viewModeJs('terminal')); // the header's Terminal button is gone (task #26753): the module's own switch, task #26824
         await waitFor(`!document.getElementById('command-pane').classList.contains('chat-mode')`, 'the terminal view', 8000);
         await ev(`document.getElementById('keys-chip').click(); true`); await sleep(200); // sleep-ok: the layout, the status frame or the 3 s Stop hold settles; there is no completion event
         await size(390, 380, true); await sleep(900); // sleep-ok: the layout, the status frame or the 3 s Stop hold settles; there is no completion event

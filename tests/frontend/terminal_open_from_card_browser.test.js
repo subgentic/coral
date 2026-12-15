@@ -98,7 +98,7 @@ async function run() {
         // The toggle does the same for an agent that needs input, and saves the choice.
         await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
         check('the Terminal toggle connects too', await until(`(() => (document.getElementById('terminal-statusbar') || { dataset: {} }).dataset.state === 'connected')()`, 'the bar says connected again'), await bar());
-        check('and saves the choice', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'terminal');
+        check('and leaves the saved choice alone (the status line switch is the card\'s Open terminal, #4711: this opening only)', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'chat');
     } finally {
         for (const s of launched) await httpJson('POST', '/api/sessions/live/' + encodeURIComponent(s.session_name) + '/kill', { session_id: s.session_id, agent_type: 'claude' }).catch(() => {});
         fs.rmSync(dir, { recursive: true, force: true });
