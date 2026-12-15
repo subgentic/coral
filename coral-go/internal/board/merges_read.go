@@ -31,8 +31,25 @@ type ApprovedMerge struct {
 // ApprovedMerges lists the tasks of a board whose newest review round was approved, newest approval first, at most limit; more says there were others. A task sent back or rejected after an approval is not
 // listed (its newest round is not approved).
 func (s *Store) ApprovedMerges(ctx context.Context, project string, limit int) (out []ApprovedMerge, more bool, err error) {
-	rows, err := s.reader().QueryxContext(ctx, `SELECT t.id, t.title, t.goal_id, t.completed_at, t.created_by, w.data FROM board_tasks t JOIN task_workflows w ON w.task_id = t.id
-		WHERE t.board_id = ? AND w.has_approved = 1 ORDER BY t.id DESC`, project)
+	return s.approvedMerges(ctx, project, limit, 0)
+}
+
+// ApprovedMergesInQueue reads every approved entry of one queue, without the
+// page's history cap or decoding unrelated approvals on the board.
+func (s *Store) ApprovedMergesInQueue(ctx context.Context, project string, queueID int64) ([]ApprovedMerge, error) {
+	out, _, err := s.approvedMerges(ctx, project, -1, queueID)
+	return out, err
+}
+
+func (s *Store) approvedMerges(ctx context.Context, project string, limit int, queueID int64) (out []ApprovedMerge, more bool, err error) {
+	query := `SELECT t.id, t.title, t.goal_id, t.completed_at, t.created_by, w.data FROM board_tasks t JOIN task_workflows w ON w.task_id = t.id
+  WHERE t.board_id = ? AND w.has_approved = 1`
+	args := []any{project}
+	if queueID != 0 {
+		query += ` AND EXISTS (SELECT 1 FROM merge_entries e WHERE e.queue_id = ? AND e.task_id = t.id AND e.board_id = t.board_id)`
+		args = append(args, queueID)
+	}
+	rows, err := s.reader().QueryxContext(ctx, query+` ORDER BY t.id DESC`, args...)
 	if err != nil {
 		return nil, false, err
 	}
