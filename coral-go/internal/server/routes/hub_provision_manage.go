@@ -429,6 +429,7 @@ func (pr *Provisioner) startSteps(ctx context.Context, p *provisionPlan) {
 	}
 	p.setStep("verify", stepOK, "Coral is running.")
 	pr.answers(ctx, p.ServerID)
+	pr.noteSupervisor(ctx, p)
 	pr.done(p)
 }
 
@@ -587,6 +588,7 @@ func (pr *Provisioner) upgradeSteps(ctx context.Context, p *provisionPlan) {
 	if pr.notify != nil {
 		pr.notify(p.ServerID, store.RemoteStatusOnline)
 	}
+	pr.noteSupervisor(ctx, p)
 	pr.done(p)
 }
 
