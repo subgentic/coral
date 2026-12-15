@@ -11,11 +11,13 @@ import { CHEVRON_DECO, _chevron, _collapseAttrs, _isGroupCollapsed, _teamHeaderA
 import { getFolderTags, renderFolderTagPills } from './folder_tags.js';
 import { pinPathForKey, emptyPins, notePinKeys } from './pinned_folders.js';
 import { localFirst } from './server_status.js';
+import { browserLocal } from './safe_storage.js';
 import { killAllItem, deleteTeamItem, teamHealthItem, _rowNameWithServer, _rowServerLine, _boardAccentStyle, _pinMenuItem, FOLDER_GROUP_ICON } from './list_card_parts.js';
-// quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents, but never the open team or the team of the open agent, as pick() does (task #26652). Show asleep teams is read by pick() once it is in.
+// quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents, but never the open team or the team of the open agent, as pick() does (task #26652),
+// and none with Show asleep teams on: the same store pick() reads, so they do not flash in when it arrives (task #26709).
 export function quickPick(entries) {
     const open = state.selectedTeam, here = state.currentSession && sessionTeamKey(state.currentSession);
-    return entries.filter(([k, list]) => k === open || k === here || !list.every(s => s.sleeping) || list.some(s => s.board_unread > 0));
+    return browserLocal.get('coral-teams-show-all') === 'true' ? entries : entries.filter(([k, list]) => k === open || k === here || !list.every(s => s.sleeping) || list.some(s => s.board_unread > 0));
 }
 import { _pinMatchesFilter } from './list_filter_match.js';
 import { SVGO } from './svg_open.js';
