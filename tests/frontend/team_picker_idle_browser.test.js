@@ -26,7 +26,7 @@ const { BASE } = require('./test_base');
             observer.observe(label, { childList: true, characterData: true, subtree: true });
             // list_bar.set writes the filter value even when the live update changed another field.
             const timer = setInterval(() => { select.value = select.value; updates++; }, 500);
-            await new Promise(resolve => setTimeout(resolve, 40000));
+            await new Promise(resolve => setTimeout(resolve, 40000)); // sleep-ok: measure the full 40 s idle window from the release walk (#26757)
             clearInterval(timer);
             observer.disconnect();
             const same = label.isConnected && original === label.firstChild;
