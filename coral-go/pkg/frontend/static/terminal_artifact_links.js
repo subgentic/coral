@@ -18,10 +18,15 @@ export function openArtifactLink(event, uri) {
 
 const LINK_RE = /(?:https?:[/]{2}[^\s"'!*(){}|\\^<>`]*[^\s"':,.!?{}|\\^~[\]`()<>]|coral:\/\/artifacts\/[a-f0-9]{64}(?![a-z0-9]))/i;
 
-/** The terminal's link add-on: a web address opens in a new tab (_blank, so the app window sends it to the system browser, task #26568), a coral://artifacts/<64 hex> in the artifact viewer. */
+/** Open a web address from the terminal in the system browser: a primary click, http(s) only (never javascript:, file: or data:), a new window with no opener; the app window sends a _blank one to the system browser (task #26568, #26677). */
+export function openExternal(event, uri) {
+    if (event && event.button > 0) return;
+    if (/^https?:\/\//i.test(String(uri || ''))) window.open(uri, '_blank', 'noopener,noreferrer');
+}
+
+/** The terminal's links: one web-links add-on for a web address (new window) and a coral://artifacts/<64 hex> (the artifact viewer), and the handler for OSC 8 hyperlinks a program prints (xterm itself leaves out every scheme but http and
+ *  https; its own handler asks with confirm() and opens a window with no target, which the app window drops). */
 export function loadLinks(terminal, WebLinks) {
-    terminal.loadAddon(new WebLinks((event, uri) => {
-        if (/^coral:/i.test(uri)) openArtifactLink(event, uri);
-        else window.open(uri, '_blank', 'noopener,noreferrer');
-    }, { urlRegex: LINK_RE }));
+    terminal.loadAddon(new WebLinks((event, uri) => (/^coral:/i.test(uri) ? openArtifactLink(event, uri) : openExternal(event, uri)), { urlRegex: LINK_RE }));
+    terminal.options.linkHandler = { activate: (event, uri) => openExternal(event, uri) };
 }
