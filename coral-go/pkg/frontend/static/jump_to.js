@@ -90,9 +90,9 @@ async function fanOut(text, kind, mine, base) {
             if (!c.ask) { notes.push(c.why); continue; }
             if (!r) { notes.push(`Still searching ${c.name}`); continue; }
             if (r.error === 'refused') { notes.push(`${c.name} does not allow this search`); continue; }
-            if (r.error) { rows.push({ group: 'computer', groupKey: `c:${c.id}`, groupLabel: c.name, label: `Retry ${c.name}`, detail: r.error === 'timeout' ? `${c.name} did not answer in time` : `${c.name} could not be searched`, keep: true, open: () => go(c) }); continue; }
+            if (r.error) { rows.push({ group: 'machine', groupKey: `c:${c.id}`, groupLabel: c.name, label: `Retry ${c.name}`, detail: r.error === 'timeout' ? `${c.name} did not answer in time` : `${c.name} could not be searched`, keep: true, open: () => go(c) }); continue; }
             if (!r.rows.length) { notes.push(`No results on ${c.name}`); continue; }
-            for (const h of r.rows) rows.push({ group: 'computer', groupKey: `c:${c.id}`, groupLabel: c.name, label: h.title, detail: [KIND_NAME[h.kind], h.team, h.state && h.kind !== 'messages' ? h.state : '', whenText(h.at)].filter(Boolean).join(' \u00b7 '),
+            for (const h of r.rows) rows.push({ group: 'machine', groupKey: `c:${c.id}`, groupLabel: c.name, label: h.title, detail: [KIND_NAME[h.kind], h.team, h.state && h.kind !== 'messages' ? h.state : '', whenText(h.at)].filter(Boolean).join(' \u00b7 '),
                 open: () => window.openTeamPage(boardTeamKey(c.id, h.board), { tab: h.kind, ...(h.kind === 'goals' || h.kind === 'tasks' ? { item: Number(h.id) } : { query: text }) }) });
         }
         matches = [...base, ...rows];
