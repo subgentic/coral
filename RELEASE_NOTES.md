@@ -26,7 +26,7 @@ Task numbers in brackets. Built on v2.1.47. Fixes and a few small changes the Op
 #### Teams, artifacts and the phone
 
 - **An Orchestrator can create a team template**, with the Operator's approval (#26535).
-- **The Agents sidebar's Teams view lists asleep teams** (#26576).
+- **A team whose agents are all asleep folds behind one Asleep row** in the Teams view and on the phone (#26576).
 - **The Artifacts page keeps your preview open** when the list refreshes, on the file you chose (#26563).
 - **Phone**: Saved shows Reopen on done items (#26558); the artifact viewer shows Approve instead of "Loading" (#26584); the large-text layout follows a text-size change at once (#26540).
 - **A terminal's first paint comes from the server's own screen state**, so a reconnect draws the exact screen (#26438).
@@ -52,7 +52,6 @@ Task numbers in brackets. Built on v2.1.47. Fixes and a few small changes the Op
 ### Under the hood
 
 - `resource claim --wait` no longer spins when its claim is gone (#26607).
-- Start JS budget raised to 395200 bytes (gzip) for the changes above (#26540, #26554, #26563, #26588, #26576); start CSS unchanged.
 
 ### Test and gate fixes in this release
 
