@@ -207,6 +207,11 @@
       "coral-go/pkg/frontend/static/cost_dashboard.js",
       "coral-go/pkg/frontend/static/team_page.js"
     ],
+    "app_window_open_browser.test.js": [
+      "coral-go/cmd/coral-app/links.go",
+      "coral-go/pkg/frontend/static/artifact_sharing.js",
+      "coral-go/pkg/frontend/static/dropbox_share.js"
+    ],
     "artifact_comments_hub_writes.test.mjs": [
       "coral-go/pkg/frontend/static/artifact_comments.js"
     ],
@@ -959,6 +964,9 @@
     "window_entry_census.test.mjs": [
       "coral-go/pkg/frontend/static/app_actions.js",
       "coral-go/pkg/frontend/static/sessions.js"
+    ],
+    "window_open_census.test.mjs": [
+      "coral-go/**"
     ],
     "xterm_internals_census.test.mjs": [
       "coral-go/pkg/frontend/static/vendor/xterm/xterm.min.js",

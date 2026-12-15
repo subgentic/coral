@@ -10,7 +10,23 @@ package main
 //   - Only an http or https address is ever followed. A file:, a custom scheme, a javascript: or an address that does not parse does nothing (the window
 //     is not navigated to a local file or handed to the system's opener).
 //   - A web address on another origin, and a link with target _blank (except a same-origin native download), opens in the system browser; a same-origin link without target is the page's own.
-const linkInterceptScript = `document.addEventListener('click', function(e) {
+//   - A script's window.open follows the same rule (task #26568): the webview drops it, so "Open in Dropbox", Dropbox's sign-in and the Hub links did nothing in the app.
+//     An http or https address on another origin, or with target _blank, goes to _coralOpenExternal (the page-facing shim, which adds this window's token: the guard
+//     is unchanged, and a page of another origin has no shim, so its window.open stays the webview's own). It answers null, as every caller's noopener open does already.
+//     Anything else (no shim, another scheme, an address with a user name or password, a same-origin open without _blank) goes to the webview's window.open as before.
+const linkInterceptScript = `(function() {
+	var pageOpen = window.open;
+	window.open = function(url, target) {
+		var u = null;
+		try { u = new URL(String(url), location.href); } catch (err) { u = null; }
+		if (u && (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password && typeof window._coralOpenExternal === 'function' && (u.origin !== location.origin || target === '_blank')) {
+			window._coralOpenExternal(u.href);
+			return null;
+		}
+		return pageOpen.apply(window, arguments);
+	};
+})();
+document.addEventListener('click', function(e) {
 	if (e.defaultPrevented) return;
 	var a = e.target && e.target.closest ? e.target.closest('a') : null;
 	if (!a) return;
