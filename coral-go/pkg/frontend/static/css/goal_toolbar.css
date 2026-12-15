@@ -1,6 +1,6 @@
 /* Goals toolbar and filter panel; rows use the shared mode library. */
 #group-table-view[data-group='hub-inbox:goals'] .gl-summary { display:none; }
-#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row { flex-wrap:nowrap; gap:var(--toolbar-gap); padding-block:6px; }
+#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row { flex-wrap:nowrap; gap:var(--toolbar-gap); padding-block:3px; }
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .inbox-folder-head { flex:none; max-width:none; }
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .session-group-count { display:inline; }
 .gc-toolbar .gc-states { flex:0 1 auto; min-width:0; } /* the State menu button (filter_menu.js, task #24554): it gives way first, its value cut with an ellipsis, so Filters stays on the screen at large text */
