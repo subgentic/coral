@@ -85,6 +85,12 @@
       "type": "index"
     },
     {
+      "name": "idx_board_messages_sender_lower",
+      "sql": "CREATE INDEX idx_board_messages_sender_lower ON board_messages(project, lower(subscriber_id), id)",
+      "tbl_name": "board_messages",
+      "type": "index"
+    },
+    {
       "name": "idx_board_messages_task",
       "sql": "CREATE INDEX idx_board_messages_task ON board_messages(project, task_id, id) WHERE task_id IS NOT NULL",
       "tbl_name": "board_messages",
@@ -5342,7 +5348,7 @@
           "name": "idx_board_messages_no_subscriber",
           "origin": "c",
           "partial": 1,
-          "seq": 3,
+          "seq": 4,
           "unique": 0
         },
         {
@@ -5375,7 +5381,7 @@
           "name": "idx_board_messages_project",
           "origin": "c",
           "partial": 0,
-          "seq": 4,
+          "seq": 5,
           "unique": 0
         },
         {
@@ -5414,6 +5420,47 @@
             }
           ],
           "name": "idx_board_messages_sender",
+          "origin": "c",
+          "partial": 0,
+          "seq": 3,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "project",
+              "seqno": 0
+            },
+            {
+              "cid": -2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": null,
+              "seqno": 1
+            },
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "id",
+              "seqno": 2
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 3
+            }
+          ],
+          "name": "idx_board_messages_sender_lower",
           "origin": "c",
           "partial": 0,
           "seq": 2,

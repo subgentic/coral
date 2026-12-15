@@ -19,21 +19,9 @@ type AnsweredAsk struct {
 	AnsweredAt time.Time
 }
 
-// AnsweredAsksOf are the questions of the board asked less than askMaxAge ago that member answered with a reply (reply_to) and whose asker has posted nothing since the answer, oldest answer first, at most limit
-// (#19923: the cap is applied in the query, so a board with thousands of old questions reads no more than limit rows and the cost does not grow with the questions). A question closed by hand is not listed, and neither is one whose
-// asker posted anything on the board after the answer (the agent acted), or whose linked task finished; a question the Operator reopened counts from the reopening. Two queries per board, whatever the number of questions.
-func (s *Store) AnsweredAsksOf(ctx context.Context, project, member string, now time.Time, limit int) ([]AnsweredAsk, error) {
-	if limit < 1 {
-		return nil, nil
-	}
-	var rows []struct {
-		MessageID int64  `db:"message_id"`
-		Asker     string `db:"asker"`
-		ReplyID   int64  `db:"reply_id"`
-		Answer    string `db:"answer"`
-		At        string `db:"answered_at"`
-	}
-	if err := s.reader().SelectContext(ctx, &rows, `
+// answeredAsksSQL: every comparison of a sender is lower(subscriber_id) = lower(..), the expression of idx_board_messages_sender_lower (project, lower(subscriber_id), id), so the answer lookup and the "asker posted since"
+// check are seeks, not walks over the board's messages (task #26743: about 250 ms a request on a 300k-message board).
+const answeredAsksSQL = `
 		SELECT a.message_id AS message_id, a.asker AS asker, m.id AS reply_id, m.content AS answer, m.created_at AS answered_at
 		FROM board_asks a
 		JOIN board_replies r ON r.project = a.project AND r.reply_to = a.message_id
@@ -49,7 +37,23 @@ func (s *Store) AnsweredAsksOf(ctx context.Context, project, member string, now 
 		  AND m.id = (SELECT MAX(m2.id) FROM board_replies r2 JOIN board_messages m2 ON m2.project = r2.project AND m2.id = r2.message_id
 		              WHERE r2.project = a.project AND r2.reply_to = a.message_id AND lower(m2.subscriber_id) = lower(?) AND COALESCE(m2.is_system, 0) = 0)
 		  AND NOT EXISTS (SELECT 1 FROM board_messages x WHERE x.project = a.project AND x.id > m.id AND lower(x.subscriber_id) = lower(a.asker) AND COALESCE(x.is_system, 0) = 0)
-		ORDER BY m.id LIMIT ?`,
+		ORDER BY m.id LIMIT ?`
+
+// AnsweredAsksOf are the questions of the board asked less than askMaxAge ago that member answered with a reply (reply_to) and whose asker has posted nothing since the answer, oldest answer first, at most limit
+// (#19923: the cap is applied in the query, so a board with thousands of old questions reads no more than limit rows and the cost does not grow with the questions). A question closed by hand is not listed, and neither is one whose
+// asker posted anything on the board after the answer (the agent acted), or whose linked task finished; a question the Operator reopened counts from the reopening. Two queries per board, whatever the number of questions.
+func (s *Store) AnsweredAsksOf(ctx context.Context, project, member string, now time.Time, limit int) ([]AnsweredAsk, error) {
+	if limit < 1 {
+		return nil, nil
+	}
+	var rows []struct {
+		MessageID int64  `db:"message_id"`
+		Asker     string `db:"asker"`
+		ReplyID   int64  `db:"reply_id"`
+		Answer    string `db:"answer"`
+		At        string `db:"answered_at"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, answeredAsksSQL,
 		project, now.Add(-askMaxAge).UTC().Format(timefmt.Layout), member, member, member, member, limit); err != nil {
 		return nil, err
 	}
