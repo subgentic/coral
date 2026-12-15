@@ -127,9 +127,26 @@ function fresh() { const host = doc.createElement('div'); doc.body.append(host);
     await until(() => btn(host, 'Connect'), 'the plan');
     btn(host, 'Connect').click();
     await until(() => host.querySelector('[role="alert"]'), 'the failure');
-    assert.equal(host.querySelector('[role="alert"]').textContent, 'Could not connect.');
+    assert.equal(host.querySelector('[role="alert"]').textContent, 'Set up did not finish.');
+    assert.equal(host.querySelector('.ssh-failure-detail').open, false);
+    assert.match(host.querySelector('.ssh-failure-detail').textContent, /Could not connect\./);
     assert.equal(runBody, null);
     assert.equal(btn(host, 'Set up'), undefined, 'a failed connect offers Set up');
+    btn(host, 'Edit').click();
+    await until(() => $(host, '#ssh-host'), 'Edit returns to the form');
+    assert.equal($(host, '#ssh-host').value, 'user@box.example.com');
+    $(host, 'form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+    await until(() => btn(host, 'Connect'), 'the edited plan');
+    btn(host, 'Connect').click();
+    await until(() => btn(host, 'Retry'), 'the failed edited plan');
+    const plansBefore = calls.filter(c => c.path.endsWith('/plan')).length;
+    const connectsBefore = calls.filter(c => c.path.endsWith('/connect')).length;
+    btn(host, 'Retry').click();
+    await until(() => btn(host, 'Connect'), 'Retry returns a fresh plan to review');
+    assert.equal(calls.filter(c => c.path.endsWith('/plan')).length, plansBefore + 1);
+    assert.equal(calls.filter(c => c.path.endsWith('/connect')).length, connectsBefore, 'Retry does not skip Connect or confirmation');
+    assert.equal(runBody, null);
+
 }
 
 // ── an empty form says what to do and sends nothing ───────────────────────────────────────────────
