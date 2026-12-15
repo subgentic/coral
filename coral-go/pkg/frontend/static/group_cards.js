@@ -157,7 +157,7 @@ function _renderWorkflowCard(wfName, wfSessions) {
 }
 
 // One flat folder group: standalone agents in team mode, all folder agents when grouping by team is off.
-function _renderFolderGroup(groupName, groupSessions) {
+function _renderFolderGroup(groupName, groupSessions, endChevron) {
     let html = '';
         const sorted = _sortByOrder(groupSessions);
         const changed = sorted.reduce((n, s) => n + (Number(s.changed_file_count) || 0), 0); // what its agents have changed, from the count the feed already carries (#10386, Beta: a folder row said nothing of the work in it)
@@ -196,8 +196,8 @@ function _renderFolderGroup(groupName, groupSessions) {
         const tagDots = renderFolderTagPills(fTags);
         const groupWorkDir = groupDirRaw;
         const copyBtn = `<button class="btn btn-quiet btn-icon btn-xs folder-copy-btn" data-on-click="folder-copy" data-dir="${escapeAttr(groupWorkDir)}" title="Copy path">${SVGO.o4}${_mk3}`;
-        html += `<li class="session-group-header" data-group-name="${escapeAttr(groupName)}" data-on-click="group-collapse" data-group="${escapeAttr(groupName)}"${_collapseAttrs(collapsed)}>${CHEVRON_DECO}
-            <div class="group-header-text"><div class="group-name-line">${FOLDER_GROUP_ICON}<span class="group-name-text" title="${escapeAttr(keyLabel(groupName))}">${_rowNameWithServer(groupName)}</span>${countBadge}</div>${_rowServerLine(groupName)}</div>${tagDots}<span class="session-name-spacer"></span>${copyBtn}${groupKebab}</li>`;
+        html += `<li class="session-group-header" data-group-name="${escapeAttr(groupName)}" data-on-click="group-collapse" data-group="${escapeAttr(groupName)}"${_collapseAttrs(collapsed)}>${endChevron ? '' : CHEVRON_DECO}
+            <div class="group-header-text"><div class="group-name-line">${FOLDER_GROUP_ICON}<span class="group-name-text" title="${escapeAttr(keyLabel(groupName))}">${_rowNameWithServer(groupName)}</span>${countBadge}</div>${_rowServerLine(groupName)}</div>${tagDots}<span class="session-name-spacer"></span>${copyBtn}${groupKebab}${endChevron || ''}</li>`;
 
         if (!collapsed && sorted.length) {
             html += _renderAgentListWithSubgroups(sorted, groupWorkDir, false, groupName, true);
@@ -206,7 +206,8 @@ function _renderFolderGroup(groupName, groupSessions) {
 }
 
 // The groups of a list of sessions as markup: teams, workflows and folders (team first), or flat folders when grouping by team is off; with pins, pinned folders that have no agent here are listed too.
-export function _renderGroups(sessions, groupByTeam, withPins = true) {
+// endChevron: the markup of the chevron the desktop Teams view's folder rows end with, in a team row's fold spot (task #26838: the Operator wanted it there only; the Agents view keeps it first).
+export function _renderGroups(sessions, groupByTeam, withPins = true, endChevron = false) {
     let html = '';
 
     if (groupByTeam) {
@@ -251,7 +252,7 @@ export function _renderGroups(sessions, groupByTeam, withPins = true) {
     // Step 3: Render standalone agents grouped by folder
     const sortedFolders = localFirst(_sortGroups(Object.entries(standaloneByFolder)));
     for (const [groupName, groupSessions] of sortedFolders) {
-        html += _renderFolderGroup(groupName, groupSessions);
+        html += _renderFolderGroup(groupName, groupSessions, endChevron);
     }
 
     } else {
@@ -270,7 +271,7 @@ export function _renderGroups(sessions, groupByTeam, withPins = true) {
 
     const sortedGroups = localFirst(_sortGroups(Object.entries(groups)));
     for (const [groupName, groupSessions] of sortedGroups) {
-        html += _renderFolderGroup(groupName, groupSessions);
+        html += _renderFolderGroup(groupName, groupSessions, endChevron);
     }
 
     } // end if/else groupByTeam
