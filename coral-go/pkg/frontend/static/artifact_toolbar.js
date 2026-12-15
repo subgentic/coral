@@ -16,8 +16,8 @@ export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
             if (e.key !== 'Escape') return false;
             if (document.querySelector('.preview-tab.active')?.dataset.tabId !== String(tab.id) || !pane.getClientRects().length || e.target.closest?.('.xterm')) return false;
             return closeEscapeLayer(e, pane, () => {
-                // Full screen is the phone's top layer; its docked file stays for the next Escape.
-                if (pane.classList.contains('preview-phone-full')) {
+                // Restore an expanded preview first; its docked file stays for the next Escape.
+                if (pane.classList.contains('preview-phone-full') || pane.closest('.live-body')?.classList.contains('preview-maximised')) {
                     const toggle = document.getElementById('preview-max-btn');
                     toggle?.click(); toggle?.focus({ preventScroll: true });
                 } else close();
