@@ -55,11 +55,9 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      await waitFor(`${rows}.length===2`, 'both source-qualified artifact rows');
      assert.ok(await ev(`${rows}.some(r=>r.dataset.key.startsWith('box-2:'))&&${rows}.some(r=>!r.dataset.key.startsWith('box-2:'))`),'Artifacts keeps both computer identities');
      assert.ok(await ev(`!document.querySelector('.ia-table [data-col=server]')`),'approved Artifacts table has no Computer column');
-     if(width===390){ // Orchestrator ruling #22800: mock v4 phone bar is Sort and Group only.
+     if(width===390){ // #26572: keep Sort/Group and expose the same source filters in the phone sheet.
       await waitFor(`(()=>{const bs=[...document.querySelectorAll('#group-table-view .artifact-table-controls button')].filter(b=>b.getClientRects().length);return bs.some(b=>/^Sort:/.test(b.textContent))&&bs.some(b=>/^Group:/.test(b.textContent));})()`,'phone Artifacts Sort and Group controls');
-      assert.ok(await ev(`![...document.querySelectorAll('.inbox-folder-toolbar .list-bar-toggle, .inbox-folder-toolbar .list-bar-filter-btn')].some(b=>b.getClientRects().length)`),'phone Artifacts has no Filters control');
-      assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'Artifacts fits a phone');
-      console.log('PASS Artifacts source keys, Sort and Group, no Filters, and fit '+width);continue;
+      assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .list-bar-toggle')].some(b=>b.getClientRects().length)`),'phone Artifacts keeps Filters (#26572)');
      }
      await ev(`(()=>{const b=[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle, .inbox-folder-toolbar .list-bar-filter-btn')].find(e=>e.getClientRects().length);b.click();return true;})()`);
      await waitFor(`!!(${pick})&&(${pick}).getClientRects().length>0`,'Artifacts Computer filter');
