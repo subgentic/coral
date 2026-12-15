@@ -287,7 +287,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
         + (ctxHigh ? `, context ${s.context_pct >= 100 ? 'full' : Math.round(s.context_pct) + '%'}` : '')
         + (unreadCount > 0 ? `, ${unreadCount} unread` : '')
         + (heldChip ? ', message held' : ''); // the row's one chip says it in words: the name says it too (QA Engineer, #9723)
-    const stuckClass = stateInfo.key === 'stuck' || stateInfo.key === 'blocked' ? ' is-stuck' : '';
+    const stuckClass = stateInfo.dot === 'stuck' ? ' is-stuck' : ''; // Stuck, Blocked and a failed last turn (task #26727) wear Stuck's dot
     const asking = !s.sleeping && !!loadedModule('./operator_asks.js')?.operatorAsks().some(a => a.board === s.board_project && a.asker === (s.board_subscriber_id || s.name)); // a question of this agent's waits in Needs you (#22093's items): amber too
     const [markClass, markWord0] = s.sleeping ? MARK.sleep : stateInfo.attention || asking ? MARK.need : /^(working|compacting)$/.test(stateInfo.key) ? MARK.work : MARK.idle;
     const markWord = s.sleeping && s.sleep_reason === 'coral_stopped' ? 'Asleep since Coral restarted' : markWord0; // what the Sleeping chip's title said (#10057)

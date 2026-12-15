@@ -55,7 +55,7 @@ let _waking = false;
 const DESTRUCTIVE_SELECTOR = actionSelector(DESTRUCTIVE_ACTIONS) + ',[data-action="restart"]';
 
 /** States in which the target is attached and may receive input. */
-const LIVE_STATES = new Set(['working', 'waiting', 'check', 'stuck', 'blocked', 'your-turn', 'idle']);
+const LIVE_STATES = new Set(['working', 'waiting', 'check', 'stuck', 'blocked', 'turn-failed', 'your-turn', 'idle']);
 
 const PILL_TEXT = {
     loading: 'Connecting…',
@@ -64,6 +64,7 @@ const PILL_TEXT = {
     check: 'Check terminal',
     stuck: 'Stuck',
     blocked: 'Blocked',
+    'turn-failed': 'Last turn failed', // task #26727: the turn ended on an error, not Ready for input
     'your-turn': 'Ready for input',
     idle: 'Idle',
     sleeping: 'Sleeping',
@@ -73,7 +74,7 @@ const PILL_TEXT = {
 };
 const TITLE_GLYPH = {
     // Existing title glyph contract kept (● ⏸ ○ ◌ ✕); only the new states are added.
-    working: '●', waiting: '⏸', check: '⏸', stuck: '!', blocked: '!', 'your-turn': '◯', idle: '○', sleeping: '◌', ended: '✕',
+    working: '●', waiting: '⏸', check: '⏸', stuck: '!', blocked: '!', 'turn-failed': '!', 'your-turn': '◯', idle: '○', sleeping: '◌', ended: '✕',
     reconnecting: '…', loading: '…', 'not-found': '?',
 };
 
@@ -301,7 +302,7 @@ function _setState(next) {
     _state = next;
     const pill = document.getElementById('terminal-state-pill');
     if (pill) {
-        pill.dataset.state = next;
+        pill.dataset.state = next === 'turn-failed' ? 'stuck' : next; // a failed last turn wears Stuck's red pill (task #26727): the words say which
         pill.textContent = PILL_TEXT[next] || next;
         pill.hidden = false;
     }
@@ -385,7 +386,7 @@ function _applyLiveState(s) {
     _lastSession = s;
     // Same resolver and vocabulary as the dashboard rows (never "ended" here:
     // the popout's own lifecycle decides that).
-    const KEY_TO_POPOUT = { sleeping: 'sleeping', stuck: 'stuck', needs_input: 'waiting', check_terminal: 'check', blocked: 'blocked',
+    const KEY_TO_POPOUT = { sleeping: 'sleeping', stuck: 'stuck', needs_input: 'waiting', check_terminal: 'check', blocked: 'blocked', turn_failed: 'turn-failed',
                             your_turn: 'your-turn', working: 'working', idle: 'idle' };
     let next = KEY_TO_POPOUT[presentationSessionState(s)] || 'idle';
     if (_terminalDown && next !== 'sleeping') next = 'reconnecting';

@@ -87,7 +87,10 @@ func (m *BoardHealthMonitor) deviationItems(ctx context.Context, project string,
 				Problem: fmt.Sprintf("#%d has been in progress for %s; the usual is %s (median of %s, 90th percentile %s)", t.ID, teamhealth.Age(age), teamhealth.Age(u.Median), whose, teamhealth.Age(u.P90)),
 				Suggest: "check on it"})
 		}
-		// B: silent longer than its usual gap between posts
+		// B: silent longer than its usual gap between posts; not while it is in a coral-board wait, which C judges (task #26727: a plain wait was read as silence)
+		if waitingIn(waits, agent) {
+			continue
+		}
 		events := []time.Time{claimed}
 		if posts, err := m.store.TaskPostTimes(ctx, project, agent, t.ID, claimed); err == nil {
 			events = append(events, posts...)
@@ -186,4 +189,14 @@ func (m *BoardHealthMonitor) markDeviationsShown(ctx context.Context, project, t
 			_ = m.store.MarkHealthEscalated(ctx, project, d.rule, d.target, d.subject, now)
 		}
 	}
+}
+
+// waitingIn says whether agent has an active registered wait among waits (a message, a task, a commit or the Operator).
+func waitingIn(waits []board.RegisteredWait, agent string) bool {
+	for _, w := range waits {
+		if board.SameIdentity(w.SubscriberID, agent) {
+			return true
+		}
+	}
+	return false
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/ptr"
 	"github.com/subgentic/coral/internal/ptymanager"
+	"github.com/subgentic/coral/internal/sessionstate"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -535,6 +536,9 @@ func (h *SessionsHandler) liveSessionRowsBefore4713(r *http.Request, trace *phas
 			"waiting_for_input":     state.NeedsInput,
 			"needs_login":           state.NeedsLogin,
 			"awaiting_user":         state.AwaitingUser,
+			"last_turn_failed":      state.LastTurnFailed, // new in task #26727, here too: the same fields from the same state
+			"last_error_words":      nilIf(!state.LastTurnFailed, sessionstate.ErrorClassWords(state.LastErrorClass)),
+			"last_turn_failed_at":   timeIf(state.LastTurnFailed, state.LastStop),
 			"not_started":           state.NotStarted,
 			"starting":              agentStarting(agent.AgentType, startedEv(latestEv, started[sid]), sessionAgeSeconds(createdAtMap[sid]), liveSleeping[sid], liveArchived[sid], state.NotStarted),
 			"created_at":            createdAtMap[sid], // new in #6058, here too: a fixed time

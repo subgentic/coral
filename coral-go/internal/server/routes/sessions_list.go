@@ -18,6 +18,7 @@ import (
 	"github.com/subgentic/coral/internal/ptr"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/safego"
+	"github.com/subgentic/coral/internal/sessionstate"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -593,6 +594,9 @@ func (h *SessionsHandler) agentRow(trace *phaseTrace, agent AgentInfo, lv liveIn
 		"notices_holding":       noticesHolding,
 		"needs_login":           state.NeedsLogin,
 		"awaiting_user":         state.AwaitingUser,
+		"last_turn_failed":      state.LastTurnFailed,                                                             // its latest turn ended on an error, not with an answer (task #26727): false is said, so a row that heals never keeps an old true
+		"last_error_words":      nilIf(!state.LastTurnFailed, sessionstate.ErrorClassWords(state.LastErrorClass)), // which error in plain words (task #26727), never the provider's text
+		"last_turn_failed_at":   timeIf(state.LastTurnFailed, state.LastStop),
 		"compacting":            state.Compacting, // Claude's PreCompact until the compaction is over (#19090)
 		"not_started":           state.NotStarted,
 		"starting":              agentStarting(agent.AgentType, startedEv(latestEv, d.started[sid]), sessionAgeSeconds(lv.createdAt[sid]), lv.sleeping[sid], lv.archived[sid], state.NotStarted || startupReady),

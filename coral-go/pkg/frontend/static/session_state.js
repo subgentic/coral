@@ -119,6 +119,8 @@ function formatStaleness(seconds) {
     stuck:          { label: 'Stuck',          dot: 'stuck',     pill: 'Stuck',          pillClass: 'stuck',     chip: 'error',       attention: true },
     // row.blocked (#13486): its CLI refuses to work, so neither Idle nor Ready; it wears Stuck's dot and pill, the words say why.
     blocked:        { label: 'Blocked',        dot: 'stuck',     pill: 'Blocked',        pillClass: 'stuck',     chip: 'error',       attention: true },
+    // last_turn_failed (task #26727): the turn ended on an error, not with an answer, so it is not Ready for input: Stuck's dot and pill, the words say which error.
+    turn_failed:    { label: 'Last turn failed', dot: 'stuck',  pill: 'Turn failed',    pillClass: 'stuck',     chip: 'error',       attention: true },
     needs_input:    { label: 'Needs input',    dot: 'waiting',   pill: 'Needs input',    pillClass: '',          chip: 'needs-input', attention: true },
     check_terminal: { label: 'Check terminal', dot: 'waiting',   pill: 'Check terminal', pillClass: '',          chip: 'needs-input', attention: true },
     your_turn:      { label: 'Ready for input', dot: 'your-turn', pill: null,            pillClass: '',          chip: '',            attention: false },
@@ -160,6 +162,7 @@ export function deriveSessionState(s, opts = {}) {
     if (s.waiting_for_input) return 'needs_input';
     if (s.not_started) return 'check_terminal';
     if (blockedWords(s)) return 'blocked'; // its turns do no work: not Ready for input, not Idle (#13486); a question it asks still wins above
+    if (s.last_turn_failed === true && !s.working) return 'turn_failed'; // its last turn ended on an error (task #26727): the next prompt clears it on the server
     const availability = getCachedAgentAvailability(s)?.availability;
     if (availability === 'waiting' && !s.working) return 'waiting_on';
     if (availability === 'task_idle') return 'task_idle';
@@ -209,6 +212,7 @@ export function sessionStateInfo(s, opts) {
         info.label = why === 'Blocked' ? 'Blocked' : `Blocked: ${why}`;
         info.short = why === 'Blocked' ? 'Blocked' : 'Blocked: Codex refuses its model'; // a phone row's one line has no room for a 64-character model name: the name stays in the label (the dot's name, the row's title)
     }
+    if (key === 'turn_failed' && s.last_error_words) info.label += `: ${s.last_error_words}`; // the server's words for the error's class (sessionstate.ErrorClassWords), never the provider's text
     if (key === 'usage_limit') Object.assign(info, loadedModule('./usage_limit.js').usageLimitState(s, escapeHtml));
     // What the agent itself says it waits on (#3481): its permission, question, plan or
     // input request. A prompt Coral only saw on the screen has no kind: plain Needs input.

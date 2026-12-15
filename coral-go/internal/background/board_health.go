@@ -14,6 +14,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/jsonl"
 	"github.com/subgentic/coral/internal/naming"
+	"github.com/subgentic/coral/internal/sessionstate"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/teamhealth"
 )
@@ -257,6 +258,7 @@ func (m *BoardHealthMonitor) composeCheck(ctx context.Context, project, orch str
 	reviewers, _ := m.store.Reviewers(ctx, project)
 	idle, agents, idleNoWork := m.idleItems(ctx, subs, bySession, orch, busyAgents(tasks), waiting, now)
 	items = append(items, m.dialogItems(ctx, project, subs, bySession, orch, now)...) // an agent stopped at a dialog goes first (#11431)
+	items = append(items, m.failedTurnItems(ctx, subs, bySession, orch, now)...)      // an agent whose last turn failed, at once (task #26727)
 	items = append(items, idle...)
 	items = append(items, m.offBooksItems(ctx, project, orch, subs, bySession, tasks, now)...) // work done off the books (#7793)
 	items = append(items, reviewItems(reviews, reviewers, parked, idleNoWork)...)
@@ -385,6 +387,34 @@ func (m *BoardHealthMonitor) dialogItems(ctx context.Context, project string, su
 	return items
 }
 
+// failedTurnItems: 0. an agent (not the orchestrator, who is reading this) whose last turn ended on an error and that is idle since: nothing it was asked was done, and it waits for nobody, so it is named at
+// the next check, with no idle threshold (task #26727). Its key's state is the failed stop, so the same streak is said once (the check goes out on news) and a later failure is news again; idleItems leaves it out.
+func (m *BoardHealthMonitor) failedTurnItems(ctx context.Context, subs []board.Subscriber, bySession map[string]AgentInfo, orch string, now time.Time) []teamhealth.Item {
+	var items []teamhealth.Item
+	for _, sub := range subs {
+		a, live := bySession[sub.SessionName]
+		if !live || board.SameIdentity(sub.SubscriberID, orch) {
+			continue
+		}
+		sig, known := m.signal(ctx, a.SessionID)
+		if !known || !failedIdle(sig) {
+			continue
+		}
+		problem := fmt.Sprintf("its last turn failed %s ago and it is idle", teamhealth.Age(now.Sub(sig.FailedAt)))
+		if w := sessionstate.ErrorClassWords(sig.ErrorClass); w != "" {
+			problem += " (" + w + ")"
+		}
+		items = append(items, teamhealth.Item{Rank: 0, Age: now.Sub(sig.FailedAt), Agent: teamhealth.Name(sub.SubscriberID), Problem: problem,
+			Suggest: "read its terminal for the error, then send the task again or fix what it needs", Key: "failed|" + sub.SubscriberID, State: sig.FailedAt.UTC().Format(time.RFC3339Nano)})
+	}
+	return items
+}
+
+// failedIdle: the agent's last turn failed and nothing has happened since (no new turn, no question open).
+func failedIdle(sig agentSignal) bool {
+	return sig.TurnFailed && !sig.InTurn && !sig.NeedsInput && !sig.FailedAt.IsZero()
+}
+
 // busyAgents: the assignees of a task in progress or pending.
 func busyAgents(tasks []board.Task) map[string]bool {
 	busy := map[string]bool{}
@@ -421,6 +451,9 @@ func (m *BoardHealthMonitor) idleItems(ctx context.Context, subs []board.Subscri
 		}
 		if sig.NeedsInput && !sig.InTurn {
 			continue // at a dialog: dialogItems names it, at the top, once it has been there long enough (#11431)
+		}
+		if failedIdle(sig) {
+			continue // its last turn failed: failedTurnItems names it, at once (task #26727)
 		}
 		if sig.InTurn || sig.NeedsInput || sig.Since.IsZero() || now.Sub(sig.Since) < m.idleAfter {
 			continue

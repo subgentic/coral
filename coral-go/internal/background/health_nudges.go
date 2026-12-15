@@ -57,6 +57,10 @@ type agentSignal struct {
 	InTurn, NeedsInput bool
 	Since              time.Time // when its current state began
 	LastEvent          time.Time // its latest hook event
+	// TurnFailed: its latest turn ended on an error, not with an answer (task #26727, from #26726's stop detail); FailedAt is that stop, ErrorClass which error (sessionstate.ErrorClass) or "".
+	TurnFailed bool
+	FailedAt   time.Time
+	ErrorClass string
 }
 
 // hookSignal reads an agent's state from its hook events. An agent with none is unknown: the
@@ -72,7 +76,11 @@ func hookSignal(ts *store.TaskStore) func(ctx context.Context, sessionID string)
 			in.Events = append(in.Events, ev.StateEvent())
 		}
 		st := sessionstate.Derive(in)
-		return agentSignal{InTurn: st.InTurn, NeedsInput: st.NeedsInput, Since: st.Since, LastEvent: st.LastEvent}, true
+		sig := agentSignal{InTurn: st.InTurn, NeedsInput: st.NeedsInput, Since: st.Since, LastEvent: st.LastEvent}
+		if st.LastTurnFailed {
+			sig.TurnFailed, sig.FailedAt, sig.ErrorClass = true, st.LastStop, st.LastErrorClass
+		}
+		return sig, true
 	}
 }
 
@@ -171,7 +179,8 @@ type healthRun struct {
 	now                                    time.Time
 	claimed, statused, escalated, renudged []string
 	budgetHit                              bool
-	taskWaits                              map[int64]bool // tasks marked waiting (task wait-on, #21697)
+	taskWaits                              map[int64]bool  // tasks marked waiting (task wait-on, #21697)
+	waiting                                map[string]bool // members in a registered coral-board wait (a message, a task, a commit, the Operator): waiting is not silence (task #26727)
 }
 
 // take spends one automatic action (board.TakeHealthAction: the cooldown, the per-agent and team limits), and
@@ -219,7 +228,7 @@ func (h *HealthNudges) runProject(ctx context.Context, project string, bySession
 			taskWaits[t.ID] = true
 		}
 	}
-	r := &healthRun{h: h, project: project, hs: hs, now: h.now(), taskWaits: taskWaits}
+	r := &healthRun{h: h, project: project, hs: hs, now: h.now(), taskWaits: taskWaits, waiting: waiting}
 	for _, sub := range subs {
 		a, live := bySession[sub.SessionName]
 		if !live {
@@ -307,7 +316,7 @@ func (r *healthRun) statusNudges(ctx context.Context, sub board.Subscriber, a Ag
 		return
 	}
 	for _, t := range mine {
-		if r.taskWaits[t.ID] {
+		if r.taskWaits[t.ID] || r.waiting[sub.SubscriberID] { // a plain coral-board wait counts too: the agent stopped on purpose, its wait has rules of its own (task #26727)
 			h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, fmt.Sprint(t.ID)) // it waits on someone: no nudge, and none carried over to when the wait ends
 			continue
 		}
