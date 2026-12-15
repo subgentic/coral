@@ -23,7 +23,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 window.__closes = []; window.__refuse = ''; const orig = window.fetch.bind(window);
                 window.fetch = (u, o) => { const url = String(u); const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
                     if (url === '/api/operator-asks') { const snap = window.__asks.slice(); return new Promise(r => setTimeout(r, window.__askDelay || 0)).then(() => json(snap)); } // the list as it was when asked, answered after __askDelay (a slow read)
-                    if (/^\\/api\\/board\\/[^/]+\\/messages$/.test(url) && o && o.method === 'POST') { window.__asks = []; return json({ id: 99 }); }
+                    if (/^\\/api\\/board\\/[^/]+\\/(?:messages|asks\\/\\d+\\/answer)$/.test(url) && o && o.method === 'POST') { window.__asks = []; return json({ id: 99 }); }
                     const m = /^\\/api\\/board\\/([^/]+)\\/asks\\/(\\d+)\\/close$/.exec(url);
                     if (m && o && o.method === 'POST') { const body = JSON.parse(o.body); window.__closes.push({ board: m[1], id: Number(m[2]), body }); if (window.__refuse) return json({ error: window.__refuse }, 409); if (body.undo) window.__asks.push({ board: 'team', board_label: 'Sprout', kind: 'ask', id: 42, asker: 'Dev', text: '@Operator may I delete the old table?', at: new Date().toISOString() }); else window.__asks = window.__asks.filter(a => !(a.kind === 'ask' && a.id === Number(m[2]))); return json({ ok: true }); }
                     return orig(u, o); }; return true; })()`);
