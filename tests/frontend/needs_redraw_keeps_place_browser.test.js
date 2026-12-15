@@ -37,7 +37,8 @@ const BASE = require('./test_base').BASE;
     await ev(framesJs(8));
     const after=await ev(`(()=>{const r=[...document.querySelectorAll('.needs-ledger .nl-row')].find(r=>r.dataset.needsKey===window.__reading.key),a=document.activeElement;return{key:a?.closest('.nl-row')?.dataset.needsKey,control:a?.className,tops:window.__scrollSpots.map(([n,t])=>({id:n.id,before:t,after:n.scrollTop})),y:r?.getBoundingClientRect().top,redrawn:window.__reading.root!==document.querySelector('.needs-ledger')}})()`);
     console.log('READING',JSON.stringify({width,trigger,before,after}));
-    if(after.tops.some(s=>Math.abs(s.after-s.before)>1))failures.push(width+' '+trigger+' scroll moved: '+JSON.stringify(after));
+    // The place is the row being read, where it sits on screen (task #26696, keep_place.js): a row that goes from ABOVE it (an ask answered elsewhere) shortens the list, so the number scrollTop moves by that row's height to hold the reading row still; what must not move is the reading row.
+    if(after.y==null||Math.abs(after.y-before.y)>1)failures.push(width+' '+trigger+' the reading row moved on screen: '+JSON.stringify({before:before.y,after}));
     if(after.key!==before.key)failures.push(width+' '+trigger+' focus left the reading row: '+JSON.stringify(after));
    }
   }
