@@ -9,12 +9,12 @@ const { coralReady } = require('./helpers/wait');
 
 const S = `(window.__coralStatic || '/static/')`;
 const BUILD = `(async () => {
-    const IT = await import(${S} + 'inbox_toolbar.js'), { state } = await import(${S} + 'state.js');
+    const IT = await import(${S} + 'inbox_toolbar.js'), { state } = await import(${S} + 'state.js'), NF = await import(${S} + 'needs_filters.js');
     state.hub = { id: 'hub-test' }; state.servers = [{ id: 'mac-a', label: 'Studio Mac', status: 'online' }, { id: 'mini-b', label: 'Mac mini', status: 'online' }];
     document.getElementById('sel-host')?.remove();
     const host = document.createElement('div'); host.id = 'sel-host'; host.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg-primary)'; document.body.append(host);
-    const tb = IT.folderToolbar({ idp: 'inbox-needs', noun: 'agent', searchLabel: 'Search waiting on you', fields: [{ type: 'select', key: 'team', id: 'inbox-needs-team', label: 'Team', values: [], labels: {}, any: 'Any team' }] }, () => {});
-    const draw = () => host.append(tb.draw({ filters: {}, options: { team: { values: ['t1', 't2'], labels: { t1: 'harbor-web', t2: 'checkout-api' } } } }));
+    const tb = IT.folderToolbar({ idp: 'inbox-needs', noun: 'agent', searchLabel: 'Search waiting on you', fields: [{ type: 'select', key: 'team', id: 'inbox-needs-team', label: 'Team', values: [], labels: {}, any: 'Any team' }], model: { EMPTY: NF.EMPTY, clean: NF.clean, chips: NF.chips, isFiltered: NF.isFiltered, without: NF.without } }, () => {});
+    const draw = () => host.append(tb.draw({ filters: { ...NF.EMPTY }, options: { team: { values: ['t1', 't2'], labels: { t1: 'harbor-web', t2: 'checkout-api' } } } }));
     draw();
     const sel = document.getElementById('inbox-needs-server');
     window.__sel = { tb, draw, state, sel, options: [...sel.options], changes: 0 };
