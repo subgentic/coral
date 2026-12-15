@@ -128,7 +128,7 @@ export function enhanceTeamSelect(select, { title = 'Team' } = {}) {
     const caret = make('span', 'team-picker-caret material-icons', 'expand_more'); caret.setAttribute('aria-hidden', 'true');
     const text = make('span', 'team-picker-trigger-text');
     btn.append(text, caret);
-    select.classList.add('team-picker-native'); select.tabIndex = -1; select.setAttribute('aria-hidden', 'true');
+    select.classList.add('team-picker-native'); select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); select.inert = true; // the value holder only: out of the Tab order and the accessibility tree for good (the censuses skip an inert control)
     select.after(btn);
     const names = () => [...select.options].map(o => ({ key: o.value, label: o.value && (!o.textContent.trim() || o.textContent.trim() === o.value) ? keyLabel(o.value) : o.textContent.trim(), placeholder: !o.value || o.value.startsWith('__'), disabled: o.disabled }));
     const sync = () => {
