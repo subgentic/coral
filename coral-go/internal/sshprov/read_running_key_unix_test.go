@@ -17,6 +17,14 @@ import (
 // Task #25919: Connect over SSH reads the API key of the running Coral itself. These tests run the real command text with sh on this computer, with a stand-in ssh that runs the one text it is given in a home
 // folder of its own, and a stand-in lsof. Nothing leaves this computer; no live Coral, never ~/.coral or :8420.
 
+// mkProgDir makes a folder that holds a program: 0755 whatever this computer's umask is (a umask of 002 would make it group-writable, and the read command rightly refuses to run a program from such a folder).
+func mkProgDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.Chmod(dir, 0o755)
+}
+
 const runKey = "k3y-0123456789abcdefghijklmnop"
 
 // fakeCoralScript is a program named coral that prints key for `api-key` (from --home's api_key when given, else $HOME/.coral/api_key).
@@ -48,7 +56,7 @@ func newKeyRig(t *testing.T) *keyRig {
 	specs[CmdReadRunningKey] = swapped
 	t.Cleanup(func() { specs[CmdReadRunningKey] = saved })
 	bin := filepath.Join(t.TempDir(), "bin")
-	if err := os.MkdirAll(bin, 0o755); err != nil {
+	if err := mkProgDir(bin); err != nil {
 		t.Fatal(err)
 	}
 	lsof := "#!/bin/sh\n[ -s \"" + home + "/lsof-pid\" ] && cat \"" + home + "/lsof-pid\"\nexit 0\n"
@@ -71,7 +79,7 @@ func (k *keyRig) read() (string, error) {
 // writeProg writes a fake coral at path (0755) and a data folder next to it holding key.
 func (k *keyRig) writeProg(path string) {
 	k.t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := mkProgDir(filepath.Dir(path)); err != nil {
 		k.t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(fakeCoralScript), 0o755); err != nil {
@@ -101,6 +109,9 @@ func TestTheKeyIsReadFromACoralOnThePathOrInAKnownPlace(t *testing.T) {
 	// on the login PATH
 	k := newKeyRig(t)
 	pathDir := t.TempDir()
+	if err := os.Chmod(pathDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	k.writeProg(filepath.Join(pathDir, "coral"))
 	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
 	t.Setenv("PATH", pathDir+":"+os.Getenv("PATH"))
@@ -182,13 +193,16 @@ func main() {
 		t.Fatal(err)
 	}
 	progDir := filepath.Join(t.TempDir(), "apps")
-	if err := os.MkdirAll(progDir, 0o755); err != nil {
+	if err := mkProgDir(progDir); err != nil {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(progDir, "coral")
 	build := exec.Command(goBin, "build", "-o", bin, src)
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Skipf("could not build the stand-in program: %v %s", err, out)
+	}
+	if err := os.Chmod(bin, 0o755); err != nil { // go build's output follows the umask (775 under 002)
+		t.Fatal(err)
 	}
 	data := filepath.Join(t.TempDir(), "data")
 	k.writeKey(data, runKey)
@@ -246,7 +260,7 @@ func TestWhatTheFarSideSaysIsNeverTakenForAKeyOrShownInAnError(t *testing.T) {
 		k := newKeyRig(t)
 		prog := "#!/bin/sh\nif [ \"$1\" = api-key ]; then printf '%s' \"" + strings.ReplaceAll(out, "\n", "\\n") + "\"; exit 0; fi\nsleep 300\n"
 		p := filepath.Join(k.home, "Applications", "Coral.app", "Contents", "MacOS", "coral")
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		if err := mkProgDir(filepath.Dir(p)); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(p, []byte(prog), 0o755); err != nil {
@@ -264,7 +278,7 @@ func TestWhatTheFarSideSaysIsNeverTakenForAKeyOrShownInAnError(t *testing.T) {
 	// a key too long for the 300-byte read is cut and no key
 	k := newKeyRig(t)
 	p := filepath.Join(k.home, "Applications", "Coral.app", "Contents", "MacOS", "coral")
-	_ = os.MkdirAll(filepath.Dir(p), 0o755)
+	_ = mkProgDir(filepath.Dir(p))
 	_ = os.WriteFile(p, []byte("#!/bin/sh\nif [ \"$1\" = api-key ]; then head -c 5000 /dev/zero | tr '\\0' a; exit 0; fi\nsleep 300\n"), 0o755)
 	if got, err := k.read(); got != "" {
 		t.Fatalf("an endless key was taken: %q %v", got, err)
@@ -326,7 +340,7 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 	}
 	put := func(k *keyRig, path, tag string, mode os.FileMode) {
 		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := mkProgDir(filepath.Dir(path)); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(path, []byte(marker(tag)), 0o755); err != nil {
@@ -380,7 +394,7 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
 	target := filepath.Join(k.home, "Cellar", "coral", "1.0", "bin", "coral")
 	put(k, target, "target", 0o755)
-	if err := os.MkdirAll(filepath.Dir(local(k)), 0o755); err != nil {
+	if err := mkProgDir(filepath.Dir(local(k))); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink("../../Cellar/coral/1.0/bin/coral", local(k)); err != nil {
@@ -395,7 +409,7 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
 	target = filepath.Join(k.home, "Cellar", "coral", "1.0", "bin", "coral")
 	put(k, target, "target", 0o777)
-	if err := os.MkdirAll(filepath.Dir(local(k)), 0o755); err != nil {
+	if err := mkProgDir(filepath.Dir(local(k))); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, local(k)); err != nil {
@@ -421,7 +435,7 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 	// a link whose target is not a file (a folder, or nothing) is skipped
 	k = newKeyRig(t)
 	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
-	if err := os.MkdirAll(filepath.Dir(local(k)), 0o755); err != nil {
+	if err := mkProgDir(filepath.Dir(local(k))); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Join(k.home, "nowhere"), local(k)); err != nil {
