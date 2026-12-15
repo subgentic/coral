@@ -49,7 +49,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
                 const row = b.closest('.desktop-team-line'), menu = row?.querySelector('.group-kebab-btn');
                 return { x, y, hit: (${TOUCH_AREA})(b), bg: s.backgroundColor, color: s.color, shadow: s.boxShadow,
                     hover: b.matches(':hover'), focus: b.matches(':focus-visible') && s.outlineStyle !== 'none',
-                    inset: row && row.getBoundingClientRect().right - x,
+                    inset: row && row.closest('.desktop-team-row').getBoundingClientRect().right - x,
                     clear: !row || (menu.getBoundingClientRect().right <= r.left + 1 && row.querySelector('strong').getBoundingClientRect().right <= row.querySelector('.desktop-team-tools').getBoundingClientRect().left + 1) };
             })()`);
             const rest = await look();
@@ -65,7 +65,8 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             if (!hover.hover || hover.bg !== 'rgba(0, 0, 0, 0)' || hover.shadow !== 'none' || rest.color === hover.color) problems.push(tag + ' hover should only brighten the icon');
             if (!focused.focus || focused.bg !== 'rgba(0, 0, 0, 0)') problems.push(tag + ' keyboard focus needs a ring without fill');
             if (hover.hit.w < 43.5 || hover.hit.h < 43.5) problems.push(tag + ' target smaller than 44px');
-            if (teams && (!hover.clear || hover.inset > 12 || hover.inset < 6)) problems.push(tag + ' trailing icon inset or menu overlap');
+            // Task #26605's two-button row (88 px, re-applied by task #26809): the fold's 44 px target ends at the row's edge and its › sits 6 px in from the target's left, beside the menu's ⋯, so the glyph's middle is 31 px from the edge.
+            if (teams && (!hover.clear || Math.abs(hover.inset - 31) > 1 || Math.abs(hover.hit.r - hover.x - hover.inset) > 1)) problems.push(tag + ' trailing icon inset or menu overlap');
         }
         assert.deepEqual(problems, []);
         console.log('PASS Teams and sidebar folds highlight without a fill, with 44px targets and keyboard focus');

@@ -1656,7 +1656,12 @@ button.server-update-badge { background: transparent; font: inherit; cursor: poi
 .workflow-presets-section:not([open]) { gap: 0; }
 
 .group-chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: -6px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); cursor: pointer; }
-.group-chevron:hover { background: var(--bg-hover); color: var(--text-primary); }
+button.group-chevron:is(:hover, :focus-visible, :active) { color: var(--text-primary); }
+/* Keep the desktop control's 24px box, reserving room for its invisible target. */
+@media (min-width: 601px) and (pointer: fine) {
+    button.group-chevron { position: relative; margin-block: 6px; }
+    button.group-chevron::after { content: ''; position: absolute; inset: -10px -6px -10px -14px; } /* stop at the 6px gap before the name */
+}
 .group-chevron:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .group-chevron svg { transition: transform .12s; }
 .group-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
