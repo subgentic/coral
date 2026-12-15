@@ -97,12 +97,13 @@ func exitItemsWhy(goos, backend string, agents int, wakes bool, why string) exit
 	return exitItemsKept(goos, backend, agents, 0, wakes, why)
 }
 
-// keepNote is what the title and the note say of the agents on the tmux terminal, which live in tmux sessions and keep running when Coral quits (#12360): "26 in tmux keep running", "1 in tmux keeps running".
+// keepNote is what the title and the note say of the agents on the tmux terminal, which live in tmux sessions and keep running when Coral quits (#12360): "26 agents keep running (tmux)",
+// "1 agent keeps running (tmux)". It says agents, with tmux in brackets, as the Operator asked (task #26871): "31 in tmux keep running" did not say what keeps running.
 func keepNote(kept int) string {
 	if kept == 1 {
-		return "1 in tmux keeps running"
+		return "1 agent keeps running (tmux)"
 	}
-	return fmt.Sprintf("%d in tmux keep running", kept)
+	return fmt.Sprintf("%d agents keep running (tmux)", kept)
 }
 
 // keepTip is keepNote for a tooltip, with the word agent.

@@ -327,7 +327,7 @@ func TestQuitCountsOnlyTheAgentsThatReallyStop(t *testing.T) {
 	}
 	var steps []string
 	quitKeepingAgentsPlace(srv.URL, t.TempDir(), func() { steps = append(steps, "close app") }, func() { steps = append(steps, "stop server") }, func(m string) { steps = append(steps, m) }, func() { steps = append(steps, "exit") })
-	if want := "close app|stop server|Coral quit. 4 agents will wake next time you open Coral. 26 in tmux keep running.|exit"; strings.Join(steps, "|") != want {
+	if want := "close app|stop server|Coral quit. 4 agents will wake next time you open Coral. 26 agents keep running (tmux).|exit"; strings.Join(steps, "|") != want {
 		t.Errorf("Quit says what stopped and what keeps running: %q", steps)
 	}
 }
@@ -341,10 +341,10 @@ func TestQuitTitleSaysWhatStopsAndWhatKeepsRunning(t *testing.T) {
 		note         string
 	}{
 		{"none stop, none in tmux", 0, 0, true, "Quit Coral", "Exit Coral", "Coral quit."},
-		{"3 wake, 26 in tmux", 3, 26, true, "Quit Coral (3 agents wake next time; 26 in tmux keep running)", "3 agents stop now and wake next time you open Coral. 26 agents run in tmux and keep running.", "Coral quit. 3 agents will wake next time you open Coral. 26 in tmux keep running."},
-		{"3 stop, 26 in tmux", 3, 26, false, "Quit Coral (3 agents stop; 26 in tmux keep running)", "3 agents stop now. Wake them from Coral when you want them back. 26 agents run in tmux and keep running.", "Coral quit. 3 agents stopped. Wake them from Coral when you want them back. 26 in tmux keep running."},
-		{"1 stops, 1 in tmux", 1, 1, false, "Quit Coral (1 agent stops; 1 in tmux keeps running)", "1 agent stops now. Wake it from Coral when you want it back. 1 agent runs in tmux and keeps running.", "Coral quit. 1 agent stopped. Wake it from Coral when you want it back. 1 in tmux keeps running."},
-		{"none stop, 26 in tmux: no count of stopping", 0, 26, true, "Quit Coral (26 in tmux keep running)", "Exit Coral. 26 agents run in tmux and keep running.", "Coral quit. 26 in tmux keep running."},
+		{"3 wake, 26 in tmux", 3, 26, true, "Quit Coral (3 agents wake next time; 26 agents keep running (tmux))", "3 agents stop now and wake next time you open Coral. 26 agents run in tmux and keep running.", "Coral quit. 3 agents will wake next time you open Coral. 26 agents keep running (tmux)."},
+		{"3 stop, 26 in tmux", 3, 26, false, "Quit Coral (3 agents stop; 26 agents keep running (tmux))", "3 agents stop now. Wake them from Coral when you want them back. 26 agents run in tmux and keep running.", "Coral quit. 3 agents stopped. Wake them from Coral when you want them back. 26 agents keep running (tmux)."},
+		{"1 stops, 1 in tmux", 1, 1, false, "Quit Coral (1 agent stops; 1 agent keeps running (tmux))", "1 agent stops now. Wake it from Coral when you want it back. 1 agent runs in tmux and keeps running.", "Coral quit. 1 agent stopped. Wake it from Coral when you want it back. 1 agent keeps running (tmux)."},
+		{"none stop, 26 in tmux: no count of stopping", 0, 26, true, "Quit Coral (26 agents keep running (tmux))", "Exit Coral. 26 agents run in tmux and keep running.", "Coral quit. 26 agents keep running (tmux)."},
 	} {
 		got := exitItemsKept("darwin", "pty", c.agents, c.kept, c.wakes, "")
 		if !got.oneExit || got.quit != c.quit || got.quitTip != c.tip || got.shutdown != c.quit {
