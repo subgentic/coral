@@ -66,6 +66,14 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             if (!focused.focus || focused.bg !== 'rgba(0, 0, 0, 0)') problems.push(tag + ' keyboard focus needs a ring without fill');
             if (hover.hit.w < 43.5 || hover.hit.h < 43.5) problems.push(tag + ' target smaller than 44px');
             // Task #26605's two-button row (88 px, re-applied by task #26809): the fold's 44 px target ends at the row's edge and its › sits 6 px in from the target's left, beside the menu's ⋯, so the glyph's middle is 31 px from the edge.
+            if (teams) { // the menu's ⋯ beside it: the same glyph-only hover (QA2 on task #26809)
+                const kebab = `document.querySelector('.desktop-team-tools .group-kebab-btn')`;
+                const kLook = () => ev(`(() => { const k = ${kebab}, s = getComputedStyle(k), r = k.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bg: s.backgroundColor, color: s.color, hover: k.matches(':hover') }; })()`);
+                const kRest = await kLook(); await mouse(kRest.x, kRest.y); await ev(framesJs(5)); const kHover = await kLook();
+                console.log(tag + ' menu', JSON.stringify({ kRest, kHover }));
+                if (!kHover.hover || kHover.bg !== 'rgba(0, 0, 0, 0)' || kRest.color === kHover.color) problems.push(tag + ' menu hover should only brighten the dots');
+                await mouse(rest.x, rest.y); await ev(framesJs(5));
+            }
             if (teams && (!hover.clear || Math.abs(hover.inset - 31) > 1 || Math.abs(hover.hit.r - hover.x - hover.inset) > 1)) problems.push(tag + ' trailing icon inset or menu overlap');
         }
         assert.deepEqual(problems, []);
