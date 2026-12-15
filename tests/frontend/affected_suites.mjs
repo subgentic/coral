@@ -54,12 +54,21 @@ export function removedTokens(diff) {
     return { tokens, helpers };
 }
 
+/** One capitalised word ("Waiting", "Cancel") is UI text every page says (task #26672: "Waiting" removed from server_ssh_setup.js listed 559 suites). Such a word counts only in a suite that also
+ *  names the changed file or its page: the file's stem ("server_ssh_setup") or a distinctive part of it ("ssh"). Anything longer, lowercase or with a separator (a message, a class, an id) is unchanged. */
+export const commonWord = t => /^[A-Z][a-z]{2,10}$/.test(t);
+const GENERIC = new Set(['server', 'static', 'index', 'main', 'page', 'view', 'list', 'app', 'core', 'utils', 'helpers', 'common', 'shared', 'setup', 'panel', 'modal', 'dialog', 'state', 'store', 'render', 'load', 'init']);
+export function pageWords(file) {
+    const stem = basename(file).replace(/\.[^.]+$/, '').toLowerCase();
+    return [stem, ...stem.split(/[_-]/).filter(w => w.length >= 3 && !GENERIC.has(w))];
+}
+
 /** `suites` maps a suite's path to its text. Returns { path: [why...] } for the suites a change can break. */
 export function affected({ tokens, helpers }, suites) {
     const out = new Map();
     for (const [path, full] of suites) {
         const why = [], text = full.toLowerCase(); // a suite often says the words inside a longer sentence, in another case
-        for (const [t, from] of tokens) if (text.includes(t.toLowerCase().replace(/[.:]$/, ''))) { why.push(`"${t.length > 60 ? t.slice(0, 57) + '...' : t}" (removed from ${basename(from)})`); if (why.length >= 3) break; }
+        for (const [t, from] of tokens) if (text.includes(t.toLowerCase().replace(/[.:]$/, '')) && (!commonWord(t) || pageWords(from).some(w => text.includes(w)))) { why.push(`"${t.length > 60 ? t.slice(0, 57) + '...' : t}" (removed from ${basename(from)})`); if (why.length >= 3) break; }
         for (const h of helpers) { const name = escapeRe(basename(h).replace(/\.[cm]?js$/, '')); if (new RegExp(`require\\(['"]\\./(?:helpers/)?${name}(?:\\.js)?['"]\\)|from ['"]\\./(?:helpers/)?${name}(?:\\.[cm]?js)?['"]`).test(full)) why.push(`imports ${h}`); }
         if (why.length) out.set(path, why);
     }
