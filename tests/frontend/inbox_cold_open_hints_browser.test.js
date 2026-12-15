@@ -13,6 +13,9 @@ const MAX_STATIC = 230; // 197 today on a seeded server; a guard against growth,
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev);
         await ev(`localStorage.clear(); true`);
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev);
+        const staticCount = async () => +(await ev(`performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/static/')).length`));
+        // Let startup finish (its own lazy stylesheets included) so only what the Inbox open asks for lands after the click.
+        for (let last = -1, stable = 0, i = 0; i < 150 && stable < 5; i++) { const n = await staticCount(); stable = n === last ? stable + 1 : 0; last = n; await new Promise(r => setTimeout(r, 200)); } // sleep-ok: settle poll for a network-idle check
         const t0 = +(await ev('performance.now()'));
         await ev(`window.switchNavTab('hub-inbox'); true`);
         // Wait until the static request count has been stable for 1 s.
