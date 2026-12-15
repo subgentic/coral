@@ -545,7 +545,7 @@ function retryQuietReads(onlyTeam) { // onlyTeam: a file of that team was just o
     }
     if (onlyTeam !== undefined) armQuietRetry();
 }
-function armQuietRetry() { if (!quietTimer && quietRetries.size) quietTimer = setTimeout(retryQuietReads, QUIET_RETRY_MS); }
+function armQuietRetry() { if (!quietTimer && quietRetries.size) { quietTimer = setTimeout(retryQuietReads, QUIET_RETRY_MS); quietTimer?.unref?.(); } } // unref: a Node test (jsdom) is not held open for the minute; a browser's timer id is a number (task #26800)
 /** markOpenedRead that says so on the page when the write is refused (#12742): the sentence goes to `say` (the live region) and, at most once in ten seconds, to a visible toast, so a file that stays unread is never silent. Resolves either way. A timeout or a Hub that does not open the route is no toast (#26642): the sentence stays in the live region and the read is tried again, at the next open of any file and after about a minute, at most three times. */
 export function markOpenedReadVisibly(hex, say, team = '') {
     if (quietRetries.size) retryQuietReads(team); // another file of the same team is opened: the reads that could not go through are tried again now
