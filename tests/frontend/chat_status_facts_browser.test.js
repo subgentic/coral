@@ -28,7 +28,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
             // the agent's background shells, as the route answers them (two running, one ended)
             await ev(`(() => { window.__jobs = [{ id: 1, command: 'go test -race ./internal/webhook/...', status: 'running', started_at: new Date(Date.now() - 100000).toISOString() }, { id: 2, command: 'vite --host 127.0.0.1 --port 4173', status: 'running', started_at: new Date(Date.now() - 840000).toISOString() }, { id: 3, command: 'sleep 1', status: 'stopped', exit_code: 0, started_at: new Date(Date.now() - 900000).toISOString(), ended_at: new Date(Date.now() - 800000).toISOString() }];
-                const prev = window.fetch.bind(window); window.fetch = (u, o) => /\\/background-jobs\\?/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ jobs: window.__jobs, quality: 'full' }), { headers: { 'content-type': 'application/json' } })) : prev(u, o); return true; })()`);
+                const prev = window.fetch.bind(window); window.__jobReads = 0; window.fetch = (u, o) => /\\/background-jobs\\?/.test(String(u)) ? (window.__jobReads++, Promise.resolve(new Response(JSON.stringify({ jobs: window.__jobs, quality: 'full' }), { headers: { 'content-type': 'application/json' } }))) : prev(u, o); return true; })()`);
             await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('sl', 'sl', 150, { sleeping: false }); true`);
             await ev(`window.selectLiveSession('sl', 'claude', 'sl-id', 'local'); true`);
             await ev(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true`);
@@ -71,6 +71,13 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             if (f.pop.shells !== 2 || !/go test -race/.test(f.pop.text) || !/vite --host/.test(f.pop.text) || /sleep 1/.test(f.pop.text) || !/Open Info/.test(f.pop.text) || !/Background shells \(2 running\)/.test(f.pop.title)) problems.push(`${at}the shells popover: ${JSON.stringify(f.pop)}`);
             await shot(`chat-facts-${w}-${theme}-shells-popover`);
             await ev(`document.querySelector('#chat-status-bar .chat-status-shells').click(); true`);
+            // a shell that started after the last read (the beat is 30 s, task #26851): a tap on the fact reads once at once, so the popover shows it, and so does the fact (task #26858)
+            await ev(`window.__jobs.push({ id: 4, command: 'npm run dev', status: 'running', started_at: new Date().toISOString() }); window.__jobReads = 0; document.querySelector('#chat-status-bar .chat-status-shells').click(); true`);
+            await waitFor(`/\\(3 running\\)/.test(document.querySelector('#chat-status-bar .chat-status-pop-title')?.textContent || '')`, at + 'opening the shells reads them fresh: the new shell is listed', 3000);
+            f = await read();
+            const reads = await ev(`window.__jobReads`);
+            if (f.pop.shells !== 3 || !/npm run dev/.test(f.pop.text) || f.shells?.text !== '3 shells' || reads !== 1) problems.push(`${at}a fresh read on open: ${JSON.stringify({ pop: f.pop, shells: f.shells, reads })}`);
+            await ev(`document.querySelector('#chat-status-bar .chat-status-shells').click(); window.__jobs = window.__jobs.filter(j => j.id !== 4); true`);
             // the levels: amber at 80, red at 95, "ctx full" at 100; the words say it too
             let colours = {};
             for (const [pct, words, level] of [[79, 'ctx 79%', 'ok'], [86, 'ctx 86%', 'warn'], [95, 'ctx 95%', 'full'], [97, 'ctx 97%', 'full'], [100, 'ctx full', 'full']]) {
