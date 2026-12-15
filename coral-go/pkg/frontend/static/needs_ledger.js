@@ -216,7 +216,7 @@ export function needsLedger(cfg) {
         if (file) {
             const save = cfg.saveLater?.(row), able = l => { const x = bulkActions.find(b => b.label === l); return x && !x.hidden?.([row]) && !x.disabled?.([row]) ? x : null; }, read = fresh ? able('Mark read') : able('Mark unread');
             hover = [...(save ? [{ label: 'Save for later', icon: 'bookmark', run: () => saveFile(row, save) }] : []), ...(read ? [{ label: fresh ? 'Mark read' : 'Mark unread', run: () => read.run([row]) }] : []), ...all.filter(x => x.label === 'Dismiss')];
-            more = all.filter(x => x.label === 'Open file' || x.label === 'Dismiss');
+            more = [...(cfg.decideFile?.(row) || []), ...all.filter(x => x.label === 'Open file' || x.label === 'Dismiss')]; // and the file's decisions, Approve and Request changes, as its review view has them (task #26694)
         } else {
             const SHORT = { 'Answered in chat': 'In chat', 'Open terminal': 'Terminal' }; // the mock's hover words; the ⋯ keeps the whole name
             const pickOf = isPermission ? ['Open terminal', 'Dismiss'] : isQuestion ? ['Answered in chat', 'Dismiss', 'Remove from Needs you'] : null;

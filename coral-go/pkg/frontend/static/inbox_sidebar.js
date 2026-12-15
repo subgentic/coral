@@ -706,6 +706,19 @@ export function reviewActions(row, inSaved = false) { // inSaved (#11641, #11799
     box.append(errorText); return box;
 }
 
+/** A review file's two decisions for its row's ⋯ (task #26694, the Operator: "No approve option in the menu"): Approve and Request changes, the same steps as the file's own review view. None for a file
+ *  already decided, one still waiting on its agent, or one a guest cannot decide through the Hub. An unopened file asks first, as everywhere (#11999): Open it first opens it. */
+function fileDecisions(row) {
+    if (!row || decidedWithNews(row) || stillWaitingOnAgent(row) || decisionNeedsPerson(splitKey(row.team).server)) return [];
+    const file = markHidden(row.name, { strict: true });
+    const approve = () => importOnce('./artifact_review.js').then(async ({ approveRow, sayApproved }) => { sayApproved(row.name, await approveRow(row.team, row)); sayLive(`Approved ${file}.`); })
+        .catch(e => importOnce('./notifications.js').then(m => m.showToast(`${file} was not approved: ${e?.message || 'try again'}`, true)));
+    return [
+        { label: 'Approve', title: 'Approve the file; the agent is told', run: () => isRead(row) ? approve() : showConfirmModal('Approve without opening?', `${file} has not been opened. Approve it without reading it?`, approve, () => openReview(row), { label: 'Approve', cancelLabel: 'Open it first', danger: false }) },
+        { label: 'Request changes', title: 'Say what to change; the agent is told', run: () => openReview(row, { requestChanges: true }) },
+    ];
+}
+
 /** Waiting on an agent, an ask the Operator answered or a comment the Operator sent (#19904, #19916): what its row opens, says and does; the code is a lazy module (the start path stays net zero). */
 const { openWaitItem, waitItemCell, waitItemActions } = (await importOnce('./inbox_waiting_rows.js')).make({ folderRoute, openItemRoute, moreMenu, redraw: () => renderInboxNav(true), grouped: () => agentGroup && needsTab === 'agent' });
 /** A failed run opens on its job's or workflow's page; opening it is what clears it from Needs you. */
@@ -1793,6 +1806,7 @@ function newNeedsList(rows) {
         openGoal: a => go({ view: 'inbox-goals', sub: 'goals', id: a.team, item: a.goalId }),
         
         dragFile: (node, s) => { if (!s.review || decisionNeedsPerson(splitKey(s.review.team).server)) return; node.draggable = true; node.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-coral-review', s.review.reviewKey); e.dataTransfer.effectAllowed = 'move'; dragging = s.review; }); node.addEventListener('dragend', () => { dragging = null; }); }, // a file row dragged onto Saved is saved (#11641), as the table's rows were
+        decideFile: s => fileDecisions(s.review),
         saveLater: s => s.review && !decisionNeedsPerson(splitKey(s.review.team).server) ? () => importOnce('./artifact_review.js').then(async ({ saveRow, saySaved }) => { const out = await saveRow(s.review.team, s.review); saySaved(s.review.team, s.review, out); sayLive(`Saved ${markHidden(s.review.name, { strict: true })} for later.`); }).catch(e => { showToast(e.message || 'Not saved', true); throw e; }) : null, // #22132: the row's Save for later, the same write as the bulk bar's (#11641)
         fileDraft: s => { const n = Number(s.review?.draft_count); return n > 0 ? (n === 1 ? '1 comment not sent · Draft review' : `${n} comments not sent · Draft review`) : ''; },
         
