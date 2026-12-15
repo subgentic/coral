@@ -533,17 +533,19 @@ const isQuietReadFailure = error => !!error && (error.name === 'TimeoutError' ||
 const quietRetries = new Map(); // read key -> { hex, team, tries }: reads to try again without a word
 const QUIET_RETRY_MAX = 3, QUIET_RETRY_MS = 60000;
 let quietTimer = 0;
-function retryQuietReads() {
-    clearTimeout(quietTimer); quietTimer = 0;
+function retryQuietReads(onlyTeam) { // onlyTeam: a file of that team was just opened, so only that team's reads go again (the timer sends them all)
+    if (onlyTeam === undefined) { clearTimeout(quietTimer); quietTimer = 0; }
     for (const [key, job] of [...quietRetries]) {
+        if (onlyTeam !== undefined && job.team !== onlyTeam) continue;
         quietRetries.delete(key); job.tries++;
         markOpenedRead(job.hex, job.team).catch(error => { if (isQuietReadFailure(error) && job.tries < QUIET_RETRY_MAX) { quietRetries.set(key, job); armQuietRetry(); } });
     }
+    if (onlyTeam !== undefined) armQuietRetry();
 }
 function armQuietRetry() { if (!quietTimer && quietRetries.size) quietTimer = setTimeout(retryQuietReads, QUIET_RETRY_MS); }
 /** markOpenedRead that says so on the page when the write is refused (#12742): the sentence goes to `say` (the live region) and, at most once in ten seconds, to a visible toast, so a file that stays unread is never silent. Resolves either way. A timeout or a Hub that does not open the route is no toast (#26642): the sentence stays in the live region and the read is tried again, at the next open of any file and after about a minute, at most three times. */
 export function markOpenedReadVisibly(hex, say, team = '') {
-    if (quietRetries.size) retryQuietReads(); // another file is opened: the reads that could not go through are tried again now
+    if (quietRetries.size) retryQuietReads(team); // another file of the same team is opened: the reads that could not go through are tried again now
     return markOpenedRead(hex, team).catch(error => {
         if (error?.name === 'AbortError') return; // A newer read replaced this one; no write was refused.
         const text = `Could not mark the file read: ${error && error.message ? error.message : 'try again'}`;
