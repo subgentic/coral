@@ -5,18 +5,19 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, waitFor, waitStable } = require('./helpers/wait');
+const { safePaused } = require('./helpers/paused');
 const MAX_STATIC = 115; // static requests the click on the Inbox starts: 104 with the group (about 150 without it); a guard against the group coming apart
-const MAX_JS = 70; // 63 with the group
+const MAX_JS = 80; // 68 to 72 measured over 12 cold opens with the 37-member group (a few modules vary with timing)
 const WORDS = 'which option do we ship';
 
 (async () => {
     const { client, Page, Emulation, ev, PRELOAD, install } = await connect();
-    const sleep = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: settle polls on a network-idle check below
     const api = (m, p, body) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then(async r => ({ status: r.status }))`);
     const staticCount = async () => +(await ev(`performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/static/')).length`));
-    const settle = async () => { for (let last = -1, stable = 0, i = 0; i < 150 && stable < 5; i++) { const n = await staticCount(); stable = n === last ? stable + 1 : 0; last = n; await sleep(200); } };
-    const waitText = async (want, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ev(`document.body.innerText.includes(${JSON.stringify(WORDS)})`) === want) return true; await sleep(100); } return false; };
+    const STATIC_N = `performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/static/')).length`;
+    const settle = () => waitStable(ev, STATIC_N, 'static requests settled', 1000, { timeout: 30000 });
+    const waitText = async (want, ms = 15000) => { try { await waitFor(ev, `document.body.innerText.includes(${JSON.stringify(WORDS)}) === ${want}`, `Inbox text ${want}`, { timeout: ms }); return true; } catch (e) { return false; } };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -45,17 +46,17 @@ const WORDS = 'which option do we ship';
         console.log('2. The group file fails once, then loads on the next open');
         await ev(`localStorage.clear(); true`);
         await client.Network.setBypassServiceWorker({ bypass: true }); // the page's service worker would answer /static itself, past the Fetch domain below
-        const Fetch = client.Fetch; let failed = 0;
+        const Fetch = client.Fetch; let failed = 0; let onFail; const failedP = new Promise(r => { onFail = r; });
         await Fetch.enable({ patterns: [{ urlPattern: '*inbox_sidebar.js*', requestStage: 'Request' }] });
-        Fetch.requestPaused(async ev2 => { try { if (failed < 1 && /inbox_sidebar\.js/.test(ev2.request.url)) { failed++; await Fetch.failRequest({ requestId: ev2.requestId, errorReason: 'Failed' }); } else await Fetch.continueRequest({ requestId: ev2.requestId }); } catch (e) { /* the page went away */ } });
+        safePaused(client, async ev2 => { try { if (failed < 1 && /inbox_sidebar\.js/.test(ev2.request.url)) { failed++; onFail(); await Fetch.failRequest({ requestId: ev2.requestId, errorReason: 'Failed' }); } else await Fetch.continueRequest({ requestId: ev2.requestId }); } catch (e) { /* the page went away */ } });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await settle();
         await ev(`window.switchNavTab('hub-inbox'); true`);
-        await sleep(1500); // sleep-ok: the failed fetch has no event to wait on beyond the console error
+        await failedP; await settle(); // the group file's first request was failed; settle on the network going quiet
         assert.equal(failed, 1, 'the first request for the group file was failed');
         assert.equal(await ev(`document.body.innerText.includes(${JSON.stringify(WORDS)})`), false, 'the Inbox did not draw');
         assert.equal(await ev(`typeof window.switchNavTab`), 'function', 'the page is still alive');
-        await ev(`window.switchNavTab('docs'); true`); await sleep(300); // sleep-ok: leave the tab so opening it again is a new open
+        await ev(`window.switchNavTab('docs'); true`); await waitText(false);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         assert.ok(await waitText(true), 'the Inbox opens on the next try (the failed load was forgotten)');
         await Fetch.disable();
