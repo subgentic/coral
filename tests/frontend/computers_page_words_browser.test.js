@@ -12,6 +12,8 @@ const { coralReady } = require('./helpers/wait');
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; const fs = require('node:fs'); fs.mkdirSync(d, { recursive: true }); await sleep(400); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }; // sleep-ok: a picture waits for the paint
     const click = async sel => { const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`); if (!r) return false; await client.Input.dispatchMouseEvent({ type: 'mousePressed', x: r.x, y: r.y, button: 'left', clickCount: 1 }); await client.Input.dispatchMouseEvent({ type: 'mouseReleased', x: r.x, y: r.y, button: 'left', clickCount: 1 }); return true; };
+    // a text-size change relays the table out over several frames: wait until the first name's box has held still for 8 polls (about 160 ms) before measuring or clicking (task #26624: the click's press and release fell on a moving name)
+    const settled = what => waitFor(`(() => { const b = document.querySelector('#servers-tab-body .cs-name')?.getBoundingClientRect(); const k = b ? [b.x, b.y, b.width, b.height].map(Math.round).join() : ''; window.__still = k && window.__stillKey === k ? (window.__still || 0) + 1 : 0; window.__stillKey = k; return window.__still >= 8; })()`, what, 5000);
     try {
         await setupHubWorld({ client, Page, Emulation, width: 1280, height: 800, mobile: false });
         for (const [w, mobile] of [[1280, false], [390, true]]) {
@@ -40,15 +42,16 @@ const { coralReady } = require('./helpers/wait');
                 check(`${tag}: focusing a picker leaves every row's line shown`, (await lineShown()).every(v => v === true), JSON.stringify(await lineShown()));
                 await ev(`document.activeElement.blur(); true`);
                 // 200% text (and a phone at it): the line wraps inside its column, is not cut, and the page does not scroll sideways (#13921)
-                await ev(`document.documentElement.style.fontSize = '200%'; true`); await sleep(300); // sleep-ok: the layout settles
+                await ev(`document.documentElement.style.fontSize = '200%'; true`); await settled('the list to settle at 200% text');
                 const big = await ev(`(() => ({ over: document.documentElement.scrollWidth > innerWidth + 1, lines: [...document.querySelectorAll('#servers-tab-body .cs-access-line')].map(e => { const r = e.getBoundingClientRect(), p = e.closest('td, .cs-access-wrap').getBoundingClientRect(); return { shown: getComputedStyle(e).display !== 'none', inside: r.right <= p.right + 1 && e.scrollWidth <= e.clientWidth + 1, h: Math.round(r.height) }; }) }))()`);
                 check(`${tag}: at 200% text every line is shown, whole and inside its column, with no sideways scroll`, !big.over && big.lines.length >= 1 && big.lines.every(l => l.shown && l.inside && l.h > 0), JSON.stringify(big));
                 await shot(`after-200-${w}`);
-                await ev(`document.documentElement.style.fontSize = ''; true`);
+                await ev(`document.documentElement.style.fontSize = ''; true`); await settled('the list to settle back at 100% text');
             }
             const clicked = await click('#servers-tab-body .cs-name');
-            await sleep(500); // sleep-ok: the page draws
-            check(`${tag}: a real click on the computer's name opens its page`, clicked && (await ev(`!!document.querySelector('#servers-tab-body .cs-page-name')`)), String(clicked));
+            // wait for the page, not a fixed 500 ms: on epoch at CPU x4 the page draws later than that (task #26624, red 20 of 20 there)
+            const opened = clicked && await waitFor(`!!document.querySelector('#servers-tab-body .cs-page-name')`, 'the computer page', 5000).then(() => true, () => false);
+            check(`${tag}: a real click on the computer's name opens its page`, opened, String(clicked));
             await shot(`after-page-${w}`);
         }
     } finally { await client.close(); }
