@@ -41,7 +41,7 @@ assert.ok(/coral:native-download/.test(SCRIPT), "the app's script was read from 
         await client.Network.setCookie({ name: 'native_download_session_proof', value: 'window-only', url: BASE, httpOnly: true, sameSite: 'Lax' });
         await client.Fetch.enable({ patterns: [{ urlPattern: BASE + '/api/artifacts/' + digest + '*' }] });
         safePaused(client, async ({ requestId, request }) => {
-            downloadRequests.push(request);
+            if (!new URL(request.url).pathname.endsWith('/meta')) downloadRequests.push(request); // a displayed file's watcher asks the metadata route once to learn of a deletion (0887df88f9); that is not the download (task #26714)
             await client.Fetch.fulfillRequest({ requestId, responseCode: 200, responseHeaders: [
                 { name: 'Content-Type', value: 'text/html' },
                 { name: 'Content-Disposition', value: 'attachment; filename="before-and-after.html"' }
