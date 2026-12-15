@@ -327,7 +327,7 @@ async function readComputerPage(server, { query, cursor, limit, signal, revision
     if (signal?.aborted || (revisionBound && started !== revision)) throw Object.assign(new Error('The review read was superseded.'), { name: 'AbortError' });
     if (response.status === 403 && (data.code === 'owner_only' || data.error === 'owner_only')) return { artifacts: [], total: 0, tag_counts: {}, has_more: false, ownerOnly: true };
     if (legacyExpansion && response.status === 403 && (data.code === 'path_not_allowed' || data.error === 'path_not_allowed')) throw new Error("Earlier versions aren't available through Coral Hub.");
-    if (!response.ok) throw new Error(`Review artifacts could not be read (HTTP ${response.status}).`);
+    if (!response.ok) throw Object.assign(new Error(`Review artifacts could not be read (HTTP ${response.status}).`), { status: response.status });
     // A slow list is answered 200 first and its body follows; a build that then fails writes {error} in that body, and a cut connection leaves half of it.
     if (cutOff) throw Object.assign(new Error(`The ${server} review list was cut off before it finished (HTTP ${response.status}).`), { transient: true });
     if ((data?.failed === true || typeof data?.error === 'string') && !Array.isArray(data.artifacts)) throw Object.assign(new Error(`The ${server} review list could not be built (HTTP ${response.status}): ${data.error}`), { transient: true });
@@ -483,7 +483,7 @@ export async function setReviewRead(row, read, { fresh = false, click = false } 
     });
     if (!r.ok) {
         const body = await r.json().catch(() => ({}));
-        throw new Error(body.error || `Could not mark ${read ? 'read' : 'unread'} (HTTP ${r.status}).`);
+        throw Object.assign(new Error(body.error || `Could not mark ${read ? 'read' : 'unread'} (HTTP ${r.status}).`), { status: r.status, coralReason: !!body.error });
     }
     revision++; invalidateArtifactReads();
     const hit = items.find(a => a.reviewKey === row.reviewKey);
@@ -527,12 +527,32 @@ export function settleReview(row, clearedEarlier = earlierVersions(row)) {
 }
 
 let lastReadNotice = 0;
-/** markOpenedRead that says so on the page when the write is refused (#12742): the sentence goes to `say` (the live region) and, at most once in ten seconds, to a visible toast, so a file that stays unread is never silent. Resolves either way. */
+const QUIET_STATUS = new Set([404, 405, 501, 502, 503, 504]); // the Hub (or a computer behind it) does not open the route, or did not answer in time
+/** A write that failed for a reason that says nothing about the file: a timeout, a cut connection, or a Hub that does not open the route. A refusal with Coral's own words (a 4xx reason) is not one. */
+const isQuietReadFailure = error => !!error && (error.name === 'TimeoutError' || error.transient === true || (error instanceof TypeError && /fetch|network|load failed/i.test(error.message || '')) || (QUIET_STATUS.has(error.status) && !(error.coralReason && error.status === 404)));
+const quietRetries = new Map(); // read key -> { hex, team, tries }: reads to try again without a word
+const QUIET_RETRY_MAX = 3, QUIET_RETRY_MS = 60000;
+let quietTimer = 0;
+function retryQuietReads() {
+    clearTimeout(quietTimer); quietTimer = 0;
+    for (const [key, job] of [...quietRetries]) {
+        quietRetries.delete(key); job.tries++;
+        markOpenedRead(job.hex, job.team).catch(error => { if (isQuietReadFailure(error) && job.tries < QUIET_RETRY_MAX) { quietRetries.set(key, job); armQuietRetry(); } });
+    }
+}
+function armQuietRetry() { if (!quietTimer && quietRetries.size) quietTimer = setTimeout(retryQuietReads, QUIET_RETRY_MS); }
+/** markOpenedRead that says so on the page when the write is refused (#12742): the sentence goes to `say` (the live region) and, at most once in ten seconds, to a visible toast, so a file that stays unread is never silent. Resolves either way. A timeout or a Hub that does not open the route is no toast (#26642): the sentence stays in the live region and the read is tried again, at the next open of any file and after about a minute, at most three times. */
 export function markOpenedReadVisibly(hex, say, team = '') {
+    if (quietRetries.size) retryQuietReads(); // another file is opened: the reads that could not go through are tried again now
     return markOpenedRead(hex, team).catch(error => {
         if (error?.name === 'AbortError') return; // A newer read replaced this one; no write was refused.
         const text = `Could not mark the file read: ${error && error.message ? error.message : 'try again'}`;
         if (say) say(text);
+        if (isQuietReadFailure(error)) {
+            const key = JSON.stringify([team, String(hex || '').toLowerCase()]);
+            if (!quietRetries.has(key)) { quietRetries.set(key, { hex, team, tries: 0 }); armQuietRetry(); }
+            return;
+        }
         const now = Date.now();
         if (now - lastReadNotice > 10000) { lastReadNotice = now; importOnce('./utils.js').then(m => m.showToast(text, true)).catch(() => {}); }
     });
