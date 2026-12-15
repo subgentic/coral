@@ -13,6 +13,7 @@ const MAX_STATIC = 230; // 197 today on a seeded server; a guard against growth,
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev);
         await ev(`localStorage.clear(); true`);
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev);
+        const t0 = +(await ev('performance.now()'));
         await ev(`window.switchNavTab('hub-inbox'); true`);
         // Wait until the static request count has been stable for 1 s.
         let last = -1, stable = 0;
@@ -22,11 +23,11 @@ const MAX_STATIC = 230; // 197 today on a seeded server; a guard against growth,
             await new Promise(r => setTimeout(r, 200)); // sleep-ok: settle poll for a network-idle check
         }
         const res = JSON.parse(await ev(`JSON.stringify({
-            css: performance.getEntriesByType('resource').map(e => new URL(e.name).pathname).filter(p => p.endsWith('.css') && p.startsWith('/static/')),
+            css: performance.getEntriesByType('resource').filter(e => e.startTime >= ${t0}).map(e => new URL(e.name).pathname).filter(p => p.endsWith('.css') && p.startsWith('/static/')),
             hinted: [...document.querySelectorAll('link[rel=preload][as=style]')].map(l => new URL(l.href).pathname),
             stat: performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/static/')).length })`));
         const hinted = new Set(res.hinted);
-        const unhinted = res.css.filter(p => !hinted.has(p) && !/\/css\/(style|main)\.css$/.test(p));
+        const unhinted = res.css.filter(p => !hinted.has(p));
         console.log('static', res.stat, 'css', res.css.length, 'hinted', res.hinted.length);
         check(res.hinted.length > 0, 'the Inbox prelude adds stylesheet preload hints');
         check(unhinted.length === 0, 'every stylesheet a cold Inbox open fetches was hinted: ' + unhinted.slice(0, 5).join(','));
