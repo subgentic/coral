@@ -213,6 +213,7 @@ const CROSS_SUITES = [
   'update_ui_browser.test.js', 'terminal_open_from_card_browser.test.js',
   'terminal_switch_desktop_agent_browser.test.js', 'terminal_switch_desktop_browser.test.js', 'terminal_switch_desktop_stream_browser.test.js',
   'terminal_switch_phone_agent_browser.test.js', 'terminal_switch_phone_browser.test.js', 'terminal_switch_phone_stream_browser.test.js',
+  'terminal_redraw_garble_browser.test.js',
 ];
 const TMUX_SUITES = [...TMUX_ONLY_SUITES, ...CROSS_SUITES];
 const MAIN_BACKEND = process.env.CORAL_BACKEND || 'default';
