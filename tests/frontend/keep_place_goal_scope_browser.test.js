@@ -1,0 +1,8 @@
+// #26759: the same task in two goals must keep the copy in the goal being read.
+const assert = require('node:assert/strict');
+const {connect} = require('./agent_view_harness');
+(async()=>{const {client,Page,ev,PRELOAD,install}=await connect();try{
+await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Page.navigate({url:require('./test_base').BASE+'/'});await Page.loadEventFired();await install();
+const result=await ev(`(async()=>{const h=document.createElement('div');h.style.cssText='position:fixed;top:100px;height:200px;width:400px;overflow:auto;z-index:99999';h.dataset.group='goals';document.body.append(h);const make=(goal)=>{const s=document.createElement('section');s.dataset.goalKey=goal;const r=document.createElement('div');r.className='ir-row';r.dataset.rowKey='task:shared';r.style.height='100px';r.textContent=goal;s.append(r);return s;};const a=make('goal-a'),b=make('goal-b'),space=document.createElement('div'),end=document.createElement('div');space.style.height='1000px';end.style.height='1000px';h.append(a,space,b,end);h.scrollTop=1100;const top=h.getBoundingClientRect().top;const rows=[...h.querySelectorAll('.ir-row')].map(r=>[r.dataset.rowKey,r.getBoundingClientRect().top,r.closest('[data-goal-key]').dataset.goalKey]);a.hidden=true;space.style.height='1200px';const {follow}=await import((window.__coralStatic||'/static/')+'keep_place.js');follow(h,[[h,1100,top,rows]]);const delta=b.getBoundingClientRect().top-top;h.dispatchEvent(new Event('wheel'));h.remove();return delta;})()`);
+assert.ok(Math.abs(result)<1,'keeps the shared task in goal-b at the reading position: '+result);console.log('PASS goal-scoped duplicate task anchor');
+}finally{await client.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
