@@ -79,6 +79,7 @@ func inboxPreloads(static fs.FS, startup map[string]bool) []string {
 		hints[hint] = true
 		visit(dep)
 	}
+	delete(hints, "inbox_sidebar.js") // its own members are in its file (the Inbox lazy group): never a hint to itself
 	result := make([]string, 0, len(hints))
 	for name := range hints {
 		if strings.HasPrefix(name, "./css/") {
