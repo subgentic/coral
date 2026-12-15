@@ -31,7 +31,7 @@ export const NOT_A_TOOLBAR = {
     'artifact-patch-bar': 'a .diff or .patch file in the viewer (artifact_patch.css, #26349): the file count and one View text button above the files, as the HTML preview\'s View source sits above its page, not a toolbar row',
     'av-bar': 'the version chip on the file viewer\'s one header row (artifact-comments.css, #12223): the previous and next buttons around the chip, not a row of its own',
     'cols-hidden-bar': 'the one quiet line over a table that says how many columns it left out to fit (data_table_hidden.css, #11943): a label and a menu, not a row of controls',
-    'agent-ui-expanded-bar': 'the expanded agent page\'s own frame', 'availability-toolbar': 'a status header', 'chat-find-bar': 'the in-chat find box', 'docs-toolbar': 'the docs page header', 'dt-bar': 'the table\'s selection step bar',
+    'agent-ui-expanded-bar': 'the expanded agent page\'s own frame', 'availability-toolbar': 'a status header', 'chat-find-bar': 'the in-chat find box', 'preview-find-bar': 'the in-preview find bar (preview_find.css, #26878): search input, match count and prev/next/close buttons above a markdown preview, sibling of chat-find-bar, not a list bar', 'docs-toolbar': 'the docs page header', 'dt-bar': 'the table\'s selection step bar',
     'gt-toolbar': 'the goals page header', 'hooks-bar': 'a settings row of buttons', 'item-bar': 'the item page\'s footer actions',
     'list-bar-bar': 'the list bar\'s own wrapper (its rows are the toolbar)', 'mb-select-bar': 'the message board selection bar', 'model-chip-bar': 'the composer\'s model chips',
     'preview-toolbar': 'the file preview header', 'prompt-inspection-bar': 'a card header', 'sv-bar': 'the settings save bar', 'terminal-key-bar': 'the phone terminal keys',

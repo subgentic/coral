@@ -9,6 +9,20 @@ package main
 #import <Cocoa/Cocoa.h>
 #include <stdlib.h>
 
+extern void coralEvalInWebView(const char *js);
+@interface CoralFindTarget : NSObject
+- (void)coralFind:(id)sender;
+- (void)coralFindNext:(id)sender;
+- (void)coralFindPrev:(id)sender;
+@end
+@implementation CoralFindTarget
+- (void)coralFind:(id)sender { coralEvalInWebView("window.__coralFind ? window.__coralFind.open() : (window.toggleChatFind && window.toggleChatFind())"); }
+- (void)coralFindNext:(id)sender { coralEvalInWebView("window.__coralFind && window.__coralFind.step(1)"); }
+- (void)coralFindPrev:(id)sender { coralEvalInWebView("window.__coralFind && window.__coralFind.step(-1)"); }
+@end
+static CoralFindTarget *coralFindTarget;
+static NSMenu *coralEditMenu;
+
 // setupEditMenu creates a standard Edit menu so that Cmd+A, Cmd+C, Cmd+V, Cmd+X
 // work inside the WKWebView. Without this menu, macOS doesn't route those
 // keyboard shortcuts to the web content.
@@ -34,6 +48,20 @@ void setupEditMenu() {
 
         [editMenuItem setSubmenu:editMenu];
         [mainMenu addItem:editMenuItem];
+        coralEditMenu = editMenu;
+    });
+}
+
+void coralAddEditMenuItem(const char *title, const char *key, const char *action, int target) {
+    NSString *t = [NSString stringWithUTF8String:title], *k = [NSString stringWithUTF8String:key], *a = [NSString stringWithUTF8String:action];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!coralEditMenu) return;
+        if ([t isEqualToString:@"-"]) { [coralEditMenu addItem:[NSMenuItem separatorItem]]; return; }
+        NSMenuItem *it = [coralEditMenu addItemWithTitle:t action:NSSelectorFromString(a) keyEquivalent:k];
+        if (target == 3) {
+            if (!coralFindTarget) coralFindTarget = [[CoralFindTarget alloc] init];
+            [it setTarget:coralFindTarget];
+        }
     });
 }
 
@@ -82,6 +110,13 @@ import "unsafe"
 
 func installEditMenu() {
 	C.setupEditMenu()
+	for _, it := range macEditFindItems() {
+		title, key, action := C.CString(it.Title), C.CString(it.Key), C.CString(it.Action)
+		C.coralAddEditMenuItem(title, key, action, C.int(it.Target))
+		C.free(unsafe.Pointer(title))
+		C.free(unsafe.Pointer(key))
+		C.free(unsafe.Pointer(action))
+	}
 }
 
 // installAppMenus adds the App and Window menus (task #25902). Called after installViewMenu: the Window menu comes after View.

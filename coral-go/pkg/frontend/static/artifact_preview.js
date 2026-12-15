@@ -373,6 +373,7 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
                 // The shared renderer chooses a language from the extension;
                 // artifact display names such as acceptance_report have none.
                 ctx.renderContent(body, content, isMarkdown ? 'artifact.md' : artifactPath, source.server); // the file's server: a reference in it names a file on that computer (#12373)
+                if (isMarkdown) importOnce('./preview_find.js').catch(() => {});
             }
         }
     rendered = true;

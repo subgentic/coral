@@ -57,7 +57,7 @@ export const taskText = (item) => { const title = visibleName(item.task_title); 
 
 /** The artifact's text: Markdown through the strict renderer (raw HTML shown as text, then the sanitizer), anything else as plain text. */
 export function renderText(host, content, path, server) {
-    if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { host.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'file', server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null)}</div>`; highlightCodeIn(host); linkArtifactRefsIn(host, { asWritten: true, server }); }
+    if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { host.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'file', server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null)}</div>`; highlightCodeIn(host); linkArtifactRefsIn(host, { asWritten: true, server }); importOnce('./preview_find.js').catch(() => {}); }
     else { loadStyles('artifact_viewer_header.css'); host.innerHTML = `<pre class="preview-pane-code artifact-viewer-text"><code>${escapeHtml(content)}</code></pre>`; } // the wrap rule is in the viewer's sheet: a preview that never opens the viewer loads it too (UI/UX on #15267)
 }
 

@@ -38,6 +38,15 @@ void coralSetAppZoom(double factor) {
     });
 }
 
+// coralEvalInWebView runs a short JS snippet inside the active WKWebView on the main queue (menu_darwin.go, task #26878).
+void coralEvalInWebView(const char *js) {
+    NSString *code = [NSString stringWithUTF8String:js];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        WKWebView *wk = appWebView();
+        if (wk) [wk evaluateJavaScript:code completionHandler:nil];
+    });
+}
+
 // The View menu: Actual Size, Zoom In, Zoom Out. Each one asks the page (which owns the size, saves it and draws the control); the page's own
 // handler for the keys is the backup when no menu is there.
 @interface CoralZoomTarget : NSObject

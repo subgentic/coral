@@ -1,4 +1,5 @@
 import { loadStyles } from './lazy_styles.js';
+import { importOnce } from './import_once.js';
 import { DOMPURIFY_CONFIG, sanitizeHtml, keepFragmentsInside } from './utils.js';
 
 /* A Markdown file's front matter (a skill's name, description, metadata) as a small key/value header (#16651). A workspace file can be agent-written, so its links follow the file policy as in preview_content.js (#3542). Loaded after a Markdown preview is drawn; it acts only on a text that starts with a --- line. */
@@ -23,6 +24,7 @@ export function splitMarkdownFrontMatter(text) {
 
 /** Redraws a rendered Markdown preview (a text with front matter) without it, under a key/value header; anything else is left as drawn. Values are text, never markup. */
 export async function show(body, content) {
+    importOnce('./preview_find.js').catch(() => {});
     try {
         const { facts, rest } = splitMarkdownFrontMatter(content), prose = body.firstElementChild;
         if (!facts.length || !prose || !body.isConnected) return false;
