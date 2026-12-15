@@ -14,6 +14,7 @@ import (
 	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // ServerNudgeGap is the least time between two board nudges to agents that share one local model server (task #26728): the Windows team's board notifier nudged 3 Pi agents on one llama-server within 3 s,
@@ -93,6 +94,7 @@ func (n *BoardNotifier) sendStaggered(ctx context.Context, a AgentInfo, sessName
 	n.stagger.mu.Unlock()
 	n.logger.Debug("nudge waits for its model server's slot", "session", sessName, "wait", wait)
 	go func() {
+		defer safego.Recover("notifier stagger") // a panic in send() must not end the server; the deferred cleanup below still runs first (task #26865)
 		defer func() {
 			n.stagger.mu.Lock()
 			delete(n.stagger.waiting, sessName)
