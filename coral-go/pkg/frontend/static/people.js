@@ -140,13 +140,18 @@ export function peopleIn(items, server) {
 /** Whether an item is behind this person (they made it or acted on it last). */
 export const isBehind = (item, key) => !key || item.created_person === key || item.last_person === key;
 
-/** The byline: name, "(you)" for the person looking, then where they come from. withMark puts the mark first (rows that have no mark of their own). It opens the person's card (a button for the
- *  keyboard and a screen reader). */
-export function bylineHtml(p, { withMark = false, you = true, card = true } = {}) {
+/** Whether p is the person looking, at their own computer (task #26738): a message they typed here says only "(you)", not "this computer" (the Operator: "We don't need to show this when its just me
+ *  typing"). Through the Hub, or from another computer, where they come from is still said. */
+export const typedHere = p => !!p && p.you && p.key === 'local';
+
+/** The byline: name, "(you)" for the person looking, then where they come from (not with `here: false` for the person looking at their own computer, typedHere). withMark puts the mark first (rows
+ *  that have no mark of their own). It opens the person's card (a button for the keyboard and a screen reader). */
+export function bylineHtml(p, { withMark = false, you = true, card = true, here = true } = {}) {
     if (!p) return '';
-    const label = `${p.name}${p.you && you ? ' (you)' : ''}, ${p.via}`;
+    const via = here || !typedHere(p) ? p.via : '';
+    const label = `${p.name}${p.you && you ? ' (you)' : ''}${via ? `, ${via}` : ''}`;
     const opens = card ? ` role="button" tabindex="0" data-key-click data-on-click="person-card" aria-label="${escapeAttr(label)}"` : ''; // not inside another button (a row's head): there the row opens
-    return `<span class="by" data-person="${escapeAttr(p.key)}" data-server="${escapeAttr(p.server || 'local')}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(p.via)}</span></span>`;
+    return `<span class="by" data-person="${escapeAttr(p.key)}" data-server="${escapeAttr(p.server || 'local')}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}${via ? `<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(via)}</span>` : ''}</span>`;
 }
 
 /** The same byline as a node (task #25368, the file viewer, the version list and the comment panel): built with textContent, no markup. The mark comes first; it opens the person's card like bylineHtml's. */

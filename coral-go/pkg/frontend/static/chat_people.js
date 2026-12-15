@@ -17,7 +17,7 @@ function paintBubble(el) {
     if (!entry || !label || !personUI || !writerUI) return;
     const p = writerUI.hasMultipleWriters(entry.session, entry.server) && personUI.personOf(entry.key, entry.server);
     const time = el.querySelector('.message-time');
-    label.innerHTML = p ? personUI.bylineHtml(p, { withMark: true }) : 'You';
+    label.innerHTML = p ? personUI.bylineHtml(p, { withMark: true, here: false }) : 'You'; // a message typed here says no "this computer" (task #26738)
     if (time) (p ? label : el).append(time);
     label.classList.toggle('chat-person-label', !!p);
 }

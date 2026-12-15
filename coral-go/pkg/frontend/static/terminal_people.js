@@ -98,7 +98,7 @@ export async function decorateInput(terminal, marker, input, server, session) {
         element.title = `${person.name || 'Operator'} · ${input.kind === 'pressed' ? 'pressed' : 'typed'} · ${time}`;
         element.setAttribute('aria-label', element.title);
         element.tabIndex = 0;
-        element.innerHTML = `<span class="terminal-person-label">${bylineHtml(person, { withMark: true })}<span>${input.kind === 'pressed' ? 'pressed' : 'typed'}</span><time>${escapeHtml(time)}</time></span>`;
+        element.innerHTML = `<span class="terminal-person-label">${bylineHtml(person, { withMark: true, here: false })}<span>${input.kind === 'pressed' ? 'pressed' : 'typed'}</span><time>${escapeHtml(time)}</time></span>`;
         element.firstElementChild.hidden = true;
         owner.schedule();
     };
