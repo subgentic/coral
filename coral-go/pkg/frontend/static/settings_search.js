@@ -2,14 +2,19 @@
 
 /** The search box over every row of the sections (#15058): the rows that match by label or help stay, each under its section's name; Enter (or a click on a match's name) opens the first one's section; Esc clears.
  *  opts: label and placeholder; for a dialog whose markup is not the team's (the app Settings, task #26433): rows (a selector), sectionOf(pane), openSection(id), onSearch(searching),
- *  slashKey (the '/' key in that element focuses the box) and onlyMatches (a pane's other content, its buttons and blocks, is hidden while searching, and a closed fold with a match opens). */
+ *  slashKey (the '/' key in that element focuses the box), onlyMatches (a pane's other content, its buttons and blocks, is hidden while searching, and a closed fold with a match opens)
+ *  and box (a .tsg-search already in the page, with its .tsg-search-input and .tsg-search-status: it is wired, not drawn, and what was typed before is searched at once). */
 export function searchBox(root, opts = {}) {
     const shellEl = root.querySelector('.settings-shell');
     const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-    const box = node('div', 'tsg-search'); box.setAttribute('role', 'search');
-    const input = node('input', 'field field-dense tsg-search-input'); input.type = 'search'; input.autocomplete = 'off'; input.placeholder = opts.placeholder || 'Search settings'; input.setAttribute('aria-label', opts.label || 'Search settings');
-    const status = node('p', 'tsg-search-status'); status.setAttribute('role', 'status'); status.hidden = true;
-    box.append(input, status);
+    const box = opts.box || node('div', 'tsg-search');
+    let input = box.querySelector('.tsg-search-input'), status = box.querySelector('.tsg-search-status');
+    if (!opts.box) {
+        box.setAttribute('role', 'search');
+        input = node('input', 'field field-dense tsg-search-input'); input.type = 'search'; input.autocomplete = 'off'; input.placeholder = opts.placeholder || 'Search settings'; input.setAttribute('aria-label', opts.label || 'Search settings');
+        status = node('p', 'tsg-search-status'); status.setAttribute('role', 'status'); status.hidden = true;
+        box.append(input, status);
+    }
     const ROWS = opts.rows || '.sv-row[data-key]:not(.sv-row-heading):not(.sv-row-notice)';
     const sectionOf = opts.sectionOf || (pane => pane?.dataset.section);
     const openSection = opts.openSection || (id => shellEl.querySelector(`.settings-tab[data-section="${id}"]`)?.click());
@@ -71,6 +76,7 @@ export function searchBox(root, opts = {}) {
         if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, [contenteditable=""], [contenteditable="true"]') || !input.getClientRects().length || (box.closest('.modal-header') || box).getBoundingClientRect().width <= 1) return; // not when the box is off screen (a phone's section hides the header)
         e.preventDefault(); input.focus(); input.select();
     });
+    if (input.value) apply(); // typed while this module loaded
     return box;
 }
 

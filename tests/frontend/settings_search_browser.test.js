@@ -16,7 +16,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
     const shot = async n => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(`${SHOTS}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const key = async (k, code = k, text) => { await Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, windowsVirtualKeyCode: { Enter: 13, Escape: 27, '/': 191 }[k] || 0, text }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code }); };
     const BOX = `#settings-modal input[type=search][aria-label="Search settings"]`;
-    const type = async q => { await ev(`(() => { const i = document.querySelector('${BOX}'); i.focus(); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); };
+    const type = async q => { await ev(`(() => { const i = document.querySelector('${BOX}'); i.focus(); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); await waitFor(`!document.querySelector('#settings-modal .tsg-search-status').hidden`, `the search answers "${q}" (it loads on the box's first focus)`, 4000); };
     // What the dialog shows: the box and the header, the sections whose rows are on screen with those rows, the status line
     const read = () => ev(`(() => {
         const m = document.getElementById('settings-modal'), i = document.querySelector('${BOX}'), head = m.querySelector('.modal-header'), title = document.getElementById('settings-title');
