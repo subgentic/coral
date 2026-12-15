@@ -148,7 +148,8 @@ function escapeViewer() {
 
 /** Render an artifact's text: Markdown through the strict renderer, anything else as plain text. */
  function renderArtifactText(el, content, path, server) {
-    if (/\.(?:md|markdown|mdown)$/i.test(path || '')) {
+    const md = /\.(?:md|markdown|mdown)$/i.test(path || ''); el.closest('.artifact-viewer')?.classList.toggle('is-markdown', md); // with the draw, so the dark fill comes with the text (task #26877)
+    if (md) {
         el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'artifact', server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null)}</div>`;
         highlightCodeIn(el);
         linkArtifactRefsIn(el, { asWritten: true, server });
