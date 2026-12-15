@@ -223,7 +223,7 @@ async function run() {
   await ev(`import((window.__coralStatic||'/static/')+'state.js').then(st => { st.state.liveSessions.find(s => s.session_id === ${JSON.stringify(SID)}).working = true; window.__msgs.push({ type: 'assistant', text: '', tool_uses: [{ name: 'Bash', tool_use_id: 'tw', description: 'Run the test suite', command: 'npm test' }] }); return true; })`);
   await cycles(3);
   w = await W();
-  check('while the agent is Working the status line says Working and the step it is on', w.shown && /^Working · \S/.test(w.text), JSON.stringify(w));
+  check('while the agent is Working the status line says Working and the step it is on', w.shown && /^Working… · \S/.test(w.text), JSON.stringify(w));
   const groupsBefore = await ev(`${C}.querySelectorAll(':scope > .work-group').length`);
   for (const [id, desc] of [['tw2', 'Build the app'], ['tw3', 'Lint the code']]) {
     await ev(`window.__msgs.push({ type: 'assistant', text: '', tool_uses: [{ name: 'Bash', tool_use_id: '${id}', description: '${desc}', command: 'make' }] }, { type: 'tool_result', tool_use_id: '${id}', content: 'ok' }); true`);
