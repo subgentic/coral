@@ -81,7 +81,7 @@ const { coralReady } = require('./helpers/wait');
         const lists = await ev(`import((window.__coralStatic || '/static/') + 'shortcut_dialog.js').then(m => ({ mac: m.shortcutList(true).map(r => r[0] + ' ' + r[1]), pc: m.shortcutList(false).map(r => r[0] + ' ' + r[1]) }))`);
         const has = (l, re) => l.some(x => re.test(x));
         assert.ok(has(lists.mac, /^Cmd\+Option\+N New agent/) && !has(lists.mac, /Alt\+N|Ctrl\+K|Ctrl\+F/), `a Mac sees Cmd and Option: ${JSON.stringify(lists.mac)}`);
-        assert.ok(has(lists.pc, /^Alt\+N New agent/) && has(lists.pc, /^Ctrl\+P or Ctrl\+K Jump to/) && has(lists.pc, /^Ctrl\+, Settings/), `another computer sees Ctrl and Alt: ${JSON.stringify(lists.pc)}`);
+        assert.ok(has(lists.pc, /^Alt\+N New agent/) && has(lists.pc, /^Ctrl\+P or Ctrl\+K Search/) && has(lists.pc, /^Ctrl\+, Settings/), `another computer sees Ctrl and Alt: ${JSON.stringify(lists.pc)}`);
         for (const l of [lists.mac, lists.pc]) assert.ok(has(l, /Search agents/) && has(l, /Stop a reply/), 'the list has Search agents and Stop a reply');
 
         // Cmd+Option+N is New agent on a Mac

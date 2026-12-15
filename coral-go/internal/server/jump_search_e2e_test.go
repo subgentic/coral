@@ -38,7 +38,7 @@ func TestJumpSearchFindsEveryKindAcrossTeams(t *testing.T) {
 		require.NoError(t, err)
 	}
 	get := func(q, tok string) (int, string) {
-		req, _ := http.NewRequest("GET", ts.URL+"/api/jump-search?"+url.Values{"q": {q}}.Encode(), nil)
+		req, _ := http.NewRequest("GET", ts.URL+"/api/jump-search?"+"q="+url.QueryEscape(strings.SplitN(q, "&", 2)[0])+extraQuery(q), nil)
 		if tok != "" {
 			req.Header.Set(store.SessionTokenHeader, tok)
 		}
@@ -74,10 +74,39 @@ func TestJumpSearchFindsEveryKindAcrossTeams(t *testing.T) {
 		require.Equal(t, http.StatusOK, code, raw)
 		assert.NotContains(t, raw, "zebra task")
 	})
+	t.Run("a tab asks for one kind alone", func(t *testing.T) {
+		code, raw := get("zebra&kind=tasks", "")
+		require.Equal(t, http.StatusOK, code, raw)
+		var one struct {
+			Groups map[string][]row `json:"groups"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(raw), &one), raw)
+		assert.Len(t, one.Groups["tasks"], 2, raw)
+		assert.Empty(t, one.Groups["goals"], raw)
+		assert.Empty(t, one.Groups["messages"], raw)
+		code, _ = get("zebra&kind=everything", "")
+		assert.Equal(t, http.StatusBadRequest, code)
+	})
+	t.Run("the words are bounded", func(t *testing.T) {
+		code, _ := get(strings.Repeat("a", 201), "")
+		assert.Equal(t, http.StatusBadRequest, code)
+	})
+	t.Run("a team with no name is not shown by its board key", func(t *testing.T) {
+		raw := func() string { _, r := get("zebra", ""); return r }()
+		assert.NotContains(t, raw, `"team":"b-`)
+	})
 	t.Run("an agent cannot use it", func(t *testing.T) {
 		tok, err := srv.db.MintSessionToken(ctx, "eeeeeeee-2671-4000-8000-0000000000a1", "claude-x")
 		require.NoError(t, err)
 		code, _ := get("zebra", tok)
 		assert.Equal(t, http.StatusForbidden, code)
 	})
+}
+
+// extraQuery is what follows the words in a test's search text ("zebra&kind=tasks" is the words zebra and kind=tasks).
+func extraQuery(q string) string {
+	if i := strings.Index(q, "&"); i >= 0 {
+		return q[i:]
+	}
+	return ""
 }

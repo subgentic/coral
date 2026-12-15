@@ -43,7 +43,26 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.querySelectorAll('#jump-list [role=option]').length`), 5, `${w}: five rows (4 kinds + the chat)`);
             assert.equal(await ev(`document.querySelectorAll('#jump-list .jump-group[role=presentation]').length`), 5, `${w}: the headings are presentation, not options`);
             if (mobile) assert.ok(await ev(`[...document.querySelectorAll('#jump-list [role=option]')].every(o => o.getBoundingClientRect().height >= 43.5)`), `${w}: each row is a 44 px target`);
-            await shoot(`jump-${w}`);
+            await shoot(`jump-${w}-dark`);
+            await ev(`document.documentElement.setAttribute('data-theme', 'light'); true`);
+            await waitFor(`(() => { const c = getComputedStyle(document.querySelector('#jump-list .jump-title')).color.match(/\\d+/g).map(Number); return c[0] + c[1] + c[2] < 300; })()`, `${w}: the light theme's text colour has settled (the rows fade over 0.15 s)`, 4000);
+            await shoot(`jump-${w}-light`); await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`);
+            // the scope tabs (GoLand's Search Everywhere): All, Goals, Tasks, Files, Messages, Agents & teams; Tab and Shift+Tab cycle them and the words stay
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].map(b => b.textContent)`), ['All', 'Goals', 'Tasks', 'Files', 'Messages', 'Agents & teams'], `${w}: the tabs`);
+            assert.equal(await ev(`document.querySelector('#jump-tabs [aria-selected=true]').textContent`), 'All', `${w}: All is on`);
+            if (mobile) {
+                assert.ok(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].every(b => b.getBoundingClientRect().height >= 43.5)`), `${w}: each tab is a 44 px target`);
+                assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].map(b => Math.round(b.getBoundingClientRect().top))); return tops.size === 1 && t.scrollWidth > t.clientWidth; })()`), `${w}: the tabs stay in one row that scrolls sideways`);
+            }
+            await key('Tab', 'Tab');
+            await waitFor(`document.querySelector('#jump-tabs [aria-selected=true]').textContent === 'Goals' && document.querySelectorAll('#jump-list [role=option]').length === 2`, `${w}: Tab opens the Goals scope (the goal and "See all")`, 6000);
+            assert.equal(await ev(`document.getElementById('jump-input').value`), 'zebra', `${w}: the words stay when the scope changes`);
+            assert.equal(await ev(`document.activeElement.id`), 'jump-input', `${w}: the focus stays in the box`);
+            assert.ok(await ev(`/See all goals in Alpha Crew/.test(document.getElementById('jump-list').textContent)`), `${w}: a way to its page`);
+            assert.match(await ev(`window.__urls.slice(-1)[0]`), /kind=goals/, `${w}: the scope asks the server for its kind alone`);
+            await shoot(`jump-${w}-goals`);
+            await key('Tab', 'Tab', 8); // Shift+Tab (modifier 8) back to All
+            await waitFor(`document.querySelector('#jump-tabs [aria-selected=true]').textContent === 'All' && document.querySelectorAll('#jump-list [role=option]').length === 5`, `${w}: Shift+Tab is back at All`, 6000);
             // keyboard: Down skips the headings; Enter on the third row (the file) opens its team's Files tab
             await key('ArrowDown', 'ArrowDown'); await key('ArrowDown', 'ArrowDown');
             assert.equal(await ev(`document.getElementById('jump-input').getAttribute('aria-activedescendant')`), 'jump-opt-2', `${w}: Down moves one row at a time across the headings`);

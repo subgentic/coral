@@ -1,5 +1,10 @@
 /* The Jump to box's groups and the second line of a row (task #26571); loaded when the box first opens. */
 .jump-group { padding: 6px 12px 2px; color: var(--text-muted); font-size: var(--fs-sm); }
-.jump-title, .jump-detail { display: block; overflow: hidden; text-overflow: ellipsis; }
+.jump-col { min-width: 0; flex: 1; }
+.jump-option, .jump-group { flex: none; }
+.jump-title, .jump-detail { line-height: var(--lh-body); display: block; overflow: hidden; text-overflow: ellipsis; }
 .jump-detail { color: var(--text-muted); font-size: var(--fs-sm); }
 @media (max-width: 639px) { .jump-option { min-height: 44px; } }
+#jump-tabs { margin: 0 0 8px; }
+@media (max-width: 639px) { #jump-tabs .tab { min-height: 44px; } }
+.jump-option[aria-selected="true"] .jump-detail { color: var(--text-primary); opacity: .75; }
