@@ -61,6 +61,7 @@ const TEAMS = Array.from({ length: 24 }, (_, i) => ({ board_id: 'raw-id-' + Stri
             await waitFor(`!!${D}?.querySelector('#reef-team + .team-picker-trigger')`, at + 'Reef: the picker over the Team select', 10000);
             const rf = await ev(probe('#reef-team', D));
             check(rf.hidden && rf.shown && rf.text, at + 'Reef: the select is hidden, the button names the team: ' + JSON.stringify(rf));
+            check(await ev(`getComputedStyle(${D}.querySelector('#reef-team + .team-picker-trigger .team-picker-caret')).fontFamily.includes('Material Icons') && ${D}.fonts.check('16px "Material Icons"')`), at + 'Reef: the caret is drawn with the icon font, not its name as text');
             await ev(`${D}.querySelector('#reef-team + .team-picker-trigger').click(); true`);
             await waitFor(`!!${D}?.querySelector('.team-picker')`, at + 'Reef: the picker opens in its page', 5000);
             const rn = await ev(`[...${D}.querySelectorAll('.team-picker-row .team-picker-name')].map(e => e.textContent)`);
