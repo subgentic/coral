@@ -16,8 +16,9 @@ const FOLDS = new Set(['inbox-needs', 'inbox-activity', 'inbox-goals', 'ia']); /
 export function adoptPills(node, pills, action = null) {
     const row = node.querySelector('.list-bar-search-row'), menu = node.querySelector('.list-bar-menu');
     Toolbar.adopt(row, { pills, action });
-    menu?.querySelector(':scope > .inbox-pill-field')?.remove();
     const select = row.querySelector('.team-tb-select');
+    if (!select && pills?.keepStrip) return; // unchanged strip: its select already lives in the panel
+    menu?.querySelector(':scope > .inbox-pill-field')?.remove();
     if (!pills || !select || !menu) return;
     const field = document.createElement('div'); field.className = 'list-bar-field inbox-pill-field';
     const label = document.createElement('span'); label.className = 'list-bar-field-label'; label.textContent = pills.panelLabel || 'Show';
@@ -34,8 +35,8 @@ export function folderToolbar(spec, onChange) {
     return {
         bar,
         /** Show `filters` in the bar, fill the select options that follow the data, and put the pills in the row; the focus stays on the control that had it. */
-        draw({ filters, pills = null, options = {}, action = null }) {
-            bar.set(filters);
+        draw({ filters, counts, pills = null, options = {}, action = null }) {
+            bar.set(filters, counts);
             syncServerField(bar);
             for (const [key, o] of Object.entries(options)) bar.setOptions(key, o.values, o.labels || {});
             const active = document.activeElement;

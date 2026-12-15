@@ -69,6 +69,19 @@ function chipButton(c) {
 
 /** Put the pills and the action into a list bar's search row: [search][pills or select][Filters][More][action]. Called on every draw: what an earlier draw put there goes first. */
 export function adopt(row, { pills = null, chips = [], action = null } = {}) {
+    // Live refreshes supply fresh closures for the same choices. Keep the mounted
+    // controls (and an open picker), but route their events to the latest handler.
+    const key = JSON.stringify([pills, chips]);
+    const previous = row._adopted;
+    if (previous && previous.key === key && previous.action === action &&
+        previous.nodes.every(n => row.contains(n))) {
+        previous.pills = pills;
+        previous.chips = chips;
+        return row;
+    }
+    const next = { key, action, pills, chips };
+    if (pills) pills = { ...pills, onPick: key => next.pills.onPick(key) };
+    chips = chips.map((chip, i) => ({ ...chip, onRemove: e => next.chips[i].onRemove(e) }));
     for (const old of row.querySelectorAll('.team-tb-pills, .team-tb-select, .team-tb-filter, .team-tb-chip, .team-tb-chips, .team-tb-action')) old.remove();
     row.classList.add('team-toolbar-row');
     const first = row.querySelector('.list-bar-chips-inrow') || row.querySelector('.list-bar-toggle') || row.querySelector('.list-bar-more');
@@ -80,6 +93,9 @@ export function adopt(row, { pills = null, chips = [], action = null } = {}) {
         if (chips.length > 1) { const more = el('button', 'goals-chip team-tb-chip team-tb-chip-more', `+${chips.length - 1}`); more.type = 'button'; const moreName = `${chips.length - 1} more filters are on: open the filters`; more.title = moreName; more.setAttribute('aria-label', moreName); more.addEventListener('click', () => row.querySelector('.list-bar-toggle, .list-bar-filter-btn')?.click()); box.append(more); }
         row.insertBefore(box, row.querySelector('.list-bar-toggle, .list-bar-more, .team-tb-action')); } // in the row, after the pills, never on a line of its own (#9078)
     if (action) { action.classList.add('team-tb-action'); row.append(action); }
+    // Inbox moves the compact select into its filter panel after adoption.
+    next.nodes = [...row.querySelectorAll('.team-tb-pills, .team-tb-filter, .team-tb-chips, .team-tb-action')];
+    row._adopted = next;
     return row;
 }
 

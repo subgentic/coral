@@ -529,11 +529,20 @@ function inboxNeedsToolbar() {
             items: [{ key: 'all', label: 'All', count: moreReviews ? `${rows.length + gettingStarted}+` : rows.length + gettingStarted }, ...(needsTab === 'agent' ? [['review', 'Sent back'], ['answered_ask', 'Answered ask']].map(([k, label]) => ({ key: k, label, count: rows.filter(x => NF.kindOf(x) === k).length })) : shownKinds.map((k, i) => ({ key: k, label: NF.KIND_LABEL[k], count: k === 'review' && moreReviews ? `${counts[i]}+` : counts[i] })))],
             onPick: key => { needsFilters = { ...needsFilters, kind: key === 'all' ? '' : key }; persistNeedsFilters(); renderInboxNav(true); } },
     });
+    const signature = JSON.stringify([needsTab, agentState, agentGroup, agentGoal, all.filter(isAgentRow).map(s => AW.agentWaitState(refOf(s)).state), groupMode, needsFilters, teams, names, goalNames, counts, moreReviews, needsNewOnly, rows.length, rows.filter(needsUnread).length]);
+    // The list bar above syncs live choices, including computers. Leave its tablist
+    // and tools in place when their inputs are unchanged, preserving keyboard focus.
+    const mine = all.filter(s => !isAgentRow(s)).length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount());
+    const theirs = all.filter(isAgentRow).length;
+    const inactive = all.some(s => isAgentRow(s) && ['asleep', 'archived'].includes(AW.agentWaitState(refOf(s)).state));
+    const controls = JSON.stringify([needsTab, mine, theirs, moreReviews, agentState, agentGroup, agentGoal, groupMode, needsShowTasks, needsFilters, isPhoneLayout(), inactive]);
     // Group by goal is an option of the Filters panel, with the other ways to show the list (#14378, the Operator): not a checkbox always on the page under the header. It is shut with the panel, so it takes no room until asked for.
     const menu = node.querySelector('.list-bar-menu'); menu?.classList.add('inbox-filter-pop');
     const sortSel = menu && [...menu.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'blockers')); // Waiting on an agent is always longest waiting first (its line says so), so the Sort field says that too and is not a choice there (final walk S4)
     if (sortSel) sortSel.closest('label')?.toggleAttribute('hidden', true);
     if (sortSel) { const fixed = needsTab === 'agent'; sortSel.value = fixed ? 'oldest' : needsFilters.sort; sortSel.disabled = fixed; sortSel.title = fixed ? 'Waiting on an agent is always longest waiting first' : ''; }
+    // bar.set writes the stored sort each time. The agent tab always overrides it.
+    if (node._needsControls === controls) return { node, signature };
     if (menu && !menu.querySelector('.inbox-group-review-toggle')) {
         const label = groupModeField('inbox-needs-group-mode', 'inbox-group-review-toggle');
         menu.insertBefore(label, menu.querySelector(':scope > .list-bar-clear-all, :scope > .list-bar-done')); // before the panel's own buttons (a null reference appends)
@@ -550,7 +559,7 @@ function inboxNeedsToolbar() {
     node.querySelectorAll('.inbox-needs-tabs').forEach(e => e.remove());
     { const box = node.querySelector('input[type=search]'), words = needsTab === 'agent' ? 'Search waiting on an agent' : 'Search waiting on you'; if (box && box.getAttribute('aria-label') === (words === 'Search waiting on you' ? 'Search waiting on an agent' : 'Search waiting on you')) { box.setAttribute('aria-label', words); if (box.placeholder === (words === 'Search waiting on you' ? 'Search waiting on an agent' : 'Search waiting on you')) box.placeholder = words; } }
     { // the two tabs: what waits on the Operator, and what waits on an agent (the Operator's sent-back files); only the first counts toward the badges
-        const mine = all.filter(s => !isAgentRow(s)).length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount()), theirs = all.filter(isAgentRow).length, inactive = all.some(s => isAgentRow(s) && ['asleep', 'archived'].includes(AW.agentWaitState(refOf(s)).state)), bar = DT.el('div', 'inbox-needs-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Needs you');
+        const bar = DT.el('div', 'inbox-needs-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Needs you');
         for (const [key, label, n] of [['you', 'Waiting on you', mine], ['agent', 'Waiting on an agent', theirs]]) {
             const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && moreReviewsToCome() ? `${n}+` : String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); b.append(label, count);
             b.addEventListener('click', () => setNeedsTab(key)); bar.append(b);
@@ -575,7 +584,8 @@ function inboxNeedsToolbar() {
     node.querySelector('.inbox-fold-all')?.sync();
     if (extra) { extra.append(...node.querySelectorAll('.inbox-copy-for-agent')); extra.hidden = ledger; } // no robot on Waiting on you (the Orchestrator's ruling); Collapse all sits just left of Filters (the Operator, task #24045)
 
-    return { node, signature: JSON.stringify([needsTab, agentState, agentGroup, agentGoal, all.filter(isAgentRow).map(s => AW.agentWaitState(refOf(s)).state), groupMode, needsFilters, teams, names, goalNames, counts, moreReviews, needsNewOnly, rows.length, rows.filter(needsUnread).length]) }; // not the folds' state: Collapse all follows them itself (inbox_fold_all.js, synced above), and a list whose folds were just drawn changed it from nothing to open, which drew all its rows again (task #25542)
+    node._needsControls = controls;
+    return { node, signature }; // not the folds' state: Collapse all follows them itself (inbox_fold_all.js, synced above), and a list whose folds were just drawn changed it from nothing to open, which drew all its rows again (task #25542)
 }
 
 // ── Tasks ────────────────────────────────────────────────────────────────

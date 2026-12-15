@@ -6,7 +6,8 @@ const { moreMenu } = await importOnce('./more_menu.js');
 await loadStyles('inbox_kind_menu.css');
 export function mount(node, pills) {
     const key = pills && JSON.stringify([(pills.menuItems || pills.items).map(it => [it.label, it.count, it.key === pills.current]), !!pills.menuItems]), old = node.querySelector('.inbox-kind-control');
-    if (old && old._key === key && (!pills.menuItems || !old.nextElementSibling)) return; // the bar drawn again with the same choices keeps its Kind menu: an open one stays open (a redraw follows a click, task #22815)
+    // With Filters hidden on a phone the fold button belongs after Kind (#26785).
+    if (old && old._key === key && (!pills.menuItems || !old.nextElementSibling || old.nextElementSibling.matches('.inbox-fold-all'))) return; // the bar drawn again with the same choices keeps its Kind menu: an open one stays open (a redraw follows a click, task #22815)
     node._kindObserver?.disconnect();
     old?.remove();
     const row = node.querySelector('.list-bar-search-row'), group = row.querySelector('.team-tb-pills');

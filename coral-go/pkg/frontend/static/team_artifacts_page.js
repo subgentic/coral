@@ -205,7 +205,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         clearPendingBoard(); retryLabels = false;
         model.controller?.abort();
         const gen = ++model.gen, ctrl = model.controller = new AbortController();
-        if (!append) { if (!keep || !model.items.length) { model.items = []; model.hasMore = false; model.truncated = false; model.counts = null; } model.cursor = ''; model.loading = !model.items.length; }
+        // A quiet refresh keeps the last count even when the list is empty (#26785).
+        if (!append) { if (!keep || !model.items.length) { model.items = []; model.hasMore = false; model.truncated = false; if (!keep) model.counts = null; } model.cursor = ''; model.loading = !model.items.length; }
         model.loadingMore = append; model.error = ''; model.notFound = false; model.waiting = false;
         draw();
         try {
@@ -505,6 +506,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         const item = model.items.find(it => { const link = linkOf(it); return link && preview?.isArtifactPreview(link.hex ? `coral://artifacts/${link.hex}` : it.uri || '', link.server); });
         return item ? itemKey(item) : null;
     }
+    // The Inbox and the list share one bar. Both draws must agree on its count.
+    const barCounts = () => model.counts ? model.counts : model.items.length || !model.loading ? { matched: model.items.length, all: model.items.length } : null;
     function draw() {
         const body = root && root.querySelector('.team-artifacts-body'); if (!body) return;
         hooks.onShown?.(model.items.length, model.counts?.all, model.hasMore);
@@ -612,7 +615,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         if (!model.scope) { const seen = noteChoices(model.items); bar.setOptions('task', seen.tasks.map(([id]) => id), Object.fromEntries(seen.tasks)); bar.setOptions('goal', seen.goals.map(([id]) => id), Object.fromEntries(seen.goals)); }
         if (inbox && bar.setOptions) bar.setOptions('team', model.teams.map(t => t.board_id), Object.fromEntries(model.teams.map(t => [t.board_id, `${teamLabel(t.board_id, t.team)} (${t.all})`]))); // the teams that hold artifacts, with what each holds
     bar.names([...new Set(model.items.flatMap(i => [i.produced_by, i.sent_by]).filter(n => typeof n === 'string' && n))].sort().slice(0, 50)); // the names on screen, offered in the Uploaded by field
-        bar.set(model.filters, model.counts ? model.counts : model.items.length || !model.loading ? { matched: model.items.length, all: model.items.length } : null);
+        bar.set(model.filters, barCounts());
         drawnRows = model.items.length;
         if (tableAt) { const now = body.querySelector('.dt-box'); if (now) now.scrollTop = tableAt; }
         if (box && box.scrollTop !== at) box.scrollTop = at; // the same place in the list, as the redraw left the box shorter for a moment
@@ -847,7 +850,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         if (root && root.isConnected && root.getClientRects().length) loadArtifacts({ keep: true });
     }
 
-    return { destroy, listChanged, loadArtifacts, showArtifacts, useBar, reviewPills, syncCalendar: () => cal?.sync(), setFilters: next => setFilters(next), filters: () => model.filters, teams: () => model.teams, names: () => [...new Set(model.items.flatMap(i => [i.produced_by, i.sent_by]).filter(n => typeof n === 'string' && n))].sort().slice(0, 50) };
+    return { destroy, listChanged, loadArtifacts, showArtifacts, useBar, reviewPills, barCounts, syncCalendar: () => cal?.sync(), setFilters: next => setFilters(next), filters: () => model.filters, teams: () => model.teams, names: () => [...new Set(model.items.flatMap(i => [i.produced_by, i.sent_by]).filter(n => typeof n === 'string' && n))].sort().slice(0, 50) };
 }
 
 const teamList = createArtifactsList(); // the team page's and the agent tab's: one at a time on screen
