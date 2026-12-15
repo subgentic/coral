@@ -1,6 +1,6 @@
 // Task #26652 (QA's SHOULD on #26576): the first draw of the Teams view and the Agents list, before active_teams.js has arrived, leaves out an all-asleep team, but never the team the person has open
 // (the selected team, or the team of the open agent): it must not blink out. active_teams.js is held for the whole check, so only that first draw is looked at; released, the Asleep row appears. At 1280
-// for the desktop Teams view and the Agents list grouped by team.
+// for the desktop Teams view and the Agents list grouped by team. With Show asleep teams on, the first draw already lists the asleep team (task #26709).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
@@ -37,6 +37,10 @@ const BASE = require('./test_base').BASE;
             check(sel.includes('beta') && sel.includes('alpha'), mode + ': first draw, beta is the selected team: it stays listed: ' + JSON.stringify(sel));
             const cur = await draw(`T.state.currentSession = T.state.liveSessions.find(s => s.board_project === 'beta');`);
             check(cur.includes('beta') && cur.includes('alpha'), mode + ': first draw, the open agent is in beta: it stays listed: ' + JSON.stringify(cur));
+            await ev(`localStorage.setItem('coral-teams-show-all', 'true'); true`); // task #26709: Show asleep teams on, the first draw already has the asleep team (no flash-in when active_teams.js arrives)
+            const all = await draw('');
+            check(all.includes('beta') && all.includes('alpha'), mode + ': first draw, Show asleep teams on: the asleep team is already listed: ' + JSON.stringify(all));
+            await ev(`localStorage.removeItem('coral-teams-show-all'); true`);
             check(mode !== 'teams' || held.length > 0, mode + ': active_teams.js was held, so only the first draw was looked at');
             hold = false; for (const id of held) await Fetch.continueRequest({ requestId: id }).catch(() => {});
             await Fetch.disable();
