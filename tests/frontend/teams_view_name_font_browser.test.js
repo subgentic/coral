@@ -96,31 +96,42 @@ const { framesJs } = require('./helpers/wait');
             const tcs = getComputedStyle(teamName), acs = getComputedStyle(agentName);
             const r = e => e.getBoundingClientRect(), mid = b => (b.top + b.bottom) / 2;
             const n = r(teamName);
-            const glyph = r(row.querySelector('.desktop-team-page-icon .material-icons'));
-            const kebab = r(row.querySelector('.desktop-team-tools .sidebar-kebab-btn svg'));
+            const foldIcon = r(row.querySelector('.desktop-team-tools .desktop-team-fold svg'));
+            const kebab = r(row.querySelector('.desktop-team-tools .group-kebab-btn svg, .desktop-team-tools .sidebar-kebab-btn svg'));
             const longRow = [...document.querySelectorAll('.desktop-team-row')].find(x => x.querySelector('.desktop-team-head strong')?.textContent.includes('very-long-'));
             const ls = longRow.querySelector('.desktop-team-head strong'), lc = longRow.querySelector('.desktop-team-count'), lt = longRow.querySelector('.desktop-team-tools');
             const lcs = getComputedStyle(ls);
+            const restLong = {
+                overflow: lcs.overflowX,
+                ellipsis: lcs.textOverflow,
+                truncated: ls.scrollWidth > ls.clientWidth,
+                countRight: Math.round(r(lc).right),
+                rowRight: Math.round(r(longRow).right),
+                countVisible: r(lc).width > 0 && r(lc).height > 0,
+            };
+            longRow.querySelector('[data-on-click="desktop-team-fold"]').click();
+            const openRow = [...document.querySelectorAll('.desktop-team-row')].find(x => x.querySelector('.desktop-team-head strong')?.textContent.includes('very-long-'));
+            const ols = openRow.querySelector('.desktop-team-head strong'), olc = openRow.querySelector('.desktop-team-count'), olt = openRow.querySelector('.desktop-team-tools');
+            const openLong = {
+                truncated: ols.scrollWidth > ols.clientWidth,
+                countRight: Math.round(r(olc).right),
+                toolsLeft: Math.round(r(olt).left),
+                countVisible: r(olc).width > 0 && r(olc).height > 0,
+            };
+            openRow.querySelector('[data-on-click="desktop-team-fold"]').click();
             return {
                 team: { size: tcs.fontSize, weight: tcs.fontWeight },
                 agent: { size: acs.fontSize, weight: acs.fontWeight },
-                glyphDelta: Math.round(Math.abs(mid(glyph) - mid(n))),
+                foldDelta: Math.round(Math.abs(mid(foldIcon) - mid(n))),
                 kebabDelta: Math.round(Math.abs(mid(kebab) - mid(n))),
-                long: {
-                    overflow: lcs.overflowX,
-                    ellipsis: lcs.textOverflow,
-                    truncated: ls.scrollWidth > ls.clientWidth,
-                    countRight: Math.round(r(lc).right),
-                    toolsLeft: Math.round(r(lt).left),
-                    countVisible: r(lc).width > 0 && r(lc).height > 0,
-                },
+                long: { rest: restLong, open: openLong },
                 noHScroll: document.documentElement.scrollWidth <= innerWidth + 1,
             };
         })()`);
         check('1280 desktop Teams (selected): team name font-size equals Orchestrator font-size', deskSelected.team.size === deskSelected.agent.size, JSON.stringify(deskSelected));
         check('1280 desktop Teams (selected): team name font-weight equals Orchestrator font-weight', deskSelected.team.weight === deskSelected.agent.weight, JSON.stringify(deskSelected));
-        check('1280 desktop Teams: tools icons stay level with team name', deskSelected.glyphDelta <= 3 && deskSelected.kebabDelta <= 3, JSON.stringify(deskSelected));
-        check('1280 desktop Teams: long team name truncates with ellipsis before count and tools', deskSelected.long.overflow === 'hidden' && deskSelected.long.ellipsis === 'ellipsis' && deskSelected.long.truncated && deskSelected.long.countVisible && deskSelected.long.countRight <= deskSelected.long.toolsLeft + 1, JSON.stringify(deskSelected.long));
+        check('1280 desktop Teams: tools icons stay level with team name', deskSelected.foldDelta <= 3 && deskSelected.kebabDelta <= 3, JSON.stringify(deskSelected));
+        check('1280 desktop Teams: long team name truncates with ellipsis before count and tools', deskSelected.long.rest.overflow === 'hidden' && deskSelected.long.rest.ellipsis === 'ellipsis' && deskSelected.long.rest.truncated && deskSelected.long.rest.countVisible && deskSelected.long.rest.countRight <= deskSelected.long.rest.rowRight + 1 && deskSelected.long.open.truncated && deskSelected.long.open.countVisible && deskSelected.long.open.countRight <= deskSelected.long.open.toolsLeft + 1, JSON.stringify(deskSelected.long));
         check('1280 desktop Teams: no horizontal scroll', deskSelected.noHScroll, JSON.stringify(deskSelected));
 
         // Desktop classic Agents view unchanged
