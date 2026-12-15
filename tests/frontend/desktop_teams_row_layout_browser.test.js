@@ -1,13 +1,12 @@
 // Task #26436 (the Operator on the 2.1.46-rc1 DMG, 07:50Z): with the Teams view, an open team's members were drawn in a narrow column beside its header line (the list's `.session-list li`,
 // display: flex, out-ranked `.desktop-team-row`), cut to about six letters; asleep members looked awake and "7/71 working · 64 ready" read as everyone woken. Now, at 1280 and with a narrow
 // (310 px) sidebar: an open team lists its members under its line, full width, with the Agents view's own rows and grouping (the asleep folded, the archived left out); the team row is its
-// name and count, the Orchestrator's activity and model, and "1 working · 6 ready · 4 asleep", with no time; a Team page icon button sits left of the chevron (44 px, "Open team page", not
+// name and count, the Orchestrator's activity and model, and "1 working · 6 ready · 4 asleep", with no time; Open team page is the team menu's first item (task #26605; it was an icon button left of the chevron, not
 // the row's click); the Teams heading is "Teams · N" alone. Isolated dev server, the harness's stand-in agents.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { framesJs } = require('./helpers/wait');
-const { TOUCH_AREA } = require('./helpers/touch_area');
 const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -63,23 +62,23 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), agentsCount, at + 'the team count is the Agents view card\'s count (the asleep are not counted)');
             assert.deepEqual(g.rows, agentsView, at + 'the open team lists the Agents view card\'s rows, in its order');
 
-            // the team row: no time, the model line, the pulse, the Team page icon left of the chevron (both in the row's tools on the name line since task #26532)
+            // the team row: no time, the model line, the pulse; its tools are the team menu and the chevron (task #26605)
             const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.querySelectorAll(':scope > button, :scope > .desktop-team-tools > button')].map(c => c.dataset.onClick) }; })()`);
             assert.equal(line.times, 0, at + 'the team row has no time ' + JSON.stringify(line));
             assert.match(line.smalls.at(-1), /^1 working · (6 ready|1 needs you) · 4 asleep$/, at + 'the pulse counts awake idle agents as ready (Waiting One becomes "1 needs you" once the Needs you count arrives) and says how many are asleep ' + JSON.stringify(line));
             assert.ok(line.smalls.some(x => /Opus 5\.5/.test(x)), at + "the Orchestrator's model is on the team row " + JSON.stringify(line));
-            assert.deepEqual(line.order, ['desktop-team-open', 'desktop-team-page', 'desktop-team-fold'], at + 'the Team page icon sits just left of the chevron ' + JSON.stringify(line));
-            const icon = await ev(`(() => { const b = document.querySelector('.desktop-team-row .desktop-team-page-icon'); const a = (${TOUCH_AREA})(b); return { label: b.getAttribute('aria-label'), title: b.title, w: a.w, h: a.h, glyph: b.querySelector('.material-icons')?.textContent }; })()`);
-            assert.deepEqual([icon.label, icon.title, icon.glyph], ['Open team page', 'Open team page', 'group'], at + 'the icon is named ' + JSON.stringify(icon));
-            assert.ok(icon.w >= 43.5 && icon.h >= 43.5, at + 'and a 44 px target ' + JSON.stringify(icon));
+            assert.deepEqual(line.order, ['desktop-team-open', 'desktop-team-fold'], at + 'the row\'s own buttons: the row and the chevron, no people icon (task #26605: Open team page is the team menu\'s first item) ' + JSON.stringify(line));
+            const item = await ev(`(() => { const b = document.querySelector('.desktop-team-row .sidebar-kebab-menu [data-on-click="desktop-team-page"]'); return b ? { text: b.textContent.replace(/\\s+/g, ' ').trim(), first: b === b.parentElement.firstElementChild } : null; })()`);
+            assert.ok(item && /Open team page$/.test(item.text) && item.first, at + 'Open team page is the team menu\'s first item ' + JSON.stringify(item));
 
             const head = await ev(`[...document.querySelectorAll('.desktop-teams-section')][0].textContent.replace(/\\s+/g, ' ').trim()`);
             assert.equal(head, 'Teams · 1', at + 'the heading is "Teams · N" alone');
             assert.equal(await ev(`document.body.textContent.includes('Click to open Orchestrator')`), false, at + 'no "Click to open Orchestrator" hint');
 
-            // the icon opens the Team page and not the Orchestrator; the row still opens the Orchestrator
-            await ev(`document.querySelector('.desktop-team-row .desktop-team-page-icon').click(), true`);
-            await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length && T.state.selectedTeam === 'coral-go-team'`, at + 'the icon opens the Team page', 6000);
+            // Open team page (the menu's first item) opens the Team page and not the Orchestrator; the row still opens the Orchestrator
+            await ev(`document.querySelector('.desktop-team-row .sidebar-kebab-btn').click(), true`);
+            await ev(`document.querySelector('.desktop-team-row .sidebar-kebab-menu [data-on-click="desktop-team-page"]').click(), true`);
+            await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length && T.state.selectedTeam === 'coral-go-team'`, at + 'Open team page opens the Team page', 6000);
             assert.equal(await ev(`!!document.querySelector('#live-session-view')?.getClientRects().length`), false, at + 'and not the Orchestrator');
             await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click(), true`);
             await waitFor(`!!document.querySelector('#live-session-view')?.getClientRects().length && document.querySelector('#terminal-header-identity')?.textContent.includes('Orchestrator')`, at + 'a click on the team row still opens its Orchestrator', 6000);
