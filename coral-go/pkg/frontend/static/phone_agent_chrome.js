@@ -7,7 +7,7 @@ const sendAction = action => [...document.querySelectorAll('.mobile-send-menu [d
 const header = document.querySelector('#live-session-view .terminal-header');
 if (header && !document.body.classList.contains('popout-mode') && !byId('phone-agent-more-btn')) {
     const sources = [
-        ['chat-find-btn', 'Find'], ['terminal-copy-screen-btn', 'Copy screen'],
+        ['chat-find-btn', 'Find'], ['chat-mine-btn', 'Your messages'], ['terminal-copy-screen-btn', 'Copy screen'], // Your messages is in More on a phone: the header stays one row (task #26796)
         ['notice-pause-btn', 'Pause'], ['agent-reminders-open', 'Reminder'],
         ['live-view-switch-menu', 'Switch view'],
     ];
@@ -65,6 +65,7 @@ if (header && !document.body.classList.contains('popout-mode') && !byId('phone-a
             button.textContent = label;
             if (id === 'live-view-switch-menu') button.textContent = byId('live-view-switch')?.getAttribute('aria-label') || label;
             if (id === 'agent-reminders-open') button.textContent = `Reminders (${byId('agent-reminders-count')?.textContent || '0'})`;
+            if (id === 'chat-mine-btn') { button.hidden = !source || header.dataset.phoneMode !== 'chat'; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', source?.getAttribute('aria-pressed') || 'false'); }
             if (id === 'notice-pause-btn') { button.textContent = source?.getAttribute('aria-label') || label; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', source?.getAttribute('aria-pressed') || 'false'); }
         });
         extras.forEach(([action], i) => { const source = sendAction(action); buttons[sources.length + i].hidden = !source || source.hidden || (action === 'send-menu-keys' && header.dataset.phoneMode !== 'terminal'); });
