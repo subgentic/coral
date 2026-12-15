@@ -6,13 +6,12 @@
  * own terminal. A screen reader hears the line on a step change only, politely; the time and the dots are hidden from it. */
 import { loadStyles } from './lazy_styles.js';
 import { lastContent } from './chat_content.js';
-import { deriveSessionState, SESSION_STATES } from './session_state.js';
 import { state } from './state.js';
+import { registerActions } from './actions.js';
 
 await loadStyles('chat_status_bar.css');
 
 const isWork = el => !!el && (el.classList.contains('work-group') || el.classList.contains('work-rollup'));
-const lastTurn = new Map(); // session_id -> { since, steps, secs } of the turn that ended last on this page
 
 /** "12 s", "1 min 05 s". */
 export function elapsedText(secs) {
@@ -41,12 +40,20 @@ function barFor(container) {
     bar = document.createElement('div');
     bar.id = 'chat-status-bar';
     bar.className = 'chat-status-bar';
+    bar.tabIndex = -1; // a tap on the line (a phone has no hover) shows its Terminal button (task #26742)
     bar.innerHTML = `<span class="chat-status-dot" aria-hidden="true"><i></i><i></i><i></i></span>`
         + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-step"></span></span>`
         + `<span class="chat-status-meta" aria-hidden="true"></span>`
-        + `<button type="button" class="btn btn-small chat-status-terminal" data-on-click="terminal-view-open" title="Open the agent's terminal">Terminal</button>`
+        // one switch in one place, both ways (the Operator, task #26742: "if people click terminal, they won't know how to get back"): Terminal in the chat, Chat in the terminal
+        + `<button type="button" class="chat-status-terminal" data-on-click="terminal-view-open" aria-pressed="false"><span class="chat-status-face chat-status-to-terminal"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 5 6.5 8 3.5 11"/><line x1="8" y1="11" x2="12.5" y2="11"/></svg>Terminal</span><span class="chat-status-face chat-status-to-chat"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</span></button>`
         + `<span class="chat-status-said sr-only" role="status" aria-live="polite" aria-atomic="true"></span>`;
     container.after(bar); // under the chat, in its column: the chat's own height is what never changes
+    const wrapper = document.getElementById('capture-wrapper');
+    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('button'); b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
+    pressed();
+    // Terminal is the prompt cards' terminal-view-open (the keyboard goes into the terminal, its leave key said); the chat's place is kept first, as the chat hides
+    bar.addEventListener('click', e => { const c = document.getElementById('live-history-messages'); if (e.target.closest('[data-on-click="terminal-view-open"]') && c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll }; });
+    if (wrapper) new MutationObserver(pressed).observe(wrapper, { attributes: true, attributeFilter: ['class'] }); // every way into the terminal (the header's switch, a card, the menu) shows the same way back
     return bar;
 }
 
@@ -63,21 +70,12 @@ function draw(bar, container, session) {
     for (const el of run) bar._seen?.add(el);
     const seen = working ? [...bar._seen].filter(el => el.isConnected) : [];
     const steps = stepsIn(seen), step = latestStep(run) || latestStep(seen);
-    if (working) bar._turn = { since, steps, secs, sid: session && session.session_id };
-    else if (bar._turn) { if (bar._turn.sid) lastTurn.set(bar._turn.sid, bar._turn); bar._turn = null; }
+    if (working) bar._turn = { since, steps, secs };
+    else bar._turn = null;
     bar.dataset.state = working ? 'working' : 'idle';
-    let label, detail = '', meta = '';
-    if (working) {
-        label = secs >= 30 ? 'Still working' : 'Working';
-        detail = step;
-        meta = [secs >= 5 ? elapsedText(secs) : '', steps || ''].filter(Boolean).join(' · '); // quiet digits from 5 s (#6058), then the step count
-    } else {
-        const row = (state.liveSessions || []).find(s => s.session_id === session?.session_id) || session;
-        const key = deriveSessionState(row);
-        label = key === 'your_turn' || key === 'idle' || key === 'working' ? 'Ready' : SESSION_STATES[key]?.label || 'Ready';
-        const t = session && lastTurn.get(session.session_id);
-        if (t && t.steps) detail = `Last turn: ${t.steps} step${t.steps === 1 ? '' : 's'} (${elapsedText(t.secs)})`;
-    }
+    // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working…" with the step, the time and the step count
+    const label = working ? 'Working…' : '', detail = working ? step : '';
+    const meta = working ? [secs >= 5 ? elapsedText(secs) : '', steps || ''].filter(Boolean).join(' · ') : ''; // quiet digits from 5 s (#6058), then the step count
     const set = (sel, text) => { const el = bar.querySelector(sel); if (el.textContent !== text) el.textContent = text; };
     set('.chat-status-label', label);
     set('.chat-status-step', detail ? ` · ${detail}` : '');
@@ -87,6 +85,17 @@ function draw(bar, container, session) {
     const said = working ? (step ? `Working: ${step}` : 'Working') : ''; // emptied when it ends (an empty region says nothing), so the next turn's Working is said again
     if (bar._said !== said) { bar._said = said; set('.chat-status-said', said); }
 }
+
+// The switch keeps the chat's place: the chat is hidden while the terminal shows, which loses its scroll position
+let kept = null;
+registerActions({
+    'chat-status-switch': () => {
+        const c = document.getElementById('live-history-messages');
+        window.showChatView?.();
+        if (kept && c && kept.sid === state.currentSession?.session_id) { c.scrollTop = kept.top; state.autoScroll = kept.pinned; }
+        kept = null;
+    },
+});
 
 /** Draw the line for the chat `container` (#live-history-messages) of `session`: working when the container carries data-turn (pending_messages.js sets it, the turn's start in ms). */
 export function syncStatusBar(container, session) {

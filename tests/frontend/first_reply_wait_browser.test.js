@@ -27,12 +27,12 @@ const { coralReady } = require('./helpers/wait');
             const at = async secs => ev(`(async () => { const f = window.__frw; Date.now = () => f.t0 + ${secs} * 1000; (await import((window.__coralStatic || '/static/') + 'chat_status_bar.js')).syncStatusBar(f.c, { session_id: 'frw-1' });
                 const b = document.getElementById('chat-status-bar'), q = s => b.querySelector(s), t = q('.chat-status-terminal'), r = t.getBoundingClientRect();
                 return { label: q('.chat-status-label').textContent, time: q('.chat-status-meta').textContent, timeHidden: q('.chat-status-meta').getAttribute('aria-hidden'), live: q('[role="status"]').textContent, polite: q('[role="status"]').getAttribute('aria-live'),
-                    state: b.dataset.state, h: Math.round(b.getBoundingClientRect().height), term: t.tagName + ':' + t.textContent, termBox: [Math.round(r.width), Math.round(r.height)] }; })()`);
+                    state: b.dataset.state, h: Math.round(b.getBoundingClientRect().height), term: t.tagName + ':' + [...t.children].filter(e => e.getClientRects().length).map(e => e.textContent).join(''), termBox: [Math.round(r.width), Math.round(r.height)] }; })()`);
             let s = await at(1);
-            assert.deepEqual([s.label, s.time, s.live, s.polite, s.state], ['Working', '', 'Working', 'polite', 'working'], dev + ': at 1 s only the label; one polite status: ' + JSON.stringify(s));
+            assert.deepEqual([s.label, s.time, s.live, s.polite, s.state], ['Working…', '', 'Working', 'polite', 'working'], dev + ': at 1 s only the label (Working…, task #26742); one polite status: ' + JSON.stringify(s));
             s = await at(6); assert.equal(s.time, '6 s', dev + ': digits from 5 s'); assert.equal(s.timeHidden, 'true', 'the digits are not read'); assert.equal(s.live, 'Working');
-            s = await at(29); assert.deepEqual([s.label, s.live], ['Working', 'Working'], dev + ': nothing new at 29 s');
-            s = await at(30); assert.deepEqual([s.label, s.live, s.term], ['Still working', 'Working', 'BUTTON:Terminal'], dev + ': at 30 s Still working, the clock not said: ' + JSON.stringify(s));
+            s = await at(29); assert.deepEqual([s.label, s.live], ['Working…', 'Working'], dev + ': nothing new at 29 s');
+            s = await at(30); assert.deepEqual([s.label, s.live, s.term], ['Working…', 'Working', 'BUTTON:Terminal'], dev + ': at 30 s still Working… (task #26742), the clock not said: ' + JSON.stringify(s));
             if (mobile) assert.ok(s.termBox[0] >= 44 && s.termBox[1] >= 44, dev + ': Terminal is a 44 px target ' + JSON.stringify(s.termBox));
             s = await at(60); assert.deepEqual([s.live, s.time], ['Working', '1 min 00 s'], dev + ': the minute is shown, not said');
             s = await at(120); assert.equal(s.live, 'Working');
@@ -42,8 +42,8 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').tabIndex`), 0, 'in the tab order');
             await ev(`(async () => { const f = window.__frw; const st = (await import((window.__coralStatic || '/static/') + 'state.js')).state; st.liveSessions = []; f.m.syncWorkingIndicator(f.c, { session_id: 'frw-1' }); Date.now = f.real; return true; })()`);
             await waitFor(`document.getElementById('chat-status-bar').dataset.state === 'idle'`, dev + ': the line is idle when the agent is not working', 3000);
-            assert.equal(await ev(`(() => { const b = document.getElementById('chat-status-bar'); return [b.querySelector('.chat-status-label').textContent, Math.round(b.getBoundingClientRect().height), !!window.__frw.c.dataset.turn]; })()`).then(JSON.stringify), JSON.stringify(['Ready', 44, false]), dev + ': idle, the same 44 px');
+            assert.equal(await ev(`(() => { const b = document.getElementById('chat-status-bar'); return [b.querySelector('.chat-status-label').textContent, Math.round(b.getBoundingClientRect().height), !!window.__frw.c.dataset.turn]; })()`).then(JSON.stringify), JSON.stringify(['', 44, false]), dev + ': idle, nothing said (task #26742), the same 44 px');
         }
-        console.log('PASS first reply wait on the status line: digits from 5 s, Still working at 30 s, Terminal one click away, the clock never said');
+        console.log('PASS first reply wait on the status line: digits from 5 s, Working… still at 30 s, Terminal one click away, the clock never said');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
