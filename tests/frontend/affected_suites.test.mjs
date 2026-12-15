@@ -89,3 +89,21 @@ console.log('PASS the affected-suites finder lists what a reworded string breaks
   assert.deepEqual(tokensOf('.goal-row:not(.is-folded) > .goal-head:has(.ir-side) { gap: 4px }').sort(), ['goal-head', 'goal-row', 'ir-side', 'is-folded'], 'a selector with :not() or :has() still yields its classes');
 }
 console.log('ok affected_suites (method calls are not selectors, task #25838)');
+
+// Task #26672: a common UI word ("Waiting") removed from server_ssh_setup.js lists the SSH suites, not every suite that says the word.
+{
+  const { commonWord, pageWords } = await import('./affected_suites.mjs');
+  assert.ok(commonWord('Waiting') && !commonWord('Waiting for the key') && !commonWord('waiting') && !commonWord('session_token_required'), 'only one capitalised word is a common word');
+  assert.deepEqual(pageWords('coral-go/pkg/frontend/static/server_ssh_setup.js'), ['server_ssh_setup', 'ssh']);
+  const tk = { tokens: new Map([['Waiting', 'coral-go/pkg/frontend/static/server_ssh_setup.js']]), helpers: [] };
+  const hit = affected(tk, new Map([
+    ['tests/frontend/a11y_130_browser.test.js', "assert(label === 'Waiting')"],
+    ['tests/frontend/active_teams_browser.test.js', "'Waiting for a reply'"],
+    ['tests/frontend/server_ssh_setup_windows_browser.test.js', "require('../pkg/frontend/static/server_ssh_setup.js'); 'Waiting'"],
+    ['tests/frontend/computer_ssh_browser.test.js', "await openSsh(); expect('Waiting')"],
+  ]));
+  assert.deepEqual([...hit.keys()], ['tests/frontend/server_ssh_setup_windows_browser.test.js', 'tests/frontend/computer_ssh_browser.test.js'], 'the SSH suites, not a11y_* or active_teams');
+  const msg = affected({ tokens: new Map([['Waiting for the key', 'coral-go/pkg/frontend/static/server_ssh_setup.js']]), helpers: [] }, new Map([['tests/frontend/a11y_130_browser.test.js', "'Waiting for the key'"]]));
+  assert.equal(msg.size, 1, 'a whole message still matches any suite that says it');
+  console.log('PASS a common word maps to the suites of its own page');
+}
