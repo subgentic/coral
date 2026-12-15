@@ -14,13 +14,17 @@ import { localFirst } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
 import { getListFilters } from './agent_filter.js';
 import { isFiltered as barFiltered } from './agent_list_filters.js';
+import { isGoneAsleep } from './terminal_gone.js';
 import { killAllItem, deleteTeamItem, teamHealthItem, _rowNameWithServer, _rowServerLine, _boardAccentStyle, _pinMenuItem, FOLDER_GROUP_ICON } from './list_card_parts.js';
 // quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents (unless Show asleep teams is on), so the list never flashes them and folds them later.
 export function quickPick(entries) {
     // the same store active_teams.js writes; a State, Board or Computer filter lists every team that matches (task #26660: State: Asleep showed nothing). Search text keeps the first draw as it was (live_list golden).
     const all = browserLocal.get('coral-teams-show-all') === 'true' || barFiltered(getListFilters());
-    return all ? entries : entries.filter(([, list]) => !(list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0)));
+    return all ? entries : entries.filter(([, list]) => !asleepOnly(list));
 }
+/** A team that can wait behind the Asleep row: every agent is asleep, none has a message waiting, and none is a terminal-gone sleeper (its row still asks for Sleep, and the team's
+ *  "Sleep N terminal-gone agents" row with it: task #26671). active_teams.js reads the same test. */
+export const asleepOnly = list => list.every(s => s.sleeping && !isGoneAsleep(s)) && !list.some(s => Number(s.board_unread) > 0);
 import { _pinMatchesFilter } from './list_filter_match.js';
 import { SVGO } from './svg_open.js';
 const _mk0 = "<line x1=\"4\" y1=\"4\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"4\" x2=\"4\" y2=\"12\"/></svg>\n                    Stop all\n                </button>";
