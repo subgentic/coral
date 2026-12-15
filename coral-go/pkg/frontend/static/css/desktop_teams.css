@@ -8,6 +8,7 @@
  .desktop-teams-list { padding: 4px 8px; }
  .desktop-teams-list > .session-group-header { min-height: 44px; }
  .desktop-teams-list > .session-group-header .folder-group-icon { margin-left: -6px; } /* the folder's drawn edge in line with the "Teams · 1" heading (the Operator on task #26838's before/after) */
+ .desktop-teams-list > .session-group-header > :is(.folder-copy-btn, .group-kebab) { align-self: flex-start; } .desktop-teams-list > .session-group-header > .folder-copy-btn { margin-top: -4px; } /* the copy and ⋯ icons on the name and chevron's line, as a team row's (the Operator on task #26838) */
  .desktop-teams-list .desktop-teams-section { display: flex; justify-content: space-between; gap: 6px; padding: 16px 8px 4px; color: var(--text-muted); font-size: var(--fs-sm); }
  .desktop-teams-section strong { text-transform: uppercase; font-size: var(--fs-sm); }
  .desktop-teams-list .desktop-team-row { display: block; margin: 0 0 4px; padding: 0; } /* the row's text starts where the mock's does (task #26605): the shared .list-row's 16 px inset left the long names cut once ⋯ and › show */ /* the list's own .session-list li (display: flex) out-ranked a bare .desktop-team-row: an open team's members sat in a column beside its line (task #26436) */
