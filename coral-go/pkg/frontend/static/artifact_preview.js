@@ -6,7 +6,7 @@ import { CORAL_ARTIFACT_URI_RE, resolveArtifactSource, manifestDownload } from '
 export { resolveArtifactSource, manifestDownload };
 import { escapeHtml, escapeAttr, renderImagePanes } from './utils.js';
 const { renderJSONReport } = await importOnce('./artifact_report.js'); // lazy, retried if it fails to load
-import { serverUrl, isCloud, artifactPath, boardTeamKey } from './server_base.js';
+import { serverUrl, isCloud, artifactPath, boardTeamKey, LOCAL_SERVER, normServer, splitKey } from './server_base.js';
 import { isSvg, svgDataUrl } from './image_source.js';
 import { wireDownloads } from './artifact_download.js';
 import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
@@ -380,5 +380,5 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
         rendered = false;
         if (error?.name === 'AbortError' || ctx.isStale()) return;
         body.innerHTML = `<div class="inline-preview-error">${escapeHtml(error.message)}</div>`;
-    } finally { if (rendered && !ctx.isStale()) { if (ctx.opened) ctx.opened(); else if (opened && options?.sourceNamed !== false && !isCloud()) importOnce('./inbox_reviews.js').then(m => m.recordOpenedVersion(opened[1], { server: options?.server || source.server, board: options?.board || '' })).catch(() => {}); } } // the viewer dialog says its own; any other surface (the file's page, the preview pane) records the version it showed, as it marks the file read (#20190: the New version chip needs the baseline whichever way v1 was opened)
+    } finally { if (rendered && !ctx.isStale()) { if (ctx.opened) ctx.opened(); else if (opened && options?.sourceNamed !== false && (!isCloud() || (options?.server != null && String(options.server).trim() !== '' && normServer(options.server) !== LOCAL_SERVER && (state.servers || []).some(s => s && s.id === normServer(options.server))))) importOnce('./inbox_reviews.js').then(m => m.recordOpenedVersion(opened[1], { server: isCloud() ? normServer(options.server) : (options?.server || source.server), board: options?.board ? splitKey(options.board).name : '' })).catch(() => {}); } } // the viewer dialog says its own; any other surface (the file's page, the preview pane) records the version it showed, as it marks the file read (#20190, #26768: on the Hub only when the computer is explicitly named and known, never widening inferred sources)
 }

@@ -678,7 +678,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         const key = itemKey(item), link = linkOf(item), name = readableName(item);
         if (model.scope && link) {
             importOnce('./preview_pane.js').then(m => m.openArtifactTab(link.hex ? `coral://artifacts/${link.hex}` : item.uri || '', {
-                server: link.server, filename: name, mediaType: item.media_type, opener,
+                server: link.server, board: splitKey(inbox ? item.board_id : model.project).name, filename: name, mediaType: item.media_type, opener,
                 onClose: () => { const back = opener?.isConnected ? opener : root?.querySelector(`tr[data-key="${CSS.escape(key)}"] .dt-primary`); back?.focus({ preventScroll: true }); },
                 contentURL: link.contentURL, externalURL: link.preview ? undefined : link.url,
                 tagging: link.hex ? { project: model.project, tags: item.tags, review: item.review, editable: local(), offer: teamTags, onChange: tags => retag(link.hex, tags) } : undefined, // the tags in the preview's head (#8594)
@@ -775,7 +775,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
                 readersAllowed(hex, link.server).then(ok => { if (ok && !isStale()) { h.add(readersBlock(hex, link.server, h)); h.add(privateBlock(hex, link.server, h)); } }).catch(() => {});
             } : null,
             body: link && link.preview ? (host, { signal, isStale }) => {
-                return renderArtifact(host, hex ? `coral://artifacts/${hex}` : item.uri || '', { server: link.server, filename: name, mediaType: item.media_type, contentURL: link.contentURL }, { signal, isStale, unavailable: () => detailUnavailable(key), renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); } : null,
+                return renderArtifact(host, hex ? `coral://artifacts/${hex}` : item.uri || '', { server: link.server, board: splitKey(inbox ? item.board_id : model.project).name, filename: name, mediaType: item.media_type, contentURL: link.contentURL }, { signal, isStale, unavailable: () => detailUnavailable(key), renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); } : null,
             actions,
             onClose: () => { root?.querySelectorAll('tr[aria-current="true"], .ir-row[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); },
         });

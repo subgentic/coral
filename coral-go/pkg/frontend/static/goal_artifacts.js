@@ -2,7 +2,8 @@
  * editor in the goal preview pane and the tab's file count.
  * Reads stay source-qualified, owner-protected and paged. Names and task titles
  * are built with textContent. Lazy: the goal view imports this module. */
-import { boardFetch, isCloud, pathId, splitKey } from './server_base.js';
+import { boardFetch, isCloud, pathId, splitKey, LOCAL_SERVER, normServer } from './server_base.js';
+import { state } from './state.js';
 import { whenText } from './when_text.js';
 import { copyText, showToast } from './utils.js';
 import { importOnce } from './import_once.js';
@@ -49,7 +50,8 @@ export function openArtifactInPane(item, { team, host, opener, onClose, backLabe
         facts: [['Task', taskText(item)], ['Producer', item.produced_by], ['Team', team], ['Link', noHubLink ? 'Through Coral Hub this file is read here: it has no link to open or copy.' : ''], ['Status', un ? 'Link not verified: this team has not uploaded this file, so Coral shows no size, type or preview' : '']].filter(([, v]) => v),
         body: link && link.preview ? (h, { signal, isStale }) => { previewContext = { signal, isStale }; return renderArtifact(h, link.hex ? `coral://artifacts/${link.hex}` : item.uri || '', { server: link.server, filename: name, mediaType: item.media_type, contentURL: link.contentURL, board: splitKey(team).name, scripts: true }, { signal, isStale, renderContent: renderText, openEntry: () => {}, setMeta: () => {}, opened: () => {
             if (isStale()) return; rendered = true; delete host.dataset.contentPending; host.dispatchEvent(new Event('av-content'));
-            if (link.hex && !isCloud()) importOnce('./inbox_reviews.js').then(m => m.recordOpenedVersion(link.hex, { server: link.server, board: splitKey(team).name })).catch(() => {});
+            const srv = normServer(link.server);
+            if (link.hex && (!isCloud() || (srv !== LOCAL_SERVER && (state.servers || []).some(s => s && s.id === srv)))) importOnce('./inbox_reviews.js').then(m => m.recordOpenedVersion(link.hex, { server: link.server, board: splitKey(team).name })).catch(() => {});
         } }); } : null,
         actions,
     });
