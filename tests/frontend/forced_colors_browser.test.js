@@ -91,7 +91,8 @@ const MD = '# Migration plan\n\n## Steps\n\n1. Add the new columns behind a flag
             assert.equal(chips.on.split(' ')[0], chips.off.split(' ')[0], 'a toggle keeps its size when pressed: the border is as wide unpressed as pressed: ' + JSON.stringify(chips));
 
             console.log(`9. ${mode}: the pressed chip of the Inbox's Saved toolbar (All, Files, Messages: Open / Done moved into Filters, task #22754) is marked and none moves (#5770, #7472)`);
-            await ev(`localStorage.setItem('coral.inbox.tab', 'saved'); document.getElementById('nav-tab-hub-inbox').click(); true`);
+            // The Inbox module reads the remembered folder when it loads, which is at startup now that its lazy graph is one file (task #26710): ask the module for Saved, as a link to Saved does, instead of racing its load with localStorage.
+            await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'inbox_sidebar.js'); m.rememberGroup('saved'); document.getElementById('nav-tab-hub-inbox').click(); return true; })()`);
             await waitFor(`document.querySelectorAll('#group-table-view .saved-kind-switch > button').length === 3 && document.getElementById('group-table-view').getClientRects().length > 0 && [...document.querySelectorAll('#group-table-view .saved-kind-switch > button')].every(b => getComputedStyle(b).flexShrink === '0')`, 'the Saved chips, styled by their own sheet (saved_ledger.css, loaded lazily after the chips are drawn: flex none)', 8000);
             const itabs = await ev(`(() => [...document.querySelectorAll('#group-table-view .saved-kind-switch > button')].map(b => { const c = getComputedStyle(b); return { sel: b.getAttribute('aria-pressed') === 'true', w: c.borderTopWidth, col: c.borderTopColor }; }))()`);
             const isel = itabs.find(x => x.sel), iothers = itabs.filter(x => !x.sel);
