@@ -31,7 +31,7 @@ const { coralReady } = require('./helpers/wait');
             document.getElementById('chat-status-bar')?.remove();
             document.getElementById('capture-wrapper').classList.remove('chat-mode');
             const bar = document.createElement('div'); bar.id = 'chat-status-bar';
-            const button = document.createElement('button'); button.textContent = 'Chat';
+            const button = document.createElement('button'); button.className = 'chat-status-terminal'; button.textContent = 'Chat'; // the switch's class: the shortcut finds it by it (task #26819)
             button.addEventListener('click', () => { const w = document.getElementById('capture-wrapper'); w.classList.toggle('chat-mode'); window.__clicks.push(w.classList.contains('chat-mode') ? 'chat' : 'terminal'); });
             bar.append(button); document.body.append(bar);
             document.getElementById('command-input')?.remove(); { const t = document.createElement('textarea'); t.id = 'command-input'; t.style.cssText = 'position:fixed;right:0;bottom:0;width:120px;height:30px'; document.body.appendChild(t); } // the chat's box, shown as it is once the chat view is
