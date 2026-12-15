@@ -1,5 +1,70 @@
 # Release Notes
 
+## v2.1.48 — Fixes: Search finds more, steady chat, Coral restarts after a crash on remote computers, Teams and phone fixes
+
+Task numbers in brackets. Built on v2.1.47. Fixes and a few small changes the Operator asked for. A prerelease until the Operator approves it.
+
+### Update note
+
+- **An older remote Coral must update to talk to this one**: the remote-computer routes version went from 17 to 18, so a Coral older than v2.1.48 linked through a Hub or over SSH needs updating first (#26554).
+
+### Changes
+
+#### Search
+
+- **Search reach "All" is easy to find and wider**: the Operator can raise an agent to All from the agent's page, and All now also covers artifacts and the agents on joined boards (#26557).
+- **Cmd+K finds goals, artifacts, tasks and messages**, not only the pages and agents it knew before (#26571).
+- **Goals keeps its search box visible**, and the search finds done and dropped goals too (#26570).
+
+#### Chat
+
+- **One fixed status line in agent chat**: the working row and the growing step cards are gone from the scrolling chat. A single 44 px line above the composer shows the pulsing dot, the current step, the time and the step count, and keeps the same height when the agent is idle, so starting or ending a turn no longer moves the chat (#26640).
+- **Chat history hides automated runs by default**, and a restart reads only the runs it has not recorded yet (#26579, #26606).
+- **Agents take the Operator's yes** when it comes through Needs you: an answer from the Operator carries a mark the agent can check and nobody else can add (#26554).
+- **In the agent list, the keyboard no longer sticks** on an asleep agent inside a folder (#26588).
+
+#### Teams, artifacts and the phone
+
+- **An Orchestrator can create a team template**, with the Operator's approval (#26535).
+- **The Agents sidebar's Teams view lists asleep teams** (#26576).
+- **The Artifacts page keeps your preview open** when the list refreshes, on the file you chose (#26563).
+- **Phone**: Saved shows Reopen on done items (#26558); the artifact viewer shows Approve instead of "Loading" (#26584); the large-text layout follows a text-size change at once (#26540).
+- **A terminal's first paint comes from the server's own screen state**, so a reconnect draws the exact screen (#26438).
+
+#### Computers over SSH
+
+- **Setting up a computer no longer sticks**: a stuck "in progress" slot is cleared and cut-off errors show their whole text (#26559). Four actions in 15 minutes no longer lock every computer (#26574).
+- **An offline computer shows one clear next step** (#26560).
+- **Go live no longer shows on a remote Coral** reached through a self-hosted Hub (#26582).
+- **Coral restarts after a crash on a Linux computer**: it runs as a systemd user unit (lingering turned on for that user; Coral never turns it off, `loginctl disable-linger` does), starts at boot and survives the SSH session ending; where that is not possible it runs as before and the page says it does not restart (#26600, #26611).
+- **The computer's page says how Coral restarts** on that computer, in one line (#26611).
+
+#### Windows
+
+- **Coral restarts after a crash on a Windows PC**: the scheduled task runs a small fixed launcher that starts Coral again after a crash, up to 3 times, a minute apart, and never after a clean exit or **Stop**. It still starts at each logon of that user, not at boot, and needs no administrator or password. A task made by an older Coral keeps working but does not restart after a crash until the computer is set up again (#26600, #26615).
+
+#### The Mac app
+
+- **No system beep** on keys that do nothing (#26580).
+- **Open in Dropbox uses your real Dropbox folder**, and Dropbox share offers Open in browser instead of a red error; links that open a new window now work in the app (#26567, #26566, #26568).
+- **Hooks no longer point into an ejected disk image** such as `/Volumes/Coral 4` (#26534).
+
+### Under the hood
+
+- `resource claim --wait` no longer spins when its claim is gone (#26607).
+- Start JS budget raised to 395200 bytes (gzip) for the changes above (#26540, #26554, #26563, #26588, #26576); start CSS unchanged.
+
+### Test and gate fixes in this release
+
+- Gate tests fixed for this release's own changes: testguard (#26583), the safefs census (#26612), the Teams and Artifacts suites (#26643, #26645), the computers page words flake (#26624), and two Linux key tests that assumed a umask of 022 (#26625).
+- The terminal first-paint snapshot suite uses the new fixture (#26553).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.48 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
 ## v2.1.47 — Fixes: permission prompts, agy declines, terminal first paint, account cards, PDF preview, Open in Finder, phone text size, desktop Teams rows
 
 Task numbers in brackets. Built on v2.1.46. Fixes, plus four small changes the Operator asked for. A prerelease until the Operator approves it.
