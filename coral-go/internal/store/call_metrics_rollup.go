@@ -191,6 +191,31 @@ func (d *DB) PruneCallMetricsHourly(ctx context.Context, cutoff time.Time) (int6
 	}
 }
 
+// PruneCheckpointDue compares the live log to the prune threshold. On Linux
+// a checkpoint leaves a small WAL allocated for reuse, so stat alone would
+// force a sync before and after every batch, even for a single new frame.
+func (d *DB) PruneCheckpointDue(ctx context.Context, threshold int64) bool {
+	size := d.WALBytes()
+	if size < threshold {
+		return false
+	}
+	if runtime.GOOS != "linux" || size >= pruneTruncateAt {
+		return true
+	}
+	var busy, frames, done, pageSize int64
+	if err := d.QueryRowContext(ctx, `PRAGMA main.wal_checkpoint(NOOP)`).Scan(&busy, &frames, &done); err != nil || busy != 0 || frames < 0 {
+		return true
+	}
+	if err := d.QueryRowContext(ctx, `PRAGMA main.page_size`).Scan(&pageSize); err != nil {
+		return true
+	}
+	// Include the 32-byte WAL header and 24-byte frame headers. A pinned
+	// reader can stop reuse, so count even frames already copied out.
+	return frames > done && 32+frames*(pageSize+24) >= threshold
+}
+
+const pruneTruncateAt = 768 << 10
+
 // CheckpointPassive copies the WAL's committed pages into the database file without waiting on readers or writers (#22119). A prune calls it after each batch, so each checkpoint carries only that batch's pages:
 // left to SQLite's automatic checkpoint, a prune's deletes collected about 4 MB of WAL that one write then had to copy and sync, which on a slow Windows disk held the writer over 2 s.
 // It runs on the writer's connection: from the read pool the log was never restarted and grew to 4 MB (#22452). It answers whether every frame reached the database file: false means a reader pinned some.
@@ -204,7 +229,7 @@ func (d *DB) CheckpointPassive(ctx context.Context) (complete bool, err error) {
 	// Truncating even small logs added an 831ms sync on the sole writer
 	// (#26790). Keep 256 KiB of headroom under the prune's 1 MiB bound.
 	// Windows needs the explicit reset even for small logs (#23248).
-	if complete && (runtime.GOOS != "linux" || d.WALBytes() >= 768<<10) {
+	if complete && (runtime.GOOS != "linux" || d.WALBytes() >= pruneTruncateAt) {
 		complete = d.truncateWAL(ctx) // a truncate a writer or reader beat leaves the file at its size and the next writes append to it (4 MB on a loaded Windows disk, #23248): not complete, so the prune tries again before its next batch
 	}
 	return complete, nil

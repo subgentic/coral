@@ -162,7 +162,7 @@ const (
 // checkpoint copies the batch just deleted out of the WAL, timed with the batch (#22119): the tuner then sizes the batch by what it costs the writer in all, and no later write copies megabytes of WAL.
 func (j *CallMetricsRetention) checkpoint(ctx context.Context) {
 	// Below the threshold the log is small enough already: skip the checkpoint and the truncate, whose fsyncs are the part of a batch a starved disk makes slow (#22490). The WAL still never passes 1 MiB, since a checkpoint runs the moment it passes the threshold.
-	if j.db.WALBytes() < walCheckpointAt {
+	if !j.db.PruneCheckpointDue(ctx, walCheckpointAt) {
 		return
 	}
 	// A reader that pinned a frame leaves the checkpoint short, and the WAL then keeps growing past the batch (2.7 MB on a loaded Windows runner, #22452): try again a few times, briefly, before the next batch.
