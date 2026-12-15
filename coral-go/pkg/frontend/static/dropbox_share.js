@@ -144,6 +144,26 @@ function frame(titleText) {
 
 const primary = (text, onClick) => btn(text, 'btn btn-primary', onClick); // a dialog state shows one primary at a time (each state replaces the actions)
 const btn = (text, cls, onClick) => { const b = mk('button', cls || 'btn', text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
+// A sign-in starts only from a page on 127.0.0.1 (its callback is there, and so must its cookie be: Security's note 4 on #14638). Where the person is decides the way on (task #26566), never a red error:
+// the app window opens the same page in the system browser (its open-external bridge, never the webview); a browser on localhost moves to 127.0.0.1; any other address (another computer, a LAN or tailnet
+// address) cannot reach this computer's 127.0.0.1, so the link is copied to open there. The link opens Coral there with Share open on this file (share_file=<hex>, initial_load.js), so Connect is the one press left.
+// It is built from the fixed scheme and host, the port (digits) and that one flag: never a path, query, token or code from this page (Security Reviewer, task #26566).
+export const place = { host: () => location.hostname }; // where this page is (a test sets another address here)
+export function elsewhere(label, port, hex) {
+    const link = `http://127.0.0.1:${/^\d{2,5}$/.test(String(port)) ? port : '8420'}/${/^[0-9a-f]{64}$/.test(hex || '') ? `?share_file=${hex}` : ''}`;
+    if (typeof window._coralOpenExternal === 'function') return { link, line: `${label} connects in your browser.`, go: primary('Open in your browser', () => { window._coralOpenExternal(link); close(); }) };
+    if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(place.host())) return { link, line: `${label} connects at 127.0.0.1, the address Coral signs in from.`, go: primary('Continue at 127.0.0.1', () => location.assign(link)) };
+    const go = primary('Copy link', async () => { const ok = await (await importOnce('./utils.js')).copyText(link).catch(() => false); go.textContent = ok ? 'Copied' : 'Copy link'; });
+    return { link, line: `${label} connects on the computer Coral runs on. Open this link there.`, go };
+}
+// The way on, drawn where the connect was: its line, its one button and, folded under Details, the address it opens.
+function elsewhereView(host, acts, way) {
+    const more = mk('details', 'dropbox-share-elsewhere-more'); more.append(mk('summary', null, 'Details'), mk('code', null, way.link));
+    host.replaceChildren(mk('p', 'dropbox-share-elsewhere', way.line), more);
+    acts.replaceChildren(btn('Cancel', 'btn', close), way.go);
+    way.go.focus();
+}
+const portOf = (res) => { const m = /http:\/\/127\.0\.0\.1:(\d{2,5})/.exec(String(res.body.error || '')); return m ? m[1] : (location.port || '8420'); };
 const sayIt = (say, text) => { if (!text) { say.hidden = true; say.textContent = ''; return; } say.hidden = false; say.textContent = text; }; // shown first, then its words: a screen reader hears the change (UI Accessibility's SHOULD 5)
 
 // busy disables the dialog's buttons while a request runs, and keeps Escape from closing it; when it ends, the control that had the focus (the
@@ -205,6 +225,7 @@ export async function openShareDialog(opts) {
 // fileStep reads the file's sharing and draws the step it is at; it runs again in the same dialog after Connect Dropbox (#24296), so the person goes on with the same file.
 async function fileStep(f, opts) {
     const hex = String(opts.hex || '');
+    f.hex = hex; // the file a sign-in elsewhere comes back to (task #26566)
     f.body.replaceChildren(mk('p', 'settings-hint', 'Reading your Dropbox…'));
     f.acts.replaceChildren(btn('Cancel', 'btn', close));
     const res = await call('GET', INFO + hex);
@@ -299,12 +320,7 @@ async function startConnect(f, what, next) {
     busy(false);
     if (res.status !== 200) {
         const code = String(res.body.code || '');
-        if (code === 'open_on_127') {
-            const m = /http:\/\/127\.0\.0\.1:(\d{2,5})/.exec(String(res.body.error || ''));
-            const u = `http://127.0.0.1:${m ? m[1] : (location.port || '8420')}/`;
-            sayIt(f.say, `Dropbox connects only with Coral open at ${u}. Open it there and share again.`);
-            return;
-        }
+        if (code === 'open_on_127') { elsewhereView(f.body, f.acts, elsewhere('Dropbox', portOf(res), f.hex)); return; } // not a red error: the way to where it can connect (task #26566)
         sayIt(f.say, connectErrors[code] || "Dropbox sign-in didn't start. Try again.");
         return;
     }
@@ -441,11 +457,7 @@ function form(f, info, send, whatText) {
         busy(false);
         if (res.status !== 200) {
             const code = String(res.body.code || '');
-            if (code === 'open_on_127') {
-                const m = /http:\/\/127\.0\.0\.1:(\d{2,5})/.exec(String(res.body.error || ''));
-                sayIt(f.say, `${mine.label} connects only with Coral open at http://127.0.0.1:${m ? m[1] : (location.port || '8420')}/. Open it there and share again.`);
-                return;
-            }
+            if (code === 'open_on_127') { const way = elsewhere(mine.label, portOf(res), f.hex); connectWords.replaceChildren(way.line, ' '); const more = mk('details', 'dropbox-share-elsewhere-more'); more.append(mk('summary', null, 'Details'), mk('code', null, way.link)); connectWords.append(more); connectGo.replaceWith(way.go); way.go.focus(); return; } // task #26566
             sayIt(f.say, connectErrors[code] || `${mine.label} sign-in didn't start. Try again.`);
             return;
         }

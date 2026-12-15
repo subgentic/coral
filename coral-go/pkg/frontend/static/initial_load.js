@@ -24,16 +24,7 @@ import { setHistoryPage } from './history_state.js';
 import { startHistoryList } from './history_filters.js';
 
 export const START_SEARCH = location.search;
-
-function openUpdatesFromLink() {
-    const p = new URLSearchParams(START_SEARCH);
-    const v = p.getAll('settings');
-    if (v.length !== 1 || v[0] !== 'updates') return;
-    p.delete('settings');
-    const rest = p.toString();
-    try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch { /* an address that cannot be rewritten stays */ }
-    window.showSettingsModal('updates');
-}
+const startLinks = () => importOnce('./start_links.js'); // what the address the page opened with asks to open (Settings, Updates; Share on a file)
 
 let _liveListLoaded;
 
@@ -62,7 +53,8 @@ export function loadInitialData(popout) {
     }
     connectCoralWs();
     if (!popout) checkForUpdates();
-    if (!popout) loadUpdatesFlag().then(on => on && importOnce('./update_ui.js').then(m => { m.startUpdateUi(); openUpdatesFromLink(); })).catch(() => {}); // the auto-update control, shown when the server says the updater is on (#5275, #5280)
+    if (!popout && !isCloud() && /[?&]share_file=/.test(START_SEARCH)) startLinks().then(m => m.openShareFromLink()); // task #26566
+    if (!popout) loadUpdatesFlag().then(on => on && importOnce('./update_ui.js').then(m => { m.startUpdateUi(); /[?&]settings=/.test(START_SEARCH) && startLinks().then(l => l.openUpdatesFromLink()); })).catch(() => {}); // the auto-update control, shown when the server says the updater is on (#5275, #5280)
     pollStartupStatus();
     if (!popout) {
         if (isCloud()) startHistoryList().finally(() => markReady('history')); // the hub's Chats tab; a local Coral reads its chat list when an opened chat that comes without its entry (a link, a saved message) or the Resume dialog wants one (#8195); the Inbox's chat folders read /api/sessions/history with their own type and pass the entry they open
