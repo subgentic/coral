@@ -469,7 +469,7 @@ export async function savedRemove(it) {
     savedChanged();
     return true;
 }
-export function savedOpen(it) { if (isCloud()) return; return openSavedLink(it); }
+export function savedOpen(it) { if (isCloud() && it.kind !== 'board') return; return openSavedLink(it); }
 /** The Inbox's Saved page toolbar (#8602) works on the same filters as the sidebar's Display options: what they are now, a change (cleaned, and the list read again), the spec of the page's bar, and the options that follow the data. */
 export const savedFiltersNow = () => ({ ...filters });
 export function setSavedFilters(next) { setFilters(cleanSaved(next)); return refilterOrRefresh(); }

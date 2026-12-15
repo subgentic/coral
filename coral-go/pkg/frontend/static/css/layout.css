@@ -928,6 +928,11 @@ body.hub-no-machine [data-on-click="launch-show"], body.hub-no-machine .sidebar-
 .inbox-saved-snippet { margin: 0 0 var(--space-lg); font-size: var(--fs-lg); line-height: var(--lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 .inbox-saved-why { margin: 0 0 var(--space-lg); font-size: var(--fs-md); color: var(--text-secondary); }
 #inbox-page .ibx-why, .dock-detail-pane .ibx-why { font-size: var(--fs-md); } /* the reason a message cannot be shown is read at the page's text size, not the component's 11 px hint (UI/UX, #7660) */
+/* Saved's approved footer: Reopen, More, then the primary at the far edge. */
+.inbox-page .inbox-saved-actions { justify-content: flex-start; }
+.inbox-saved-actions .wf-more { margin-top: 0; }
+.inbox-saved-actions > .btn, .inbox-saved-actions .wf-more > .btn, #inbox-saved-more .menu-item { min-height: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); }
+.inbox-page .inbox-saved-actions > .btn-primary { margin-inline-start: auto; }
 .inbox-phone-back { display: none; }
 /* The Inbox on a phone: the pane is the page's list; a task or a message is the screen after it, with a way back */
 #mobile-inbox-list { display: none; }
@@ -944,8 +949,6 @@ body.hub-no-machine [data-on-click="launch-show"], body.hub-no-machine .sidebar-
     .inbox-page .item-bar { position: static; margin-bottom: 0; padding-bottom: var(--space-lg); }
     .inbox-saved-actions { flex-wrap: wrap; } /* at 200% text the three buttons do not fit one row: they wrap, none leaves the screen */
     .inbox-saved-actions .btn { max-width: 100%; white-space: normal; }
-    .inbox-saved-actions .wf-more { flex: 1 1 100%; }
-    .inbox-saved-actions .wf-more-menu { position: static; margin-top: 4px; }
 }
 
 /* The one toolbar (#9216, Goal #88, spec item 4): a row of controls, the list bar's: centred, one gap, wrapping. A page's own class (list-bar-search-row, theme-toolbar, command-pane-toolbar ...) says where the row sits and what is special about it, never the row itself;
