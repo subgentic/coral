@@ -240,3 +240,5 @@
 @media (max-width: 767px) {
     .inbox-phone-meta .inbox-draft-count { display: block; color: var(--link-text); }
 }
+
+#inbox-saved-more .inbox-deny { color: var(--error-text); }
