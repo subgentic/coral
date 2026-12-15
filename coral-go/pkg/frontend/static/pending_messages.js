@@ -233,7 +233,7 @@ export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sendin
     if (container && state.currentSession && state.currentSession.session_id === sessionId) {
         syncPendingBubbles(container, sessionId);
         syncWorkingIndicator(container, state.currentSession);
-        if (sending) keepPinned(container); // task #26662: only a send from this chat's own box (sending) scrolls, and only a reader pinned to the end (keepPinned); one adopted from another screen never moves the chat
+        if (sending && state.autoScroll && container.isConnected) container.scrollTop = container.scrollHeight; // task #26662: only a send from this chat's own box (sending) scrolls, and only a reader pinned to the end (state.autoScroll); one adopted from another screen never moves the chat. keepPinned went with #26640's status line, so its one line is inline here.
     }
     if (sending) announceSend(sessionId, "Sending message");
 }
