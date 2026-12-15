@@ -50,7 +50,7 @@ const sceneShots = require('./helpers/scene_shots');
             assert.ok(!/Board history/.test(nav), `${at}no "Board history" is left on the page`);
             assert.ok(/Teams/.test(await ev(`[...document.querySelectorAll('#inbox-nav button, .view-list button, #view-list button, [data-inbox-folder], .view-list-item')].map(b => b.textContent).join('|') || document.body.innerText`)), `${at}the folder is named Teams`);
             await shot('teams-' + w);
-            // The row's ⋯ menu: on a computer the hover has Open team and Sleep, the ⋯ the rest (Team settings, Archive team, Remove team); a phone's ⋯ has them all, Open first.
+            // The row's ⋯ menu: on a computer the hover has Open team and Sleep, the ⋯ the rest (Team settings, Archive team, Remove team, then Move up and Move down from task #26577); a phone's ⋯ has them all, Open first.
             const openMenu = async team => {
                 await ev(`${rowOf(team)}.querySelector('.ir-more').click(); true`);
                 await waitFor(`[...document.querySelectorAll('[role="menu"]')].some(m => !m.hidden && m.getBoundingClientRect().height > 0 && /Archive team|Restore/.test(m.textContent))`, `${at}the ${team} row menu opens`, 8000);
@@ -59,7 +59,7 @@ const sceneShots = require('./helpers/scene_shots');
             const items = () => ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden && m.getBoundingClientRect().height > 0).flatMap(m => [...m.querySelectorAll('[role="menuitem"]')].map(${label}))`);
             const pick = word => ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden).flatMap(m => [...m.querySelectorAll('[role="menuitem"]')]).find(b => (${label})(b) === ${JSON.stringify(word)}).click(); true`);
             await openMenu('Billing Revamp');
-            assert.deepEqual(await items(), mobile ? ['Open', 'Sleep', 'Team settings', 'Archive team', 'Remove team', 'Star'] : ['Team settings', 'Archive team', 'Remove team'], `${at}a live team's row menu`);
+            assert.deepEqual(await items(), mobile ? ['Open', 'Sleep', 'Team settings', 'Archive team', 'Remove team', 'Move up', 'Move down', 'Star'] : ['Team settings', 'Archive team', 'Remove team', 'Move up', 'Move down'], `${at}a live team's row menu`);
             assert.ok(/Puts the team away; nothing is deleted/.test(await ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden).map(m => m.textContent).join(' ')`)), `${at}Archive team says what it does`);
             const menuStyle = await ev(`(() => { const m = [...document.querySelectorAll('[role="menu"]')].find(m => !m.hidden && m.getBoundingClientRect().height > 0); const remove = [...m.querySelectorAll('[role="menuitem"]')].find(b => b.textContent.trim() === 'Remove team'); const archive = [...m.querySelectorAll('[role="menuitem"]')].find(b => /Archive team/.test(b.textContent)); return { divider: archive.previousElementSibling?.getAttribute('role'), red: remove.classList.contains('menu-item-danger') }; })()`);
             assert.deepEqual(menuStyle, { divider: 'separator', red: true }, `${at}the archive group is separated and Remove is red`);
