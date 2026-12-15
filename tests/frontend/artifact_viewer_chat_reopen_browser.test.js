@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, nextFrame } = require('./helpers/wait');
 const { H2, H3, STUB } = require('./helpers/artifact_versions_stub');
 const BASE = require('./test_base').BASE;
 const nativePolicy = fs.readFileSync(require('node:path').join(__dirname,'../../coral-go/cmd/coral-app/links.go'),'utf8').match(/const linkInterceptScript = `([\s\S]*?)`/)[1];
@@ -24,9 +24,9 @@ const nativePolicy = fs.readFileSync(require('node:path').join(__dirname,'../../
   });
   for(const mode of ['local','hub'])for(const width of [1280,390]){
    hub=mode==='hub';
-   const tap=async expression=>{await ev(`${expression}.scrollIntoView({block:"center"});true`);await ev(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);await waitFor(`(()=>{const el=${expression},r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit);})()`,"tap target uncovered",5000).catch(async e=>{throw new Error(e.message+" "+width+" "+expression+" "+await ev(`(()=>{const el=${expression},r=el.getBoundingClientRect();return JSON.stringify({rect:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,700),body:document.body.className,wrapper:document.getElementById("terminal-wrapper")?.className});})()`));});const p=await ev(`(()=>{const r=${expression}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);if(width<768){await client.Input.dispatchTouchEvent({type:"touchStart",touchPoints:[p]});await client.Input.dispatchTouchEvent({type:"touchEnd",touchPoints:[]});}else{await client.Input.dispatchMouseEvent({type:"mousePressed",button:"left",clickCount:1,...p});await client.Input.dispatchMouseEvent({type:"mouseReleased",button:"left",clickCount:1,...p});}};
+   const tap=async expression=>{await ev(`${expression}.scrollIntoView({block:"center"});true`);await nextFrame(ev);await waitFor(`(()=>{const el=${expression},r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit);})()`,"tap target uncovered",5000).catch(async e=>{throw new Error(e.message+" "+width+" "+expression+" "+await ev(`(()=>{const el=${expression},r=el.getBoundingClientRect();return JSON.stringify({rect:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,700),body:document.body.className,wrapper:document.getElementById("terminal-wrapper")?.className});})()`));});const p=await ev(`(()=>{const r=${expression}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);if(width<768){await client.Input.dispatchTouchEvent({type:"touchStart",touchPoints:[p]});await client.Input.dispatchTouchEvent({type:"touchEnd",touchPoints:[]});}else{await client.Input.dispatchMouseEvent({type:"mousePressed",button:"left",clickCount:1,...p});await client.Input.dispatchMouseEvent({type:"mouseReleased",button:"left",clickCount:1,...p});}};
    await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width<768});
-   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(STUB);if(hub)assert.equal(await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`),'cloud');
+   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','liveListLoaded','settings');await ev(STUB);if(hub)assert.equal(await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`),'cloud');
    await ev(`window.__trace=[];for(const name of ["click","scroll","focusin"]){document.addEventListener(name,e=>{__trace.push({name,target:e.target.id||e.target.className,t:performance.now(),menu:!!document.querySelector(".chat-file-menu")});if(__trace.length>50)__trace.shift();},true);}true`);
    await ev(`(()=>{const a=__m.add('reopen-agent','R',0,{sleeping:false});a.msgs=[{type:'assistant',text:'[Read the file](coral://artifacts/${H3}) [Another file](coral://artifacts/${H2})'}];return true;})()`);
    await select('reopen-agent');
@@ -39,7 +39,7 @@ const nativePolicy = fs.readFileSync(require('node:path').join(__dirname,'../../
     await tap(`document.querySelector('.chat-file-menu [data-action="preview"]')`);
     await waitFor(`document.querySelector('#preview-body')?.textContent.includes('Release plan')`,`${width}: open ${round}`,10000);
     await ev(`(async()=>{const a=__m.agents['reopen-agent-id'];const id='step-'+a.msgs.length;a.msgs.push({type:'assistant',text:'Working',tool_uses:[{name:'Bash',tool_use_id:id,input_summary:'Create [push-and-body-edit]'}]},{type:'tool_result',tool_use_id:id,tool_name:'Bash',content:'ok'});await T.liveChat.refreshLiveHistory();return true;})()`);
-    await ev(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
+    await nextFrame(ev);
     assert.ok(await ev(`document.getElementById('preview-pane').getClientRects().length>0`),`${width}: stays open during chat redraw ${round}`);
     if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+`/chat-reopen-${mode}-${width}-${round}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
     await tap(`document.querySelector('.preview-tab.active .preview-tab-close')`);

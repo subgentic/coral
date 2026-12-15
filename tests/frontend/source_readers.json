@@ -250,6 +250,9 @@
     "artifact_viewer_callers.test.mjs": [
       "coral-go/pkg/frontend/static/**"
     ],
+    "artifact_viewer_chat_reopen_browser.test.js": [
+      "coral-go/cmd/coral-app/links.go"
+    ],
     "ask_open_pages.test.mjs": [
       "coral-go/internal/askpage/askpage.go",
       "coral-go/pkg/frontend/static/ask_open_page.js"
