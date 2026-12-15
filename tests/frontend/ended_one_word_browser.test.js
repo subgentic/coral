@@ -10,7 +10,7 @@ const BASE = require('./test_base').BASE;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
-        await ev(`localStorage.clear(); true`);
+        await ev(`localStorage.clear(); localStorage.setItem('coral-teams-show-all', 'true'); true`); // one-team is all asleep, so it is behind the Asleep row unless that is open (task #26576)
         await ev(`(() => {
             const m = window.__m;
             for (const id of Object.keys(m.agents)) delete m.agents[id];
