@@ -19,6 +19,7 @@ let terminal = null;
 // Keep input anchors only for this socket. xterm disposes them with scrollback.
 const _humanInputMarkers = new Map();
 let _stopCanvasScale = null; // ends the canvas-scale watch of the terminal above (#6596)
+let _stopKeepBottom = null;  // ends keepBottom's watch of the terminal above (task #26603)
 let fitAddon = null;
 let terminalWs = null;
 let _selectionDisposable = null;
@@ -363,7 +364,6 @@ export const terminalHooks = { schedule: (fn, ms) => setTimeout(fn, ms) };
 export const SILENT_SOCKET_MS = 4000;
 let _paneClosed = false;  // true when server reports pane is gone
 let _needsScrollToBottom = false;  // set on connect, cleared after settling
-let _bottomWhenHidden = null;      // while the container is hidden: whether it was at the bottom
 let _scrollSettleTimer = null;
 
 // A restart of the agent with this session id starts or ends (#4481). The overlay follows the agent on screen: ending a restart
@@ -649,6 +649,11 @@ function _openTerminal(containerEl) {
     if (typeof CanvasAddon !== 'undefined') {
         try { terminal.loadAddon(new CanvasAddon.CanvasAddon()); _stopCanvasScale = watchCanvasScale(terminal); } catch (e) { console.warn('xterm canvas renderer unavailable, using the DOM renderer:', e.message); }
     }
+    // A view at the bottom stays there when the chat view or a window resize hands xterm a stale scroll position (task #26603).
+    if (_stopKeepBottom) _stopKeepBottom();
+    _stopKeepBottom = null;
+    const t = terminal;
+    importOnce('./terminal_keep_bottom.js').then(m => { if (terminal === t && !_stopKeepBottom) _stopKeepBottom = m.keepBottom(t); }).catch(() => {});
     // Clicking into a viewer window's terminal takes interactive control.
     containerEl.addEventListener('mousedown', () => claimOwnership());
     // Paste goes through pasteText (#3686): taken before xterm's own handler sees it.
@@ -673,7 +678,7 @@ function _fitWhenLaidOut(containerEl) {
     });
 }
 
-/** Watches the container's size: a terminal at the bottom goes back there when shown again, and the prompt stays in view. */
+/** Watches the container's size: the terminal fits it again when shown, and the prompt stays in view (a view at the bottom stays there: terminal_keep_bottom.js). */
 function _watchContainerSize(containerEl) {
     // ResizeObserver catches layout changes that rAF misses (e.g. when the
     // container transitions from display:none to flex, or sidebar resizes).
@@ -681,22 +686,12 @@ function _watchContainerSize(containerEl) {
         if (_resizeObserver) _resizeObserver.disconnect();
         _resizeObserver = new ResizeObserver(() => {
             const shown = containerEl.offsetWidth > 0 && containerEl.offsetHeight > 0;
-            // Hiding the container (the chat view, another agent) resets its scroll position: a
-            // terminal that was at the bottom goes back there when shown again, not to the top of
-            // its scrollback (#3464).
             if (!shown) {
-                if (terminal && _bottomWhenHidden === null) {
-                    const b = terminal.buffer.active;
-                    _bottomWhenHidden = b.viewportY >= b.baseY;
-                }
                 _updateFitButton(false); // nothing is drawn to fit (the chat view): no toggle until it is shown again (#16365)
                 return;
             }
-            const wasBottom = _bottomWhenHidden;
-            _bottomWhenHidden = null;
             if (terminal && _following) _applyFitWidth(); // shown again: the toggle and font follow the pane
             if (fitAddon && !_panelDragging) _sizeLocal(true);
-            if (wasBottom && terminal) requestAnimationFrame(() => { if (terminal) terminal.scrollToBottom(); });
             requestAnimationFrame(revealCursor); // the window changed size: the prompt stays in view while following
         });
         _resizeObserver.observe(containerEl);
@@ -1088,8 +1083,8 @@ export function disposeTerminal() {
         _resizeObserver.disconnect();
         _resizeObserver = null;
     }
-    _bottomWhenHidden = null;
     if (_stopCanvasScale) { _stopCanvasScale(); _stopCanvasScale = null; }
+    if (_stopKeepBottom) { _stopKeepBottom(); _stopKeepBottom = null; }
     if (terminal) {
         terminal.dispose();
         terminal = null;
