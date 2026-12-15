@@ -231,10 +231,9 @@ export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sendin
     if (!queued) lastSendAt.set(sessionId, Date.now());
     const container = document.getElementById("live-history-messages");
     if (container && state.currentSession && state.currentSession.session_id === sessionId) {
-        const atEnd = container.scrollHeight - container.scrollTop - container.clientHeight <= 80;
         syncPendingBubbles(container, sessionId);
         syncWorkingIndicator(container, state.currentSession);
-        if (atEnd && !elsewhere) container.scrollTop = container.scrollHeight; // task #26662: only this box's own send, and only for a reader already at the end; a send from another screen never moves the chat
+        if (state.autoScroll && !elsewhere) container.scrollTop = container.scrollHeight; // task #26662: only this box's own send, and only for a reader pinned to the end (state.autoScroll); a send from another screen never moves the chat
     }
     if (sending) announceSend(sessionId, "Sending message");
 }
