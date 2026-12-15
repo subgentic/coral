@@ -978,10 +978,6 @@
     "xterm_internals_census.test.mjs": [
       "coral-go/pkg/frontend/static/vendor/xterm/xterm.min.js",
       "coral-go/pkg/frontend/static/xterm_internals.js"
-    ],
-    "artifact_search_words_browser.test.js": [
-      "coral-go/pkg/frontend/static/css/inbox_artifacts_table.css",
-      "coral-go/pkg/frontend/static/team_artifacts_page.js"
     ]
   }
 }
