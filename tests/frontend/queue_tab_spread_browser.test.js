@@ -97,7 +97,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             await ev(`document.querySelector('${nav} button[data-key="deploy:1"]').click(); true`);
             await waitFor(`location.search === '?deploy=1' && /^sample main/.test(document.querySelector('#queue-tab-body h2')?.textContent || '')`, 'the Deploys queue and its address', 10000);
             assert.equal(await ev(`document.querySelector('#queue-tab-body h2 .queue-experimental')?.textContent`), 'Experimental');
-            assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-merges select:not(.team-picker-native)')`), false, 'the sidebar picks the queue: no select on the page');
+            assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-merges select')`), false, 'the sidebar picks the queue: no select on the page');
             await shot(`deploys-${w}`);
             if (!mobile) {
                 assert.deepEqual(await ev(`[...document.querySelectorAll('#sidebar-rail-queue button')].map(b => b.dataset.key)`), RAIL);

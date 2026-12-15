@@ -8,13 +8,10 @@ import { loadStyles } from './lazy_styles.js';
 import { browserLocal } from './safe_storage.js';
 import { state } from './state.js';
 import { keyLabel, sessionTeamKey } from './server_base.js';
-import { importOnce, loadedModule } from './import_once.js';
+import { importOnce } from './import_once.js';
 
 await loadStyles('team_picker.css');
-// The Agents list's own Active/Asleep rule (task #26576). Its module comes through the loader once a picker is on a page (enhanceTeamSelect); until then the same two lines stand in, so importing this file starts nothing.
-let AT = loadedModule('./active_teams.js');
-const newest = list => (AT?.newest || (l => Math.max(0, ...l.map(s => Date.parse(s.last_message?.at) || 0))))(list);
-const asleepOnly = list => (AT?.asleepOnly || (l => l.every(s => s.sleeping) && !l.some(s => Number(s.board_unread) > 0)))(list);
+const { asleepOnly, newest } = await importOnce('./active_teams.js'); // the Agents list's own Active/Asleep rule (task #26576), through the loader so there is one copy of it
 
 const RECENT_KEY = 'coral-team-picks', RECENT_MAX = 5, DAY = 24 * 3600 * 1000;
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -78,11 +75,11 @@ export function openTeamPicker({ anchor, items, current = null, onPick, title = 
     const draw = () => {
         list.replaceChildren();
         const groups = arrange(items, search.value, Date.now(), liveSessions(), recentKeys(), current);
-        if (!groups.length) list.append(make('div', 'team-picker-nomatch', 'No team matches'));
+        if (!groups.length) list.append(make('div', 'team-picker-empty', 'No team matches'));
         for (const g of groups) {
             if (g.section) { const h = make('div', 'team-picker-section', g.section); h.setAttribute('role', 'presentation'); list.append(h); }
             for (const r of g.rows) {
-                const b = make('button', `list-row team-picker-row${r.current ? ' is-current' : ''}`); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(!!r.current)); b.dataset.key = r.key; b.tabIndex = -1;
+                const b = make('button', `team-picker-row${r.current ? ' is-current' : ''}`); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(!!r.current)); b.dataset.key = r.key; b.tabIndex = -1;
                 if (!r.placeholder) b.append(make('span', `team-picker-dot ${r.kind}`));
                 b.append(make('span', 'team-picker-name', r.label));
                 if (!r.placeholder && r.kind === 'asleep' && !r.active) b.append(make('span', 'team-picker-tag chip chip-tag', 'Asleep'));
@@ -123,7 +120,6 @@ export function enhanceTeamSelect(select, { title = 'Team' } = {}) {
     if (!select || select.dataset.teamPicker) return select?.nextElementSibling;
     if (/jsdom/i.test(globalThis.navigator?.userAgent || '')) return null; // the node tests' DOM has no layout or real select: the plain select stays (as lazy_styles.js leaves out its sheets there)
     select.dataset.teamPicker = '1';
-    if (!AT) importOnce('./active_teams.js').then(m => { AT = m; }, () => {});
     const btn = make('button', `team-picker-trigger field ${select.className}`.trim()); btn.type = 'button'; btn.setAttribute('aria-haspopup', 'dialog');
     const caret = make('span', 'team-picker-caret material-icons', 'expand_more'); caret.setAttribute('aria-hidden', 'true');
     const text = make('span', 'team-picker-trigger-text');
@@ -154,6 +150,3 @@ export function enhanceTeamSelect(select, { title = 'Team' } = {}) {
     sync();
     return btn;
 }
-
-/** The team selects of a list bar (list_bar.js; their ids end in -team): each gets the picker. Called by the page that draws the bar, so the picker stays out of the start path. */
-export function enhanceTeamSelects(root) { for (const s of root?.querySelectorAll?.('select[id$="-team"]') || []) enhanceTeamSelect(s); }

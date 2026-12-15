@@ -49,6 +49,5 @@ export function inboxBarSpec() {
 export function buildBar(onChange, { personal = false, page = false, teams = false, pinGoal = false, calendar = false, more = null, moreNoun = '', hooks = {} } = {}) {
     const spec = specFor(personal, page, teams, pinGoal);
     if (calendar) { const chips = spec.model.chips; spec.model = { ...spec.model, chips: f => chips(f).filter(c => c.key !== 'dates') }; } // a list with a Calendar: the date is its line under the bar, with Clear (task #25870)
-    const bar = buildListBar({ ...spec, ...(more ? { more, moreNoun } : {}) }, onChange, hooks); importOnce('./team_picker.js').then(m => m.enhanceTeamSelects(bar.node)); // the one team picker (task #26578)
-    return bar; // more: the list's other actions behind the More icon (#7686)
+    return buildListBar({ ...spec, ...(more ? { more, moreNoun } : {}) }, onChange, hooks); // more: the list's other actions behind the More icon (#7686)
 }

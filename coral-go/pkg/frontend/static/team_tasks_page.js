@@ -201,7 +201,6 @@ function ensureBar() {
     if (bar && barKey === model.project) return;
     barKey = model.project;
     bar = TV.tasksToolbar('team', setFilters, { onPanel: open => { try { browserLocal.set(`coral-list-bar-open:team-tasks:${model.project}`, open ? '1' : ''); } catch { /* the panel is shut next time */ } } });
-    importOnce('./team_picker.js').then(m => m.enhanceTeamSelects(bar.node)); // the one team picker (task #26578)
     applyChoices();
     bar.setOpen(browserLocal.get(`coral-list-bar-open:team-tasks:${model.project}`) === '1');
 }

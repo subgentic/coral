@@ -39,7 +39,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
                 return { head: B(q('#cost-dashboard-view .cost-header-left')), back: B(q('#cost-dashboard-view .cost-phone-back')), backWords: B(q('#cost-dashboard-view .cost-phone-back > span')), title: B(q('#cost-view-title')), refresh: B(q('#cost-dashboard-view .cost-phone-refresh')), more: B(q('#cost-dashboard-view .cost-phone-more')),
                     updated: B(q('#cost-live-indicator')), titleFs: parseFloat(getComputedStyle(q('#cost-view-title')).fontSize), updFs: parseFloat(getComputedStyle(q('#cost-live-indicator')).fontSize),
                     strip: B(q('#cost-dashboard-view .cost-header-actions')), stripOx: getComputedStyle(q('#cost-dashboard-view .cost-header-actions')).overflowX,
-                    chips: ['#cost-time-range', '#cost-team', '#cost-group-pick'].map(s => { const e = q(s), v = e && e.classList.contains('team-picker-native') ? e.nextElementSibling : e; return v && v.getClientRects().length ? { box: B(v), text: e.options[e.selectedIndex]?.label, touch: (${TOUCH_AREA})(v) } : null; }),
+                    chips: ['#cost-time-range', '#cost-team', '#cost-group-pick'].map(s => { const e = q(s); return e && e.getClientRects().length ? { box: B(e), text: e.options[e.selectedIndex]?.label, touch: (${TOUCH_AREA})(e) } : null; }),
                     total: B(q('#cost-dashboard-view .an-tile-lead')), burn: B(q('#cost-dashboard-view .cost-card-burn')), req: B(q('#cost-total-requests')?.closest('.an-tile')), nav: B(q('#phone-nav')),
                     view: B(q('#cost-dashboard-view')), sideways: document.documentElement.scrollWidth - innerWidth }; })()`);
             const tag = `${W}x${H}`;

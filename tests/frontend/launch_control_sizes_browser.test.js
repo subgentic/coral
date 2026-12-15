@@ -21,7 +21,7 @@ const { coralReady } = require('./helpers/wait');
             const r = await ev(`(() => { const vis = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
                 const h = e => Math.round(e.getBoundingClientRect().height);
                 const q = s => [...document.querySelectorAll('#launch-step-agent ' + s)].filter(vis);
-                const controls = q('select.acf-model-select, .acf-model-refresh, .acf-thinking select, .acf-thinking button, .provider-choose, select#launch-board-select:not(.team-picker-native), #launch-step-agent .team-picker-trigger').map(e => ({ cls: e.className.toString().slice(0, 40) + ' ' + e.tagName, h: h(e) }));
+                const controls = q('select.acf-model-select, .acf-model-refresh, .acf-thinking select, .acf-thinking button, .provider-choose, select#launch-board-select').map(e => ({ cls: e.className.toString().slice(0, 40) + ' ' + e.tagName, h: h(e) }));
                 const chips = q('.perm-chip').map(e => h(e));
                 const full = document.querySelector('#launch-step-agent .acf-use-full-access-input');
                 const row = full && full.closest('label'), nm = row && row.querySelector('.acf-use-full-access-name');

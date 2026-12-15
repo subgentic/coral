@@ -204,7 +204,7 @@ const dockSpec = () => ({ ...savedSpec(), label: 'Search saved messages', collap
 function syncBar(shownCount) {
     const host = $('saved-bar');
     if (host) {
-        if (!bar) { bar = buildListBar(dockSpec(), next => { setFilters(cleanSaved(next)); refilterOrRefresh(); }); host.append(bar.node); importOnce('./team_picker.js').then(m => m.enhanceTeamSelects(bar.node)); }
+        if (!bar) { bar = buildListBar(dockSpec(), next => { setFilters(cleanSaved(next)); refilterOrRefresh(); }); host.append(bar.node); }
         syncOneBar(bar, shownCount);
     }
     if (inboxBar) syncOneBar(inboxBar, shownCount);
@@ -495,7 +495,7 @@ export function savedPageOptions() {
 export function mountInboxSavedBar(host) {
     if (inboxBar || !host) return;
     inboxBar = buildListBar({ ...savedSpec(), idp: 'svi', noSearch: true }, next => { setFilters(cleanSaved({ ...next, q: filters.q })); refresh(); });
-    host.append(inboxBar.node); importOnce('./team_picker.js').then(m => m.enhanceTeamSelects(inboxBar.node)); // the one team picker (task #26578)
+    host.append(inboxBar.node);
     syncOneBar(inboxBar, savedView().shown.length);
 }
 
