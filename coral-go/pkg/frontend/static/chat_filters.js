@@ -6,7 +6,11 @@ import { serverFilter } from './inbox_servers.js';
 import { defineFilters } from './filter_model.js';
 import { loadedModule } from './import_once.js';
 import { browserLocal } from './safe_storage.js';
-import { showAutomated, setShowAutomated } from './show_automated.js';
+
+// "Show automated runs" (task #26579): the one setting, kept in this browser, that every chat list reads. Defined in the two lazy chat modules (here and mailbox_chats.js), not in a module of their own: one that no start module imports breaks the lazy-import rule, and one that does adds to the start path.
+const SHOW_AUTOMATED_KEY = 'coral-inbox-chats-show-automated';
+export const showAutomated = () => browserLocal.get(SHOW_AUTOMATED_KEY) === '1';
+export const setShowAutomated = on => { if (on) browserLocal.set(SHOW_AUTOMATED_KEY, '1'); else browserLocal.remove(SHOW_AUTOMATED_KEY); };
 /** A date filter as the Calendar's range, or null; the chip in the Calendar's words once cal_days.js is in (it loads with the lists' Calendar, not at start: task #25881). */
 export const dateRange = f => f && (f.from || f.to) ? { from: f.from || '', to: f.to || '' } : null;
 export const dateChip = (a, b) => loadedModule('./cal_days.js')?.dateChip(a, b) ?? `Date: ${[a, b].filter(Boolean).join(' to ')}`;
@@ -25,7 +29,7 @@ const model = defineFilters({
     cli: { type: 'choice', values: CLIS.map(c => c[0]), chip: v => `CLI: ${CLI_LABEL[v]}` },
     agent: { type: 'text', max: 80, chip: v => `Agent: ${v}` },
     tagId: { type: 'custom', empty: '', clean: v => (/^[1-9]\d{0,11}$/.test(String(v)) ? String(v) : ''), filtered: v => !!v, chip: v => `Tag: ${tagNames.get(v) || 'Tag'}`, clear: f => ({ ...f, tagId: '' }) }, // the key is tagId: the icon scanner reads a quoted lower-case word that is an icon's name as an icon
-    automated: { type: 'custom', empty: false, clean: v => v === true, filtered: () => false, chip: () => null, clear: f => f }, // the setting above, carried by the filters so the checkbox is drawn and read like the others; it is never a chip or a "filter"
+    automated: { type: 'custom', empty: false, clean: v => v === true, filtered: () => false, chip: () => null, clear: f => f }, // the setting above, carried by the filters so the checkbox is drawn and read like the others; it is never a chip
     dates: { type: 'range', from: 'from', to: 'to', chip: dateChip }, // "Date: Tue 8 Dec", the Calendar's words (task #25813): the From and To fields and the calendar are one filter
 });
 export const { EMPTY, clean, isFiltered, isQuery, chips, without } = model;
