@@ -17,12 +17,12 @@ module.exports = async ({ ev, waitFor, boardFile, mayaKey, mayaLink, mayaUser })
             window.__peopleOldSession = state.currentSession;
             state.currentSession = { session_id: '${session}', server: 'local' };
             const host = document.createElement('section'); host.id = 'agent-people-fixture'; document.body.append(host);
-            host.innerHTML = '<div class="chat-content"></div><div class="test-composer"><span class="agent-send-as" hidden></span></div><div class="test-terminal"></div>';
+            host.innerHTML = '<div class="chat-content"></div><div class="test-terminal"></div>';
             const { renderMessage } = await import(root + 'chat_messages.js');
             renderMessage({type:'user',content:'Same words',timestamp:'2026-12-09T07:00:00Z',person:'local'},host.firstElementChild);
             renderMessage({type:'user',content:'Same words',timestamp:'2026-12-09T07:00:01Z',person:${JSON.stringify(mayaKey)}},host.firstElementChild);
             const ui = await import(root + 'chat_people.js');
-            await ui.paintComposer(host.querySelector('.test-composer'),'local','${session}');
+            window.__peopleComposerApi = typeof ui.paintComposer; // the chat bar has no 'as' label (task #26821)
             const Terminal = await (await import(root + 'vendor_loader.js')).loadXterm();
             const term = new Terminal({cols:60,rows:8,allowProposedApi:true,scrollback:20});
             term.open(host.querySelector('.test-terminal')); window.__peopleTerm = term;
@@ -43,14 +43,12 @@ module.exports = async ({ ev, waitFor, boardFile, mayaKey, mayaLink, mayaUser })
         })()`);
         await waitFor(`document.querySelectorAll('#agent-people-fixture .role-label').length === 2`, 'two chat turns');
         assert.equal(await ev(`document.querySelectorAll('#agent-people-fixture .chat-person-label').length`), 0, 'one writer keeps existing chat');
-        assert.equal(await ev(`document.querySelector('#agent-people-fixture .agent-send-as').hidden`), true, 'one writer has no composer attribution');
+        assert.equal(await ev(`window.__peopleComposerApi`), 'undefined', 'chat_people paints no chat-bar label: bylines are on the bubbles only (task #26821)');
         await waitFor(`!!document.querySelector('#agent-people-fixture .xterm-decoration[hidden]')`, 'one writer keeps its terminal decoration hidden');
         add(0, mayaLink, mayaUser);
         await ev(`import((window.__coralStatic || '/static/')+'agent_writers.js').then(m=>m.loadWriters('${session}','local',true))`);
         await waitFor(`document.querySelectorAll('#agent-people-fixture .chat-person-label .by').length === 2`, 'both writers receive bylines');
-        // This fixture's composer is not the production toolbar selector: repaint explicitly.
-        await ev(`import((window.__coralStatic || '/static/')+'chat_people.js').then(m=>m.paintComposer(document.querySelector('#agent-people-fixture .test-composer'),'local','${session}'))`);
-        assert.equal(await ev(`document.querySelector('#agent-people-fixture .agent-send-as').hidden`), false);
+        assert.equal(await ev(`document.querySelectorAll('.agent-send-as, .agent-send-as-mobile').length`), 0, 'two writers: still no chat-bar label (task #26821)');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#agent-people-fixture .role-label b')].map(e=>e.textContent)`), ['Alex Kim', 'Maya Chen']);
         await waitFor(`!!document.querySelector('#agent-people-fixture .terminal-person-rule:not([hidden])')`, 'terminal mark appears for multiple writers');
         assert.equal(await ev(`window.__peopleTerm.buffer.active.getLine(0).translateToString(true)`), 'agent output', 'names never enter terminal bytes');

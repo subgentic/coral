@@ -46,7 +46,6 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
         })()`);
         await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble.human').length === 2`, 'production agent chat fixture');
         const root = `(window.__coralStatic || '/static/')`;
-        await ev(`import(${root}+'chat_people.js').then(m=>m.paintComposer(document.getElementById('command-toolbar'),'local',${JSON.stringify(agent.sid)}))`);
         assert.equal(await ev(`document.querySelectorAll('#live-history-messages .chat-person-label').length`), 0);
         for (const [width, mobile, color] of [[1280,false,'dark'],[1280,false,'light'],[390,true,'dark'],[390,true,'light']]) {
             await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
@@ -55,12 +54,13 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
         add(0, mayaLink, mayaUser);
         await ev(`import(${root}+'agent_writers.js').then(m=>m.loadWriters(${JSON.stringify(agent.sid)},'local',true))`);
         await waitFor(`document.querySelectorAll('#live-history-messages .chat-person-label .by').length === 2`, 'production agent view shows both writers');
-        assert.equal(await ev(`document.querySelector('#command-toolbar .agent-send-as').hidden`), false);
         for (const [width, mobile, color] of [[1280,false,'dark'],[1280,false,'light'],[390,true,'dark'],[390,true,'light']]) {
             await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
             // the chat paints again after a size or theme change: read it once both bylines are back (a slow machine was read mid-paint)
-            await waitFor(`(()=>{const l=document.querySelector('#live-history-messages .chat-person-label');const s=document.querySelector(${JSON.stringify(mobile ? '.agent-send-as-mobile' : '#command-toolbar .agent-send-as')});return !!l && !!s && document.querySelectorAll('#live-history-messages .chat-person-label .by').length === 2;})()`, `${width} ${color}: both bylines painted`).catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`(()=>{const m=document.getElementById('live-history-messages');return {msgs:m?m.children.length:-1,labels:document.querySelectorAll('#live-history-messages .chat-person-label').length,bys:document.querySelectorAll('#live-history-messages .chat-person-label .by').length,sendAs:!!document.querySelector('.agent-send-as-mobile'),html:m?m.innerHTML.slice(0,600):''};})()`)));});
-            assert.equal(await ev(`(()=>{const el=document.querySelector(${JSON.stringify(mobile ? '.agent-send-as-mobile' : '#command-toolbar .agent-send-as')});const r=el.getBoundingClientRect();return r.width>0 && r.height>0 && r.right<=innerWidth+1;})()`), true, 'composer attribution is visible and fits screen');
+            await waitFor(`(()=>{const l=document.querySelector('#live-history-messages .chat-person-label');return !!l && document.querySelectorAll('#live-history-messages .chat-person-label .by').length === 2;})()`, `${width} ${color}: both bylines painted`).catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`(()=>{const m=document.getElementById('live-history-messages');return {msgs:m?m.children.length:-1,labels:document.querySelectorAll('#live-history-messages .chat-person-label').length,bys:document.querySelectorAll('#live-history-messages .chat-person-label .by').length,html:m?m.innerHTML.slice(0,600):''};})()`)));});
+            // Task #26821 (the Operator: "Remove this from the chat bar"): the chat bar names no one, on a phone too; the bylines stay on the bubbles.
+            const bar = await ev(`(()=>{const p=document.getElementById('command-pane');const me=[...document.querySelectorAll('#live-history-messages .chat-person-label .by')].find(b=>b.querySelector('i'))?.querySelector('b')?.textContent||'';return {label:document.querySelectorAll('.agent-send-as, .agent-send-as-mobile').length,me,named:!!me && !!p && p.innerText.includes(me)};})()`);
+            assert.ok(bar.label === 0 && !bar.named, `${width} ${color}: the chat bar shows no 'as <person>' label: ${JSON.stringify(bar)}`);
             assert.equal(await ev(`getComputedStyle(document.querySelector('#live-history-messages .chat-person-label')).display !== 'none'`), true, 'chat attribution is visible');
             // Task #26738 (the Operator: "We don't need to show this when its just me typing"): the message typed at this computer says "(you)" and no "this computer"; the one through the Hub still says where it came from.
             const bylines = await ev(`[...document.querySelectorAll('#live-history-messages .chat-person-label .by')].map(b=>({name:b.querySelector('b')?.textContent,you:!!b.querySelector('i'),via:b.querySelector('.via')?.textContent||'',text:b.textContent,label:b.getAttribute('aria-label')||''}))`);
@@ -71,7 +71,7 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
             assert.equal(await ev(`(()=>{const v=[...document.querySelectorAll('#live-history-messages .chat-person-label .by')].find(b=>!b.querySelector('i'))?.querySelector('.via');const r=v?.getBoundingClientRect();return !!r && r.width>0 && getComputedStyle(v).display!=='none';})()`), true, `${width}: and it is visible`);
             await shot(`agent-two-writers-${width}-${color}`);
         }
-        await ev(`window.setLiveViewMode('terminal'); true`);
+        await ev(`import(${root}+'live_chat.js').then(m=>{m.setLiveViewMode('terminal');return true;})`); // window.setLiveViewMode went with the header switch (01f3cfb89d, #26753)
         await waitFor(`document.querySelector('#xterm-container .xterm-screen')?.clientHeight > 0`, 'production terminal view');
         const sent = await api('POST', `/api/sessions/live/${encodeURIComponent(agent.name)}/send`, { command: 'Check the export retry', agent_type: 'claude', session_id: agent.sid });
         assert.equal(sent.status, 200, JSON.stringify(sent.body));
