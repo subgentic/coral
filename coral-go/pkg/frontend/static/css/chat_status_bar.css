@@ -3,42 +3,38 @@
 .chat-status-bar {
     flex: none;
     box-sizing: border-box;
-    height: 44px;
+    min-height: 44px; /* 44 px at the usual text size, working or not; it grows with 200% text rather than cut the words (WCAG 1.4.4) */
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
     margin: 0 auto;
     padding: 0 12px;
-    border-top: 1px solid transparent;
-    border-bottom: 1px solid transparent;
     background: transparent;
     font-family: var(--font-sans);
     font-size: var(--fs-md);
     color: var(--text-secondary);
     white-space: nowrap;
-    overflow: hidden;
 }
 /* The line is the message box's width, in its column (the Operator, task #26742: a band across the whole pane did not line up with the box); in the chat it is a quiet strip,
    no band (Inbox Designer's Option A v2, task #26746); in the terminal it runs the pane's width on the secondary background, a line above. */
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
     .capture-wrapper.chat-mode .chat-status-bar { width: calc(100% - 56px); max-width: 780px; }
 }
-.capture-wrapper:not(.chat-mode) .chat-status-bar { background: var(--bg-secondary); border-top-color: var(--border); }
+.capture-wrapper:not(.chat-mode) .chat-status-bar { background: var(--bg-secondary); box-shadow: inset 0 1px 0 var(--border); } /* a line above, drawn inside: no border adds to the 44 px */
 .chat-status-bar:focus { outline: none; }
 .chat-status-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-status-label { font-weight: var(--fw-strong); color: var(--text-primary); }
-.chat-status-meta { flex: none; font-variant-numeric: tabular-nums; }
+.chat-status-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 /* The switch, one place both ways (task #26742, Option A v2): in the chat ">_ Terminal" always shows as quiet text, a bordered button on hover, keyboard focus or a tap,
    with no shift (its border is there, transparent, at rest); in the terminal "Chat" the same way (the Operator 09:11Z, on the review file), always shown: the way back. The page's 32 px control (44 on touch), the 28 px face drawn inside. */
 .chat-status-terminal { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; min-width: 32px; margin: 0 0 0 auto; padding: 0;
     border: 0; background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
-.chat-status-face { display: inline-flex; align-items: center; gap: 5px; height: 28px; box-sizing: border-box; padding: 0 9px; border: 1px solid transparent; border-radius: var(--radius-md);
+.chat-status-face { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; box-sizing: border-box; white-space: nowrap; padding: 0 9px; border: 1px solid transparent; border-radius: var(--radius-md);
     font-size: var(--fs-base); font-weight: var(--fw-medium); transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
 .chat-status-terminal:hover .chat-status-face, .chat-status-terminal:focus-visible .chat-status-face, .chat-status-terminal:active .chat-status-face, .chat-status-bar:focus .chat-status-face {
     background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 48%, transparent); color: var(--link-text); }
-.chat-status-terminal:focus-visible { outline: none; }
-.chat-status-terminal:focus-visible .chat-status-face { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chat-status-terminal:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: var(--radius-lg); } /* the button's own ring (keyboard census), drawn round the face */
 .chat-status-to-chat, .capture-wrapper:not(.chat-mode) .chat-status-to-terminal { display: none; }
 .capture-wrapper:not(.chat-mode) .chat-status-to-chat { display: inline-flex; } /* quiet text too, a button on hover or focus, the same as Terminal (the Operator 09:11Z) */
 @media (pointer: coarse), (max-width: 767px) {
