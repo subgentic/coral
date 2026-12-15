@@ -15,7 +15,7 @@ const { showTasksTab } = require('./helpers/tasks_tab.js');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 const tabBtn = name => `import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('${name}')).then(() => true)`; // the Inbox's groups (the sidebar's): the one on screen is a table in the centre
 const openSavedFolder = async ev => { await ev(OPEN_INBOX_SAVED); }; // the Inbox tab, then its Saved folder (the top bar's bookmark is gone, #9929)
@@ -124,7 +124,7 @@ const hex = i => i.toString(16).padStart(20, '0');
             if (!mobile) check(`${dev}: the open agent's row is the highlighted one, only that one (#10273)`, cur.length === 1 && /qa-b-id|QA Beta/.test(cur[0]), JSON.stringify(cur)); // a phone's list is the page itself: no row is on screen beside an open chat
             await ev(`window.selectLiveSession('', '', '', 'local'); true`);
 
-            // the Inbox's Saved folder, from home; Escape leaves it
+            // the Inbox's Saved folder, from home; Escape does nothing there (task #26608: the Inbox is a page, not a layer)
             await ev(`window.switchNavTab('agents'); true`);
             await settle(`document.querySelector('.top-nav-tab.active').dataset.arg === 'agents'`, 'home');
             await openSavedFolder(ev);
@@ -133,9 +133,9 @@ const hex = i => i.toString(16).padStart(20, '0');
             check(`${dev}: home: the Inbox's Saved folder is the Inbox at Saved for later, the Inbox tab current`, s.inbox && s.saved && s.navActive === 'hub-inbox' && s.heading === 'Saved', JSON.stringify([s.inbox, s.saved, s.navActive]));
             await ev(`document.activeElement && document.activeElement.blur(); true`);
             await key('Escape', 27);
-            await settle(`document.querySelector('.top-nav-tab.active').dataset.arg === 'agents'`, 'Escape leaves');
+            await ev(framesJs(6));
             s = await state();
-            check(`${dev}: Escape leaves the Inbox for the tab it was opened from, and the list is back in the sidebar`, !s.inbox && s.navActive === 'agents' && s.uiIn === 'agentic-panel-saved', JSON.stringify([s.inbox, s.navActive, s.uiIn]));
+            check(`${dev}: Escape on the Inbox's Saved table stays on the Inbox`, s.inbox && s.saved && s.navActive === 'hub-inbox', JSON.stringify([s.inbox, s.saved, s.navActive]));
             await ev(`window.switchNavTab('agents'); true`);
         }
 
