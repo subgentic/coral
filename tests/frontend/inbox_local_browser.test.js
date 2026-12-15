@@ -168,7 +168,7 @@ const hex = i => i.toString(16).padStart(20, '0');
             return { name: b.getAttribute('aria-label'), expanded: b.getAttribute('aria-expanded'), hasPopup: b.getAttribute('aria-haspopup'), controls: b.getAttribute('aria-controls') === m.id, shown: !m.hidden && m.getClientRects().length > 0, role: m.getAttribute('role'),
                 item: m.querySelector('[role=menuitem]').textContent, onToggle: a === b, onItem: a === m.querySelector('[role=menuitem]'), visibleRemove: [...li.querySelectorAll('.item-bar > .btn')].some(x => /Remove/.test(x.textContent)) || (!m.hidden && m.getClientRects().length > 0) }; })()`);
         let mm = await more();
-        check('a saved message\'s page shows More, and Remove is not on screen until More is opened', mm.expanded === 'false' && !mm.shown && !mm.visibleRemove && /^More for /.test(mm.name) && mm.hasPopup === 'menu' && mm.controls && mm.role === 'menu', JSON.stringify(mm));
+        check('a saved message\'s page shows More, and Remove is not on screen until More is opened', mm.expanded === 'false' && !mm.shown && !mm.visibleRemove && /^More actions for /.test(mm.name) && mm.hasPopup === 'menu' && mm.controls && mm.role === 'menu', JSON.stringify(mm));
         await ev(`document.querySelector('#inbox-page .wf-more > .btn').focus(); true`);
         await ev(`document.querySelector('#inbox-page .wf-more > .btn').click(); true`); // (a button's Enter is a click)
         mm = await more();
