@@ -318,11 +318,12 @@ function needsInputHtml(info, session) {
 // to paste back, or /login), so the card's one action opens it. reason is the CLI's own message.
 function loginCardHtml(info, name, kicker) {
     const reason = info.reason ? `<div class="cni-context-text cni-login-reason">${escapeHtml(info.reason)}</div>` : "";
-    const otherAccount = /another Claude account/.test(info.reason || ""); // the CLI refused a message: its session was started on another account (#26440)
+    // the CLI refused a message: its session was started on another account (#26440). A rare card: its words are lazy (task #26511), and it draws again once they are in.
+    const other = /another Claude/.test(info.reason) && (loadedModule("./other_account_card.js") || void importOnce("./other_account_card.js").then(refreshNeedsInputCard, () => {}));
     return `<div class="cni-head"><span class="cni-dot" aria-hidden="true"></span><span class="cni-kicker">${kicker}</span></div>`
-        + `<div class="cni-question">${escapeHtml(name)} ${otherAccount ? "is on another Claude account" : "needs you to sign in"}</div>`
+        + `<div class="cni-question">${escapeHtml(name)} ${other ? other.q : "needs you to sign in"}</div>`
         + reason
-        + `<div class="cni-context-text">${otherAccount ? "Choose the account in the terminal, then send your message again. Nothing was sent." : "Sign in from the terminal. Nothing runs until you do."}</div>`
+        + `<div class="cni-context-text">${other ? other.c : "Sign in from the terminal. Nothing runs until you do."}</div>`
         + `<div class="cni-foot"><button type="button" class="btn btn-primary cni-login-open" data-on-click="terminal-view-open">Open terminal</button></div>`;
 }
 
@@ -471,7 +472,7 @@ export function syncNeedsInputCard(container, session) {
         unwatchCardInView();
         return;
     }
-    const key = JSON.stringify(info) + (phoneBar() ? '|bar' : '') + (loadedModule(ULC) ? '|u' : ''); // the form of the answers follows the window's width; the usage-limit menu's lazy heading draws it again once it is in
+    const key = JSON.stringify(info) + (phoneBar() ? '|bar' : '') + (loadedModule(ULC) ? '|u' : '') + (loadedModule("./other_account_card.js") ? '|o' : ''); // the form of the answers follows the window's width; the usage-limit menu's lazy heading and the other-account words (task #26511) draw it again once they are in
     const shape = JSON.stringify(info, (k, v) => (k === "checked" ? undefined : v)); // the card but for its boxes' marks
     promptLive();
     if (!el) {

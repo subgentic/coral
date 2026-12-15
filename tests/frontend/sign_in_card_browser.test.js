@@ -88,7 +88,7 @@ async function run() {
   const OTHER = "This agent's session is on another Claude account. Choose the account to continue.";
   await ev(`window.__chat = { needs_login: true, login_reason: ${JSON.stringify(OTHER)}, limit_notice: '' }; true`);
   await cycles(2);
-  await until(`!!${C}.querySelector(':scope > .chat-needs-input .cni-login-open') && ${C}.querySelector('.cni-login-reason')?.textContent === ${JSON.stringify(OTHER)}`, 'the other-account card');
+  await until(`!!${C}.querySelector(':scope > .chat-needs-input .cni-login-open') && ${C}.querySelector('.cni-login-reason')?.textContent === ${JSON.stringify(OTHER)} && /another Claude account/.test(${C}.querySelector('.cni-question')?.textContent)`, 'the other-account card, its lazy words in (task #26511)');
   cd = await card();
   check('another account: its own title and reason', cd && cd.question === 'Claude is on another Claude account' && cd.reason === OTHER && cd.button, JSON.stringify(cd));
   const hint = await ev(`Array.from(${C}.querySelectorAll('.chat-needs-input .cni-context-text:not(.cni-login-reason)')).map(e => e.textContent).join('|')`);
