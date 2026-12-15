@@ -237,7 +237,10 @@ export const clearReviewQuery = () => { if (fview) { const old = fview; fview = 
 export function queryReviews(f) {
     const key = reviewQueryKey(f);
     if (!key) { clearReviewQuery(); return null; }
-    if (fview && fview.key === key && fview.sources === JSON.stringify(inboxSources()) && (fview.pager.status().some(p => p.loading) || Date.now() - fview.at < 30000)) return fview.promise;
+    if (fview && fview.key === key && fview.sources === JSON.stringify(inboxSources())) {
+        if (fview.pager.status().some(p => p.loading) || Date.now() - fview.at < 30000) return fview.promise;
+        return refreshActiveQuery(); // the same query gone stale: read it again in place; resetting it first emptied the list for the read's length, and every row left and came back (task #26717)
+    }
     const goal = resolveGoalFilter(f.goal), params = reviewQueryParams(f).toString();
     if (fview) { const old = fview; fview = null; old.pager.reset([]); }
     const read = async (server, options) => {
