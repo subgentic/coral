@@ -46,6 +46,8 @@ export function effectiveLiveViewMode(override) {
 export function applyLiveViewMode(override) {
     const mode = effectiveLiveViewMode(override);
     const canChat = hasTranscript(state.currentSession);
+    const statusSwitch = document.querySelector('#chat-status-bar .chat-status-terminal');
+    if (statusSwitch) statusSwitch.hidden = !canChat;
     const findBtn = document.getElementById("chat-find-btn");
     if (findBtn) findBtn.hidden = mode !== "chat";
     if (mode !== "chat") window.closeChatFind?.();

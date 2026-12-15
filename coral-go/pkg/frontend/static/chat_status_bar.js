@@ -52,7 +52,7 @@ function barFor(container) {
         + `<span class="chat-status-said sr-only" role="status" aria-live="polite" aria-atomic="true"></span>`;
     container.after(bar); // under the chat, in its column: the chat's own height is what never changes
     const wrapper = document.getElementById('capture-wrapper');
-    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('.chat-status-terminal'); b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
+    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('.chat-status-terminal'); b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal'; b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
     pressed();
     // Terminal is the prompt cards' terminal-view-open (the keyboard goes into the terminal, its leave key said); the chat's place is kept first, as the chat hides
     bar.addEventListener('click', e => { const c = document.getElementById('live-history-messages'); if (e.target.closest('[data-on-click="terminal-view-open"]') && c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll }; });
