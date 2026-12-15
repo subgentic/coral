@@ -17,7 +17,11 @@ const { framesJs } = require('./helpers/wait');
         tool: k => ({ type: 'tool_use', name: 'Bash', input: { command: 'ls ' + k } }),
         code: k => ({ type: 'assistant', text: 'Here:\n```js\n' + 'const x = 1;\n'.repeat(12) + '```' }),
     };
-    const add = (kind, n) => ev(`(async () => { const a = window.__m.agents['jl-id']; const mk = ${MSGS[kind].toString()}; for (let i = 0; i < ${n}; i++) a.msgs.push(mk(a.msgs.length));
+    // The first fenced block renders plain and loads highlight.js, which draws the chat again when it lands (markdown.js requestHighlight); under load that is later than two frames,
+    // and a pin or a held offset read before it lands sees the middle of that redraw. A code block is "arrived" once the newest one is coloured.
+    const codeColoured = () => waitFor(`typeof hljs !== 'undefined' && [...${C}.querySelectorAll('pre > code')].pop()?.classList.contains('hljs')`, 'the newest code block is coloured', 10000);
+    const add = async (kind, n) => { await addRows(kind, n); if (kind === 'code') { await codeColoured(); await ev(`${frames}`); } };
+    const addRows = (kind, n) => ev(`(async () => { const a = window.__m.agents['jl-id']; const mk = ${MSGS[kind].toString()}; for (let i = 0; i < ${n}; i++) a.msgs.push(mk(a.msgs.length));
         await (await import(${S} + 'live_chat.js')).refreshLiveHistory(); await ${frames}; return true; })()`);
     const setWorking = on => ev(`(async () => { const m = await import(${S} + 'pending_messages.js'); const sid = T.state.currentSession.session_id; T.state.liveSessions = [{ session_id: sid, name: 'jl', working: ${on}, agent_type: 'claude' }]; m.syncWorkingIndicator(${C}, T.state.currentSession); await ${frames}; return true; })()`);
     const still = () => ev(`(async () => { const m = await import(${S} + 'pending_messages.js'); const el = ${C}.querySelector(':scope > .chat-working'); const t0 = Number(el.dataset.since); const real = Date.now; Date.now = () => t0 + 31000; m.tickWorking(el); Date.now = real; await ${frames}; return true; })()`);
