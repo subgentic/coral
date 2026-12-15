@@ -281,7 +281,7 @@ export function isArtifactPreview(uri, server) {
 }
 
 /** Open a Coral artifact (coral:// URI, team artifact or linked URL) in a tab. */
-export async function openArtifactTab(uri, options = {}) {
+export function openArtifactTab(uri, options = {}) {
     // Artifacts open from a selected team too, with no agent selected.
     if (!state.selectedTeam && (!state.currentSession || state.currentSession.type !== 'live')) return;
     if (!resolveArtifactSource(uri, options)) return;
@@ -294,9 +294,7 @@ export async function openArtifactTab(uri, options = {}) {
         _addTab(tab);
     }
     tab.opener = options.opener || document.activeElement;
-    const opening = ++_seq;
-    await importOnce('./artifact_toolbar.js', 'the file actions');
-    opening === _seq && _activate(tab);
+    _activate(tab);
 }
 
 /** Board tasks share the artifact pane's tabs, placement, split and phone Back. */

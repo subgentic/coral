@@ -15,7 +15,13 @@ export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
         pane.onArtifactEscape = e => {
             if (e.key !== 'Escape') return false;
             if (document.querySelector('.preview-tab.active')?.dataset.tabId !== String(tab.id) || !pane.getClientRects().length || e.target.closest?.('.xterm')) return false;
-            return closeEscapeLayer(e, pane, close);
+            return closeEscapeLayer(e, pane, () => {
+                // Full screen is the phone's top layer; its docked file stays for the next Escape.
+                if (pane.classList.contains('preview-phone-full')) {
+                    const toggle = document.getElementById('preview-max-btn');
+                    toggle?.click(); toggle?.focus({ preventScroll: true });
+                } else close();
+            });
         };
         if (!wiredEscape.has(pane)) {
             pane.addEventListener('keydown', e => pane.onArtifactEscape?.(e));
