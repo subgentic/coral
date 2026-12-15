@@ -36,7 +36,7 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
             ];
             window.fetch = function(input, init) {
                 const url = new URL(typeof input==='string'?input:input.url,location.href);
-                if (url.pathname === ${JSON.stringify('/api/sessions/live/' + encodeURIComponent(agent.name) + '/chat')}) {
+                if (url.pathname.startsWith('/api/sessions/live/') && url.pathname.endsWith('/chat') && [${JSON.stringify(agent.name)}, ${JSON.stringify(agent.sid)}].some(n => url.pathname === '/api/sessions/live/' + encodeURIComponent(n) + '/chat' || url.searchParams.get('session_id') === n)) { // this agent's chat under any name it is listed by, or its session id: on a slow machine a reload got the real, empty transcript
                     const after = Number(url.searchParams.get('after')) || 0;
                     return Promise.resolve(new Response(JSON.stringify({messages:after?[]:messages,total:messages.length,start:0,has_more:false}),{headers:{'Content-Type':'application/json'}}));
                 }
@@ -58,6 +58,8 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
         assert.equal(await ev(`document.querySelector('#command-toolbar .agent-send-as').hidden`), false);
         for (const [width, mobile, color] of [[1280,false,'dark'],[1280,false,'light'],[390,true,'dark'],[390,true,'light']]) {
             await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
+            // the chat paints again after a size or theme change: read it once both bylines are back (a slow machine was read mid-paint)
+            await waitFor(`(()=>{const l=document.querySelector('#live-history-messages .chat-person-label');const s=document.querySelector(${JSON.stringify(mobile ? '.agent-send-as-mobile' : '#command-toolbar .agent-send-as')});return !!l && !!s && document.querySelectorAll('#live-history-messages .chat-person-label .by').length === 2;})()`, `${width} ${color}: both bylines painted`).catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`(()=>{const m=document.getElementById('live-history-messages');return {msgs:m?m.children.length:-1,labels:document.querySelectorAll('#live-history-messages .chat-person-label').length,bys:document.querySelectorAll('#live-history-messages .chat-person-label .by').length,sendAs:!!document.querySelector('.agent-send-as-mobile'),html:m?m.innerHTML.slice(0,600):''};})()`)));});
             assert.equal(await ev(`(()=>{const el=document.querySelector(${JSON.stringify(mobile ? '.agent-send-as-mobile' : '#command-toolbar .agent-send-as')});const r=el.getBoundingClientRect();return r.width>0 && r.height>0 && r.right<=innerWidth+1;})()`), true, 'composer attribution is visible and fits screen');
             assert.equal(await ev(`getComputedStyle(document.querySelector('#live-history-messages .chat-person-label')).display !== 'none'`), true, 'chat attribution is visible');
             // Task #26738 (the Operator: "We don't need to show this when its just me typing"): the message typed at this computer says "(you)" and no "this computer"; the one through the Hub still says where it came from.
