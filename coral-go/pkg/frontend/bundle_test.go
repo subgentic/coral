@@ -352,6 +352,62 @@ func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 
 // A group's main file holds the members and the main module in dependency order: every member is registered with importOnce (so the main module's own importOnce of it is
 // answered with no request), comes before the modules that await it, and is awaited by something in the group (else it has no business there).
+// A module the group awaits at its top level (a file of its own) that itself awaits one of the group's members at its top level is a deadlock when that module is imported first:
+// it waits for the group, the group waits for it (task #26710: mailbox_chats.js awaited teams_list.js, so a page that imported mailbox_chats.js first never finished).
+var topLevelImportOnce = regexp.MustCompile(`(?m)^(?:(?:export )?(?:const|let|var) [^\n]*?= ?)?await importOnce\(\s*['"]\./([^'"]+)['"]`)
+
+func topLevelAwaits(data []byte) []string {
+	var out []string
+	for _, m := range topLevelImportOnce.FindAllSubmatch(data, -1) {
+		out = append(out, string(m[1]))
+	}
+	return out
+}
+
+func TestNoFileOfItsOwnThatAGroupAwaitsWaitsForItsMembers(t *testing.T) {
+	_, static := realBundle(t)
+	for _, g := range LazyGroups {
+		member := map[string]bool{}
+		for _, m := range g.Members {
+			member[m] = true
+		}
+		type step struct{ file, from string }
+		var todo []step
+		for _, who := range append(append([]string{}, g.Members...), g.Main) {
+			data, err := fs.ReadFile(static, who)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, dep := range topLevelAwaits(data) {
+				if !member[dep] && dep != g.Main {
+					todo = append(todo, step{dep, who})
+				}
+			}
+		}
+		seen := map[string]bool{}
+		for len(todo) > 0 {
+			cur := todo[len(todo)-1]
+			todo = todo[:len(todo)-1]
+			if seen[cur.file] {
+				continue
+			}
+			seen[cur.file] = true
+			own, err := fs.ReadFile(static, cur.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, inner := range topLevelAwaits(own) {
+				switch {
+				case member[inner]:
+					t.Errorf("group %s: %s (awaited at the top level through %s) awaits the member %s at its top level; import it first and the page never finishes", g.Main, cur.file, cur.from, inner)
+				case inner != g.Main:
+					todo = append(todo, step{inner, cur.file})
+				}
+			}
+		}
+	}
+}
+
 func TestLazyGroupsAreWholeAndInOrder(t *testing.T) {
 	b, static := realBundle(t)
 	startup := map[string]bool{"app.js": true}
