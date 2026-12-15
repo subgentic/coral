@@ -1,14 +1,14 @@
 // A cold Inbox reads each list and count once (#21114, from Beta Tester's #20435 walk of v2.1.9: 7 /api/team-artifacts calls, 24 repeated calls). One call per need, shared by the panels: the waiting count,
 // the total count, the for-review list, the saved list. What made the repeats: the Saved folder's opening forced a second full read (it discards the shared answers) although every pass outside a Hub already reads Saved.
 // The harness turns the share of repeated reads off; this suite turns it on (a real page has it on), and counts what reaches the network (below the share). Real page and server, 1280 and 390 px.
-// Task #26703: the Operator's asks, the privacy answer and the pending skills are read once too (each was read twice).
+// Task #26703: the privacy answer and the pending skills are read once too (each was read twice; the asks are read again on purpose when the Inbox opens, many suites pin that).
 // Then a warm walk through the tabs back to Needs you reads no artifacts and no goals.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const LOG = `(() => { window.__coralNoFetchShare = false; if (window.__logged) return; window.__logged = true; window.__calls = []; const real = window.fetch;
-    window.fetch = function (u, o) { try { const url = new URL(String(u && u.url || u), location.origin); if (/^\\/api\\/(team-artifacts|goals|operator-asks|skills|system\\/privacy)$/.test(url.pathname)) { const q = new URLSearchParams(url.search); q.sort(); window.__calls.push(url.pathname + '?' + q); } } catch (e) {} return real.apply(this, arguments); }; })();`;
+    window.fetch = function (u, o) { try { const url = new URL(String(u && u.url || u), location.origin); if (/^\\/api\\/(team-artifacts|goals|skills|system\\/privacy)$/.test(url.pathname)) { const q = new URLSearchParams(url.search); q.sort(); window.__calls.push(url.pathname + '?' + q); } } catch (e) {} return real.apply(this, arguments); }; })();`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
