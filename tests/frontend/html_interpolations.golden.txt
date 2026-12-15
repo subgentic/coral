@@ -320,10 +320,10 @@
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	attrs(t)
 2	phone_teams.js	avatar(t.name)
-1	phone_teams.js	avatar(t.name, t.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')
+1	phone_teams.js	avatar(t.name, st.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')
 1	phone_teams.js	count
 1	phone_teams.js	count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''
-2	phone_teams.js	pulse(t)
+1	phone_teams.js	pulse(t)
 1	phone_teams.js	shownSolo.map(soloRow).join('')
 1	phone_teams.js	shownTeams.map(row).join('')
 1	phone_teams.js	t.agents.map(s=>`<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.sess
