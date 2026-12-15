@@ -877,7 +877,7 @@ function inboxTaskToolbar() {
             if (input && group === 'tasks') input.value = next.q;
             renderInboxNav(true);
         });
-        taskBar.node.classList.add('inbox-tasks-toolbar', 'inbox-folder-toolbar');
+        taskBar.node.classList.add('inbox-tasks-toolbar', 'inbox-folder-toolbar'); importOnce('./team_picker.js').then(m => m.enhanceTeamSelects(taskBar.node)); // the one team picker (task #26578)
         taskBar.node.querySelector('.list-bar-search-row').classList.add('gt-toolbar');
     }
     const taskTeams = [...new Set(tasks.map(t => t.project))].sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));

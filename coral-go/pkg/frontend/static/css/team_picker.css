@@ -1,25 +1,24 @@
 /* The shared team picker (team_picker.js, task #26578). Loaded the first time a page opens it. */
 .team-picker-native { position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; margin: -1px !important; opacity: 0 !important; pointer-events: none; overflow: hidden; clip-path: inset(50%); }
-.team-picker-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; max-width: 100%; text-align: left; cursor: pointer; }
+.team-picker-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; text-align: left; cursor: pointer; }
 .team-picker-trigger-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .team-picker-trigger.is-empty .team-picker-trigger-text { color: var(--text-secondary); }
-.team-picker-caret { flex: none; font-size: 1.125rem; color: var(--text-secondary); }
+.team-picker-caret { flex: none; font-size: var(--fs-xl); color: var(--text-secondary); }
 .team-picker-scrim { display: none; }
 .team-picker { position: fixed; z-index: 1100; display: flex; flex-direction: column; gap: 6px; padding: 8px; max-width: calc(100vw - 16px); background: var(--bg-elevated, var(--bg-secondary)); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); color: var(--text-primary); }
 .team-picker-find { min-height: 44px; width: 100%; box-sizing: border-box; }
 .team-picker-list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .team-picker-section { padding: 8px 8px 2px; font-size: var(--fs-sm, 12px); font-weight: var(--fw-strong, 600); text-transform: uppercase; color: var(--text-secondary); }
-.team-picker-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.team-picker-row:hover, .team-picker-row:focus-visible { background: var(--bg-hover); outline: none; }
-.team-picker-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.team-picker-row { display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; text-align: left; } /* the look is .list-row's (task #26578) */
+.team-picker-list > .list-row { min-height: 44px; }
 .team-picker-row.is-current { font-weight: var(--fw-strong, 600); }
 .team-picker-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-picker-tag { flex: none; color: var(--text-secondary); }
-.team-picker-check { flex: none; font-size: 1.125rem; color: var(--accent); }
+.team-picker-check { flex: none; font-size: var(--fs-xl); color: var(--accent); }
 .team-picker-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--text-muted); }
 .team-picker-dot.awake { background: var(--success); border-color: var(--success); }
 .team-picker-dot.asleep { border: 2px dotted var(--text-muted); background: none; }
-.team-picker-empty { padding: 12px 8px; color: var(--text-secondary); }
+.team-picker-nomatch { padding: 12px 8px; color: var(--text-secondary); }
 @media (max-width: 639px) {
     .team-picker-scrim { display: block; position: fixed; inset: 0; z-index: 1099; background: var(--modal-backdrop); }
     .team-picker { left: 0; right: 0; bottom: 0; top: auto; max-width: none; max-height: 80vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }

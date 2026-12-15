@@ -39,7 +39,7 @@ const T = (id, team, extra) => ({ session_id: id, name: id, agent_type: 'claude'
             await waitFor(`!!document.querySelector('#tp-holder .team-picker-trigger')`, at + 'the button replaces the select', 8000);
             const btn = await ev(`(() => { const b = document.querySelector('#tp-holder .team-picker-trigger'), s = document.getElementById('tp-sel'), r = s.getBoundingClientRect(); return { text: b.textContent.trim(), area: (${TOUCH_AREA})(b), nativeHidden: r.width <= 1 && getComputedStyle(s).opacity === '0', dbg: [r.width, getComputedStyle(s).opacity, getComputedStyle(s).position, [...document.styleSheets].map(x => x.href).filter(h => /picker/.test(h || '')).join()].join('|') }; })()`);
             check(btn.text.startsWith('Any team'), at + 'the button says the chosen option: ' + JSON.stringify(btn));
-            check(btn.area.h >= 43.5, at + 'the button is a 44 px target: ' + btn.area.h);
+            check(btn.area.h >= (mobile ? 43.5 : 35.5), at + 'the button is a field-height target (36 px on a desktop, 44 px on a phone): ' + btn.area.h);
             check(btn.nativeHidden, at + 'the native select stays, hidden: ' + btn.dbg);
             await ev(`document.querySelector('#tp-holder .team-picker-trigger').click(); true`);
             await waitFor(`!!document.querySelector('.team-picker')`, at + 'the picker opens', 5000);
@@ -58,7 +58,7 @@ const T = (id, team, extra) => ({ session_id: id, name: id, agent_type: 'claude'
             await ev(`(() => { const i = document.querySelector('.team-picker-find'); i.value = 'asleep bravo'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             check(JSON.stringify(await ev(`[...document.querySelectorAll('.team-picker-row .team-picker-name')].map(e => e.textContent)`)) === JSON.stringify(['bravo-asleep']), at + 'words match in any order');
             await ev(`(() => { const i = document.querySelector('.team-picker-find'); i.value = 'nothing-like-this'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-            check(await ev(`document.querySelector('.team-picker-empty')?.textContent`) === 'No team matches', at + 'no match says so');
+            check(await ev(`document.querySelector('.team-picker-nomatch')?.textContent`) === 'No team matches', at + 'no match says so');
             // type to filter, Enter picks the first
             await ev(`(() => { const i = document.querySelector('.team-picker-find'); i.value = 'char'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await key('Enter', 'Enter', 13);
