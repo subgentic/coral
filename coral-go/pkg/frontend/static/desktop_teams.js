@@ -11,13 +11,12 @@ import {_isServerCollapsed,_openServerDetails} from './server_rows.js';
 import {sessionGoalText} from './session_state.js';
 import {modelName,sessionLevel} from './model_labels.js';
 import {isRowLineShown,isServerShownOnRows,isGroupedByServer,_renderAgentListWithSubgroups,_renderSessionItem} from './session_rows.js';
-import {_sortByOrder} from './list_order.js';
+import {_sortByOrder,_getGroupOrder,_sortGroups} from './list_order.js';
 import {_renderGroups,quickPick} from './group_cards.js';
 import {registerActions} from './actions.js';
 import {redrawLiveList,liveListEl} from './list_hooks.js';
 import {importOnce,loadedModule} from './import_once.js';
 import {teamKebab} from './group_cards.js';
-const TO=await importOnce('./team_order.js'); // shared saved order across Teams view, classic Agents list and Inbox Teams folder (task #26577)
 let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
 function activityReady() {
     const activity = loadedModule('./team_activity.js');
@@ -54,7 +53,15 @@ export function syncDesktopTeams(rows=shown){shown=rows;const panel=document.get
  if(memberId!==revealedMember){revealedMember=memberId;const key=selected&&sessionTeamKey(selected);if(memberId&&!orch(selected)&&teams.has(key))folds.add(key);} // a jump opens its team; shared status_groups reveals and scrolls the selected row
  refreshAttention();
  const AT=loadedModule('./active_teams.js');if(!AT)importOnce('./active_teams.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{}); // the Agents list's own active-teams rule: the teams of only asleep agents are one folded Asleep row (task #26576)
- const draw=own=>{const keys=new Set(own.map(sessionTeamKey)),mine=TO.sortTeams([...teams.values()].filter(t=>keys.has(t.key))),solo=own.filter(s=>!sessionTeamKey(s)&&!s.archived),byKey=new Map(mine.map(t=>[t.key,t])),picked=AT?AT.pick(mine.map(t=>[t.key,t.agents])):Object.assign(quickPick(mine.map(t=>[t.key,t.agents])),{row:''});return `<li class="desktop-teams-section"><strong>Teams · ${picked.length}</strong></li>${picked.map(([k])=>row(byKey.get(k))).join('')}${picked.row||''}${_renderGroups(solo,false,false)}`;};
+ const draw=own=>{
+    const keys=new Set(own.map(sessionTeamKey)),solo=own.filter(s=>!sessionTeamKey(s)&&!s.archived);
+    // Keep the list's current sort until a team order is saved. Only the menu needs team_order.js.
+    const byKey=new Map([...teams].filter(([key])=>keys.has(key)));
+    const entries=[...byKey].map(([key,t])=>[key,t.agents]);
+    const ordered=_getGroupOrder().length?_sortGroups(entries):entries;
+    const picked=AT?AT.pick(ordered):Object.assign(quickPick(ordered),{row:''});
+    return `<li class="desktop-teams-section"><strong>Teams · ${picked.length}</strong></li>${picked.map(([k])=>row(byKey.get(k))).join('')}${picked.row||''}${_renderGroups(solo,false,false)}`;
+ };
  const html=isGroupedByServer()?serversShown().map(e=>{const own=rows.filter(s=>sessionServer(s)===e.id),collapsed=_isServerCollapsed(e.id);return serverGroupHeaderHtml(e,own.length,collapsed,_openServerDetails.has(e.id))+(collapsed?'':draw(own));}).join(''):draw(rows);
  if(renderedHTML!==html){renderedHTML=html;const active=document.activeElement,focus=active&&list.contains(active)?['data-on-click','data-team','data-session-id','data-server','data-group'].filter(k=>active.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(active.getAttribute(k))}"]`).join(''):'';const team=b=>b.closest('.desktop-team-row')?.querySelector('[data-team]')?.dataset.team,menu=[...list.querySelectorAll('.desktop-team-tools .sidebar-kebab-menu')].find(m=>m.style.display!=='none'),openKey=menu&&team(menu),item=menu&&menu.contains(active)?active.textContent.trim():'';list.innerHTML=html;if(focus)list.querySelector(focus)?.focus({preventScroll:true});const btn=openKey&&[...list.querySelectorAll('.desktop-team-tools .sidebar-kebab-btn')].find(b=>team(b)===openKey);if(btn)Promise.resolve(window.toggleSidebarKebab?.(btn)).then(()=>{if(item)[...btn.nextElementSibling.querySelectorAll('.overflow-menu-item')].find(i=>i.textContent.trim()===item)?.focus({preventScroll:true});});}/* an open team menu stays open across the redraw, as an Agents view row's does (render.js, #10786) */syncHeader(state.currentSession);return true;}
 async function openAgent(s){if(s)await (await importOnce('./sessions.js')).selectLiveSession(s.name,s.agent_type,s.session_id,sessionServer(s));syncHeader(s);}
