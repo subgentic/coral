@@ -40,7 +40,7 @@ const BASE = require('./test_base').BASE;
                 measurements.push({ viewport: width, ...v });
                 await shot('1280-expanded-counts');
                 if (v.clipped) problems.push('1280: desktop counts are clipped: ' + JSON.stringify(v));
-                if (v.count !== '6' || !/4 working.*2 needs you.*4 asleep/.test(v.text)) problems.push('1280: wrong counts: ' + JSON.stringify(v));
+                if (v.count !== '6' || !/2 needs you.*4 working.*4 asleep/.test(v.text)) problems.push('1280: wrong counts: ' + JSON.stringify(v));
                 if (!/^4 sleeping agents/.test(v.fold || '') || v.archived) problems.push('1280: shared asleep fold/archived exclusion: ' + JSON.stringify(v));
                 await ev(`(() => { const m = window.__m; for (let n = 0; n < 22; n++) m.add('Filler ' + n, 'F', 2, { board_project: 'aaa-filler', sleeping: false, board_is_orchestrator: n === 0 }); T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); document.querySelector('[data-on-click="desktop-team-fold"][data-team="aaa-filler"]').click(); document.querySelector('[data-on-click="desktop-team-fold"][data-team="atlas"]').click(); return true; })()`);
                 await ev(`window.selectLiveSession('Asleep 4', 'claude', 'Asleep 4-id', 'local')`); await ev(framesJs(5));
@@ -48,9 +48,9 @@ const BASE = require('./test_base').BASE;
                 await shot('1280-member-jump');
                 if (!jump.visible || !jump.inside) problems.push('1280: jump does not reveal and scroll the member: ' + JSON.stringify(jump));
             } else {
-                await waitFor(`document.querySelector('.phone-team-count.needs')?.textContent === '2'`, 'phone attention count');
-                const text = await ev(`document.querySelector('.phone-team-pulse').textContent`);
-                if (!/4\/6 working.*2 needs you.*4 asleep/.test(text)) problems.push('390: phone counts must use six awake, four asleep: ' + text);
+                await waitFor(`document.querySelector('.phone-team-needs-text')?.textContent === '2 needs you'`, 'phone attention count');
+                const text = await ev(`document.querySelector('.phone-team-row').textContent`); // the row says "2 needs you" on its top line (task #26888), then the counts
+                if (!/2 needs you.*4\/6 working.*4 asleep/.test(text)) problems.push('390: phone counts must use six awake, four asleep: ' + text);
                 await shot('390-team-counts');
                 await ev(`document.querySelector('.phone-team-row').click(); true`);
                 await waitFor(`!!document.querySelector('#phone-team-chat-identity')?.getClientRects().length`, 'phone team identity'); await ev(framesJs(4));
