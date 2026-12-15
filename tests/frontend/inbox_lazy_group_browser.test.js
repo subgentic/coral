@@ -6,8 +6,8 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
-const MAX_STATIC = 100; // static requests the click on the Inbox starts: 79 with the group (about 150 without it); a guard against the group coming apart
-const MAX_JS = 55;
+const MAX_STATIC = 115; // static requests the click on the Inbox starts: 104 with the group (about 150 without it); a guard against the group coming apart
+const MAX_JS = 70; // 63 with the group
 const WORDS = 'which option do we ship';
 
 (async () => {

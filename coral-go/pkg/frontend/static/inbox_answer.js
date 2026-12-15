@@ -17,6 +17,7 @@ import { openAgent } from './agent_live.js';
 import { importOnce } from './import_once.js';
 const { numbered } = await importOnce('./goal_task_words.js');
 import { loadStyles } from './lazy_styles.js';
+await loadStyles('needs_actions.css'); // the Inbox's sheets keep their order when the Inbox group evaluates its members first (task #26710): needs_actions.css, which inbox_sidebar.js loads after the members it imports one by one, comes before the member sheets that follow it in the cascade (needs_ledger.css), as it did before the group; loadStyles loads a sheet once
 await loadStyles('inbox_answer.css'); // the step line's rules (#11981) are a sheet of their own: not in the start's stylesheet, and here before any step is drawn
 const { canDismissWait, dismissButton, dismissWait, canRemoveWait, removeWait, REMOVE_WAIT_LINE } = await importOnce('./dismiss_wait.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 const { shortWait, WAIT_LIMIT_MS } = await importOnce('./waiting_text.js');
