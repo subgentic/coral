@@ -48,6 +48,8 @@ export function applyLiveViewMode(override) {
     const canChat = hasTranscript(state.currentSession);
     const toggle = document.querySelector(".live-view-toggle");
     if (toggle) toggle.hidden = !canChat;
+    const statusSwitch = document.querySelector('#chat-status-bar button');
+    if (statusSwitch) statusSwitch.hidden = !canChat;
     const findBtn = document.getElementById("chat-find-btn");
     if (findBtn) findBtn.hidden = mode !== "chat";
     if (mode !== "chat") window.closeChatFind?.();
