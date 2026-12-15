@@ -309,6 +309,7 @@ function pageHtml(s) {
         ${attention}
         ${setup}
         ${connectedNote}
+        ${confirming ? `<p class="servers-remove-help" role="status">Removing this computer from the list does not stop Coral or delete its files there. ${s.transport === 'ssh' && !s.ssh_connected ? 'Cancel, then use Stop Coral to stop it, or Uninstall to remove its installation and choose whether to delete its data.' : 'To stop it, quit Coral on that computer and disable its startup entry there. Remove its installation and data on that computer if you no longer need them.'}</p>` : ''}
         <div class="item-bar servers-page-bar">${bar}</div>
     </section>`;
 }

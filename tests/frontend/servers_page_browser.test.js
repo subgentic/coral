@@ -183,6 +183,7 @@ const SERVERS = [
             // 4. Remove asks in the bar; Cancel keeps it; Confirm removes it and goes back to the table
             await ev(`document.querySelector('.servers-page [data-action=delete]').click(); true`);
             await waitFor(`!!document.querySelector('.servers-page [data-action=delete-confirm]')`, 'the confirmation');
+            assert.match(await ev(`document.querySelector('.servers-page').textContent`), /does not stop Coral/, at + 'Remove explains that Coral stays running');
             const c = await ev(`[...document.querySelectorAll('.servers-page .item-bar button')].map(b => [b.textContent.trim(), b.classList.contains('btn-danger')])`);
             assert.deepEqual(c, [['Cancel', false], ['Confirm remove', true]], at + 'the confirmation is in the bar, the danger button last');
             await ev(`document.querySelector('.servers-page [data-action=delete-cancel]').click(); true`);
