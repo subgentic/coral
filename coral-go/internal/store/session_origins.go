@@ -93,6 +93,8 @@ func (s *SessionStore) BackfillSessionOrigins(ctx context.Context) (int, error) 
 	}
 	var newestRun int64
 	_ = s.db.GetContext(ctx, &newestRun, `SELECT COALESCE(MAX(id), 0) FROM scheduled_runs`)
+	var newestWorkflow int64 // read before the rows below are open: the store may have one connection, and a second query would wait for it
+	_ = s.db.GetContext(ctx, &newestWorkflow, `SELECT COALESCE(MAX(id), 0) FROM workflow_runs`)
 	rows, err := s.db.QueryContext(ctx, `SELECT id, step_results FROM workflow_runs WHERE id > ? AND step_results LIKE '%session_id%'`, wfCursor)
 	if err != nil {
 		return total, fmt.Errorf("workflow runs: %w", err)
@@ -101,8 +103,6 @@ func (s *SessionStore) BackfillSessionOrigins(ctx context.Context) (int, error) 
 		SessionID string `json:"session_id"`
 	}
 	var found [][2]string
-	var newestWorkflow int64
-	_ = s.db.GetContext(ctx, &newestWorkflow, `SELECT COALESCE(MAX(id), 0) FROM workflow_runs`)
 	for rows.Next() {
 		var id int64
 		var raw string
