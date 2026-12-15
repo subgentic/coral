@@ -3,7 +3,7 @@ package background
 import (
 	"context"
 	"path/filepath"
-	"runtime"
+
 	"testing"
 	"time"
 
@@ -35,50 +35,51 @@ func slowestWrite(stop <-chan struct{}, write func()) (worst time.Duration, n in
 
 func TestPruningALargeHourlyBacklogNeverHoldsAWriteOverASecond(t *testing.T) {
 	db := setupTestDB(t)
-	ctx := context.Background()
-	_, err := db.Exec(`WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < 150000)
+	measurePruneWrites(t, db, func() {
+		ctx := context.Background()
+		_, err := db.Exec(`WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < 150000)
 		INSERT INTO call_metrics_hourly(hour, call_type, operation, agent_name, calls) SELECT '2020-01-01T00', 'api', 'op', 'a' || i, 1 FROM c`)
-	require.NoError(t, err)
-	j := NewCallMetricsRetention(db)
-	j.BatchSize, j.Pause = 2000, 5*time.Millisecond
+		require.NoError(t, err)
+		j := NewCallMetricsRetention(db)
+		j.Pause = 5 * time.Millisecond
 
-	stop := make(chan struct{})
-	res := make(chan time.Duration, 1)
-	go func() {
-		worst, _ := slowestWrite(stop, func() {
-			_, _ = db.Exec(`INSERT INTO call_metrics(call_type, operation, method, created_at) VALUES ('api', '/x', 'GET', ?)`, time.Now().UTC().Format(time.RFC3339Nano))
-		})
-		res <- worst
-	}()
-	// A reader (WAL readers are never held by the writer) watches the backlog shrink. One long delete shows as one step from all to none; batches show as dozens of steps.
-	seen := make(chan int, 1)
-	go func() {
-		steps := map[int]bool{}
-		for {
-			var n int
-			if err := db.Get(&n, `SELECT COUNT(*) FROM call_metrics_hourly`); err == nil {
-				steps[n] = true
+		stop := make(chan struct{})
+		res := make(chan time.Duration, 1)
+		go func() {
+			worst, _ := slowestWrite(stop, func() {
+				_, _ = db.Exec(`INSERT INTO call_metrics(call_type, operation, method, created_at) VALUES ('api', '/x', 'GET', ?)`, time.Now().UTC().Format(time.RFC3339Nano))
+			})
+			res <- worst
+		}()
+		// A reader (WAL readers are never held by the writer) watches the backlog shrink. One long delete shows as one step from all to none; batches show as dozens of steps.
+		seen := make(chan int, 1)
+		go func() {
+			steps := map[int]bool{}
+			for {
+				var n int
+				if err := db.Get(&n, `SELECT COUNT(*) FROM call_metrics_hourly`); err == nil {
+					steps[n] = true
+				}
+				select {
+				case <-stop:
+					seen <- len(steps)
+					return
+				case <-time.After(time.Millisecond):
+				}
 			}
-			select {
-			case <-stop:
-				seen <- len(steps)
-				return
-			case <-time.After(time.Millisecond):
-			}
-		}
-	}()
-	j.RunOnce(ctx)
-	close(stop)
-	worst := <-res
-	steps := <-seen
-	var left int
-	require.NoError(t, db.Get(&left, `SELECT COUNT(*) FROM call_metrics_hourly`))
-	assert.Zero(t, left, "every expired hourly row went")
-	assert.GreaterOrEqual(t, steps, 5, "the backlog went in many short batches, not in one long delete (one delete shows 2 states)")
-	if runtime.GOOS != "windows" {
-		// Wall time is not a fair guard on GitHub's Windows runner: its disk stalled one write for 5.98 s in 20 runs with nothing to do with the batches (run 46309765766, #22551). The steps above carry the guard there.
-		assert.Less(t, worst, time.Second, "a write was never held over a second while the backlog was pruned")
-	}
+		}()
+		j.RunOnce(ctx)
+		close(stop)
+		worst := <-res
+		steps := <-seen
+		var left int
+		require.NoError(t, db.Get(&left, `SELECT COUNT(*) FROM call_metrics_hourly`))
+		assert.Zero(t, left, "every expired hourly row went")
+		assert.GreaterOrEqual(t, steps, 5, "the backlog went in many short batches, not in one long delete (one delete shows 2 states)")
+		// The insert itself exceeded a second without any prune on loaded
+		// Linux (#26790). Report its latency separately from the writer hold.
+		t.Logf("worst foreground insert %v", worst)
+	})
 }
 
 func TestPruningGoalEventsIsBatchedAndKeepsTheNewestOfEachBoard(t *testing.T) {
