@@ -18,6 +18,9 @@ var identityWords = map[string]bool{"subscriber": true, "session": true, "sender
 // notIdentityFields are decoded fields that look like an identity but do not say who a request is
 // from or for: each with why. A new one needs a line here, or to be added to identityKeys.
 var notIdentityFields = map[string]string{
+	"as_sha":             "the Queues page's deployDoc (task #26735) decodes the server's own GET /api/merges answer (mergesRow): the commit that holds a change, a SHA; never read from a request",
+	"branch_by":          "as as_sha: who named a merge batch's release branch, read back from the server's own /api/merges answer, never from a request",
+	"requested_by":       "as as_sha: who asked for a merge, read back from the server's own /api/merges answer, never from a request",
 	"members":            "a pool's member resources in a queue definition (coral-board queues create/apply, task #24849): resource names such as mac-heavy and mini, never a participant",
 	"hub_owner_links":    "a remote's health answer (#21213): the version of its per-hub owner secrets, a number; never a participant",
 	"acts_as":            "custom health checks (#20176): the member a check speaks as; the route stores the board member's own spelling of it and refuses the Operator and any name that is not a member, so the request's spelling is never kept",
