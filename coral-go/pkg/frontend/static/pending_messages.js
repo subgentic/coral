@@ -209,7 +209,7 @@ function announceSend(sessionId, words) {
 
 /** Record a message just sent to an agent so the chat can show it right away. sending: it shows "Sending…" until
  *  confirmPendingMessage (the server said it was submitted) or removePendingMessage (it was not). */
-export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sending = false } = {}) {
+export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sending = false, elsewhere = false } = {}) {
     if (!sessionId || !normalizeMsg(text)) return;
     // Panel retries carry one stable identity even when the first delivery's
     // transcript arrived before the retry began. Never add a second notice.
@@ -231,9 +231,10 @@ export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sendin
     if (!queued) lastSendAt.set(sessionId, Date.now());
     const container = document.getElementById("live-history-messages");
     if (container && state.currentSession && state.currentSession.session_id === sessionId) {
+        const atEnd = container.scrollHeight - container.scrollTop - container.clientHeight <= 80;
         syncPendingBubbles(container, sessionId);
         syncWorkingIndicator(container, state.currentSession);
-        container.scrollTop = container.scrollHeight;
+        if (atEnd && !elsewhere) container.scrollTop = container.scrollHeight; // task #26662: only this box's own send, and only for a reader already at the end; a send from another screen never moves the chat
     }
     if (sending) announceSend(sessionId, "Sending message");
 }
@@ -264,7 +265,7 @@ export function syncSendsFromRow(row) {
         adoptedSends.add(k);
         const at = Date.parse(p.at);
         if (isKnownSend(sid, p.text, at)) continue;
-        addPendingMessage(sid, p.text, Number.isFinite(at) ? at : Date.now());
+        addPendingMessage(sid, p.text, Number.isFinite(at) ? at : Date.now(), { elsewhere: true });
     }
 }
 
