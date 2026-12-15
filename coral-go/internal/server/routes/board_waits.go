@@ -358,6 +358,10 @@ func (h *BoardHandler) keepExpiredOperatorQuestions(ctx context.Context, project
 	if err != nil {
 		return
 	}
+	h.keepExpiredWaits(ctx, project, waits)
+}
+
+func (h *BoardHandler) keepExpiredWaits(ctx context.Context, project string, waits []board.RegisteredWait) {
 	for i := range waits {
 		if won, err := h.bs.ClaimExpiredQuestion(ctx, waits[i].ID); err != nil || !won {
 			continue

@@ -570,13 +570,27 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 			return nil, nil, nil, err
 		}
 	}
+	var live []string
+	for _, p := range projects {
+		if !p.Archived {
+			live = append(live, p.Project)
+		}
+	}
+	// Batch across live boards. Fall back to the individual reads on error so
+	// one unreadable board cannot remove other boards' items or change warnings.
+	active, expired, waitErr := h.bs.OperatorWaitsByProject(ctx, live)
+	pending, proposalErr := h.bs.PendingProposalsByProject(ctx, live)
 	now := time.Now().UTC()
 	for _, p := range projects {
 		if p.Archived {
 			continue // a team that is put away asks nothing of anyone, its review files and questions included, until it is restored (#21850)
 		}
 		start, questionLinks, reviewFiles := len(items), map[int][]string{}, map[string]bool{} // a question that only links files the same team has in a review (for review, opened, decided, superseded) is those files, not a second item (#11998, #12096)
-		h.keepExpiredOperatorQuestions(ctx, p.Project)                                         // a wait that ran out is an ask from now on (#11919)
+		if waitErr != nil {
+			h.keepExpiredOperatorQuestions(ctx, p.Project)
+		} else {
+			h.keepExpiredWaits(ctx, p.Project, expired[p.Project])
+		}
 		if asks, err := h.bs.OpenAsksOf(ctx, p.Project, board.OperatorName, now); err != nil {
 			unread = appendOnce(unread, "questions")
 		} else {
@@ -595,14 +609,24 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 					GoalID: sj.GoalID, TaskID: sj.TaskID, GoalTitle: needsYouLine(links.goalTitle(ctx, sj.GoalID)), TaskTitle: needsYouLine(links.taskTitle(ctx, sj.TaskID))})
 			}
 		}
-		if waits, err := h.bs.ListOperatorQuestions(ctx, p.Project); err != nil {
+		waits := active[p.Project]
+		var readErr error
+		if waitErr != nil {
+			waits, readErr = h.bs.ListOperatorQuestions(ctx, p.Project)
+		}
+		if readErr != nil {
 			unread = appendOnce(unread, "questions")
 		} else {
 			for _, q := range waits {
 				items = append(items, NeedsYouItem{Kind: "wait", From: needsYouLine(q.SubscriberID), Line: needsYouLine(q.Reason), Team: p.Project, ID: "wait:" + p.Project + ":" + strconv.FormatInt(q.ID, 10), At: needsYouTime(q.CreatedAt)})
 			}
 		}
-		if props, err := h.bs.ListProposals(ctx, p.Project, board.ProposalPending); err != nil {
+		props := pending[p.Project]
+		readErr = nil
+		if proposalErr != nil {
+			props, readErr = h.bs.ListProposals(ctx, p.Project, board.ProposalPending)
+		}
+		if readErr != nil {
 			unread = appendOnce(unread, "proposals")
 		} else {
 			for _, pr := range props {
@@ -705,7 +729,7 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 		goalNews, _ = h.commentNews(ctx)
 	}
 	for _, p := range projects {
-		if p.Archived {
+		if p.Archived || p.GoalsOpen == 0 { // ListProjects already counted all active, proposed and blocked goals.
 			continue
 		}
 		if gi, err := h.goalDoneItems(ctx, p.Project, hiddenGoals, readGoals, goalNews); err != nil {

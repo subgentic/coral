@@ -249,13 +249,21 @@ func (s *Store) RecordAskButtons(ctx context.Context, project string, messageID 
 // AskButtonsOf is the buttons of the asks, by message id (an ask with none is absent).
 func (s *Store) AskButtonsOf(ctx context.Context, project string, messageIDs []int64) (map[int64][]AskButton, error) {
 	out := map[int64][]AskButton{}
-	for _, id := range messageIDs {
+	// One board-scoped read per chunk. Repeated ids must not duplicate buttons.
+	seen := make(map[int64]bool, len(messageIDs))
+	for lo := 0; lo < len(messageIDs); lo += askPrefetchChunk {
 		var rows []AskButton
-		if err := s.db.SelectContext(ctx, &rows, `SELECT id, message_id, pos, label, action, arg, state FROM board_ask_buttons WHERE project = ? AND message_id = ? ORDER BY pos`, project, id); err != nil {
+		chunk := messageIDs[lo:min(lo+askPrefetchChunk, len(messageIDs))]
+		if err := s.inSelect(ctx, &rows, `SELECT id, message_id, pos, label, action, arg, state FROM board_ask_buttons WHERE project = ? AND message_id IN (?) ORDER BY message_id, pos`, project, chunk); err != nil {
 			return nil, err
 		}
-		if len(rows) > 0 {
-			out[id] = rows
+		for _, b := range rows {
+			if !seen[b.MessageID] {
+				out[b.MessageID] = append(out[b.MessageID], b)
+			}
+		}
+		for _, id := range chunk {
+			seen[id] = true
 		}
 	}
 	return out, nil
