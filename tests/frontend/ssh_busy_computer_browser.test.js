@@ -78,13 +78,16 @@ const HUB = `(() => {
             await ev(`window.__hub.failPlan = true; true`);
             await openStop();
             await waitFor(`!!document.querySelector('.ssh-setup .servers-form-error')`, `${label}: the failure`, 8000);
+            // The failure is a one-line summary with the whole text behind Details (7e112138e7, "Explain SSH failures", the Operator's least-text rule): opened, the whole text shows and wraps inside the page.
+            const said = (t) => new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
+            await openDetails(label, said(LONG));
             const cut = await ev(`(() => { const host = document.getElementById('servers-tab-body').getBoundingClientRect(); const right = Math.min(host.right, window.innerWidth) + 1;
                 return [...document.querySelectorAll('.ssh-setup, .ssh-setup p, .ssh-setup .servers-form-error')].map(n => { const r = n.getBoundingClientRect(), cs = getComputedStyle(n);
                     return { text: n.textContent.slice(0, 40), right: Math.round(r.right), limit: Math.round(right), over: n.scrollWidth > n.clientWidth + 1, nowrap: cs.whiteSpace === 'nowrap', ellipsis: cs.textOverflow === 'ellipsis', lines: Math.round(r.height / parseFloat(cs.lineHeight || 20)) }; })
                     .filter(x => x.right > x.limit || x.over || x.nowrap || x.ellipsis).concat(document.documentElement.scrollWidth > window.innerWidth + 1 ? [{ page: document.documentElement.scrollWidth }] : []); })()`);
             assert.deepEqual(cut, [], `${label}: every line of the failure wraps inside the page`);
-            assert.equal(await ev(`document.querySelector('.ssh-setup .servers-form-error').textContent`), LONG, `${label}: the whole failure text`);
-            await openDetails(label, /^Nothing more was done\. You can start again; a setup that already finished its earlier steps skips them\.$/);
+            assert.equal(await ev(`document.querySelector('.ssh-setup .servers-form-error').textContent`), 'Stop Coral did not finish.', `${label}: the summary line`);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.ssh-setup details.ssh-details p')].map(p => p.textContent)`), [LONG, 'Nothing more was done. You can start again; a setup that already finished its earlier steps skips them.'], `${label}: the whole failure text, then what was left`);
             await shot(`ssh-failed-${label}`);
             await ev(`window.__hub.failPlan = false; document.querySelector('[data-action="ssh-back"]').click(); true`);
 
