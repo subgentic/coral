@@ -12,7 +12,7 @@ import { serverFetch, isCloud, nativeInbox, sessionServer, identityKey, keyLabel
  * Text of a chat (its title, the agent's name, a tag) is written by an agent or a person: it is only ever textContent. */
 import { importOnce, loadedModule } from './import_once.js';
 import { state } from './state.js';
-import { showAutomated } from './show_automated.js';
+import { browserLocal } from './safe_storage.js';
 import { isSignedOut } from './overload.js';
 import { manyTeams, teamOfChat } from './team_names.js';
 const DT = await importOnce('./data_table.js');
@@ -65,6 +65,7 @@ export function shownCount(key, c = counts) {
 }
 
 /** How many chats of automated runs the lists leave out (task #26579): 0 when they are shown or there are none. */
+const showAutomated = () => browserLocal.get('coral-inbox-chats-show-automated') === '1'; // the setting chat_filters.js writes (task #26579)
 export const automatedHidden = () => (showAutomated() ? 0 : Number(counts?.automated) || 0);
 /** A folder's total from the last counts read (undefined until it is known): the number beside the folder and the one in the table's heading, so the two never differ. */
 export function folderCount(key, c = counts) {
