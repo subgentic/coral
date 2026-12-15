@@ -186,7 +186,7 @@ var winSpecs = map[Command]spec{
 		`$z=Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\tar.exe') -PathType Leaf;[Console]::Out.Write('build='+$b+' admin='+[int]$a+' tar='+[int]$z)`},
 	CmdHasTmux:      {template: `exit 1`},
 	CmdStopTmux:     {template: `exit 0`},
-	CmdFreeKB:       {template: winHead + `[Console]::Out.Write([string][int64][math]::Floor((Get-Item -LiteralPath $env:LOCALAPPDATA).PSDrive.Free/1KB))`},
+	CmdFreeKB:       {template: winHead + `[Console]::Out.Write([string][int64][math]::Floor(([System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot($env:LOCALAPPDATA))).AvailableFreeSpace/1KB))`},
 	CmdMkVersionDir: {template: winHead + `$v='%[1]s';` + winSecure + `New-Item -ItemType Directory -Force -Path (Join-Path $I $v)|Out-Null`, args: []*regexp.Regexp{versionRe}},
 	CmdReceive: {template: winHead + `$v='%[1]s';$f=Join-Path (Join-Path $I $v) 'package.zip';$o=[IO.File]::Open($f,'Create','Write','None');try{foreach($l in $input){$b=[Convert]::FromBase64String($l.Trim());$o.Write($b,0,$b.Length)}}finally{$o.Close()}`,
 		args: []*regexp.Regexp{versionRe}, timeout: 15 * time.Minute},

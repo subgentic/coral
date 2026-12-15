@@ -248,13 +248,12 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 	}
 
 	// Room for the package and what it unpacks to, and a margin, before anything is copied.
-	need := int64(remoteNeedKB)
-	fr, err := in.Runner.Run(ctx, t, CmdFreeKB)
+	spaceWarning, err := in.checkFreeSpace(ctx, t)
 	if err != nil {
-		return "", connectErr(err)
+		return "", err
 	}
-	if free, ok := parseKB(fr.Stdout); !ok || free < need {
-		return "", fail("install", "There is not enough free disk space on the other computer.")
+	if spaceWarning != "" {
+		in.say("install", "running", spaceWarning)
 	}
 	in.say("install", "running", "Copying the package to the other computer.")
 	if _, err := in.Runner.Run(ctx, t, CmdMkVersionDir, in.Version); err != nil {
@@ -323,11 +322,36 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 		}
 	}
 	if t.OS == OSWindows {
-		in.say("install", "ok", "Installed "+tag+" under %LOCALAPPDATA%\\"+WindowsInstallFolder+".")
+		detail := "Installed " + tag + " under %LOCALAPPDATA%\\" + WindowsInstallFolder + "."
+		if spaceWarning != "" {
+			detail += " " + spaceWarning
+		}
+		in.say("install", "ok", detail)
 		return sum, nil
 	}
 	in.say("install", "ok", "Installed "+tag+" under ~/"+InstallDir+".")
 	return sum, nil
+}
+
+// checkFreeSpace treats an unknown Windows reading as advisory: PSDrive can
+// report no value under a standard-user SSH logon. Only a positive measurement
+// can establish low disk space there. Subsequent copy/unpack errors still fail.
+func (in Installer) checkFreeSpace(ctx context.Context, t Target) (string, error) {
+	fr, err := in.Runner.Run(ctx, t, CmdFreeKB)
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if err != nil {
+		return "", connectErr(err) // the connection itself failed: not a reading to carry on past
+	}
+	free, ok := parseKB(fr.Stdout)
+	if t.OS == OSWindows && (fr.ExitCode != 0 || !ok || free == 0) {
+		return "Free disk space could not be checked. Setup continued; copying or unpacking will report any disk error.", nil
+	}
+	if !ok || free < int64(remoteNeedKB) {
+		return "", fail("install", "There is not enough free disk space on the other computer.")
+	}
+	return "", nil
 }
 
 // remoteNeedKB is the free space asked of the far computer before it downloads: the package (under maxPackage) and what it unpacks to, with a margin (the hub no longer holds the package, so it cannot
