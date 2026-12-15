@@ -207,6 +207,7 @@ registerActions({
     'mobile-back': () => window.mobileBack(),
     'goal-refresh': () => window.refreshGoal(),
     'goal-edit': () => window.editGoal(),
+    'header-view-switch': () => importOnce('./chat_status_bar.js').then(m => m.headerViewSwitch()), // the header's one switch icon (#26822)
     'live-view-switch': () => document.querySelector('#chat-status-bar .chat-status-terminal')?.click(), // More uses the status switch even when the line is hidden (#26753)
     'chat-find-toggle': () => window.toggleChatFind(),
     'chat-mine-toggle': () => importOnce('./chat_my_messages.js').then(m => m.toggleMineView()),

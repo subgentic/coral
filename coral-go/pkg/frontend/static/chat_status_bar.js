@@ -102,16 +102,15 @@ const backToChat = () => {
     if (kept && c && kept.sid === state.currentSession?.session_id) { c.scrollTop = kept.top; state.autoScroll = kept.pinned; }
     kept = null;
 };
-registerActions({
-    // The header's one switch icon (task #26822): the chat's place is kept the same way, but the focus stays on the icon (the status line's Terminal moves it into the terminal box)
-    'header-view-switch': () => {
-        const c = document.getElementById('live-history-messages');
-        if (!document.getElementById('capture-wrapper')?.classList.contains('chat-mode')) return backToChat();
-        if (c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll };
-        setLiveViewMode('terminal');
-    },
-    'chat-status-switch': backToChat,
-});
+// The header's one switch icon (task #26822): the chat's place is kept the same way, but the focus stays on the icon (the status line's Terminal moves it into the terminal box).
+// Its action lives in app_actions.js (the icon is page markup, so its action must be registered at load, task #26854) and loads this module.
+export function headerViewSwitch() {
+    const c = document.getElementById('live-history-messages');
+    if (!document.getElementById('capture-wrapper')?.classList.contains('chat-mode')) return backToChat();
+    if (c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll };
+    setLiveViewMode('terminal');
+}
+registerActions({ 'chat-status-switch': backToChat });
 
 /** Draw the line for the chat `container` (#live-history-messages) of `session`: working when the container carries data-turn (pending_messages.js sets it, the turn's start in ms). */
 export function syncStatusBar(container, session) {
