@@ -280,6 +280,10 @@ export function buildListBar(spec, onChange, hooks = {}) {
         /** A select field's options, when they change with the list (the boards or machines there are now): the value is kept if it is still one of them. */
         setOptions(key, values, labels, groups = null) {
             const fld = fields.find(x => x.spec.key === key); if (!fld || fld.spec.type !== 'select') return;
+            // the same options as last time are left in place: a draw on every live update rebuilt them about 145 times a minute, and replacing them closes a select the person has open (task #26734)
+            const sig = JSON.stringify([values, values.map(v => labels[v] || v), groups && values.map(v => groups[v])]);
+            if (fld.optionsSig === sig) return;
+            fld.optionsSig = sig;
             const cur = fld.input.value;
             const any = fld.spec.any ? [new Option(fld.spec.any, '')] : [];
             // groups ({ value: group label }, #7782): a value in a group is listed under that label (the Goal field: open goals, then the closed ones), in the order the values come; a value with no group stays at the top
