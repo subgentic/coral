@@ -49,6 +49,10 @@ type BoardNotifier struct {
 	remindAfter  time.Duration    // resend when still unread this long after a nudge
 	now          func() time.Time // for tests
 
+	modelServerFn func(AgentInfo) string                           // the local model server an agent's turns go to ("" none): its nudges are spaced (task #26728); nil: none are
+	serverWaitFn  func(ctx context.Context, d time.Duration) error // waits d for a staggered nudge; a test's stand-in moves its clock instead
+	stagger       serverStagger
+
 	discMu     sync.Mutex
 	discAgents []AgentInfo     // the last discovery, reused by event passes for discoveryMaxAge
 	discAt     time.Time       // when it ran (zero: never)
@@ -286,10 +290,11 @@ func (n *BoardNotifier) runPass(ctx context.Context, boards map[string]bool) err
 // notifyPass is one pass's shared state: the agents' batched subscriptions and unread counts, whether the discovery
 // was reused, and the fresh discovery a failed nudge from a reused one takes (at most once).
 type notifyPass struct {
-	batch  map[string]board.SessionUnread // nil: look each agent up
-	cached bool
-	fresh  map[string]bool
-	seenAt time.Time // when the agents of this pass were discovered awake: a pause made after it is not undone by what they were seen doing (#11204)
+	batch   map[string]board.SessionUnread // nil: look each agent up
+	cached  bool
+	freshMu sync.Mutex // a staggered nudge may rediscover from its own goroutine (task #26728)
+	fresh   map[string]bool
+	seenAt  time.Time // when the agents of this pass were discovered awake: a pause made after it is not undone by what they were seen doing (#11204)
 }
 
 // runPassWith is a notification pass over the agents on boards (every board when nil). A scoped
@@ -342,6 +347,9 @@ func (n *BoardNotifier) runPassWith(ctx context.Context, boards map[string]bool,
 		sessName := naming.SessionName(a.AgentType, a.SessionID)
 		liveSessions[sessName] = true
 		if onBoards != nil && !onBoards[sessName] {
+			continue
+		}
+		if n.nudgeWaiting(sessName) { // its nudge waits for its model server's slot (task #26728): not looked at again until it is typed
 			continue
 		}
 		if gap > 0 && pass.hasUnread(sessName) {
@@ -422,6 +430,8 @@ func (n *BoardNotifier) passAgents(ctx context.Context, boards, onBoards map[str
 // rediscover reports whether sessName is running, by a fresh discovery taken at most once per pass, after a nudge
 // from a reused discovery failed.
 func (n *BoardNotifier) rediscover(ctx context.Context, pass *notifyPass, sessName string) bool {
+	pass.freshMu.Lock()
+	defer pass.freshMu.Unlock()
 	if pass.fresh == nil {
 		pass.fresh = map[string]bool{}
 		again, _, err := n.discover(ctx, false)
@@ -589,6 +599,12 @@ func (n *BoardNotifier) nudgeAgent(ctx context.Context, pass *notifyPass, a Agen
 	deliver := func() (bool, error) {
 		return n.nudgeDeliverer()(ctx, n.runtime, n.logger, sessName, a.AgentType, a.SessionID, "board-unread:"+sub.Project, board.OneLine(nudge), "board nudge", false, mention, stillUnread)
 	}
+	// Agents on one local model server are nudged ServerNudgeGap apart, so their turns do not reach it together (task #26728); the others at once.
+	n.sendStaggered(ctx, a, sessName, func() { n.typeNudge(ctx, pass, a, sessName, deliver, unread, latestID) })
+}
+
+// typeNudge types a nudge (deliver) and records it: sent, or held by the automated-input gate. A failed one from a reused discovery is sent once more if the session is still running.
+func (n *BoardNotifier) typeNudge(ctx context.Context, pass *notifyPass, a AgentInfo, sessName string, deliver func() (bool, error), unread int, latestID int64) {
 	skipped, err := deliver()
 	if err != nil && pass.cached && !skipped {
 		// The discovery was reused: if the session is still running, its pane may only
