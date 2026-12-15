@@ -1,5 +1,5 @@
 /* Everything this page reads from xterm.js that xterm does not document (#5411). The vendored xterm is 5.5.0 (vendor/README.md); its public API (Terminal, the addons) is used directly all over
- * xterm_renderer.js, but five things have no public way, and each is reached only here, with the fallback that applies when the field is not there:
+ * xterm_renderer.js, but six things have no public way, and each is reached only here, with the fallback that applies when the field is not there:
  *
  *   screenElement(term)      the .xterm-screen element (xterm's own DOM class: the drawn size of the terminal).          Fallback: null  (the cursor box and the drawn width are then 0 / none).
  *   cellHeight(term)         one row's height in CSS px, the renderer's own measurement (term._core._renderService      Fallback: 0     (_fit then derives it from the screen element, and only if it is
@@ -13,6 +13,8 @@
  *                            .dimensions and its renderer's handleResize): Chrome's device-metrics emulation tells
  *                            xterm's observer the canvas is its CSS size at DPR 2 or 3, and the text then draws that
  *                            many times too large (#6596).
+ *   viewportElement(term)    the .xterm-viewport element (xterm's own DOM class: the scrolled element whose position     Fallback: null  (terminal_keep_bottom.js then watches nothing).
+ *                            xterm takes as the view's; terminal_keep_bottom.js, task #26603).
  *
  * tests/frontend/xterm_internals_census.test.mjs fails if any other module touches term._core (or the services under it), and xterm_internals_browser.test.js drives a real terminal of the bundled xterm and
  * fails loudly, naming the field, if one of the four is gone: an xterm upgrade cannot quietly break fit, cursor follow or the query filter. Update this file (and the fallbacks) with the vendor README. */
@@ -67,6 +69,11 @@ export function watchCanvasScale(term) {
     const ro = new ResizeObserver(() => { syncCanvasScale(term); });
     ro.observe(el);
     return () => ro.disconnect();
+}
+
+/** The .xterm-viewport element (the scrolled one, whose position xterm takes as the view's), or null. */
+export function viewportElement(term) {
+    return (term && term.element && term.element.querySelector('.xterm-viewport')) || null;
 }
 
 /** Which of the four this xterm has, for the test and the log: { screen, cellHeight, clear, userInput } (cellHeight is true once the renderer has measured a cell). */

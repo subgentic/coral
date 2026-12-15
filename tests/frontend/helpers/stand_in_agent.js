@@ -35,7 +35,8 @@ process.on('beforeExit', async () => { for (const stop of [...PENDING]) await st
 // suites' own JSON helpers do. It returns {sid, name, token, launch, ms, diag, stop}; token is
 // '' when it never came, and diag then explains why. Always call stop() (in a finally): it
 // kills the session, restores cli_path_claude and removes the script's folder.
-async function launchStandIn(api, { workingDir = '', displayName = 'Stand-in Agent', deadlineMs = TOKEN_DEADLINE_MS } = {}) {
+// `run` (POSIX only): a command the stand-in execs once it has saved its token, in place of its sleep, so a suite can run a program of its own in the agent's terminal on either backend (task #26603).
+async function launchStandIn(api, { workingDir = '', displayName = 'Stand-in Agent', deadlineMs = TOKEN_DEADLINE_MS, run = '' } = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coral-standin-'));
     // The agent's folder is what its Files list shows (the git changes of the folder's repository). The runner's tmp dir is not a folder to give it: on epoch it sits inside a repository, so Chrome's profile files and coral.log are
     // changed files that arrive and go while a census walks the list, each a button no press reached or a name used twice (#10959, #10924). Unless the suite names its own folder, the agent gets one that is its own repository with a
@@ -84,7 +85,7 @@ async function launchStandIn(api, { workingDir = '', displayName = 'Stand-in Age
             `[ -n "$CORAL_SESSION_TOKEN" ] || { echo "stand-in: no CORAL_SESSION_TOKEN" >&2; : > '${tokenFile}.none'; exec sleep 600; }`,
             `printf '%s' "$CORAL_SESSION_TOKEN" > '${tokenFile}.tmp' && mv '${tokenFile}.tmp' '${tokenFile}'`,
             'echo "stand-in agent ready"', // a real agent draws its screen (#5911): the suites that wait for text in the terminal need some
-            'exec sleep 600', '',
+            run ? `exec ${run}` : 'exec sleep 600', '',
         ].join('\n'), { mode: 0o755 });
     }
     if (!LIVE.size) ORIGINAL = ((await api('GET', '/api/settings')).data?.settings || {}).cli_path_claude || '';
