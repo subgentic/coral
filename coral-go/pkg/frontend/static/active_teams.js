@@ -11,13 +11,13 @@ import { _getGroupOrder } from './list_order.js';
 import { importOnce } from './import_once.js';
 import { getListFilters } from './agent_filter.js';
 import { isFiltered } from './agent_list_filters.js';
+import { asleepOnly } from './group_cards.js';
 
 const KEY = 'coral-teams-show-all';
 let needs = null; // team_row_needs.js, once it is in: it draws the Needs you chip on a team row (#17781)
 importOnce('./team_row_needs.js').then(m => { needs = m; }).catch(() => {});
 /** The team menu's Needs you item ("" until team_row_needs.js is in; it draws the list again itself). */
 export const needsItem = team => needs ? needs.menuItem(team) : '';
-const asleepOnly = list => list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0);
 const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
 const showingAll = () => browserLocal.get(KEY) === 'true';
 // While the search box has words, or a list bar filter (State, Board, Computer; not the sort) is on, every team that matches is listed: a filter for Asleep must show the asleep agents, not fold them (task #26660).
