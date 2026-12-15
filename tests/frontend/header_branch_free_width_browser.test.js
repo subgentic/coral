@@ -49,7 +49,14 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
             let g = await geo();
             console.log(tag, JSON.stringify(g));
             if (!mobile) {
-                check(`${tag}: a 33-character repo : branch is whole beside the icon-only Reminders control`, g.shown && !g.cut && g.text === `${REPO} : ${MID}`, JSON.stringify([g.cut, g.textW, g.natural, g.gapBefore]));
+                // the header's Your messages toggle (task #26741, the approved mock) takes room: beside the open side panel a 33-character repo : branch may end in an ellipsis (its whole text stays, shown on hover);
+                // with the panel closed it is whole (the Orchestrator's decision on task #26741)
+                check(`${tag}: beside the open side panel a 33-character repo : branch shows, whole or with an ellipsis`, g.shown && g.text === `${REPO} : ${MID}` && g.textW > 0, JSON.stringify([g.cut, g.textW, g.natural, g.gapBefore]));
+                await ev(`window.toggleAgenticPanel(false); true`); await settle();
+                const closed = await geo();
+                check(`${tag}: with the side panel closed a 33-character repo : branch is whole beside the icon-only Reminders control`, closed.shown && !closed.cut && closed.text === `${REPO} : ${MID}`, JSON.stringify([closed.cut, closed.textW, closed.natural, closed.contentW]));
+                await ev(`window.toggleAgenticPanel(true); true`); await settle();
+                g = await geo();
                 check(`${tag}: the name is whole beside it`, !g.labelCut);
                 check(`${tag}: the branch sits against the buttons, as before`, g.gapAfter !== null && g.gapAfter <= 12, String(g.gapAfter));
                 check(`${tag}: one row, nothing off screen`, g.headerH === one.headerH && g.over <= 0 && g.btnOut === 0 && g.btns > 0, JSON.stringify([one.headerH, g.headerH, g.over, g.btnOut, g.btns]));

@@ -14,6 +14,10 @@
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) #terminal-fit-width-btn:not([hidden]),
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="chat"]:not(#_) #live-view-switch:not([hidden]) { display: inline-flex !important; flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; order: 2; align-items: center; justify-content: center; margin: 0; padding: 0; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) [data-word]::before { display: none; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="chat"]:not(#_) #chat-mine-btn:not([hidden]) { display: inline-flex !important; order: 2; align-items: center; gap: 6px; height: 44px; min-height: 44px; min-width: 44px; padding: 0 12px; } /* Your messages stays in the phone's header as "Yours" (task #26741, the approved mock) */
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #chat-mine-btn .chat-mine-word { display: none; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #chat-mine-btn .chat-mine-short { display: inline; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #chat-mine-btn::after { display: none; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .phone-agent-more { position: relative; order: 3; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #popout-panel-toggle-btn { order: 3; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more { order: 4; }
