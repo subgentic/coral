@@ -55,7 +55,6 @@
     /* Phone layout pass (#4081): the small controls left at 320 to 414 px: the Chat/Terminal toggle and the header's Find button, a chat
        bubble's Copy, the Copy in the Info dialog, a dialog's close button (it was 32 wide), the job type buttons, and the Show/Hide of a
        password field (it floated at half the field's height). */
-    .live-view-toggle-btn,
     #chat-find-btn,
     .board-chat-toolbar .btn-nav {
         min-width: var(--control-touch-height);
@@ -92,7 +91,6 @@
         height: auto;
         min-height: var(--control-touch-height);
     }
-    .live-view-toggle-btn,
     #chat-find-btn {
         display: inline-flex;
         align-items: center;

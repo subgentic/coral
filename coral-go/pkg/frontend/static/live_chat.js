@@ -78,7 +78,7 @@ document.addEventListener("click", (e) => { importOnce('./copy_reveal.js').then(
 // The intent: pointer over, touch or keyboard focus on the Terminal button (it exists in the page from the start).
 for (const type of ["pointerover", "touchstart", "focusin"]) {
     document.addEventListener(type, (e) => {
-        if (e.target instanceof Element && e.target.closest("#live-view-btn-terminal, [data-on-click='terminal-view-open']")) prefetchTerminal();
+        if (e.target instanceof Element && e.target.closest("[data-on-click='terminal-view-open']")) prefetchTerminal();
     }, { capture: true, passive: true });
 }
 

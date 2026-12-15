@@ -10,8 +10,8 @@ const SID = '5c1d7e2a-3b4f-4a60-9d81-2e3f4a5b6c7d';
     const { client, Page, Emulation, ev, waitFor, PRELOAD } = await connect();
     const SEED = `(() => { window.__m.add('tq-agent', 'T', 6, { sleeping: false, session_id: '${SID}' }); })();`;
     const where = () => ev(`({ path: location.pathname, search: location.search, mode: localStorage.getItem('coral-live-view-mode'),
-        terminalOn: (() => { const b = document.getElementById('live-view-btn-terminal'); return !!b && (b.classList.contains('active') || b.getAttribute('aria-pressed') === 'true'); })(),
-        chatOn: (() => { const b = document.getElementById('live-view-btn-chat'); return !!b && (b.classList.contains('active') || b.getAttribute('aria-pressed') === 'true'); })() })`);
+        terminalOn: !document.getElementById('capture-wrapper').classList.contains('chat-mode'),
+        chatOn: document.getElementById('capture-wrapper').classList.contains('chat-mode') })`);
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -21,12 +21,12 @@ const SID = '5c1d7e2a-3b4f-4a60-9d81-2e3f4a5b6c7d';
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
             await ev(`localStorage.setItem('coral-live-view-mode', ${JSON.stringify(saved)}); true`);
             await Page.navigate({ url: BASE + '/agents/' + SID + query }); await Page.loadEventFired();
-            await waitFor(`!!document.getElementById('live-view-btn-terminal') && document.getElementById('live-view-btn-terminal').getClientRects().length > 0`, `the agent's page for "${query}"`, 20000);
+            await waitFor(`!!document.querySelector('#chat-status-bar button') && document.querySelector('#chat-status-bar button').getClientRects().length > 0`, `the agent's page for "${query}"`, 20000);
         };
 
         // the link: the terminal, this visit only, the address without the query
         await open('?view=terminal', 'chat');
-        await waitFor(`(() => { const b = document.getElementById('live-view-btn-terminal'); return b.classList.contains('active') || b.getAttribute('aria-pressed') === 'true'; })()`, 'the terminal to show', 15000);
+        await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'the terminal to show', 15000);
         let w = await where();
         assert.equal(w.mode, 'chat', `the saved Chat/Terminal choice is untouched (${w.mode})`);
         assert.equal(w.path, '/agents/' + SID, `the path stays (${w.path})`);

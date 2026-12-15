@@ -85,11 +85,11 @@ const { coralReady } = require('./helpers/wait');
         assert.equal((await ev(`window.__team`)).length, 1, 'Alt/Option+Shift+Down opens the next team: ' + JSON.stringify(await ev(`window.__team`)));
 
         // the agent's terminal and back (Ctrl+`, on every computer), where the agent has one
-        if (await ev(`(() => { const b = document.getElementById('live-view-btn-terminal'); return !!b && b.getClientRects().length > 0; })()`)) {
+        if (await ev(`(() => { const b = document.querySelector('#chat-status-bar button'); return !!b && b.getClientRects().length > 0; })()`)) {
             await key('`', 'Backquote', CTRL); await sleep(500); // sleep-ok: a redraw settles over frames; there is no completion event
-            assert.equal(await ev(`document.getElementById('live-view-btn-terminal').classList.contains('active')`), true, 'Ctrl+` shows the terminal');
+            assert.equal(await ev(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`), true, 'Ctrl+` shows the terminal');
             await key('`', 'Backquote', CTRL); await sleep(500); // sleep-ok: a redraw settles over frames; there is no completion event
-            assert.equal(await ev(`document.getElementById('live-view-btn-chat').classList.contains('active')`), true, 'and again the chat');
+            assert.equal(await ev(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`), true, 'and again the chat');
         }
 
         // on another computer than a Mac the keys are Ctrl and Alt: Cmd does nothing, Ctrl+P opens Jump to

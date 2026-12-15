@@ -164,7 +164,7 @@ async function run() {
   check('there is no separate Chat Highlight setting', await ev(`!document.getElementById('settings-chat-highlight')`));
 
   // Chat is the default center view
-  const dflt = await ev(`(() => { localStorage.removeItem('coral-live-view-mode'); return import((window.__coralStatic||'/static/')+'live_chat.js').then(m => { m.applyLiveViewMode(); return { mode: m.getLiveViewMode(), chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), toggle: !document.querySelector('.live-view-toggle').hidden }; }); })()`);
+  const dflt = await ev(`(() => { localStorage.removeItem('coral-live-view-mode'); return import((window.__coralStatic||'/static/')+'live_chat.js').then(m => { m.applyLiveViewMode(); return { mode: m.getLiveViewMode(), chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), toggle: !!document.querySelector('#chat-status-bar button') }; }); })()`);
   check('Chat is the default center view', dflt.mode === 'chat' && dflt.chat && dflt.toggle, JSON.stringify(dflt));
 
   // Chat mode: the command bar keeps just Cancel (Esc) and Send
@@ -373,7 +373,7 @@ async function run() {
   // A plain terminal has no transcript: always Terminal, toggle hidden
   const term = await ev(`Promise.all([import((window.__coralStatic||'/static/')+'state.js'), import((window.__coralStatic||'/static/')+'live_chat.js')]).then(([st, m]) => {
     const prev = st.state.currentSession.agent_type; st.state.currentSession.agent_type = 'terminal'; m.applyLiveViewMode();
-    const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), toggleHidden: getComputedStyle(document.querySelector('.live-view-toggle')).display === 'none' };
+    const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), toggleHidden: !document.querySelector('#chat-status-bar button')?.getClientRects().length };
     st.state.currentSession.agent_type = prev; m.applyLiveViewMode(); return r; })`);
   check('plain terminals always show the terminal, with no toggle', !term.chat && term.toggleHidden, JSON.stringify(term));
 

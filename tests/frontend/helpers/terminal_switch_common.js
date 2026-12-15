@@ -144,7 +144,7 @@ module.exports = parts => (async () => {
             return ms;
         };
         const hovered = await cold('hover', async () => {
-            await ev(`document.getElementById('live-view-btn-terminal').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); true`);
+            await ev(`document.querySelector('#chat-status-bar button').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); true`);
             await waitFor(`import(${MOD} + 'vendor_loader.js').then(m => m.xtermReady())`, 'the terminal scripts, addons and stylesheet are prefetched', { timeout: 20000 });
         });
         check(`slow link, the pointer was over the Terminal button: the first switch shows text within ${BUDGET_MS} ms`, hovered >= 0 && hovered <= BUDGET_MS, `${Math.round(hovered)} ms`);

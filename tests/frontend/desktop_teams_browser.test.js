@@ -22,7 +22,7 @@ const BASE=require('./test_base').BASE;
    await shot('desktop-teams-'+width);
    await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click();true`);
    await waitFor(`!!document.querySelector('#terminal-header-identity')?.getClientRects().length&&document.querySelector('#terminal-header-identity').textContent.includes('Orchestrator')`,'the regular agent header names the Orchestrator');
-   const regularBar=`(()=>({identity:!!document.querySelector('#desktop-team-identity'),actions:!!document.querySelector('.desktop-team-header-actions'),chat:document.body.classList.contains('desktop-team-chat'),find:!!document.querySelector('#chat-find-btn')?.getClientRects().length,terminal:!!document.querySelector('#live-view-btn-terminal')?.getClientRects().length}))()`;
+   const regularBar=`(()=>({identity:!!document.querySelector('#desktop-team-identity'),actions:!!document.querySelector('.desktop-team-header-actions'),chat:document.body.classList.contains('desktop-team-chat'),find:!!document.querySelector('#chat-find-btn')?.getClientRects().length,terminal:!!document.querySelector('#chat-status-bar button')?.getClientRects().length}))()`;
    assert.deepEqual(await ev(regularBar),{identity:false,actions:false,chat:false,find:true,terminal:true},'the Orchestrator opened from Desktop Teams has the regular header (#26437)');
    assert.equal(await ev(`document.querySelector('#command-input').placeholder.startsWith('Message desktop-team')`),true);
    await shot('desktop-team-regular-header-'+width);

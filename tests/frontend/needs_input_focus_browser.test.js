@@ -48,7 +48,7 @@ const { coralReady } = require('./helpers/wait');
                 // a card taken away while the keyboard is elsewhere does not pull it
                 await draw(summary, true);
                 await waitFor(`document.querySelectorAll('#live-history-messages .chat-needs-input .cni-answer').length === 2`, `${w}: the ${what} card again`, 5000);
-                await ev(`document.querySelector('#chat-find-btn') ? document.querySelector('#chat-find-btn').focus() : document.querySelector('#live-view-btn-chat').focus(); true`);
+                await ev(`document.querySelector('#chat-find-btn') ? document.querySelector('#chat-find-btn').focus() : document.querySelector('#chat-status-bar button').focus(); true`);
                 const elsewhere = await where();
                 await draw('', false);
                 check(await where() === elsewhere, `a card that goes away while the keyboard is elsewhere leaves it there (${elsewhere} became ${await where()})`);

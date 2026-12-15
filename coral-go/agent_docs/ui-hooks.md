@@ -33,6 +33,10 @@ Two **optional** parts are in `parts` too, but the main promise never waits for 
 
 An element a tool should find carries `data-coral-hook="<name>"`. Use it instead of a class or an id, which are for styling and may be renamed. The current hooks (also in `tests/frontend/hub_hooks.json`, which the Hub's own list was checked in as):
 
-`nav-tab-<hub-inbox|agents|history|automations|tokens|servers|docs|artifacts|board>` (the top tabs), `top-nav-tabs`, `top-bar`, `sidebar`, `inbox-nav-list`, `agentic-state`, `live-view-switch`, `phone-nav-slot` (with `data-phone-nav` naming the slot), `phone-menu-button`, `account-button`, `account-menu`, `inbox-frame`, `send-button`, `sidebar-kebab-button`, `sidebar-kebab-menu`, `agent-ui-card`, `agent-ui-expand`, `agent-ui-dismiss`, `view-list-item`, `view-list-trigger`.
+`nav-tab-<hub-inbox|agents|history|automations|tokens|servers|docs|artifacts|board>` (the top tabs), `top-nav-tabs`, `top-bar`, `sidebar`, `inbox-nav-list`, `agentic-state`, `live-view-switch` (the status line’s Terminal/Chat button), `phone-nav-slot` (with `data-phone-nav` naming the slot), `phone-menu-button`, `account-button`, `account-menu`, `inbox-frame`, `send-button`, `sidebar-kebab-button`, `sidebar-kebab-menu`, `agent-ui-card`, `agent-ui-expand`, `agent-ui-dismiss`, `view-list-item`, `view-list-trigger`.
 
 Also relied on, and kept: `body[data-nav-tab]` (the open top tab), `[data-view-list]` (a folder list's name), the `coral-last-place` local storage key, and the words of the Inbox folders, the account menu and the phone bar that the Hub's list names.
+
+### For Coral Hub
+
+The Chat/Terminal switch is now the status line’s button. Use `[data-coral-hook="live-view-switch"]` or `#chat-status-bar button`; the old header IDs `live-view-btn-chat`, `live-view-btn-terminal` and `live-view-switch` are removed. The hook keeps the same name. On short landscape phones, More still offers Show terminal or Show chat.

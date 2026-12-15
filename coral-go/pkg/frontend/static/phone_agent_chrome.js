@@ -22,9 +22,6 @@ if (header && !document.body.classList.contains('popout-mode') && !byId('phone-a
     header.querySelector('.terminal-header-actions').append(wrap);
     const menuButtons = [...wrap.lastElementChild.querySelectorAll('button[role^="menuitem"]')];
     [...sources.map(([id]) => id), ...extras.map(([action]) => action), 'details'].forEach((id, i) => { menuButtons[i].dataset.agentAction = id; });
-    const switchButton = byId('live-view-switch');
-    const switchSlot = document.createComment('desktop view-switch position');
-    switchButton.before(switchSlot);
     const context = document.createElement('div'); context.className = 'phone-terminal-context';
     wrap.lastElementChild.prepend(context);
     const dot = document.createElement('span'); dot.className = 'phone-terminal-connection'; dot.setAttribute('role', 'img');
@@ -45,10 +42,6 @@ if (header && !document.body.classList.contains('popout-mode') && !byId('phone-a
         const menuContext = [identityContext, terminal ? description : ''].filter(Boolean).join(' · ');
         if (context.textContent !== menuContext) context.textContent = menuContext;
         context.hidden = !menuContext;
-        const panel = byId('popout-panel-toggle-btn');
-        if (innerWidth < 640 && switchButton.nextElementSibling !== panel) panel.before(switchButton);
-        else if (innerWidth >= 640 && switchSlot.nextSibling !== switchButton) switchSlot.after(switchButton);
-        if (innerWidth < 640 && terminal && document.activeElement === switchButton) toggle.focus();
         interrupt.disabled = input.disabled || input.readOnly;
         const heldPlaceholder = interrupt.disabled || input.dataset.hubDisabled || input.dataset.sleepDisabled || input.dataset.hooksPlaceholder || input.dataset.notesOn;
         if (!heldPlaceholder) {
@@ -63,7 +56,7 @@ if (header && !document.body.classList.contains('popout-mode') && !byId('phone-a
             const source = byId(id), button = buttons[i]; button.hidden = !source || source.hidden;
             button.disabled = !!source?.disabled;
             button.textContent = label;
-            if (id === 'live-view-switch-menu') button.textContent = byId('live-view-switch')?.getAttribute('aria-label') || label;
+            if (id === 'live-view-switch-menu') button.textContent = source?.getAttribute('aria-label') || label;
             if (id === 'agent-reminders-open') button.textContent = `Reminders (${byId('agent-reminders-count')?.textContent || '0'})`;
             if (id === 'chat-mine-btn') { button.hidden = !source || header.dataset.phoneMode !== 'chat'; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', source?.getAttribute('aria-pressed') || 'false'); }
             if (id === 'notice-pause-btn') { button.textContent = source?.getAttribute('aria-label') || label; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', source?.getAttribute('aria-pressed') || 'false'); }

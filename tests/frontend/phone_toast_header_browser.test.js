@@ -8,7 +8,7 @@ const { connect } = require('./agent_view_harness');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const base = { session_id: 'o1', name: 'coral-go', display_name: 'Worker', agent_type: 'claude', summary: 'x', model: 'claude-opus-5-5', branch: 'feat/x', repo_name: 'coral', working_directory: '/work/p', status: 'idle', server: 'local' };
-    const rects = () => ev(`(() => { const r = e => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; }; return { toast: r(document.querySelector('#toast-host > .toast')), header: r(document.querySelector('#live-session-view .terminal-header')), toggle: r(document.querySelector('#live-session-view .live-view-toggle')), bar: r(document.querySelector('header.top-bar')) }; })()`);
+    const rects = () => ev(`(() => { const r = e => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; }; return { toast: r(document.querySelector('#toast-host > .toast')), header: r(document.querySelector('#live-session-view .terminal-header')), toggle: r(document.querySelector('#chat-status-bar button')), bar: r(document.querySelector('header.top-bar')) }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const w of [390, 360]) {

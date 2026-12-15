@@ -152,7 +152,7 @@ const focusTerminalBox = n => { const box = document.querySelector('textarea[ari
 
 /** One key. `e` is a keydown; returns whether this module took it. */
 export function onKey(e) {
-    if (isTerminalToggleKey(e) && !inTerminal(e.target)) setTimeout(() => { if ($('live-view-btn-terminal')?.classList.contains('active') && !dialogOpen()) focusTerminalBox(90); }); // Ctrl+` took the page into the terminal (shortcuts.js): the keys go to it, not to the hidden message box (Ctrl+] gives them back)
+    if (isTerminalToggleKey(e) && !inTerminal(e.target)) setTimeout(() => { if (!$('capture-wrapper')?.classList.contains('chat-mode') && !dialogOpen()) focusTerminalBox(90); }); // Ctrl+` took the page into the terminal (shortcuts.js): the keys go to it, not to the hidden message box (Ctrl+] gives them back)
     if (e.__kbdSeen || (e.defaultPrevented && e.key !== 'F6') || e.isComposing || e.keyCode === 229) return false;
     e.__kbdSeen = true;
     const t = e.target;
@@ -277,7 +277,7 @@ function wire() {
         if (!row || !isTerminalToggleKey(e) || e.defaultPrevented || e.isComposing || row.getAttribute('aria-disabled') === 'true' || dialogOpen()) return;
         e.preventDefault();
         const { name, agentType, sessionId, server } = row.dataset;
-        importOnce('./sessions.js').then(async m => { await m.selectLiveSession(name, agentType, sessionId, server); $('live-view-btn-terminal')?.click(); }).catch(() => {});
+        importOnce('./sessions.js').then(async m => { await m.selectLiveSession(name, agentType, sessionId, server); if ($('capture-wrapper')?.classList.contains('chat-mode')) document.querySelector('#chat-status-bar button')?.click(); else focusTerminalBox(90); }).catch(() => {});
     }, true);
     document.addEventListener('keydown', e => {
         if (e.isComposing || e.keyCode === 229) return;

@@ -36,7 +36,7 @@ const FAKE = `(() => { const R=window.WebSocket; class Fake { constructor(url) {
      assert.equal(g.more,true,'one overflow menu beside the quick actions');
      assert.ok(g.width<=width+1,'no page overflow');
      assert.equal(g.bar,false,'terminal state belongs in the header, not a footer strip');
-     const quick=mode==='terminal'?['terminal-fit-width-btn','popout-panel-toggle-btn']:['live-view-switch','popout-panel-toggle-btn'];
+     const quick=mode==='terminal'?['terminal-fit-width-btn','popout-panel-toggle-btn']:['popout-panel-toggle-btn'];
      assert.equal(await ev(`${JSON.stringify(quick)}.every(id=>!!document.getElementById(id)?.getClientRects().length)`),true,'the two quick actions remain visible');
      await ev(`document.getElementById('phone-agent-more-btn').click(); true`);
      await waitFor(`!document.getElementById('phone-agent-more-btn-menu').hidden`,'phone action menu');

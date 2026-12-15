@@ -17,17 +17,17 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
 
         // 1. Ctrl+` into the terminal view
-        await ev(`(() => { for (const id of ['live-view-btn-terminal', 'live-view-btn-chat', 'command-input', 'terminal-container']) document.getElementById(id)?.remove();
+        await ev(`(() => { for (const id of ['chat-status-bar', 'command-input', 'terminal-container']) document.getElementById(id)?.remove();
             const mk = (tag, id) => document.body.appendChild(Object.assign(document.createElement(tag), { id }));
-            const term = mk('button', 'live-view-btn-terminal'), chat = mk('button', 'live-view-btn-chat'), box = mk('textarea', 'command-input'), cont = mk('div', 'terminal-container');
-            term.textContent = 'Terminal'; chat.textContent = 'Chat'; chat.className = 'active';
-            term.addEventListener('click', () => { term.classList.add('active'); chat.classList.remove('active'); setTimeout(() => { const t = cont.appendChild(document.createElement('textarea')); t.setAttribute('aria-label', 'Terminal: stand-in'); }, 60); });
-            chat.addEventListener('click', () => { chat.classList.add('active'); term.classList.remove('active'); });
+            const bar = mk('div', 'chat-status-bar'), term = bar.appendChild(document.createElement('button')), box = mk('textarea', 'command-input'), cont = mk('div', 'terminal-container');
+            document.getElementById('capture-wrapper').classList.add('chat-mode');
+            term.textContent = 'Terminal';
+            term.addEventListener('click', () => { const w = document.getElementById('capture-wrapper'); w.classList.toggle('chat-mode'); if (!w.classList.contains('chat-mode')) setTimeout(() => { const t = cont.appendChild(document.createElement('textarea')); t.setAttribute('aria-label', 'Terminal: stand-in'); }, 60); });
             box.focus(); return true; })()`);
         await key('`', 'Backquote', 2);
         await waitFor(`document.activeElement && document.activeElement.matches('textarea[aria-label^="Terminal:"]')`, 'the keyboard in the terminal after Ctrl+`', 6000)
             .catch(async () => problems.push('Ctrl+` into the terminal left the focus on ' + await ev(`document.activeElement && (document.activeElement.id || document.activeElement.tagName)`)));
-        await ev(`for (const id of ['live-view-btn-terminal', 'live-view-btn-chat', 'command-input', 'terminal-container']) document.getElementById(id)?.remove(); true`);
+        await ev(`for (const id of ['chat-status-bar', 'command-input', 'terminal-container']) document.getElementById(id)?.remove(); true`);
 
         // 2. the folder field shows itself under the keyboard
         await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);

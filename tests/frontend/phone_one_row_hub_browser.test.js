@@ -11,7 +11,7 @@ const FAKE_VV = `(() => { const t = new EventTarget(); const vv = { height: inne
     Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv }); window.__kb = (h, top) => { vv.height = h; vv.offsetTop = top || 0; t.dispatchEvent(new Event('resize')); }; })()`;
 const rects = `(() => { const h = document.querySelector('#live-session-view .terminal-header'), box = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; };
     const vis = e => e.getClientRects().length > 0 && e.getBoundingClientRect().width > 1;
-    const parts = [['back', null], ['identity', 'terminal-header-identity'], ['switch', 'live-view-switch'], ['more', 'phone-agent-more-btn']].map(([n, id]) => [n, id ? document.getElementById(id) : h.querySelector('.terminal-back-btn')]).filter(([, e]) => e && vis(e)).map(([n, e]) => [n, box(e)]);
+    const parts = [['back', null], ['identity', 'terminal-header-identity'], ['more', 'phone-agent-more-btn']].map(([n, id]) => [n, id ? document.getElementById(id) : h.querySelector('.terminal-back-btn')]).filter(([, e]) => e && vis(e)).map(([n, e]) => [n, box(e)]);
     const top = document.querySelector('header.top-bar'), chip = document.getElementById('selection-pause-badge');
     return { header: box(h), parts, topBar: top ? getComputedStyle(top).display : 'none', sideways: document.documentElement.scrollWidth - innerWidth, chip: chip && getComputedStyle(chip).display !== 'none' ? box(chip) : null, mode: JSON.parse(document.getElementById('coral-boot').textContent).mode }; })()`;
 const overlap = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;

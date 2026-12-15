@@ -26,12 +26,11 @@ export const searchAllChats = () => navKeys().then(m => m.searchAllChats());
 
 /** The agent's terminal view, and back to its chat (Ctrl+`). */
 function toggleTerminal() {
-    const term = document.getElementById('live-view-btn-terminal'), chat = document.getElementById('live-view-btn-chat'), one = document.getElementById('live-view-switch');
-    if (one && one.getClientRects().length) { const back = !!term && term.classList.contains('active'); one.click(); return back && document.getElementById('command-input')?.focus(); } // a phone's one switch (#11187)
-    if (!term || !term.getClientRects().length) return;
-    const back = term.classList.contains('active');
-    (back ? chat : term).click();
-    if (back) document.getElementById('command-input')?.focus(); // from the terminal the focus was in it: the chat's message box takes it, so the next key is typed there and not into a terminal that is no longer shown (#10749)
+    const button = document.querySelector('#chat-status-bar button') || document.getElementById('live-view-switch-menu');
+    if (!button || button.hidden) return;
+    const back = !document.getElementById('capture-wrapper')?.classList.contains('chat-mode');
+    button.click();
+    if (back) document.getElementById('command-input')?.focus(); // the next key belongs to the chat, not the hidden terminal
 }
 
 let kbdAreas = null;

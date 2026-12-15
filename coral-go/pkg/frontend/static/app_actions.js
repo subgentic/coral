@@ -17,7 +17,7 @@ import { openFilePreview, openFileEdit, refreshChangedFiles, copyFilePath, turnO
 import { activateCustomView } from './custom_views.js';
 
 import { popoutRetry } from './popout.js';
-import { setLiveViewMode, showTerminalView, showChatView } from './live_chat.js';
+import { showTerminalView, showChatView } from './live_chat.js';
 import { switchAgenticTab } from './agentic_state.js';
 import { copyText, copyBranchName } from './utils.js';
 import { showFolderTagDropdown, addFolderTag, removeFolderTag, createAndAddFolderTag } from './folder_tags.js';
@@ -207,8 +207,7 @@ registerActions({
     'mobile-back': () => window.mobileBack(),
     'goal-refresh': () => window.refreshGoal(),
     'goal-edit': () => window.editGoal(),
-    'live-view-switch': () => { const t = document.getElementById('live-view-btn-terminal'); window.setLiveViewMode(t && t.classList.contains('active') ? 'chat' : 'terminal'); }, // a phone's one switch: the view it is not on (#11187)
-    'live-view-mode': el => { if (el.dataset.mode === 'chat' || el.dataset.mode === 'terminal') window.setLiveViewMode(el.dataset.mode); },
+    'live-view-switch': () => document.querySelector('#chat-status-bar button')?.click(), // More uses the status switch even when the line is hidden (#26753)
     'chat-find-toggle': () => window.toggleChatFind(),
     'chat-mine-toggle': () => importOnce('./chat_my_messages.js').then(m => m.toggleMineView()),
     'phone-nav': el => { // the phone's bottom bar (#11472, #11535): Agents, Inbox, Automations, Analytics; Tasks and Chats are in the drawer (the ☰ in the top bar opens the menu: m-top-menu)
@@ -319,7 +318,7 @@ Object.assign(window, {
     // agentic_state
     switchAgenticTab,
     // live_chat
-    setLiveViewMode, showTerminalView, showChatView,
+    showTerminalView, showChatView,
     // scheduler
     showJobModal, hideJobModal,
     // preview_pane

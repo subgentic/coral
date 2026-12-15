@@ -143,7 +143,7 @@ const CENSUS_LIVE = `(() => {
 // screen itself is left as it is). The census measures the view without scrollback, the same way each run. openTerminal is the scene's own tap (a
 // phone's one switch); it is tapped only when the Chat view is showing.
 async function terminalAtWindowSize(ev, waitFor, openTerminal) {
-    const isTerminal = `(() => { const b = document.getElementById('live-view-btn-terminal'); return !!b && (b.classList.contains('active') || b.getAttribute('aria-pressed') === 'true'); })()`;
+    const isTerminal = `!document.getElementById('capture-wrapper').classList.contains('chat-mode')`;
     const atSize = `(() => { const t = window.getTerminal && window.getTerminal(), p = window.__qaPaneSize; return !!t && t.rows > 0 && !!p && p.cols === t.cols && p.rows === t.rows; })()`;
     if (!(await ev(isTerminal))) await openTerminal();
     await waitFor(atSize, "the agent's pane at this window's terminal size", 15000);

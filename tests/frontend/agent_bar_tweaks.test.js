@@ -264,7 +264,7 @@ async function run() {
         check('needs-attention rows are sid-b and sid-c', attn === 'sid-b,sid-c', attn);
 
         // D7 naming
-        const tab = await evalInPage(`(() => ({ sideTab: !!document.getElementById('agentic-tab-history'), chatBtn: !!document.getElementById('live-view-btn-chat') }))()`);
+        const tab = await evalInPage(`(() => ({ sideTab: !!document.getElementById('agentic-tab-history'), chatBtn: !!document.querySelector('#chat-status-bar button') }))()`);
         check('transcript lives in the center Chat view, not a side tab', tab && !tab.sideTab && tab.chatBtn, JSON.stringify(tab));
 
         // D1 header + placeholder + D4 mode label via selectLiveSession on the
@@ -515,7 +515,7 @@ async function run() {
         await nextFrame();
         const narrow = await evalInPage(`(() => { const hdr = document.querySelector('#live-session-view .terminal-header'); const label = document.getElementById('terminal-header-label'); const actions = hdr.querySelector('.terminal-header-actions'); const hr = hdr.getBoundingClientRect(), ar = actions.getBoundingClientRect();
             const w = sel => { const e = hdr.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().width) : null; };
-            return { hdrW: hr.width, labelW: label.getBoundingClientRect().width, parts: { toggle: w('.live-view-toggle'), left: w('.terminal-header-left'), actions: w('.terminal-header-actions'), folder: w('.terminal-folder'), branch: w('.terminal-branch') }, overflow: hdr.scrollWidth - hdr.clientWidth, actionsInside: ar.right <= hr.right + 1 && ar.left >= hr.left - 1 }; })()`);
+            return { hdrW: hr.width, labelW: label.getBoundingClientRect().width, parts: { left: w('.terminal-header-left'), actions: w('.terminal-header-actions'), folder: w('.terminal-folder'), branch: w('.terminal-branch') }, overflow: hdr.scrollWidth - hdr.clientWidth, actionsInside: ar.right <= hr.right + 1 && ar.left >= hr.left - 1 }; })()`);
         check('1024px: identity keeps >= 120px (or its full width) and the header/actions do not overflow', (narrow.labelW >= 120 || narrow.labelW >= narrow.hdrW * 0.4) && narrow.overflow <= 1 && narrow.actionsInside, JSON.stringify(narrow));
         await Emulation.setDeviceMetricsOverride({ width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
         await until(`innerWidth === 1440`, 'the desktop viewport');

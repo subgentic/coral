@@ -101,9 +101,9 @@
     },
     {
       "hook": "live-view-switch",
-      "legacy": "id=\"live-view-switch\"",
+      "legacy": "chat-status-terminal",
       "files": [
-        "templates/includes/views/live_session.html"
+        "static/chat_status_bar.js"
       ]
     },
     {

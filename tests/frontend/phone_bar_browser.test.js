@@ -79,9 +79,9 @@ const TEAM = `header-${Date.now() % 100000}`;
             await waitFor(`!!document.querySelector('[data-agent-action="live-view-switch-menu"]')?.getClientRects().length`, 'More keeps the view switch reachable');
             if (w === 390 && fs === 16 && theme === 'dark') await shot(`${tag}-Chat-more`);
             await phone.action('live-view-switch-menu');
-            await waitFor(`document.getElementById('live-view-btn-terminal').classList.contains('active')`, 'More switches to Terminal');
+            await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'More switches to Terminal');
             await phone.action('live-view-switch-menu');
-            await waitFor(`document.getElementById('live-view-btn-chat').classList.contains('active')`, 'More switches back to Chat');
+            await waitFor(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'More switches back to Chat');
 
         }
         assert.deepEqual(failures, [], 'all six phone headers share the approved row and keep search below it');

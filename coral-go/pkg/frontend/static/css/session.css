@@ -1694,7 +1694,6 @@ button.server-update-badge { background: transparent; font: inherit; cursor: poi
 @media (max-width: 400px) {
     html body .terminal-header { padding-left: 6px; padding-right: 6px; } /* both ends 6 px from the screen edge, where an OS edge swipe (the side panel's on the right, iOS back on the left) wins at 0 to 2 px (#6777, #6790) */
     html body .terminal-header-left { gap: 8px; }
-    html body .terminal-header-actions > .live-view-toggle { margin-left: 0; }
     html body .terminal-header-actions { gap: 2px; } /* the toggle's 6 px and 2 px a gap give the name its 100 px at 320 (header_text200) */
     html body .terminal-header-actions > .terminal-branch { max-width: 3em; }
 }

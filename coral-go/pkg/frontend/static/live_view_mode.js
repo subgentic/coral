@@ -46,8 +46,6 @@ export function effectiveLiveViewMode(override) {
 export function applyLiveViewMode(override) {
     const mode = effectiveLiveViewMode(override);
     const canChat = hasTranscript(state.currentSession);
-    const toggle = document.querySelector(".live-view-toggle");
-    if (toggle) toggle.hidden = !canChat;
     const findBtn = document.getElementById("chat-find-btn");
     if (findBtn) findBtn.hidden = mode !== "chat";
     if (mode !== "chat") window.closeChatFind?.();
@@ -59,22 +57,15 @@ export function applyLiveViewMode(override) {
     // The two inputs look alike: in the Terminal view the box under it is a message, not the terminal (#6676).
     document.getElementById('command-input')?.setAttribute('aria-label', mode === 'chat' ? 'Message' : 'Message to the agent, not typed into the terminal');
     autosizeCommandInput();
-    // A phone's one switch shows the view it goes to: a terminal icon while in Chat, a chat icon while in Terminal (#11187)
-    const to = mode === "chat" ? "terminal" : "chat", word = "Show " + to;
-    for (const id of ["live-view-switch", "live-view-switch-menu"]) {
-        const sw = document.getElementById(id);
-        if (!sw) continue;
+    // The More-menu fallback follows the same view as the status line (#26753).
+    const sw = document.getElementById('live-view-switch-menu');
+    if (sw) {
+        const to = mode === 'chat' ? 'terminal' : 'chat', word = 'Show ' + to;
         sw.hidden = !canChat;
-        sw.setAttribute("title", word);
-        if (id === "live-view-switch") sw.setAttribute("aria-label", word);
-        const ic = sw.querySelector(".material-icons"); if (ic && ic.textContent !== to) ic.textContent = to;
-        const tx = sw.querySelector(".live-view-switch-text"); if (tx && tx.textContent !== to) tx.textContent = to;
-    }
-    for (const m of ["terminal", "chat"]) {
-        const btn = document.getElementById(`live-view-btn-${m}`);
-        if (!btn) continue;
-        btn.classList.toggle("active", m === mode);
-        btn.setAttribute("aria-pressed", String(m === mode));
+        sw.title = word;
+        sw.setAttribute('aria-label', word);
+        const ic = sw.querySelector('.material-icons'); if (ic && ic.textContent !== to) ic.textContent = to;
+        const tx = sw.querySelector('.live-view-switch-text'); if (tx && tx.textContent !== word) tx.textContent = word;
     }
     if (mode === "chat") {
         // The terminal is not shown: its socket closes (sessions.js), and opens again when it is.

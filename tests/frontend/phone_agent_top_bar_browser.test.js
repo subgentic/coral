@@ -27,11 +27,11 @@ const LONG = { name: 'senior-frontend-developer-two-with-a-very-long-name', team
             const m = await ev(`(() => { const r = e => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
                 const vis = e => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
                 const id = (document.getElementById('phone-team-chat-identity') || document.getElementById('terminal-header-identity')), back = document.querySelector('.terminal-back-btn'), more = document.getElementById('phone-agent-more-btn');
-                const ids = ['live-view-switch', 'popout-panel-toggle-btn', 'phone-agent-more-btn'];
+                const ids = ['popout-panel-toggle-btn', 'phone-agent-more-btn'];
                 const btns = ids.map(i => document.getElementById(i)).filter(vis).map(e => ({ id: e.id, text: e.textContent.trim() + '|' + (getComputedStyle(e, '::before').content || ''), ...r(e), bg: getComputedStyle(e).backgroundColor, shadow: getComputedStyle(e).boxShadow !== 'none', border: getComputedStyle(e).borderTopWidth }));
                 return { id: r(id), back: r(back), more: r(more), btns, docW: document.documentElement.scrollWidth, label: r(document.querySelector('#phone-team-chat-identity strong') || document.getElementById('terminal-header-label')), ctx: r(document.getElementById('terminal-header-context')), ctxShown: vis(document.getElementById('terminal-header-context')) }; })()`);
             report.push(at + JSON.stringify({ btns: m.btns.map(b => [b.id, Math.round(b.t), Math.round(b.h), Math.round(b.w)]), id: [Math.round(m.id.t), Math.round(m.id.b)], back: Math.round(m.back.t) }));
-            check(m.btns.length === 3 && m.btns.some(b => b.id === 'popout-panel-toggle-btn') && m.btns.some(b => b.id === 'live-view-switch'), `${at}the action buttons are shown (${m.btns.map(b => b.id)})`);
+            check(m.btns.length === 2 && m.btns.some(b => b.id === 'popout-panel-toggle-btn'), `${at}the action buttons are shown (${m.btns.map(b => b.id)})`);
             const nameBottom = Math.max(m.id.b, m.back.b, m.more.b);
             for (const b of m.btns) {
                 check(Math.abs((b.t+b.b)/2 - (m.back.t+m.back.b)/2) <= 1, `${at}${b.id} shares the single header row (top ${Math.round(b.t)}, name row ends ${Math.round(nameBottom)})`);

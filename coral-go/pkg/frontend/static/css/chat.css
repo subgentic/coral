@@ -489,43 +489,7 @@
 
 /* ── Center Chat View (Terminal/Chat toggle) ───────────────── */
 
-.terminal-header-actions .live-view-switch, .terminal-header-actions .live-view-switch-menu { display: none; } /* a phone's one switch and its menu twin (mobile.css shows them, #11187) */
-.live-view-toggle[hidden] {
-    display: none; /* plain terminals: no transcript, no toggle */
-}
-
-.live-view-toggle {
-    display: flex;
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    margin-right: 4px;
-}
-
-.live-view-toggle-btn {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    background: none;
-    border: none;
-    color: var(--text-secondary);
-    font-size: var(--fs-sm);
-    cursor: pointer;
-}
-
-.live-view-toggle-btn + .live-view-toggle-btn {
-    border-left: 1px solid var(--border);
-}
-
-.live-view-toggle-btn:hover {
-    color: var(--text-primary);
-    background: var(--bg-hover);
-}
-
-.live-view-toggle-btn.active {
-    color: var(--text-on-accent);   /* the dim accent is dark blue in the light theme: the icon was dark on it, 2.1:1 (#4023) */
-    background: var(--accent-dim);
-}
+.terminal-header-actions .live-view-switch-menu { display: none; } /* More-menu source; phone chrome exposes its action. */
 
 /* The terminal views keep their inline display (set by sessions.js); chat
    mode overrides it so the terminal stays alive but hidden. */
@@ -623,18 +587,6 @@ body[data-deep~="d-model-menu"]:not(._) .chat-jump-latest-btn { visibility: hidd
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-}
-
-/* Icon-only toggle (the tooltips and aria-labels name the views) */
-.live-view-toggle-btn > span:not(.material-icons) {
-    display: none;
-}
-.live-view-toggle-btn {
-    padding-inline: 7px; /* the height is the toolbar's, not padding's */
-    min-height: var(--control-compact-height); /* one toolbar height (#15821) */
-}
-.live-view-toggle-btn .material-icons {
-    font-size: var(--fs-xl);
 }
 
 /* A message's icon buttons are drawn at 24 px inside a 32 px hit area (44 on touch), #15821 */

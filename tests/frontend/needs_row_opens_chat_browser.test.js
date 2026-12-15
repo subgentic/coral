@@ -26,7 +26,7 @@ const { coralReady } = require('./helpers/wait');
         const needs = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .nl-row')]; const bad = rows.find(r => /onerror/.test(r.textContent)); return { shownLiterally: !!bad && bad.textContent.includes('<img src=x onerror=window.__pwn=1>'), elements: bad ? bad.querySelectorAll('img').length : -1, rows: rows.length }; })()`);
         assert.deepEqual(needs, { shownLiterally: true, elements: 0, rows: 2 }, 'the Needs you row shows an agent\'s markup as text, not as an element: ' + JSON.stringify(needs));
         await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(r => /rm -rf build/.test(r.textContent)).click(); true`);
-        await waitFor(`document.querySelector('.top-nav-tab.active')?.dataset.arg === 'agents' && document.getElementById('live-view-btn-chat')?.getAttribute('aria-pressed') === 'true'`, 'the agent opened on its chat', 8000);
+        await waitFor(`document.querySelector('.top-nav-tab.active')?.dataset.arg === 'agents' && document.querySelector('#chat-status-bar button')?.getAttribute('aria-pressed') === 'true'`, 'the agent opened on its chat', 8000);
         assert.equal(await ev(`localStorage.getItem('coral-live-view-mode')`), 'terminal', 'the saved view is still Terminal: this opening only');
         // the card of the agent whose ask is markup: the text, literally, as one element's text (#10192)
         await ev(`document.querySelector('.top-nav-tab[data-arg="hub-inbox"]')?.click(); true`);
