@@ -9,6 +9,7 @@ import { state } from './state.js';
 import { sessionTeamKey } from './server_base.js';
 import { _getGroupOrder } from './list_order.js';
 import { importOnce } from './import_once.js';
+import { isAgentFiltering } from './agent_filter.js';
 
 const KEY = 'coral-teams-show-all';
 let needs = null; // team_row_needs.js, once it is in: it draws the Needs you chip on a team row (#17781)
@@ -18,7 +19,8 @@ export const needsItem = team => needs ? needs.menuItem(team) : '';
 const asleepOnly = list => list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0);
 const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
 const showingAll = () => browserLocal.get(KEY) === 'true';
-const searching = () => !!(document.getElementById('agent-search-input')?.value || '').trim();
+// While the search box has words, or a list filter (State, Board, Computer) is on, every team that matches is listed: a filter for Asleep must show the asleep agents, not fold them (task #26660).
+const searching = () => !!(document.getElementById('agent-search-input')?.value || '').trim() || isAgentFiltering();
 
 /** The row under the teams: one folded "Asleep · n" (the teams whose agents are all asleep), or Hide asleep teams once they are listed (task #26576, the Operator: asleep teams sat among the working ones). A 44 px target. */
 const row = (hide, n) => `<li class="teams-show-all teams-asleep-row" style="list-style:none;padding:var(--space-2, 8px) var(--space-3, 12px)"><button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="teams-show-all" aria-expanded="${hide ? "false" : "true"}">${escapeHtml(hide ? `Asleep · ${n}` : 'Hide asleep teams')}</button></li>`;
