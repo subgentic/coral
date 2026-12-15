@@ -1,5 +1,5 @@
 /* The shared team picker (team_picker.js, task #26578). Loaded the first time a page opens it. */
-.team-picker-native { position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; margin: -1px !important; opacity: 0 !important; pointer-events: none; overflow: hidden; clip-path: inset(50%); }
+.team-picker-native { position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; margin: -1px !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none; overflow: hidden; clip-path: inset(50%); } /* visibility too: the value holder is no control on any screen, a 1 px one no census should find (task #26832) */
 .team-picker-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; text-align: left; cursor: pointer; }
 .team-picker-trigger-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .team-picker-trigger.is-empty .team-picker-trigger-text { color: var(--text-secondary); }
