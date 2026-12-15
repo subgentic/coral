@@ -227,7 +227,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     // Replacing rows temporarily empties the scroller and clamps its position.
     // Keep the current folder's place through every refresh, including count-only updates.
     for (const [element, top] of scrolls) element.scrollTop = top;
-    if (scrolls.length) importOnce('./keep_place.js').then(m => m.follow(host, scrolls));
+    if (scrolls.length) { const g = placeGen; importOnce('./keep_place.js').then(m => g === placeGen && m.follow(host, scrolls)); } // a fresh open's top since this draw wins (task #26848)
     if (toolbarFocus?.isConnected && document.activeElement !== toolbarFocus) {
         toolbarFocus.focus({ preventScroll: true });
         if (toolbarCaret) toolbarFocus.setSelectionRange(...toolbarCaret);
@@ -239,6 +239,9 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     return true;
 }
 
+let placeGen = 0;
+/** A fresh folder starts at its top: a place a draw kept before this is not followed (task #26848). */
+export const dropPlace = () => placeGen++;
 /** Opens a group as a table in the centre. */
 export function openGroupTable(kind, key, { focus = false } = {}) {
     open = open?.kind === kind && open.key === key ? open : { kind, key };
