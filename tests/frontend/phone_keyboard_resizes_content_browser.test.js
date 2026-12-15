@@ -38,7 +38,7 @@ const FAKE_VV = android => `(() => { ${android ? "Object.defineProperty(navigato
                 assert.ok(Math.abs(g.body - g.inner) <= 1, `${tag}: the page is as tall as the layout viewport (100dvh), not the stale reading: ` + JSON.stringify(g));
                 assert.ok(g.paneBottom <= g.inner + 1 && g.paneBottom >= g.inner - 8, `${tag}: the composer sits flush on the keyboard: ` + JSON.stringify(g));
             } else {
-                assert.equal(g.prop, '590px', `${tag}: the stored height is kept (no resizes-content here): ` + JSON.stringify(g));
+                assert.equal(g.prop, '520px', `${tag}: the stored height is kept (no resizes-content here), but never taller than the layout viewport (the stale 590 reads as 520, task #26875): ` + JSON.stringify(g));
             }
         }
         console.log('PASS the composer sits on the keyboard on Android (100dvh, no stored copy); iOS keeps the stored height');
