@@ -31,7 +31,7 @@ export async function offerUsageStats() {
     try { visited = browserLocal.get(USAGE_VISITED_KEY) === '1'; if (!visited) browserLocal.set(USAGE_VISITED_KEY, '1'); } catch { return false; } // storage blocked: never asked from this browser
     if (!visited) return false;
     let privacy = null;
-    try { const r = await fetch('/api/system/privacy', { cache: 'no-store' }); if (r.ok) privacy = await r.json(); } catch { /* not asked this visit */ }
+    try { const r = await fetch('/api/system/privacy'); if (r.ok) privacy = await r.json(); } catch { /* not asked this visit */ }
     if (!usageQuestionDue(privacy)) return false;
     if (document.getElementById('set-password-modal')) { document.addEventListener('coral:password-prompt-closed', () => void offerUsageStats(), { once: true }); return false; }
     if (document.getElementById(ALERTS_BANNER_ID)) return false; // one strip at a time: a later visit asks

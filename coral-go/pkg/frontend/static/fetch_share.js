@@ -14,6 +14,7 @@ const INPUT_EVENTS = ['pointerdown', 'click', 'keydown', 'touchstart'];
 const SHARED = [
     /^\/api\/cloud\/status$/, /^\/api\/sessions\/live$/, /^\/api\/board\/projects$/, /^\/api\/board\/[^/]+\/status$/, /^\/api\/board\/[^/]+\/goals$/,
     /^\/api\/teams\/detail\/[^/]+\/(?:knowledge|distill-knowledge)$/, /^\/api\/workflows$/, /^\/api\/system\/(?:status|artifact-store)$/, /^\/api\/scheduled\/jobs$/,
+    /^\/api\/(?:operator-asks|skills|system\/privacy)$/, // task #26703: the asks, the pending skills and the privacy answer were each read twice on a cold Inbox
 ];
 
 let installed = false;
