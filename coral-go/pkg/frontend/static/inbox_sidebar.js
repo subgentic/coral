@@ -2215,7 +2215,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
         if (!attentionFirst || group === 'saved') saved.loadSaved();
     }
-    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(), refreshReviews(true, { reuse: true }), refreshProposals(true));
+    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
     holdFirstNeedsDraw(attentionReads.filter(Boolean));
     if (attentionFirst) {
         // Let attention rows paint before the remaining folder counts take the computer's six request lanes.
