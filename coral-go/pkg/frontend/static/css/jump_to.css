@@ -8,3 +8,5 @@
 #jump-tabs { margin: 0 0 8px; }
 @media (max-width: 639px) { #jump-tabs .tab { min-height: 44px; } }
 .jump-option[aria-selected="true"] .jump-detail { color: var(--text-primary); opacity: .75; }
+#jump-remote p { margin: 0; padding: 4px 12px; color: var(--text-muted); font-size: var(--fs-sm); line-height: var(--lh-body); }
+#jump-remote:empty { display: none; }

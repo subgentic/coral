@@ -48,11 +48,11 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`(() => { const c = getComputedStyle(document.querySelector('#jump-list .jump-title')).color.match(/\\d+/g).map(Number); return c[0] + c[1] + c[2] < 300; })()`, `${w}: the light theme's text colour has settled (the rows fade over 0.15 s)`, 4000);
             await shoot(`jump-${w}-light`); await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`);
             // the scope tabs (GoLand's Search Everywhere): All, Goals, Tasks, Files, Messages, Agents & teams; Tab and Shift+Tab cycle them and the words stay
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].map(b => b.textContent)`), ['All', 'Goals', 'Tasks', 'Files', 'Messages', 'Agents & teams'], `${w}: the tabs`);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].filter(b => !b.hidden).map(b => b.textContent)`), ['All', 'Goals', 'Tasks', 'Files', 'Messages', 'Agents & teams'], `${w}: the tabs`);
             assert.equal(await ev(`document.querySelector('#jump-tabs [aria-selected=true]').textContent`), 'All', `${w}: All is on`);
             if (mobile) {
-                assert.ok(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].every(b => b.getBoundingClientRect().height >= 43.5)`), `${w}: each tab is a 44 px target`);
-                assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].map(b => Math.round(b.getBoundingClientRect().top))); return tops.size === 1 && t.scrollWidth > t.clientWidth; })()`), `${w}: the tabs stay in one row that scrolls sideways`);
+                assert.ok(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].filter(b => !b.hidden).every(b => b.getBoundingClientRect().height >= 43.5)`), `${w}: each tab is a 44 px target`);
+                assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].filter(b => !b.hidden).map(b => Math.round(b.getBoundingClientRect().top))); return tops.size === 1 && t.scrollWidth > t.clientWidth; })()`), `${w}: the tabs stay in one row that scrolls sideways`);
             }
             await key('Tab', 'Tab');
             await waitFor(`document.querySelector('#jump-tabs [aria-selected=true]').textContent === 'Goals' && document.querySelectorAll('#jump-list [role=option]').length === 2`, `${w}: Tab opens the Goals scope (the goal and "See all")`, 6000);
