@@ -51,7 +51,13 @@ function mountSettingsSearch(modal) {
     const place = () => {
         const narrow = getComputedStyle(shell).flexDirection === 'column';
         head.classList.toggle('has-search', !narrow);
-        if (narrow && box.parentElement !== body) body.insertBefore(box, shell); else if (!narrow && box.parentElement !== head) head.append(box);
+        const had = box.contains(document.activeElement) ? document.activeElement : null; // moving a node that has the focus drops it to the page (task #26812: at 200% text the box
+        if (narrow && box.parentElement !== body) body.insertBefore(box, shell); else if (!narrow && box.parentElement !== head) head.append(box); // is the open dialog's first control, then moves)
+        if (had && document.activeElement !== had) had.focus({ preventScroll: true });
+        if (had && document.activeElement !== had) { // under the header the box is not on the sections' screen: focus goes where the dialog starts it (dialog_focus.js)
+            const pref = modal.querySelector('[data-initial-focus]'), shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+            (shown(pref) ? pref : [...modal.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].find(shown))?.focus({ preventScroll: true });
+        }
     };
     place();
     new ResizeObserver(place).observe(modal.querySelector('.settings-modal-content') || modal);
