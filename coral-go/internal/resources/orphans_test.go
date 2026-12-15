@@ -13,28 +13,38 @@ const (
 	fiveDays = 5 * 24 * time.Hour
 )
 
-func TestBusyKeepsOnlyOldCPUBoundProcessesAndNeverTheirArguments(t *testing.T) {
+func TestBusyKeepsOnlyOldCPUBoundRunsOfAnAgentAndNeverTheirArguments(t *testing.T) {
 	procs := []proctree.LoadProc{
-		{PID: 100, Age: fiveDays, CPU: 99, Command: "/bin/zsh -c export TOKEN=sk-secret-value; while :; do :; done"},
-		{PID: 101, Age: 2 * time.Hour, CPU: 95, Command: "node run_cdp_suites.mjs"},
-		{PID: 102, Age: 59 * time.Minute, CPU: 99, Command: "young"},   // under an hour
-		{PID: 103, Age: fiveDays, CPU: 79.9, Command: "old-but-quiet"}, // under 80%
-		{PID: 104, Age: fiveDays, CPU: 100, Command: "/Applications/Coral.app/Contents/MacOS/coral --port 8420"},
-		{PID: 1, Age: fiveDays, CPU: 100, Command: "launchd"},
-		{PID: 500, Age: fiveDays, CPU: 100, Command: "the-asker"}, // self
-		{PID: 105, Age: fiveDays, CPU: 100, Command: "\x1b[31m$(rm -rf)"},
+		{PID: 90, PPID: 1, Age: fiveDays, CPU: 0, Command: "/bin/zsh -il"}, // an agent's shell
+		{PID: 91, PPID: 1, Age: fiveDays, CPU: 0, Command: "tmux: server"}, // tmux
+		{PID: 80, PPID: 1, Age: fiveDays, CPU: 5, Command: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"},
+		{PID: 100, PPID: 90, Age: fiveDays, CPU: 99, Command: "/bin/zsh -c export TOKEN=sk-secret-value; while :; do :; done"},
+		{PID: 101, PPID: 90, Age: 2 * time.Hour, CPU: 95, Command: "node run_cdp_suites.mjs"},                             // under the shell
+		{PID: 102, PPID: 90, Age: 59 * time.Minute, CPU: 99, Command: "young"},                                            // under an hour
+		{PID: 103, PPID: 90, Age: fiveDays, CPU: 79.9, Command: "old-but-quiet"},                                          // under 80%
+		{PID: 104, PPID: 1, Age: fiveDays, CPU: 100, Command: "/Applications/Coral.app/Contents/MacOS/coral --port 8420"}, // no shell above it
+		{PID: 105, PPID: 1, Age: fiveDays, CPU: 100, Command: "\x1b[31m$(rm -rf)"},                                        // no shell above it
+		{PID: 106, PPID: 90, Age: fiveDays, CPU: 100, Command: "/System/Library/Frameworks/CoreServices.framework/mds"},   // a system program, even under a shell
+		{PID: 107, PPID: 1, Age: fiveDays, CPU: 100, Command: "/bin/zsh -c while :; do :; done"},                          // a loop whose shell is gone: it is a shell itself
+		{PID: 108, PPID: 91, Age: 3 * time.Hour, CPU: 100, Command: "spin"},                                               // under tmux
+		{PID: 109, PPID: 80, Age: fiveDays, CPU: 120, Command: "Google Chrome Helper (GPU)"},                              // under Chrome, which no shell started
+		{PID: 67315, PPID: 1, Age: 74 * time.Minute, CPU: 140.8, Command: "/usr/libexec/secd"},                            // macOS's own daemon, busy for hours
+		{PID: 110, PPID: 1, Age: fiveDays, CPU: 100, Command: "/usr/sbin/cfprefsd agent"},
+		{PID: 1, PPID: 0, Age: fiveDays, CPU: 100, Command: "launchd"},
+		{PID: 500, PPID: 90, Age: fiveDays, CPU: 100, Command: "the-asker"}, // self
 	}
 	got := busyFrom(procs, 500)
-	var pids []int
 	for _, b := range got {
-		pids = append(pids, b.PID)
 		if strings.Contains(b.Program, "secret") || strings.ContainsAny(b.Program, " =$(\x1b") {
 			t.Errorf("program %q holds argument text", b.Program)
 		}
+		if b.PID == 67315 || b.Program == "secd" {
+			t.Errorf("secd, a macOS daemon, was reported: %+v", b)
+		}
 	}
-	want := []Busy{{PID: 100, AgeMin: 5 * 24 * 60, CPU: 99, Program: "zsh"}, {PID: 104, AgeMin: 5 * 24 * 60, CPU: 100, Program: "coral"}, {PID: 105, AgeMin: 5 * 24 * 60, CPU: 100, Program: "31mrm"}, {PID: 101, AgeMin: 120, CPU: 95, Program: "node"}}
+	want := []Busy{{PID: 100, AgeMin: 5 * 24 * 60, CPU: 99, Program: "zsh"}, {PID: 107, AgeMin: 5 * 24 * 60, CPU: 100, Program: "zsh"}, {PID: 108, AgeMin: 180, CPU: 100, Program: "spin"}, {PID: 101, AgeMin: 120, CPU: 95, Program: "node"}}
 	if len(got) != len(want) {
-		t.Fatalf("busy = %+v (pids %v)", got, pids)
+		t.Fatalf("busy = %+v", got)
 	}
 	for i := range want { // oldest first, equal ages in the order given
 		if got[i] != want[i] {
@@ -43,10 +53,24 @@ func TestBusyKeepsOnlyOldCPUBoundProcessesAndNeverTheirArguments(t *testing.T) {
 	}
 }
 
+func TestSecdAloneIsNotReportedUnderAnyLoadOrAge(t *testing.T) {
+	for _, command := range []string{"/usr/libexec/secd", "/System/Library/CoreServices/secd", "/usr/sbin/secd"} {
+		procs := []proctree.LoadProc{{PID: 67315, PPID: 1, Age: 30 * 24 * time.Hour, CPU: 400, Command: command}}
+		if got := busyFrom(procs, 0); len(got) != 0 {
+			t.Errorf("%s reported: %+v", command, got)
+		}
+	}
+	// even with a shell as its parent a system program is left out
+	procs := []proctree.LoadProc{{PID: 9, PPID: 1, Age: fiveDays, CPU: 0, Command: "zsh"}, {PID: 67315, PPID: 9, Age: fiveDays, CPU: 400, Command: "/usr/libexec/secd"}}
+	if got := busyFrom(procs, 0); len(got) != 0 {
+		t.Errorf("secd under a shell reported: %+v", got)
+	}
+}
+
 func TestBusyIsCapped(t *testing.T) {
-	var procs []proctree.LoadProc
+	procs := []proctree.LoadProc{{PID: 90, PPID: 1, Age: fiveDays, Command: "bash"}}
 	for i := 0; i < 50; i++ {
-		procs = append(procs, proctree.LoadProc{PID: 1000 + i, Age: time.Duration(i+2) * time.Hour, CPU: 100, Command: "spin"})
+		procs = append(procs, proctree.LoadProc{PID: 1000 + i, PPID: 90, Age: time.Duration(i+2) * time.Hour, CPU: 100, Command: "spin"})
 	}
 	got := busyFrom(procs, 0)
 	if len(got) != maxBusy || got[0].PID != 1049 {
@@ -85,8 +109,10 @@ func TestOrphansAreTheBusyProcessesOlderThanEveryActiveClaim(t *testing.T) {
 
 func TestRemoteStatsReadsTheBusySectionEvenWhenACommandHoldsTheSeparator(t *testing.T) {
 	out := "23:00 up 5 days, load averages: 8.00 7.00 6.00\n---\n8\n---\n/dev/disk1 1000000 500000 524288 50% /\n---\n\n---\n" +
-		"96998     1 04-17:10:37 99.5 /bin/zsh -c echo --- ; while :; do :; done\n" +
-		"  412   100       05:00 90.0 young\n"
+		"  900     1 06-00:00:00  0.0 /bin/zsh -il\n" +
+		"96998   900 04-17:10:37 99.5 /bin/zsh -c echo --- ; while :; do :; done\n" +
+		"  412   900       05:00 90.0 young\n" +
+		"67315     1       74:00 140.8 /usr/libexec/secd\n"
 	st := ParseRemoteStats(out)
 	if st.State != "ok" || st.CPUCount != 8 {
 		t.Fatalf("stats %+v", st)
@@ -96,8 +122,8 @@ func TestRemoteStatsReadsTheBusySectionEvenWhenACommandHoldsTheSeparator(t *test
 	}
 }
 
-func TestStatsScriptListsTheTwentyBusiestProcessesLast(t *testing.T) {
-	if !strings.HasSuffix(statsScript, "sort -k4,4 -rn | head -20") || !strings.Contains(statsScript, "etime=") {
+func TestStatsScriptListsTheUsersProcessesLast(t *testing.T) {
+	if !strings.HasSuffix(statsScript, "cut -c1-160") || !strings.Contains(statsScript, "etime=") {
 		t.Fatalf("script: %s", statsScript)
 	}
 }
