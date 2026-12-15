@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -76,4 +77,30 @@ func manyDigests(n int) []string {
 		out = append(out, strings.Repeat(string(rune('a'+i%6)), 62)+string(rune('0'+i/10))+string(rune('0'+i%10)))
 	}
 	return out
+}
+
+// Task #26632: one file's review state is a digest ask. It is not held up behind the full-list builds (the gate), and its `all` and `teams` count the files it asked for, not every row it read on the way.
+func TestADigestAskIsNotQueuedBehindTheFullListBuildsAndCountsItsOwnRows(t *testing.T) {
+	p := newPinnedRig(t)
+	_, d := threeVersions(t, p.k)
+	p.bh.listGate.max = 1
+	hold, ok := p.bh.listGate.acquire(t.Context())
+	require.True(t, ok)
+	defer hold()
+
+	done := make(chan map[string]any, 1)
+	go func() {
+		_, out := p.get(t, "/api/team-artifacts?digest="+d[2], nil)
+		done <- out
+	}()
+	select {
+	case out := <-done:
+		assert.EqualValues(t, 1, out["all"], "all counts the file asked for")
+		require.Len(t, out["artifacts"], 1)
+		for _, ref := range out["teams"].([]any) {
+			assert.EqualValues(t, 1, ref.(map[string]any)["all"], "so does each team")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("a digest ask waited for a slot of the full-list gate")
+	}
 }

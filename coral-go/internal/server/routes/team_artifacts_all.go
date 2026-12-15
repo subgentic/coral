@@ -118,11 +118,15 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 	}
 	builtAt := h.itemsCache.clock()
 	build := func(r *http.Request) (map[string]any, string) {
-		release, ok := h.listGate.acquire(r.Context()) // at most maxAllListBuilds walk at once: each holds a copy of every row (task #26161)
-		if !ok {
-			return nil, "could not list artifacts"
+		// A digest ask (one file's review state, #13971) keeps only the rows asked for, so it holds nothing like a copy of every row and does not queue behind the walks that do (task #26632).
+		digestAsk := tq != nil && len(tq.digests) > 0
+		if !digestAsk {
+			release, ok := h.listGate.acquire(r.Context()) // at most maxAllListBuilds walk at once: each holds a copy of every row (task #26161)
+			if !ok {
+				return nil, "could not list artifacts"
+			}
+			defer release()
 		}
-		defer release()
 		projects, err := h.bs.ListProjects(r.Context())
 		if err != nil {
 			return nil, "could not list artifacts"
@@ -164,6 +168,15 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 				continue
 			}
 			truncated = truncated || scanCut
+			if digestAsk { // only the files asked for are copied into the list: `all` and `teams` count them (task #26632)
+				var kept []teamArtifact
+				for i := range rows {
+					if tq.digests[artifactStoreID(rows[i])] {
+						kept = append(kept, rows[i])
+					}
+				}
+				rows = kept
+			}
 			if len(rows) > 0 {
 				parts = append(parts, teamPart{rows: rows, board: p.Project, label: label, pooled: unwanted})
 				if unwanted {
