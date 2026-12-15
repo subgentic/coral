@@ -1,4 +1,4 @@
-// #26558: done Saved messages can be reopened from a phone row and item menu, locally and through a Hub.
+// #26558: done Saved messages can be reopened from a phone row and the direct item footer, locally and through a Hub.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { setupHubWorld, BASE } = require('./helpers/hub_world');
@@ -49,22 +49,21 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`window.__savedWrites.length===1`, mode+' row write');
             } else await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
             await ev(`[...document.querySelectorAll('.sl-row')].find(r=>r.textContent.includes('Reopen sample 2')).querySelector('.ir-name').click();true`);
-            await waitFor(`!!document.querySelector('#inbox-page .wf-more>button')`, mode+' opened saved item');
-            await ev(`document.querySelector('#inbox-page .wf-more>button').click();true`);
-            await waitFor(`!!document.querySelector('#inbox-page [role=menu]:not([hidden])')`, mode+' item More');
-            await shot(mode+'-item-more');
-            const itemButton = `[...document.querySelectorAll('#inbox-page [role=menuitem]')].find(b=>b.textContent.trim()==='Reopen')`;
+            await waitFor(`!!document.querySelector('#inbox-page .inbox-saved-actions')`, mode+' opened saved item');
+            const more=await ev(`!!document.querySelector('#inbox-page .wf-more>button')`);
+            if(more){
+                await ev(`document.querySelector('#inbox-page .wf-more>button').click();true`);
+                await waitFor(`!!document.querySelector('#inbox-saved-more:not([hidden])')`, mode+' item More');
+                assert.deepEqual(await ev(`[...document.querySelectorAll('#inbox-saved-more [role=menuitem]')].map(b=>b.textContent.trim())`),['Remove from saved'],mode+' only Remove stays in More (#26609)');
+                await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
+                assert.equal(await ev(`document.activeElement===document.querySelector('#inbox-page .wf-more>button')`),true,mode+' Escape restores More');
+            }
+            await shot(mode+'-item-footer');
+            const itemButton = `[...document.querySelectorAll('#inbox-page .inbox-saved-actions>button')].find(b=>b.textContent.trim()==='Reopen')`;
             const item = await ev(`(b=>b?{w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height}:null)(${itemButton})`);
             if (!!item !== allowed) failures.push(mode+': wrong item Reopen availability');
             if (item) {
                 if(item.w<44||item.h<44)failures.push(mode+': item Reopen under 44px');
-                await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));true`);
-                assert.equal(await ev(`document.activeElement.textContent.trim()`),'Reopen',mode+' End reaches Reopen');
-                await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));true`);
-                assert.equal(await ev(`document.activeElement.textContent.trim()`),mode==='hub-done-only'?'Reopen':'Remove from saved',mode+' Home reaches first allowed action');
-                await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
-                assert.equal(await ev(`document.activeElement===document.querySelector('#inbox-page .wf-more>button')`),true,mode+' Escape restores More');
-                await ev(`document.activeElement.click();true`);
                 await ev(`(${itemButton}).click();true`);
                 await waitFor(`window.__savedWrites.length===2`, mode+' item write');
             }
