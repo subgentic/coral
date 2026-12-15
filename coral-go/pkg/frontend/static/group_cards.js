@@ -12,10 +12,11 @@ import { getFolderTags, renderFolderTagPills } from './folder_tags.js';
 import { pinPathForKey, emptyPins, notePinKeys } from './pinned_folders.js';
 import { localFirst } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
+import { isAgentFiltering } from './agent_filter.js';
 import { killAllItem, deleteTeamItem, teamHealthItem, _rowNameWithServer, _rowServerLine, _boardAccentStyle, _pinMenuItem, FOLDER_GROUP_ICON } from './list_card_parts.js';
 // quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents (unless Show asleep teams is on), so the list never flashes them and folds them later.
 export function quickPick(entries) {
-    const all = browserLocal.get('coral-teams-show-all') === 'true'; // the same store active_teams.js writes, so a choice kept only in memory (no storage) is read here too
+    const all = browserLocal.get('coral-teams-show-all') === 'true' || isAgentFiltering(); // the same store active_teams.js writes; a search or a filter lists every team that matches (task #26660)
     return all ? entries : entries.filter(([, list]) => !(list.every(s => s.sleeping) && !list.some(s => Number(s.board_unread) > 0)));
 }
 import { _pinMatchesFilter } from './list_filter_match.js';
