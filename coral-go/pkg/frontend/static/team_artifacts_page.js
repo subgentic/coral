@@ -28,7 +28,7 @@ import { copyText, showToast, fileIdOf, versionLineOf } from './utils.js';
 const soloName = item => { if (item.team !== 'No team' && item.team !== 'Not on a team') return ''; const a = item.session_id && (state.liveSessions || []).find(s => s.session_id === item.session_id); return markHidden(String(a ? (a.display_name || a.name) : item.produced_by || ''), { strict: true }).trim(); }; // a single agent's file names the agent (its live name, else who sent it), not 'Not on a team' (#18157); an agent-chosen name has what hides or reorders it written out (markHidden strict), as the Producer fact's does
 // A row can carry an old board id as its team; prefer the resolved display name.
 const teamNameOf = item => soloName(item) || (hasBoardLabel(item.board_id) ? keyLabel(item.board_id) : item.team || keyLabel(item.board_id));
-const placeOf = item => teamLabel(item.board_id, teamNameOf(item));
+const placeOf = item => soloName(item) || teamLabel(item.board_id, teamNameOf(item));
 const DT = await importOnce('./data_table.js');
 const { artifactTable, serverArtifactSort, tableSortOf } = await importOnce('./artifact_table.js');
 const { heldChecker } = await importOnce('./artifact_held.js');
