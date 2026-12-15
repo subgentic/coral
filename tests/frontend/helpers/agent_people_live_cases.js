@@ -60,6 +60,13 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
             await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
             assert.equal(await ev(`(()=>{const el=document.querySelector(${JSON.stringify(mobile ? '.agent-send-as-mobile' : '#command-toolbar .agent-send-as')});const r=el.getBoundingClientRect();return r.width>0 && r.height>0 && r.right<=innerWidth+1;})()`), true, 'composer attribution is visible and fits screen');
             assert.equal(await ev(`getComputedStyle(document.querySelector('#live-history-messages .chat-person-label')).display !== 'none'`), true, 'chat attribution is visible');
+            // Task #26738 (the Operator: "We don't need to show this when its just me typing"): the message typed at this computer says "(you)" and no "this computer"; the one through the Hub still says where it came from.
+            const bylines = await ev(`[...document.querySelectorAll('#live-history-messages .chat-person-label .by')].map(b=>({name:b.querySelector('b')?.textContent,you:!!b.querySelector('i'),via:b.querySelector('.via')?.textContent||'',text:b.textContent,label:b.getAttribute('aria-label')||''}))`);
+            const mine = bylines.find(b => b.you), theirs = bylines.find(b => !b.you);
+            assert.ok(mine && theirs, `${width}: both bylines: ${JSON.stringify(bylines)}`);
+            assert.ok(!/this computer/i.test(mine.text + mine.label) && mine.via === '', `${width}: the person's own message typed here names no computer: ${JSON.stringify(mine)}`);
+            assert.ok(theirs.via !== '' && theirs.via !== 'this computer', `${width}: a message through the Hub still says where it came from: ${JSON.stringify(theirs)}`);
+            assert.equal(await ev(`(()=>{const v=[...document.querySelectorAll('#live-history-messages .chat-person-label .by')].find(b=>!b.querySelector('i'))?.querySelector('.via');const r=v?.getBoundingClientRect();return !!r && r.width>0 && getComputedStyle(v).display!=='none';})()`), true, `${width}: and it is visible`);
             await shot(`agent-two-writers-${width}-${color}`);
         }
         await ev(`window.setLiveViewMode('terminal'); true`);
@@ -86,6 +93,7 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
             })()`), true, 'terminal attribution never overlaps occupied cells');
         };
         await assertNoOverlap();
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#xterm-container .terminal-person-label')].map(l=>l.textContent+' '+(l.querySelector('.by')?.getAttribute('aria-label')||'')).filter(t=>/this computer/i.test(t))`), [], 'what the person typed at this computer names no computer in the terminal either (task #26738)');
         await shot('agent-terminal-two-writers-390-light');
         await ev(`(async()=>{const x=await import(${root}+'xterm_renderer.js');const term=x.getTerminal();const count=term.markers.length;const socket=window.__agentPeopleSocket;socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'human_input',id:'qa-void',person:'local',kind:'typed',at:new Date().toISOString()})}));socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'human_input_void',id:'qa-void'})}));await new Promise(resolve=>term.write('',resolve));if(term.markers.length!==count)throw new Error('voided input created a pending marker');})()`);
         await Emulation.setDeviceMetricsOverride({width:1280,height:844,deviceScaleFactor:1,mobile:false}); await theme('dark');
