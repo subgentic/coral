@@ -166,9 +166,11 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     // Capture before source builders mutate the live toolbar and force layout (#22355).
     const scrolls = [];
     if (src && host?.dataset.group === open.kind + ':' + open.key) {
-        for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) scrolls.push([e, e.scrollTop]);
+        // with each scroller its top and every shown row's key and top: keep_place.js finds the row that was read again after the draw (task #26696)
+        const rows = [...host.querySelectorAll('tr[data-key],.ir-row[data-row-key]')].filter(r => r.getClientRects().length).map(r => [r.dataset.key ?? r.dataset.rowKey, r.getBoundingClientRect().top]);
+        for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) scrolls.push([e, e.scrollTop, e.getBoundingClientRect().top, rows]);
         const page = document.scrollingElement;
-        if (page?.scrollTop > 0 && !scrolls.some(([e]) => e === page)) scrolls.push([page, page.scrollTop]);
+        if (page?.scrollTop > 0 && !scrolls.some(([e]) => e === page)) scrolls.push([page, page.scrollTop, 0, rows]);
     }
     // the landing ('*') of a tab that says so (landing: true): every group's table, one under the other, each with its own head and count, so the page and the sidebar count the same items (#7722)
     const tables = !src ? [] : open.key === LANDING ? src.keys().map(k => src.table(k)).filter(Boolean).map((x, i) => (i ? { ...x, extra: undefined } : x)) : [src.table(open.key)].filter(Boolean);
@@ -225,6 +227,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     // Replacing rows temporarily empties the scroller and clamps its position.
     // Keep the current folder's place through every refresh, including count-only updates.
     for (const [element, top] of scrolls) element.scrollTop = top;
+    if (scrolls.length) importOnce('./keep_place.js').then(m => m.follow(host, scrolls));
     if (toolbarFocus?.isConnected && document.activeElement !== toolbarFocus) {
         toolbarFocus.focus({ preventScroll: true });
         if (toolbarCaret) toolbarFocus.setSelectionRange(...toolbarCaret);
@@ -239,6 +242,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
 /** Opens a group as a table in the centre. */
 export function openGroupTable(kind, key, { focus = false } = {}) {
     open = open?.kind === kind && open.key === key ? open : { kind, key };
+    importOnce('./keep_place.js'); // loaded before the first redraw that keeps a place
     if (kind === 'hub-inbox') clearPhonePageName(key); // the phone bar's Tasks page ends when the Inbox's own tab is anything else (#11401)
     if (!drawTable()) { open = null; return false; }
     showView('group-table-view');
