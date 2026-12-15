@@ -769,3 +769,29 @@ func TestTheWindowsStartWritesTheLauncherThenStartsThenWaits(t *testing.T) {
 		t.Errorf("the order of the Windows start: %s\n%s", got, b)
 	}
 }
+
+// A PC with no "Coral Server" task (the first start, or after Remove): the task read gives $null, and indexing $null.Actions under ErrorActionPreference Stop ends the script ("Cannot index into a null array"). The Windows team's real run found it (task #26615).
+func TestTheWindowsTaskReadSurvivesAPCWithNoTask(t *testing.T) {
+	start, _ := remoteTextFor(OSWindows, CmdStartDaemon, "2.1.28", "pty", "@keep", "8420")
+	stop, _ := remoteTextFor(OSWindows, CmdStopDaemon)
+	rm, _ := remoteTextFor(OSWindows, CmdRemoveAll)
+	for name, s := range map[string]string{"start": start, "stop": stop, "remove": rm} {
+		if !strings.Contains(s, "$a=@($t.Actions)[0];") {
+			t.Errorf("%s: the action is not read as @($t.Actions)[0]", name)
+		}
+		if strings.Contains(s, "$a=$t.Actions[0]") {
+			t.Errorf("%s: indexes the actions of a task that may not exist", name)
+		}
+		// any other index of the actions is behind the check that the task exists
+		for i := strings.Index(s, "$t.Actions[0]"); i >= 0; {
+			if !strings.Contains(s[:i], "if($t -and") {
+				t.Errorf("%s: $t.Actions[0] is read before $t is checked", name)
+			}
+			j := strings.Index(s[i+1:], "$t.Actions[0]")
+			if j < 0 {
+				break
+			}
+			i += 1 + j
+		}
+	}
+}
