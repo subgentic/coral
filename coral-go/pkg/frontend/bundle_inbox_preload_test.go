@@ -32,3 +32,26 @@ func TestInboxPreloadMapOffset(t *testing.T) {
 		t.Fatalf("banner mapping: %s %v", got, err)
 	}
 }
+
+// Task #26702: a cold Inbox open fetched 48 stylesheets and 17 more modules one request after the module that asks for them. Hints start them with the first wave.
+func TestInboxPreloadsStylesAndColdModules(t *testing.T) {
+	tree := fstest.MapFS{
+		"inbox_sidebar.js": {Data: []byte("await loadStyles('main.css');\nconst first = await importOnce('./first.js');\nconst f = () => {\n    await loadStyles('dialog.css');\n};\n// await loadStyles('comment.css');\n")},
+		"first.js":         {Data: []byte("const [a, b] = await Promise.all([importOnce('./x.js'), loadStyles('first.css')]);\n")},
+		"menu_button.js":   {Data: []byte("await loadStyles('menu.css');\n")},
+		"live_links.js":    {Data: []byte("export const x = 1;\n")},
+	}
+	got := strings.Join(inboxPreloads(tree, map[string]bool{"live_links.js": true}), ",")
+	if got != "./css/first.css,./css/main.css,./css/menu.css,./first.js,./menu_button.js" {
+		t.Fatalf("styles and cold modules: %s", got)
+	}
+	js := string(inboxPreloadPrelude([]string{"./first.js", "./css/main.css"}))
+	if !strings.Contains(js, "l.rel='preload';l.as='style'") || !strings.Contains(js, "modulepreload") || strings.Count(js, "\n") != 1 {
+		t.Fatalf("a style hint is a preload of a style, on one line (the source map offset): %s", js)
+	}
+	for _, name := range inboxColdModules {
+		if !strings.HasSuffix(name, ".js") || strings.ContainsAny(name, "/ ") {
+			t.Fatalf("a cold module is a file name: %q", name)
+		}
+	}
+}
