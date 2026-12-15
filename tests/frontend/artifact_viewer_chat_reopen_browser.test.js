@@ -47,6 +47,15 @@ const nativePolicy = fs.readFileSync(require('node:path').join(__dirname,'../../
     // A phone closes the file back into its Files sheet; dismiss that sheet to reach Chat again.
     if(width<768)await ev(`window.toggleAgenticPanel(false);true`);
    }
+   await ev(`(async()=>{const base=window.__coralStatic||'/static/';const u=await import(base+'utils.js'),b=await import(base+'board_artifacts.js');const box=document.createElement('div');box.id='reopen-board-post';box.style.cssText='position:fixed;inset:100px 20px auto;z-index:1';box.innerHTML='<div class="mb-message-body">'+u.renderMarkdown('[Board file](coral://artifacts/${H3})')+'</div>';document.body.appendChild(box);b.resolveBoardArtifacts(box,'local');return true;})()`);
+   for(let round=1;round<=3;round++){
+    await tap(`document.querySelector('#reopen-board-post a.board-artifact-link')`);
+    await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-viewer-body h1')`,`${mode} ${width}: board open ${round}`,10000);
+    await ev(`document.querySelector('#reopen-board-post .mb-message-body').append(document.createTextNode(' New post'));true`);
+    assert.ok(await ev(`!!document.querySelector('#artifact-viewer:not([hidden])')`),'board update retains viewer');
+    await tap(`document.querySelector('#artifact-viewer .artifact-viewer-close')`);
+    await waitFor(`!document.querySelector('#artifact-viewer:not([hidden])')`,'board viewer closed');
+   }
   }
  }catch(error){
   if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/failure.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
