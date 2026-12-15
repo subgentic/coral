@@ -146,12 +146,36 @@ func (d *DB) rollupHour(ctx context.Context, hour string) (int64, error) {
 // PruneCallMetricsHourlyBatch deletes at most batch hourly rollups for hours before cutoff (the retention window), oldest first, in one short statement, and reports how many it deleted. The database has one
 // writer: a caller that wants everything gone calls it again with a pause between, so a request's write is never held behind one long delete (#22013).
 func (d *DB) PruneCallMetricsHourlyBatch(ctx context.Context, cutoff time.Time, batch int) (int64, error) {
-	res, err := d.ExecContext(ctx, `DELETE FROM call_metrics_hourly WHERE rowid IN (
+	// With an implicit transaction a deadline racing the commit can report
+	// an error for an already committed delete, losing its count on retry.
+	// Bound the wait for the writer and the DELETE, then finish the explicit
+	// transaction unambiguously even if cancellation arrives during commit.
+	conn, err := d.Conn(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `DELETE FROM call_metrics_hourly WHERE rowid IN (
 		SELECT rowid FROM call_metrics_hourly WHERE hour < ? ORDER BY hour LIMIT ?)`, hourPrefix(cutoff), batch)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 // PruneCallMetricsHourly deletes every hourly rollup before cutoff, in batches with no pause (a test or a one-off; the job pauses between batches).
