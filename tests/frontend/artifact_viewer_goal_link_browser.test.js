@@ -39,6 +39,13 @@ const id = n => n.toString(16).padStart(64, '0');
             await ev(`import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`);
             await waitFor(`!!(${rowOf('With goal.md')}) && !!(${rowOf('No goal.md')})`, at + 'both files are rows', 15000);
 
+            // #26614: Needs you can reopen the same file after closing it twice.
+            for (let round = 1; round <= 2; round++) {
+                await ev(`(${rowOf('With goal.md')}).querySelector('.nl-file-open').click(); true`);
+                await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-viewer-body')`, at + 'Needs you reopen ' + round);
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
+                await waitFor(`!document.querySelector('#artifact-viewer:not([hidden])')`, at + 'Needs you close ' + round);
+            }
             // a file with a goal: the opened view has the link, with the goal's title
             await ev(`(${rowOf('With goal.md')}).querySelector('.nl-file-open').click(); true`);
             await waitFor(`!!document.querySelector('.artifact-viewer:not([hidden])')`, at + 'the viewer opens', 8000);
