@@ -72,7 +72,7 @@ export function adopt(row, { pills = null, chips = [], action = null } = {}) {
     for (const old of row.querySelectorAll('.team-tb-pills, .team-tb-select, .team-tb-filter, .team-tb-chip, .team-tb-chips, .team-tb-action')) old.remove();
     row.classList.add('team-toolbar-row');
     const first = row.querySelector('.list-bar-chips-inrow') || row.querySelector('.list-bar-toggle') || row.querySelector('.list-bar-more');
-    if (pills && pills.keepStrip) { const [group, select] = pillElements(pills); for (const e of [group, select]) { if (first) row.insertBefore(e, first); else row.append(e); } revealSideways(group.querySelector('[aria-pressed="true"]')); }
+    if (pills && pills.keepStrip) { const [group, select] = pillElements(pills); for (const e of [group, select]) { if (first) row.insertBefore(e, first); else row.append(e); } const on = group.querySelector('[aria-pressed="true"]'), at = on ? on.textContent : ''; if (row._revealed !== at) { row._revealed = at; revealSideways(on); } } // only when the strip first appears or the pressed pill changes: a redraw with the same pill must not scroll anything (task #26708)
     else if (pills) { const menu = filterElement(pills); if (first) row.insertBefore(menu, first); else row.append(menu); }
     // every filter that is on, one removable chip each (#7782), in the row itself after the pills (ellipsis when they do not fit), so the toolbar never changes height
     row.classList.toggle('team-toolbar-chips', chips.length > 0);
