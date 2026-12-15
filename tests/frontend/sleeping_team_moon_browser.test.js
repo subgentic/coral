@@ -36,6 +36,7 @@ const SESSIONS = [
             const st = window.__coralStatic || '/static/';
             const ws = await import(st + 'websocket.js'); const render = await import(st + 'render.js'); const { state } = await import(st + 'state.js'); const pf = await import(st + 'pinned_folders.js');
             const filt = await import(st + 'agent_filter.js');
+            await (await import(st + 'import_once.js')).importOnce('./active_teams.js'); // the show-all setting is read by the lazy active_teams.js; the first draw before it arrives leaves asleep teams out (#26652), so wait for it as the list does
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             localStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(settings)})) localStorage.setItem(k, v);
             const real = window.fetch; window.fetch = (u, o) => String(u).includes('/api/pinned-folders') ? Promise.resolve(new Response(JSON.stringify({ folders: [{ path: '/repo/pinned', name: 'pinned', exists: true }, { path: '/repo/x', name: 'x', exists: true }] }), { status: 200, headers: { 'content-type': 'application/json' } })) : real(u, o);
