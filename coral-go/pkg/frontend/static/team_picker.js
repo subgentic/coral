@@ -133,7 +133,10 @@ export function enhanceTeamSelect(select, { title = 'Team' } = {}) {
     const names = () => [...select.options].map(o => ({ key: o.value, label: o.value && (!o.textContent.trim() || o.textContent.trim() === o.value) ? keyLabel(o.value) : o.textContent.trim(), placeholder: !o.value || o.value.startsWith('__'), disabled: o.disabled }));
     const sync = () => {
         const o = select.selectedOptions[0], label = o ? (o.value && (!o.textContent.trim() || o.textContent.trim() === o.value) ? keyLabel(o.value) : o.textContent.trim()) : '';
-        text.textContent = label || `Choose a ${title.toLowerCase()}`; btn.disabled = select.disabled;
+        // Live refreshes reapply the same selection. Keep the existing text node (#26757).
+        const caption = label || `Choose a ${title.toLowerCase()}`;
+        if (text.textContent !== caption) text.textContent = caption;
+        btn.disabled = select.disabled;
         const lab = select.labels?.[0]?.textContent.trim() || select.getAttribute('aria-label') || title;
         btn.setAttribute('aria-label', `${lab}: ${label || 'none chosen'}`);
         btn.classList.toggle('is-empty', !select.value);
