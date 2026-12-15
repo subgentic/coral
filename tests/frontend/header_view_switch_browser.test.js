@@ -52,6 +52,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         if (s.label !== 'Switch to Chat' || !/^Switch to Chat/.test(s.title)) problems.push(`terminal: label ${JSON.stringify(s.label)}, title ${JSON.stringify(s.title)}`);
         if (!s.shown || s.text !== '') problems.push(`terminal: shown ${s.shown}, text ${JSON.stringify(s.text)}`);
         if (!s.focused) problems.push('terminal: the focus left the icon after a click');
+        if ((await ev(`localStorage.getItem('coral-live-view-mode')`)) !== 'terminal') problems.push('click: the choice is not saved as Terminal (task #26854: the v2.1.47 toggle saved it)');
         await shot('header-switch-1280-terminal');
 
         // Enter leads back to the chat, Space to the terminal again; the focus stays
@@ -60,10 +61,25 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         await waitFor(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'Enter goes back to the chat', 4000); await ev(frames);
         s = await state();
         if (s.svgs.join() !== 'lvs-to-terminal' || !s.focused) problems.push(`Enter: icons ${JSON.stringify(s.svgs)}, focused ${s.focused}`);
+        if ((await ev(`localStorage.getItem('coral-live-view-mode')`)) !== 'chat') problems.push('Enter: the choice is not saved as Chat');
         await key(' ', 'Space', 32, ' ');
         await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'Space goes to the terminal', 4000); await ev(frames);
         s = await state();
         if (s.svgs.join() !== 'lvs-to-chat' || !s.focused) problems.push(`Space: icons ${JSON.stringify(s.svgs)}, focused ${s.focused}`);
+        if ((await ev(`localStorage.getItem('coral-live-view-mode')`)) !== 'terminal') problems.push('Space: the choice is not saved as Terminal');
+        // the status line's switch saves it too, both ways (it was the card's one-off Open terminal before)
+        await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
+        await waitFor(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'the status line switch goes back to the chat', 4000);
+        if ((await ev(`localStorage.getItem('coral-live-view-mode')`)) !== 'chat') problems.push('status line Chat: the choice is not saved as Chat');
+        await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
+        await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'the status line switch goes to the terminal', 4000);
+        if ((await ev(`localStorage.getItem('coral-live-view-mode')`)) !== 'terminal') problems.push('status line Terminal: the choice is not saved as Terminal');
+        // the choice survives a reload: the agent opens on the terminal
+        await Page.reload(); await Page.loadEventFired(); await install();
+        await ev(`window.__m.add('hs', 'hs', 20, { sleeping: false, agent_type: 'claude' }); window.selectLiveSession('hs', 'claude', 'hs-id', 'local'); true`);
+        await waitFor(`!!document.getElementById('capture-wrapper') && !!${B}`, 'the live view after a reload', 8000); await ev(frames);
+        s = await state();
+        if (s.chat || s.svgs.join() !== 'lvs-to-chat') problems.push(`after a reload the agent is not on the terminal it was left on: chat ${s.chat}, icons ${JSON.stringify(s.svgs)}`);
 
         // a plain terminal has no chat view: no icon
         await open(1280, 900, false, 'terminal');

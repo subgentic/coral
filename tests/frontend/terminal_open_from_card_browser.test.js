@@ -66,13 +66,14 @@ async function run() {
             return r.data;
         };
         const a = await mk('qa-needs-input-a'), b = await mk('qa-needs-input-b');
+        // the card's Open terminal, not the status line's switch (it has the same action name but is a chosen view and saves, task #26854)
         const select = s => ev(`window.selectLiveSession(${JSON.stringify(s.session_name)}, 'claude', ${JSON.stringify(s.session_id)}, ''); true`);
 
         await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); true`);
         await select(a);
-        await until(`!!document.querySelector('[data-on-click="terminal-view-open"]')`, 'the needs-input card with Open terminal');
+        await until(`!!document.querySelector('[data-on-click="terminal-view-open"]:not(.chat-status-terminal)')`, 'the needs-input card with Open terminal');
         check('in Chat view no terminal socket is open', (await open()) === 0, String(await open()));
-        await ev(`document.querySelector('[data-on-click="terminal-view-open"]').click(); true`);
+        await ev(`document.querySelector('[data-on-click="terminal-view-open"]:not(.chat-status-terminal)').click(); true`);
         check('Open terminal: the terminal connects', await until(`(() => (document.getElementById('terminal-statusbar') || { dataset: {} }).dataset.state === 'connected')()`, 'the bar says connected'), await bar());
         check('and draws the prompt', await until(`(async () => { const t = ${XT}.getTerminal(); if (!t) return false; const b = t.buffer.active; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); if (l && /Do you want to proceed/.test(l.translateToString(true))) return true; } return false; })()`, 'the prompt in the terminal'), JSON.stringify((await screen()).slice(-120)));
         check('one socket is open', (await open()) === 1, String(await open()));
@@ -83,12 +84,12 @@ async function run() {
         check('the Chat toggle after Open terminal shows Chat', await until(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'Chat view'));
         check('and no terminal socket stays attached', await until(`window.__ws.filter(w => w.events.includes('open') && !w.events.includes('close')).length === 0`, 'the socket closed'), String(await open()));
         check('and the saved choice is Chat', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'chat');
-        await ev(`document.querySelector('[data-on-click="terminal-view-open"]').click(); true`);
+        await ev(`document.querySelector('[data-on-click="terminal-view-open"]:not(.chat-status-terminal)').click(); true`);
         check('Open terminal works again after that', await until(`(() => (document.getElementById('terminal-statusbar') || { dataset: {} }).dataset.state === 'connected')()`, 'the bar says connected'), await bar());
 
         // Another agent starts from the saved choice again: Chat, no terminal socket.
         await select(b);
-        await until(`!!document.querySelector('[data-on-click="terminal-view-open"]')`, "the other agent's card");
+        await until(`!!document.querySelector('[data-on-click="terminal-view-open"]:not(.chat-status-terminal)')`, "the other agent's card");
         // Switching agents closes the previous agent's terminal socket (selectLiveSession -> _leaveCurrentAgent ->
         // disconnectTerminalWs -> ws.close()), but the WebSocket 'close' event this test records fires a tick later,
         // so wait for it rather than reading the count immediately (#4866, the #3719 contract still holds: a leaked
@@ -98,7 +99,7 @@ async function run() {
         // The toggle does the same for an agent that needs input, and saves the choice.
         await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').click(); true`);
         check('the Terminal toggle connects too', await until(`(() => (document.getElementById('terminal-statusbar') || { dataset: {} }).dataset.state === 'connected')()`, 'the bar says connected again'), await bar());
-        check('and leaves the saved choice alone (the status line switch is the card\'s Open terminal, #4711: this opening only)', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'chat');
+        check('and saves the choice', (await ev(`localStorage.getItem('coral-live-view-mode')`)) === 'terminal');
     } finally {
         for (const s of launched) await httpJson('POST', '/api/sessions/live/' + encodeURIComponent(s.session_name) + '/kill', { session_id: s.session_id, agent_type: 'claude' }).catch(() => {});
         fs.rmSync(dir, { recursive: true, force: true });
