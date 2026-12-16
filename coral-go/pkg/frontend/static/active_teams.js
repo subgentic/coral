@@ -19,6 +19,7 @@ importOnce('./team_row_needs.js').then(m => { needs = m; }).catch(() => {});
 /** The team menu's Needs you item ("" until team_row_needs.js is in; it draws the list again itself). */
 export const needsItem = team => needs ? needs.menuItem(team) : '';
 export { asleepOnly }; // task #26578's team picker reads the Active/Asleep rule from here; on v2148 it lives in group_cards.js (#26657), so this passes that one copy on
+export const FEW = 4; // up to this many teams are listed in the order given
 export const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
 const showingAll = () => browserLocal.get(KEY) === 'true';
 // While the search box has words, or a list bar filter (State, Board, Computer; not the sort) is on, every team that matches is listed: a filter for Asleep must show the asleep agents, not fold them (task #26660).
@@ -39,7 +40,9 @@ export function noteTeamSleep(team, sleeping) {
     drawn = [];
 }
 export function clearSlept(team) { if (team) slept.delete(team); }
-const held = () => { const l = liveListEl(); return !!l && (l.matches(':hover') || l.contains(document.activeElement) || [...l.querySelectorAll('.sidebar-kebab-menu')].some(m => m.style.display !== 'none')); };
+let touched = false; // the last pointer was a finger or a pen: :hover sticks after a tap, so it holds nothing (task #26966)
+for (const t of ['pointerdown', 'pointermove']) document.addEventListener(t, e => { touched = e.pointerType !== 'mouse'; }, true);
+const held = () => { const l = liveListEl(); return !!l && ((!touched && l.matches(':hover')) || l.contains(document.activeElement) || [...l.querySelectorAll('.sidebar-kebab-menu')].some(m => m.style.display !== 'none')); };
 function keepOrder(ranked) {
     const keys = ranked.map(e => e[0]), at = k => { const i = drawn.indexOf(k); return i < 0 ? 1e6 : i; };
     let out = ranked;
@@ -63,7 +66,7 @@ export function pick(entries) {
     const idle = entries.filter(([k, list]) => asleepOnly(list) && (slept.has(k) || (k !== open && k !== here)));
     let ranked = ordered
         ? [...entries].sort((a, b) => asleepOnly(a[1]) - asleepOnly(b[1]))
-        : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (newest(b[1]) - newest(a[1])));
+        : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (entries.length <= FEW ? 0 : newest(b[1]) - newest(a[1]))); // up to FEW teams keep the order given, as v2.1.47 did: nothing to rank (task #26966, the v2.1.48 scroll walk)
     if (!ordered) ranked = keepOrder(ranked); // a saved order (Move up / down) is the person's own
     const hide = !(showingAll() || searching()) && idle.length > 0, shown = hide ? ranked.filter(e => !idle.includes(e)) : ranked;
     shown.row = idle.length && !searching() ? row(hide, idle.length) : '';
