@@ -7,11 +7,16 @@ const topOf = e => (e === document.scrollingElement ? 0 : e.getBoundingClientRec
 let stopLast = null;
 
 function putBack([e, n, top, rows], host) {
-    const at = rows.findIndex(([, t]) => t >= top - 0.5), read = rows[at];
+    const shown = [...host.querySelectorAll(KEYED)].filter(r => r.getClientRects().length), keyOf = r => r.dataset.key ?? r.dataset.rowKey, here = new Set(shown.map(keyOf));
+    // The first row that was in view; when it is no longer shown (answered or withdrawn while a review window was open), the next recorded row that is, so the list does not
+    // keep the old scrollTop number and take the long jump (task #27114)
+    let at = rows.findIndex(([, t]) => t >= top - 0.5);
+    if (at >= 0) while (at < rows.length && !here.has(rows[at][0])) at++;
+    const read = rows[at];
     // A key can show twice (a task in two goals' groups, which rebuild lazily): the copy that keeps the page nearest where it was, never one more than a screen away, so a
     // rebuild that mounts or drops a far copy cannot send the reader 25,000 px off (task #26775); with no near copy the scrollTop number stays
     let want = n, best = e.clientHeight + 1;
-    const copies = [], shown = [...host.querySelectorAll(KEYED)].filter(r => r.getClientRects().length), keyOf = r => r.dataset.key ?? r.dataset.rowKey;
+    const copies = [];
     if (read) for (const r of shown) {
         if (keyOf(r) !== read[0]) continue;
         const w = e.scrollTop + r.getBoundingClientRect().top - topOf(e) - (read[1] - top);
