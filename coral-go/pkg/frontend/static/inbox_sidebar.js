@@ -932,30 +932,41 @@ const goalTeam = g => teamLabel(g.board_id); // with its computer when a hub has
 let goalFilters = GF.loadFilters(), goalBar = null, goalMenuCounts = null, goalMenuCountsAt = 0;
 let activityFilters = AF.loadFilters(), activityBar = null;
 const goalRows = () => heldGoalOrder(GF.ordered(goals.filter(g => GF.matches(g, wh.goals.has(`${g.board_id}#${g.id}`) ? { ...goalFilters, q: '' } : goalFilters, goalTeam, { withDone: !goalFilters.state }) && serverMatches(g, goalFilters)), goalFilters));
-// Task #26993 (the v2.1.48 phone scroll walk's M4): newest first re-sorted the goals while teams worked, so the sections moved under a reader who had scrolled down (224 to 3138 px).
-// While the Goals list is scrolled, the goals keep the order the reader saw; a new goal takes its place in the fresh order. Back at the top (or a new filter, sort or visit) the fresh order is drawn.
-const goalRowsFresh = () => { const held = goalOrder; goalOrder = null; try { return goalRows().map(goalKeyOf); } finally { goalOrder = held; } }; // the order the list would draw now
-let goalOrder = null; // { filters, keys }: the order last drawn
-const goalKeyOf = g => `${g.board_id}#${g.id}`;
-function goalListScrolled() {
-    if (group !== 'goals') return false;
+// Task #26993 (the v2.1.48 phone scroll walk's M4) and task #27056 (a desktop walk): newest first re-sorted Inbox > Goals and the chat folders while teams worked, so rows and goal
+// sections moved under a reader who had scrolled down (224 to 3138 px) or rested the pointer on the list (72 to 99 px, another row under it). While the list is scrolled or a mouse
+// rests on it, the rows keep the order the reader saw and a new row takes its slot in the fresh order (keep_place.js holds the row being read); back at the top with the pointer
+// gone, or with a new filter, sort or visit, the fresh order is drawn.
+const heldOrders = new Map(); // folder -> { sig, keys, behind }: the order last drawn, and whether a fresher one waits
+let pointerOnList = false;
+function listHeld() {
+    if (pointerOnList) return true;
     for (let e = $('group-table-view'); e; e = e.parentElement) if (e.scrollTop > 4) return true;
     return (document.scrollingElement?.scrollTop || 0) > 4;
 }
-function heldGoalOrder(rows, filters) {
-    const sig = JSON.stringify(filters);
-    if (!goalOrder || goalOrder.filters !== sig || !goalListScrolled()) { goalOrder = { filters: sig, keys: rows.map(goalKeyOf) }; return rows; }
-    const at = new Map(goalOrder.keys.map((k, i) => [k, i])), known = rows.filter(g => at.has(goalKeyOf(g))).sort((a, b) => at.get(goalKeyOf(a)) - at.get(goalKeyOf(b)));
-    let i = 0;
-    const out = rows.map(g => at.has(goalKeyOf(g)) ? known[i++] : g); // the goals already shown fill their old slots in their old order
-    goalOrder.keys = out.map(goalKeyOf);
+function heldOrder(folder, rows, keyOf, sig) {
+    const slot = heldOrders.get(folder);
+    if (!slot || slot.sig !== sig || group !== folder || !listHeld()) { heldOrders.set(folder, { sig, keys: rows.map(keyOf), behind: false }); return rows; }
+    const at = new Map(slot.keys.map((k, i) => [k, i])), known = rows.filter(r => at.has(keyOf(r))).sort((a, b) => at.get(keyOf(a)) - at.get(keyOf(b)));
+    const before = new Map(); let pending = [];
+    for (const r of rows) if (!at.has(keyOf(r))) pending.push(r); else { before.set(keyOf(r), pending); pending = []; }
+    const out = known.flatMap(r => [...(before.get(keyOf(r)) || []), r]).concat(pending); // the rows already shown in their old order; a new one just before the row it comes before in the fresh order
+    if (out.some((r, n) => r !== rows[n])) slot.behind = true;
+    slot.keys = out.map(keyOf);
     return out;
 }
-if (typeof document !== 'undefined') document.addEventListener('scroll', () => { // back at the top, the order held for the reader gives way to the fresh one
-    if (group !== 'goals' || !goalOrder || goalListScrolled()) return;
-    const fresh = goalRowsFresh(), shown = new Set(goalOrder.keys), now = new Set(fresh);
-    if (fresh.filter(k => shown.has(k)).join('\n') !== goalOrder.keys.filter(k => now.has(k)).join('\n')) { goalOrder = null; refreshGroupTable('hub-inbox'); }
-}, { capture: true, passive: true });
+function freshOrderIfFree() { // the reader left: the order held for them gives way to the fresh one
+    const slot = heldOrders.get(group);
+    if (!slot?.behind || listHeld()) return;
+    heldOrders.delete(group); refreshGroupTable('hub-inbox');
+}
+if (typeof document !== 'undefined') {
+    document.addEventListener('scroll', freshOrderIfFree, { capture: true, passive: true });
+    const rests = on => { pointerOnList = on; const host = $('group-table-view'); if (host) { if (on) host.dataset.pointerRests = '1'; else delete host.dataset.pointerRests; } }; // sidebar_groups.js keeps the place at the top too while it rests
+    document.addEventListener('pointerover', e => { if (e.pointerType && e.pointerType !== 'touch') rests(!!e.target.closest?.('#group-table-view')); }, true);
+    document.addEventListener('pointerout', e => { if (pointerOnList && !e.relatedTarget?.closest?.('#group-table-view')) { rests(false); freshOrderIfFree(); } }, true);
+}
+const goalKeyOf = g => `${g.board_id}#${g.id}`;
+const heldGoalOrder = (rows, filters) => heldOrder('goals', rows, goalKeyOf, JSON.stringify(filters));
 /** The goals a search matches in the states the State filter hides, by state ({ done: 2, dropped: 1 }; task #26570): the list says so, with one click to All. */
 function goalOtherStates() {
     const out = {}; if (!goalFilters.q || !goalFilters.state) return out;
@@ -2010,7 +2021,7 @@ registerGroupSource('hub-inbox', {
                 } };
         }
         if (CH.CHAT_KEY.test(key)) {
-            return chatDayEmpty(key, CH.chatsSpec(key, { clearSearch: () => { const had = !!chatFiltersOf(key).q; chatFilters.set(key, { ...chatFiltersOf(key), q: '' }); if (had) chatCals.get(key)?.refresh(); queries[key] = ''; const input = $('inbox-search'); if (input && group === key) input.value = ''; if (nativeInbox()) CH.resetChatLists(key); renderInboxNav(true); }, selection: bar => Toolbar.mountSelection($('group-table-view')?.querySelector('.gt-toolbar'), bar), query: chatFiltersOf(key).q, params: CF.toParams(key, chatFiltersOf(key)), server: chatFiltersOf(key).server, redraw: () => refreshGroupTable('hub-inbox'), nav: () => renderInboxNav(true), open: openChat,
+            return chatDayEmpty(key, CH.chatsSpec(key, { order: (rows, keyOf, sig) => heldOrder(key, rows, keyOf, sig), clearSearch: () => { const had = !!chatFiltersOf(key).q; chatFilters.set(key, { ...chatFiltersOf(key), q: '' }); if (had) chatCals.get(key)?.refresh(); queries[key] = ''; const input = $('inbox-search'); if (input && group === key) input.value = ''; if (nativeInbox()) CH.resetChatLists(key); renderInboxNav(true); }, selection: bar => Toolbar.mountSelection($('group-table-view')?.querySelector('.gt-toolbar'), bar), query: chatFiltersOf(key).q, params: CF.toParams(key, chatFiltersOf(key)), server: chatFiltersOf(key).server, redraw: () => refreshGroupTable('hub-inbox'), nav: () => renderInboxNav(true), open: openChat,
                 after: () => { CH.loadChatCounts(() => renderInboxNav(true)); refreshGroupTable('hub-inbox'); } }));
         }
         if (key === 'goals') {
@@ -2053,7 +2064,7 @@ function setGroup(key, { auto = false } = {}) {
     if (was === 'needs' && key !== 'needs') forgetNeedsFocus(); // a later Needs you is a fresh open: no old row takes the keyboard (#12319)
     if (was && was !== key && (queries[was] || '') && !hubFrame(was)) filterInbox(''); // the sidebar's search is for the list on screen: it does not follow the person to another folder or wait for their next visit, hiding a real item with no word of why (#17020, walk 46)
     group = key;
-    if (key === 'goals' && was !== 'goals') goalOrder = null; // a visit starts in the fresh order (task #26993)
+    if (was !== key) heldOrders.delete(key); // a visit starts in the fresh order (tasks #26993, #27056)
     liveGoals();
     if (key === 'tasks' && nativeTasks()) refreshTasks();
     if (key === 'saved' && !hubFrame(key)) { saved.loadSaved(); activateSavedReviews(); }
