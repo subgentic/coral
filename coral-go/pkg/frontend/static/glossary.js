@@ -152,9 +152,9 @@ export async function decorateGlossary(root, ctx, options = {}) {
         const replacement = info => info && [...root.querySelectorAll('.glossary-word')].find(n => wordsOf.get(n)?.word.term === info.word.term && wordsOf.get(n)?.word.id === info.word.id);
         if (focusInfo) {
             const n = replacement(focusInfo), target = n && (wordsOf.get(n)?.focusNode || n);
-            if (target) { restoringFocus = true; target.focus(); restoringFocus = false; }
+            if (target) { restoringFocus = true; target.focus({ preventScroll: true }); restoringFocus = false; }
         }
-        if (cardInfo) { const next = replacement(cardInfo); if (next) anchor = next; else closeCard(); }
+        if (cardInfo) { const next = replacement(cardInfo); if (next) { anchor = next; clearTimeout(closeTimer); } else closeCard(); }
         binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'open'] });
     };
     const opening = r => r.type === 'attributes' && r.target === root; // the row opened or closed (a phone marks an open row's words only): drawn again if that changes what is drawn
