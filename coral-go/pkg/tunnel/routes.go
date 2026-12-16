@@ -169,6 +169,7 @@ var routeTable = cat(
 		"/api/sessions/live/{name}/history/context",
 		"/api/sessions/live/{name}/subagents",
 		"/api/sessions/live/{name}/subagents/{id}",
+		"/api/sessions/live/{name}/background-jobs", // the status line's "N shells" (task #26976); a shell's output file is not carried
 		"/api/sessions/live/{name}/notes",
 		"/api/sessions/live/{name}/events",
 		"/api/sessions/live/{name}/events/counts",

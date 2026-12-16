@@ -121,6 +121,7 @@ GET /api/sessions/live view
 GET /api/sessions/live/team/{boardName}/sleep-status view
 GET /api/sessions/live/{name} view
 GET /api/sessions/live/{name}/attachment/{ref} view
+GET /api/sessions/live/{name}/background-jobs view
 GET /api/sessions/live/{name}/branches view
 GET /api/sessions/live/{name}/branches/detail view
 GET /api/sessions/live/{name}/capture view

@@ -113,6 +113,7 @@ GET /api/sessions/live redact
 GET /api/sessions/live/team/{board}/sleep-status redact
 GET /api/sessions/live/{name} redact
 GET /api/sessions/live/{name}/attachment/{ref} redact
+GET /api/sessions/live/{name}/background-jobs redact
 GET /api/sessions/live/{name}/branches redact
 GET /api/sessions/live/{name}/branches/detail redact
 GET /api/sessions/live/{name}/capture redact
