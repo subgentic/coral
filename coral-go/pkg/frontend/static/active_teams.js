@@ -41,7 +41,7 @@ export function noteTeamSleep(team, sleeping) {
 }
 export function clearSlept(team) { if (team) slept.delete(team); }
 let touched = false; // the last pointer was a finger or a pen: :hover sticks after a tap, so it holds nothing (task #26966)
-for (const t of ['pointerdown', 'pointermove']) document.addEventListener(t, e => { touched = e.pointerType !== 'mouse'; }, true);
+for (const t of ['pointerdown', 'pointermove']) document.addEventListener(t, e => { touched = e.pointerType === 'touch' || e.pointerType === 'pen'; }, true);
 const held = () => { const l = liveListEl(); return !!l && ((!touched && l.matches(':hover')) || l.contains(document.activeElement) || [...l.querySelectorAll('.sidebar-kebab-menu')].some(m => m.style.display !== 'none')); };
 function keepOrder(ranked) {
     const keys = ranked.map(e => e[0]), at = k => { const i = drawn.indexOf(k); return i < 0 ? 1e6 : i; };
