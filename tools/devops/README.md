@@ -81,7 +81,7 @@ the first failed check.
      `main`), checks that the push is a fast-forward and that the top commit is notes-only on top of the gated tree, and pushes. When test-only
      commits sit above the notes commit (at most 10 commits; `tests/release/` does not count as test-only), the gate must have run on the commit
      to tag itself: pass that commit's tree. It touches no checkout. Test: `tests/release/land_main_test.sh`.
-   - Then `git tag vX.Y.Z <notes commit>` and push the tag. The release workflow builds, signs and publishes the release as a
+   - Then `git tag vX.Y.Z <commit landed>` (the second argument of `land-main.sh`: the notes commit, or the gated test-only commit above it) and push the tag. The release workflow builds, signs and publishes the release as a
      **pre-release that is not "latest"** (the AGENTIC channel, #5551): installed Corals, Homebrew and the stable download links keep
      serving the last APPROVED release until the operator runs the **Approve release** workflow (below).
 
