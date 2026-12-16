@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/subgentic/coral/internal/mountedcoral"
 )
 
 func toolsDirWith(t *testing.T, name, body string) string {
@@ -81,4 +82,52 @@ func TestPinLineQuotesAFolderWithAQuoteAndASpace(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 	assert.Equal(t, "ok", strings.TrimSpace(string(out)))
+}
+
+// #27089: a session once pinned to another Coral kept it in front, since a line already in the file was never written again.
+func TestPinToolsPathLastStartWins(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell")
+	}
+	installed, other := toolsDirWith(t, "coral-agent", "echo installed"), toolsDirWith(t, "coral-agent", "echo other")
+	envFile := filepath.Join(t.TempDir(), "env.sh")
+	for _, dir := range []string{installed, other, installed, installed} {
+		require.NoError(t, PinToolsPath(envFile, dir))
+	}
+	b, err := os.ReadFile(envFile)
+	require.NoError(t, err)
+	assert.Equal(t, 3, strings.Count(string(b), "export PATH="), "a line for each change, none for a repeat")
+	cmd := exec.Command("/bin/sh", "-c", `. "$ENVF" && coral-agent`)
+	cmd.Env = []string{"ENVF=" + envFile, "PATH=/usr/bin:/bin"}
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Equal(t, "installed", strings.TrimSpace(string(out)))
+}
+
+// #27089: a hook run from a Coral on a disk image pins the installed app, not the volume.
+func TestPinToolsPathPrefersTheInstalledAppOverADiskImage(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell")
+	}
+	volumes := t.TempDir()
+	mounted := filepath.Join(volumes, "Coral 6", "Coral.app", "Contents", "MacOS")
+	require.NoError(t, os.MkdirAll(mounted, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(mounted, "coral-agent"), []byte("#!/bin/sh\n"), 0o755))
+	installed := toolsDirWith(t, "coral-agent", "echo installed")
+	prevVolumes, prevInstalled := mountedcoral.Volumes, installedToolsDir
+	mountedcoral.Volumes, installedToolsDir = []string{volumes}, installed
+	t.Cleanup(func() { mountedcoral.Volumes, installedToolsDir = prevVolumes, prevInstalled })
+
+	envFile := filepath.Join(t.TempDir(), "env.sh")
+	require.NoError(t, PinToolsPath(envFile, mounted))
+	b, err := os.ReadFile(envFile)
+	require.NoError(t, err)
+	assert.Equal(t, pinLine(installed), string(b))
+
+	installedToolsDir = filepath.Join(volumes, "no-such-app")
+	envFile2 := filepath.Join(t.TempDir(), "env2.sh")
+	require.NoError(t, PinToolsPath(envFile2, mounted))
+	b, err = os.ReadFile(envFile2)
+	require.NoError(t, err)
+	assert.Equal(t, pinLine(mounted), string(b), "with no installed app the image's own tools are all there is")
 }
