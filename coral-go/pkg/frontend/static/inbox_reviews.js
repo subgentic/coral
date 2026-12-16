@@ -587,6 +587,13 @@ export function markOpenedRead(hex, team = '', opening) {
         if (opening && !supportsAnyState(splitKey(team).server)) opening = null;
         if (opening) {
             own = await opening;
+            // The viewer's thread may mark replies seen before the digest returns.
+            // Confirm the read for this team's listed replies even then. Only the
+            // opening record supplies tags, and a failed read keeps the badge.
+            if (own && !(own.new_comments > 0)) {
+                const listed = items.find(a => a.reviewKey === own.reviewKey);
+                if (listed?.new_comments > 0) own = { ...own, new_comments: listed.new_comments };
+            }
             if (!own?.tags?.includes('for review') && !(own?.new_comments > 0 && own.tags?.some(t => t === 'approved' || t === 'denied'))) return;
         } else if (!activated && team) own = await reviewOfTeam(team, hex);
         else if (!activated) await refreshReviews(true, { reuse: true }); else if (pending) await pending;
@@ -599,7 +606,11 @@ export function markOpenedRead(hex, team = '', opening) {
                 if (seen) {
                     row.new_comments = 0;
                     const listed = items.find(a => a.reviewKey === row.reviewKey);
-                    if (listed) listed.new_comments = 0;
+                    if (listed) {
+                        listed.new_comments = 0;
+                        // A decided file belongs in Needs you only for its replies.
+                        if (!listed.tags?.includes('for review')) items = items.filter(a => a !== listed);
+                    }
                     revision++; invalidateArtifactReads(); changed();
                 } // only a read that went through marks them seen on the server: a failed one leaves the marker, and it clears at the next open (Security's SHOULD on #12026)
                 else if (!row.tags?.includes('for review')) return; // a decided file is in Needs you only for its news: with the news still unseen its row stays (the tag write below would drop it)
