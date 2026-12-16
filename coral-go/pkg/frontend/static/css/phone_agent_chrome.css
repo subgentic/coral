@@ -1,7 +1,5 @@
 #live-session-view .phone-agent-more, #live-session-view .phone-terminal-connection, #command-pane .phone-terminal-interrupt { display: none; }
 @media (max-width: 639px) {
-    body.live-session-active:not(.popout-mode) .phone-nav { display: none !important; }
-    body.phone-nav-on.live-session-active:not(.popout-mode):not(#_) .layout { padding-bottom: 0; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) { height: auto; min-height: calc(48px + env(safe-area-inset-top, 0px)); flex-wrap: wrap; align-items: center; padding-left: 8px; padding-right: 8px; gap: 0; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_)::before { display: none; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { align-self: center; align-items: center; min-width: min(100%, 8rem); }

@@ -46,8 +46,7 @@ const { coralReady } = require('./helpers/wait');
         // an agent's conversation retains the bar (#25095)
         await ev(`window.selectLiveSession('bar-a', 'claude', 'bar-a-id', 'local'); true`);
         await coralReady(ev, 'agentSelected', 'bar-a-id');
-        // Approved proposal #4 (#26220): the conversation uses the full-height workspace. The rule that hides the bar is in phone_agent_chrome.css, loaded on the first conversation, so in a fresh browser it can land after agentSelected: wait for it, then read (cdp-gate flake on 725bc847c1, task #26954).
-        await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display === 'none'`, 'an agent\'s conversation hides the global bottom bar', 6000).catch(() => {});
+        // Approved proposal #4 (#26220): the conversation uses the full-height workspace. The start CSS says so, so no bar is drawn first (#27065, phone_bar_no_flash_browser).
         b = await ev(`getComputedStyle(document.getElementById('phone-nav')).display`);
         check(b === 'none', 'an agent\'s conversation hides the global bottom bar: ' + b);
         // wider than a phone: none
