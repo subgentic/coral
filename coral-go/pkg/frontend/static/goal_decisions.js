@@ -130,9 +130,10 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         if (!items.length) { swapRows(flatList, [el('p', 'goal-decision-note', loading ? 'Loading…' : 'No tasks on these goals.')]); return; }
         LB.patchRows(flatList, items, { key: it => it.m.key, sig: it => LB.rowSig(it.m, { modes }), build, model: it => it.m }); // a goal's load paints this again: a row whose facts did not change keeps its node, its callbacks the new ones
     };
+    let appendTo = list;
     function section(o) {
         const head = Backlog.sectionHead(o);
-        list.append(head);
+        appendTo.append(head);
     }
     function buildGoal(g, index) {
         const team = g.board_id, key = JSON.stringify([team, g.id]);
@@ -232,7 +233,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         }
         refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, card, paint, st, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: safe(g.driver) } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
         visibleReads.set(card, () => load(false)); observer?.observe(card);
-        paint(); list.append(card); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
+        paint(); appendTo.append(card); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }
     trim(entries, goals.length); trim(folds, goals.length);
     // Large Inbox lists yield between small batches so input and first paint do
@@ -242,9 +243,11 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     if (chunked) root.setAttribute('aria-busy', 'true');
     const buildNext = () => {
         if (mounted?.root !== root) return;
-        const began = performance.now();
+        const began = performance.now(), start = next;
+        appendTo = chunked ? document.createDocumentFragment() : list;
         do { buildGoal(goals[next], next++); }
-        while (next < goals.length && (!chunked || performance.now() - began < 8));
+        while (next < goals.length && (!chunked || (next - start < 8 && (next - start < 4 || performance.now() - began < 24))));
+        if (chunked) list.append(appendTo);
         if (next < goals.length) setTimeout(buildNext, 0);
         else { root.removeAttribute('aria-busy'); if (!onSort && sort) sortCards(); }
     };
