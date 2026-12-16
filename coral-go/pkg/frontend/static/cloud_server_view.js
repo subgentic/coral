@@ -1,4 +1,5 @@
 const { liveServer: liveOf, buildServersTable } = await importOnce('./server_table.js');
+const { heldByPerson, drawnMarkup, pollMark } = await importOnce('./poll_hold.js'); // a poll keeps the list the person is using (task #27091)
 /* Servers dialog for the Cloud Hub: the servers enrolled to this account.
  * List (name, online/offline, last seen), rename, "allow launching from the
  * web" switch, revoke (confirmed in the dialog, never window.confirm), and the
@@ -70,15 +71,16 @@ export const serverView = {
         resetRelaunchReads();
     },
     leave() { host = null; },
-    canRefresh: () => !renaming && !busy.size,
+    canRefresh: () => { const ok = !renaming && !busy.size; if (ok) polled.asked(); return ok; }, // asked only before a poll (server_controller.js)
     accept(rows) {
+        polled.arrived();
         const before = loaded ? new Map(servers.map(s => [s.id, s.online === true])) : null;
         servers = rows;
         if (before) for (const s of servers) { const was = before.get(s.id); if (was !== undefined && was !== (s.online === true)) announceNotice(`${s.label || 'A computer'} is ${s.online === true ? 'online' : 'offline'}`); }
         loaded = true; loadError = ''; syncRelaunchReads(servers, render);
         refreshPending().then(changed => { if (changed) render(); }).catch(() => {}); // approved computers that have not connected yet (#11463 F2)
     },
-    fail: error => { loadError = error; },
+    fail: error => { polled.arrived(); loadError = error; },
     expand: id => { openPage(id, true); },
     collapse: () => { if (openId !== null) closePage(true); },
     render,
@@ -408,11 +410,17 @@ function enrollBlock() {
             h('div', { className: 'cs-shots' }, shot('dark'), lightShot)));
 }
 
+/** True when a poll built the same markup as is on screen: the new nodes are dropped. Any other draw is kept as the one on screen. */
+function same(kids, poll) { return drawnSame(kids.map(n => n.outerHTML).join(''), poll, host); }
+
 /** The DOM id of a server's row, for deep links. */
  function rowId(id) { return 'server-row-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_'); }
 
-function render() {
+const drawnSame = drawnMarkup(), polled = pollMark(); // a poll with nothing new leaves the list's nodes alone (task #27091)
+function render(opts) {
     if (!host) return;
+    const poll = opts?.poll === true || polled.take();
+    if (poll && heldByPerson(host, render)) return;
     // Re-rendering replaces everything: keep focus on the same control where we can.
     const active = document.activeElement && host.contains(document.activeElement) ? document.activeElement : null;
     const keepRow = active && active.closest('.dt-row, .cs-page');
@@ -425,7 +433,9 @@ function render() {
     const view = document.getElementById('servers-view'); if (view) view.classList.toggle('servers-view-page', !!(openId && page));
     const restoreFocus = rememberFocus(host); // a control the redraw replaced gets focus back (#4882)
     if (openId && page) {
-        host.replaceChildren(...[loadError ? h('div', { className: 'servers-form-error', role: 'alert', text: loadError }) : null, machinePage(page)].filter(Boolean));
+        const kids = [loadError ? h('div', { className: 'servers-form-error', role: 'alert', text: loadError }) : null, machinePage(page)].filter(Boolean);
+        if (same(kids, poll)) return;
+        host.replaceChildren(...kids);
         restoreFocus();
         if (renaming === page.id) { const f = host.querySelector('.cs-rename input[name=label]'); if (f && document.activeElement !== f) { f.focus(); f.select(); } return; } // Rename: the name field, selected
         if (focusNext === 'page') { focusNext = null; document.getElementById(rowId(page.id))?.focus({ preventScroll: true }); return; }
@@ -438,11 +448,13 @@ function render() {
         ? serversTable(shown)
         : h('p', { className: 'empty-state empty-state-tight', text: loadError ? '' : serversFiltered() ? 'No computers match this search.' : 'No computers connected yet.' });
     // replaceChildren() would render a null as the text "null": leave it out.
-    host.replaceChildren(...[
+    const kids = [
         pendingBlock(),
         enrollBlock(),
         loadError ? h('div', { className: 'servers-form-error', role: 'alert', text: loadError }) : null,
-        table].filter(Boolean));
+        table].filter(Boolean);
+    if (same(kids, poll)) return;
+    host.replaceChildren(...kids);
     restoreFocus();
     if (focusNext === 'row') { focusNext = null; const id = backTo; backTo = null; const r = id && document.getElementById(rowId(id)); if (r) (r.querySelector('.cs-toggle') || r).focus(); return; }
     if (keep) {

@@ -1,6 +1,7 @@
 const { liveServer: liveOf, buildServersTable } = await importOnce('./server_table.js');
 const { signedDevicesEl, forgetSignedDevices, signedSortValue, SIGNED_LABEL } = await importOnce('./signed_devices.js'); // the computer's trusted-device switch, on the row and the page (task #25487)
 const { startCell } = await importOnce('./computer_start.js'); // New agent, New team, New terminal on a computer's page (#20388; not in the list rows, #20747)
+const { heldByPerson, drawnMarkup, pollMark } = await importOnce('./poll_hold.js'); // a poll keeps the list the person is using (task #27091)
 /* Servers settings view (multi-server hub).
  *
  * A self-contained dialog, built on demand, to list / add / edit / test /
@@ -71,9 +72,9 @@ export const serverView = {
         const title = document.getElementById('servers-tab-title'); if (title) title.hidden = false;
         const v = document.getElementById('servers-view'); if (v) v.classList.remove('servers-view-page');
     },
-    canRefresh: () => _editing === null && !_ssh && !_busy.size,
-    accept: rows => { _servers = rows; _loadError = ''; readPlans(); },
-    fail: error => { _loadError = error === HUB_FEATURES_OFF ? '' : error; }, // a Coral that is not a hub has no list of remote computers (404): that is not an error to show a new person, the page says "No remote computers yet" (#11400)
+    canRefresh: () => { const ok = _editing === null && !_ssh && !_busy.size; if (ok) polled.asked(); return ok; }, // asked only before a poll (server_controller.js)
+    accept: rows => { polled.arrived(); _servers = rows; _loadError = ''; readPlans(); },
+    fail: error => { polled.arrived(); _loadError = error === HUB_FEATURES_OFF ? '' : error; }, // a Coral that is not a hub has no list of remote computers (404): that is not an error to show a new person, the page says "No remote computers yet" (#11400)
     render,
 };
 
@@ -407,10 +408,13 @@ async function mountSsh() {
     _sshView = mountSshSetup(slot, { ...flow, onClose: () => { closeSsh(); _focusNext = 'row'; render(); load && load(); }, onChanged: () => { load && load(); } });
 }
 
-function render() {
+const drawnSame = drawnMarkup(), polled = pollMark(); // a poll with nothing new leaves the list's nodes alone (task #27091)
+function render(opts) {
     const m = _host;
     if (!m) return;
     if (_ssh && m.querySelector('#servers-ssh-host')) return; // the flow is open and owns its slot
+    const poll = opts?.poll === true || polled.take();
+    if (poll && heldByPerson(m, render)) return;
     if (_join && _editing !== '') { if (_join.unmount) _join.unmount(); _join = null; } // the form closed another way (the URL and key form added the computer)
     const allRemotes = _servers.filter(s => !(s.local || s.id === 'local'));
     syncServersBar(allRemotes, 'server', render); // the search box, from six servers up
@@ -441,14 +445,17 @@ function render() {
             ${table}
             ${!remotes.length && !_loadError ? `<p class="empty-state empty-state-tight">${serversFiltered() ? 'No computers match this search.' : 'No other computers connected yet. Add one to see its agents here.'}</p>` : ''}
             ${_editing !== null ? (_editing === '' && !_byForm ? '' : formHtml()) : many ? '' : '<div class="servers-form-actions"><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>'}`;
-    m.innerHTML = `${_open && page ? '' : '<div class="servers-intro"><p class="servers-intro-line">Computers whose agents and teams appear in this hub.</p><details class="servers-intro-more"><summary>About API keys</summary><p>The hub stores each computer\'s API key (encrypted); a key grants full control of that computer.</p></details></div>'}
+    const markup = `${_open && page ? '' : '<div class="servers-intro"><p class="servers-intro-line">Computers whose agents and teams appear in this hub.</p><details class="servers-intro-more"><summary>About API keys</summary><p>The hub stores each computer\'s API key (encrypted); a key grants full control of that computer.</p></details></div>'}
             ${_loadError ? `<div class="servers-form-error" role="alert">${escapeHtml(_loadError)}</div>` : ''}
             ${body}`;
+    const tableNode = markup.includes('servers-table-slot') ? serversTable(local, remotes) : null;
+    if (drawnSame(markup + (tableNode ? tableNode.outerHTML : ''), poll, m)) return; // the same list: its nodes, and the control the person is on, stay
+    m.innerHTML = markup;
     fillWarnings(m);
     const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && page) signedHost.replaceWith(signedDevicesEl(page.id, isOnline(page, liveOf(page)))); // On, Off or Unavailable (task #25487)
     const startHost = m.querySelector('[data-start-host]'); if (startHost && page) { const down = sshDown(page, liveOf(page).status || page.status); startHost.append(startCell(page.id, page.label || page.id, DT.el, down ? { reason: sshDownStartReason(down) } : {})); } // the page's own starts, as the row's (mock #20111); an SSH computer that is down says why they are off (task #26560)
     const slot = m.querySelector('#servers-table-slot');
-    if (slot) slot.replaceWith(serversTable(local, remotes));
+    if (slot && tableNode) slot.replaceWith(tableNode);
     const title = document.getElementById('servers-tab-title');
     if (title) title.hidden = !!(_open && page); // a server's page has its back link, "← Servers", for the title
     const view = document.getElementById('servers-view'); if (view) view.classList.toggle('servers-view-page', !!(_open && page)); if (view) view.toggleAttribute('data-phone-item', !!(_open && page)); /* a computer's page is a drill-down on a phone: its own bar, no nav (#11239 slice D) */ // a class, not a :has() rule: the view fills its height when a page is open
