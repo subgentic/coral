@@ -33,6 +33,7 @@ type joinEntry struct {
 
 // joinSites is "file<TAB>function" -> its joins, by file relative to coral-go.
 var joinSites = map[string]joinEntry{
+	"internal/mountedcoral/mountedcoral.go\tIs":                                              {1, joinContained, "the name is one path element of a cleaned PATH entry that already lies under the volumes folder (filepath.Clean leaves no .. in it), and the join is only resolved to see whether it is the startup disk's link; nothing is opened (#27089)"},
 	"internal/server/routes/background_jobs.go\tdefaultBgClaudeRoots":                        {1, joinOwn, "the program's own temp folder (os.TempDir, /tmp or /private/tmp) plus the name claude-<uid> built from os.Getuid (claude on Windows): the program makes the whole name; nothing from a request, a session or the Hub reaches it; the output route then pins the stored path to these roots (bgPinnedRoot) and reads through safefs.Within"},
 	"internal/server/routes/liveroutes/live_viewers.go\tLiveHandler.kept":                    {1, joinOwn, "Coral's own data folder (lh.coralDir()) plus the constant file name live_kept_viewers.json: nothing from a request, a viewer or the Hub reaches the path (task #25939)"},
 	"cmd/coral-agent/artifact.go\tfetchCoralGuide":                                           {1, joinOwn, "the folder is the fresh os.MkdirTemp(coral-guide-) the function just made and the name is the constant getting-started.md: nothing from a caller or a reply reaches the path"},
