@@ -26,7 +26,7 @@ const SESSIONS = [{ session_id: 'f-1', name: LONG, display_name: 'Solo', agent_t
             const before = location.href;
             a.focus(); const shown = a.getBoundingClientRect();
             a.click();
-            return { isFirst: first === a, onScreen: shown.top >= 0 && shown.left >= 0, height: shown.height, focusedMain: document.activeElement && document.activeElement.id === 'main-stage', sameAddress: location.href === before, text: a.textContent.trim() };
+            return { isFirst: first === a, onScreen: shown.top >= 0 && shown.left >= 0, height: shown.height, focusedMain: document.activeElement && document.activeElement.id === 'main-start', sameAddress: location.href === before, text: a.textContent.trim() };
         })()`);
         assert.ok(skip, 'there is a skip link');
         assert.equal(skip.text, 'Skip to main content');
