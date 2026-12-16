@@ -1,7 +1,7 @@
 /* Task #26991: a list a row was opened from is where the reader left it when they come back, by the browser's Back (a phone's Back) or the page's own arrow: the list's scrollers at
  * their places, the opened row at the same height on the screen and the keyboard on it. The place is noted under the list's name when the row opens and spent when the list is shown
  * again. A list drawn again as its data arrives is held for about two seconds, until the person scrolls, taps or presses a key anywhere. A row that does not come back
- * (completed, filtered out) leaves the keyboard to the caller's fallback (task #27019). */
+ * (completed, filtered out) leaves the keyboard to the caller's fallback (task #27019); a list hidden again at once (another tab picked) is left alone (task #27064). */
 const places = new Map(), STOP = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 const KEYS = ['taskId', 'goalId', 'rowKey', 'key'];
 const shown = n => !!n?.isConnected && n.getClientRects().length > 0;
@@ -30,6 +30,7 @@ export function putBack(list, host, fallback) {
     for (const t of STOP) document.addEventListener(t, off, { capture: true, passive: true }); // any input on the page: a tab picked, a key pressed elsewhere (task #27019)
     const step = () => {
         if (stop || --frames < 0 || steady >= 20) { const lost = !stop && !seen; off(); if (lost) fallback?.(); return; }
+        if (frames < 119 && !shown(host)) { off(); return; } // the list was left at once (another team tab): its place and keyboard stay with it, not with the tab just picked (task #27064)
         let moved = false;
         for (const s of p.scrolls) if (Math.abs(s[0].scrollTop - s[1]) >= 1) { s[0].scrollTop = s[1]; moved = true; }
         const row = [...host.querySelectorAll(p.sel)].find(shown);
@@ -38,7 +39,7 @@ export function putBack(list, host, fallback) {
             const d = row.getBoundingClientRect().top - p.y, near = p.scrolls[0];
             if (near && Math.abs(d) >= 1) { near[0].scrollTop += d; near[1] = near[0].scrollTop; moved = true; } // the rows above came back taller or shorter: the opened row is what stays put
             const a = document.activeElement, target = row.matches('button, a, [tabindex]') ? row : row.querySelector('.ir-name, .dt-primary, .goal-decision-toggle, button, a') || row;
-            if (!focused || !a || a === document.body) { if (!target.matches('button, a, [tabindex]')) target.tabIndex = -1; target.focus({ preventScroll: true }); focused = true; } // once, and again only if a redraw dropped it to the page
+            if (frames < 119 && (!focused || !a || a === document.body)) { if (!target.matches('button, a, [tabindex]')) target.tabIndex = -1; target.focus({ preventScroll: true }); focused = true; } // once, and again only if a redraw dropped it to the page; not in the first, same-turn pass, so a tab picked in that turn keeps it (task #27064)
         }
         steady = moved || !row ? 0 : steady + 1;
         requestAnimationFrame(step);
