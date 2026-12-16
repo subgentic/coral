@@ -1,6 +1,6 @@
 // One way to update (#10834, the operator: the in-app update is very bad): the "Coral X available" notice no longer sends a person to GitHub's download page when Coral takes the update itself.
-// Ready (downloaded and checked): no notice, the top bar's Update and relaunch and its ready notice are the way. Coming (it updates itself, the download is not here yet): the notice says Coral will ask,
-// with no Download link. Cannot (not enabled, Homebrew): the Download link stays. 1280 px, a stubbed status and check on the isolated dev server.
+// Ready (downloaded and checked): no notice, the top bar's Update and relaunch and its ready notice are the way, and a person who asks gets the ready notice again. Coming (it updates itself,
+// nothing is staged yet): no notice until it is ready (task #27131); a person who asked gets one line. Cannot (not enabled, Homebrew): the Download link stays. 1280 px, a stubbed status and check on the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -28,10 +28,17 @@ const { coralReady } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'settings');
+        const ready = () => ev(`document.querySelector('#update-ready-notice .update-ready-lead').textContent`);
+        await ev(`localStorage.setItem('coral-update-ready-seen', '9.9.9'); true`); // answered with Later before
         assert.equal(await run(READY), null, 'ready: no second notice with a GitHub link');
-        const coming = await run(COMING);
-        assert.ok(coming && !coming.download && /will ask before it installs/.test(coming.text), 'coming: no Download link, it says Coral will ask: ' + JSON.stringify(coming));
-        assert.ok(coming && /Something new in the list/.test(coming.text) && !/#\d|`/.test(coming.text), 'the notes are plain words: no task numbers, no backticks: ' + JSON.stringify(coming));
+        assert.equal(await ready(), 'Coral 9.9.9 is ready.', 'a person who asks is asked again');
+        assert.equal(await run(COMING), null, 'coming: no update notice until it is ready');
+        await waitFor(`document.body.innerText.includes('Coral v9.9.9 is out. It is not ready to install yet.')`, 'the person who asked gets one line');
+        await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); window.checkForUpdates().then(() => true)`);
+        assert.equal(await toast(), null, 'the automatic check says nothing');
+        assert.equal(await ev(`document.body.innerText.includes('It is not ready to install yet')`), false, 'not even the line');
+        const brew = await run(BREW);
+        assert.ok(brew && /Something new in the list/.test(brew.text) && !/#\d|`/.test(brew.text), 'the notes are plain words: no task numbers, no backticks: ' + JSON.stringify(brew));
         for (const [name, st] of [['off', OFF], ['homebrew', BREW], ['automatic checks off', SWITCH_OFF], ['apply not enabled', APPLY_OFF], ...PERMANENT]) { const t = await run(st); assert.ok(t && t.download, `${name}: the Download link stays: ` + JSON.stringify(t)); }
         console.log('PASS');
     } finally { try { await client.close(); } catch (e) {} }

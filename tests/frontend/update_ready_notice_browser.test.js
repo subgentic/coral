@@ -1,5 +1,5 @@
-// The one-time "update is ready" notice (#6292, the UI half of #6290): when a verified update that this install can apply is staged, the dashboard says so once per version
-// ("Nothing is installed until you say yes"); Review opens the confirmation, Later closes the notice and changes nothing (no request, the top-bar control stays). It is never drawn
+// The "update is ready" notice (#6292, the UI half of #6290): when a verified update that this install can apply is staged, the dashboard says so until it is answered, once per version
+// ("Nothing is installed until you say yes"); Update now installs, naming any agent that restarts first (task #27131); Later closes the notice and changes nothing (no request, the top-bar control stays). It is never drawn
 // where the control is not offered (Homebrew or unsupported, no run record, Coral Hub off, busy, nothing staged) or on a dashboard served through Coral Hub (the updater UI is off there).
 // Desktop and 390 px, both themes, 4.5:1 contrast, 44 px buttons on a touch screen. Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const { connect } = require('./agent_view_harness');
@@ -78,7 +78,7 @@ const stagedFrom = (source, relaunch = {}) => { const st = staged('1.4.160', {},
             check(`${tag}: a verified update that can be applied is announced`, n && n.shown, n && n.text);
             check(`${tag}: it names the version, says it is downloaded and checked, and that nothing installs without a yes`, n && n.text.includes('Coral 1.4.160 is ready.') && n.text.includes('downloaded and checked') && n.text.includes('Nothing is installed until you say yes.'));
             check(`${tag}: it is a polite status, not an alert`, n && n.role === 'status');
-            check(`${tag}: Update and relaunch and Later, inside the window, no sideways scroll`, n && n.buttons.map(b => b.text).join() === 'Update and relaunch,Later' && n.inside && !n.hscroll);
+            check(`${tag}: Update now and Later, inside the window, no sideways scroll`, n && n.buttons.map(b => b.text).join() === 'Update now,Later' && n.inside && !n.hscroll);
             if (view.phone) check(`${tag}: both buttons are 44 px on a touch screen (${JSON.stringify(n.buttons)})`, n.buttons.every(b => b.h >= 44 && b.w >= 44));
             const au = await auditRegion(ev, ['#update-ready-notice']);
             check(`${tag}: 4.5:1 text contrast (${JSON.stringify((au.fails || []).slice(0, 2))})`, (au.fails || []).length === 0);
@@ -86,6 +86,12 @@ const stagedFrom = (source, relaunch = {}) => { const st = staged('1.4.160', {},
             // the same version is not said again
             await setStatus(staged());
             check(`${tag}: a second read of the same status does not announce it again`, (await notice()).shown === true);
+
+            // one missed, not answered, is asked again after a reload
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
+            await boot(view);
+            await setStatus(staged());
+            check(`${tag}: not answered, it asks again after a reload`, (await notice()).shown);
 
             // Later closes it and changes nothing
             const before = await calls();
@@ -100,14 +106,24 @@ const stagedFrom = (source, relaunch = {}) => { const st = staged('1.4.160', {},
             await setStatus(staged());
             check(`${tag}: nor after a reload`, !(await notice()).shown && await pillShown());
 
-            // a newer version is a new notice; Review opens the confirmation and sends nothing by itself
-            await setStatus(staged('1.4.161'));
+            // a newer version is a new notice; with an agent that would restart, Update now opens the confirmation and sends nothing by itself
+            const busy = { restarts: [{ session_id: 'a', name: 'api', state: 'working', after: 'wakes' }] };
+            await setStatus(staged('1.4.161', {}, busy));
             n = await notice();
             check(`${tag}: a newer version is announced`, n && n.shown && n.text.includes('Coral 1.4.161 is ready.'));
             const b2 = await calls();
             await ev(`document.querySelector('#update-ready-notice .update-ready-review').click(); true`); await settle(250);
-            check(`${tag}: Review opens the confirmation and closes the notice`, !(await notice()).shown && (await ev(`getComputedStyle(document.getElementById('update-confirm-modal')).display`)) === 'flex');
+            check(`${tag}: Update now with an agent running opens the confirmation and closes the notice`, !(await notice()).shown && (await ev(`getComputedStyle(document.getElementById('update-confirm-modal')).display`)) === 'flex');
             check(`${tag}: and nothing was sent but status reads`, (await calls()).slice(b2.length).every(c => c === 'GET /status'));
+            await ev(`document.querySelector('#update-confirm-modal .update-later').click(); true`);
+
+            // nothing to restart: the click is the yes, and the install starts at once
+            await setStatus(staged('1.4.162'));
+            const b3 = await calls();
+            await ev(`document.querySelector('#update-ready-notice .update-ready-review').click(); true`); await settle(400);
+            const sent = (await calls()).slice(b3.length).filter(c => c !== 'GET /status');
+            const title = await ev(`document.querySelector('#update-confirm-title').textContent`);
+            check(`${tag}: Update now with nothing to restart sends the relaunch once and says it is installing`, sent.length === 1 && /^POST \/relaunch/.test(sent[0]) && title === 'Installing Coral 1.4.162', JSON.stringify([sent, title]));
         }
 
         console.log('\na notice waiting for a hidden tab shows the moment the tab is seen');
@@ -160,12 +176,12 @@ const stagedFrom = (source, relaunch = {}) => { const st = staged('1.4.160', {},
         check('the setting off: it stays asleep, and the dialog says which setting', /It stays asleep until you wake it: Wake agents after a restart is off in Settings > Terminal\.$/.test(dw.warn) && /stays asleep until you wake it \(Wake agents after a restart is off in Settings > Terminal\)/.test(dw.text) && !/not known/.test(dw.text), dw.warn);
         dw = await dialogWords(stagedFrom('subgentic/coral', { restarts: [{ session_id: 'x0', name: 'odd', state: 'idle', after: '<b>wakes</b>', resumes: 'yes' }] }));
         check('an after this page does not know (and a resumes that is not a boolean): not known, never the server\'s word, and no summary', /not known whether it starts again/.test(dw.text) && !/<b>|wake again/.test(dw.text) && /Their work in progress stops\.$/.test(dw.warn), dw.warn);
-        console.log('\nWindows: the notice says what the control says (#7360)');
+        console.log('\nWindows: the same Update now, and no relaunch (#7360)');
         await load(VIEWS[0]);
         await setStatus({ ...staged('1.4.160', {}, { available: false, reason: 'local_approval_needed' }), local_install: true, install_kind: 'msi' });
         const wn = await notice();
         await shot('notice-windows');
-        check('Windows: the notice button is Install update (nothing relaunches there), then Later', wn && wn.shown && wn.buttons.map(b => b.text).join() === 'Install update,Later', JSON.stringify(wn && wn.buttons));
+        check('Windows: the notice button is Update now, then Later', wn && wn.shown && wn.buttons.map(b => b.text).join() === 'Update now,Later', JSON.stringify(wn && wn.buttons));
 
         console.log('\nSettings: the sentence under the Coral Hub relaunch switch');
         await load({ name: 'desktop', w: 1280, h: 900, phone: false, theme: 'dark' });
