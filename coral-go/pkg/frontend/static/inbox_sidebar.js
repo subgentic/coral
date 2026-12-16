@@ -1,5 +1,6 @@
 const { beginInboxAction, askInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
 const HJ = await importOnce('./hub_join.js');
+const { keepPlace: keepRowsPlace } = await importOnce('./keep_place.js'); // a team's Needs you keeps the reader's place (task #26990)
 const FM = await importOnce('./filter_menu.js'); // the one filter control of the list pages (task #24554)
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
@@ -1691,7 +1692,8 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     // Touch compatibility clicks can follow pointerup in a later task. Keep the row through that click; a cancelled/no-click press still releases within 500 ms.
     const onUp = () => { clearTimeout(releaseTimer); releaseTimer = setTimeout(letGo, 500); };
     document.addEventListener('pointerup', onUp, true); document.addEventListener('click', letGo, true); document.addEventListener('pointercancel', letGo, true); window.addEventListener('blur', letGo);
-    const redraw = () => {
+    const redraw = () => { if (!disposed && host.isConnected && !host.hidden) keepRowsPlace(host, redrawNow); }; // rows that arrive above the reader leave the row being read where it was, and wait for any finger on the page (task #26990)
+    const redrawNow = () => {
         if (disposed || drawing || !host.isConnected || host.hidden) return;
         if (holding()) { if (!deferred) { deferred = true; setTimeout(function again() { if (disposed || !deferred) return; if (holding()) { setTimeout(again, 300); return; } deferred = false; redraw(); }, 300); } return; } // a lift that never arrives is not waited for past the 10 s above
         drawing = true;

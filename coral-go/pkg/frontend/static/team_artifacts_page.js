@@ -1,5 +1,6 @@
 const { artifactFooterShare } = await importOnce('./artifact_sharing.js');
 const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
+const { keepPlace } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
 import { artifactRevision, artifactsUnchanged, onArtifactsRev } from './artifacts_feed.js';
 import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, inboxArtifactsUnchanged, inboxSources, ownerOnlyAt } from './inbox_servers.js';
 import { fetchSkewed } from './query_skew.js';
@@ -510,7 +511,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
     }
     // The Inbox and the list share one bar. Both draws must agree on its count.
     const barCounts = () => model.counts ? model.counts : model.items.length || !model.loading ? { matched: model.items.length, all: model.items.length } : null;
-    function draw() {
+    function draw() { if (root) keepPlace(root, drawNow); } // files that arrive above the reader leave the row being read where it was, and wait for a held finger (task #26990)
+    function drawNow() {
         const body = root && root.querySelector('.team-artifacts-body'); if (!body) return;
         hooks.onShown?.(model.items.length, model.counts?.all, model.hasMore);
         const rowsBefore = drawnRows;
