@@ -188,3 +188,39 @@ func TestThinkingTracker_SkipsHistoryOlderThanTheBackfillWindow(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, events)
 }
+
+// Task #26922: the first read of a long transcript starts at its last thinkingFirstReadTail bytes, so a restart does not
+// re-read every transcript from the top; a turn near the end is still recorded, one before the tail is not read, and an
+// entry the tail begins inside of is skipped, not fed half.
+func TestTranscriptTail_FirstReadOfALongTranscriptStartsAtItsTail(t *testing.T) {
+	early := []string{userLine(0), assistantLine(5, "req-early", "thinking"), assistantLine(6, "req-early", "text")}
+	filler := userLine(10)
+	var lines []string
+	lines = append(lines, early...)
+	for size := 0; size < thinkingFirstReadTail+64<<10; size += len(filler) + 1 {
+		lines = append(lines, filler)
+	}
+	lines = append(lines, userLine(100), assistantLine(107, "req-late", "thinking"), assistantLine(109, "req-late", "tool_use"))
+	path := writeTestJSONL(t, strings.Join(lines, "\n")+"\n")
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	require.Greater(t, info.Size(), int64(thinkingFirstReadTail))
+
+	tail := &transcriptTail{path: path}
+	turns, err := tail.read()
+	require.NoError(t, err)
+	require.Len(t, turns, 1, "only the turn inside the tail")
+	assert.Equal(t, "a-107", turns[0].RefID)
+	assert.Equal(t, 7*time.Second, turns[0].Duration())
+	assert.Equal(t, info.Size(), tail.offset)
+
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
+	require.NoError(t, err)
+	_, err = f.WriteString(userLine(200) + "\n" + assistantLine(203, "req-next", "thinking") + "\n" + assistantLine(204, "req-next", "text") + "\n")
+	require.NoError(t, err)
+	require.NoError(t, f.Close())
+	turns, err = tail.read()
+	require.NoError(t, err)
+	require.Len(t, turns, 1, "later reads go on from where the first one ended")
+	assert.Equal(t, "a-203", turns[0].RefID)
+}
