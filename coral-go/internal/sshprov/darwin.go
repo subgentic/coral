@@ -109,8 +109,8 @@ const macBootInstall = "umask 077; " + macBootVars + "sv=\"$I/supervisor\"; bs=$
 	"case \"$id\" in ''|*[!0-9a-f]*) exit 9;; esac; [ ${#id} -eq 32 ] || exit 9; case \"$un$HOME\" in *[!A-Za-z0-9_./-]*) exit 11;; esac; " +
 	"{ [ -f \"$p\" ] && [ ! -L \"$p\" ] && grep -Fq \"<string>$id</string>\" \"$p\"; } || exit 10; " +
 	"t=\"$I/boot.plist.tmp.$$\"; sed -e \"s|<string>$L</string>|<string>$B</string><key>UserName</key><string>$un</string>|\" \"$p\" > \"$t\" && mv -f \"$t\" \"$I/boot.plist\" || { rm -f \"$t\"; exit 1; }; " +
-	"printf " + SupervisorLaunchdSudo + " > \"$sv\"; if ! { command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; }; then if [ -e \"$dp\" ]; then exit 22; fi; exit 20; fi; " +
 	"{ grep -Fq \"<key>UserName</key><string>$un</string>\" \"$I/boot.plist\" && ! grep -Fq '<key>UserName</key><string>root</string>' \"$I/boot.plist\"; } || { rm -f \"$I/boot.plist\"; printf " + SupervisorLaunchd + " > \"$sv\"; exit 21; }; " +
+	"printf " + SupervisorLaunchdSudo + " > \"$sv\"; if ! { command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; }; then if [ -e \"$dp\" ]; then exit 22; fi; exit 20; fi; " +
 	"if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then " + macDaemonOurs + " || exit 10; sudo -n launchctl bootout system/$B >/dev/null 2>&1; fi; " +
 	"launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl disable \"gui/$u/$L\" 2>/dev/null; " +
 	"if sudo -n install -m 644 -o root -g wheel \"$I/boot.plist\" \"$dp\" && sudo -n launchctl bootstrap system \"$dp\"; then printf " + SupervisorLaunchdBoot + " > \"$sv\"; exit 0; fi; " +
