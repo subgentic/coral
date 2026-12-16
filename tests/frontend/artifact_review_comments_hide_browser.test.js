@@ -78,6 +78,8 @@ const HEX='d'.repeat(64), OTHER='e'.repeat(64);
    const at=w+': ';
    let t=await toggle();
    check(t&&t.shown&&t.inView,at+'the review header has a visible Comments button: '+JSON.stringify(t));
+   const icon=await ev(`(()=>{const t=document.querySelector('.artifact-viewer .ac-toggle'),b=getComputedStyle(t,'::before');return{size:t.textContent,bubble:b.content!=='none'&&(b.maskImage||b.webkitMaskImage||'').includes('svg'),name:t.getAttribute('aria-label')}})()`);
+   check(icon.size===''&&icon.bubble&&/^(Hide|Show) comments/.test(icon.name),at+'the button is the message icon, named Hide/Show comments for a screen reader: '+JSON.stringify(icon));
    if(w===390)check(t&&t.h>=44,at+'the button is a 44 px target: '+JSON.stringify(t));
    if(w===1280){
     check(await panelShown(),at+'the comments column starts shown');
