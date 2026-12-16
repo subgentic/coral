@@ -260,10 +260,8 @@
     .av-draft-document[data-document-review] .artifact-viewer-foot { display: none; }
     .av-draft-document[data-document-review] .artifact-viewer-main { overflow-y: auto; }
     .av-draft-document[data-document-review] .ac-panel { padding: 24px; }
-    .av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel { display: block; flex: 0 0 var(--ac-w, 44%); width: var(--ac-w, 44%); }
+    .av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel.ac-sheet-open { display: block; flex: 0 0 var(--ac-w, 44%); width: var(--ac-w, 44%); } /* shown unless the person hid it (the Comments button, task #26902) */
 
-    .av-draft-document[data-document-review] .artifact-viewer-header > .ac-toggle,
-    .av-draft-document[data-document-review] .artifact-viewer-actions > .ac-toggle,
     .av-draft-document[data-document-review] .artifact-viewer-chips { display: none; }
     /* Once the decision is made (no Approve waiting) the header says so, as the phone's does (#24101): the status chip stays, beside the name; the version and script chips stay out of a review's header. */
     .av-draft-document[data-document-review]:not([data-review-pending]) .artifact-viewer-chips { display: inline-flex; }
