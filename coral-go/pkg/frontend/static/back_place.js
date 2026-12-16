@@ -5,7 +5,7 @@ const places = new Map(), STOP = ['wheel', 'touchstart', 'pointerdown', 'keydown
 const KEYS = ['taskId', 'goalId', 'rowKey', 'key'];
 const shown = n => !!n?.isConnected && n.getClientRects().length > 0;
 
-/** Notes where `row` is, under `list` (the list's name: 'team:<team>:tasks', 'group:<group>'). */
+/** Notes where the row is, under the list's name ("team:<team>:tasks", "group:<group>"). */
 export function noteBack(list, row) {
     row = row?.closest?.('[data-task-id], [data-goal-id], [data-row-key], tr[data-key]');
     if (!list || !shown(row)) return;
@@ -16,7 +16,7 @@ export function noteBack(list, row) {
     places.set(list, { sel: `${row.tagName.toLowerCase()}[${attr}="${CSS.escape(row.dataset[k])}"]`, y: row.getBoundingClientRect().top, scrolls });
 }
 
-/** The list named `list` is on screen again (inside `host`): its noted place is put back, once. True when there was one. */
+/** The named list is on screen again, inside the host: its noted place is put back, once. True when there was one. */
 export function putBack(list, host) {
     const p = places.get(list); places.delete(list);
     if (!p || !host) return false;
