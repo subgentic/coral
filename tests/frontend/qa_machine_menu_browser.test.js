@@ -92,11 +92,11 @@ const SERVERS = [
             }
         }
         check(`the two themes are really different (${JSON.stringify(bg)})`, bg.light && bg.dark && bg.light !== bg.dark);
-        // keyboard: Tab reaches Launch agent, Launch team, then Open in Computers, in that order
+        // keyboard: Tab reaches Launch agent, Launch team, Open folder, then Open in Computers, in that order
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         const order = await ev(`(() => { const d = document.querySelector('li.server-group-header[data-server-group="m4"] details[data-server-details]'); d.open = true; const p = d.querySelector('.server-switcher-panel');
             return [...p.querySelectorAll('button, a, [tabindex="0"]')].map(b => b.dataset.serverLaunch || (b.dataset.serverOpen !== undefined ? 'open' : b.className)); })()`);
-        check(`the tab order is launch agent, launch team, open (${JSON.stringify(order)})`, order[0] === 'agent' && order[1] === 'team' && order[2] === 'open');
+        check(`the tab order is launch agent, launch team, open folder, open (${JSON.stringify(order)})`, order.slice(0, 4).join() === 'agent,team,folder,open');
         const failed = results.filter(r => !r).length;
         console.log(`${results.length - failed} of ${results.length} checks passed`);
         await client.close(); process.exit(failed ? 1 : 0);

@@ -171,7 +171,7 @@ const SERVERS = [
             return { left: p.left, right: p.right, vw: innerWidth, btns, overflow: document.documentElement.scrollWidth - innerWidth };
         })()`);
         assert.ok(fit.left >= 0 && fit.right <= fit.vw, `phone: the menu is on screen (${JSON.stringify(fit)})`);
-        assert.ok(fit.btns.length === 2 && fit.btns.every(h => h >= 44), `phone: each action is 44 px tall (${fit.btns})`);
+        assert.ok(fit.btns.length === 3 && fit.btns.every(h => h >= 44), `phone: each action is 44 px tall (${fit.btns})`);
         assert.equal(fit.overflow, 0, 'phone: no horizontal overflow');
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Emulation.clearDeviceMetricsOverride();
