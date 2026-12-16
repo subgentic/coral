@@ -37,14 +37,18 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(await ev(`(() => { const i = document.querySelector('.sidebar-search input'); return !!i && !i.disabled; })()`), true, at + 'its own search box is on');
                 // the agents' questions are read by the page itself from each online computer through the Hub (stubbed at page start below), shown as rows; Dismiss posts to the close route the Hub now offers; a refusal is said on the row
                 await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row')].some(r => /rename the folder/.test(r.textContent))`, at + "the agents' question is a row of the table (read through the Hub)", 15000);
-                await ev(`document.querySelector('#group-table-view button[aria-label^="Dismiss the question of"]').click(); true`);
+                const menuDismiss = `[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === 'Dismiss' && b.getClientRects().length)`;
+                const dismiss = async re => { const r = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => ${re}.test(r.textContent))`, h = `[...(${r}).querySelectorAll('.ir-hover button')].find(b => b.textContent.trim() === 'Dismiss')`; // a question row is one row since task #27128: its Dismiss is in the row's hover, or its ⋯ menu when the hover has no room beside Answer
+                    if (await ev(`!!${h}`)) return ev(`${h}.click(); true`);
+                    await ev(`(${r}).querySelector('.ir-more').click(); true`); await waitFor(`!!${menuDismiss}`, 'Dismiss in the row\'s ⋯ menu', 4000); await ev(`${menuDismiss}.click(); true`); };
+                await dismiss('/rename the folder/');
                 await waitFor(`window.__closes.length === 1`, at + 'Dismiss posts to the close route', 10000);
                 const sent = await ev(`window.__closes[0]`);
                 assert.equal(sent.id, '7', at + 'the first question was closed');
                 assert.deepEqual(JSON.parse(sent.body), { note: 'Dismissed by the operator' }, at + 'with the fixed note');
                 await ev(`window.__closeStatus = 403; true`); // the page read the list again itself after the first close
                 await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row')].some(r => /test server/.test(r.textContent))`, at + 'the second question', 10000);
-                await ev(`document.querySelector('#group-table-view button[aria-label^="Dismiss the question of"]').click(); true`);
+                await dismiss('/test server/');
                 await waitFor(`/Only the account that computer is linked to can do this/.test(document.querySelector('#group-table-view .inbox-review-error')?.textContent || '')`, at + 'a refused close is said on the row, in plain words (task #26010)', 10000);
                 assert.equal(await ev(`/owner_only/.test(document.querySelector('#group-table-view .inbox-review-error')?.textContent || '')`), false, at + 'the code itself is not shown (task #26010)');
             }

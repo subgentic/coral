@@ -1,4 +1,4 @@
-// #20050 (walk #20009 item 1): the team's own Needs you page draws its rows as the Inbox does: the same cards, kind (a pill only for Yes / No, plain text for a question, #20066) in the name line, the same buttons, More last. 1280 and 390 px, light and dark shots with CORAL_SCREENSHOT_DIR.
+// #20050 (walk #20009 item 1): the team's own Needs you page draws its rows as the Inbox does: the same cards, kind (a pill only for Yes / No, plain text for a question, #20066) in the name line, the same buttons, More last; a button ask's choices are in the question its Answer opens (task #27128). 1280 and 390 px, light and dark shots with CORAL_SCREENSHOT_DIR.
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { install: installTeam, seed } = require('./helpers/team_page');
@@ -33,7 +33,14 @@ const BASE = require('./test_base').BASE;
             const rows = await ev(`[...document.querySelectorAll('#team-panel-needs .nl-row')].map(r => ({ shared: r.classList.contains('ir-row'), choices: [...r.querySelectorAll('.ir-choices button, .inbox-answers button')].map(b => b.textContent.trim()).filter(Boolean) }))`);
             check(rows.length === 3, `${at}the team page lists its three asks as shared Needs rows: ` + JSON.stringify(info));
             check(rows.every(r => r.shared), `${at}every ask is a shared-library row (.ir-row): ` + JSON.stringify(rows));
-            check(rows.some(r => ['Blue', 'Green', 'Red'].every(w => r.choices.includes(w))), `${at}a button ask carries its buttons: ` + JSON.stringify(rows.map(r => r.choices)));
+            // a question is one row as tall as any other (task #27128): its buttons are in the question its Answer opens, not on the row
+            check(rows.every(r => !r.choices.some(w => ['Blue', 'Green', 'Red'].includes(w))), `${at}a button ask keeps its buttons off its row: ` + JSON.stringify(rows.map(r => r.choices)));
+            const DLG = `document.querySelector('dialog.inbox-ask-dialog[open]')`;
+            await ev(`(() => { const r = [...document.querySelectorAll('#team-panel-needs .nl-row')].find(x => x.textContent.includes('Which colour')); (r.querySelector('button[aria-label^="Answer the question of"]') || r.querySelector('.nl-answer-only button')).click(); return true; })()`);
+            await waitFor(`!!${DLG}?.querySelector('.inbox-ask-offers-list button')`, `${at}Answer opens the button ask`, 6000);
+            const offered = await ev(`[...${DLG}.querySelectorAll('.inbox-ask-offers-list button')].map(b => b.textContent.trim())`);
+            await ev(`${DLG}.close(); true`); await waitFor(`!${DLG}`, `${at}the question closes`, 4000);
+            check(['Blue', 'Green', 'Red'].every(w => offered.includes(w)), `${at}a button ask carries its buttons in the question it opens: ` + JSON.stringify(offered));
             const geo = await ev(`(() => { const tabs = [...document.querySelectorAll('#team-panel-needs .inbox-needs-tab')].map(t => t.getBoundingClientRect()); return { tabs: tabs.length, sameLine: tabs.length === 2 && Math.abs(tabs[0].top - tabs[1].top) < 6 && tabs.every(t => t.height < (innerWidth < 500 ? 50 : 40)), over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             check(geo.tabs === 2 && geo.sameLine, `${at}the two tabs are side by side on one line, as in the Inbox: ` + JSON.stringify(geo));
             check(!geo.over, `${at}no sideways scroll: ` + JSON.stringify(geo));

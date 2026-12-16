@@ -1,6 +1,7 @@
 // Approve closes the review window and clears the row at once (task #26937, the Operator: "I'm seeing the approve not always close the review window, as well as it taking a while to be removed from the row").
 // The server answers each write after 1.5 s, so a window or a row that waits for it, for the versions before it, for a duplicate question or for a list read is over the 300 ms. At 1280 the pointer rests on the list.
-// Each kind at 1280 and 390: a file from its window and from its row's menu, a Yes / No question from its row and from its dialog. Then: a refusal brings the row back with a red toast, and a read begun before the answer
+// Each kind at 1280 and 390: a file from its window and from its row's menu, a Yes / No question opened from its row's Answer and from its dialog (task #27128: a question is one row
+// as tall as a file's, its Approve and Deny are in the question it opens, not on the row). Then: a refusal brings the row back with a red toast, and a read begun before the answer
 // cannot bring an answered question back. The lists and writes are stubbed in the page; the clock is the page's own.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -52,7 +53,8 @@ const LIMIT = 300;
             const openFile = async () => { await ev(`(${fileRow}).querySelector('.nl-file-open').click(); true`); await waitFor(`${V}?.querySelector('.artifact-review-approve:not([hidden]):not(:disabled)')`, 'Approve in the window', 10000); await ev(framesJs(10)); };
             const fileMenu = async () => { await ev(`(${fileRow}).querySelector('[data-ir-ctl=more], .ir-more, [aria-haspopup=menu]').click(); true`); await waitFor(`[...document.querySelectorAll('[role=menuitem]')].some(b => b.textContent.trim() === 'Approve' && b.getClientRects().length)`, 'Approve in the row menu', 5000); };
             const menuApprove = `[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === 'Approve' && b.getClientRects().length)`;
-            const rowYes = `[...(${askRow}).querySelectorAll('button')].find(b => b.textContent.trim() === 'Approve' && b.getClientRects().length)`;
+            const rowAnswer = `(${askRow})?.querySelector('button[aria-label^="Answer the question of"]')`;
+            const openFromRow = async () => { await ev(`(${rowAnswer}).click(); true`); await waitFor(`!!${D}`, 'the question opens from its row', 8000); await ev(framesJs(5)); };
             const openAsk = async () => { await ev(`Promise.all([import(${S} + 'operator_asks.js')]).then(([m]) => m.openAskDialog(m.operatorAsks()[0])).then(() => true)`); await waitFor(`!!${D}`, 'the question dialog', 8000); await ev(framesJs(5)); };
             const dialogYes = `[...${D}.querySelectorAll('button[data-button-id]')].find(b => b.textContent.trim() === 'Approve')`;
             const errorToast = `[...document.querySelectorAll('.toast.error')].some(t => /disk is full/.test(t.textContent))`;
@@ -67,7 +69,9 @@ const LIMIT = 300;
             within(await timed(menuApprove, { row: fileRow }), ['row'], `${w} file row menu`);
 
             await scene(); await rest(askRow);
-            within(await timed(rowYes, { row: askRow }), ['row'], `${w} question row`);
+            check(await ev(`!!(${rowAnswer}) && ![...(${askRow}).querySelectorAll('button')].some(b => b.textContent.trim() === 'Approve')`), `${w}: the question's row has its Answer, and Approve only in the question it opens (task #27128)`);
+            await openFromRow();
+            within(await timed(dialogYes, { window: D, row: askRow }), ['window', 'row'], `${w} question row`);
             await waitFor(`window.__at.asks.length === 0`, 'its duplicate is closed too', 10000); await ev(framesJs(10));
             check(!(await ev(`!!(${askRow})`)), `${w}: the question is not back as its duplicate`);
 
@@ -77,7 +81,7 @@ const LIMIT = 300;
             // a list read that began before the answer lands after it: the question stays away
             await scene();
             await ev(`window.__at.readWait = 2500; window.__old = import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)); true`);
-            await ev(framesJs(5)); await ev(`(${rowYes}).click(); true`);
+            await ev(framesJs(5)); await openFromRow(); await ev(`(${dialogYes}).click(); true`);
             await waitFor(`!window.__at.asks.some(a => a.id === 41)`, 'the answer is in', 8000); await ev(`window.__old.then(() => true)`); await ev(framesJs(10));
             check(!(await ev(`!!(${askRow})`)), `${w}: a read begun before the answer does not bring the question back`);
 

@@ -252,7 +252,7 @@ async function httpJson(method, path, body, headers = {}) {
 
         // a reply button: the server posts the stored label as a click and closes the question
         await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
-        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false }); // a desktop with a mouse, as the 1280 pass above (the 390 pass left touch on: a hover-less row since task #27128 has no hover Answer)
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); /* the unseen first-run notice sits in the phone Inbox pane now (#16460) and shifts what these measure: acked on the test server */ await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
         await waitFor(`[...document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)')].some(r => r.textContent.includes('(two)'))`, 'the second question', 15000);

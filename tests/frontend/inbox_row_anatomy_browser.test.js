@@ -1,5 +1,6 @@
 // #22192: v19 question and permission anatomy at 1280 and 390.
-// Preserve command text and clipping, quick-answer order, binary choices, reply composer, glyphs, metadata, New and phone bounds.
+// Preserve command text and clipping, quick-answer order, binary choices, reply composer, glyphs, metadata, New and phone bounds. Task #27128 (the Operator 2026-12-16: question rows as tall
+// as any other): a board question's quick answers and Approve/Deny are in the question its row's Answer opens, in the same order; the row carries Answer.
 const { expandGoals } = require('./helpers/needs_ledger');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -60,9 +61,15 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
             check(rows.filter(r=>r.question).every(r=>r.icon==='Question'&&r.meta), at+'questions have the hand glyph (the Question icon of the shared row) and linked metadata');
             const permission=rows.find(r=>r.permission);
             check(permission&&permission.icon==='Permission'&&permission.command?.includes(CMD.split('\n')[0])&&permission.commandClip==='hidden', at+'permission retains its command, lock glyph (the Permission icon) and safe clipping: '+JSON.stringify(permission));
-            check(find('Which colour')?.actions.slice(0,3).join()==='Blue,Green,Red', at+'the explicit quick answers remain in order');
-            check(find('delete the old build')?.actions.some(x=>/Yes|Approve/.test(x))&&find('delete the old build')?.actions.some(x=>/No|Deny/.test(x)), at+'binary answers remain available');
-            check(find('plan fine')?.actions.includes('Answer'), at+'a plain question offers the reply composer');
+            const offersOf = async words => { await ev(`(() => { const r = [...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(words)})); [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer').click(); return true; })()`);
+                await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`, `${at}the question "${words}" opens`, 8000);
+                const got = await ev(`[...document.querySelectorAll('dialog.inbox-ask-dialog[open] .inbox-ask-offers-list button')].map(b => b.textContent.trim())`); await ev(`document.querySelector('dialog.inbox-ask-dialog[open]').close(); true`); return got; };
+            const answerOn = words => ev(`(() => { const r = [...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(words)})); return [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].filter(b => b.textContent.trim() === 'Answer').length; })()`);
+            check(await answerOn('Which colour') === 1 && await answerOn('delete the old build') === 1, at+'a question with choices has one Answer on its row');
+            const colours = await offersOf('Which colour'), yn = await offersOf('delete the old build');
+            check(colours.slice(0,3).join()==='Blue,Green,Red', at+'the explicit quick answers remain in order, in the opened question: '+JSON.stringify(colours));
+            check(yn.some(x=>/Yes|Approve/.test(x))&&yn.some(x=>/No|Deny/.test(x)), at+'binary answers remain available, in the opened question: '+JSON.stringify(yn));
+            check(await answerOn('plan fine') === 1, at+'a plain question offers the reply composer (its Answer)');
             check(rows.every(r=>r.left>=0&&r.right<=w+1), at+'rows remain within the viewport');
             check(rows.filter(r=>r.question||r.permission).every(r=>r.fresh), at+'unread records show New');
             await ev(`document.querySelector('#group-table-view .nl-permission')?.scrollIntoView({block:'center'});true`);

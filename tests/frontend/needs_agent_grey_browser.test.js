@@ -1,7 +1,8 @@
 // Task #23864 (the Operator, 2026-12-02: "keep the icons how they are, but just make them all grey instead of colors"): on Needs you, three asks from three agents draw each agent's
 // initial circle as before (its initial, its size, the name in its title) but in one grey for every agent, the white initial readable on it (4.5:1 or more), at 1280 and 390;
 // in dark each circle has a 1 px ring inside its edge, in light none (task #23872, UI/UX's SHOULD on the #23864 review).
-// Before, each agent's circle took one of eight colours from a hash of its name. The asks are the stubbed /api/operator-asks route (as in needs_ask_lines_browser). SHOT_DIR=<dir> saves a shot of each width.
+// Task #27128 (the Operator 2026-12-16: question rows as tall as any other): a phone's question row is a row like a file's, its grey circle and its asker line, so 390 checks what 1280 does,
+// and at both widths the row names its agent in words on its asker line. Before, each agent's circle took one of eight colours from a hash of its name. The asks are the stubbed /api/operator-asks route (as in needs_ask_lines_browser). SHOT_DIR=<dir> saves a shot of each width.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -29,13 +30,8 @@ const AGENTS = ['Orchestrator', 'Reviewer', 'Lead Developer'];
             } else await ev(`document.getElementById('nav-tab-hub-inbox').click(); true`);
             await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-question .ir-side > .ir-agent').length >= 3`, at + 'three ask rows with their agents', 10000);
-            if (mobile) { // a phone's ask row with its one Answer names its agent in words on its strip, no circle (mock c504dec0, QA4's MUST #1 on task #26221); its grey is the strip's
-                const words = await ev(`[...document.querySelectorAll('#group-table-view .nl-question.nl-inline-act .ir-side > .ir-agent')].filter(a => a.getClientRects().length).map(a => { const w = a.querySelector('.nl-agent-word'), d = a.querySelector('.ir-agent-dot'); return { title: a.title, word: w && w.getClientRects().length ? w.textContent : '', dot: !!(d && d.getClientRects().length), color: w ? getComputedStyle(w).color : '' }; })`);
-                for (const n of AGENTS) { const x = words.find(d => d.title === n); if (!x || x.word !== n || x.dot) problems.push(at + `${n}'s ask row names its agent in words, no circle: ${JSON.stringify(words)}`); }
-                if (new Set(words.map(d => d.color)).size !== 1) problems.push(at + 'every agent name is the same grey: ' + JSON.stringify(words));
-                if (process.env.SHOT_DIR) { fs.mkdirSync(process.env.SHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.SHOT_DIR}/agent-grey-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
-                continue;
-            }
+            const named = await ev(`[...document.querySelectorAll('#group-table-view .nl-question')].filter(r => r.getClientRects().length).map(r => { const m = r.querySelector('.nl-meta'); return m && m.getClientRects().length ? m.textContent : ''; })`);
+            for (const n of AGENTS) if (!named.some(t => t.includes(n))) problems.push(at + `${n}'s ask row names its agent in words on its asker line: ${JSON.stringify(named)}`);
             const dots = await ev(`(() => { const lum = c => { const [r, g, b] = (c.match(/[\\d.]+/g) || []).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
                 return [...document.querySelectorAll('#group-table-view .nl-question .ir-side > .ir-agent')].filter(a => a.getClientRects().length).map(a => { const d = a.querySelector('.ir-agent-dot'), cs = getComputedStyle(d), r = d.getBoundingClientRect(), L1 = lum(cs.backgroundColor), L2 = lum(cs.color);
                     return { title: a.title, initial: d.textContent, bg: cs.backgroundColor, inline: d.style.background, round: cs.borderRadius, w: Math.round(r.width), h: Math.round(r.height), contrast: Math.round(100 * (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05)) / 100 }; }); })()`);
@@ -57,5 +53,5 @@ const AGENTS = ['Orchestrator', 'Reviewer', 'Lead Developer'];
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'the agent circles on Needs you:\n  ' + problems.join('\n  '));
-    console.log('PASS every agent\'s circle on Needs you is one readable grey, its initial and size kept, at 1280; at 390 an ask row names its agent in grey words (task #26221)');
+    console.log('PASS every agent\'s circle on Needs you is one readable grey, its initial and size kept, at 1280 and 390, and each ask row names its agent (task #27128)');
 })().catch(e => { console.error(e); process.exit(1); });

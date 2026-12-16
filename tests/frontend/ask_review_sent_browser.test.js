@@ -1,5 +1,5 @@
 // #15078 (the Beta walk): a question about a task in review has Approve and Request changes (the board's own state, never the words), a plain Send reply says "Reply sent", an older question of an agent that asked
-// again says "Older" in its dialog with Dismiss first, and the Needs you All pill no longer says "0 of 6" for the welcome cards. 1280 and 390 px; the asks and the reply route are stubbed in the page (as in ask_dialog_dismiss_browser).
+// again says "Older" in its dialog with Dismiss first, and the Needs you All pill no longer says "0 of 6" for the welcome cards. Each question opens from its row's own Answer (the row's hover at 1280, its pill at 390; task #27128). 1280 and 390 px; the asks and the reply route are stubbed in the page (as in ask_dialog_dismiss_browser).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -50,10 +50,10 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(() => { const now = performance.now.bind(performance), timer = window.setTimeout.bind(window); window.__askFeedbackClock = { now, timer, held: [] }; const at = now(); performance.now = () => at; window.setTimeout = (fn, ms, ...args) => { if (ms === 150) { window.__askFeedbackClock.held.push(() => fn(...args)); return 0; } return timer(fn, ms, ...args); }; return true; })()`);
             const lead = []; // two Lead questions: the older one (asked again since) and the newer one about the task in review
             for (const i of [0, 1]) {
-                await ev(`[...document.querySelectorAll('.nl-actions button[aria-label="Answer the question of Lead"]')][${i}].click(); true`);
+                await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => r.querySelector('button[aria-label="Answer the question of Lead"]')).filter(Boolean)[${i}].click(); true`);
                 await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open]')`, at + 'a Lead question opens', 4000);
                 lead.push(await btns());
-                const ready = await ev(`[...document.querySelectorAll('.nl-actions button[aria-label="Answer the question of Lead"]')].every(b => !b.disabled && !b.closest('.nl-row').hasAttribute('aria-busy'))`);
+                const ready = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => r.querySelector('button[aria-label="Answer the question of Lead"]')).filter(Boolean).every(b => !b.disabled && !b.closest('.nl-row').hasAttribute('aria-busy'))`);
                 assert.equal(ready, true, at + 'Answer is usable as soon as its dialog has opened, without a leftover minimum-feedback timer');
                 await closeDlg();
             }
@@ -63,7 +63,7 @@ const { coralReady } = require('./helpers/wait');
                 check(at + 'the older question: Dismiss comes first in the footer', older.footer[0] === 'Dismiss, no reply', JSON.stringify(older));
                 check(at + 'the older question has no Approve', !older.sendrow.includes('Approve'), JSON.stringify(older));
             }
-            await ev(`[...document.querySelectorAll('.nl-actions button[aria-label="Answer the question of Lead"]')][${olderAt === 0 ? 1 : 0}].click(); true`);
+            await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => r.querySelector('button[aria-label="Answer the question of Lead"]')).filter(Boolean)[${olderAt === 0 ? 1 : 0}].click(); true`);
             await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open]')`, at + 'the newer Lead question opens', 4000);
             const t = await btns();
             check(at + 'a task in review: Approve and Request changes beside Send reply', !!t && t.sendrow.includes('Approve') && t.sendrow.includes('Request changes'), JSON.stringify(t));

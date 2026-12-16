@@ -206,9 +206,9 @@ export function needsLedger(cfg) {
         return box;
     }
     function rowNode(row, depth, ctx) {
-        const a = about(row), isQuestion = question(row), isPermission = permission(row), file = !!row.review, key = keyOf(row), fresh = !!unread(row), wait = cfg.agentWait?.(row) || null; // wait: a row on Waiting on an agent (task #23162)
+        const a = about(row), isQuestion = question(row), isPermission = permission(row), file = !!row.review, key = keyOf(row), fresh = !!unread(row), wait = cfg.agentWait?.(row) || null, ask = isQuestion && !wait && !!row.operatorAsk && !cfg.askInRow?.(row); // wait: a row on Waiting on an agent (task #23162); ask: a question to the Operator (a check's or an automation's approval keeps its row: its script and card are read before Approve), one row as tall as a file's: its options, reply box and words past the first line are in the question it opens (task #27128)
         const words = safe(cfg.words(row)).replace(/^\s*@Operator\s*:?\s*/i, ''), lines = words.split('\n').filter(Boolean);
-        const title = wait?.title ? safe(wait.title) : file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));
+        const title = wait?.title ? safe(wait.title).replace(/^\s*@Operator\s*:?\s*/i, '') : file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));
         // a goal's plan card says the goal, not its file name, or 'Plan' when it serves none (#19273, kept from the table, #22206); a prompt says who asks and its command is L3 (mock v4)
         const context = [], extra = el('div', 'nl-body-extra');
         const command = words.replace(/^Wants to (?:run|edit a file outside its folder):\s*/i, '').trim();
@@ -224,10 +224,10 @@ export function needsLedger(cfg) {
         const whole = file ? null : cfg.questionExtra?.(row); // a question's, or a terminal dialog's line the server cut (walk 5, task #23400): Show all reads it whole
         if (!file && !isQuestion && !isPermission && words && words.trim() !== title.trim() && !whole?.querySelector?.('.inbox-ask-whole')) { extra.append(el('div', 'nl-other-text', words)); } /* a click on its words opens the row: the row library passes a body's empty clicks to the row (task #24162) */
 
-        if (isQuestion && lines.length > 1) { const box = el('div', 'nl-question-box'); cfg.questionBox(box, row, lines.slice(1).join('\n')); extra.append(box); }
+        if (isQuestion && lines.length > 1 && !ask) { const box = el('div', 'nl-question-box'); cfg.questionBox(box, row, lines.slice(1).join('\n')); extra.append(box); }
         if (whole) extra.append(whole); // opened, the whole words take the cut line's place: said once
         let actionNode = file ? null : actions(row), answerOnly = null;
-        const extras = [{ label: file ? 'Open file' : isPermission ? 'Open terminal' : isQuestion ? 'Open question' : 'Open', run: () => isPermission ? cfg.openTerminal(row) : open(row) }];
+        const extras = [{ label: file ? 'Open file' : isPermission ? 'Open terminal' : isQuestion ? 'Open question' : 'Open', run: c => isPermission ? cfg.openTerminal(row) : open(row, c?.closest?.('.nl-row')), ...(ask ? { ariaLabel: `Answer the question of ${safe(name(row))}` } : {}) }];
         if (actionNode instanceof Node) {
             actionNode.classList.add('nl-actions');
             for (const b of actionNode.querySelectorAll('button')) {
@@ -238,6 +238,8 @@ export function needsLedger(cfg) {
             const shown = [...actionNode.querySelectorAll('button')].filter(b => !b.hidden && !b.closest('.inbox-row-more'));
             if (isQuestion && shown.length === 1 && shown[0].textContent.trim() === 'Write an answer' && !actionNode.classList.contains('inbox-yesno-actions')) { answerOnly = shown[0]; answerOnly.textContent = 'Answer'; actionNode.classList.add('nl-answer-only'); } // A plain question offers Answer at rest, like onboarding.
             if (isQuestion) actionNode.addEventListener('click', e => { const b = e.target.closest('button'); if (['Write an answer', 'Answer'].includes(b?.textContent.trim())) cfg.readQuestion(row); }, { capture: true });
+            if (ask) { const reply = shown.find(b => /^(Write an answer|Answer)$/.test(b.textContent.trim())), said = actionNode.querySelector('.inbox-review-error'), keep = el('div', 'nl-actions nl-answer-only'); keep.addEventListener('click', () => cfg.readQuestion(row), { capture: true });
+                if (reply && (isPhoneLayout() || matchMedia('(hover: none)').matches)) { reply.textContent = 'Answer'; keep.append(reply); } if (said?.textContent) keep.append(said); answerOnly = keep.firstChild === reply ? reply : null; actionNode = keep.firstChild ? keep : null; } // a phone or a touch screen keeps Answer as the row's pill; a mouse has it in the row's hover, and a failed Dismiss still says why
         } else actionNode = null;
         if (file) { const dismiss = bulkActions.find(x => x.label === 'Dismiss'); if (dismiss && !dismiss.hidden?.([row]) && !dismiss.disabled?.([row])) extras.push({ label: 'Dismiss', run: () => dismiss.run([row]) }); }
         extras.push(...(cfg.secondaryActions?.(row) || []).map(entry => ({ ...entry, run: opener => entry.run(opener) })));
@@ -249,8 +251,8 @@ export function needsLedger(cfg) {
             hover = [...(save ? [{ label: 'Save for later', icon: 'bookmark', run: () => saveFile(row, save) }] : []), ...(read ? [{ label: fresh ? 'Mark read' : 'Mark unread', run: () => read.run([row]) }] : []), ...all.filter(x => x.label === 'Dismiss')];
             more = [...(cfg.decideFile?.(row) || []), ...all.filter(x => x.label === 'Open file' || x.label === 'Dismiss')]; // and the file's decisions, Approve and Request changes, as its review view has them (task #26694)
         } else {
-            const SHORT = { 'Answered in chat': 'In chat', 'Open terminal': 'Terminal' }; // the mock's hover words; the ⋯ keeps the whole name
-            const pickOf = isPermission ? ['Open terminal', 'Dismiss'] : isQuestion ? ['Answered in chat', 'Dismiss', 'Remove from Needs you'] : null;
+            const SHORT = { 'Answered in chat': 'In chat', 'Open terminal': 'Terminal', 'Open question': 'Answer' }; // the mock's hover words; the ⋯ keeps the whole name
+            const pickOf = isPermission ? ['Open terminal', 'Dismiss'] : isQuestion ? [...(ask ? ['Open question'] : []), 'Answered in chat', 'Dismiss', 'Remove from Needs you'] : null;
             hover = [...all.filter(x => (!pickOf || pickOf.includes(x.label)) && !inBody.has(x.label)).sort((x, y) => (pickOf ? pickOf.indexOf(x.label) - pickOf.indexOf(y.label) : 0)).map(x => ({ ...x, label: SHORT[x.label] || x.label, title: x.label }))];
             if (isPhoneLayout()) hover = hover.filter(h => !all.some(x => x.label === h.title)); // a phone's ⋯ lists the hover actions too: there each step is listed once, by its whole name
             more = all; // at a mouse the ⋯ names each step in full beside the hover's short words
@@ -268,7 +270,7 @@ export function needsLedger(cfg) {
         }
         const inline = !!(answerOnly || actionNode?.classList?.contains('nl-review-only')); // one compact action beside the strip, not a block of its own (task #26221)
         const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${inline ? ' nl-inline-act' : ''}${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
-            select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: () => openRow(row) }, context,
+            select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: n => openRow(row, n) }, context,
             body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: (wait ? wait.chip : statusOf(row, isQuestion, isPermission, fresh)) || undefined, unread: fresh, time: at(row) ? { at: at(row) } : undefined, actions: hover, more };
         m.kindTone = ['proposal', 'goal_done'].includes(row.waiting_kind) || row.goalDone || /^plan-goal-\d+\.md$/i.test(row.review?.name || '') ? 'purple' : row.waiting_kind === 'run' ? 'red' : file ? 'blue' : isQuestion || isPermission ? 'amber' : 'neutral';
         if (wait?.kindLabel) m.kindLabel = wait.kindLabel; // an answered ask's icon is named for what the row is (#20067 row 14)
@@ -279,7 +281,6 @@ export function needsLedger(cfg) {
         const node = modeRows.rowOf(m).row, box = alias(node, m, fresh);
         if (file) node.dataset.inboxReview = row.review.reviewKey || `${row.review.team}:${row.review.id}`;
         if (row.operatorAsk) node.dataset.inboxAsk = askFeedbackKey(row.operatorAsk);
-        if (inline && isQuestion && agent?.name) node.querySelector(':scope > .ir-side > .ir-agent')?.append(el('span', 'nl-agent-word', agent.name)); // a phone's question row names its agent at the start of its one meta line (task #26221, mock c504dec0); hidden elsewhere
         const old = kept(node, m, [row]); gloss(old || node, { server: cfg.server(row), board: about(row).team }, '.ir-name,.ir-quote-line,.ir-body'); if (old) return old; // the same row: the one on the page stays, with its glossary words and any action under way
         checks.push({ input: box, items: [row] });
         restoreInboxAction(node);
@@ -302,7 +303,7 @@ export function needsLedger(cfg) {
         if (!story.hidden) { fill(); for (const b of node.querySelectorAll('.ir-hover button')) if (b.textContent.trim() === 'Story') b.setAttribute('aria-pressed', 'true'); }
         return { node, story };
     }
-    const openRow = row => { if (row.review) keepPlaceAfterViewer(row); open(row); };
+    const openRow = (row, n) => { if (row.review) keepPlaceAfterViewer(row); open(row, n); };
     /** A file decided in the viewer leaves the list: when the viewer closes on a list without it, the list is where it was and the keyboard is on its neighbour (the next row, or the one before
      *  at the end), not on the page (#11558, the table's keepPlace, kept on the ledger: #22206). A file closed undecided keeps its row, and the viewer gives the keyboard back to it as before. */
     function keepPlaceAfterViewer(row) {

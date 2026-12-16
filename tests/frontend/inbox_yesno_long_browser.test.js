@@ -1,6 +1,7 @@
 // A yes/no question (coral-board post --ask ... --yes-no) shows Approve and Deny on its Needs you row whatever its length (task #25872, the Windows team's v2.1.38 check: a 6-point plan question showed only
 // Answer, and their Operator sat 22 min twice). The #19833 Security MUST stays: the row shows every word of it (about 12 lines, scrolled in place), and a question the server itself cut keeps only Answer.
-// Real server and a stood-in agent; 1280 and 390 px.
+// Task #27128 (the Operator 2026-12-16: question rows as tall as any other): Approve and Deny, and every word, are in the question the row's Answer opens, not on the row; the row is one
+// line with Answer (a question the server cut still has no Approve or Deny on its row). Real server and a stood-in agent; 1280 and 390 px.
 const assert = require('node:assert/strict');
 const { launchStandIn } = require('./helpers/stand_in_agent');
 const BASE = require('./test_base').BASE;
@@ -47,25 +48,27 @@ async function httpJson(method, path, body, headers = {}) {
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
             const rowOf = first => `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(first)}))`;
-            const shown = row => ev(`[...(${row}).querySelectorAll('button.inbox-approve-action, button.inbox-deny-action, button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility === 'visible').map(b => b.textContent.trim()).filter(t => /^(Approve|Deny|Answer|Write an answer)$/.test(t))`);
+            const onRow = row => ev(`(() => { const r = ${row}; return { yn: [...r.querySelectorAll('button')].map(b => b.textContent.trim()).filter(t => /^(Approve|Deny)$/.test(t)), answer: [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].filter(b => b.textContent.trim() === 'Answer').length, box: !!r.querySelector('.nl-question-box') }; })()`);
             const L = rowOf(`Approve plan ${width}?`), Sh = rowOf(`Ship notes ${width}?`), C = rowOf(`Merge cut ${width}?`);
             await waitFor(`!!(${L}) && !!(${Sh}) && !!(${C})`, width + ': the three questions have rows', 15000);
-            if (width >= 768) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 895 }); // at rest: no pointer over a row
-            const got = { long: await shown(L), short: await shown(Sh), cut: await shown(C) };
-            assert.deepEqual(got.long.filter(t => t === 'Approve' || t === 'Deny'), ['Approve', 'Deny'], width + ': the 6-point question has Approve and Deny on its row: ' + JSON.stringify(got));
-            assert.deepEqual(got.short.filter(t => t === 'Approve' || t === 'Deny'), ['Approve', 'Deny'], width + ': a short multi-line one too: ' + JSON.stringify(got));
-            assert.ok(!got.cut.includes('Approve') && !got.cut.includes('Deny') && got.cut.includes('Answer'), width + ': a question the server cut keeps only Answer (#19833): ' + JSON.stringify(got));
-            const box = await ev(`(() => { const b = (${L}).querySelector('.nl-question-box'); if (!b) return null; const lh = parseFloat(getComputedStyle(b).lineHeight); return { capped: b.classList.contains('nl-question-capped'), last: b.textContent.includes('Step 6 of plan ${width}'), h: b.clientHeight, sh: b.scrollHeight, lh, tab: b.tabIndex }; })()`);
-            assert.ok(box && box.capped && box.last && box.tab === 0, width + ': every word is in the row, in a box the keyboard can scroll: ' + JSON.stringify(box));
-            assert.ok(box.h <= 12 * box.lh + 24, width + ': the box is at most about 12 lines high: ' + JSON.stringify(box));
-            if (process.env.CORAL_SCREENSHOT_DIR) { const fs = require('node:fs'); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); await ev(`(${L}).scrollIntoView({ block: 'start', behavior: 'instant' }); true`); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/yesno-long-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
-            if (width === 1280) { // Approve on the long row answers Yes in one click, no dialog
-                await ev(`(${L}).querySelector('button.inbox-approve-action').click(); true`);
+            const got = { long: await onRow(L), short: await onRow(Sh), cut: await onRow(C) };
+            for (const k of ['long', 'short', 'cut']) assert.deepEqual(got[k], { yn: [], answer: 1, box: false }, width + `: the ${k} question is one row with Answer, no Approve or Deny and no box on it: ` + JSON.stringify(got));
+            const opened = async row => { await ev(`[...(${row}).querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer').click(); true`);
+                await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-text')`, width + ': the question opens', 8000);
+                return ev(`(() => { const d = document.querySelector('dialog.inbox-ask-dialog[open]'); return { text: d.querySelector('.inbox-ask-text').textContent, yn: [...d.querySelectorAll('.inbox-ask-offers-list button')].map(b => b.textContent.trim()) }; })()`); };
+            const box = await opened(L);
+            assert.ok(box.text.includes(`Step 1 of plan ${width}`) && box.text.includes(`Step 6 of plan ${width}`), width + ': the opened 6-point question says every word: ' + JSON.stringify(box.text.slice(-200)));
+            assert.deepEqual(box.yn, ['Approve', 'Deny'], width + ': the opened 6-point question has Approve and Deny (task #25872): ' + JSON.stringify(box));
+            if (process.env.CORAL_SCREENSHOT_DIR) { const fs = require('node:fs'); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/yesno-long-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
+            if (width === 1280) { // Approve in the opened question answers Yes in one more click
+                await ev(`[...document.querySelectorAll('dialog.inbox-ask-dialog[open] .inbox-ask-offers-list button')].find(b => b.textContent.trim() === 'Approve').click(); true`);
                 await waitFor(`!(${L})`, '1280: the row goes after Approve', 8000);
-                assert.equal(await ev(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`), false, '1280: no dialog opened');
+                await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')`, '1280: the question closes after Approve', 8000);
                 assert.ok(!(await mine()).some(a => a.id === ids.long), '1280: the question is closed');
-            }
-            console.log(`PASS ${width}: ${JSON.stringify(got)} box ${JSON.stringify(box)}`);
+            } else await ev(`document.querySelector('dialog.inbox-ask-dialog[open]').close(); true`);
+            const sh = await opened(Sh); await ev(`document.querySelector('dialog.inbox-ask-dialog[open]').close(); true`);
+            assert.deepEqual(sh.yn, ['Approve', 'Deny'], width + ': a short multi-line one has Approve and Deny when opened too: ' + JSON.stringify(sh));
+            console.log(`PASS ${width}: ${JSON.stringify(got)} opened ${JSON.stringify(box.yn)}`);
         }
         console.log('PASS inbox_yesno_long');
     } finally { try { await restoreLaunchNotice(evp); } catch (e) {} if (standIn) await standIn.stop().catch(() => {}); if (evp) await removeBoards(evp, [B]).catch(() => {}); if (client) await client.close().catch(() => {}); }

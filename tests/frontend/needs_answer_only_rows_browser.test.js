@@ -1,6 +1,7 @@
 // #26328: deleting a board reserves its name until server restart.
 const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-// #23418: plain questions offer Answer at rest at both widths, with no duplicate hover action.
+// #23418, task #27128: a plain question offers one Answer: at 390 the strip's pill at rest, at 1280 the row's hover (the Operator: question rows as tall as any other, 2026-12-16),
+// never both; it opens the question.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -33,13 +34,20 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 return { h: Math.round(b.height), tail: Math.round(b.bottom - lowest - pad), kept, extra, body: btn('.nl-body .nl-actions button', ['Answer']), hover: btn('.nl-hover-actions button', ['Write an answer', 'Answer']) }; })`;
             const rest = await ev(read);
             assert.equal(rest.length, 3, `${w}: three question rows ` + JSON.stringify(rest));
-            assert.ok(rest.every(r => r.body === 1 && r.hover === 0), `${w}: Answer is in the row at rest, with no duplicate hover action ` + JSON.stringify(rest));
-            await ev(`document.querySelector('${T} .nl-question .nl-answer-only button').click();true`);
+            if (mobile) assert.ok(rest.every(r => r.body === 1 && r.hover === 0), `${w}: Answer is the strip's pill at rest, with no duplicate hover action ` + JSON.stringify(rest));
+            else {
+                assert.ok(rest.every(r => r.body === 0 && r.hover === 0), `${w}: a question row at rest shows no Answer (it is in the row's hover) ` + JSON.stringify(rest));
+                const at = await ev(`(() => { const b = document.querySelector('${T} .nl-row.nl-question').getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`);
+                await Input.dispatchMouseEvent({ type: 'mouseMoved', x: at.x, y: at.y }); await ev(framesJs(3));
+                const hovered = (await ev(read))[0];
+                assert.ok(hovered.hover === 1 && hovered.body === 0, `${w}: the hovered row shows one Answer, in its hover, and none in its body ` + JSON.stringify(hovered));
+            }
+            await ev(`(() => { const r = document.querySelector('${T} .nl-row.nl-question'), b = [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].find(x => x.textContent.trim() === 'Answer' && x.getClientRects().length); b.click(); return true; })()`);
             await waitFor(`[...document.querySelectorAll('dialog[open], [role=dialog]')].some(d => d.getClientRects().length && /Which berth size/.test(d.textContent))`, `${w}: Answer opens the question`, 6000);
             await ev(`(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) d.close(); return true; })()`);
             console.log(`ok ${w}`);
         }
         assert.deepEqual(failures, [], 'a question with no choices keeps no empty line');
-        console.log('PASS plain questions offer one Answer control at rest at both widths');
+        console.log('PASS plain questions offer one Answer: the pill at 390, the hover at 1280');
     } finally { await removeBoards(ev, ["qa22359" + __boardRun]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

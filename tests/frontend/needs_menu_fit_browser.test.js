@@ -3,7 +3,7 @@
 // when the Inbox is the first page, so on a phone the menu was anchored to the whole main stage, 242 px off to the right, and opening it scrolled the page sideways to reach it (the stage was 632 px wide in a 390 px window).
 // On the row library (task #22474) a row's ⋯ is .ir-more, and its menu ([role=menu], built on its first open) is placed fixed against the dots by menu_button.js; on a computer the row's hover bar (.ir-hover, over the
 // status and time) holds its actions and the ⋯ while the pointer or the keyboard is on it; on a phone the strip shows only the ⋯. At 1280 with 32 px text the menu checks run on the hover bar's ⋯ (task #22379's narrow row:
-// the library keeps the title's room, as its right-side slots are fixed), at 1280 with 16 px text the hover bar itself is checked, on the permission prompt's row (its clipping waits on task #22472): a plain question's Answer is in the row at rest, with no hover copy, since task #23418.
+// the library keeps the title's room, as its right-side slots are fixed), at 1280 with 16 px text the hover bar itself is checked, on the permission prompt's row (its clipping waits on task #22472): a plain question's Answer is in its hover bar on a computer and in its strip on a phone, the question opening with its choices (task #27128; before, since task #23418, it sat in the row at rest).
 // 1280 (16 and 32 px text) and 390 px: the stage fits its window before and after, its scroll position stays 0, the menu hangs from its dots (its fixed rectangle is within 4 px of the dots, or clamped at the viewport edge, #12383; it is under the
 // dots, or above them, and spans their column), the whole menu (or the hover actions) is on the screen and every item takes a real
 // pointer click, Escape closes the phone menu; a permission prompt's choices are never clipped. A file row has no ⋯ or row buttons by design (its review decisions are in the viewer it opens, needs_ledger_browser), so the old
@@ -40,7 +40,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`[...document.querySelectorAll('${T} .nl-row')].filter(n => n.getClientRects().length).length === 5`, at + 'three reviews, a prompt and a question', 15000); await ev(framesJs(6));
             const one = `document.querySelector('${T} .nl-row.nl-question')`;
-            const hov = `document.querySelector('${T} .nl-row.nl-permission')`; // the row whose hover bar is checked at a mouse: a prompt keeps Terminal there, while a plain question's Answer sits in the row at rest since task #23418
+            const hov = `document.querySelector('${T} .nl-row.nl-permission')`; // the row whose hover bar is checked at a mouse: a prompt keeps Terminal there, as a plain question's hover bar holds its Answer (task #27128; in the row at rest from task #23418)
             const ms = `document.getElementById('main-stage')`;
             await waitFor(`document.querySelectorAll('${T} .nl-permission .inbox-answer').length === 2`, at+'prompt choices');
             await shot(`answers-${w}-${font}`);
@@ -51,7 +51,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             let targets;
             const menuRow = mobile || font === 32; // the ⋯ menu's checks: a phone's strip, and the hover bar's ⋯ at 32 px text (task #22379)
             const mode = await ev(`(() => { const d = e => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0, ctl = r => [...r.querySelectorAll('.ir-hover > .btn:not(.ir-more)')].some(d), q = ${one}, p = ${hov}; return { more: d(q.querySelector('.ir-more')), hover: ctl(q), answer: [...q.querySelectorAll('.nl-actions button')].some(b => d(b) && b.textContent.trim() === 'Answer'), prompt: ctl(p) }; })()`);
-            assert.deepEqual(mode, { more: true, hover: false, answer: true, prompt: !mobile }, at + "a plain question shows Answer in the row at rest and its ⋯, with no hover copy of Answer (task #23418); " + (mobile ? "a phone's prompt shows no hover controls: " : "the prompt row has its hover controls: ") + JSON.stringify(mode));
+            assert.deepEqual(mode, { more: true, hover: !mobile, answer: mobile, prompt: !mobile }, at + (mobile ? "a plain question shows Answer in its strip and its ⋯ (task #27128); " : "a plain question has its ⋯ and its Answer in the hover bar, none in the row at rest (task #27128: the row is as tall as any other); ") + (mobile ? "a phone's prompt shows no hover controls: " : "the prompt row has its hover controls: ") + JSON.stringify(mode));
             const OPEN = `document.querySelector('${T} .ir-more[aria-expanded=true]')`, MENU = `document.getElementById(${OPEN}?.getAttribute('aria-controls') || '-')`;
             if (menuRow) {
                 await ev(`${one}.querySelector('.ir-more').focus(); true`); await ev(framesJs(3));

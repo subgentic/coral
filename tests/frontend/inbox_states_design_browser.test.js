@@ -1,5 +1,6 @@
 // The approved Inbox list's other states (#19833, the mocks' sections 2 and 3): the Permission and Yes/No kind chips, the New version and new-comments badges, a sent-back file, the command block of a
 // permission, the bulk selection bar, the footer of a list that has more, the Muted line and the While you were away strip; and the earlier-versions popover. 1280 and 390, dark and light.
+// Task #27128 (the Operator 2026-12-16: question rows as tall as any other): a Yes/No ask's Approve and Deny, and its every word, are in the question its row's Answer opens.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -47,8 +48,13 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await new Promise(r => setTimeout(r, 600)); // sleep-ok: the list's first paint and the kind icons settle
         await ev(framesJs(10));
         const text = await ev(`document.querySelector('${T}').innerText`);
-        const yn = await ev(`(() => { const rows = [...document.querySelectorAll('${T} .nl-row')]; const has = re => rows.filter(r => re.test(r.textContent) && r.querySelector('.inbox-deny-action')).length; return { short: has(/Tag v2\\.1\\.1/), long: has(/Ship it\\? x{600}/), longRow: rows.filter(r => /Ship it\\? x{50}/.test(r.textContent)).length }; })()`);
-        check(yn.short === 1 && yn.longRow >= 1 && yn.long === 1, `Approve/Deny on a Yes/No ask of any length, its row saying every word (task #25872; a question the server cut keeps only Answer: inbox_yesno_long): ${JSON.stringify(yn)}`);
+        const ynOpened = async re => { const found = await ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row')].find(r => ${re}.test(r.textContent)); if (!r) return false; [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer')?.click(); return true; })()`);
+            if (!found || !(await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`, 'the Yes/No question opens', 8000).then(() => true, () => false))) return { found, yn: [] };
+            const got = await ev(`(() => { const d = document.querySelector('dialog.inbox-ask-dialog[open]'); return { yn: [...d.querySelectorAll('.inbox-ask-offers-list button')].map(b => b.textContent.trim()), whole: /Ship it\\? x{600}|Tag v2\\.1\\.1 from 64e10a3604 now that all 353 CDP suites are green/.test(d.querySelector('.inbox-ask-text')?.textContent || '') }; })()`);
+            await ev(`document.querySelector('dialog.inbox-ask-dialog[open]').close(); true`); await ev(framesJs(2)); return { found, ...got }; };
+        const onRows = await ev(`[...document.querySelectorAll('${T} .nl-row')].filter(r => /Tag v2\\.1\\.1|Ship it\\?/.test(r.textContent)).map(r => r.querySelectorAll('.inbox-deny-action, .inbox-approve-action').length)`);
+        const yn = { rows: onRows, short: await ynOpened('/Tag v2\\.1\\.1/'), long: await ynOpened('/Ship it\\? x{50}/') };
+        check(yn.rows.length === 2 && yn.rows.every(n => n === 0) && ['short', 'long'].every(k => yn[k].whole && yn[k].yn.join() === 'Approve,Deny'), `Approve/Deny on a Yes/No ask of any length, in the question its row opens, which says every word (tasks #25872, #27128; a question the server cut: inbox_yesno_long): ${JSON.stringify(yn)}`);
         check(/version 3/.test(text) && /2 new comments/.test(text), `the change badges are in the rows (the ledger says 'version 3' beside the name, #22094): ${text.slice(0, 200)}`);
         for (const theme of ['dark', 'light']) {
             await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`); await ev(framesJs(10));

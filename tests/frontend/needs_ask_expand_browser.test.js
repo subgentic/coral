@@ -1,4 +1,5 @@
-// #22094: board questions are complete in place, replacing preview/Show all/less.
+// #22094: board questions are complete, with no preview/Show all/less. Task #27128 (the Operator 2026-12-16: question rows as tall as any other): a question's row is its first line, one title
+// line with no question box; the complete question, its numbered steps one to a line, is in the question the row opens (the checks below that once read the row's box read the opened question).
 // Replacement checks: full separate bodies, numbered lines, safe width/no overlap and real Enter/Space group folding with focus retained. Agent asynchronous expansion remains in needs_agent_ask_expand.
 // #14617: a question longer than the preview (500 characters) is opened IN PLACE in its Needs you row: a Show all button after it (only on a long one), 44 px at 390, aria-expanded; opened, the row says every word the Operator's list carries and nothing is cut; Show less closes it. Real clicks and taps, 1280 and 390 px; the Operator's questions are the stubbed /api/operator-asks route (as needs_long_question).
 // The rows' answer buttons stay inside their own row and no row overlaps the next, opened or shut.
@@ -51,18 +52,23 @@ const PLAN = 'Plan for the Reading List app (task #1) — OK to proceed? 1) Scop
             await waitFor(`(() => { const b = document.querySelector('#group-table-view .inbox-answer'); if (!b) return false; if (window.__seen !== b) { window.__seen = b; window.__seenAt = performance.now(); return false; } return performance.now() - window.__seenAt > 500; })()`, `${w}: the table has settled (the same choice for half a second)`, 8000);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 6`, `${w}: six rows (two agents, four questions)`, 8000);
 
-            // Board questions now show their complete body immediately. There is no
-            // Show all/less control to hide words.
+            // Board questions are one row each; the opened question has every word, with no Show all/less control to hide any.
             const askRow = who => `[...document.querySelectorAll('#group-table-view .nl-question')].find(row => row.querySelector('.nl-meta .agent-link, .nl-meta .agent-name')?.textContent.trim() === ${JSON.stringify(who)})`;
-            const words = who => ev(`(() => { const row = ${askRow(who)}; return row.querySelector('.nl-title').textContent + (row.querySelector('.nl-question-box') ? '\\n' + row.querySelector('.nl-question-box').textContent : ''); })()`);
+            const rowShape = who => ev(`(() => { const row = ${askRow(who)}, t = row.querySelector('.nl-title'); return { lines: (t => { const tops = [], w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1) tops.push(x.top); } tops.sort((a, b) => a - b); return tops.filter((v, i) => i === 0 || v - tops[i - 1] > 6).length; })(row.querySelector('.ir-name') || t), box: !!row.querySelector('.nl-question-box') }; })()`); // its text's lines (the title box at 390 holds 44 px of tap padding)
+            const words = async who => { await ev(`(() => { const row = ${askRow(who)}; [...row.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer').click(); return true; })()`);
+                await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-text')`, `${w}: the question of ${who} opens`, 8000);
+                const t = await ev(`document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-text').innerText`); await ev(`document.querySelector('dialog.inbox-ask-dialog[open]').close(); true`); await ev(framesJs(2)); return t; };
+            for (const who of ['Designer', 'Tester', 'Dev']) assert.deepEqual(await rowShape(who), { lines: 1, box: false }, w + `: the question of ${who} is one title line on its row, no question box`);
             const designer = await words('Designer'), tester = await words('Tester');
-            assert.equal(designer.replace(/\s+/g,' ').trim(), PLAN.repeat(2).replace(/\s+/g,' ').trim(), w + ': every word is already available in the long question');
-            assert.ok(designer.endsWith('after a reload.') && !designer.endsWith('…') && !/@Operator/.test(designer), w + ': complete body has no cut marker or repeated address');
-            assert.ok(/\n1\) Scope/.test(designer) && /\n2\) Stack/.test(designer) && /\n3\) Screens/.test(designer), w + ': numbered steps retain separate lines');
+            const plainWords = t => t.replace(/(^|\s)\d\)(?=\s)/g, ' ').replace(/\s+/g, ' ').trim(); // the steps' numbers are the list's own markers in the opened question
+            assert.equal(plainWords(designer), plainWords(PLAN.repeat(2)), w + ': every word is available in the opened long question');
+            assert.ok(designer.trim().endsWith('after a reload.') && !designer.includes('…') && !/@Operator/.test(designer), w + ': complete body has no cut marker or repeated address');
+            const lineOf = k => designer.split('\n').findIndex(l => l.includes(k));
+            assert.ok(lineOf('Scope:') >= 0 && lineOf('Scope:') < lineOf('Stack:') && lineOf('Stack:') < lineOf('Screens:'), w + ': numbered steps retain separate lines in the opened question: ' + JSON.stringify(designer.slice(0, 300)));
             assert.ok(tester.includes('a different question from the Designer'), w + ': the second long question remains independently complete');
-            assert.equal(await ev(`${askRow('Dev')}.querySelector('.inbox-ask-expand')`), null, w + ': short board questions need no expansion control');
-            const cap = await ev(`(() => { const row = ${askRow('Designer')}, q = row.querySelector('.nl-question-box'), p = document.createElement('span'); p.style.cssText = 'position:absolute;visibility:hidden;width:90ch;font:' + getComputedStyle(q).font; q.append(p); const ninety = p.getBoundingClientRect().width; p.remove(); const r = row.getBoundingClientRect(), next = row.nextElementSibling?.getBoundingClientRect(); return { width:q.getBoundingClientRect().width,ninety,overlap:!!next&&r.bottom>next.top+1,overflow:document.documentElement.scrollWidth>innerWidth+1 }; })()`);
-            assert.ok(cap.width <= cap.ninety + 1 && !cap.overlap && !cap.overflow, w + ': full body stays readable and does not overlap the next row: ' + JSON.stringify(cap));
+            assert.equal(await ev(`document.querySelector('#group-table-view .inbox-ask-expand')`), null, w + ': no question needs an expansion control');
+            const cap = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .nl-row')].filter(r => r.getClientRects().length); return { overlap: rows.some((r, i) => rows[i + 1] && r.getBoundingClientRect().bottom > rows[i + 1].getBoundingClientRect().top + 1), overflow: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
+            assert.ok(!cap.overlap && !cap.overflow, w + ': no row overlaps the next and nothing is wider than the screen: ' + JSON.stringify(cap));
             assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-question')].filter(r => r.closest('.nl-group-body')).length + document.querySelectorAll('#group-table-view .nl-group-toggle').length`), 0, w + ': questions with no goal are rows of their own, no group to fold (task #23894)');
             await shot(`ask-complete-${w}`);
         }

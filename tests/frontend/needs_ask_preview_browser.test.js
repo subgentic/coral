@@ -1,5 +1,6 @@
 // A question's rows in Needs you are plain-text previews, so the Markdown the asker wrote is shown as its words (#12152): "**nothing**" reads "nothing", a list item loses its dash, a link is its text, code its text. The
-// name on the top line and the second line under it, at 1280 and 390 px; the dialog still renders the Markdown (ask_item_browser). The route is stubbed (as in operator_asks_browser).
+// row's one title line, at 1280 and 390 px. Task #27128 (the Operator 2026-12-16: question rows as tall as any other): the row is the question's first words on one line, and the whole question
+// is in the question the row opens; the dialog still renders the Markdown (ask_item_browser). The route is stubbed (as in operator_asks_browser).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -31,7 +32,14 @@ const OPERATOR_TEXT = '@Operator TEST ITEM, safe to answer any way: this is a te
             const lead = rows.find(r => /Orchestrator/.test(r.all));
             assert.ok(lead, at + 'the question is a row: ' + JSON.stringify(rows.map(r => r.name)));
             assert.ok(!/\*\*|\]\(|^\s*-\s|`/.test(lead.name + ' ' + lead.sub), at + 'no Markdown marks on the row (' + JSON.stringify(lead.name.slice(0, 60)) + ' / ' + JSON.stringify(lead.sub.slice(0, 120)) + ')');
-            assert.ok(/changes nothing/.test(lead.name + lead.sub), at + 'the row says the whole question, its words and all (#14574): ' + lead.name.slice(0, 160));
+            assert.equal(lead.sub, '', at + 'the row has no question box: its words past the first line are in the opened question');
+            const titleLines = await ev(`(() => { const r = [...document.querySelectorAll('#group-table-view .nl-row')].find(r => /Orchestrator/.test(r.textContent)), t = r.querySelector('.nl-title'); return (t => { const tops = [], w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1) tops.push(x.top); } tops.sort((a, b) => a - b); return tops.filter((v, i) => i === 0 || v - tops[i - 1] > 6).length; })(r.querySelector('.ir-name') || t); })()`); // its text's lines (the title box at 390 holds 44 px of tap padding)
+            assert.equal(titleLines, 1, at + 'the question row is one title line');
+            await ev(`(() => { const r = [...document.querySelectorAll('#group-table-view .nl-row')].find(r => /Orchestrator/.test(r.textContent)); [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer').click(); return true; })()`);
+            await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-text')`, at + 'the opened question', 8000);
+            const opened = await ev(`document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-text').textContent`);
+            assert.ok(/TEST ITEM/.test(lead.name + ' ' + opened) && /changes nothing/.test(opened) && /the badge/.test(opened), at + 'the opened question says the whole question, its words and all (#14574): ' + opened.slice(0, 200));
+            await ev(`document.querySelector('dialog.inbox-ask-dialog[open]')?.close(); true`);
         }
         // a row's preview is bounded (Hermes Agent Investigation's review of #12152): adversarial Markdown marks in 20 KB of text used to take 250 ms a row; the text is cut to 500 characters before the marks are dropped
         const timing = await ev(`(async () => { const m = await import(${S} + 'operator_asks.js'); const text = '**a _b \\u0060c [d](e ~~f '.repeat(1000).slice(0, 20000); const a = { board: 't', kind: 'ask', id: 1, asker: 'x', text }; const t0 = performance.now(); const line = m.askLine(a), plain = m.askFull(a); const ms = performance.now() - t0; return { len: text.length, ms, line: line.length, plain: plain.length }; })()`);

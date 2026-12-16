@@ -2,8 +2,8 @@
 const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // #13144 (UI Accessibility's gap on the icon fix): the kind icon sets no row height on ANY kind of Needs you row, not only the agent's: a file for review (with a question and without) and an operator's question, on a
 // computer, at 100% text and at real 200% text (root 32 px). For each row of the approved list (#22094: article.nl-row, its icon span.material-icons.nl-icon in the leading column), its height with the icon and with the icon
-// removed must be the same (a question or a file may take one more line), and the icon must be inside its row, in front of the words, not over them. On a phone no two texts of a row overlap, a long question is whole in its
-// question box, an agent's question with choices keeps the icon's column, and every kind icon is AA against its background.
+// removed must be the same (a question or a file may take one more line), and the icon must be inside its row, in front of the words, not over them. On a phone no two texts of a row overlap, a long question's row is one title line and its words are whole in the question it opens (task #27128),
+// an agent's question with choices keeps the icon's column, and every kind icon is AA against its background.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -96,9 +96,16 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { if (boxes[i].t === boxes[j].t) continue; const a = boxes[i].r, b = boxes[j].r, w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 2 && h > 3) out.push(boxes[i].t + ' x ' + boxes[j].t + ' (' + Math.round(w) + 'x' + Math.round(h) + ')'); } }
                 return out; })()`);
             // Measure words, not scrollHeight: the title link's 44 px target has padding and negative margins (as in needs_long_question).
-            // #20239's four-line preview with a More button is retired by design: the approved list (#22094) shows a long question whole in its question box under a one-line title (needs_long_question_browser checks the words are whole).
-            const preview = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-row.nl-question')].find(e => e.textContent.includes('Before I rename')), box = row?.querySelector('.nl-question-box') || row?.querySelector('.nl-title'); if (!box) return null; return { whole: box.textContent.includes('Before I rename the folder') && box.textContent.trim().endsWith('left behind afterwards?'), cut: (() => { const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), bounds = box.getBoundingClientRect(); let n; while ((n = walker.nextNode())) { if (!n.textContent.trim()) continue; const range = document.createRange(); range.selectNodeContents(n); for (const r of range.getClientRects()) if (r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1 || r.left < bounds.left - 1 || r.right > bounds.right + 1) return true; } return false; })(), inRow: box.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1 }; })()`);
-            check(!!preview && preview.whole && !preview.cut && preview.inRow, `390 px, ${theme}: the long question is whole in its title or box, nothing cut, inside its row: ` + JSON.stringify(preview));
+            // #20239's four-line preview with a More button is retired by design. A question to the Operator is one row as tall as a file's (task #27128): one title line, no question box on the row;
+            // its whole words are in the question its Answer opens.
+            const ROW = `[...document.querySelectorAll('${T} .nl-row.nl-question')].find(e => e.textContent.includes('Before I rename'))`, DLG = `document.querySelector('dialog.inbox-ask-dialog[open]')`;
+            const onRow = await ev(`(() => { const row = ${ROW}; if (!row) return null; const t = row.querySelector('.nl-title, .ir-title'), lh = parseFloat(getComputedStyle(t).lineHeight) || 20; return { box: !!row.querySelector('.nl-question-box'), oneLine: t.getBoundingClientRect().height <= lh * 1.5 + 24, inRow: t.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1 }; })()`);
+            check(!!onRow && !onRow.box && onRow.oneLine && onRow.inRow, `390 px, ${theme}: the long question's row is one title line inside its row, no question box: ` + JSON.stringify(onRow));
+            await ev(`(() => { const row = ${ROW}; (row.querySelector('.nl-answer-only button') || row.querySelector('button[aria-label^="Answer the question of"]')).click(); return true; })()`);
+            await waitFor(`!!${DLG}`, `390 px, ${theme}: Answer opens the long question`, 6000);
+            const preview = await ev(`(() => { const d = ${DLG}, t = d.textContent.replace(/\\s+/g, ' '); return { whole: t.includes('Before I rename the folder') && t.includes('left behind afterwards?'), wider: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
+            await ev(`${DLG}?.close(); true`); await ev(framesJs(2));
+            check(preview.whole && !preview.wider, `390 px, ${theme}: the long question is whole in the question it opens: ` + JSON.stringify(preview));
             check(clashes.length === 0, `390 px, ${theme}: no two texts of a Needs you row overlap: ` + JSON.stringify(clashes));
         }
         // An agent's question with choices on a phone: the icon keeps its column beside the title and the choices sit under the words (the approved list draws them in the row's body, not the full row as the old mail row did).

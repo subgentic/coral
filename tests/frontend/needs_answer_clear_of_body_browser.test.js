@@ -1,7 +1,8 @@
 // Task #23891 (the Operator, v2.1.25): a Needs you question whose body is several lines (a bordered box with a command) drew its small
 // Answer button on top of the body's first line. No control of a question row may cover any of its words, at rest or under the mouse,
 // at 1280 and 390, for every ask shape: a plain question with a 7-line body, a short one-line question, a Yes/No (Approve/Deny),
-// a question with options, and a question from another team's Orchestrator.
+// a question with options, and a question from another team's Orchestrator. Task #27128 (the Operator 2026-12-16: question rows as tall as any other): the 7-line body is not on the
+// row; the row's one Answer (the pill at 390, the hover at 1280) opens the question, where the whole body is, the command included.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -61,9 +62,11 @@ const BODY = ['Please reboot epoch: the rig and CI are both down since 06:22Z.',
                     assert.deepEqual(hov.bad, [], `${w}: under the mouse no control of "${hov.title}" covers its words (task #23891): ` + JSON.stringify(hov));
                 }
             }
-            const plain = await ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row.nl-question')].find(r => /Please reboot epoch/.test(r.textContent)); const a = [...r.querySelectorAll('.nl-actions button')].find(b => b.getClientRects().length && b.textContent.trim() === 'Answer'), box = r.querySelector('.nl-question-box'); return { answer: !!a, box: !!box, below: a && box ? Math.round(a.getBoundingClientRect().top - box.getBoundingClientRect().bottom) : null }; })()`);
-            assert.ok(plain.answer && plain.box, `${w}: the 7-line question shows its body box and Answer: ` + JSON.stringify(plain));
-            assert.ok(plain.below >= 0, `${w}: Answer sits below the 7-line body, in the row's action spot: ` + JSON.stringify(plain));
+            const plain = await ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row.nl-question')].find(r => /Please reboot epoch/.test(r.textContent)); const a = [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].filter(b => b.textContent.trim() === 'Answer'); return { answers: a.length, box: !!r.querySelector('.nl-question-box'), command: /ClearAllForwardings/.test(r.textContent) }; })()`);
+            assert.ok(plain.answers === 1 && !plain.box && !plain.command, `${w}: the 7-line question is one row with one Answer and no body box: ` + JSON.stringify(plain));
+            await ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row.nl-question')].find(r => /Please reboot epoch/.test(r.textContent)); [...r.querySelectorAll('.nl-answer-only button, .nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer').click(); return true; })()`);
+            await waitFor(`/ssh -o ClearAllForwardings=yes epoch sudo reboot/.test(document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-text')?.textContent || '')`, `${w}: Answer opens the question with its whole body, the command included`, 8000);
+            await ev(`document.querySelector('dialog.inbox-ask-dialog[open]').close(); true`);
             console.log(`ok ${w}`);
         }
         console.log('PASS no control of a question row covers its words, for every ask shape at 1280 and 390');
