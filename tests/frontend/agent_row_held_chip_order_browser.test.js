@@ -39,6 +39,7 @@ const { framesJs } = require('./helpers/wait');
         return {
             row: { l: Math.round(row.left), r: Math.round(row.right), t: Math.round(row.top), b: Math.round(row.bottom) },
             kebab: box(kebabBtn),
+            label: box(nr.querySelector('.session-label')),
             chip: box(chip),
             time: box(time),
             items,
@@ -129,6 +130,34 @@ const { framesJs } = require('./helpers/wait');
                     const focused = await measureRow('#live-sessions-list', id);
                     runCheck(`${tag} ${id} focus`, () => assertKebabRightmost(`${tag} ${id} focus`, focused, true));
                     await ev(`document.activeElement?.blur?.(); true`);
+                }
+
+                // #27011: Tab from the row, then use the native button without opening the session.
+                const row = `document.querySelector('#live-sessions-list .session-group-item[data-session-id="h-orch"]')`;
+                await ev(`document.querySelectorAll('#notices .toast').forEach(e => e.remove()); ${row}.focus()`);
+                const press = async (key, windowsVirtualKeyCode, text) => {
+                    await client.Input.dispatchKeyEvent({ type: 'keyDown', key, code: key, windowsVirtualKeyCode, text });
+                    await client.Input.dispatchKeyEvent({ type: 'keyUp', key, code: key, windowsVirtualKeyCode });
+                };
+                await press('Tab', 9, '');
+                if (await ev(`document.activeElement === ${row}.querySelector('button.session-held-chip')`)) {
+                    await press('Enter', 13, '\r');
+                    await ev(framesJs(3));
+                    const reasonShown = await ev(`document.querySelector('#notices').textContent.includes('${HELD.why}') && document.activeElement === ${row}.querySelector('.session-held-chip')`);
+                    runCheck(tag, () => assert.ok(reasonShown, 'Enter reveals the reason and keeps focus on the chip'));
+                } else failures.push(tag + ': Tab did not reach the Message held button');
+
+                if (sw) {
+                    await ev(`document.documentElement.style.fontSize = '32px'; true`);
+                    await ev(framesJs(3));
+                    for (const id of ['h-orch', 'h-long']) {
+                        const m = await measureRow('#live-sessions-list', id);
+                        runCheck(tag + ' at 200% ' + id, () => {
+                            assert.ok(m.chip && m.label && m.chip.t >= m.label.b - 1 &&
+                                Math.abs(m.chip.l - m.label.l) <= 1 && m.chip.r <= m.row.r + 1,
+                                'wrapped chip aligns with the name inside the row ' + JSON.stringify(m));
+                        });
+                    }
                 }
             }
         }
