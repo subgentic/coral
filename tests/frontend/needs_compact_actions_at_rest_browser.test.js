@@ -1,6 +1,6 @@
 // Task #26216 (the Operator's v2.1.45 photo, desktop, Inbox > Needs you, Compact): a team's ask in Waiting kept Done and Write an answer on its row with the pointer elsewhere, over the Updated
 // column ("17m ago" hidden). In Compact the row's buttons sit over the Updated cell, so they may show only while the row is hovered or focused: at rest, after a hover that moved away, and after
-// the list is drawn again, every row's Updated text is visible and no button covers it. 1280 px with a mouse; asks stubbed, isolated dev server.
+// the list is drawn again, every row's Updated text is visible and no button covers it. A hovered question shows its Answer (its choices are in the question it opens, task #27128). 1280 px with a mouse; asks stubbed, isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -60,8 +60,8 @@ const team = 'compact-rest-' + Date.now().toString(36);
         const box = await ev(`(() => { const b = document.querySelector('${T} .nl-row').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y }); await ev(framesJs(3));
         assert.ok(await ev(`document.querySelector('${T} .nl-row').matches(':hover')`), 'the first row is hovered');
-        const onHover = await ev(`(() => { const r = document.querySelector('${T} .nl-row'); return [...r.querySelectorAll('.nl-actions button')].filter(b => { const cs = getComputedStyle(b); let e = b; while (e && e !== r) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden') return false; e = e.parentElement; } return b.getBoundingClientRect().width > 0; }).map(b => b.textContent.trim()); })()`);
-        assert.ok(onHover.length > 0, 'a hovered row shows its answer buttons: ' + JSON.stringify(onHover));
+        const onHover = await ev(`(() => { const r = document.querySelector('${T} .nl-row'); return [...r.querySelectorAll('.nl-actions button, .ir-hover button')].filter(b => { const cs = getComputedStyle(b); let e = b; while (e && e !== r) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden') return false; e = e.parentElement; } return b.getBoundingClientRect().width > 0; }).map(b => b.textContent.trim()); })()`);
+        assert.ok(onHover.includes('Answer'), 'a hovered row shows its Answer, which opens the question and its choices (task #27128): ' + JSON.stringify(onHover));
         await shot('hovered');
         await away();
         await check('after a hover that moved away');

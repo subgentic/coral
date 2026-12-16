@@ -91,6 +91,7 @@ export function rowKey(e, { letters, area, onJump }) {
         const button = patterns[key] && first(row, patterns[key]); if (button) run = () => button.click();
     }
     if (inbox && key === 'z') { const undo = [...document.querySelectorAll('.toast button, .toast a')].filter(shown).find(b => /^Undo/.test(b.textContent.trim())); if (undo) run = () => undo.click(); }
+    if (inbox && !run && key === 'a' && row.matches('.nl-question')) { const open = row[Symbol.for('irKeyboard')]?.('r'); if (open) return action(open); } // a question's Approve is in the question it opens (task #27128): A opens it there
     if (!inbox && key !== '.') return false;
     if (!run) return false;
     return action(() => key === 'a' ? confirm(row, run) : run());

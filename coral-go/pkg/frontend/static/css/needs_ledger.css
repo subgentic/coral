@@ -64,7 +64,9 @@
     overflow-wrap: anywhere;
     max-width: 900px; /* the row's width up to the side column, at most 900 px (Operator, rc8, task #22385; was 68ch, ~700 px) */
 }
-.nl-question-capped { max-height: 12lh; overflow-y: auto; overscroll-behavior: contain; } /* a long yes/no question: every word, about 12 lines, scrolled in its row (task #25872) */
+.nl-question-capped { max-height: 12lh; overflow-y: auto; overscroll-behavior: contain; } /* a long check approval: every word, scrolled in its row (task #25872) */
+.needs-ledger :is(.nl-question, .nl-waiting-agent) > .ir-main > .ir-title > .ir-name, .needs-ledger .nl-waiting-agent .nl-other-text, .ir-modes .ir-row.ir-mode-row.nl-waiting-agent.nl-waiting-agent .ir-context.ir-context { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-width: 0; }
+.needs-ledger :is(.nl-question, .nl-waiting-agent) > .ir-main > .ir-title { display: flex; align-items: center; } /* its New chip stays on the title line */ /* a question, and a row waiting on an agent, is one title line and one quote line at every width; the rest is in what it opens (task #27128) */
 
 .nl-command {
     display: block;
@@ -480,17 +482,13 @@
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: 0; margin-right: 0; } /* at 360 px it may end in its ellipsis; its link still opens the team */ /* New and To review stay whole: the team's name gives way first */
     body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { padding-right: 120px; flex-wrap: nowrap; min-height: 28px; align-items: center; margin-top: 12px; } /* 12 px over the strip (the mock shows about 6): its links' 44 px touch areas stay off the title line, or a tap on the title's numbers opens the team (Chrome's touch adjustment, inbox_phone_row_tap) */ /* the strip is the pill's line: 28 px, its middle the pill's (the pill sits on the row's 10 px bottom padding) */ /* one line beside the pill at 360 px: the team's name gives way (its ellipsis); at 200% text the strip may wrap */ /* the strip's words end before the pill and its ⋯ (a long team name gives way) */
     /* mock c504dec0, QA4's round-1 MUSTs (task #26221): a question row is title, then one line "Lead Designer [Waiting] ... Answer ⋯"; a file row keeps its sender avatar and its ⋯ after Review (Save for later; waiver pending); a goal head is title and status */
-    .needs-ledger .nl-question.nl-inline-act > .ir-main .ir-context, .needs-ledger .nl-inline-act > .ir-side > .ir-team-inherited { display: none; } /* the agent's name moves into the strip; the team is the goal head's */
+    .needs-ledger .nl-inline-act > .ir-side > .ir-team-inherited { display: none; } /* the team is the goal head's */
     /* Leave the metadata strip room for the asker, team and action. The row's
        accessible label already announces Unread. */
     .needs-ledger .nl-inline-act > .ir-side > .ir-status > .nl-new { display: none; }
     .needs-ledger .nl-inline-act .ir-title > .chip.ir-title-new { display: inline-flex; }
-    .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .ir-agent-dot { display: none; }
-    .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .nl-agent-word { display: inline; color: var(--text-secondary); white-space: nowrap; }
-    .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent { margin-right: 0; }
     .needs-ledger .ir-row.nl-goal:not(.nl-goal-people) > .ir-main .ir-context, .needs-ledger .ir-row.nl-goal .nl-group-chevron { display: none; } /* the mock's goal head is its title and status: tapping the title folds it (aria-expanded on the title) */
 }
-.nl-agent-word { display: none; } /* shown only in a phone question row (task #26221) */
 @media (max-width: 359px) { /* under the mock's narrowest phone (360) a row's strip cannot hold the asker, the status, the team and the pill: it wraps, and the team keeps about 6em, cut with its ellipsis, instead of shrinking to nothing (needs_computer_chip at 320, task #26221) */
     body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { flex-wrap: wrap; row-gap: 4px; }
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: min(6em, 100%); }

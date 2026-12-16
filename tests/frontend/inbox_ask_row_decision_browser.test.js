@@ -1,5 +1,6 @@
-// A question with decision buttons (Monday / Friday) is answered from its Needs you ROW in one click (#20349, Beta #20340 item 5, mock v4 #20202): the click sends the reply, the row goes, the
-// page says "Sent: Monday", and the detail dialog never opens. At 390 the answer is a real centre touch (#20355), so a covering element cannot be bypassed. Real server and a stood-in agent; 1280 and 390 px.
+// A question with decision buttons (Monday / Friday) in Needs you (#20349, Beta #20340 item 5): since task #27128 (the Operator, 2026-12-16: a question row is the same size as any other row) the row
+// carries no decision buttons; its Answer opens the question, which lists Monday and Friday in order (a yes/no one: Approve and Deny). One click on Monday there sends the reply, the question
+// closes, the row goes, and the page says "Sent: Monday". At 390 the Answer and the choice are real centre touches (#20355), so a covering element cannot be bypassed. Real server and a stood-in agent; 1280 and 390 px.
 const assert = require('node:assert/strict');
 const { launchStandIn } = require('./helpers/stand_in_agent');
 const BASE = require('./test_base').BASE;
@@ -44,32 +45,38 @@ async function httpJson(method, path, body, headers = {}) {
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
             const row = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(q)}))`;
             await waitFor(`!!(${row})`, width + ': the question has a row', 15000);
-            const labels = await ev(`[...(${row}).querySelectorAll('button.inbox-offer')].map(b => b.textContent)`);
-            assert.deepEqual(labels, ['Monday', 'Friday'], width + ': the decision buttons are on the row: ' + JSON.stringify(labels));
-            // the answer buttons show at rest, with no pointer over the row and nothing focused, as on a phone (task #25087, Beta walk of v2.1.31: at 1280 they showed only on hover)
-            if (width >= 768) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 895 });
-            await ev(`document.activeElement && document.activeElement.blur(); true`);
+            // the row is one row like a file's (task #27128): no decision buttons on it, its Answer opens the question, where the choices are
+            assert.equal(await ev(`(${row}).querySelectorAll('button.inbox-offer, button.inbox-approve-action, button.inbox-deny-action').length`), 0, width + ': no decision buttons on the row');
             const ynRow = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(yn)}))`;
-            await waitFor(`!!(${ynRow}) && (${ynRow}).querySelectorAll('button.inbox-approve-action, button.inbox-deny-action').length === 2`, width + ': the yes/no question has Approve and Deny', 15000);
+            await waitFor(`!!(${ynRow})`, width + ': the yes/no question has a row', 15000);
+            const D = `document.querySelector('dialog.inbox-ask-dialog[open]')`, offers = `[...(${D}?.querySelectorAll('.inbox-ask-offers-list button') || [])]`;
+            const openFrom = async r => { const at = await ev(`(() => { const b = (${r}).querySelector('button[aria-label^="Answer the question of"]'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const x = b.getBoundingClientRect(); return { x: x.left + x.width / 2, y: x.top + x.height / 2, shown: !!x.width }; })()`);
+                if (width === 390 && at.shown) { await client.Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] }); await client.Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); }
+                else await ev(`(${r}).querySelector('button[aria-label^="Answer the question of"]').click(); true`);
+                await waitFor(`!!${D} && ${offers}.length > 0`, width + ': the question opens with its choices', 8000); };
+            await openFrom(ynRow);
+            assert.deepEqual(await ev(`${offers}.map(b => b.textContent.trim())`), ['Approve', 'Deny'], width + ': the yes/no question opens with Approve and Deny (task #25087)');
+            await ev(`${D}.dispatchEvent(new Event('cancel', { cancelable: true })); true`); await waitFor(`!${D}`, width + ': the yes/no question closes', 4000);
             if (process.env.CORAL_SCREENSHOT_DIR) { const fs = require('node:fs'), { setTheme } = require('./helpers/contrast'); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); for (const theme of ['dark', 'light']) { await setTheme(ev, theme); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/ask-rows-${width}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } await setTheme(ev, 'dark'); }
-            const atRest = await ev(`[...(${row}).querySelectorAll('button.inbox-offer'), ...(${ynRow}).querySelectorAll('button.inbox-approve-action, button.inbox-deny-action')].map(b => [b.textContent, getComputedStyle(b).visibility])`);
-            assert.deepEqual(atRest, [['Monday', 'visible'], ['Friday', 'visible'], ['Approve', 'visible'], ['Deny', 'visible']], width + ': the answer buttons show at rest: ' + JSON.stringify(atRest));
-            const size = await ev(`(() => { const b = (${row}).querySelector('button.inbox-offer'); const r = b.getBoundingClientRect(); return { h: r.height, w: r.width }; })()`);
+            await openFrom(row);
+            const labels = await ev(`${offers}.map(b => b.textContent.trim())`);
+            assert.deepEqual(labels, ['Monday', 'Friday'], width + ': the opened question has the decision buttons, in order: ' + JSON.stringify(labels));
+            const size = await ev(`(() => { const b = ${offers}[0]; const r = b.getBoundingClientRect(); return { h: r.height, w: r.width }; })()`);
             assert.ok(size.h >= 28 && size.w > 30, width + ': the button is a real target ' + JSON.stringify(size));
             const replies = async () => (await httpJson('GET', `/api/board/${B}/messages?subscriber_id=Day%20Picker`, undefined, tok)).data.filter(m => m.subscriber_id === 'Operator' && m.content.includes('Monday')).length;
             const before = await replies();
             if (width === 390) { // #20355: a DOM click bypasses the hit test and cannot catch a covering element.
-                const tap = await ev(`(() => { const b = [...(${row}).querySelectorAll('button.inbox-offer')].find(b => b.textContent === 'Monday'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, hit: !!hit && (hit === b || b.contains(hit)) }; })()`);
+                const tap = await ev(`(() => { const b = ${offers}.find(b => b.textContent.trim() === 'Monday'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, hit: !!hit && (hit === b || b.contains(hit)) }; })()`);
                 assert.ok(tap.hit, '390: the centre of Monday is not covered: ' + JSON.stringify(tap));
                 await client.Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x: tap.x, y: tap.y }] });
                 await client.Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] });
-            } else await ev(`[...(${row}).querySelectorAll('button.inbox-offer')].find(b => b.textContent === 'Monday').click(); true`);
-            await waitFor(`!(${row})`, width + ': the row goes after one click', 8000);
-            assert.equal(await ev(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`), false, width + ': no detail dialog opened');
+            } else await ev(`${offers}.find(b => b.textContent.trim() === 'Monday').click(); true`);
+            await waitFor(`!(${row})`, width + ': the row goes after one click on the choice', 8000);
+            await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')`, width + ': the question closes once answered', 4000);
             assert.ok(!(await mine()).some(a => a.id === id), width + ': the question is closed');
             assert.equal((await replies()) - before, 1, width + ': the agent got the reply once');
             await waitFor(`[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Sent: Monday'))`, width + ': the toast says Sent: Monday', 4000);
-            console.log('PASS one answer without a dialog at ' + width + (width === 390 ? ' by native centre touch' : ' by click'));
+            console.log('PASS one answer from the opened question at ' + width + (width === 390 ? ' by native centre touch' : ' by click'));
         }
         console.log('PASS inbox_ask_row_decision');
     } finally { try { await restoreLaunchNotice(evp); } catch (e) {} if (standIn) await standIn.stop().catch(() => {}); if (evp) await removeBoards(evp, [B]).catch(() => {}); if (client) await client.close().catch(() => {}); }

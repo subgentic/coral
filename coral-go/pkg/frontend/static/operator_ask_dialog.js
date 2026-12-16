@@ -103,6 +103,12 @@ export async function openAskDialog(a, onDone, runners = {}) {
         img.addEventListener('error', alt, { once: true });
         if (img.getAttribute('src') !== picture(hex)) img.src = picture(hex);
     }
+    for (const pre of whole.querySelectorAll('pre')) { // a command in the question is copied whole, as its row's Copy command did (#17453); since task #27128 its words are read here
+        const block = document.createElement('span'), copy = document.createElement('button'); block.className = 'inbox-command'; pre.replaceWith(block);
+        copy.type = 'button'; copy.className = 'btn btn-quiet btn-small'; copy.textContent = 'Copy command';
+        copy.addEventListener('click', async () => { try { const { copyText } = await importOnce('./utils.js'); copy.textContent = await copyText(pre.textContent) ? 'Copied' : 'Copy failed'; } catch { copy.textContent = 'Copy failed'; } });
+        block.append(pre, copy);
+    }
     importOnce('./artifact_refs.js').then(m => { m.linkArtifactRefsIn(whole, { asWritten: true, server: normServer(a.server) }); }).catch(() => {}); // a file named in the question opens in the viewer, the words as written (#12361); plain text until the helper is there
     if (!fromAnotherComputer(a)) importOnce('./message_refs.js').then(m => { m.linkMessageRefsIn(whole, (id, b) => openWithQuestionReturn(b, async () => { const nav = await importOnce('./nav.js'); await nav.go({ view: 'team', id: boardTeamKey(a.server, a.board), sub: 'messages', item: id }); }).catch(e => { err.textContent = e.message || 'The message could not be opened.'; }), { who }); }).catch(() => {}); // "#8" in the question opens message 8 of the asker's team, and Back returns to the question (#14153)
     whole.hidden = !parts.body && !a.cut; // an empty question has no body

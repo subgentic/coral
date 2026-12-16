@@ -1,7 +1,8 @@
 // A click anywhere on an Inbox row that is not a control opens it (task #24162, the Operator: a click beside Answer on a Needs you question did not open the card). The question's Answer strip and its words box are the
 // view's own parts of the row; an empty click on them used to stop there. Now: beside Answer, right of the words, in the bottom padding, inside the words box and on a word all open the question; Answer still opens it with the
 // reply box; a drag that selects words opens nothing. A file row of Needs you and a task row of the shared row library (with a view's own body and choices) do the same. Over each of those points the cursor is the hand
-// (the Operator's addition). Desktop at 1280 and 2300 px; the asks and the files are stubbed in the page, a real isolated server serves it. Drives Chrome over CDP through agent_view_harness.js.
+// (the Operator's addition). Task #27128 (the Operator 2026-12-16: question rows as tall as any other): the question row is its title line and asker line, its words box and Answer strip gone
+// (Answer is in the row's hover): the points are right of the title, the top and bottom padding and a word of the title; the drag across the words box went with the box. Desktop at 1280 and 2300 px; the asks and the files are stubbed in the page, a real isolated server serves it. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -36,21 +37,20 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`!!document.querySelector('${T} .nl-row.nl-question .nl-question-box') && !!document.querySelector('${T} .nl-row.nl-file')`, `${tag}: the question and the file in Needs you`, 15000);
+            await waitFor(`!!document.querySelector('${T} .nl-row.nl-question') && !!document.querySelector('${T} .nl-row.nl-file')`, `${tag}: the question and the file in Needs you`, 15000);
             await ev(framesJs(4));
 
             // 1. the question: every empty point and its words open it, with the hand over each
             check(await settle(`${T} .nl-row.nl-question`), `${tag}: the Needs you list settles`);
-            const measure = () => ev(`(() => { const row = document.querySelector('${T} .nl-row.nl-question'), r = row.getBoundingClientRect(), a = row.querySelector('.nl-actions button').getBoundingClientRect(), b = row.querySelector('.nl-question-box').getBoundingClientRect();
-                const range = document.createRange(), text = row.querySelector('.nl-question-box'), walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT); let n, word = null; while ((n = walker.nextNode())) if (n.textContent.trim().length > 6) { range.setStart(n, 2); range.setEnd(n, 5); const g = range.getBoundingClientRect(); range.setStart(n, Math.min(n.textContent.length - 1, 24)); range.setEnd(n, Math.min(n.textContent.length, 25)); const e = range.getClientRects()[0] || g; word = { x: g.left + g.width / 2, y: g.top + g.height / 2, x2: e.top === g.top ? e.left + e.width / 2 : g.left + 60 }; break; }
-                const more = [...row.querySelectorAll('.ir-more')].map(m => m.getBoundingClientRect()).find(m => m.width && m.top <= a.top + a.height / 2 && m.bottom >= a.top + a.height / 2); // the ⋯ at the end of the Answer line (task #24184)
-                return { r: { l: r.left, t: r.top, rt: r.right, b: r.bottom }, a: { rt: a.right, y: a.top + a.height / 2, end: more ? more.left : Infinity }, box: { rt: b.right, y: b.top + b.height / 2, b: b.bottom }, word }; })()`);
+            const measure = () => ev(`(() => { const row = document.querySelector('${T} .nl-row.nl-question'), r = row.getBoundingClientRect(), title = row.querySelector('.nl-title'), t = title.getBoundingClientRect();
+                const range = document.createRange(), walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT); let n, word = null, end = t.left; while ((n = walker.nextNode())) { range.selectNodeContents(n); const all = [...range.getClientRects()]; if (all.length) end = Math.max(end, ...all.map(x => x.right)); if (!word && n.textContent.trim().length > 30) { range.setStart(n, 2); range.setEnd(n, 5); const g = range.getBoundingClientRect(); range.setStart(n, 24); range.setEnd(n, 25); const e = range.getClientRects()[0] || g; word = { x: g.left + g.width / 2, y: g.top + g.height / 2, x2: e.top === g.top ? e.left + e.width / 2 : g.left + 60 }; } }
+                return { r: { l: r.left, t: r.top, rt: r.right, b: r.bottom }, title: { end, y: t.top + t.height / 2 }, word }; })()`);
             let q;
             const points = q => [
-                ['beside Answer', q.a.rt + 24, q.a.y], ['far right of the Answer strip', Math.min(q.box.rt, q.a.end) - 20, q.a.y], ['right of the words box', Math.min(q.box.rt + 30, q.r.rt - 8), q.box.y],
-                ['the bottom padding', (q.r.l + q.r.rt) / 2, q.r.b - 3], ['inside the words box, past the words', q.box.rt - 20, q.box.y], ['on a word', q.word.x, q.word.y],
+                ['right of the title', Math.min(q.title.end + 30, q.r.rt - 8), q.title.y], ['the top padding', (q.r.l + q.r.rt) / 2, q.r.t + 3],
+                ['the bottom padding', (q.r.l + q.r.rt) / 2, q.r.b - 3], ['on a word', q.word.x, q.word.y],
             ];
-            for (let i = 0; i < 6; i++) {
+            for (let i = 0; i < 4; i++) {
                 await reset(); await settle(`${T} .nl-row.nl-question`); q = await measure(); // again each time: opening the question marks it read, and the list may redraw
                 const [name, x, y] = points(q)[i], hit = await at(x, y);
                 check(hit.cursor === 'pointer', `${tag}: question, ${name}: the hand (${JSON.stringify(hit)})`);
@@ -61,19 +61,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
             // 2. Answer still answers: the question opens with its reply box
             await reset();
-            await ev(`document.querySelector('${T} .nl-row.nl-question .nl-actions button').click(); true`);
+            await ev(`[...document.querySelectorAll('${T} .nl-row.nl-question .nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer').click(); true`);
             await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] textarea')`, `${tag}: Answer opens the question with its reply box`, 4000);
 
-            // 3. a drag that selects words opens nothing
-            await reset(); await settle(`${T} .nl-row.nl-question`); q = await measure();
-            // across the same line of one text node (measured: x2 is the 25th letter), in small steps as a hand moves
-            await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x, y: q.word.y }); await press(q.word.x, q.word.y, 'mousePressed');
-            for (let i = 1; i <= 12; i++) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x + (q.word.x2 - q.word.x) * i / 12, y: q.word.y, button: 'left', buttons: 1 });
-            await press(q.word.x2, q.word.y, 'mouseReleased');
-            const sel = await ev(`String(getSelection())`); // read at once: a later redraw of the list (a fetch that lands late, on a slow Linux run) replaces the row and drops the selection
-            check(sel.length > 3, `${tag}: the drag selected words: ${JSON.stringify({ sel, word: q.word })}`);
-            await ev(`new Promise(r => setTimeout(() => r(true), 400))`); // sleep-ok: a dialog the drag wrongly opened has had time to come
-            check(!(await ev(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`)), `${tag}: a drag that selects words does not open the question`);
+            // 3. (gone with task #27128) a drag that selected the question's words: the row has no words box now, its words are its title, a control, and the whole question is in the dialog
 
             // 4. a file row: empty points open it in the viewer, with the hand
             for (const name of ['the bottom padding', 'the middle of the row']) {

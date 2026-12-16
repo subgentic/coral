@@ -1,4 +1,4 @@
-// Walk 6/7: review controls use one composer, current thread counts and touch targets. Approve asks nothing about open threads (task #23920).
+// Walk 6/7: review controls use one composer, current thread counts and touch targets. Approve asks nothing about open threads (task #23920). A plain question offers Answer: in its strip on a phone, in its hover bar with a mouse, its row one row high (task #27128).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {connect} = require('./agent_view_harness');
@@ -57,9 +57,13 @@ const BASE=require('./test_base').BASE, HEX='7'.repeat(64), OLD='6'.repeat(64);
    await ev(`document.getElementById('answer-race').remove();true`);
    await ev(`(()=>{const real=fetch;window.fetch=(u,o={})=>new URL(String(u),location.href).pathname==='/api/operator-asks'?Promise.resolve(new Response(JSON.stringify([{board:'walk-review',kind:'ask',id:92,asker:'Editor',text:'Which berth size should we use?',at:new Date().toISOString()}]),{headers:{'content-type':'application/json'}})):real(u,o);window.switchNavTab('hub-inbox');return true;})()`);
    await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
-   await waitFor(`document.querySelector('#group-table-view .nl-question .nl-answer-only button')`,'plain question at rest');
-   check(await ev(`(()=>{const b=document.querySelector('#group-table-view .nl-question .nl-answer-only button');return b.textContent==='Answer'&&getComputedStyle(b).visibility==='visible'&&b.getBoundingClientRect().height>0;})()`),`${width}: plain question offers Answer at rest`);
-   if(width===1280)check(await ev(`(()=>{const row=document.querySelector('#group-table-view .nl-question'),b=row.querySelector('.nl-answer-only button').getBoundingClientRect(),agent=row.querySelector('.ir-context').getBoundingClientRect();return b.top-agent.bottom<=10&&row.getBoundingClientRect().height<=100;})()`),'desktop Answer directly follows the agent without a blank line');
+   // a question is one row as tall as any other (task #27128): a phone has Answer in the row's strip at rest; a mouse finds it in the row's hover bar, beside the ⋯
+   const ANS=`(r=>r&&(r.querySelector('.nl-answer-only button')||r.querySelector('button[aria-label^="Answer the question of"]')))(document.querySelector('#group-table-view .nl-question'))`;
+   await waitFor(`!!${ANS}`,'plain question with its Answer');
+   if(width===390)check(await ev(`(()=>{const b=${ANS};return b.textContent.trim()==='Answer'&&getComputedStyle(b).visibility==='visible'&&b.getBoundingClientRect().height>0;})()`),`${width}: plain question offers Answer at rest`);
+   else{const at=await ev(`(()=>{const r=document.querySelector('#group-table-view .nl-question').getBoundingClientRect();return{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),h:r.height};})()`);
+    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:at.x,y:at.y});await ev(framesJs(3));
+    check(await ev(`(()=>{const b=${ANS};return b.textContent.trim()==='Answer'&&getComputedStyle(b).visibility==='visible'&&b.getBoundingClientRect().height>0;})()`)&&at.h<=100,`${width}: a hovered plain question offers Answer, its row one row high (${at.h} px)`);}
    await shot(`${width}-answer-rest`);
 
 

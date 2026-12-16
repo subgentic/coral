@@ -1,4 +1,4 @@
-// #26470: fresh Needs you question rows accept R and A before any navigation key loads the map.
+// #26470: fresh Needs you question rows accept R and A before any navigation key loads the map. Since task #27128 a question's Approve is in the question it opens: R opens it to reply, A opens it at its Approve.
 // Real Inbox rendering and dialog; the question read is stubbed and no decision is sent.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -26,18 +26,18 @@ const BASE = require('./test_base').BASE;
                 return true;
             })()`);
             const row = `[...document.querySelectorAll('#group-table-view .ir-row')].find(r=>r.textContent.includes('Approve the cold-key proof?'))`;
-            await waitFor(`!!(${row})&&(${row}).getClientRects().length>0&&!!(${row}).querySelector('.inbox-approve-action')`,'the real question row with Approve');
+            await waitFor(`!!(${row})&&(${row}).getClientRects().length>0&&!(${row}).querySelector('.inbox-approve-action')`,'the real question row, its Approve not on the row');
             assert.equal(await ev(`performance.getEntriesByType('resource').some(r=>r.name.includes('/kbd_areas.js'))`),false,'fresh page has not loaded keyboard areas');
             await ev(`(${row}).focus();true`);
             assert.equal(await ev(`document.activeElement===(${row})`),true,'the visible question row has focus before the first key');
             await client.Input.dispatchKeyEvent({type:'keyDown',key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0),text:letter});
             await client.Input.dispatchKeyEvent({type:'keyUp',key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0)});
             try {
-                await waitFor(letter==='r'?`!!document.querySelector('dialog.inbox-ask-dialog[open] textarea')`:`!!document.querySelector('#group-table-view .kbd-row-confirm')`,'first '+letter+' opens its existing row action');
+                await waitFor(letter==='r'?`!!document.querySelector('dialog.inbox-ask-dialog[open] textarea')`:`[...(document.querySelector('dialog.inbox-ask-dialog[open]')?.querySelectorAll('.inbox-ask-offers-list button')||[])].some(b=>b.textContent.trim()==='Approve')`,'first '+letter+(letter==='r'?' opens the reply box':' opens the question at its Approve'));
             } catch (e) { failures.push(width+': '+e.message+' '+await ev(`JSON.stringify({focus:document.activeElement.outerHTML.slice(0,250),loaded:performance.getEntriesByType('resource').some(r=>r.name.includes('/kbd_areas.js')),rowConnected:!!(${row})})`)); }
             assert.equal(await ev(`window.__writes`),0,'R opens a draft and A only confirms, never sends');
         }
         assert.deepEqual(failures,[]);
-        console.log('PASS first R opens the reply box; first A opens inline confirmation, without F6 or arrow warmup');
+        console.log('PASS first R opens the reply box; first A opens the question at its Approve, without F6 or arrow warmup');
     } finally { await client.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});

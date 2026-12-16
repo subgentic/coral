@@ -1,5 +1,5 @@
 // #22094 replaces inline file decision footers with one file opener and hover-only row highlight.
-// Retain keyboard access, no layout movement, elapsed time, skip link, containment at 200%, and wrapping long answer controls. Review decisions are covered through the viewer by needs_actions_b.
+// Retain keyboard access, no layout movement, elapsed time, skip link, containment at 200%, and wrapping long answer controls (in the question the row opens: its choices are not on the row, task #27128). Review decisions are covered through the viewer by needs_actions_b.
 // Needs you rows on a computer are cards (#15162, the Operator's approved bottom-row layout; it replaces #11669's hover-only actions): the item and its words on top, then ONE line along the bottom with how long it has
 // waited at the left and the buttons at the right, always drawn (a pointer's hover changes nothing, a keyboard user finds them without hovering). Every row has the same shape whatever its kind: no column header that
 // comes and goes. Review rows (one read) stubbed in the page. 1440, 1280 and 1024 with a mouse. Drives Chrome over CDP through agent_view_harness.js.
@@ -31,7 +31,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     if ((opts.method || 'GET') === 'GET' && u.pathname === '/api/board/${team}/artifacts') return json({ project: '${team}', artifacts: items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false });
                     return original(url, opts); };
                 return true; })()`);
-            await ev(`(() => { const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify([{ board: '${team}', kind: 'ask', id: 71, asker: 'Lead', text: 'Which port should the test server use for the integration run, and should it be the same one the dashboard is on? Say which, and why.', at: new Date(Date.now() - 300000).toISOString() }]), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
+            await ev(`(() => { const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify([{ board: '${team}', kind: 'ask', id: 71, asker: 'Lead', text: 'Which port should the test server use for the integration run, and should it be the same one the dashboard is on? Say which, and why.', buttons: ['Request changes here', 'Ask the author a question', 'Open the whole plan', 'Use the dashboard port'].map((label, i) => ({ id: i + 1, label, action: 'reply', state: 'pending' })), at: new Date(Date.now() - 300000).toISOString() }]), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 3 && !!document.querySelector('${T} .nl-row .inbox-answers, ${T} .nl-row [data-on-click*="ask"], ${T} .nl-row button')`, at + 'the review rows and the question', 15000);
@@ -55,9 +55,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 check(fit.rows >= 3 && fit.bad === 0 && !fit.over, at + (big ? 'at 200% text ' : '') + 'every row\'s buttons are inside its card and nothing is wider than the screen: ' + JSON.stringify(fit));
             }
             await ev(`document.documentElement.style.fontSize = ''; true`); await ev(framesJs(4));
-            // Four answer targets exceed the actual full-width choice line (#23568), so wrapping is exercised at every width; file decisions moved to the viewer.
-            const many = await ev(`(() => { const row=document.querySelector('${T} .nl-question'),line=row.querySelector('.nl-actions'),base=line.querySelector('button');line.classList.remove('nl-answer-only');/* with more than Write an answer the line is the row's own (task #22359) */for(const text of ['Request changes here','Ask the author a question','Open the whole plan']){const b=base.cloneNode(true);b.hidden=false;b.textContent=text;line.append(b);}const minimum=Math.ceil(line.getBoundingClientRect().width/3);for(const b of line.querySelectorAll('button'))b.style.minWidth=minimum+'px';row.focus();const r=row.getBoundingClientRect(),buttons=[...line.querySelectorAll('button')].filter(b=>b.getClientRects().length);return{n:buttons.length,out:buttons.filter(b=>{const x=b.getBoundingClientRect();return x.right>r.right+1||x.left<r.left-1;}).length,over:document.documentElement.scrollWidth>innerWidth+1,rowsOfButtons:new Set(buttons.map(b=>Math.round(b.getBoundingClientRect().top))).size};})()`);
-            check(many.n>=4&&many.out===0&&!many.over,at + 'long answer controls wrap inside their row: '+JSON.stringify(many));
+            // Four answer targets exceed the actual full-width choice line (#23568), so wrapping is exercised at every width; file decisions moved to the viewer. A question's choices are in the
+            // question it opens, not on its row (task #27128): Answer opens it, and its four long choices wrap inside the dialog.
+            const DLG = `document.querySelector('dialog.inbox-ask-dialog[open]')`;
+            await ev(`document.querySelector('${T} button[aria-label="Answer the question of Lead"]').click(); true`);
+            await waitFor(`!!${DLG}?.querySelector('.inbox-ask-offers-list button')`, at + 'Answer opens the question with its choices', 6000); await ev(framesJs(3));
+            const many = await ev(`(() => { const d=${DLG},list=d.querySelector('.inbox-ask-offers-list'),buttons=[...list.querySelectorAll('button')].filter(b=>b.getClientRects().length);const minimum=Math.ceil(list.getBoundingClientRect().width/3);for(const b of buttons)b.style.minWidth=minimum+'px';const r=d.getBoundingClientRect();return{n:buttons.length,out:buttons.filter(b=>{const x=b.getBoundingClientRect();return x.right>r.right+1||x.left<r.left-1;}).length,over:document.documentElement.scrollWidth>innerWidth+1,rowsOfButtons:new Set(buttons.map(b=>Math.round(b.getBoundingClientRect().top))).size};})()`);
+            await ev(`${DLG}?.close(); true`);
+            check(many.n>=4&&many.out===0&&!many.over,at + 'long answer controls wrap inside the opened question: '+JSON.stringify(many));
             if(w===800)check(many.rowsOfButtons>=2,at + 'narrow desktop wraps long answers');
             await ev(`document.documentElement.style.fontSize = ''; true`);
             await shot(`needs-card-rows-${w}`);

@@ -1,5 +1,6 @@
 // #20203: v4 message boxes and one footer per kind, both tabs, 1280/390 and both themes; on the Needs you ledger (v19) since task #22245: the same kinds and placement rules, as the v19 rows draw them.
 // Also covers an agent-only phone list, which uses the shared mail renderer.
+// Task #27128 (the Operator, 2026-12-16): a question to the Operator is one row like a file's; its choices, its reply box and its whole words are in the question its Answer opens.
 // Task #22535 (mock v4): the metadata is the shared row's context line (.ir-context, alias .nl-meta); at 390 its box holds 14 px of tap padding, so 'above the message box' reads its text lines (padding off), not the tap box.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -52,10 +53,16 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             for (const theme of ['dark', 'light']) {
                 await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`); await ev(framesJs(3));
                 const info = await ev(`(() => { const vis = n => n.getClientRects().length && (getComputedStyle(n).visibility !== 'hidden' || !!n.closest('.nl-question .nl-actions')), box = n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height, text: n.textContent.trim() }; };
-                    return [...document.querySelectorAll('${ROW}')].map(r => { const kind = r.matches('.nl-file') ? 'review' : r.matches('.nl-permission') ? 'permission' : r.querySelector('.inbox-offer, .inbox-custom-answer') ? 'ask' : r.matches('.nl-question') ? 'question' : r.querySelector('.inbox-goaldone-dismiss, .inbox-approve-action') ? 'goal_done' : 'other';
+                    return [...document.querySelectorAll('${ROW}')].map(r => { const kind = r.matches('.nl-file') ? 'review' : r.matches('.nl-permission') ? 'permission' : r.textContent.includes('Which release day') ? 'ask' : r.matches('.nl-question') ? 'question' : r.querySelector('.inbox-goaldone-dismiss, .inbox-approve-action') ? 'goal_done' : 'other';
                         const decisions = [...r.querySelectorAll('button.btn')].filter(b => vis(b) && !b.closest('.nl-hover-actions, .nl-more, .menu, .nl-side') && !b.matches('.nl-save-later, .nl-review-inline')).map(b => ({ ...box(b), touch: (${TOUCH_AREA})(b) })); /* a phone file row's Review pill opens the viewer, it decides nothing (task #26221); a 28 px pill's target is its 44 px ::after */
                         return { kind, label: r.getAttribute('aria-label'), row: box(r), title: box(r.querySelector('.nl-title')), meta: [...r.querySelectorAll('.nl-body > .nl-meta')].filter(vis).map(n => { const b = box(n), c = getComputedStyle(n); return { ...b, y: b.y + parseFloat(c.paddingTop), bottom: b.bottom - parseFloat(c.paddingBottom) }; }) /* the context line's own lines: on a phone its box carries 14 px of tap padding (margin taken back) around its links (task #22535) */, command: r.querySelector('.nl-command') ? box(r.querySelector('.nl-command')) : null, qbox: r.querySelector('.nl-question-box') ? { ...box(r.querySelector('.nl-question-box')), full: r.querySelector('.nl-question-box').textContent } : null, decisions, open: !!r.querySelector('.nl-file-open'), inlineApprove: [...r.querySelectorAll('button')].some(b => vis(b) && /^Approve$/.test(b.textContent.trim())), save: [...r.querySelectorAll('button')].some(b => b.matches('.nl-save-later') || /Save for later/.test(b.textContent)), dismiss: [...r.querySelectorAll('button')].some(b => b.textContent.trim() === 'Dismiss') };
                     }); })()`);
+                for (const r of info) if (r.kind === 'ask' && !r.dismiss) { // a question row keeps its Dismiss in its ⋯ menu when its hover has no room beside Answer, and always on a phone (task #27128)
+                    const row = `[...document.querySelectorAll('${ROW}')].find(x => x.getAttribute('aria-label') === ${JSON.stringify(r.label)})`;
+                    await ev(`${row}.querySelector('.ir-more').click(); true`);
+                    r.dismiss = await ev(`[...${row}.querySelectorAll('[role=menuitem]')].some(b => b.textContent.trim() === 'Dismiss')`);
+                    await ev(`${row}.querySelector('.ir-more').click(); true`);
+                }
                 if (mobile) for (const r of info) if (r.kind === 'review' && !r.save) { // a phone has no hover bar: the shared row keeps Save for later in its ⋯ menu
                     const row = `[...document.querySelectorAll('${ROW}')].find(x => x.getAttribute('aria-label') === ${JSON.stringify(r.label)})`;
                     await ev(`${row}.querySelector('.ir-more').click(); true`);
@@ -70,15 +77,21 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
                     if (mobile) check(r.decisions.every(b => b.touch.w >= 43.5 && b.touch.h >= 43.5), label + ' every decision has a 44 px target: ' + JSON.stringify(r.decisions));
                     if (r.qbox) check(r.meta.every(m => m.bottom <= r.qbox.y + 1), label + ' metadata stays above the message box: ' + JSON.stringify(r));
                     if (r.kind === 'review') check(r.open && !r.inlineApprove && r.decisions.length === 0 && r.save, label + ' a file opens from its name and is decided in its viewer (no Approve on the row), with Save for later: ' + JSON.stringify(r));
+                    else if (r.kind === 'ask') check(r.decisions.every(b => b.text === 'Answer') && !r.qbox && r.dismiss, label + ' a question to the Operator is one row like a file\'s: no choices or question box on it (at most its Answer pill), and a Dismiss (task #27128): ' + JSON.stringify(r));
                     else check(r.decisions.length > 0 && r.dismiss, label + ' has its decisions and a Dismiss: ' + JSON.stringify(r));
                     if (r.kind === 'permission') check(!!r.command && ['Yes', 'No'].every(t => r.decisions.some(b => b.text === t)) && !r.save && r.decisions.every(b => b.y >= r.command.y - 1), label + ' the command has its own block, Yes and No under it, no Save for later: ' + JSON.stringify(r));
-                    if (r.kind === 'ask') check(['Monday', 'Friday', 'Write an answer'].every(t => r.decisions.some(b => b.text === t)), label + ' question choices and Write an answer: ' + JSON.stringify(r.decisions.map(b => b.text)));
-                    if (r.kind === 'ask') check(!!r.qbox && /LAST-LINE/.test(r.qbox.full), label + ' the long numbered question is there whole (its last line too)');
                     if (r.kind === 'question') check(['Red', 'Blue'].every(t => r.decisions.some(b => b.text === t)), label + ' live prompt choices: ' + JSON.stringify(r.decisions.map(b => b.text)));
                     if (r.kind === 'goal_done') check(['Close goal', 'Not yet'].every(t => r.decisions.some(b => b.text === t)), label + ' Close goal and Not yet: ' + JSON.stringify(r.decisions.map(b => b.text)));
                 }
-                // a question's answers are in its layout from the start (the row does not grow) and show on hover or focus on a desktop, always on touch (v19)
-                check(await ev(`(() => { const r = document.querySelector('${T} .nl-question'), a = r?.querySelector('.nl-actions'); if (!a) return false; r.focus(); const shown = getComputedStyle(a).visibility === 'visible'; r.blur(); return shown; })()`), at + theme + ' a question\'s answers show when its row has the keyboard');
+                // the question to the Operator opens from its row's Answer: its choices, a box to write an answer, and the long numbered question whole, its last line too (task #27128)
+                const D = `document.querySelector('dialog.inbox-ask-dialog[open]')`;
+                await ev(`[...document.querySelectorAll('${ROW}')].find(r => r.textContent.includes('Which release day')).querySelector('button[aria-label^="Answer the question of"]').click(); true`);
+                await waitFor(`!!${D} && !!${D}.querySelector('.inbox-ask-offers-list button')`, at + theme + ' the question opens from its row', 8000).catch(() => {});
+                const opened = await ev(`(() => { const d = ${D}; return d ? { offers: [...d.querySelectorAll('.inbox-ask-offers-list button')].map(b => b.textContent.trim()), box: !!d.querySelector('.inbox-ask-box'), last: /LAST-LINE/.test(d.textContent) } : null; })()`);
+                check(!!opened && ['Monday', 'Friday'].every(t => opened.offers.includes(t)) && opened.box && opened.last, at + theme + ' the opened question has its choices, a box to write an answer, and its last line: ' + JSON.stringify(opened));
+                await ev(`${D}?.dispatchEvent(new Event('cancel', { cancelable: true })); true`); await waitFor(`!${D}`, at + theme + ' the question closes', 4000).catch(() => {});
+                // a live prompt's answers are in its layout from the start (the row does not grow) and show on hover or focus on a desktop, always on touch (v19)
+                check(await ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-question')].find(x => !x.textContent.includes('Which release day')), a = r?.querySelector('.nl-actions'); if (!a) return false; r.focus(); const shown = getComputedStyle(a).visibility === 'visible'; r.blur(); return shown; })()`), at + theme + ' a question\'s answers show when its row has the keyboard');
                 check(await ev(`!document.querySelector('${T} .nl-row button button')`), at + theme + ' no button inside a button');
                 check(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), at + theme + ' no sideways scroll');
                 await shot(`footer-v4-${w}-${theme}`);
