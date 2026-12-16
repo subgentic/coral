@@ -271,9 +271,9 @@
 
             <!-- The views and the right sidebar share a row (#4539): the sidebar is part of the app layout, not of the agent page. -->
             <div class="main-row">
-            <div class="main-stage" id="main-stage">
-            <!-- The skip link's target (#290). Never make #main-stage focusable: a click in a page then focuses it, and PageDown, End and the arrows miss the page's own scroller (#27057). -->
+            <!-- The skip link's target (#290). It sits before the area, not in it: a child there is one of its views. Never make #main-stage focusable: a click in a page then focuses it, and PageDown, End and the arrows miss the page's own scroller (#27057). -->
             <span class="sr-only" id="main-start" tabindex="-1">Main content</span>
+            <div class="main-stage" id="main-stage">
             <!-- Mobile Agent List (shown on mobile instead of sidebar) -->
             <div id="mobile-agent-list" class="mobile-agent-list"></div>
 
