@@ -41,7 +41,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 await waitFor(`${ROWS}.some(r => ${KEY('r')}.endsWith(':new' + window.__posts))`, w + 'the new chat is listed (a redraw waits up to 10 s while the pointer hovers: sidebar_groups.js)', 15000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`({ keys: ${ROWS}.slice(0, 4).map(r => ${KEY('r')}), n: ${ROWS}.length, reads: window.__reads, chats: window.__chats.length, static: window.__coralStatic, count: document.querySelector('#group-table-view')?.innerText.slice(0, 120) })`))); }); await ev(framesJs(6)); return n; };
             const bottomKey = async () => (await order()).filter(k => /:c\d\d$/.test(k)).pop().split(':').pop();
             if (!mobile) {
-                // 1. at the top, the pointer resting on a row: three posts, the same row stays under it, where it was
+                // 1. at the top, the pointer resting on a row: three posts (the 2nd to a chat above the pointed row, so the new chat and the moved one are above it), the same row stays
+                // under the pointer, where it was; a new chat newer than every shown one goes to the top, not down by the chat it followed in the fresh order
                 await ev(`(${SC}).scrollTop = 0; true`); await ev(framesJs(3));
                 const box = await ev(`(() => { const r = ${ROWS}[5].getBoundingClientRect(); return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) }; })()`);
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y });
@@ -49,16 +50,19 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const before = await order();
                 for (let i = 0; i < 3; i++) {
                     const w = at + `pointer resting at the top, post ${i + 1}: `;
-                    await post(await bottomKey(), w);
+                    const shownNow = await order(), above = shownNow[shownNow.indexOf(under.key) - 2].split(':').pop();
+                    await post(i === 1 ? above : await bottomKey(), w);
                     const now = await rowAt(box.x, box.y);
                     assert.ok(now && now.key === under.key && Math.abs(now.top - under.top) <= SLACK, w + 'the same row stays under the pointer, where it was: ' + JSON.stringify({ under, now, st: await ev(`(${SC}).scrollTop`), first: (await order()).slice(0, 7) }));
                     const shown = (await order()).filter(k => before.includes(k));
                     assert.deepEqual(shown, before.filter(k => shown.includes(k)), w + 'the chats keep the order the reader sees');
+                    if (i === 1) assert.ok((await order())[0].endsWith(':new2'), w + 'the new chat is at the top of the list: ' + JSON.stringify((await order()).slice(0, 7)));
                 }
-                // the pointer leaves and the list is at its top: the fresh order is drawn
+                // the pointer leaves the list it rested on at the top (within 3 s of the last post): the list goes back to its top, the fresh order drawn, and stays there
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: Math.round(height / 2) });
-                await ev(`(() => { const s = ${SC}; s.scrollTop = 0; s.dispatchEvent(new Event('scroll')); return true; })()`);
-                await waitFor(`${ROWS}[0] && ${KEY(`${ROWS}[0]`)}.endsWith(':new3')`, at + 'with the pointer gone, at the top, the newest chat is first: ' + JSON.stringify((await order()).slice(0, 3)), 10000);
+                await waitFor(`${ROWS}[0] && ${KEY(`${ROWS}[0]`)}.endsWith(':new3') && (${SC}).scrollTop <= 1`, at + 'with the pointer gone, the list is at its top with the newest chat first', 10000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify({ st: await ev(`(${SC}).scrollTop`), first: (await order()).slice(0, 3) })); });
+                for (let i = 0; i < 6; i++) await ev(framesJs(6));
+                assert.ok(await ev(`(${SC}).scrollTop <= 1`), at + 'nothing pulls the list down from its top after the pointer left: scrollTop ' + await ev(`(${SC}).scrollTop`));
             }
             // 2. scrolled to the middle: a post moves a chat from below to the top; the row being read stays where it was and the rows keep their order
             await ev(`(() => { const s = ${SC}, r = ${ROWS}[15], box = s === document.scrollingElement ? { top: 0 } : s.getBoundingClientRect(); s.scrollTop += r.getBoundingClientRect().top - box.top - 200; return true; })()`);

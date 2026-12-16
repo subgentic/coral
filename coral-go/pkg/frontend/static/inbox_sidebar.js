@@ -932,14 +932,13 @@ const goalTeam = g => teamLabel(g.board_id); // with its computer when a hub has
 let goalFilters = GF.loadFilters(), goalBar = null, goalMenuCounts = null, goalMenuCountsAt = 0;
 let activityFilters = AF.loadFilters(), activityBar = null;
 const goalRows = () => heldGoalOrder(GF.ordered(goals.filter(g => GF.matches(g, wh.goals.has(`${g.board_id}#${g.id}`) ? { ...goalFilters, q: '' } : goalFilters, goalTeam, { withDone: !goalFilters.state }) && serverMatches(g, goalFilters)), goalFilters));
-// Task #26993 (the v2.1.48 phone scroll walk's M4) and task #27056 (a desktop walk): newest first re-sorted Inbox > Goals and the chat folders while teams worked, so rows and goal
-// sections moved under a reader who had scrolled down (224 to 3138 px) or rested the pointer on the list (72 to 99 px, another row under it). While the list is scrolled or a mouse
-// rests on it, the rows keep the order the reader saw and a new row takes its slot in the fresh order (keep_place.js holds the row being read); back at the top with the pointer
-// gone, or with a new filter, sort or visit, the fresh order is drawn.
-const heldOrders = new Map(); // folder -> { sig, keys, behind }: the order last drawn, and whether a fresher one waits
-let pointerOnList = false;
+// Tasks #26993, #27056: while Inbox > Goals or a chat folder is scrolled or a mouse rests on it, rows keep the order the reader saw (new ones take their slot); with the reader gone, or
+// a new filter, sort or visit, the fresh order is drawn.
+const heldOrders = new Map(); // folder -> { sig, keys, behind }
+let pointerOnList = false, restedAt = null; // restedAt: the scrollers' places when the pointer came to rest at the top
 function listHeld() {
     if (pointerOnList) return true;
+    if (restedAt) return false;
     for (let e = $('group-table-view'); e; e = e.parentElement) if (e.scrollTop > 4) return true;
     return (document.scrollingElement?.scrollTop || 0) > 4;
 }
@@ -948,22 +947,37 @@ function heldOrder(folder, rows, keyOf, sig) {
     if (!slot || slot.sig !== sig || group !== folder || !listHeld()) { heldOrders.set(folder, { sig, keys: rows.map(keyOf), behind: false }); return rows; }
     const at = new Map(slot.keys.map((k, i) => [k, i])), known = rows.filter(r => at.has(keyOf(r))).sort((a, b) => at.get(keyOf(a)) - at.get(keyOf(b)));
     const before = new Map(); let pending = [];
-    for (const r of rows) if (!at.has(keyOf(r))) pending.push(r); else { before.set(keyOf(r), pending); pending = []; }
-    const out = known.flatMap(r => [...(before.get(keyOf(r)) || []), r]).concat(pending); // the rows already shown in their old order; a new one just before the row it comes before in the fresh order
+    let lead = null;
+    for (const r of rows) if (!at.has(keyOf(r))) pending.push(r); else { if (lead) before.set(keyOf(r), pending); else lead = pending; pending = []; }
+    // shown rows in their old order; a new one at the top when newest, else before the row it precedes
+    const out = [...(lead || []), ...known.flatMap(r => [...(before.get(keyOf(r)) || []), r]), ...pending];
     if (out.some((r, n) => r !== rows[n])) slot.behind = true;
     slot.keys = out.map(keyOf);
     return out;
 }
-function freshOrderIfFree() { // the reader left: the order held for them gives way to the fresh one
+function freshOrderIfFree() {
     const slot = heldOrders.get(group);
     if (!slot?.behind || listHeld()) return;
     heldOrders.delete(group); refreshGroupTable('hub-inbox');
 }
+function leftList() { // back to the top with the fresh order; the last hold lets go
+    pointerOnList = false; delete $('group-table-view')?.dataset.pointerRests;
+    const at = restedAt; restedAt = null;
+    if (!at) return freshOrderIfFree();
+    importOnce('./keep_place.js').then(m => { m.letGo(); for (const [e, top] of at) e.scrollTop = top; freshOrderIfFree(); });
+}
 if (typeof document !== 'undefined') {
     document.addEventListener('scroll', freshOrderIfFree, { capture: true, passive: true });
-    const rests = on => { pointerOnList = on; const host = $('group-table-view'); if (host) { if (on) host.dataset.pointerRests = '1'; else delete host.dataset.pointerRests; } }; // sidebar_groups.js keeps the place at the top too while it rests
-    document.addEventListener('pointerover', e => { if (e.pointerType && e.pointerType !== 'touch') rests(!!e.target.closest?.('#group-table-view')); }, true);
-    document.addEventListener('pointerout', e => { if (pointerOnList && !e.relatedTarget?.closest?.('#group-table-view')) { rests(false); freshOrderIfFree(); } }, true);
+    // sidebar_groups.js holds the row under a resting pointer (data-pointer-key)
+    document.addEventListener('pointerover', e => {
+        const host = e.pointerType !== 'touch' && e.target.closest?.('#group-table-view'), row = host && e.target.closest('[data-key],[data-row-key]');
+        if (!host) return;
+        if (!pointerOnList) { restedAt = []; for (let x = host; x; x = x.parentElement) restedAt.push([x, x.scrollTop]); if (restedAt.some(([, t]) => t > 4)) restedAt = null; }
+        pointerOnList = true; host.dataset.pointerRests = 1;
+        if (row) host.dataset.pointerKey = row.dataset.key ?? row.dataset.rowKey;
+    }, true);
+    document.addEventListener('pointerout', e => { if (pointerOnList && !e.relatedTarget?.closest?.('#group-table-view')) leftList(); }, true);
+    for (const k of ['wheel', 'keydown', 'pointerdown']) document.addEventListener(k, () => { restedAt = null; }, { capture: true, passive: true });
 }
 const goalKeyOf = g => `${g.board_id}#${g.id}`;
 const heldGoalOrder = (rows, filters) => heldOrder('goals', rows, goalKeyOf, JSON.stringify(filters));
