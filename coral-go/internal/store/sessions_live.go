@@ -615,9 +615,9 @@ func (s *SessionStore) SetBoardSleeping(ctx context.Context, boardName string, s
 	if sleeping {
 		val = 1
 	}
-	query := "UPDATE live_sessions SET is_sleeping = ? WHERE board_name = ? AND agent_type != 'terminal'" // a plain terminal is never put to sleep (#25710)
+	query := "UPDATE live_sessions SET is_sleeping = ?, sleep_reason = CASE WHEN is_archived = 1 THEN sleep_reason ELSE NULL END WHERE board_name = ? AND agent_type != 'terminal'" // a plain terminal is never put to sleep (#25710); explicit team sleep clears terminal_gone / agent_exited reasons like single-agent sleep (#26973)
 	if !sleeping {
-		query = "UPDATE live_sessions SET is_sleeping = ?, is_archived = 0 WHERE board_name = ?"
+		query = "UPDATE live_sessions SET is_sleeping = ?, is_archived = 0, sleep_reason = NULL, start_failure = NULL WHERE board_name = ?"
 	}
 	result, err := s.db.ExecContext(ctx, query, val, boardName)
 	if err != nil {

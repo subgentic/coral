@@ -30,6 +30,15 @@ const row = (hide, n) => `<li class="teams-show-all teams-asleep-row" style="lis
 
 // The order the list last drew, held while a person is working in it (task #26951, beta walk M1): the teams re-sorted by newest message every few seconds, so a right-click or a menu landed on another team. Held while the pointer is over the list, a menu is open or focus is inside it; the open team keeps its place whatever the sort says.
 let drawn = [];
+// Teams explicitly put to sleep via Sleep team (#26973): move into the asleep fold at once even while their Orchestrator or Team page is still open, until the person opens another view or re-opens / wakes the team.
+const slept = new Map();
+export function noteTeamSleep(team, sleeping) {
+    if (!team) return;
+    if (sleeping) slept.set(team, { open: state.selectedTeam || '', sid: state.currentSession?.session_id || '' });
+    else slept.delete(team);
+    drawn = [];
+}
+export function clearSlept(team) { if (team) slept.delete(team); }
 const held = () => { const l = liveListEl(); return !!l && (l.matches(':hover') || l.contains(document.activeElement) || [...l.querySelectorAll('.sidebar-kebab-menu')].some(m => m.style.display !== 'none')); };
 function keepOrder(ranked) {
     const keys = ranked.map(e => e[0]), at = k => { const i = drawn.indexOf(k); return i < 0 ? 1e6 : i; };
@@ -49,8 +58,9 @@ document.addEventListener('focusout', e => { const l = liveListEl(); if (l && l.
 
 /** The entries ([key, sessions]) to draw: active first, newest message first when the person set no order; the array carries the row under it (.row). A team of only asleep agents is behind the Asleep row at any number of teams. */
 export function pick(entries) {
-    const open = state.selectedTeam, here = state.currentSession && sessionTeamKey(state.currentSession), ordered = _getGroupOrder().length > 0;
-    const idle = entries.filter(([k, list]) => asleepOnly(list) && k !== open && k !== here);
+    const open = state.selectedTeam || '', curSid = state.currentSession?.session_id || '', here = state.currentSession && sessionTeamKey(state.currentSession), ordered = _getGroupOrder().length > 0;
+    for (const [k, snap] of slept) if (open !== snap.open || curSid !== snap.sid) slept.delete(k);
+    const idle = entries.filter(([k, list]) => asleepOnly(list) && (slept.has(k) || (k !== open && k !== here)));
     let ranked = ordered
         ? [...entries].sort((a, b) => asleepOnly(a[1]) - asleepOnly(b[1]))
         : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (newest(b[1]) - newest(a[1])));

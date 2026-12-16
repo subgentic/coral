@@ -10,7 +10,8 @@ import {serverLabel,serversShown,serverGroupHeaderHtml} from './server_status.js
 import {_isServerCollapsed,_openServerDetails} from './server_rows.js';
 import {sessionGoalText} from './session_state.js';
 import {modelName,sessionLevel} from './model_labels.js';
-import {isRowLineShown,isServerShownOnRows,isGroupedByServer,_renderAgentListWithSubgroups,_renderSessionItem} from './session_rows.js';
+import {isRowLineShown,isServerShownOnRows,isGroupedByServer,_renderAgentListWithSubgroups,_renderSessionItem,inView} from './session_rows.js';
+import {SVGO} from './svg_open.js';
 import {_sortByOrder,_getGroupOrder,_sortGroups} from './list_order.js';
 import {_renderGroups,quickPick} from './group_cards.js';
 import {registerActions} from './actions.js';
@@ -44,8 +45,20 @@ function build(rows){teams=new Map();for(const s of rows.filter(s=>!s.archived&&
 function row(t){const lead=t.lead||t.agents[0],open=folds.has(t.key),selected=state.currentSession&&sessionTeamKey(state.currentSession)===t.key;return `<li class="list-row desktop-team-row${escapeAttr((selected?' is-selected':'')+(open?' is-open':'')+(attention.get(t.key)?.value?' needs-you':''))}"><div class="desktop-team-line"><button type="button" data-on-click="desktop-team-open" data-team="${escapeAttr(t.key)}">${dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!attention.get(t.key)?.value})}<span><span class="desktop-team-head"><strong>${esc(t.name)}</strong> <span class="desktop-team-count" title="Awake agents">${esc(teamActivity?String(teamActivity(t.agents).awake):'…')}</span>${isServerShownOnRows()?` <span class="desktop-team-computer">${esc(serverLabel(sessionServer(lead)))}</span>`:''}</span>${isRowLineShown('summary')?`<small title="${escapeAttr(sessionGoalText(lead))}">${esc(sessionGoalText(lead)||'No messages yet')}</small>`:''}${isRowLineShown('model')&&t.lead&&t.lead.agent_type!=='terminal'?`<small class="desktop-team-model">${esc([modelName(t.lead.agent_type,t.lead.model,sessionServer(t.lead)),sessionLevel(t.lead)?.name].filter(Boolean).join(' · '))}</small>`:''}<small class="desktop-team-pulse">${pulseHtml(t)}</small></span></button><span class="desktop-team-tools">${kebab(t)}<button type="button" class="desktop-team-fold" data-on-click="desktop-team-fold" data-team="${escapeAttr(t.key)}" aria-label="${escapeAttr(open?'Collapse':'Expand')} ${escapeAttr(t.name)} agents" aria-expanded="${escapeAttr(open)}">${open?CHEV_DOWN:CHEV_RIGHT}</button></span></div>${open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul><button type="button" class="desktop-team-page" data-on-click="desktop-team-page" data-team="${escapeAttr(t.key)}">Team page ›</button>`:''}</li>`;}
 // The team's menu with Open team page as its first item (task #26605, mock Option 1: the row's people icon is gone), then Needs you, then the rest as the Agents view's.
 function kebab(t){const html=teamKebab(t.key,t.agents,'Team actions for '),needs=loadedModule('./active_teams.js')?.needsItem(t.key)||'',at=html.indexOf('<button class="menu-item overflow-menu-item" data-on-click="team-working-mode"');if(at<0)return html;const page=`<button class="menu-item overflow-menu-item desktop-team-menu-page" data-on-click="desktop-team-page" data-team="${escapeAttr(t.key)}"><span class="material-icons" aria-hidden="true">group</span> Open team page</button><hr class="menu-sep" role="separator">`;return html.slice(0,at)+page+needs+(needs?html.slice(at).replace(needs,''):html.slice(at));}
-/** An open team's members are the Agents view's own team body (task #26436, the Operator): its rows (mark, name, activity, model, task, time), On a task / No task, the asleep folded, the archived left out. */
-function members(t){const m=loadedModule('./status_groups.js');return m?m.teamList(_sortByOrder(t.agents),t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),s=>_renderSessionItem(s,t.key,true,false,'')):t.agents.map(s=>_renderSessionItem(s,t.key,true,false,'')).join('');}
+/** An open team's members in Teams view (#26436, #26968): awake members keep the Agents view's task split; plain asleep members fold behind one "N asleep" row (unfolded on click), keeping any selected/open asleep agent visible. An all-asleep team omits On a task / No task headers. */
+const isSelectedAgent=s=>!state.selectedTeam&&!state.atWelcome&&state.currentSession?.type==='live'&&state.currentSession.session_id===s.session_id&&sessionServer(state.currentSession)===sessionServer(s);
+function asleepFold(asleep,t){
+    if(!asleep.length)return '';
+    const expanded=browserLocal.get(`coral-sleeping-expanded:${t.key}`)==='true',label=`${asleep.length} sleeping ${asleep.length===1?'agent':'agents'}`,ordered=[...asleep.filter(orch),...asleep.filter(s=>!orch(s))];
+    return `<li class="sleeping-summary-row" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}"><button type="button" class="row-btn" aria-expanded="${escapeAttr(String(expanded))}" aria-label="${escapeAttr(label+' in '+t.name)}">${SVGO.o4}<path d="M12 3a6 6 0 1 0 0 10 5 5 0 0 1 0-10z"/></svg><span class="sleeping-summary-label">${esc(label)}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
+}
+function members(t){
+    const sorted=_sortByOrder(t.agents),hasAwake=sorted.some(s=>!s.sleeping),visible=sorted.filter(inView),plainAsleep=sorted.filter(s=>!inView(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
+    let html='';
+    if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
+    else{html+=openAsleep.map(renderRow).join('')+visible.map(renderRow).join('');}
+    return html+asleepFold(foldedAsleep,t);
+}
 export function syncDesktopTeams(rows=shown){shown=rows;const panel=document.getElementById('display-panel');if(panel&&!panel.querySelector('[data-desktop-view]')){const choice=document.createElement('div');choice.className='desktop-team-choice';choice.setAttribute('role','group');choice.setAttribute('aria-label','List view');choice.innerHTML='View <button type="button" data-on-click="desktop-team-view" data-desktop-view="agents">Agents</button><button type="button" data-on-click="desktop-team-view" data-desktop-view="teams">Teams</button>';panel.prepend(choice);}panel?.querySelectorAll('[data-desktop-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.desktopView===(enabled()?'teams':'agents'))));
  const list=liveListEl();if(!list)return;list.classList.toggle('desktop-teams-list',enabled());if(!enabled()){renderedHTML=null;syncHeader(null);return;}if(!activityReady()&&activityFailed){
      const error='<li class="notice notice-error" role="alert">Could not load team counts. <button type="button" class="btn btn-small" data-on-click="desktop-teams-retry">Retry</button></li>';if(list.innerHTML!==error)list.innerHTML=error;renderedHTML=null;syncHeader(null);
@@ -72,15 +85,19 @@ export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTe
 registerActions({
     'desktop-teams-retry':()=>{activityFailed=false;syncDesktopTeams();},
     'desktop-team-view':el=>{browserLocal.set(KEY,el.dataset.desktopView);redrawLiveList();},
-    'desktop-team-open':el=>{const t=teams.get(el.dataset.team);if(t?.lead)openAgent(t.lead);else if(t)openPage(t.key);},
+    'desktop-team-open':el=>{const t=teams.get(el.dataset.team);loadedModule('./active_teams.js')?.clearSlept?.(el.dataset.team);if(t?.lead)openAgent(t.lead);else if(t)openPage(t.key);},
     'desktop-team-fold':el=>{const k=el.dataset.team;folds.has(k)?folds.delete(k):folds.add(k);syncDesktopTeams();},
-    'desktop-team-page':el=>openPage(el.dataset.team),
+    'desktop-team-page':el=>{loadedModule('./active_teams.js')?.clearSlept?.(el.dataset.team);return openPage(el.dataset.team);},
     'desktop-team-needs':()=>current&&openPage(current.key,'needs')
 });
 
 matchMedia('(min-width: 640px)').addEventListener('change',()=>{syncHeader(state.currentSession);redrawLiveList();});
 
-// The shared Inbox count changes after reads and review actions as well as polls.
+document.addEventListener('coral:team-sleep-changed', e => {
+    const key = e.detail?.team;
+    if (key && teams.get(key)?.agents.every(s => s.sleeping)) folds.delete(key);
+    if (enabled()) syncDesktopTeams();
+});
 document.addEventListener('coral:team-needs-count', e => {
     const key = e.detail?.team;
     if (!teams.has(key)) return;
