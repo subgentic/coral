@@ -640,7 +640,7 @@ async function openGoalPage(id) {
 
 // ── opening the page ─────────────────────────────────────────────────────
 
-/** Open a team's page. opts: { tab, item, silent (the router is showing it: write no address), replace, query (Tasks, Artifacts and Board: the words to show), file (Artifacts: the id of the file to open) }. */
+/** Open a team's page. opts: { tab, item, silent (the router is showing it: write no address), replace, query (Tasks, Artifacts and Board: the words to show), file and fileName (Artifacts: the id and the name of the file to open) }. */
 export async function openTeamPage(team, opts = {}) {
     if (!team) return false;
     // Another team while this one's settings hold edits: ask first, and stay where we are when the person declines.
@@ -651,7 +651,7 @@ export async function openTeamPage(team, opts = {}) {
     const tab = TEAM_TABS.includes(opts.tab) ? opts.tab : 'goals';
     S.noGoal = tab === 'tasks' && !!opts.noGoal;
     S.tasksQuery = tab === 'tasks' ? opts.query || '' : '';
-    S.find = (tab === 'artifacts' || tab === 'messages') && (opts.query || opts.file) ? { query: opts.query || '', file: opts.file || '' } : null; // the words, and the one file, the search box (Cmd+K) was opened for (task #26958)
+    S.find = (tab === 'artifacts' || tab === 'messages') && (opts.query || opts.file) ? { query: opts.query || '', file: opts.file || '', name: opts.fileName || '' } : null; // the words, and the one file, the search box (Cmd+K) was opened for (task #26958)
     const changed = S.team !== team;
     S.inbox = 'inbox' in opts ? !!opts.inbox : changed ? false : S.inbox; // opened from the Inbox's Teams: the Inbox's folders stay at the side and Inbox is the lit tab (team mock v4)
     if (changed) { S.team = team; S.counts = {}; S.tasksDone = 0; S.item = null; S.knowledgeFor = ''; }

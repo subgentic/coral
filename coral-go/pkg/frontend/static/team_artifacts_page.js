@@ -694,15 +694,15 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         openArtifactSheet(item, opener);
     }
 
-    /** The file the page was opened for: opened in the detail pane with its row in view, once its page of the list is read. One the list does not have (an older version of a file) opens in the preview by its id. */
+    /** The file the page was opened for: opened in the detail pane with its row in view, once its page of the list is read. One the list does not have (an older version of a file) opens in the viewer by its id, as the list of versions opens one. */
     let wanted = null;
     function openWanted() {
         if (!root?.isConnected || !root.getClientRects().length) { wanted = null; return; } // the person went elsewhere meanwhile
         if (model.error || model.waiting) return; // Retry reads the list again, and the file opens then
-        const { id, pages } = wanted, item = model.items.find(it => managedHex(it) === id);
+        const { id, name, pages } = wanted, item = model.items.find(it => managedHex(it) === id);
         if (!item && model.hasMore && pages < 40) { wanted.pages++; queueMicrotask(() => { if (wanted) loadArtifacts({ append: true }); }); return; }
         wanted = null;
-        if (!item) { importOnce('./preview_pane.js').then(m => m.openArtifactTab(`coral://artifacts/${id}`, { server: server(), board: splitKey(model.project).name, phoneFull: true })).catch(() => {}); return; }
+        if (!item) { importOnce('./artifact_viewer.js').then(m => m.openArtifactViewer(id, { server: server(), board: splitKey(model.project).name, filename: name })).catch(() => showToast('The file could not be opened', true)); return; }
         const row = () => root.querySelector(`[data-key="${CSS.escape(itemKey(item))}"]`);
         openArtifact(item, row()?.querySelector('.dt-primary, .ir-name') || null);
         row()?.scrollIntoView({ block: 'center' });
@@ -863,7 +863,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         wanted = null;
         if (h.find) { // opened from the search box (Cmd+K, task #26958): the list for its words, over what this browser kept, and the picked file open in it
             model.filters = { ...F.EMPTY, q: h.find.query, sort: model.filters.sort };
-            if (h.find.file) wanted = { id: h.find.file, pages: 0 };
+            if (h.find.file) wanted = { id: h.find.file, name: h.find.name, pages: 0 };
         }
         if (scope && sameKey && model.loaded) return Promise.resolve(); // an agent's tab drawn again (another tab and back) keeps its list until Refresh or another agent
         return loadArtifacts();
