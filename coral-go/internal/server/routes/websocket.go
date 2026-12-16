@@ -510,9 +510,14 @@ func (h *SessionsHandler) heartbeatInterval() time.Duration {
 // buildSessionListForWS is the /ws/coral feed's session list: the live list's rows (liveSessionRows), every one
 // enriched now.
 func (h *SessionsHandler) buildSessionListForWS(r *http.Request) ([]map[string]any, error) {
+	return h.buildSessionListForWSMode(r, true)
+}
+
+// buildSessionListForWSMode is buildSessionListForWS; full false is the HTTP list's fast path (the feed's first build, task #26922).
+func (h *SessionsHandler) buildSessionListForWSMode(r *http.Request, full bool) ([]map[string]any, error) {
 	trace := newPhaseTrace("ws-list")
 	defer trace.finish()
-	rows, err := h.liveSessionRows(r, trace, true)
+	rows, err := h.liveSessionRows(r, trace, full)
 	if err == nil {
 		h.orderLiveRows(r.Context(), rows)
 	}

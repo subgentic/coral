@@ -475,11 +475,13 @@ func (h *SessionsHandler) agentRow(trace *phaseTrace, agent AgentInfo, lv liveIn
 	if sleeping {
 		logInfo = getLogStatus("")
 	} else if largeList {
-		var ready bool
-		logInfo, ready = h.readyLogStatus(agent.LogPath)
+		var ready, fresh bool
+		logInfo, ready, fresh = h.readyLogStatus(agent.LogPath)
+		if !fresh {
+			h.warmLogStatus(agent.LogPath)
+		}
 		if !ready {
 			logReady = false
-			h.warmLogStatus(agent.LogPath)
 			logInfo = getLogStatus("")
 		}
 	} else {
