@@ -261,7 +261,8 @@ export function closeGoal() {
     model.openId = 0;
     if (layout === 'page') hooks.onItem?.(0);
     draw();
-    if (!putBack(`goals:${model.project}`, root)) (root.querySelector(`.goal-card[data-goal-id="${id}"]`) || root.querySelector(`.goal-decision-head[data-goal-id="${id}"] .ir-name`))?.focus();
+    const focusRow = () => (root.querySelector(`.goal-card[data-goal-id="${id}"]`) || root.querySelector(`.goal-decision-head[data-goal-id="${id}"] .ir-name`))?.focus();
+    if (!putBack(`goals:${model.project}`, root, focusRow)) focusRow(); // a goal gone from the list since: the old focus (task #27019)
 }
 
 /** The goal page's own id (0 on the list): the team page asks it to put the address and the Back button right. */

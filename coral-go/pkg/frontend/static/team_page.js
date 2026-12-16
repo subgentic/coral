@@ -629,10 +629,11 @@ function closeItem(restoreFocus) {
     $('team-panel-item')._taskConversation = null;
     $('team-panel-item').replaceChildren();
     origin.hidden = false;
-    const kept = kind === 'task' && putBack(`team:${S.team}:tasks`, origin); // by the arrow or by Back: the list where it was, the keyboard on the row (task #26991)
+    const focusRow = () => importOnce('./team_tasks_page.js').then(m => { if (!m.focusTaskRow(id)) $('team-tab-tasks')?.focus(); });
+    const kept = kind === 'task' && putBack(`team:${S.team}:tasks`, origin, focusRow); // by the arrow or by Back: the list where it was, the keyboard on the row (task #26991); a row gone since: the old focus (task #27019)
     if (restoreFocus && kind === 'agent') importOnce('./team_agents_page.js').then(m => m.focusAgentRow(id));
     else if (restoreFocus) {
-        note(here(S.team, 'tasks')); if (!kept) importOnce('./team_tasks_page.js').then(m => { if (!m.focusTaskRow(id)) $('team-tab-tasks')?.focus(); });
+        note(here(S.team, 'tasks')); if (!kept) focusRow();
     }
 }
 
