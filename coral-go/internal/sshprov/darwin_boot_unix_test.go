@@ -310,6 +310,35 @@ func TestMacOldInstallWithNoBootStartRecordChangesNothingAndNeverFails(t *testin
 	}
 }
 
+// Task #26917 (Security Reviewer's INFO on task #26914): without passwordless sudo the plist is staged for an administrator's one command; a plist without this user as its UserName is not staged at all.
+func TestMacBootNoSudoPathNeverStagesAPlistWithoutUserName(t *testing.T) {
+	for _, mode := range []string{"asks", "none"} {
+		b := newMacBoot(t, mode, false)
+		b.setBoot(t, "yes")
+		agent := filepath.Join(b.home, "Library", "LaunchAgents", MacLabel+".plist")
+		raw, err := os.ReadFile(agent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		broken := strings.Replace(string(raw), "<string>"+MacLabel+"</string>", "<string>"+MacLabel+" </string>", 1)
+		if broken == string(raw) {
+			t.Fatal("the agent plist has no Label line to change")
+		}
+		if err := os.WriteFile(agent, []byte(broken), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := b.run(t, CmdMacBootInstall); got != 21 {
+			t.Fatalf("%s: exit %d, want 21\n%s", mode, got, b.calls())
+		}
+		if _, err := os.Stat(filepath.Join(b.home, InstallDir, "boot.plist")); err == nil {
+			t.Fatalf("%s: a plist without UserName is staged for the administrator's command", mode)
+		}
+		if b.kind() != SupervisorLaunchd {
+			t.Fatalf("%s: kind %q, want the login agent's (not launchd-sudo, which tells the person to run a command)", mode, b.kind())
+		}
+	}
+}
+
 // Task #26914 (Security Reviewer's SHOULD on task #26890): a staged plist without this user as its UserName is never installed, so a daemon that would run as root cannot happen. Here the login agent's Label is
 // written so that the edit that adds UserName finds nothing to change.
 func TestMacBootRefusesAStagedPlistWithoutUserNameAndInstallsNothing(t *testing.T) {
