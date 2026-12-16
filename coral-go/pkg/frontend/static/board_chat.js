@@ -353,8 +353,14 @@ function _fillBoardChatTop(msgsEl) {
 function _wireBoardChatScroll(msgsEl) {
     if (msgsEl._bcScrollWired) return;
     msgsEl._bcScrollWired = true;
-    msgsEl.addEventListener('scroll', () => { const near = _newestFirst() ? msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80 : msgsEl.scrollTop < 80; if (near && _boardChatOffset > 0) _loadEarlierBoardChat(); }, { passive: true });
+    msgsEl.addEventListener('scroll', () => { const near = _newestFirst() ? msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80 : msgsEl.scrollTop < 80; if (near && _boardChatOffset > 0) _loadEarlierBoardChat(); _notePlace(msgsEl); }, { passive: true });
+    // A picture that arrives after the draw (slow, or the page before loaded on scroll-up) grows its row: with the browser's anchoring off (task #27054) the row the reader is
+    // on is held here, in the frame before it is painted (task #27072). A picture that fails turns into a file chip, also a new height. Load and error do not bubble: caught going down.
+    const late = (e) => { if (e.target?.tagName !== 'IMG' || !msgsEl._bcPlace || msgsEl._bcLate) return; msgsEl._bcLate = requestAnimationFrame(() => { msgsEl._bcLate = 0; _holdRow(msgsEl, msgsEl._bcPlace); _notePlace(msgsEl); }); };
+    msgsEl.addEventListener('load', late, true); msgsEl.addEventListener('error', late, true);
 }
+/** The row the reader is on, kept for a late picture; none at the latest post, which the list follows. */
+function _notePlace(msgsEl) { msgsEl._bcPlace = _atLatest(msgsEl) ? null : _readingRow(msgsEl); }
 
 async function _loadEarlierBoardChat() {
     if (!_activeBoardChat || _boardChatOffset <= 0 || !_boardChatMessages.length || _boardChatEarlierBusy) return;
@@ -471,6 +477,7 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     resolveBoardArtifacts(msgsEl, _activeBoardChat ? splitKey(_activeBoardChat).server : undefined, _activeBoardChat || '');
     if (wasAtBottom) _goLatest(msgsEl, flip);
     else _holdRow(msgsEl, reading); // the row the reader is on stays where it is (task #27054)
+    _notePlace(msgsEl); // and where it is now, for a picture that arrives later (task #27072)
     msgsEl.dataset.rendered = '1';
     _syncScopeNote();
     _dockSearch.highlight(msgsEl);
