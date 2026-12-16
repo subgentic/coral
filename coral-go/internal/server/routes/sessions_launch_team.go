@@ -268,6 +268,10 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		takeBoardBack() // the question comes before anything is made: the board a new name made goes again
 		return
 	}
+	if msg := homePathRefusal(body.WorkingDir); msg != "" { // before a record or a worktree is made from it (#27003)
+		refuse(tracking.FailWorkdirUnavailable, msg)
+		return
+	}
 	msg, madeDir := createTeamDirReport(body.WorkingDir, body.CreateDir, h.cfg.CoralRoot)
 	if msg == "" && body.CreateNewFolder && !body.CreateDir {
 		if msg = newFolderCallerRefusal(r); msg == "" {

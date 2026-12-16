@@ -48,3 +48,22 @@ func TestExpandLaunchHome(t *testing.T) {
 	assert.Equal(t, "/abs/path", expandLaunchHome("/abs/path"))
 	assert.Equal(t, "", expandLaunchHome(""))
 }
+
+// Task #27003: a ~ path that was not expanded is refused by the value typed. It is never resolved below Coral's own working folder, where "~/.." is that folder.
+func TestLaunchRefusesAnUnexpandedHomePathByTheValueTyped(t *testing.T) {
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+	for _, typed := range []string{"~/..", "~/../x"} {
+		msg := launchDirError(typed)
+		assert.Contains(t, msg, typed+" can't be a working folder", typed)
+		assert.NotContains(t, msg, cwd, typed)
+	}
+	assert.Equal(t, "directory not found: ~/nosuch", launchDirError("~/nosuch"))
+
+	d := newDiscRig(t)
+	body := firstTeamBody(t.TempDir(), at.Claude, "harbor-crew")
+	body["working_dir"] = "~/.."
+	code, out := d.call(d.rig.h.LaunchTeam, http.MethodPost, "/api/sessions/launch-team", body, withKind(callerDashCookie))
+	assert.Equal(t, http.StatusBadRequest, code, "%v", out)
+	assert.Contains(t, out["error"], "stays inside the home folder")
+}

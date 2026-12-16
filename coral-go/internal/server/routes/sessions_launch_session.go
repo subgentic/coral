@@ -642,6 +642,9 @@ func launchDirError(dir string) string {
 		}
 		return fmt.Sprintf("a network path can't be a working folder: %s", dir)
 	}
+	if msg := homePathRefusal(dir); msg != "" {
+		return msg
+	}
 	abs, err := filepath.Abs(dir)
 	if err != nil || !isDir(abs) {
 		return fmt.Sprintf("directory not found: %s", dir)
