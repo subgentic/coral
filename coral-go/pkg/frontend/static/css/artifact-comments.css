@@ -261,6 +261,9 @@
     .av-draft-document[data-document-review] .artifact-viewer-main { overflow-y: auto; }
     .av-draft-document[data-document-review] .ac-panel { padding: 24px; }
     .av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel.ac-sheet-open { display: block; flex: 0 0 var(--ac-w, 44%); width: var(--ac-w, 44%); } /* shown unless the person hid it (the Comments button, task #26902) */
+    .av-holding.ac-on.av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel { display: block !important; flex: 0 0 var(--ac-w, 44%); width: var(--ac-w, 44%); } /* the review opens in its final layout (task #26939): the column is there from the first frame, and its comments load inside it; !important over the bundle's [hidden] rule (cloud.css) */
+    .av-holding.ac-on.av-draft-document[data-document-review] .artifact-viewer-main > .ac-resizer { display: block; visibility: hidden; } /* the handle's room too; it shows once the window settles */
+    .av-holding.ac-on.av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel:empty::before { content: "Loading comments\2026"; color: var(--text-secondary); }
 
     .av-draft-document[data-document-review] .artifact-viewer-chips { display: none; }
     /* Once the decision is made (no Approve waiting) the header says so, as the phone's does (#24101): the status chip stays, beside the name; the version and script chips stay out of a review's header. */
@@ -309,7 +312,7 @@
 @media (max-width: 767px), (pointer: coarse) { /* a phone: the preview's dialog is the whole screen (like the viewer with comments), its footer a slim bar and its body without padding, so the frame is most of it (#11243) */
     .artifact-viewer-content:has(.artifact-linked-preview) { height: 100%; max-height: 100%; width: 100vw; border-radius: 0; padding-bottom: 0 !important; } /* the footer is the dialog's bottom edge: no strip of dialog under it, and the frame ends where the footer starts (QA Reviewer 2 on #11243) */
     .artifact-viewer-content .artifact-viewer-foot.modal-footer { margin: 0 !important; padding: 4px 16px max(4px, env(safe-area-inset-bottom, 0px)) !important; } /* #25095: this viewer has no side padding to compensate; negative margins made its content 16px scrollable. */
-    .artifact-viewer-content:has(.artifact-linked-preview) .artifact-viewer-header { padding-block: 6px; }
+    .artifact-viewer-content:has(.artifact-linked-preview) .artifact-viewer-header, .has-preview-zoom .artifact-viewer-header { padding-block: 6px; } /* has-preview-zoom: a page's header from the first frame (task #26939) */
     .artifact-viewer-body:has(> .artifact-linked-preview) { padding: 0; }
 }
 /* The review's Comments button is the message icon (and the open count) at every width (task #26902, the Operator's note on the page): the name is its aria-label and title. */

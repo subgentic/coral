@@ -62,7 +62,8 @@ const (
 	// task #25813: the Calendar on Chats, Activity and Artifacts (calendar_panel.js and calendar_button.js lazy, the month's styles, the day reads) on the v2.1.40 trial bring the measured tree to 9,475,040 bytes (4,064 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
 	// v2.1.46 combined head (task #26399, v2.1.46 + all v2.1.47 picks): Reef, one-agent Live, keyboard areas, Playbooks, the patch view and background jobs put the tree at 9,717,436 bytes (+103,835 over H 37ece779fd, 103,100 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
 	// v2.1.48 split (rp-2148-split 70ca0994d0, standing OK for approved work, not the start-CSS cap): the v2.1.48 picks put the tree at 9,784,988 bytes (1,692 over); plus 64 KiB rounded to KiB.
-	staticBudget = 9_850_880
+	// task #26939 (standing OK for approved work, not the start-CSS cap): the review window opening in its final layout (held layout marks, the reserved comments column, the zero-height status line) on drp-2149-gather 4545d66593 puts the tree at 9,852,804 bytes (1,924 over); plus 64 KiB.
+	staticBudget = 9_918_464
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.

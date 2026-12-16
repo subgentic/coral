@@ -64,6 +64,7 @@ export function buildDiff(lines) {
 /** attachVersionChanges(dialog, hooks): hooks.rows() the versions oldest first (null for one), hooks.hex() the shown version's digest, hooks.server(), hooks.show(row) opens a version, hooks.body() the document's element,
  *  hooks.reload(keep) draws the shown version's file again. Returns { sync, close }. */
 export function attachVersionChanges(dialog, hooks) {
+    const mark = (n, on) => { if (dialog.layoutMark) dialog.layoutMark(n, on); else if (n.startsWith('data-')) { if (on) dialog.setAttribute(n, n === 'data-review-pending' ? '1' : ''); else dialog.removeAttribute(n); } else dialog.classList.toggle(n, !!on); }; // a shape mark: the viewer holds it while the window opens (task #26939)
     const toolbar = el('section', 'vc-toolbar'); toolbar.hidden = true; toolbar.setAttribute('aria-label', 'Version and changes');
     const versionSelect = el('select', 'vc-version'); versionSelect.setAttribute('aria-label', 'Version to view');
     const versionLabel = el('label', 'vc-field'); const chipFace = el('span', 'vc-chipface'); chipFace.setAttribute('aria-hidden', 'true'); // a phone draws the picker as a small 'v3' chip with the select laid over it (task #26218)
@@ -133,10 +134,10 @@ export function attachVersionChanges(dialog, hooks) {
         const can = diffable(shown); // an HTML page (or any file the text diff cannot show) opens rendered and offers no Changes or Compare: a remembered Changes does not apply to it (#23863)
         if (st.series !== key) { st.series = key; const pick = chosen(); st.mode = pick === 'changes' && rows.length > 1 ? 'changes' : 'file'; st.drawn = ''; }
         if (!can && st.mode !== 'file') { st.mode = 'file'; st.drawn = ''; } seg.hidden = !can;
-        toolbar.hidden = false; dialog.classList.add('vc-on', 'av-keep-wide'); // the dialog keeps the review shell's width (the phone's full screen) from one version to the next
+        toolbar.hidden = false; mark('vc-on', true); mark('av-keep-wide', true); // the dialog keeps the review shell's width (the phone's full screen) from one version to the next
         if (!review) { // an older version has no review of its own: its shell is still the review's, with the decisions in place and off
-            dialog.setAttribute('data-review-pending', '1');
-            if (!dialog.hasAttribute('data-document-review')) { dialog.setAttribute('data-document-review', ''); dialog.dispatchEvent(new Event('av-review-layout')); } // the comments column and the header's decisions are the review's, as on the latest version
+            mark('data-review-pending', true);
+            if (!dialog.hasAttribute('data-document-review')) { mark('data-document-review', true); dialog.dispatchEvent(new Event('av-review-layout')); } // the comments column and the header's decisions are the review's, as on the latest version
             for (const b of dialog.querySelectorAll('.artifact-review-approve, .artifact-review-changes')) b.hidden = false;
             const chip = dialog.querySelector('.artifact-review-state'); if (chip) { chip.textContent = 'Older version'; chip.hidden = false; }
         }
@@ -148,7 +149,7 @@ export function attachVersionChanges(dialog, hooks) {
     }
     function off() {
         if (toolbar.hidden && !dialog.classList.contains('vc-on')) return;
-        st.gen++; st.abort?.abort(); toolbar.hidden = true; dialog.classList.remove('vc-on', 'av-keep-wide'); st.drawn = ''; // the series and its mode are kept: the review reopens (and clears) on each version switch
+        st.gen++; st.abort?.abort(); toolbar.hidden = true; mark('vc-on', false); mark('av-keep-wide', false); st.drawn = ''; // the series and its mode are kept: the review reopens (and clears) on each version switch
         const was = dialog.dataset.vcOlder; delete dialog.dataset.vcOlder; if (was) dialog.dispatchEvent(new CustomEvent('av-hold'));
     }
 
