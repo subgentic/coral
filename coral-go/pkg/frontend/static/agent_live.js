@@ -26,7 +26,7 @@ const askLeave = async go => {
     const { loadStyles } = await importOnce('./lazy_styles.js'); await loadStyles('agent_link.css'); // the dialog's few rules are in the lazy sheet, not the start CSS (page_weight)
     const d = document.createElement('dialog'); d.className = 'dlg-confirm agent-leave-ask'; d.setAttribute('aria-labelledby', 'agent-leave-title');
     const h = document.createElement('h2'); h.id = 'agent-leave-title'; h.textContent = 'Leave this dialog?';
-    const p = document.createElement('p'); p.textContent = 'What you typed here is not sent and will be lost.';
+    const p = document.createElement('p'); p.textContent = 'What you typed here is not sent.';
     const row = document.createElement('div'); row.className = 'modal-actions';
     const stay = document.createElement('button'); stay.type = 'button'; stay.className = 'btn'; stay.textContent = 'Cancel'; stay.dataset.dialogClose = '';
     const yes = document.createElement('button'); yes.type = 'button'; yes.className = 'btn btn-primary'; yes.textContent = 'Open chat'; yes.dataset.agentLeaveYes = '';

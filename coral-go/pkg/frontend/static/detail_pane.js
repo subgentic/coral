@@ -8,6 +8,8 @@
  *   resizable: the pane is a right sidebar like a goal page's task column (#7702): a handle on its left edge, dragged or moved with the keys, the width remembered (dock_resize.js). backLabel: the phone's way back ("Knowledge" -> "<- Knowledge"), shown only where the pane is a sheet. focus: false leaves the focus where it is (the pane opened by itself).
  *   closeDetailPane({ restoreFocus: true })      isDetailOpen()      detailKey()
  * `body` fills the document into an element; it is passed an AbortSignal and a staleness check, and everything it draws is its own (text from an artifact is data: textContent or the sanitising renderers only). */
+import { popOverlay, pushOverlay } from './overlay_history.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 const { closeEscapeLayer } = await importOnce('./escape_layer.js');
 const { el } = await importOnce('./team_table.js'); // lazy: its failure is retried
@@ -29,6 +31,8 @@ const asSheet = () => window.innerWidth < 1500 || window.innerWidth / (parseFloa
 const pane = () => document.getElementById('detail-pane');
 const page = () => document.getElementById('team-page-view');
 const live = (t) => { const s = document.getElementById('team-page-live'); if (s) { s.textContent = ''; s.textContent = t; } };
+
+let entry = 0; // a phone: the pane's history entry, so the browser's Back closes it first (task #26992)
 
 export const detailKey = () => (current ? current.key : null);
 
@@ -133,6 +137,10 @@ export function openDetailPane({ key, title, sub = '', facts = [], body = null, 
     if (mainMin > 0) aside.dataset.mainMin = String(mainMin); else delete aside.dataset.mainMin; // what the list beside the pane keeps at its widest (End): the team page's Artifacts keep their Name and Updated (#9410)
     if (resizable && (!host || host.classList.contains('inbox-detail-pane') || host.classList.contains('goal-detail-pane'))) addResizeHandle(aside); else aside.style.removeProperty('--detail-w'); // a pane that is not resizable has its own width, not the last one's
     aside.hidden = false;
+    if (!entry && isPhoneLayout()) {
+        entry = pushOverlay(() => { entry = 0; closeDetailPane({ restoreFocus: true }); });
+        importOnce('./overlay_hold.js').catch(() => {}); // a page opened as the pane closes waits for the entry to be given back
+    }
     if (!host) {
         page()?.classList.add('detail-open');
         page()?.classList.toggle('detail-sheet', asSheet());
@@ -149,6 +157,7 @@ export function closeDetailPane({ restoreFocus = false } = {}) {
     if (!current) return false;
     const { opener, openerRoot, key, onClose, abort, aside, hosted } = current;
     current = null;
+    if (entry) { popOverlay(entry); entry = 0; }
     abort.abort();
     aside.hidden = true;
     aside.replaceChildren();

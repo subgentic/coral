@@ -5,6 +5,7 @@ const { answerAsk } = await importOnce('./leave_at_once.js');
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
 import { openWithQuestionReturn } from './suspend_native_dialog.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { popOverlay, pushOverlay } from './overlay_history.js';
 import { startKeyboardWatch } from './keyboard_open.js'; // html.kb-open: with the keyboard up, Send reply is the sticky row (#16754)
 import { markHidden } from './visible_marks.js';
 import { renderMarkdownStrict, artifactRefHex } from './utils.js';
@@ -38,6 +39,7 @@ export function askParts(a) {
 await loadStyles('operator_ask_dialog.css');
 const { askPageLabel, openAskPage } = await importOnce('./ask_open_page.js'); // loaded with the dialog, never at startup (#18768)
 
+const drafts = new Map(); // a question -> the words of its reply box, kept until the page is reloaded or an answer is sent (task #26992, the rule of task #26952)
 const isReply = action => /^reply$/.test(action);
 
 // The person's own Yes, No, reply or Ignore leaves the row at once: the table redraws once, not held under the pointer that rests on the list (#17501, walk 72 M6); the same event pair the other actions use (sidebar_groups.js).
@@ -105,6 +107,9 @@ export async function openAskDialog(a, onDone, runners = {}) {
     whole.hidden = !parts.body && !a.cut; // an empty question has no body
     const label = document.createElement('label'); label.className = 'inbox-ask-label'; label.textContent = 'Your reply';
     const box = document.createElement('textarea'); box.className = 'field inbox-ask-box'; box.rows = 6; box.placeholder = 'Write a reply…'; box.maxLength = 8000; box.readOnly = missingCloudSource; label.append(box);
+    const draftKey = JSON.stringify([a.server, a.kind, a.board || '', a.id ?? a.session_id ?? a.at]);
+    box.value = drafts.get(draftKey) || '';
+    box.addEventListener('input', () => { if (box.value) drafts.set(draftKey, box.value); else drafts.delete(draftKey); });
     const pics = document.createElement('div'); pics.className = 'inbox-ask-pics'; // pictures for the reply (#12173): the comment composer's tray, loaded with the dialog
     const err = document.createElement('p'); err.className = 'inbox-ask-error'; err.id = 'inbox-ask-error'; err.setAttribute('role', 'alert');
     const row = document.createElement('div'); row.className = 'inbox-ask-buttons';
@@ -115,11 +120,17 @@ export async function openAskDialog(a, onDone, runners = {}) {
     row.append(...(dismiss.hidden ? [close] : [dismiss, close])); // Dismiss alone at the far left (the quiet, different exit: nobody is told), Close at the right (#16371, #15816's footer; Send reply is on the row right under the reply box, #13148, the Operator: 'The send reply is too far away from text input')
     let tray = null;
     let away = false;
-    const leave = () => { if (away) return; away = true; dlg.close(); if (onDone) onDone(); restoreRow(); };
+    let entry = 0; // a phone: the box's history entry, so Back closes it first (task #26992)
+    const takeEntry = () => {
+        if (!isPhoneLayout()) return;
+        entry = pushOverlay(() => { entry = 0; finish(); });
+        importOnce('./overlay_hold.js').catch(() => {}); // a page opened from the box waits for its history entry to be given back
+    };
+    const leave = () => { if (away) return; away = true; if (entry) { popOverlay(entry); entry = 0; } dlg.close(); if (onDone) onDone(); restoreRow(); };
     const finish = () => { leave(); if (tray) tray.destroy(); dlg.remove(); };
-    const comeBack = () => { if (away && dlg.isConnected) { away = false; dlg.showModal(); } }; // refused: the same dialog, with the words and pictures as they were
+    const comeBack = () => { if (away && dlg.isConnected) { away = false; dlg.showModal(); takeEntry(); } }; // refused: the same dialog, with the words and pictures as they were
     /** Send an answer: the dialog closes and the row goes as it is sent (task #26937); a refusal brings both back and throws. */
-    const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); finish(); return got; } catch (e) { comeBack(); throw e; } };
+    const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); drafts.delete(draftKey); finish(); return got; } catch (e) { comeBack(); throw e; } };
     let sending = false; const choices = [];
     const picturesBlocked = () => !!tray && (tray.busy() || tray.failed());
     const replyText = () => [box.value.trim(), tray ? tray.hexes().map(h => `coral://artifacts/${h}`).join('\n') : ''].filter(Boolean).join('\n\n');
@@ -249,6 +260,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     const readMarks = await importOnce('./needs_question_read.js').catch(() => null);
     document.body.append(dlg);
     dlg.showModal();
+    takeEntry();
     readMarks?.markQuestionRead({ operatorAsk: a, server: a.server });
     startKeyboardWatch();
     box.focus();
