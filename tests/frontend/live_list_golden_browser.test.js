@@ -60,6 +60,11 @@ const SESSIONS = [
             const empty = el && el.querySelector(':scope > .empty-state');
             return render.lastLiveListHtml() + (empty ? '\\n<!--empty: ' + empty.textContent + '-->' : '');
         })()`);
+        // A team's menu carries "Needs you" only once inbox_sidebar.js has arrived (team_row_needs.js asks for it after the first team is drawn), so each page draws once and waits for it before any list is kept (#27158).
+        const settle = async () => {
+            await render({}, '');
+            await waitFor(`import((window.__coralStatic || '/static/') + 'import_once.js').then(m => !!m.loadedModule('./team_row_needs.js') && !!m.loadedModule('./inbox_sidebar.js'))`, 'the team menu\'s Needs you count', 10000);
+        };
         const SCEN = [
             ['team first', {}],
             ['folder first', { 'coral-group-by-team': 'false' }],
@@ -74,6 +79,7 @@ const SESSIONS = [
         ];
         for (const [width, mobile, tag] of [[1440, false, 'desktop'], [390, true, 'phone']]) {
             await open(width, mobile);
+            await settle();
             for (const [name, settings, filter] of SCEN) {
                 const html = await render(settings, filter);
                 assert.ok(typeof html === 'string' && html.length > 50, `${tag} ${name}: the list drew`);
@@ -82,6 +88,7 @@ const SESSIONS = [
         }
         // The list is the same every time (nothing in it depends on the clock).
         await open(1440, false);
+        await settle();
         const again = await render({}, '');
         assert.equal(again, got['desktop: team first'], 'drawing it twice gives the same markup');
         if (process.env.CORAL_UPDATE_GOLDEN) {
