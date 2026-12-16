@@ -125,7 +125,12 @@ function draw(root, ctx, words, options) {
 }
 const printed = new WeakMap(), printOf = words => { let s = printed.get(words); if (s === undefined) printed.set(words, s = JSON.stringify(words)); return s; }; // a board's words as text, made once: every row asks
 /** What the marks of a row depend on beside its own text (which its observer hears): the same answer means there is nothing to draw again. */
-const drawnFor = (root, ctx, words) => [meaningsOn() && glossaryAllowed(ctx.server), isPhoneLayout(), root.classList.contains('mb-open'), root.getClientRects().length > 0, printOf(words)].join('|');
+function drawnFor(root, binding, words) {
+    // Board messages already have a viewport observer. Reading their boxes again
+    // on every server update forces layout while the reader is scrolled back.
+    const visible = root.matches('.mb-message') ? binding.near : root.getClientRects().length > 0;
+    return [meaningsOn() && glossaryAllowed(binding.ctx.server), isPhoneLayout(), root.classList.contains('mb-open'), visible, printOf(words)].join('|');
+}
 export async function decorateGlossary(root, ctx, options = {}) {
     if (!root || !ctx.board) return;
     const sp = glossaryContext(ctx.board); ctx = { server: sp.server !== 'local' ? sp.server : ctx.server || sp.server, board: sp.name };
@@ -148,7 +153,7 @@ export async function decorateGlossary(root, ctx, options = {}) {
         binding.dirty = false; binding.redraw = false;
         const words = await glossaryWords(ctx.server, ctx.board);
         if (bindings.get(root) !== binding) return;
-        const signature = drawnFor(root, ctx, words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
+        const signature = drawnFor(root, binding, words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
         const active = document.activeElement;
         const focusedWord = [...root.querySelectorAll('.glossary-word')].find(n => n === active || wordsOf.get(n)?.focusNode === active);
         const focusInfo = wordsOf.get(focusedWord), cardInfo = root.contains(anchor) ? wordsOf.get(anchor) : null;
