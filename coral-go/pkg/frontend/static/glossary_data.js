@@ -27,18 +27,26 @@ export async function readGlossary(server, board, fresh = false) {
     if (old?.pending) return old.pending;
     if (old && Date.now() < old.until && (!fresh || old.error)) { if (old.error) throw old.error; return old.words; }
     const entry = old || { words: [], until: 0, etag: '', error: null }; cache.set(key, entry);
-    const failed = (ms) => { entry.words = []; entry.etag = ''; entry.error = new Error('The glossary could not be read.'); entry.until = Date.now() + ms; throw entry.error; };
+    const failed = (ms) => { entry.error = new Error('The glossary could not be read.'); entry.until = Date.now() + ms; throw entry.error; };
     entry.pending = (async () => {
         let r;
         try { r = await fetch(glossaryPath(server, board), { headers: entry.etag ? { 'If-None-Match': entry.etag } : {} }); } catch { if (cache.get(key) !== entry) return []; failed(GLOSSARY_RETRY_MS); }
         if (cache.get(key) !== entry) return [];
-        if (r.status === 304) { entry.until = Date.now() + GLOSSARY_FRESH_MS; return entry.words; }
+        if (r.status === 304) { entry.error = null; entry.until = Date.now() + GLOSSARY_FRESH_MS; return entry.words; }
+        // Never reuse a glossary after access is refused or its board is gone.
+        if ([401, 403, 404, 410].includes(r.status)) { entry.words = []; entry.etag = ''; }
         if (!r.ok) failed(r.status === 404 ? GLOSSARY_GONE_MS : GLOSSARY_RETRY_MS);
         const data = await r.json().catch(() => null); if (cache.get(key) !== entry) return [];
         if (!data) failed(GLOSSARY_RETRY_MS);
         entry.words = Array.isArray(data.words) ? data.words : []; entry.etag = r.headers.get('ETag') || ''; entry.error = null; entry.until = Date.now() + GLOSSARY_FRESH_MS; return entry.words;
     })().finally(() => { entry.pending = null; });
     return entry.pending;
+}
+// Decoration can keep the last good response during a transient outage.
+// Explicit reads (including Settings) still report the error and respect backoff.
+export async function glossaryWords(server, board) {
+    try { return await readGlossary(server, board); }
+    catch { return glossaryAllowed(server) ? cache.get(keyOf(server, board))?.words || [] : []; }
 }
 export async function writeGlossary(server, board, method, tail, body) {
     if (!glossaryWritable(server)) throw new Error('Change the glossary on its computer.');

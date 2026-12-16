@@ -1305,8 +1305,10 @@ const needsStatusLine = () => AW.statusLine(activeNeedsTeam ? teamNeedsCount(act
 const folderSections = () => {
     const hub = nativeInbox(), shown = key => !hub || (GROUPS.some(g => g.key === key) && (key !== 'artifacts' || !IA.artifactsOwnerOnly())), framed = key => hub && !!GROUPS.find(g => g.key === key)?.frame;
     const item = (key, label, count, extra) => shown(key) ? [{ key, label, count: framed(key) ? undefined : count, ...extra }] : [];
+    const pending = needsCountLoading();
+    const needs = pending ? undefined : countOf('needs');
     const sections = [
-        { title: 'Your work', items: [...item('needs', 'Needs you', countOf('needs'), { alert: !hub && countOf('needs') > 0, words: needsCountWords() }), ...item('activity', 'Activity'), ...item('saved', 'Saved', countOf('saved')), ...item('goals', 'Goals', countOf('goals')), ...(TASKS_TAB ? item('tasks', 'Tasks', countOf('tasks')) : []), ...item('artifacts', 'Artifacts', countOf('artifacts'))] },
+        { title: 'Your work', items: [...item('needs', 'Needs you', needs, { alert: !hub && needs > 0, words: pending ? 'Loading…' : needsCountWords() }), ...item('activity', 'Activity'), ...item('saved', 'Saved', countOf('saved')), ...item('goals', 'Goals', countOf('goals')), ...(TASKS_TAB ? item('tasks', 'Tasks', countOf('tasks')) : []), ...item('artifacts', 'Artifacts', countOf('artifacts'))] },
     ].filter(section => section.items.length);
     return [...sections, ...CH.chatSections()].map(section => ({ ...section, items: section.items.map(item => ({ ...item, tip: FOLDER_TIPS[item.key], icon: FOLDER_ICONS[item.key] || (item.key.startsWith('chats-cli-') ? `cli:${item.key.slice(10)}` : undefined) })) }));
 };
@@ -2262,7 +2264,7 @@ function mountInbox() {
     $('inbox-view').addEventListener('click', () => quietFocus($('inbox-view')), true);
     document.addEventListener('click', e => { const t = e.target.closest?.('[data-task-id]'), table = $('group-table-view'); if (t && table?.contains(t) && t.closest('.ir-name, a[href]')) noteBack(`group:${table.dataset.group}`, t); }, true); // a task opened from a folder's row: Back or the arrow brings the reader to it, in place (task #26991)
     if (nativeInbox()) $('inbox-search')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; /* a held Enter is one search */ filterInbox(e.target.value); } }); // a chat search runs when it is asked for, not on each key (coral-hub's rate condition)
-    onInboxHooks({ extra: () => HJ.joinCount() + (liveAttention?.liveAttentionCount() || 0), goals: liveGoals, needs: () => { if ($('inbox-local')?.hidden) return; liveAttention?.refreshLiveAttentionOnRedraw(); renderInboxNav(); }, counts: () => { if (!$('inbox-local')?.hidden) renderInboxNav(); } });
+    onInboxHooks({ loading: needsCountLoading, extra: () => HJ.joinCount() + (liveAttention?.liveAttentionCount() || 0), goals: liveGoals, needs: () => { if ($('inbox-local')?.hidden) return; liveAttention?.refreshLiveAttentionOnRedraw(); renderInboxNav(); }, counts: () => { if (!$('inbox-local')?.hidden) renderInboxNav(); } });
     saved.onSavedRender(() => { if (!$('inbox-local')?.hidden) renderInboxNav(true); });
     saved.mountInboxSavedBar($('inbox-saved-bar'));
 }
@@ -2299,7 +2301,9 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
     if (!firstCountsReady) Promise.allSettled(attentionReads).then(() => {
         if (firstCountsReady) return;
         firstCountsReady = true;
+        updateInboxTab(); // publish the badge even when the last read returned no rows
         if (group === 'needs') renderInboxNav();
+        else renderFolderCounts();
     });
     holdFirstNeedsDraw(attentionReads.filter(Boolean));
     if (attentionFirst) {

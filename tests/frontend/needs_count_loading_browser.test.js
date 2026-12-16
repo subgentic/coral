@@ -26,12 +26,22 @@ const { BASE } = require('./test_base');
         })()`);
         const counts = `['[data-needs-tab="you"] .inbox-needs-tab-count', '#group-table-view .nl-summary strong', '.nl-phone-count'].map(s => document.querySelector(s)?.textContent)`;
         await waitFor(`window.__held && document.querySelectorAll('#group-table-view .nl-question').length === 200`, 'questions before reviews', 20000);
+        const badges = `(() => {
+            const folder = document.querySelector('.view-list-item[data-key="needs"]');
+            const visible = e => e && !e.hidden ? e.textContent.trim() : '';
+            return { folder: folder?.textContent.trim(), label: folder?.getAttribute('aria-label'), title: folder?.title,
+                count: visible(folder?.querySelector('.view-list-count')), badge: visible(document.getElementById('nav-tab-hub-inbox-badge')) };
+        })()`;
+        const pending = await ev(badges);
         const before = await ev(counts);
         console.log('BEFORE',before);
         await ev('window.__releaseReviews(); true');
         await waitFor(`document.querySelector('#group-table-view .nl-summary strong')?.textContent.includes('250+')`, 'questions plus the first review page', 20000, counts);
         const after = await ev(counts);
-        console.log('MEASURE', {before,after});
+        const ready = await ev(badges);
+        console.log('MEASURE', JSON.stringify({pending,ready}));
+        assert.ok(pending.folder?.includes('Needs you') && !/200/.test(JSON.stringify(pending)) && !pending.badge, 'no provisional folder count or badge: ' + JSON.stringify(pending));
+        assert.ok(/^\d/.test(ready.count) && ready.badge === '99+', 'the real counts return: ' + JSON.stringify(ready));
         assert.ok(before.every(s => /loading/i.test(s)), 'unfinished counts are neutral: ' + JSON.stringify(before));
         assert.ok(after.every(s => s.includes('250+')), JSON.stringify(after));
     } finally { await client.close(); }

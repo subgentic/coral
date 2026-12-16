@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {installDom,importUi} from './helpers/jsdom_env.mjs';
 installDom({mode:'local'});
-const {readGlossary}=await importUi('glossary_data');
+const {readGlossary,glossaryWords}=await importUi('glossary_data');
 let now=1_000_000;Date.now=()=>now;
 let calls=0,answer=()=>new Response('{"error":"not found"}',{status:404});globalThis.fetch=async()=>{calls++;return answer();};
 const read=(board,fresh=false)=>readGlossary('local',board,fresh).then(w=>w,e=>'error');
@@ -50,3 +50,12 @@ assert.deepEqual(seen,['','"v1"','"v2"'],'a local change revalidates just that t
 now+=299999;await read('team');assert.equal(calls,3,'a 304 restarts the five minute window');
 now++;await read('team');assert.equal(calls,4,'the next conditional check is still scheduled after a 304');
 console.log('PASS external words arrive after five minutes, local changes revalidate immediately');
+
+now+=300000;
+answer=()=>Response.json({}, {status:503});
+assert.equal((await glossaryWords('local','team')).length,2,'decoration keeps verified words through a transient failure');
+assert.equal(await read('team',true),'error','Settings still reports the failure');
+now+=30000;
+answer=()=>Response.json({}, {status:403});
+assert.deepEqual(await glossaryWords('local','team'),[],'access refusal drops the cached glossary');
+console.log('PASS glossary fallback preserves transient errors and clears words on refusal');

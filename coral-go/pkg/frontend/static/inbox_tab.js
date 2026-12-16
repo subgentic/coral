@@ -81,15 +81,16 @@ export function updateInboxTab() {
     refreshProposals(); // after the Inbox was first opened, and at most once in 20 seconds (proposals_state.js)
     if (!isCloud()) refreshRuns(); // the runs are read from this Coral only, and only once the Inbox or Automations has been shown
     const reviewCount = reviewAttentionCount();
-    const n = unread ? needsCount(reviewCount.value) : 0; // no count until the unread rule has loaded: a number with no unread row was the Operator's report (#22675, #22725)
-    const text = n > 99 ? '99+' : n ? `${n}${reviewCount.complete ? '' : '+'}` : ''; // "5", or "5+" when more are not read yet: the same number as the title, the strip and the sidebar (#17450)
+    const n = unread && !_hooks.loading?.() ? needsCount(reviewCount.value) : 0; // no count until the unread rule has loaded: a number with no unread row was the Operator's report (#22675, #22725)
+    const count = n + (reviewCount.complete ? '' : '+');
+    const text = n > 99 ? '99+' : n ? count : ''; // "5", or "5+" when more are not read yet: the same number as the title, the strip and the sidebar (#17450)
     // Only what changed is written (nav_tabs.js redraws on any change).
     for (const counter of [badge, document.getElementById('phone-nav-inbox-badge')]) {
         if (!counter) continue;
         if (counter.textContent !== text) counter.textContent = text;
         if (counter.hidden !== (n === 0)) counter.hidden = n === 0;
     }
-    const label = n ? `Inbox, ${n}${reviewCount.complete ? '' : '+'} ${state.grantN || _hooks.extra?.() || reviewCount.value || failedUnread().length || operatorAsks().length ? 'need your attention' : 'waiting for input'}` : reviewCount.complete ? null : 'Inbox, attention count incomplete';
+    const label = n ? `Inbox, ${count} ${state.grantN || _hooks.extra?.() || reviewCount.value || failedUnread().length || operatorAsks().length ? 'need your attention' : 'waiting for input'}` : reviewCount.complete ? null : 'Inbox, attention count incomplete';
     if (tab.getAttribute('aria-label') !== label) { if (label) tab.setAttribute('aria-label', label); else tab.removeAttribute('aria-label'); }
     setInboxCount('needs', n);
     tellAttention(n);
