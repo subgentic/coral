@@ -506,7 +506,7 @@ async function itemNotFound(what, id, tab, retry = null) {
 }
 
 async function fillTab(tab, item = 0) {
-    const team = S.team, host = panel(tab), seq = S.navSeq;
+    const team = S.team, host = panel(tab), seq = S.navSeq, find = S.find; S.find = null; // used once: the tab chosen again later is as the person left it
     const stale = () => seq !== S.navSeq || tab !== S.tab || team !== S.team; // another tab was chosen while this one's module loaded: it must not draw over the newer one
     try {
         if (tab === 'goals') {
@@ -530,11 +530,11 @@ async function fillTab(tab, item = 0) {
         } else if (tab === 'artifacts') {
             const m = await importOnce('./team_artifacts_page.js');
             if (stale()) return;
-            m.showArtifacts(host, team, { onCount: (n, more) => { S.counts.artifacts = more ? `${n}+` : n; drawCounts(); }, emptyText: () => (teamDir() ? `Files you add or agents share appear here. Agents read them from here; they are not copied into ${teamDir().split(/[\\/]/).filter(Boolean).at(-1)}.` : '') });
+            m.showArtifacts(host, team, { find, onCount: (n, more) => { S.counts.artifacts = more ? `${n}+` : n; drawCounts(); }, emptyText: () => (teamDir() ? `Files you add or agents share appear here. Agents read them from here; they are not copied into ${teamDir().split(/[\\/]/).filter(Boolean).at(-1)}.` : '') });
         } else if (tab === 'messages') {
             const m = await importOnce('./message_board.js');
             if (stale()) return;
-            m.showBoardInPage(team, host, item || null);
+            m.showBoardInPage(team, host, item || null, find?.query || '');
             adoptBoardActions();
         } else if (tab === 'agents') {
             const m = await importOnce('./team_agents_page.js');
@@ -640,7 +640,7 @@ async function openGoalPage(id) {
 
 // ── opening the page ─────────────────────────────────────────────────────
 
-/** Open a team's page. opts: { tab, item, silent (the router is showing it: write no address), replace }. */
+/** Open a team's page. opts: { tab, item, silent (the router is showing it: write no address), replace, query (Tasks, Artifacts and Board: the words to show), file (Artifacts: the id of the file to open) }. */
 export async function openTeamPage(team, opts = {}) {
     if (!team) return false;
     // Another team while this one's settings hold edits: ask first, and stay where we are when the person declines.
@@ -651,6 +651,7 @@ export async function openTeamPage(team, opts = {}) {
     const tab = TEAM_TABS.includes(opts.tab) ? opts.tab : 'goals';
     S.noGoal = tab === 'tasks' && !!opts.noGoal;
     S.tasksQuery = tab === 'tasks' ? opts.query || '' : '';
+    S.find = (tab === 'artifacts' || tab === 'messages') && (opts.query || opts.file) ? { query: opts.query || '', file: opts.file || '' } : null; // the words, and the one file, the search box (Cmd+K) was opened for (task #26958)
     const changed = S.team !== team;
     S.inbox = 'inbox' in opts ? !!opts.inbox : changed ? false : S.inbox; // opened from the Inbox's Teams: the Inbox's folders stay at the side and Inbox is the lit tab (team mock v4)
     if (changed) { S.team = team; S.counts = {}; S.tasksDone = 0; S.item = null; S.knowledgeFor = ''; }

@@ -63,8 +63,8 @@ const has = (words, text) => words.every(w => text.toLowerCase().includes(w));
 const OPEN = {
     goal: h => window.openTeamPage(h.board, { tab: 'goals', item: Number(h.id) }),
     task: h => window.openTeamPage(h.board, { tab: 'tasks', item: Number(h.id) }),
-    artifact: (h, q) => window.openTeamPage(h.board, { tab: 'artifacts', query: q }),
-    message: (h, q) => window.openTeamPage(h.board, { tab: 'messages', query: q }),
+    artifact: (h, q) => window.openTeamPage(h.board, { tab: 'artifacts', query: q, file: h.id }), // the list for these words, with the picked file open in it (task #26958)
+    message: h => window.openTeamPage(h.board, { tab: 'messages', item: Number(h.id) }), // the Board at the picked message
 };
 const resultRow = (kind, q) => h => ({ group: kind, label: h.title || 'Untitled', detail: [h.team, h.state && kind !== 'message' ? h.state : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => OPEN[kind](h, q) });
 
@@ -87,7 +87,7 @@ async function search() {
         if (mine !== seq) return;
         const hits = (work && work.groups && work.groups[tab]) || [], kind = KIND_OF[tab];
         matches = hits.map(h => resultRow(kind, text)(h));
-        if (hits.length) matches.push({ group: kind, label: `See all ${TABS.find(t => t[0] === tab)[1].toLowerCase()} in ${hits[0].team}`, open: () => window.openTeamPage(hits[0].board, { tab, query: text }) });
+        if (hits.length) matches.push({ group: kind, label: `See all ${TABS.find(t => t[0] === tab)[1].toLowerCase()} in ${hits[0].team}`, open: () => window.openTeamPage(hits[0].board, { tab, query: tab === 'tasks' ? String(new URLSearchParams({ q: text })) : text }) });
         current = matches.length ? 0 : -1; draw(true); shown = key; return;
     }
     const local = [...reef, ...agents.map(m => ({ ...m, group: 'agent' })), ...teams.map(m => ({ ...m, group: 'team' })), ...found.map(m => ({ ...m, group: 'goal' }))];
