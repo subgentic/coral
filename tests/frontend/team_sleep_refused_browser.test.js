@@ -20,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'); s.state.liveSessions = [{ session_id: 'a1', name: 'claude-a1', agent_type: 'claude', board_project: 'b-x', sleeping: false, archived: false }]; window.toggleTeamSleep('b-x', 'sleep'); return true; })()`);
             await waitFor(`!!document.getElementById('confirm-modal-yes') && getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, 'the Sleep team question', { timeout: 8000 });
             await ev(`document.getElementById('confirm-modal-yes').click(); true`);
-            await waitFor(`document.querySelectorAll('.toast').length > 0`, 'a toast says what happened', { timeout: 8000 });
+            await waitFor(`[...document.querySelectorAll('.toast')].some(t => !/to sleep…/.test(t.textContent))`, 'a toast says what happened'); // the progress notice comes first (task #27079)
             return ev(`({ toasts: [...document.querySelectorAll('.toast')].map(t => ({ text: t.textContent.trim(), error: t.classList.contains('toast-error') || /error|danger/.test(t.className) })) })`);
         };
         const rows = () => ev(`import((window.__coralStatic || '/static/') + 'state.js').then(m => m.state.liveSessions.map(s => s.sleeping))`);
