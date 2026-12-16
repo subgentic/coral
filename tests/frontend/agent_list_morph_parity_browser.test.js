@@ -48,7 +48,7 @@ async function session(noMorph) {
         if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 400));
         return r.result.value;
     };
-    const { nextFrame, coralReady } = require('./helpers/wait').bind(ev);
+    const { nextFrame, coralReady, waitFor } = require('./helpers/wait').bind(ev);
     // Move Down saves the order on the server: both runs start from no saved order, and leave none behind.
     const resetOrder = () => ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_order: '[]' }) }).then(r => r.ok)`);
     const steps = [];
@@ -66,18 +66,31 @@ async function session(noMorph) {
         assert.equal(await ev(`(async () => (await import((window.__coralStatic || '/static/') + 'dom_morph.js')).morphDisabled())()`), noMorph, `kill switch ${noMorph ? 'on' : 'off'}`);
         await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
 
-        // ignoreActive: a switch moves the highlight on two rows without drawing the list (#4990), so until the next render the markup the last render wrote differs from the page in
-        // those two rows' active and list-row-current classes (#10273) and aria-current and nothing else; the step after it (a render) must be exactly equal again.
-        const step = async (label, action, { ignoreActive = false } = {}) => {
+        // A switch moves the highlight (#4990) and Tab stop (#26953) without rendering.
+        // Apply just that expected change to the previous snapshot. The next render must agree unmodified.
+        const step = async (label, action, { selected = '' } = {}) => {
             if (action) await ev(action);
             await nextFrame();
             steps.push({ label, ...(await ev(`(async () => {
                 const list = (document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list'));
                 const r = await import((window.__coralStatic || '/static/') + 'render.js');
                 const fresh = document.createElement('div'); fresh.innerHTML = r.lastLiveListHtml();
-                const flags = h => h.replace(/ data-(?:kids|deep)="[^"]*"/g, ''); const strip = h => h.replace(/\\s(?:active|list-row-current)(?=["\\s])/g, '').replace(/ aria-current="true"/g, '');
+                const flags = h => h.replace(/ data-(?:kids|deep)="[^"]*"/g, '');
+                const stops = root => [...root.querySelectorAll('.session-group-item[tabindex="0"]')].map(e => e.dataset.sessionId);
+                const selected = ${JSON.stringify(selected)};
+                if (selected) {
+                    for (const row of fresh.querySelectorAll('.session-group-item')) {
+                        const active = row.dataset.sessionId === selected;
+                        row.classList.toggle('active', active);
+                        row.classList.toggle('list-row-current', active);
+                        if (active) row.setAttribute('aria-current', 'true');
+                        else row.removeAttribute('aria-current');
+                        row.tabIndex = active ? 0 : -1;
+                    }
+                }
                 return {
-                    equalsFresh: ${ignoreActive} ? strip(flags(list.innerHTML)) === strip(flags(fresh.innerHTML)) : flags(list.innerHTML) === flags(fresh.innerHTML),
+                    stops: stops(list),
+                    equalsFresh: flags(list.innerHTML) === flags(fresh.innerHTML),
                     visible: [...list.querySelectorAll('.session-group-item')].filter(e => e.offsetParent).map(e => e.dataset.sessionId),
                     active: list.querySelector('.session-group-item.active')?.dataset.sessionId || null,
                     // Filled only at phone width (syncMobileAgentList); compared in the phone steps below.
@@ -94,11 +107,11 @@ async function session(noMorph) {
         await step('collapse the first group', click('#live-sessions-list [data-on-click="group-collapse"]'));
         await step('expand it again', click('#live-sessions-list [data-on-click="group-collapse"]'));
         await step('expand sleeping', click('#live-sessions-list [data-on-click="group-sleeping-expand"]'));
-        await step('select sid-12', `window.selectLiveSession('team-b', 'claude', 'sid-12'); true`, { ignoreActive: true });
+        await step('select sid-12', `window.selectLiveSession('team-b', 'claude', 'sid-12'); true`, { selected: 'sid-12' });
         await step('Move Down sid-12', `window.moveSessionDown('sid-12'); true`);
         for (let k = 0; k < 6; k++) await step('feed tick ' + k, tick('sid-' + k, { summary: `tick ${k} <b>&"'`, working: k % 2 === 0 }));
         // A real HTML5 drag: sid-1 dropped on the lower half of sid-6.
-        await step('drag sid-1 below sid-6', `(() => {
+        await ev(`(() => {
             const a = document.querySelector('#live-sessions-list [data-session-id="sid-1"]'), b = document.querySelector('#live-sessions-list [data-session-id="sid-6"]');
             const dt = new DataTransfer(), y = b.getBoundingClientRect().bottom - 2;
             a.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
@@ -106,6 +119,9 @@ async function session(noMorph) {
             b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y }));
             a.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
             return true; })()`);
+        // The drop handler imports list_drop.js on demand. A frame can pass before it redraws the list.
+        await waitFor(`!!document.querySelector('#live-sessions-list .session-group-item[data-session-id="sid-6"] ~ .session-group-item[data-session-id="sid-1"]')`, 'sid-1 follows sid-6 after the drop');
+        await step('drag sid-1 below sid-6');
         await step('feed tick after the drag', tick('sid-2', { summary: 'after the drag' }));
         await step('group by team off', `window.toggleGroupByTeam(); true`);
         await step('group by team on', `window.toggleGroupByTeam(); true`);
@@ -137,6 +153,12 @@ async function session(noMorph) {
     assert.ok(at('expand sleeping').visible.length > at('expand it again').visible.length, 'expanding sleeping shows rows');
     assert.ok(!at('expand sleeping').visible.some(id => ['sid-28', 'sid-29'].includes(id)), 'the archived agents are not in the list (task #23868)');
     assert.equal(at('select sid-12').active, 'sid-12', 'the selected row is active');
+    for (const steps of [morph, plain]) {
+        const selected = steps.find(s => s.label === 'select sid-12');
+        const redrawn = steps.find(s => s.label === 'Move Down sid-12');
+        assert.deepEqual(selected.stops, ['sid-12'], 'the live selection moves the single Tab stop');
+        assert.deepEqual(redrawn.stops, selected.stops, 'the next render writes the same Tab stop');
+    }
     const pos = (s, id) => s.visible.indexOf(id);
     const before = at('feed tick 5'), dragged = at('drag sid-1 below sid-6');
     assert.ok(pos(before, 'sid-1') < pos(before, 'sid-6') && pos(dragged, 'sid-1') > pos(dragged, 'sid-6'), `the drag moved sid-1 below sid-6 (${dragged.visible.join()})`);
