@@ -19,6 +19,7 @@ const { coralReady } = require('./helpers/wait');
         const mac = await ev(`/Mac/i.test(navigator.platform)`), MOD = mac ? META : CTRL, OTHER = mac ? CTRL : META;
         await ev(`(() => { const R = window.fetch; window.__team = []; window.openTeamPage = (k, o) => { window.__team.push([k, o]); return Promise.resolve(); };
             window.fetch = (u, o) => { const url = new URL(String(u && u.url || u), location.origin);
+                if (url.pathname === '/api/jump-search') return Promise.resolve(new Response(JSON.stringify({ groups: { goals: url.searchParams.get('q') === 'release' ? [{ id: '7', board: 'team-z', team: 'team-z', title: 'Ship the release', state: 'active' }] : [], tasks: [], artifacts: [], messages: [] } }), { status: 200, headers: { 'content-type': 'application/json' } }));
                 if (url.pathname === '/api/goals') return Promise.resolve(new Response(JSON.stringify({ goals: [{ id: 7, board_id: 'team-z', title: 'Ship the release', state: 'active' }] }), { status: 200, headers: { 'content-type': 'application/json' } }));
                 return R(u, o); };
             return true; })()`);
@@ -35,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.getElementById('jump-modal') && getComputedStyle(document.getElementById('jump-modal')).display !== 'none'`, 'Jump to', 5000);
         assert.equal((await shown()).title, 'Search');
         await Input.insertText({ text: 'release' }); await sleep(600); // sleep-ok: a redraw settles over frames; there is no completion event
-        assert.ok((await shown()).options.some(o => o.startsWith('Ship the release')), 'a goal is found by name: ' + JSON.stringify(await shown()));
+        assert.ok((await shown()).options.some(o => o.startsWith('Goal #7 · Ship the release')), 'a goal is found by name: ' + JSON.stringify(await shown()));
         await key('Enter', 'Enter', 0, '\r'); await sleep(300); // sleep-ok: a redraw settles over frames; there is no completion event
         assert.deepEqual(await ev(`window.__team.pop()`), ['team-z', { tab: 'goals', item: 7 }], 'the goal opens on its team page');
         await key('k', 'KeyK', MOD); await waitFor(`!!document.getElementById('jump-modal') && getComputedStyle(document.getElementById('jump-modal')).display !== 'none'`, 'Jump to by K', 5000);
