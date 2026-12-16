@@ -44,7 +44,7 @@ export function wakingSince(team) {
 /** Every agent has reported, or the person left: the progress line is done. */
 export function stopWaking(team) { since.delete(team); }
 
-/** Sleep team was confirmed, and ending the terminals takes a few seconds: say so at once and dim the team's rows until the answer is in (task #27079). Returns what takes it all down again. */
+/** Sleep team was confirmed, and ending the terminals takes a few seconds: say so at once and dim the team's row and its members' rows until the answer is in (task #27079). Returns what takes it all down again. */
 export function showGoingToSleep(team, label) {
     const toast = showToast(`Putting team "${label}" to sleep…`, false, Infinity);
     if (toast) toast.dataset.at = String(Number.MAX_SAFE_INTEGER); // it is about the request, not the page: a change of page does not take it away (notifications.js)
@@ -52,8 +52,9 @@ export function showGoingToSleep(team, label) {
     // the sidebar's rows carry the session id; the team page's agent rows carry the board name or the session id
     const rows = state.liveSessions.filter(s => inTeam(s, team) && !s.archived && !s.sleeping && s.agent_type !== 'terminal')
         .flatMap(s => [`[data-session-id=${q(s.session_id)}]`, ...[s.session_id, s.display_name].filter(Boolean).map(k => `.agents-row[data-row-key=${q(k)}]`)]);
+    rows.push(`.desktop-team-row:has([data-team=${q(team)}])`, `.phone-team-row[data-team-key=${q(team)}]`); // the Teams lists, where a team on another computer has no member rows
     const sheet = new CSSStyleSheet(); // a rule, not a class on each row: it holds through every redraw of the lists
-    if (rows.length) sheet.replaceSync(`${rows.join(',')}{opacity:.6;cursor:progress}`);
+    sheet.replaceSync(`${rows.join(',')}{opacity:.6;cursor:progress}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     const say = pending => document.dispatchEvent(new CustomEvent('coral:team-going-to-sleep', { detail: { team, pending } }));
     say(true);

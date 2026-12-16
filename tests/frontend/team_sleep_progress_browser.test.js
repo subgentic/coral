@@ -59,8 +59,42 @@ async function run(width, height, mobile) {
     } finally { await removeBoards(ev, [TEAM]).catch(() => { }); await client.close(); }
 }
 
+// A team on another computer, from the Teams list through a Hub (Beta Tester 1: nothing changed for seconds after the question).
+async function runRemote(width, height, mobile) {
+    const KEY = '@box/enrichment-router';
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect({ phoneView: 'teams' });
+    const { coralReady } = require('./helpers/wait').bind(ev);
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-desktop-agent-view', 'teams'); localStorage.setItem('coral-group-team', 'true'); localStorage.removeItem('coral-teams-show-all'); localStorage.removeItem('coral-phone-agents-view');` });
+        await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady();
+        await ev(`(() => { const R = window.fetch.bind(window); window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
+            if (url.pathname === '/api/remote/box/api/sessions/live/team/enrichment-router/sleep') return new Promise(done => { window.__answer = body => done(new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })); });
+            return R(u, o); };
+            T.state.hub = true; T.state.servers = [{ id: 'box', label: 'Box', status: 'online' }]; T.state.selectedTeam = null; T.state.atWelcome = false;
+            T.state.liveSessions = ['Orchestrator', 'Reviewer'].map((name, i) => ({ name, display_name: name, session_id: 'rem-' + i, agent_type: 'claude', server: 'box', board_project: 'enrichment-router', board_is_orchestrator: !i, status: 'Idle', working_directory: '/tmp/work', sleeping: false, archived: false, board_unread: 0 }));
+            T.render.renderLiveSessions(T.state.liveSessions);
+            document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed');
+            return true; })()`);
+        const row = mobile ? `.phone-team-row[data-team-key="${KEY}"]` : `.desktop-team-row:has([data-team="${KEY}"])`;
+        const opacity = () => ev(`(() => { const r = document.querySelector(${JSON.stringify(row)}); return r && getComputedStyle(r).opacity; })()`);
+        await waitFor(`!!document.querySelector(${JSON.stringify(row)})`, `${width}: the remote team's row`);
+        await ev(`window.toggleTeamSleep(${JSON.stringify(KEY)}, 'sleep'); true`);
+        await waitFor(`!!document.getElementById('confirm-modal-yes') && getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, 'the Sleep team question');
+        await ev(`document.getElementById('confirm-modal-yes').click(); true`);
+        await waitFor(`!!window.__answer`, `${width}: the request to the other computer is out`);
+        assert.ok(await ev(`[...document.querySelectorAll('.toast .toast-message')].some(t => /to sleep…$/.test(t.textContent))`), `${width}: remote, said at once`);
+        assert.equal(await opacity(), '0.6', `${width}: remote, the team's row is pending`);
+        await ev(`window.__answer({ ok: true, sleeping: true, sessions_affected: 2 }); true`);
+        await waitFor(`[...document.querySelectorAll('.toast .toast-message')].some(t => /is now sleeping/.test(t.textContent))`, `${width}: remote, the toast on finish`);
+        assert.equal(await ev(`document.adoptedStyleSheets.length`), 0, `${width}: remote, nothing stays dimmed`);
+    } finally { await client.close(); }
+}
+
 (async () => {
     await run(1280, 900, false);
     await run(390, 844, true);
-    console.log('PASS team_sleep_progress: Sleep team says so at once and names what did not stop, at 1280 and 390');
+    await runRemote(1280, 900, false);
+    await runRemote(390, 844, true);
+    console.log('PASS team_sleep_progress: Sleep team says so at once and names what did not stop, here and on another computer, at 1280 and 390');
 })().catch(e => { console.error(e && e.message || e); process.exit(1); });
