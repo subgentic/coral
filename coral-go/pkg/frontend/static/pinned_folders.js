@@ -8,7 +8,6 @@ import { showToast } from './utils.js';
 import { unpinWords } from './agent_words.js';
 import { identityKey, LOCAL_SERVER, serverFetch, normServer, isLocalServer, splitKey, isCloud } from './server_base.js';
 import { inboxSources } from './inbox_servers.js';
-import { attachDialogFocus } from './dialog_focus.js';
 import { importOnce } from './import_once.js';
 
 let _pins = []; // [{ path, name, exists, server }]: server is the computer the folder is on ('local' for this one)
@@ -77,7 +76,7 @@ export async function loadPinnedFolders({ render = true } = {}) {
     return _pins;
 }
 
-async function send(method, path, server) {
+export async function send(method, path, server) {
     const resp = await serverFetch(isLocalServer(server) ? undefined : server, '/api/pinned-folders', {
         method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }),
     });
@@ -120,74 +119,12 @@ export async function unpinFolder(path, server) {
     }
 }
 
-// ── Open folder (the home page and the +New chooser) ─────────────────────
-
-export function showOpenFolderModal(server) { // server: the computer whose server menu offered it (empty: this one); the folder is pinned there
-    const modal = document.getElementById('open-folder-modal');
-    if (!modal) return;
-    modal.dataset.server = typeof server === 'string' ? server : '';
-    window.hideLaunchModal?.();
-    const hiding = document.getElementById('launch-modal'); if (hiding && hiding.contains(document.activeElement)) document.activeElement.blur(); // Open folder is in the +New chooser now (#13012): the chooser's card is hidden, so the dialog's opener is the control the keyboard was on before it, as for any dialog opened from a menu
-    const input = document.getElementById('open-folder-dir');
-    const err = document.getElementById('open-folder-error');
-    if (err) { err.textContent = ''; err.hidden = true; }
-    const browser = document.getElementById('open-folder-browser');
-    if (browser) browser.style.display = 'none';
-    attachDialogFocus(modal);
-    modal.style.display = 'flex';
-    if (input) requestAnimationFrame(() => { input.focus(); input.select(); });
-}
-
-/** The folder just added is open in the list with its menu showing, so the next click is Add Agent or Add Terminal (#10077: the row used to appear closed, with its actions behind a hover). */
-async function showFolderActions(path, server) {
-    try {
-        const { expandGroup } = await importOnce('./group_collapse.js');
-        let opened = false;
-        for (let i = 0; i < 30; i++) { // the list is drawn, and its keys are known, on a later frame
-            await new Promise(r => setTimeout(r, 100));
-            const key = pinKeyForPath(path, server);
-            if (!key) continue;
-            if (!opened) { expandGroup(key); opened = true; continue; } // the redraw after this is the one with the folder open
-            const list = document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list');
-            const header = list && [...list.querySelectorAll('.session-group-header[data-group-name]')].find(h => h.dataset.groupName === key);
-            const btn = header && header.querySelector('.group-kebab-btn');
-            if (btn) { header.scrollIntoView?.({ block: 'nearest' }); btn.click(); return; }
-        }
-    } catch { /* the toast and the row are there */ }
-}
-
+// ── Open folder (the home page and the +New chooser): the dialog is loaded when it is first opened ─────────
+const dialog = () => importOnce('./open_folder_dialog.js');
+export const showOpenFolderModal = server => dialog().then(m => m.show(server));
+export const openFolderServerChanged = value => dialog().then(m => m.serverChanged(value));
+export const submitOpenFolder = () => dialog().then(m => m.submit());
 export function hideOpenFolderModal() {
     const modal = document.getElementById('open-folder-modal');
     if (modal) modal.style.display = 'none';
-}
-
-export async function submitOpenFolder() {
-    const input = document.getElementById('open-folder-dir');
-    const err = document.getElementById('open-folder-error');
-    const path = (input?.value || '').trim();
-    if (!path) {
-        if (err) { err.textContent = 'Type a folder, or Browse to one.'; err.hidden = false; }
-        input?.focus();
-        return;
-    }
-    const btn = document.getElementById('open-folder-submit');
-    if (btn) btn.disabled = true;
-    try {
-        const server = document.getElementById('open-folder-modal')?.dataset.server || '';
-        const { ok, body } = await send('POST', path, server);
-        if (!ok) {
-            if (err) { err.textContent = body.error || 'Could not pin the folder.'; err.hidden = false; }
-            input?.focus();
-            return;
-        }
-        hideOpenFolderModal();
-        await loadPinnedFolders();
-        window.switchNavTab?.('agents');
-        showToast(`Added ${body.name || 'the folder'} to your list: start an agent or a terminal in it from its menu`);
-        await showFolderActions(path, server);
-    } catch {
-        if (err) { err.textContent = 'Could not reach Coral.'; err.hidden = false; }
-    } finally {
-        if (btn) btn.disabled = false;
-    }
 }

@@ -1,0 +1,114 @@
+/* The Open folder dialog (#3630): pins a folder to the Agents list, on this computer or, through a Hub, on a connected one (#27150). Loaded on first use (pinned_folders.js). */
+
+import { showToast, escapeHtml } from './utils.js';
+import { normServer, isHub } from './server_base.js';
+import { state } from './state.js';
+import { pickerVisible, pickerOptions, coerceSelection, serverLabel, launchBlockReason } from './launch_server.js';
+import { blockedReason } from './hub_access.js';
+import { attachDialogFocus } from './dialog_focus.js';
+import { importOnce } from './import_once.js';
+import { send, loadPinnedFolders, pinKeyForPath, hideOpenFolderModal } from './pinned_folders.js';
+
+/** The computer Open folder is for: the one the menu named, else (through a Hub) the first one that can be used; this one on its own. */
+function openFolderTarget(server) {
+    const want = typeof server === 'string' ? server : '';
+    return normServer(coerceSelection(want, isHub(), state.servers));
+}
+
+/** The dialog's computer: a drop-down where a Hub has computers to choose (the Hub itself holds no folders, #27150), and what the person may do there said once above the folder. */
+function syncOpenFolderServer() {
+    const modal = document.getElementById('open-folder-modal'), row = document.getElementById('open-folder-server-row'), sel = document.getElementById('open-folder-server');
+    if (!modal || !row || !sel) return;
+    const at = normServer(modal.dataset.server);
+    const show = isHub() && pickerVisible(true, state.servers);
+    row.style.display = show ? 'flex' : 'none'; // display-ok: the row is a flex layout, hidden in its markup
+    if (show) {
+        let opts = pickerOptions(state.servers);
+        if (!opts.some(o => o.id === at)) opts = [...opts, { id: at, label: serverLabel(at, state.servers), disabled: false }];
+        sel.innerHTML = opts.map(o => `<option value="${escapeHtml(o.id)}"${o.disabled ? ' disabled' : ''}>${escapeHtml(o.label)}</option>`).join('');
+        sel.value = at;
+    }
+    const why = isHub() ? (launchBlockReason(at, true, state.servers) || blockedReason(at, 'launch')) : ''; // offline, or this account may not launch there
+    const note = document.getElementById('open-folder-access');
+    if (note) note.textContent = why; // always in the page, only its words change, so a screen reader says them
+    const btn = document.getElementById('open-folder-submit');
+    if (btn) { btn.disabled = !!why; if (why) btn.title = why; else btn.removeAttribute('title'); }
+}
+
+/** Another computer was chosen: the folder, its list and any error are the last one's, so they go. */
+export function serverChanged(value) {
+    const modal = document.getElementById('open-folder-modal');
+    if (!modal) return;
+    modal.dataset.server = normServer(value);
+    const input = document.getElementById('open-folder-dir'), err = document.getElementById('open-folder-error'), browser = document.getElementById('open-folder-browser');
+    if (input) input.value = '';
+    if (err) { err.textContent = ''; err.hidden = true; }
+    if (browser) browser.style.display = 'none'; // display-ok: the closed state toggleBrowser sets
+    syncOpenFolderServer();
+}
+
+export function show(server) { // server: the computer whose server menu offered it (empty: the first one that can be used; this one off a Hub); the folder is pinned there
+    const modal = document.getElementById('open-folder-modal');
+    if (!modal) return;
+    modal.dataset.server = openFolderTarget(server);
+    window.hideLaunchModal?.();
+    const hiding = document.getElementById('launch-modal'); if (hiding && hiding.contains(document.activeElement)) document.activeElement.blur(); // Open folder is in the +New chooser now (#13012): the chooser's card is hidden, so the dialog's opener is the control the keyboard was on before it, as for any dialog opened from a menu
+    const input = document.getElementById('open-folder-dir');
+    const err = document.getElementById('open-folder-error');
+    if (err) { err.textContent = ''; err.hidden = true; }
+    const browser = document.getElementById('open-folder-browser');
+    if (browser) browser.style.display = 'none'; // display-ok: the closed state toggleBrowser sets
+    syncOpenFolderServer();
+    attachDialogFocus(modal);
+    modal.style.display = 'flex'; // display-ok: a modal is shown by its inline display
+    if (input) requestAnimationFrame(() => { input.focus(); input.select(); });
+}
+
+/** The folder just added is open in the list with its menu showing, so the next click is Add Agent or Add Terminal (#10077: the row used to appear closed, with its actions behind a hover). */
+async function showFolderActions(path, server) {
+    try {
+        const { expandGroup } = await importOnce('./group_collapse.js');
+        let opened = false;
+        for (let i = 0; i < 30; i++) { // the list is drawn, and its keys are known, on a later frame
+            await new Promise(r => setTimeout(r, 100));
+            const key = pinKeyForPath(path, server);
+            if (!key) continue;
+            if (!opened) { expandGroup(key); opened = true; continue; } // the redraw after this is the one with the folder open
+            const list = document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list');
+            const header = list && [...list.querySelectorAll('.session-group-header[data-group-name]')].find(h => h.dataset.groupName === key);
+            const btn = header && header.querySelector('.group-kebab-btn');
+            if (btn) { header.scrollIntoView?.({ block: 'nearest' }); btn.click(); return; }
+        }
+    } catch { /* the toast and the row are there */ }
+}
+
+export async function submit() {
+    const input = document.getElementById('open-folder-dir');
+    const err = document.getElementById('open-folder-error');
+    const path = (input?.value || '').trim();
+    if (!path) {
+        if (err) { err.textContent = 'Type a folder, or Browse to one.'; err.hidden = false; }
+        input?.focus();
+        return;
+    }
+    const btn = document.getElementById('open-folder-submit');
+    if (btn) btn.disabled = true;
+    try {
+        const server = document.getElementById('open-folder-modal')?.dataset.server || '';
+        const { ok, body } = await send('POST', path, server);
+        if (!ok) {
+            if (err) { err.textContent = body.error || 'Could not pin the folder.'; err.hidden = false; }
+            input?.focus();
+            return;
+        }
+        hideOpenFolderModal();
+        await loadPinnedFolders();
+        window.switchNavTab?.('agents');
+        showToast(`Added ${body.name || 'the folder'} to your list: start an agent or a terminal in it from its menu`);
+        await showFolderActions(body.path || path, server); // the path the computer pinned (it takes ~ and answers the full one)
+    } catch {
+        if (err) { err.textContent = 'Could not reach Coral.'; err.hidden = false; }
+    } finally {
+        syncOpenFolderServer(); // the button is on again unless this computer cannot take it
+    }
+}

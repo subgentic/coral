@@ -1,7 +1,7 @@
 // The server row's menu in the agent list (Group by computer, #4185): its kebab sits in the same column, at the same size,
 // as the team and folder rows' kebabs (desktop and a 375 px phone), and its menu opens with Launch team, Open folder and
 // Launch agent, each opening the launch flow with that server already chosen; a server that cannot launch has them
-// disabled with the reason (an unreachable one; Open folder for a remote, whose pins live on this Coral).
+// disabled with the reason (an unreachable one, Open folder with it; a remote's Open folder is offered when it is online, #27150).
 //
 // Drives Chrome over CDP (chrome-remote-interface) through agent_view_harness.js; run_cdp_suites.mjs
 // finds CDP suites by that name.
@@ -84,18 +84,18 @@ const SERVERS = [
         for (const a of ['teamAgent', 'folderAgent']) assert.ok(Math.abs(centre(k[a]) - centre(k.server)) <= 1, `${a} kebab centre ${centre(k[a])} vs server ${centre(k.server)}`);
         console.log(`   ✓ x ${k.server.left}, ${k.server.width} x ${k.server.height} px for all three`);
 
-        console.log('2. The menu opens with one launch row (Launch agent, Launch team, Open in Computers), a hint for the folder, then the details');
+        console.log('2. The menu opens with one launch row (New agent, New team, Open folder, Open in Computers), then the details');
         await openMenu('m1');
         const menu = await ev(`(() => { const p = document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m1"] .server-switcher-panel');
             return { first: [...p.children].map(c => c.className.split(' ')[0]), actions: [...p.querySelectorAll('[data-server-launch]')].map(b => ({ kind: b.dataset.serverLaunch, label: b.firstChild.textContent.trim(), disabled: b.disabled })), row: [...p.querySelector('.server-launch-actions').children].map(b => b.textContent.trim()), hint: (p.querySelector('.server-launch-hint') || {}).textContent || '', collapse: [...p.querySelectorAll('button')].some(b => /^(Collapse|Expand)$/.test(b.textContent.trim())), hasDetails: !!p.querySelector('.server-details-list') }; })()`);
         assert.equal(menu.first[0], 'server-launch-actions', `the launch actions come first (${menu.first})`);
-        assert.deepEqual(menu.actions.map(a => a.label), ['New agent', 'New team']);
-        assert.deepEqual(menu.actions.map(a => a.kind), ['agent', 'team']);
-        assert.deepEqual(menu.row, ['New agent', 'New team', 'Open in Computers'], 'one row: the two launches and Open in Computers as its last item');
-        assert.equal(menu.hint, 'To use a folder, choose it when you launch an agent.', 'a remote has no Open folder: a one-line hint says where the folder is chosen');
+        assert.deepEqual(menu.actions.map(a => a.label), ['New agent', 'New team', 'Open folder']);
+        assert.deepEqual(menu.actions.map(a => a.kind), ['agent', 'team', 'folder']);
+        assert.deepEqual(menu.row, ['New agent', 'New team', 'Open folder', 'Open in Computers'], 'one row: the launches, Open folder and Open in Computers as its last item');
+        assert.equal(menu.hint, '', 'no hint: a remote takes Open folder like this computer (#27150)');
         assert.equal(menu.collapse, false, 'no Collapse button in the menu: the header toggles the group');
         assert.ok(menu.hasDetails, 'the details stay');
-        console.log('   ✓ agent, team and Open in Computers in one row, the folder hint, no Collapse; details after');
+        console.log('   ✓ agent, team, Open folder and Open in Computers in one row, no Collapse; details after');
 
         console.log('3. Launch team and Launch agent open the launch flow with that server chosen');
         await click('m1', 'team');
@@ -113,19 +113,20 @@ const SERVERS = [
         console.log('4. A server that cannot launch has the launches disabled and the reason said once; a click does nothing');
         await openMenu('m3');
         const off = await ev(`[...document.querySelectorAll('#live-sessions-list li.server-group-header[data-server-group="m3"] [data-server-launch]')].map(b => ({ kind: b.dataset.serverLaunch, disabled: b.disabled, aria: b.getAttribute('aria-disabled'), why: b.getAttribute('title') || '' }))`);
-        assert.equal(off.length, 2);
-        assert.ok(off.every(o => o.disabled && o.aria === 'true' && /unavailable \(offline\)/.test(o.why)), `both launches disabled, with the reason (${JSON.stringify(off)})`);
+        assert.equal(off.length, 3); // New agent, New team and Open folder
+        assert.ok(off.every(o => o.disabled && o.aria === 'true' && /unavailable \(offline\)/.test(o.why)), `all three disabled, with the reason (${JSON.stringify(off)})`);
         assert.match(await ev(`document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m3"] .server-launch-note').textContent`), /unavailable \(offline\)/, 'the reason is said once under the row');
         assert.equal(await ev(`document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m3"] .server-open-btn').disabled`), false, 'Open in Computers still works for an offline server');
         await ev(`document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m3"] [data-server-launch="team"]').click(); true`);
         st = await launchState();
         assert.equal(st.launch, false, 'nothing opened');
-        // Open folder is not offered for a remote: pins live on the hub, so a hint replaces the button even when the server is online.
+        // Open folder is offered for an online remote (its pins live on that computer, #27150), and not usable for the offline one.
         await closeFlows();
         await openMenu('m1');
-        assert.equal(await ev(`document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m1"] [data-server-launch="folder"]')`), null, 'no Open folder on a remote');
+        assert.equal(await ev(`document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m1"] [data-server-launch="folder"]').disabled`), false, 'Open folder on an online remote');
+        assert.equal(await ev(`document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m3"] [data-server-launch="folder"]').disabled`), true, 'and off on an offline one');
         await closeFlows();
-        console.log('   ✓ offline server: both launches disabled, the reason once; no Open folder on a remote');
+        console.log('   ✓ offline server: its launches and Open folder disabled, the reason once; Open folder on an online remote');
 
         console.log('5. The hub itself: Open folder opens the folder dialog; Launch team preselects it');
         await scene(false);

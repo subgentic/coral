@@ -387,6 +387,11 @@
         <div class="modal-content dlg-form">
             <h3 id="open-folder-title">Open folder</h3>
             <p class="open-folder-help">Adds this folder to your list. Start an agent or a terminal in it with one click from its menu; it stays there until you remove it.</p>
+            <div id="open-folder-server-row" class="launch-server-row form-row form-row-inline" style="display:none">
+                <label for="open-folder-server" class="form-label form-label-nowrap">Computer</label>
+                <select id="open-folder-server" class="form-control-grow" data-on-change="m-open-folder-server"></select>
+            </div>
+            <div id="open-folder-access" class="open-folder-error" role="status" style="margin:0"></div>
             <label for="open-folder-dir">Folder</label>
             <div class="dir-input-row">
                 <input type="text" id="open-folder-dir" placeholder="/path/to/project" autocomplete="off" data-on-keydown="m-open-folder-key" data-on-input="m-open-folder-edit" data-on-change="m-open-folder-edit">

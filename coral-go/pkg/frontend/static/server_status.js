@@ -237,15 +237,15 @@ export function serverDetailsHtml(e) {
         + (!local && e.status !== 'online' ? `<p class="server-details-hint">${escapeHtml(m.hint)}</p>` : '');
 }
 
-/** One row at the top of a server's menu: New agent, New team, and Open in Servers (a text link when the row is narrow); Open folder is a fourth button on the hub's own machine only (a pinned folder lives
- *  on this Coral, pinned_folders.js), and elsewhere a one-line hint says to choose the folder when launching an agent. Each launch opens the launch flow with this server chosen; one that cannot run is disabled
+/** One row at the top of a server's menu: New agent, New team, and Open in Servers (a text link when the row is narrow); Open folder is a fourth button on every computer (a pinned folder lives
+ *  on the computer it is on, pinned_folders.js). Each launch opens the launch flow with this server chosen; one that cannot run is disabled
  *  and the reason is said once under the row (launch_server.js decides: offline, key rejected, no hub). */
 function serverLaunchActionsHtml(e) {
     const id = normServer(e.id);
     const local = id === LOCAL_SERVER;
     const blocked = launchBlockReason(id, isHub(), state.servers);
     const actions = [['agent', 'New agent'], ['team', 'New team']];
-    if (local) actions.push(['folder', 'Open folder']);
+    actions.push(['folder', 'Open folder']); // on any computer: its folders are browsed and pinned there, through the Hub as on this one (#27150)
     const btn = ([kind, label]) => `<button type="button" class="btn${kind === 'agent' ? ' btn-primary' : ''} server-launch-btn" data-server-launch="${escapeHtml(kind)}" data-server-id="${escapeHtml(e.id)}"`
         + (blocked ? ` disabled aria-disabled="true" title="${escapeHtml(blocked)}"` : '') + `>${label}</button>`;
     return `<div class="server-launch-actions" role="group" aria-label="${escapeHtml(`Launch on ${e.label || e.id}`)}">`
@@ -253,7 +253,7 @@ function serverLaunchActionsHtml(e) {
         + `<button type="button" class="server-open-btn" data-server-open="${escapeHtml(e.id)}">Open in Computers</button>`
         + `</div>`
         + (blocked ? `<p class="server-launch-note">${escapeHtml(blocked)}</p>` : '')
-        + (!local && !blocked ? `<p class="server-launch-hint">To use a folder, choose it when you launch an agent.</p>` : '');
+        + '';
 }
 
 /** A collapsible server group header for the agent list (2+ servers). */
