@@ -39,7 +39,10 @@ export function putBack(list, host, fallback) {
             const d = row.getBoundingClientRect().top - p.y, near = p.scrolls[0];
             if (near && Math.abs(d) >= 1) { near[0].scrollTop += d; near[1] = near[0].scrollTop; moved = true; } // the rows above came back taller or shorter: the opened row is what stays put
             const a = document.activeElement, target = row.matches('button, a, [tabindex]') ? row : row.querySelector('.ir-name, .dt-primary, .goal-decision-toggle, button, a') || row;
-            if (frames < 119 && (!focused || !a || a === document.body)) { if (!target.matches('button, a, [tabindex]')) target.tabIndex = -1; target.focus({ preventScroll: true }); focused = true; } // once, and again only if a redraw dropped it to the page; not in the first, same-turn pass, so a tab picked in that turn keeps it (task #27064)
+            // once, and again only if a redraw dropped it to the page; not in the first, same-turn pass, so a tab picked in that turn keeps it (task #27064). The keyboard already
+            // inside the row stays where the caller put it (Saved puts it on the row's own button: task #27058)
+            if (frames < 119 && a && a !== document.body && row.contains(a)) focused = true;
+            else if (frames < 119 && (!focused || !a || a === document.body)) { if (!target.matches('button, a, [tabindex]')) target.tabIndex = -1; target.focus({ preventScroll: true }); focused = true; }
         }
         steady = moved || !row ? 0 : steady + 1;
         requestAnimationFrame(step);
