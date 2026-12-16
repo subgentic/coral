@@ -2,7 +2,7 @@
  * "N shells" (the agent's running background shells; none, nothing; a tap lists them with a link to the Info tab) and "Waiting · <what>" while the agent is parked on a wait. Quiet text at rest.
  * Every word from the agent is a text node; the popover is one small dialog under the bar's own button, closed by Escape, a tap outside, or the same button. */
 import { state } from './state.js';
-import { serverFetch, currentServer, isCloud, isLocalServer } from './server_base.js';
+import { serverFetch, currentServer } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { modelName } from './model_labels.js';
 import { getCachedAgentAvailability } from './team_availability.js';
@@ -91,11 +91,11 @@ export function syncFacts(bar, session) {
     const jobs = bar._jobs || [], n = jobs.filter(running).length;
     setFact(shells, n ? `${n} shell${n === 1 ? '' : 's'}` : '');
     shells.onclick = () => { openPop(shells, 'Background shells', shellsPop(bar._jobs || [])); if (popFor === shells) bar._shellRead?.(true); }; // a tap reads the shells once more, so it shows a shell that started or ended since the 30 s beat (task #26858)
-    // the beat that reads the shells: only for the sessions whose route exists (a local computer's claude, codex or agy agent), one read every 30 s while the chat shows (6 s made an idle page 10 requests a minute, over the idle-requests guard, task #26851)
+    // the beat that reads the shells: only for the sessions whose route exists (a claude, codex or agy agent, on this computer or another), one read every 30 s while the chat shows (6 s made an idle page 10 requests a minute, over the idle-requests guard, task #26851)
     const sid = session?.session_id, key = `${sid}`;
     if (bar._shellKey === key) return;
     clearInterval(bar._shellTimer); bar._shellKey = key; bar._jobs = []; bar._shellRead = null; closePop();
-    if (!sid || isCloud() || !isLocalServer(currentServer()) || !SHELL_TYPES.includes(session.agent_type)) return;
+    if (!sid || !SHELL_TYPES.includes(session.agent_type)) return; // a computer reached through Coral Hub or a registered remote answers the same route (task #26976)
     let busy = false, again = false; // one read at a time for this agent; a tap while one is out reads once more after it, so its answer is from after the tap
     const read = async (tap = false) => {
         if (busy) { again ||= tap; return; }
