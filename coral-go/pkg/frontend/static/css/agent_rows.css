@@ -52,6 +52,9 @@
 :is(#live-sessions-list, #mobile-session-list) .session-group-item :is(.session-line2, .session-model) { margin: 0; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--text-secondary); } /* Show summary and Show model start under the name, like the task line */
 :is(#live-sessions-list, #mobile-session-list) .task-id-link:hover { color: var(--accent); text-decoration-color: currentColor; }
 :is(#live-sessions-list, #mobile-session-list) .task-id-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--radius-sm); }
+/* the "N sleeping agents" line is one of the team's rows (#19791): its 12 px moon where a row's mark is and its words where a name is */
+:is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row { margin-inline: 0; padding-left: calc(var(--sb-dot) - 1.5px); gap: calc(var(--sb-name) - var(--sb-dot) - 10.5px); }
+:is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row:is(.folder-more-row, .sleep-gone-row) { padding-left: var(--sb-name); } /* no moon: the words start where a name does */
 /* group headings like the other pages: "On a task 7", the count beside the words */
 :is(#live-sessions-list, #mobile-session-list) .status-sub, :is(#live-sessions-list, #mobile-session-list) .status-head { min-height: 0; margin: 14px 8px 4px calc(var(--sb-name) - 1px); padding: 0; }
 :is(#live-sessions-list, #mobile-session-list) :is(.status-sub, .status-head) .status-head-toggle { gap: 8px; align-items: baseline; min-height: 0; padding: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-secondary); background: none; }
@@ -65,9 +68,6 @@
 :is(#live-sessions-list, #mobile-session-list) .session-team-group > .board-card-header .session-group-count { margin-inline-start: 8px; padding: 0; border: 0; background: none; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--text-muted); }
 :is(#live-sessions-list, #mobile-session-list) .session-team-group:hover > .board-card-header .group-kebab-btn { opacity: 0; }
 :is(#live-sessions-list, #mobile-session-list) .session-team-group > .board-card-header:is(:hover, :focus-within) .group-kebab-btn { opacity: 1; }
-/* the "N sleeping agents" line is one of the team's rows (#19791): its 12 px moon where a row's mark is and its words where a name is */
-:is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row { margin-inline: 0; padding-left: calc(var(--sb-dot) - 1.5px); gap: calc(var(--sb-name) - var(--sb-dot) - 10.5px); }
-:is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row:is(.folder-more-row, .sleep-gone-row) { padding-left: var(--sb-name); } /* no moon: the words start where a name does */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item.archived-row :is(.session-label, .session-time) { color: var(--text-muted); font-weight: var(--fw-medium); } /* archived agents greyed */
 :is(#live-sessions-list, #mobile-session-list) .board-card-agents .status-workers-sum { padding-inline-start: var(--sb-dot); } /* the folded workers' line starts under the orchestrator's mark */
 /* a phone: nothing behind a hover. Every row keeps its time and has its "⋯" (44 by 44); rows are at least 48 high */

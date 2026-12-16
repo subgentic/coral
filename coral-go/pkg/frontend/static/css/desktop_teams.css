@@ -34,8 +34,8 @@
  .desktop-team-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a long name is cut, never its count (task #26538: three icons share the line) */
  .desktop-team-head > span { flex: none; }
  .desktop-team-line > [data-on-click="desktop-team-open"] { display: flex; align-items: flex-start; flex: 1; gap: 8px; padding: 8px; min-width: 0; text-align: left; }
- .desktop-team-line > button, .desktop-team-tools > button, .desktop-team-page { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
- .desktop-team-line > button:hover, .desktop-team-page:hover { background: var(--bg-tertiary); border-radius: var(--radius-md); }
+ .desktop-team-line > button, .desktop-team-tools > button { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
+ .desktop-team-line > button:hover { background: var(--bg-tertiary); border-radius: var(--radius-md); }
  #live-sessions-list .desktop-team-row:hover { box-shadow: none; } /* the row's hover is its background alone, as the mock (task #26605) */
  .desktop-team-line > [data-on-click="desktop-team-open"]:hover { background: none; } /* the row's own hover is the one background (mock Option 1), not a box inside it */
  .desktop-team-line > [data-on-click="desktop-team-open"] > span:not(.desktop-team-dot) { flex: 1; min-width: 0; }
@@ -56,7 +56,7 @@
  .desktop-team-dot.working { background: var(--success); border-color: var(--success); }
  .desktop-team-dot.needs { background: var(--warning); border-color: var(--warning); }
  .desktop-team-dot.asleep { border: 2px dotted var(--text-muted); background: none; } /* asleep: the regular sidebar's mark (agent_rows.css mk-sleep) and its dimmed name (task #26436) */
- .desktop-team-page { padding: 8px 12px; color: var(--link-text); }
+ .desktop-team-row > .desktop-team-page { display: flex; margin-inline-start: auto; }
  .sidebar-kebab-menu .overflow-menu-item:disabled, .sidebar-kebab-menu .overflow-menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }
 }
 @media (forced-colors: active) {

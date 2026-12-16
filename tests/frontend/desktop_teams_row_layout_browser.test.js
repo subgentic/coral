@@ -44,9 +44,9 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             // the Agents view's grouping: the asleep folded, the archived never a row, the groups count the awake
             const g = await ev(`(() => { const body = document.querySelector('.desktop-team-agents'); return {
                 subs: [...body.querySelectorAll('.status-sub')].map(s => [s.querySelector('.status-name').textContent.trim(), Number(s.querySelector('.session-group-count').textContent)]),
-                fold: [...body.querySelectorAll('.sleeping-summary-row:not(.archived-summary-row)')].map(f => f.textContent.replace(/\\s+/g, ' ').trim()),
+                fold: [...body.querySelectorAll('[data-on-click=group-sleeping-expand]')].map(f => f.textContent.replace(/\\s+/g, ' ').trim()),
                 rows: [...body.querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId) }; })()`);
-            assert.ok(g.fold.some(f => /^4 sleeping agents/.test(f)), at + 'the four asleep are the sleeping line ' + JSON.stringify(g));
+            assert.ok(g.fold.some(f => /^Sleeping 4$/.test(f)), at + 'the four asleep are the sleeping line ' + JSON.stringify(g));
             const ids = await ev(`Object.fromEntries(T.state.liveSessions.map(s => [s.display_name, s.session_id]))`);
             assert.ok(!g.rows.some(id => ['Lead Developer', 'QA Engineer', 'UI UX', 'Beta Tester', 'Old Worker'].map(n => ids[n]).includes(id)), at + 'no asleep or archived row while folded ' + JSON.stringify(g));
             assert.deepEqual(g.subs.find(x => x[0] === 'No task'), ['No task', 4], at + 'No task counts the awake ' + JSON.stringify(g));

@@ -52,7 +52,7 @@ const makeSession = (overrides) => ({
         ];
         const localMixed = [
             makeSession({ session_id: 'loc-orch', name: 'loc-orch', display_name: 'Orchestrator', server: 'local', board_project: 'local-mixed', board_is_orchestrator: true, sleeping: false, status: 'Idle' }),
-            makeSession({ session_id: 'loc-w1', name: 'loc-w1', display_name: 'Builder', server: 'local', board_project: 'local-mixed', sleeping: false, working: true, status: 'Working' }),
+            makeSession({ session_id: 'loc-w1', name: 'loc-w1', display_name: 'Builder', server: 'local', board_project: 'local-mixed', sleeping: false, working: true, status: 'Working', board_task: { id: 1, title: 'Work' } }),
             makeSession({ session_id: 'loc-s1', name: 'loc-s1', display_name: 'Nap One', server: 'local', board_project: 'local-mixed', sleeping: true }),
             makeSession({ session_id: 'loc-s2', name: 'loc-s2', display_name: 'Nap Two', server: 'local', board_project: 'local-mixed', sleeping: true }),
         ];
@@ -90,7 +90,7 @@ const makeSession = (overrides) => ({
             const ul = document.querySelector('.desktop-team-row:has([data-team=${JSON.stringify(teamKey)}]) .desktop-team-agents');
             if (!ul) return null;
             const rows = [...ul.querySelectorAll('.session-group-item')].map(li => ({ id: li.dataset.sessionId, current: li.classList.contains('list-row-current'), asleep: li.classList.contains('sleeping') }));
-            const subs = [...ul.querySelectorAll('.status-sub')].map(li => li.textContent.replace(/\\s+/g, ' ').trim());
+            const subs = [...ul.querySelectorAll('.status-sub[data-status]')].map(li => li.textContent.replace(/\\s+/g, ' ').trim());
             const fold = ul.querySelector('.sleeping-summary-row button');
             return { rows, subs, fold: fold ? { text: fold.textContent.replace(/\\s+/g, ' ').trim(), exp: fold.getAttribute('aria-expanded') } : null };
         })()`);
@@ -101,7 +101,7 @@ const makeSession = (overrides) => ({
         let r = await readRoster1280('@box/enrichment-router');
         check(r && r.rows.length === 0, '1280 remote all-asleep (unselected): zero unfolded rows, got ' + JSON.stringify(r));
         check(r && r.subs.length === 0, '1280 remote all-asleep (unselected): zero No task / On a task headers, got ' + JSON.stringify(r));
-        check(r && r.fold && r.fold.text === '5 sleeping agents' && r.fold.exp === 'false', '1280 remote all-asleep (unselected): folded "5 sleeping agents" row, got ' + JSON.stringify(r));
+        check(r && r.fold && r.fold.text === 'Sleeping 5' && r.fold.exp === 'false', '1280 remote all-asleep (unselected): folded "Sleeping 5" row, got ' + JSON.stringify(r));
         // Unfold on click, then re-fold
         if (r && r.fold) {
             await ev(`document.querySelector('.desktop-team-row:has([data-team="@box/enrichment-router"]) .sleeping-summary-row button').click(); true`);
@@ -120,7 +120,7 @@ const makeSession = (overrides) => ({
         r = await readRoster1280('@box/enrichment-router');
         check(r && r.rows.length === 1 && r.rows[0].id === 'rem-orch' && r.rows[0].current, '1280 remote all-asleep (orch selected): only selected Orchestrator visible, got ' + JSON.stringify(r));
         check(r && r.subs.length === 0, '1280 remote all-asleep (orch selected): no No task header, got ' + JSON.stringify(r));
-        check(r && r.fold && r.fold.text === '4 sleeping agents' && r.fold.exp === 'false', '1280 remote all-asleep (orch selected): other 4 fold into "4 sleeping agents", got ' + JSON.stringify(r));
+        check(r && r.fold && r.fold.text === 'Sleeping 4' && r.fold.exp === 'false', '1280 remote all-asleep (orch selected): other 4 fold into "Sleeping 4", got ' + JSON.stringify(r));
 
         // Case 1c: Remote all-asleep team matching Operator photo (Orchestrator selected + 1 terminal_gone + 3 plain asleep)
         const photoCase = remoteAllAsleep.map(s => s.session_id === 'rem-qa' ? { ...s, sleep_reason: 'terminal_gone' } : s);
@@ -128,20 +128,65 @@ const makeSession = (overrides) => ({
         await openRoster1280('@box/enrichment-router');
         r = await readRoster1280('@box/enrichment-router');
         check(r && r.subs.length === 0, '1280 photo case (1 terminal_gone + 3 plain asleep): no stray "No task 1" header, got ' + JSON.stringify(r));
-        check(r && r.fold && r.fold.text === '3 sleeping agents' && r.fold.exp === 'false', '1280 photo case: 3 plain asleep members fold behind "3 sleeping agents" (not left unfolded by <=3 cap), got ' + JSON.stringify(r));
+        check(r && r.fold && r.fold.text === 'Sleeping 3' && r.fold.exp === 'false', '1280 photo case: 3 plain asleep members fold behind "Sleeping 3" (not left unfolded by <=3 cap), got ' + JSON.stringify(r));
         check(r && r.rows.map(x => x.id).sort().join(',') === 'rem-orch,rem-qa', '1280 photo case: only selected Orchestrator and terminal_gone row visible, got ' + JSON.stringify(r));
 
-        // Case 1d: Local mixed team (2 awake + 2 asleep), unselected asleep -> 2 asleep fold; selected asleep -> stays visible + 1 asleep fold
-        await seed1280([...remoteAllAsleep, ...localMixed], { selectId: 'loc-orch' });
+        // Case 1d: Local mixed team (both task groups + 2 asleep), unselected asleep -> 2 asleep fold; selected asleep -> stays visible + 1 asleep fold
+        await seed1280([...localMixed, makeSession({ session_id: 'loc-w2', display_name: 'Reviewer', board_project: 'local-mixed', sleeping: false, status: 'Idle' })], { selectId: 'loc-orch' });
         await openRoster1280('local-mixed');
         r = await readRoster1280('local-mixed');
-        check(r && r.rows.filter(x => x.asleep).length === 0 && r.rows.length === 2, '1280 local mixed: only 2 awake rows visible, got ' + JSON.stringify(r));
-        check(r && r.fold && r.fold.text === '2 sleeping agents' && r.fold.exp === 'false', '1280 local mixed: 2 asleep members fold behind "2 sleeping agents", got ' + JSON.stringify(r));
+        check(r && r.rows.filter(x => x.asleep).length === 0 && r.rows.length === 3, '1280 local mixed: only 3 awake rows visible, got ' + JSON.stringify(r));
+        check(r && r.fold && r.fold.text === 'Sleeping 2' && r.fold.exp === 'false', '1280 local mixed: 2 asleep members fold behind "Sleeping 2", got ' + JSON.stringify(r));
+        // #27004: compare the actual text and count with the adjacent task headings.
+        const card = 'document.querySelector(".desktop-team-page[data-team=local-mixed]").closest(".desktop-team-row")';
+        const pos = await ev(`(() => {
+            const row = ${card}, page = row.querySelector('.desktop-team-page');
+            row.scrollIntoView({block:'nearest'});
+            const box = page.getBoundingClientRect(), rect = row.getBoundingClientRect();
+            const heads = [...row.querySelectorAll('.status-sub button')].map(b => {
+                const name = b.querySelector('.status-name'), count = b.querySelector('.session-group-count');
+                return [name.textContent.trim(), name.getBoundingClientRect().left, getComputedStyle(name).font,
+                    getComputedStyle(count).font, getComputedStyle(count).color, count.getBoundingClientRect().left - name.getBoundingClientRect().right];
+            });
+            const fold = row.querySelector('.sleeping-summary-row button');
+            return {heads, label:fold.getAttribute('aria-label'), right:rect.right-box.right, x:box.x+box.width/2, y:box.y+box.height/2,
+                clip:{x:rect.x,y:rect.y,width:rect.width,height:rect.height,scale:1}};
+        })()`);
+        check(pos.heads.map(h => h[0]).join() === 'On a task,No task,Sleeping' &&
+            pos.heads.every(h => JSON.stringify(h.slice(1)) === JSON.stringify(pos.heads[0].slice(1))) &&
+            pos.label.includes('Sleeping 2'), 'aligned heading and accessible count ' + JSON.stringify(pos));
+        check(Math.abs(pos.right) < 2, 'Team page at right edge ' + pos.right);
+        const shot = async name => {
+            if (!process.env.CORAL_SCREENSHOT_DIR) return;
+            const fs = require('node:fs'), dir = process.env.CORAL_SCREENSHOT_DIR;
+            fs.mkdirSync(dir, {recursive:true});
+            const {data} = await Page.captureScreenshot({clip:pos.clip});
+            fs.writeFileSync(require('node:path').join(dir, 'fold-' + name + '.png'), Buffer.from(data,'base64'));
+        };
+        const face = `(() => {
+            const button = ${card}.querySelector('.desktop-team-page');
+            const s = getComputedStyle(button.firstElementChild || button);
+            return [s.color,s.backgroundColor,s.borderTopColor,s.borderTopWidth];
+        })()`;
+        const rest = await ev(face);
+        await shot('rest');
+        await client.Input.dispatchMouseEvent({type:'mouseMoved',x:pos.x,y:pos.y});
+        await ev(`Promise.all(${card}.getAnimations({subtree:true}).filter(a => a.transitionProperty).map(a => a.finished))`);
+        const hover = await ev(face);
+        check(rest[0] !== hover[0] && rest[1] !== hover[1] && rest[2] !== hover[2] && hover[3] === '1px', 'Team page hover ' + JSON.stringify({rest,hover}));
+        await shot('hover');
+        await client.Input.dispatchMouseEvent({type:'mouseMoved',x:900,y:500});
+        await ev(`${card}.querySelector('.sleeping-summary-row button').focus()`);
+        await client.Input.dispatchKeyEvent({type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+        await client.Input.dispatchKeyEvent({type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+        await ev(`Promise.all(${card}.getAnimations({subtree:true}).filter(a => a.transitionProperty).map(a => a.finished))`);
+        check(await ev(`${card}.querySelector('.desktop-team-page').matches(':focus-visible')`) &&
+            JSON.stringify(await ev(face)) === JSON.stringify(hover), 'Team page keyboard focus matches hover');
         await seed1280([...remoteAllAsleep, ...localMixed], { selectId: 'loc-s1' });
         await openRoster1280('local-mixed');
         r = await readRoster1280('local-mixed');
         check(r && r.rows.some(x => x.id === 'loc-s1' && x.current) && r.rows.filter(x => x.asleep).length === 1, '1280 local mixed (asleep selected): selected asleep member visible, got ' + JSON.stringify(r));
-        check(r && r.fold && r.fold.text === '1 sleeping agent' && r.fold.exp === 'false', '1280 local mixed (asleep selected): remaining 1 folds behind "1 sleeping agent", got ' + JSON.stringify(r));
+        check(r && r.fold && r.fold.text === 'Sleeping 1' && r.fold.exp === 'false', '1280 local mixed (asleep selected): remaining 1 folds behind "Sleeping 1", got ' + JSON.stringify(r));
 
         // ── 390: Phone Teams roster sheet ──
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -201,6 +246,7 @@ const makeSession = (overrides) => ({
         s390 = await readSheet();
         check(s390 && s390.rows.length === 2 && s390.fold && s390.fold.text === '2 asleep' && s390.fold.exp === 'false', '390 local mixed sheet: 2 awake + "2 asleep" fold, got ' + JSON.stringify(s390));
 
+        check(await ev(`document.querySelector('.phone-team-sheet[open] .phone-team-full-page').getBoundingClientRect().height >= 44`), '390: full Team page target stays 44px');
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS teams_asleep_members_fold: asleep members fold behind "N asleep" in open Teams view (local & remote, 1280 & 390)');
     } finally {
