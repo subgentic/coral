@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
             if (mobile) assert.ok(await ev(`[...document.querySelectorAll('#jump-list [role=option]')].every(o => o.getBoundingClientRect().height >= 43.5)`), `${w}: each row is a 44 px target`);
             await shoot(`jump-${w}-dark`);
             await ev(`document.documentElement.setAttribute('data-theme', 'light'); true`);
-            await waitFor(`(() => { const c = getComputedStyle(document.querySelector('#jump-list .jump-title')).color.match(/\\d+/g).map(Number); return c[0] + c[1] + c[2] < 300; })()`, `${w}: the light theme's text colour has settled (the rows fade over 0.15 s)`, 4000);
+            await waitFor(`(() => { const t = document.querySelector('#jump-list .jump-title'); if (!t) return false; const c = getComputedStyle(t).color.match(/\\d+/g).map(Number); return c[0] + c[1] + c[2] < 300; })()`, `${w}: the light theme's text colour has settled (the rows fade over 0.15 s)`, 4000);
             await shoot(`jump-${w}-light`); await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`);
             // the scope tabs (GoLand's Search Everywhere): All, Goals, Tasks, Files, Messages, Agents & teams; Tab and Shift+Tab cycle them and the words stay
             assert.deepEqual(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].map(b => b.textContent)`), ['All', 'Goals', 'Tasks', 'Files', 'Messages', 'Agents & teams'], `${w}: the tabs`);
@@ -55,7 +55,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].map(b => Math.round(b.getBoundingClientRect().top))); return tops.size === 1 && t.scrollWidth > t.clientWidth; })()`), `${w}: the tabs stay in one row that scrolls sideways`);
             }
             await key('Tab', 'Tab');
-            await waitFor(`document.querySelector('#jump-tabs [aria-selected=true]').textContent === 'Goals' && document.querySelectorAll('#jump-list [role=option]').length === 2`, `${w}: Tab opens the Goals scope (the goal and "See all")`, 6000);
+            await waitFor(`document.querySelector('#jump-tabs [aria-selected=true]').textContent === 'Goals' && document.querySelectorAll('#jump-list [role=option]').length === 2 && /See all goals in Alpha Crew/.test(document.getElementById('jump-list').textContent)`, `${w}: Tab opens the Goals scope (the goal and "See all goals in Alpha Crew")`, 6000);
             assert.equal(await ev(`document.getElementById('jump-input').value`), 'zebra', `${w}: the words stay when the scope changes`);
             assert.equal(await ev(`document.activeElement.id`), 'jump-input', `${w}: the focus stays in the box`);
             assert.ok(await ev(`/See all goals in Alpha Crew/.test(document.getElementById('jump-list').textContent)`), `${w}: a way to its page`);
