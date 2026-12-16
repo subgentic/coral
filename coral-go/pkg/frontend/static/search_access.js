@@ -141,7 +141,7 @@ export function openSearchAccess(member, opts = {}) {
     const confirmStep = () => { // the top level asks again, in this dialog
         const h = mk('h3', null, `Let ${visibleName(member.name)} search your chat history?`); h.id = 'search-access-title';
         const body = mk('div', 'modal-body search-access-body'); body.append(mk('p', null, 'It will be able to read your own boards and your own Claude/Codex conversations on this computer, not only its team’s. You can lower this any time.'), err);
-        const back = mk('button', 'btn', 'Back'); back.type = 'button'; back.addEventListener('click', () => { first(); });
+        const back = mk('button', 'btn', 'Back'); back.type = 'button'; back.addEventListener('click', () => { first(); dialog.querySelector('input[type="radio"]:checked')?.focus(); });
         const allow = mk('button', 'btn btn-danger', 'Allow all history'); allow.type = 'button'; allow.addEventListener('click', () => save(true));
         const bar = mk('div', 'modal-actions modal-footer'); bar.append(back, allow);
         const head = mk('div', 'modal-header'); head.append(h);
@@ -153,4 +153,5 @@ export function openSearchAccess(member, opts = {}) {
     first();
     dialog.addEventListener('close', () => { if (opts.opener && opts.opener.isConnected) opts.opener.focus({ preventScroll: true }); }, { once: true });
     dialog.showModal();
+    dialog.querySelector('input[type="radio"]:checked')?.focus();
 }

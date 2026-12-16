@@ -5,7 +5,7 @@
 import { state } from './state.js';
 import { ensureBuilt } from './lazy_dom.js';
 import { attachDialogFocus } from './dialog_focus.js';
-import { historyLabel } from './history_label.js';
+import { historyLabel, hitWithoutTitle } from './history_label.js';
 import { menuMove } from './menu_keys.js';
 import { importOnce } from './import_once.js';
 import { searchAllChats, showShortcuts } from './shortcuts.js';
@@ -66,7 +66,7 @@ const OPEN = {
     artifact: (h, q) => window.openTeamPage(h.board, { tab: 'artifacts', query: q, file: h.id, fileName: h.title }), // the list for these words, with the picked file open in it (task #26958)
     message: h => window.openTeamPage(h.board, { tab: 'messages', item: Number(h.id) }), // the Board at the picked message
 };
-const resultRow = (kind, q) => h => ({ group: kind, label: h.title || 'Untitled', detail: [h.team, h.state && kind !== 'message' ? h.state : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => OPEN[kind](h, q) });
+const resultRow = (kind, q) => h => ({ group: kind, label: `${kind === 'task' ? 'Task #' + h.id + ' · ' : kind === 'goal' ? 'Goal #' + h.id + ' · ' : ''}${h.title || 'Untitled'}`, detail: [h.team, h.state || '', kind === 'artifact' ? 'File ' + String(h.id).slice(-8) : '', h.snippet && h.snippet !== h.title ? h.snippet : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => OPEN[kind](h, q) });
 
 let searched = '', shown = ''; // shown: the scope and words the list on screen is the answer for; asking again for the same ones (the open goals arriving late, a repeated input event) keeps it up until the new answer replaces it, never a blank list in between
 async function search() {
@@ -99,12 +99,13 @@ async function search() {
     ]);
     if (mine !== seq) return;
     const g = (work && work.groups) || {};
+    const order = /^#\d+$/.test(text) ? ['task', 'goal', ...GROUP_ORDER.filter(k => k !== 'task' && k !== 'goal')] : GROUP_ORDER;
     const serverRows = [
         ...(g.goals || []).map(resultRow('goal', text)), ...(g.tasks || []).map(resultRow('task', text)), ...(g.artifacts || []).map(resultRow('artifact', text)), ...(g.messages || []).map(resultRow('message', text)),
     ];
-    const have = new Set((g.goals || []).map(h => `${h.board}:${h.id}`)); // the open goals read when the box opened stay unless the server found the same one
-    matches = [...local.filter(m => m.group !== 'goal' || !have.has(m.key)), ...serverRows].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
-    if (chats && chats.sessions) matches = [...matches, ...chats.sessions.filter(c => c.session_id).map(c => ({ group: 'chat', label: chatName(c), detail: whenText(c.last_timestamp || c.first_timestamp), open: () => window.selectHistorySession(c.session_id) }))];
+    // After the authoritative answer arrives, All uses the same goals as the Goals tab.
+    matches = [...local.filter(m => m.group !== 'goal'), ...serverRows].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+    if (chats && chats.sessions) matches = [...matches, ...chats.sessions.filter(c => c.session_id).map(c => ({ group: 'chat', label: chatName(c), detail: [hitWithoutTitle(c) || (chatName(c) === 'Untitled chat' ? 'Matched in conversation' : ''), whenText(c.last_timestamp || c.first_timestamp)].filter(Boolean).join(' · '), open: () => window.selectHistorySession(c.session_id) }))];
     if (current < 0 && matches.length) current = 0;
     if (mine === seq) { draw(true); shown = key; }
 }

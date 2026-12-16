@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -64,6 +65,10 @@ func TestJumpSearchFindsEveryKindAcrossTeams(t *testing.T) {
 			assert.False(t, strings.HasPrefix(r.Team, "b-"), kind)
 		}
 	}
+	t.Run("message rows contain the message rather than the query", func(t *testing.T) {
+		assert.Contains(t, raw, "the zebra answer for Alpha Crew")
+		assert.Contains(t, raw, `"state":"Lead"`)
+	})
 	t.Run("a short or empty search finds nothing and every group is a list", func(t *testing.T) {
 		code, raw := get("z", "")
 		require.Equal(t, http.StatusOK, code)
@@ -101,6 +106,42 @@ func TestJumpSearchFindsEveryKindAcrossTeams(t *testing.T) {
 		code, _ := get("zebra", tok)
 		assert.Equal(t, http.StatusForbidden, code)
 	})
+	t.Run("number lookup beats mentions and stays scoped to known teams", func(t *testing.T) {
+		b := made["Alpha Crew"]
+		task, err := bs.CreateTask(ctx, b, "Exact invoice target", "", "medium", "Lead")
+		require.NoError(t, err)
+		goal, err := bs.CreateGoal(ctx, b, board.GoalInput{Title: "Exact release target", Outcome: "done", CreatedBy: "Lead"})
+		require.NoError(t, err)
+		for _, item := range []struct {
+			id          int64
+			kind, title string
+		}{{task.ID, "tasks", task.Title}, {goal.ID, "goals", goal.Title}} {
+			code, raw := get(fmt.Sprintf("#%d&kind=%s", item.id, item.kind), "")
+			require.Equal(t, http.StatusOK, code, raw)
+			var answer struct {
+				Groups map[string][]row `json:"groups"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(raw), &answer))
+			require.NotEmpty(t, answer.Groups[item.kind], raw)
+			assert.Equal(t, item.title, answer.Groups[item.kind][0].Title)
+		}
+	})
+	t.Run("All and a kind return the same bounded matches", func(t *testing.T) {
+		for i := 0; i < 9; i++ {
+			_, err := bs.CreateGoal(ctx, made["Alpha Crew"], board.GoalInput{Title: fmt.Sprintf("Parity %d", i), Outcome: "tamarind", CreatedBy: "Lead"})
+			require.NoError(t, err)
+		}
+		_, grouped := get("tamarind", "")
+		_, scoped := get("tamarind&kind=goals", "")
+		var a, b struct {
+			Groups map[string][]row `json:"groups"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(grouped), &a))
+		require.NoError(t, json.Unmarshal([]byte(scoped), &b))
+		assert.Len(t, a.Groups["goals"], 9)
+		assert.Equal(t, b.Groups["goals"], a.Groups["goals"])
+	})
+
 }
 
 // extraQuery is what follows the words in a test's search text ("zebra&kind=tasks" is the words zebra and kind=tasks).

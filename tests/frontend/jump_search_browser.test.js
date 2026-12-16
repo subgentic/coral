@@ -57,7 +57,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.querySelector('#jump-tabs [aria-selected=true]').textContent`), 'All', `${w}: All is on`);
             if (mobile) {
                 assert.ok(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].every(b => b.getBoundingClientRect().height >= 43.5)`), `${w}: each tab is a 44 px target`);
-                assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].map(b => Math.round(b.getBoundingClientRect().top))); return tops.size === 1 && t.scrollWidth > t.clientWidth; })()`), `${w}: the tabs stay in one row that scrolls sideways`);
+                assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].map(b => Math.round(b.getBoundingClientRect().top))); return tops.size >= 2 && t.scrollWidth <= t.clientWidth + 1; })()`), `${w}: all scopes fit without sideways scrolling`);
             }
             await key('Tab', 'Tab');
             await waitFor(`document.querySelector('#jump-tabs [aria-selected=true]').textContent === 'Goals' && document.querySelectorAll('#jump-list [role=option]').length === 2 && /See all goals in Alpha Crew/.test(document.getElementById('jump-list').textContent)`, `${w}: Tab opens the Goals scope (the goal and "See all goals in Alpha Crew")`, 6000);
