@@ -2,6 +2,8 @@
 // Hub), so an open Hub access dropdown was taken away while the person chose, and focus on Add a computer or the sort direction fell to the page. Across 3 polls: the focused
 // control is the same node and keeps focus, nothing is redrawn while the data shown is the same (a Hub's online computers report a new last_seen each time), and the scroll stays.
 // On a Hub (the list from the hub's /api/servers, cloud mode) and on a local Coral (its registered computers). 1280 and 390.
+// A poll with new data is still drawn while focus is on a button or a computer's page, and focus stays on that control (QA Reviewer 2's MUST on d304e4a6d8: one click on Add a
+// computer stopped every update); only an open dropdown waits, and the list is drawn when the dropdown is left.
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
 const { connect } = require('./agent_view_harness');
@@ -13,7 +15,7 @@ const LOCAL = [{ id: 'local', local: true, label: 'This computer', status: 'onli
 const PRELOAD_FETCH = `(() => {
     const cloud = sessionStorage.getItem('qa-cloud') === '1';
     const rows = cloud ? ${JSON.stringify(HUB)} : ${JSON.stringify(LOCAL)};
-    window.__serverGets = 0;
+    window.__serverGets = 0; window.__rows = rows; // a case changes the data the next poll brings
     const every = window.setInterval; // the page's 5 s poll comes each second here, so the suite takes a third of the time
     window.setInterval = (fn, ms, ...a) => every(fn, ms === 5000 ? 1000 : ms, ...a);
     const inner = window.fetch;
@@ -56,6 +58,18 @@ const PRELOAD_FETCH = `(() => {
         console.log(`MEASURE ${what}: same node ${r.same}, focus ${r.focus}, list redrawn ${r.drawn} times in 3 polls`);
         check(r.same, `${what}: the focused control is kept across 3 polls`, r);
     };
+    /** Focuses a control, changes the data (change: code run in the page), waits 2 polls: the change is on screen and focus is on the same control (drawn again or not): its id, or its action or class and words. */
+    const newData = async (sel, what, change, shows) => {
+        const key = await ev(`(() => { const e = ${sel}; if (!e) return null; e.focus(); const a = document.activeElement; return a === e ? (a.id ? '#' + a.id : (a.dataset.action || a.className) + '|' + a.textContent.trim().slice(0, 40)) : null; })()`);
+        if (!key) { check(false, `${what}: the control is there and takes focus`, { sel }); return; }
+        await ev(`(() => { const rows = window.__rows; ${change}; return true; })()`);
+        const g0 = await ev('window.__serverGets');
+        await waitFor(`window.__serverGets >= ${g0 + 2}`, `${what}: 2 polls`, 20000); await ev(framesJs(5));
+        const r = await ev(`(() => { const a = document.activeElement; return { shows: !!(${shows}), focus: a && a !== document.body && document.querySelector('${VIEW}').contains(a) ? (a.id ? '#' + a.id : (a.dataset.action || a.className) + '|' + a.textContent.trim().slice(0, 40)) : String(a && (a.id || a.tagName)) }; })()`);
+        console.log(`MEASURE ${what}: new data shown ${r.shows}, focus ${r.focus}`);
+        check(r.shows, `${what}: a poll with new data draws it while focus is on the control`, r);
+        check(r.focus === key, `${what}: focus stays on the same control`, { want: key, got: r.focus });
+    };
     try {
         await Promise.all([Page.enable(), Network.enable()]); await Network.setBypassServiceWorker({ bypass: true });
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD_FETCH });
@@ -83,6 +97,22 @@ const PRELOAD_FETCH = `(() => {
                 const dir = await ev(`!!document.querySelector('${VIEW} .dt-sortbar-dir')`);
                 if (dir) await across3(`document.querySelector('${VIEW} .dt-sortbar-dir')`, `${tag} the sort direction (${await ev(`document.querySelector('${VIEW} .dt-sortbar-dir').textContent.trim()`)})`);
                 else console.log(`MEASURE ${tag}: no sort bar at this width`);
+                const nine = cloud ? `{ id: 'm8', label: 'Box 8', online: true, access_mode: 'follow', local_mode: 'launch', last_seen: new Date().toISOString() }` : `{ id: 'r8', label: 'Remote 8', url: 'https://10.0.0.10:8420', status: 'online' }`;
+                if (cloud && !mobile) { // an open dropdown waits: nothing is drawn under the choice; leaving it draws the new data
+                    await ev(`(() => { const s = document.querySelector('${VIEW} .cs-col-access select'); s.__qa = 2; s.focus(); s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); window.__rows.push({ id: 'm9', label: 'Box 9', online: true, access_mode: 'follow', local_mode: 'launch', last_seen: new Date().toISOString() }); return true; })()`);
+                    const g0 = await ev('window.__serverGets'); await waitFor(`window.__serverGets >= ${g0 + 2}`, `${tag}: 2 polls`, 20000); await ev(framesJs(5));
+                    const held = await ev(`({ same: document.activeElement?.__qa === 2, shown: document.querySelector('${VIEW}').textContent.includes('Box 9') })`);
+                    check(held.same && !held.shown, `${tag} open Hub access dropdown: kept while it is open`, held);
+                    await ev(`document.activeElement.blur(); true`); await waitFor(`document.querySelector('${VIEW}').textContent.includes('Box 9')`, `${tag}: the new computer drawn once the dropdown is left`, 8000);
+                    check(true, `${tag} open Hub access dropdown: the new data is drawn once it is left`);
+                }
+                await newData(cloud ? `document.getElementById('cs-enroll-toggle')` : `document.querySelector('${VIEW} [data-action="add"]')`, `${tag} ${cloud ? 'Add a computer' : 'Add computer'}, a computer added`,
+                    `rows.push(${nine})`, `document.querySelector('${VIEW}').textContent.includes('${cloud ? 'Box 8' : 'Remote 8'}')`);
+                if (cloud) { // a computer's page has focus (the page itself) and the computer goes offline
+                    await ev(`document.querySelector('${VIEW} [id="server-row-m0"] .cs-open').click(); true`);
+                    await waitFor(`document.activeElement?.id === 'server-row-m0' && document.activeElement.matches('.cs-page')`, `${tag}: the computer's page has focus`, 8000);
+                    await newData(`document.getElementById('server-row-m0')`, `${tag} a computer's page, the computer goes offline`, `rows[0].online = false`, `document.getElementById('server-row-m0').textContent.includes('Offline')`);
+                }
             }
         }
         assert.deepEqual(problems, [], 'the Computers page keeps the control in use across its polls');
