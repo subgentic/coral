@@ -450,3 +450,60 @@ func TestTheTestGuardsSayCouldNotRunWhenTheMachineIsAtFaultNotTheChange(t *testi
 		t.Fatalf("a timeout is worded as could-not-run, never as a refusal: %q", msg)
 	}
 }
+
+// Task #26984: a change stacked on the open merge batch's gather branch (origin/drp-2149-gather) is compared with that branch's tip, not with main, so the batch's own page files are not counted as the task's. A
+// head with no such branch under it is still compared with main, and the submit says which base it used. Scratch repo, no board.
+func TestSubmitStackedOnTheGatherBranchIsComparedWithTheGatherBranch(t *testing.T) {
+	if node() == "" {
+		t.Skip("no node")
+	}
+	dir := t.TempDir()
+	g := func(args ...string) string { return gitRule(t, dir, args...) }
+	g("init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "tests/frontend"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/pkg/frontend/static"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/internal/peercred"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_readers.json"), []byte(`{"go":{},"node":{}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_reads_lint.test.mjs"), []byte("if (process.argv.includes('--affected')) console.log('css_unused.test.mjs');\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("export const a = 0;\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/internal/peercred/a.go"), []byte("package x\n"), 0o644)
+	g("add", "-A")
+	g("commit", "-qm", "base")
+	g("update-ref", "refs/remotes/origin/main", "HEAD")
+	none := func() string { return "" }
+	// the gather branch: approved page work that main does not have yet
+	g("checkout", "-qb", "gather")
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("export const a = 1;\n"), 0o644)
+	g("add", "-A")
+	g("commit", "-qm", "an approved page change")
+	gatherTip := strings.TrimSpace(g("rev-parse", "HEAD"))
+	g("update-ref", "refs/remotes/origin/drp-2149-gather", "HEAD")
+	// a Go-only task stacked on it
+	os.WriteFile(filepath.Join(dir, "coral-go/internal/peercred/a.go"), []byte("package x\n\nfunc F() int { return 1 }\n"), 0o644)
+	g("add", "-A")
+	g("commit", "-qm", "the task")
+	head := strings.TrimSpace(g("rev-parse", "HEAD"))
+	git := func(args ...string) (string, bool) {
+		out, err := gitutil.Command(context.Background(), dir, args...).Output()
+		return string(out), err == nil
+	}
+	sha, ref := nearestBaseRef(git, head)
+	if sha != gatherTip || ref != "origin/drp-2149-gather" {
+		t.Fatalf("base %s from %s, want the gather tip %s from origin/drp-2149-gather", sha, ref, gatherTip)
+	}
+	if p := submitTestProblems(dir, head, "", "go test ok", none, nil); len(p) != 0 {
+		t.Fatalf("the gather branch's page change was counted as the task's: %v", p)
+	}
+	// the same head with no gather branch is compared with main and owes the page tests, as before
+	g("update-ref", "-d", "refs/remotes/origin/drp-2149-gather")
+	if sha, ref = nearestBaseRef(git, head); ref != "origin/main" {
+		t.Fatalf("with no gather branch the base is main's fork point, got %s from %s", sha, ref)
+	}
+	if p := submitTestProblems(dir, head, "", "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
+		t.Fatalf("against main the page change is the head's to name: %v", p)
+	}
+	// nothing is widened: the note must still name the tests, and a branch that is not the head's ancestor is no base
+	if p := submitTestProblems(dir, head, "", "ok css_unused.test.mjs", none, nil); len(p) != 0 {
+		t.Fatalf("named: %v", p)
+	}
+}

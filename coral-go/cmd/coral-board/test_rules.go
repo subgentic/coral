@@ -212,8 +212,13 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 			return []string{problem}
 		}
 		base = b
+		fmt.Fprintf(os.Stderr, "test rules: comparing with %s (your --base %s)\n", short(base), baseFlag)
 	} else {
-		base = nearestBase(git, head)
+		var ref string
+		base, ref = nearestBaseRef(git, head)
+		if base != "" {
+			fmt.Fprintf(os.Stderr, "test rules: comparing with %s (the fork point from %s)\n", short(base), ref)
+		}
 	}
 	if base == "" {
 		return nil // no base to compare with: nothing to read
@@ -341,17 +346,31 @@ func testguardProblem(top, head string, changed []string, git func(args ...strin
 	return ""
 }
 
+// short is a commit name as the first 10 characters.
+func short(sha string) string {
+	if len(sha) > 10 {
+		return sha[:10]
+	}
+	return sha
+}
+
 // baseRefs are the branches a commit can be based on: main, and the release and trial branches a candidate is cut from.
-const baseRefs = "refs/remotes/origin/release refs/remotes/origin/devops"
+const baseRefs = "refs/remotes/origin/release refs/remotes/origin/devops refs/remotes/origin/drp-*" // drp-* is the open merge batch's gather branch (drp-2149-gather): a change stacked on the unreleased approved work is compared with it, not with main (task #26984)
 
 // nearestBase is the merge-base of head with the branch it is closest to (task #25343): a commit on a release or trial branch is compared with that branch's fork point, not with
 // main's, which is older and put every commit between them into the diff (hundreds of suites for a two-file change). "" when none of the branches shares history with head.
 func nearestBase(git func(args ...string) (string, bool), head string) string {
+	sha, _ := nearestBaseRef(git, head)
+	return sha
+}
+
+// nearestBaseRef is nearestBase and the name of the branch it came from, so the submit can say which base it used (task #26984). On a tie main wins: it is listed first.
+func nearestBaseRef(git func(args ...string) (string, bool), head string) (string, string) {
 	refs := []string{"origin/main", "main"}
 	if out, ok := git(append([]string{"for-each-ref", "--format=%(refname:short)"}, strings.Fields(baseRefs)...)...); ok {
 		refs = append(refs, strings.Fields(out)...)
 	}
-	best, bestN := "", -1
+	best, bestRef, bestN := "", "", -1
 	for _, ref := range refs {
 		out, ok := git("merge-base", ref, head)
 		if !ok {
@@ -367,10 +386,10 @@ func nearestBase(git func(args ...string) (string, bool), head string) string {
 			continue
 		}
 		if bestN < 0 || n < bestN {
-			best, bestN = mb, n
+			best, bestRef, bestN = mb, ref, n
 		}
 	}
-	return best
+	return best, bestRef
 }
 
 // explicitBase resolves --base (task #25584): the commit the submit is built on, so a one-file fix on top of a trial chain is compared with that chain and not with main's 258 files.
