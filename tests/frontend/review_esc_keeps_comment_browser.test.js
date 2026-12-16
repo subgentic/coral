@@ -35,7 +35,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer('${id}', { filename: 'esc.md', board: '${B}' })).then(() => true)`);
                 await waitFor(`!!${V}?.querySelector('.artifact-review-approve:not([hidden]):not(:disabled)') && !${V}.dataset.contentPending && !!${V}.querySelector('.ac-panel .ac-composer, .ac-panel .ac-whole')`, `${w}: the file is open with its comments`, 15000); await ev(framesJs(5));
             };
-            const sheet = async () => { await ev(`(() => { const p = ${V}.querySelector('.ac-panel'); if (!p.classList.contains('ac-sheet-open')) [...${V}.querySelectorAll('button')].find(b => /^Comments/.test(b.getAttribute('aria-label') || b.textContent))?.click(); return true; })()`); await ev(framesJs(5)); };
+            const sheet = async () => { await ev(`(() => { const p = ${V}.querySelector('.ac-panel'); if (!p.classList.contains('ac-sheet-open')) ${V}.querySelector('.ac-toggle').click(); return true; })()`); await ev(framesJs(5)); };
             const press = sel => ev(`(() => { const b = ${V}.querySelector(${JSON.stringify(sel)}); b?.click(); return !!b; })()`);
             const byText = word => ev(`(() => { const b = [...${V}.querySelectorAll('.ac-card button')].find(x => (x.getAttribute('aria-label') || x.textContent).trim().startsWith('${word}')); b?.click(); return !!b; })()`);
             const kinds = {
