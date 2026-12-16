@@ -77,9 +77,10 @@ the first failed check.
      part must have reported, no suite may be flaky and the end checks and the stripped-dashboard job must be green; `go-tests` and `go-race` must still be green.
      A green rerun of the suite makes the waiver refuse, by design: re-check the run before tagging. The release record names the waived suites, the run and
      its attempt: open the run and read the summary before approving the `release` environment. Without the fourth argument nothing changes.
-   - Land with `tools/devops/land-main.sh <old main> <notes commit> <gated tree>`. It checks that `main` is a
-     fast-forward, that the parent's tree is the gated tree, and that the top commit is notes-only. It syncs the shared
-     checkout's files with their modes, and stops if anyone else edited one of them.
+   - Land with `tools/devops/land-main.sh <old main> <commit to tag> <gated tree>`, from any worktree. It reads `origin/main` (never the local
+     `main`), checks that the push is a fast-forward and that the top commit is notes-only on top of the gated tree, and pushes. When test-only
+     commits sit above the notes commit (at most 10 commits; `tests/release/` does not count as test-only), the gate must have run on the commit
+     to tag itself: pass that commit's tree. It touches no checkout. Test: `tests/release/land_main_test.sh`.
    - Then `git tag vX.Y.Z <notes commit>` and push the tag. The release workflow builds, signs and publishes the release as a
      **pre-release that is not "latest"** (the AGENTIC channel, #5551): installed Corals, Homebrew and the stable download links keep
      serving the last APPROVED release until the operator runs the **Approve release** workflow (below).
@@ -118,7 +119,7 @@ the first failed check.
    the only way back: it re-marks the previous release latest (GitHub does not move the mark by itself), puts the cask back by a new
    commit and writes a `Revoked:` line that makes the tag unapprovable for ever. After an approval:
    `tools/verify-release.sh vX.Y.Z --require-cosign` (default `--stage approved`), then `tools/devops/cask.sh X.Y.Z` makes the one
-   `cask: Coral X.Y.Z` commit on `main` (it reads the DMG's sha256 from the release's metadata, not by downloading anything).
+   `cask: Coral X.Y.Z` commit on `origin/main`, from any worktree (test: `tests/release/cask_test.sh`) (it reads the DMG's sha256 from the release's metadata, not by downloading anything).
    `tools/devops/release-cadence.sh` prints every release with its channel and how long it has waited.
 
 ## Runbook: approving, revoking and the hand fallbacks (#5551, #5559)
