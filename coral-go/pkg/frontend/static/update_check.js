@@ -20,21 +20,19 @@ export async function checkForUpdates(force = false) {
         const resp = await fetch(force ? "/api/system/update-check?refresh=1" : "/api/system/update-check");
         const data = await resp.json();
 
-        if (!data.available) {
+        // A release that is not approved is news only on the Agentic channel: an older server or a stale answer must not show it on the Approved one (task #26901).
+        if (!data.available || (data.approved === false && data.channel !== "agentic")) {
             if (force) showToast("You're on the latest version.");
             return;
         }
 
         // Skip if user already dismissed this version (automatic check only)
-        if (!force) {
-            const dismissed = browserLocal.get("coral-update-dismissed");
-            if (dismissed === data.latest) return;
-        }
+        if (!force && browserLocal.get("coral-update-dismissed") === data.latest) return;
 
         const inApp = await inAppPath();
         if (inApp === 'ready') return; // the top bar's Update and relaunch and its ready notice are the way: no second, worse one (GitHub's download page)
         showUpdateToast(data, inApp === 'coming');
-    } catch (_e) {
+    } catch {
         if (force) showToast("Could not check for updates.");
     }
 }
@@ -44,8 +42,7 @@ export async function checkForUpdates(force = false) {
  */
 export function dismissUpdateToast(version) {
     browserLocal.set("coral-update-dismissed", version);
-    const toast = document.getElementById("update-toast");
-    if (toast) toast.remove();
+    document.getElementById("update-toast")?.remove();
 }
 
 /** How this Coral will take the update: 'ready' (downloaded, checked, the top bar offers it), 'coming' (it updates itself; the download is not here yet), or '' (it cannot, so GitHub's page is the way). */
@@ -63,8 +60,7 @@ async function inAppPath() {
 
 function showUpdateToast(data, coming = false) {
     // Remove any existing toast
-    const existing = document.getElementById("update-toast");
-    if (existing) existing.remove();
+    document.getElementById("update-toast")?.remove();
 
     // Parse release notes into first 5 bullet points
     let notesHtml = "";
@@ -72,7 +68,7 @@ function showUpdateToast(data, coming = false) {
         const lines = data.release_notes
             .split("\n")
             .map(l => l.trim())
-            .filter(l => l.startsWith("- ") || l.startsWith("* "));
+            .filter(l => /^[-*] /.test(l));
         const items = lines.slice(0, 5).map(l => {
             const text = l.replace(/^[-*]\s*/, "").replace(/`/g, "").replace(/\s*\(?#\d+(, #\d+)*\)?/g, "").trim(); // plain words: no task numbers, no markup marks
             return `<li>${escapeHtml(text)}</li>`;
@@ -83,7 +79,7 @@ function showUpdateToast(data, coming = false) {
     }
 
     const downloadBtn = coming ? '<p class="update-toast-coming">Coral is getting it ready and will ask before it installs.</p>' : data.release_url
-        ? `<a href="${escapeAttr(data.release_url)}" target="_blank" rel="noopener" class="update-toast-download" data-on-click="update-download" data-version="${escapeAttr(data.latest)}" data-channel="${escapeAttr(data.channel === "agentic" ? "agentic" : "approved")}">Download v${escapeHtml(data.latest)}</a>`
+        ? `<a href="${escapeAttr(data.release_url)}" target="_blank" rel="noopener" class="update-toast-download" data-on-click="update-download" data-version="${escapeAttr(data.latest)}" data-channel="${data.channel === "agentic" ? "agentic" : "approved"}">Download v${escapeHtml(data.latest)}</a>`
         : "";
 
     const toast = document.createElement("div");
@@ -95,7 +91,7 @@ function showUpdateToast(data, coming = false) {
                 <span class="update-toast-title">
                     Coral v${escapeHtml(data.latest)} available${data.channel === "agentic" ? " (Agentic channel)" : ""}
                     <span class="update-toast-current">(you have v${escapeHtml(data.current)})</span>
-                    ${data.channel === "agentic" && data.approved === false ? '<span class="update-toast-current update-toast-unapproved">Not yet approved.</span>' : ""}
+                    ${data.approved === false ? '<span class="update-toast-current update-toast-unapproved">Not yet approved.</span>' : ""}
                 </span>
                 <button type="button" class="update-toast-more" data-on-click="notice-more" aria-expanded="false" aria-label="Show details" title="Show details"><span class="material-icons" aria-hidden="true">expand_more</span></button>
                 <button class="update-toast-close ic-close" data-on-click="update-dismiss" data-version="${escapeAttr(data.latest)}" title="Dismiss"></button>
