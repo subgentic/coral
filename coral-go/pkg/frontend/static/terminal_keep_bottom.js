@@ -68,10 +68,19 @@ function touchMomentum(element, viewport, person) {
         frame = requestAnimationFrame(tick);
     };
     const cancel = () => { stop(); touchState = null; };
-    const listeners = [['touchstart', start], ['touchmove', move], ['touchend', end], ['touchcancel', cancel], ['wheel', cancel], ['keydown', cancel], ['pointerdown', cancel]];
+    const listeners = [['touchstart', start], ['touchmove', move], ['touchend', end], ['touchcancel', cancel], ['wheel', cancel]];
+    // A tap or a key anywhere ends the coast, so jump to latest or Send in it is not undone (task #27137); a pointerdown comes before its touchstart. The scroll event of the coast's last
+    // frame may still be queued: xterm would read the old place from it after Send moved the view, so that one event is dropped.
+    let stale = false;
+    const outside = () => { if (frame) { stale = true; requestAnimationFrame(() => requestAnimationFrame(() => { stale = false; })); } cancel(); };
+    const drop = event => { if (stale) { stale = false; event.stopImmediatePropagation(); } };
+    const anywhere = [['keydown', outside], ['pointerdown', outside]];
     for (const [name, fn] of listeners) element.addEventListener(name, fn, {capture: true, passive: true});
+    for (const [name, fn] of anywhere) window.addEventListener(name, fn, {capture: true, passive: true});
+    viewport.addEventListener('scroll', drop, {capture: true});
     return () => {
-        cancel();
+        cancel(); viewport.removeEventListener('scroll', drop, {capture: true});
         for (const [name, fn] of listeners) element.removeEventListener(name, fn, {capture: true});
+        for (const [name, fn] of anywhere) window.removeEventListener(name, fn, {capture: true});
     };
 }

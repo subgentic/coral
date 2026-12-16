@@ -40,6 +40,16 @@ const BASE = require('./test_base').BASE;
         const keyboardY = await ev(`window.__boardAnchor.getBoundingClientRect().top`);
         assert.ok(Math.abs(keyboardY-boardY)<2, 'Board keyboard keeps the reading anchor: '+JSON.stringify({before:boardY,after:keyboardY}));
         await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});
+        // a Board read at scrollTop 500 is there again after a switch to Tasks and back (task #27137: the hidden list measured its top as 0 and came back 223 px off)
+        await ev(`document.activeElement?.blur(); true`); await ev(framesJs(3));
+        await ev(`document.getElementById('mb-messages').scrollTop=500; true`); await ev(framesJs(3));
+        const readAt = await ev(`document.getElementById('mb-messages').scrollTop`);
+        await ev(`window.openTeamPage('${BOARD}',{tab:'tasks'}).then(()=>true)`); await ev(framesJs(3));
+        await waitFor(`!document.getElementById('mb-messages')?.clientHeight`, 'Tasks hides the Board');
+        await ev(`window.openTeamPage('${BOARD}',{tab:'messages'}).then(()=>true)`);
+        await waitFor(`document.getElementById('mb-messages')?.clientHeight > 0`, 'the Board again'); await ev(framesJs(4));
+        const backAt = await ev(`document.getElementById('mb-messages').scrollTop`);
+        assert.ok(Math.abs(backAt-readAt)<2, 'Board back from Tasks is where it was read: '+JSON.stringify({readAt,backAt}));
         await ev(`(async () => { const root=window.__coralStatic||'/static/'; await (await import(root+'vendor_loader.js')).loadXterm();
             const host=document.createElement('div'); host.id='flick-terminal'; host.style.cssText='position:fixed;inset:0;background:black;z-index:99999'; document.body.append(host);
             const t=new window.Terminal({cols:35,rows:30,scrollback:500}); t.open(host); window.__flickTerm=t;
@@ -47,7 +57,7 @@ const BASE = require('./test_base').BASE;
             window.__stopFlick=(await import(root+'terminal_keep_bottom.js')).keepBottom(t); t.element.dispatchEvent(new WheelEvent('wheel')); t.scrollToLine(150); return true; })()`);
         await ev(framesJs(4));
         let inputTime=Date.now()/1000;
-        const touch = async (type,y) => client.send('Input.dispatchTouchEvent',{type,timestamp:(inputTime+=0.016),touchPoints:type==='touchEnd'?[]:[{x:180,y,radiusX:2,radiusY:2,force:1}]});
+        const touch = async (type,y,x=180) => client.send('Input.dispatchTouchEvent',{type,timestamp:(inputTime+=0.016),touchPoints:type==='touchEnd'?[]:[{x,y,radiusX:2,radiusY:2,force:1}]});
         await Emulation.setEmulatedMedia({features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
         const initial=await ev(`window.__flickTerm.element.querySelector('.xterm-viewport').scrollTop`);
         await touch('touchStart',350);
@@ -63,6 +73,20 @@ const BASE = require('./test_base').BASE;
         await ev(framesJs(8));
         assert.equal(await ev(`window.__flickTerm.element.querySelector('.xterm-viewport').scrollTop`),stopped,'new touch stops momentum');
         await touch('touchEnd');
+        // jump to latest or Send in the coast wins: the next momentum frame does not take the view back up (task #27137)
+        await ev(`(() => { const b=document.createElement('button'); b.id='flick-latest'; b.textContent='Latest'; b.style.cssText='position:fixed;left:150px;top:760px;width:80px;height:44px;z-index:100000'; b.addEventListener('click',()=>{ window.__latest=(window.__latest||0)+1; window.__flickTerm.scrollToBottom(); });
+            const box=document.createElement('textarea'); box.id='flick-send'; box.style.cssText='position:fixed;left:10px;top:700px;width:100px;height:40px;z-index:100000'; box.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.__sent=(window.__sent||0)+1; window.__flickTerm.scrollToBottom(); } }); document.body.append(b,box); return true; })()`);
+        const vpEnd = `(() => { const v=window.__flickTerm.element.querySelector('.xterm-viewport'); return v.scrollHeight-v.clientHeight-v.scrollTop; })()`;
+        const flickUp = async () => { await ev(`window.__flickTerm.scrollToLine(150); true`); await ev(framesJs(3)); await touch('touchStart',230); for(const y of [260,290,320,350]) { await ev(framesJs(1)); await touch('touchMove',y); } await touch('touchEnd'); await ev(framesJs(1)); };
+        for (const how of ['jump to latest','Send']) {
+            await flickUp();
+            if (how==='Send') { await ev(`document.getElementById('flick-send').focus(); true`); assert.equal(await ev(`document.activeElement?.id||document.activeElement?.className`),'flick-send','the message box has the keyboard'); await client.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13}); await client.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13}); }
+            else { const n=await ev(`window.__latest||0`); await touch('touchStart',782,190); await touch('touchEnd'); await ev(framesJs(1)); if (await ev(`(window.__latest||0)===${n}`)) await ev(`document.getElementById('flick-latest').click(); true`); }
+            await ev(framesJs(12));
+            if (how==='Send') assert.equal(await ev(`window.__sent||0`),1,'Enter sent');
+            assert.ok(await ev(vpEnd)<2, how+' during a flick\u2019s coast leaves the terminal at its end: '+await ev(vpEnd)+' px above it');
+        }
+        await ev(`document.getElementById('flick-latest').remove(); document.getElementById('flick-send').remove(); true`);
         await ev(`window.__stopFlick(); window.__flickTerm.dispose(); document.getElementById('flick-terminal').remove(); true`);
         // Phone reading anchors coexist with the older bottom-pin contract, at both widths.
         for (const width of [390,1280]) {
