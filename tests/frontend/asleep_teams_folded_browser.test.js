@@ -1,5 +1,5 @@
 // Task #26576 (the Operator, live v2.1.46/47: "Teams mode view in agent tab is showing teams that are asleep"): a team whose members are all asleep is not listed among the working teams; one folded
-// row "Asleep · N" holds them, one click opens it. A team with an awake agent stays up top, its asleep members still asleep in its row. An all-archived team is not listed at all.
+// row "1 asleep team" / "N asleep teams" holds them, one click opens it. A team with an awake agent stays up top, its asleep members still asleep in its row. An all-archived team is not listed at all.
 // 1280: the desktop Teams view. 390: the phone drawer's Teams list. 44 px targets for the row.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -36,7 +36,7 @@ const BASE = require('./test_base').BASE;
         const names = `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`;
         check(JSON.stringify(await ev(names)) === JSON.stringify(['alpha']), '1280: only the team with an awake agent is listed: ' + JSON.stringify(await ev(names)));
         const row = await ev(`(() => { const r = document.querySelector('#live-sessions-list .teams-asleep-row button'); return r ? { text: r.textContent.trim(), exp: r.getAttribute('aria-expanded') } : null; })()`);
-        check(row && /^Asleep\s*·\s*1$/.test(row.text) && row.exp === 'false', '1280: one folded row "Asleep · 1": ' + JSON.stringify(row));
+        check(row && row.text === '1 asleep team' && row.exp === 'false', '1280: one folded row "1 asleep team": ' + JSON.stringify(row));
         check(await ev(`!document.getElementById('live-sessions-list').textContent.includes('cargo')`), '1280: the all-archived team is not listed');
         check(await ev(`(() => { const t = document.querySelector('.desktop-team-row'); return !!t && t.querySelector('.desktop-team-count').textContent.trim() === '1'; })()`), '1280: the awake team says 1 awake agent');
         await shot('asleep-teams-folded-1280');
@@ -61,9 +61,9 @@ const BASE = require('./test_base').BASE;
         const pt = () => ev(`[...document.querySelectorAll('#nav-more-menu .nav-drawer-teams .nav-drawer-folder .nav-drawer-label')].map(l => l.textContent.trim().replace(/ ·.*/, ''))`);
         await waitFor(`!!document.querySelector('#nav-more-menu .nav-drawer-teams-all')`, 'the Asleep row is drawn at three teams', 4000).catch(() => {});
         let t = await pt();
-        check(JSON.stringify(t.filter(x => !/Asleep|Show/.test(x))) === JSON.stringify(['alpha']), '390: only alpha is listed: ' + JSON.stringify(t));
+        check(JSON.stringify(t.filter(x => !/asleep|Show/i.test(x))) === JSON.stringify(['alpha']), '390: only alpha is listed: ' + JSON.stringify(t));
         const prow = await ev(`(() => { const r = document.querySelector('#nav-more-menu .nav-drawer-teams-all'); return r ? { text: r.textContent.trim(), exp: r.getAttribute('aria-expanded'), h: r.getBoundingClientRect().height } : null; })()`);
-        check(prow && /Asleep\s*·\s*1/.test(prow.text) && prow.exp === 'false', '390: one folded Asleep row: ' + JSON.stringify(prow));
+        check(prow && /1 asleep team/.test(prow.text) && prow.exp === 'false', '390: one folded Asleep row: ' + JSON.stringify(prow));
         check(prow && prow.h >= 43.5, '390: the Asleep row is a 44 px target: ' + (prow && prow.h));
         await shot('asleep-teams-folded-390');
         assert.equal(found.length, 0, '\n' + found.join('\n'));

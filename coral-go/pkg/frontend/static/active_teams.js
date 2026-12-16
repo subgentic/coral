@@ -24,8 +24,9 @@ const showingAll = () => browserLocal.get(KEY) === 'true';
 // While the search box has words, or a list bar filter (State, Board, Computer; not the sort) is on, every team that matches is listed: a filter for Asleep must show the asleep agents, not fold them (task #26660).
 const searching = () => !!(document.getElementById('agent-search-input')?.value || '').trim() || isFiltered(getListFilters());
 
-/** The row under the teams: one folded "Asleep · n" (the teams whose agents are all asleep), or Hide asleep teams once they are listed (task #26576, the Operator: asleep teams sat among the working ones). A 44 px target. */
-const row = (hide, n) => `<li class="teams-show-all teams-asleep-row" style="list-style:none;padding:var(--space-2, 8px) var(--space-3, 12px)"><button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="teams-show-all" aria-expanded="${hide ? "false" : "true"}">${escapeHtml(hide ? `Asleep · ${n}` : 'Hide asleep teams')}</button></li>`;
+/** The row under the teams: one folded "1 asleep team" / "N asleep teams" (the teams whose agents are all asleep), or Hide asleep teams once they are listed (task #26576, #26953 S3). A 44 px target. */
+const asleepLabel = n => `${n} asleep team${n === 1 ? '' : 's'}`;
+const row = (hide, n) => `<li class="teams-show-all teams-asleep-row" style="list-style:none;padding:var(--space-2, 8px) var(--space-3, 12px)"><button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="teams-show-all" aria-expanded="${hide ? "false" : "true"}">${escapeHtml(hide ? asleepLabel(n) : 'Hide asleep teams')}</button></li>`;
 
 /** The entries ([key, sessions]) to draw: active first, newest message first when the person set no order; the array carries the row under it (.row). A team of only asleep agents is behind the Asleep row at any number of teams. */
 export function pick(entries) {

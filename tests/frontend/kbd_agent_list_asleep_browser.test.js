@@ -31,9 +31,9 @@ const BASE = require('./test_base').BASE;
             document.querySelector('#live-sessions-list').closest('.sidebar-section').classList.remove('collapsed'); return true;
         })()`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && !!document.querySelector('#live-sessions-list .session-group-item.sleeping')`, 'the team, the folders and the asleep agent', 8000);
-        // The list is walked twice: without the folded 'Asleep · N' row (task #26576 may not be in the build) and with it, a button in a list row between the team and the folders.
+        // The list is walked twice: without the folded '1 asleep team' row (task #26576, #26953) and with it, a button in a list row between the team and the folders.
         for (const withFold of [false, true]) {
-            if (withFold) await ev(`document.querySelector('#live-sessions-list > .desktop-team-row').insertAdjacentHTML('afterend', '<li class="teams-show-all teams-asleep-row"><button type="button" class="btn" aria-expanded="false">Asleep · 1</button></li>'); true`);
+            if (withFold) await ev(`document.querySelector('#live-sessions-list > .desktop-team-row').insertAdjacentHTML('afterend', '<li class="teams-show-all teams-asleep-row"><button type="button" class="btn" aria-expanded="false">1 asleep team</button></li>'); true`);
             // the asleep agent's row has the keyboard, as in the Operator's photo
             await ev(`document.querySelector('#live-sessions-list .session-group-item.sleeping').focus(); true`);
             assert.equal(await where(), 'agent:Plan Sprint', 'the asleep agent has the keyboard: ' + await where());
