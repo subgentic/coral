@@ -73,6 +73,11 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
                     assert.equal(await ev(`window.__writes.length`),1,'switching never sends another request');
                     assert.ok((await ev(`window.__writes[0].path`)).includes(HEX),'the held write stays on the original file');
                     assert.equal(await ev(`[...document.querySelectorAll('.toast')].some(t=>/was asked/.test(t.textContent))`),false,'late success cannot announce another file as sent');
+                    if (mode === 'held-close') { // task #26952: words that were sent do not come back as a draft when the file opens again
+                        await ev(`window.__control.open('${HEX}',{server:'local',board:'alpha',sourceNamed:true,requestChanges:true}).then(()=>true)`);
+                        await waitFor(`!document.querySelector('#one-call-review .artifact-review-form').hidden`, 'the form opens again');
+                        assert.equal(await ev(`document.querySelector('#one-call-review textarea').value`), '', 'the sent words are not a draft any more');
+                    }
                 } else if (mode.startsWith('older-send-lost-')) { // #14263: QA Reviewer 2's two surviving mutants on #14187: the kept comment of a lost send is the FILE's and the WORDS'
                     await waitFor(`!!document.querySelector('#one-call-review .artifact-review-error').textContent`, mode + ': the lost send leaves the form with its error');
                     assert.equal(await ev(`window.__writes.filter(w=>w.path.endsWith('/comments')).length`),1,mode+': one comment after the first, lost, send');
