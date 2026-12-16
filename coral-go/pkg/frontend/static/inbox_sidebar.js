@@ -932,7 +932,31 @@ let goals = []; // the open goals of every team (GET /api/goals): id, board_id, 
 const goalTeam = g => teamLabel(g.board_id); // with its computer when a hub has more than one: two teams called alpha are two (#8774)
 let goalFilters = GF.loadFilters(), goalBar = null, goalMenuCounts = null, goalMenuCountsAt = 0;
 let activityFilters = AF.loadFilters(), activityBar = null;
-const goalRows = () => GF.ordered(goals.filter(g => GF.matches(g, wh.goals.has(`${g.board_id}#${g.id}`) ? { ...goalFilters, q: '' } : goalFilters, goalTeam, { withDone: !goalFilters.state }) && serverMatches(g, goalFilters)), goalFilters);
+const goalRows = () => heldGoalOrder(GF.ordered(goals.filter(g => GF.matches(g, wh.goals.has(`${g.board_id}#${g.id}`) ? { ...goalFilters, q: '' } : goalFilters, goalTeam, { withDone: !goalFilters.state }) && serverMatches(g, goalFilters)), goalFilters));
+// Task #26993 (the v2.1.48 phone scroll walk's M4): newest first re-sorted the goals while teams worked, so the sections moved under a reader who had scrolled down (224 to 3138 px).
+// While the Goals list is scrolled, the goals keep the order the reader saw; a new goal takes its place in the fresh order. Back at the top (or a new filter, sort or visit) the fresh order is drawn.
+const goalRowsFresh = () => { const held = goalOrder; goalOrder = null; try { return goalRows().map(goalKeyOf); } finally { goalOrder = held; } }; // the order the list would draw now
+let goalOrder = null; // { filters, keys }: the order last drawn
+const goalKeyOf = g => `${g.board_id}#${g.id}`;
+function goalListScrolled() {
+    if (group !== 'goals') return false;
+    for (let e = $('group-table-view'); e; e = e.parentElement) if (e.scrollTop > 4) return true;
+    return (document.scrollingElement?.scrollTop || 0) > 4;
+}
+function heldGoalOrder(rows, filters) {
+    const sig = JSON.stringify(filters);
+    if (!goalOrder || goalOrder.filters !== sig || !goalListScrolled()) { goalOrder = { filters: sig, keys: rows.map(goalKeyOf) }; return rows; }
+    const at = new Map(goalOrder.keys.map((k, i) => [k, i])), known = rows.filter(g => at.has(goalKeyOf(g))).sort((a, b) => at.get(goalKeyOf(a)) - at.get(goalKeyOf(b)));
+    let i = 0;
+    const out = rows.map(g => at.has(goalKeyOf(g)) ? known[i++] : g); // the goals already shown fill their old slots in their old order
+    goalOrder.keys = out.map(goalKeyOf);
+    return out;
+}
+if (typeof document !== 'undefined') document.addEventListener('scroll', () => { // back at the top, the order held for the reader gives way to the fresh one
+    if (group !== 'goals' || !goalOrder || goalListScrolled()) return;
+    const fresh = goalRowsFresh(), shown = new Set(goalOrder.keys), now = new Set(fresh);
+    if (fresh.filter(k => shown.has(k)).join('\n') !== goalOrder.keys.filter(k => now.has(k)).join('\n')) { goalOrder = null; refreshGroupTable('hub-inbox'); }
+}, { capture: true, passive: true });
 /** The goals a search matches in the states the State filter hides, by state ({ done: 2, dropped: 1 }; task #26570): the list says so, with one click to All. */
 function goalOtherStates() {
     const out = {}; if (!goalFilters.q || !goalFilters.state) return out;
@@ -2031,6 +2055,7 @@ function setGroup(key, { auto = false } = {}) {
     if (was === 'needs' && key !== 'needs') forgetNeedsFocus(); // a later Needs you is a fresh open: no old row takes the keyboard (#12319)
     if (was && was !== key && (queries[was] || '') && !hubFrame(was)) filterInbox(''); // the sidebar's search is for the list on screen: it does not follow the person to another folder or wait for their next visit, hiding a real item with no word of why (#17020, walk 46)
     group = key;
+    if (key === 'goals' && was !== 'goals') goalOrder = null; // a visit starts in the fresh order (task #26993)
     liveGoals();
     if (key === 'tasks' && nativeTasks()) refreshTasks();
     if (key === 'saved' && !hubFrame(key)) { saved.loadSaved(); activateSavedReviews(); }

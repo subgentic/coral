@@ -1,6 +1,8 @@
 // Task #26979 (v2.1.48 scroll walk, MUST 2): in Inbox > Goals scrolled to the middle, a goals refetch with nothing changed moved the list 72 px under the reader
 // (scrollTop 539 -> 611, same scrollHeight, same anchor row). A refetch that changes nothing must not touch the list or its scroll. GET /api/goals is stood in with 60 active goals of one team;
 // the refetch is forced as the page's own goals change counter does it (goals_feed.publishGoalsBrief, what the socket's handler calls), twice, as the walk saw.
+// Task #26993 (the v2.1.48 phone scroll walk's M4): a goal below the reader that has new activity sorts to the top (newest first); the sections moved under the reader 224 to 3138 px.
+// While the list is scrolled, the order stays as the reader left it and the row being read stays put; back at the top, the new order is applied.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -26,7 +28,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`window.switchNavTab('hub-inbox'); true`);
             if (mobile) { await waitFor(`!!document.querySelector('.view-list select')`, at + 'the folder picker', 10000); await ev(`(() => { const s = document.querySelector('.view-list select'); s.value = 'goals'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); }
             else { await waitFor(`!!document.querySelector('.view-list-item[data-key="goals"]')`, at + 'the folders', 10000); await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`); }
-            const ROWS = `[...document.querySelectorAll('#group-table-view .goal-decision-head')]`;
+            const ROWS = `[...document.querySelectorAll('#group-table-view .goal-decision-head')]`, ORDER = `[...document.querySelectorAll('#group-table-view .goal-decision-card')].filter(c => c.getClientRects().length).map(c => ({ key: c.dataset.goalKey, id: c.querySelector('[data-goal-id]')?.dataset.goalId, title: (c.querySelector('.goal-decision-head')?.textContent.match(/(?:Keep place|Finished) goal \\d+( moved)?/) || [''])[0] }))`;
             await waitFor(`(${ROWS}).length >= 12`, at + 'the goals list has its rows: ' + await ev(`document.querySelector('#group-table-view')?.textContent.slice(0, 300)`), 20000);
             const SC = `(() => { let e = (${ROWS})[0]; while (e && e.scrollHeight <= e.clientHeight + 1) e = e.parentElement; return e; })()`;
             await waitFor(`(() => { const h = (${SC}).scrollHeight; if (h !== window.__h) { window.__h = h; window.__hAt = Date.now(); } return Date.now() - window.__hAt > 1500; })()`, at + 'the rows are all drawn (the height stopped growing)', 15000);
@@ -39,11 +41,17 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(() => { const now = Date.now.bind(Date); Date.now = () => now() + 61000; return true; })()`); // the open read is a minute old, as in the walk's three idle minutes
             const firstGoal = (await ev(`fetch('/api/board/${team}/goals').then(r => r.json())`)).goals?.[0]?.id; assert.ok(firstGoal, at + 'a goal to change');
             let seq = 1000;
-            for (const changed of [false, true]) {
-                const w = at + (changed ? 'a goal above the reader changed: ' : 'nothing changed: ');
+            for (const changed of [false, true, 'reorder']) {
+                const w = at + (changed === 'reorder' ? 'a goal below the reader moved to the top: ' : changed ? 'a goal above the reader changed: ' : 'nothing changed: ');
+                const order = await ev(ORDER);
                 const before = await look();
                 await ev(`window.__sets = 0; window.__setTrace = []; window.__calls = 0; window.__urls = []; true`);
-                if (changed) await post('/tasks', { subscriber_id: 'Operator', title: 'A late task', goal_id: firstGoal, assigned_to: 'Dev', description: 'd' }); // the first goal is above the reader: its card grows
+                let moved = null;
+                if (changed === 'reorder') { // the last goal on screen, below the reader, is edited: its new time sorts it first
+                    const last = order.filter(o => /Keep place goal/.test(o.title)).pop(); moved = last.key;
+                    const res = await ev(`fetch('/api/board/${team}/goals/${last.id}', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: ${JSON.stringify(last.title + ' moved')}, subscriber_id: 'Operator' }) }).then(r => r.status)`);
+                    assert.ok(res < 300, w + 'the edit: ' + res);
+                } else if (changed) await post('/tasks', { subscriber_id: 'Operator', title: 'A late task', goal_id: firstGoal, assigned_to: 'Dev', description: 'd' }); // the first goal is above the reader: its card grows
                 await brief(++seq); await brief(++seq);
                 await waitFor(`window.__calls >= 1`, w + 'the page read the goals again', 8000);
                 await settle(1500, 600);
@@ -52,6 +60,11 @@ const { coralReady } = require('./helpers/wait');
                 assert.ok(after.row === before.row && Math.abs(after.y - before.y) <= 1, w + 'the row being read stays where it was (to a pixel): ' + JSON.stringify({ before, after, info }));
                 assert.equal(info.urls.filter(u => /^\/api\/goals\?limit=100/.test(u)).length, 1, w + 'the open goals were read once for the refetch, not twice: ' + JSON.stringify(info.urls));
                 if (!changed) { assert.equal(after.top, before.top, w + 'the scroll number is the same'); assert.equal(info.sets, 0, w + 'nothing set the list\'s scrollTop: ' + JSON.stringify(info)); }
+                if (changed === 'reorder') {
+                    assert.deepEqual((await ev(ORDER)).map(o => o.key), order.map(o => o.key), w + 'while the list is scrolled the goals keep the order the reader left them in');
+                    await ev(`(() => { const s = ${SC}; s.scrollTop = 0; s.dispatchEvent(new Event('scroll')); return true; })()`);
+                    await waitFor(`(${ORDER})[0]?.key === ${JSON.stringify(moved)}`, w + 'back at the top, the goal with new activity is first: ' + JSON.stringify(await ev(ORDER).then(o => o.slice(0, 3))), 8000);
+                }
             }
         }
         console.log('PASS a goals refetch keeps the list where the reader left it');
