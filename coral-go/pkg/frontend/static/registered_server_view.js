@@ -193,6 +193,12 @@ const RESTART = {
     'task-restart': [true, 'Coral restarts after a crash, up to 3 times, and starts when you log in to this PC.'],
     nohup: [false, 'This computer has no systemd user service for Coral, so start Coral again from here after a crash or a reboot.'],
     task: [false, 'Coral starts when you log in to this PC. After a crash, start it again from here.'],
+    'nohup-linger': [false, 'Coral starts when the computer boots (user linger is on) but is not restarted after a crash. Start it again from here after a crash.'],
+    'nohup-noboot': [false, 'You chose not to start Coral when this computer starts. After a reboot or a crash, start it again from here.'],
+    'launchd-boot': [true, 'Coral restarts after a crash and starts when this Mac starts, as that user (a LaunchDaemon). On a Mac with FileVault the disk stays locked until someone logs in once after a restart, so Coral starts then; agents that need the login keychain wait for that login.'],
+    'launchd-sudo': [true, 'Coral restarts after a crash and starts when you log in to this Mac. To start it when the Mac starts, run this once on that Mac (it needs your administrator password): launchctl bootout gui/$(id -u)/dev.coral.server; launchctl disable gui/$(id -u)/dev.coral.server; sudo sh -c \'install -m 644 -o root -g wheel "$1" /Library/LaunchDaemons/dev.coral.server.boot.plist && launchctl bootstrap system /Library/LaunchDaemons/dev.coral.server.boot.plist\' sh ~/.coral-server/boot.plist On a Mac with FileVault the disk stays locked until someone logs in once after a restart, so Coral starts then; agents that need the login keychain wait for that login.'],
+    'task-boot': [true, 'Coral restarts after a crash, up to 3 times, and starts when this PC starts (a scheduled task that runs whether or not that user is logged on).'],
+    'task-admin': [true, 'Coral restarts after a crash and starts when you log in to this PC. Starting it when the PC starts needs an administrator account on that PC.'],
 };
 /** The "After a crash" fact of a computer set up over SSH; '' for a row with no kind (one from before), a kind this page does not know, or a computer reached by its address. */
 function restartFact(s) {
