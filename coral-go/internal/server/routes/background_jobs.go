@@ -27,8 +27,8 @@ import (
 	"github.com/subgentic/coral/internal/store"
 )
 
-// An agent's background jobs (task #26260, spec #26256): the jobs its CLI moved off its turn, for the Info tab of its right sidebar. Local only (never through Coral Hub), and an agent's token reads its own
-// session's alone (agentSessionRoutes). Every text in a reply is a JSON string: nothing here is HTML.
+// An agent's background jobs (task #26260, spec #26256): the jobs its CLI moved off its turn, for the Info tab of its right sidebar. Through Coral Hub the list is a View read with tunnel redaction and a job's
+// output is never carried (pkg/tunnel/routes.go). An agent's token reads its own session's alone (agentSessionRoutes). Every text in a reply is a JSON string: nothing here is HTML.
 
 const (
 	bgOutputTailMax     = 64 << 10
