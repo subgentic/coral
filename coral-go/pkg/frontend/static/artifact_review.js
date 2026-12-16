@@ -347,12 +347,12 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     // Both are bound to THE FILE they were made for (#14263, QA Reviewer 2's surviving mutants on #14187): another file opened in this form never reuses this one's recorded decision or its comment, whatever else is or is not cleared on open.
     const fileKey = x => JSON.stringify([x.team, x.server || '', x.hex]);
     let legacyDecision = null, legacyComment = null;
-    /** The words typed for this file wait for it to open again; the box is empty for the next file. */
-    const keepWords = () => {
+    /** The words typed for this file wait for it to open again. */
+    const holdWords = () => {
         if (carriedDraft) openForm(false);
         if (cur && text.value.trim()) written.set(fileKey(cur), text.value);
-        text.value = '';
     };
+    const keepWords = () => { holdWords(); text.value = ''; }; // the box is empty for the next file
     let draftWarned = false; // Approve found an unsent comment and said so (#16399)
     let cur = null, gen = 0, sending = false, done = false, inProgress = false, progressTimer = null;
     const progress = $('.artifact-review-pending');
@@ -498,24 +498,24 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         clearProgress(); sending = true; syncSend(); text.readOnly = true; error.textContent = '';
         await paintInboxAction(); // Keep the pressed submit visible for a frame before the decision can settle.
         let recorded = false, kept = false, older = false;
+        const wordsAreSaved = () => { if (written.get(fileKey(was))?.trim() === body) written.delete(fileKey(was)); }; // said before the returns for a closed window: sent words are not a draft when the file opens again (task #26952)
         try {
             const who = was.row.produced_by, images = tray.hexes();
             let out = null, decided = false;
             if (legacyDecision === fileKey(was)) { out = {}; decided = true; recorded = true; }
             else if (images.length) {
-                out = await decide(was.team, was.row, 'changes', undefined, undefined, false, body, false, decisionPictures('text')); decided = true; recorded = true;
+                out = await decide(was.team, was.row, 'changes', undefined, undefined, false, body, false, decisionPictures('text')); decided = true; recorded = true; if (out.text_kept === true) wordsAreSaved();
                 if (!current()) return;
                 if (out.pictures_not_saved) { showToast(savedWords(out, ''), true); text.value = ''; tray.clear(); done = true; openForm(false); show({ ...was, state: 'changes' }); reload(); return; }
                 if (out.text_kept !== true) throw new Error('The computer did not confirm that your words and pictures were kept. Your draft is still here.');
             } else if (!images.length) {
-                try { out = await decide(was.team, was.row, 'changes', undefined, undefined, false, body); decided = true; recorded = true; }
+                try { out = await decide(was.team, was.row, 'changes', undefined, undefined, false, body); decided = true; recorded = true; if (out?.text_kept === true) wordsAreSaved(); }
                 catch (err) { if (err.status !== 400 || err.code !== 'images_not_in_this_slice') throw err; }
                 if (!current()) return;
                 if (out && Object.hasOwn(out, 'text_kept') && out.text_kept !== true) throw new Error('The computer did not confirm that your words were kept. Your draft is still here.');
             }
             kept = out?.text_kept === true; older = decided && !Object.hasOwn(out || {}, 'text_kept');
             if (older) legacyDecision = fileKey(was);
-            if (kept) written.delete(fileKey(was));
             // Through the Hub with its comment writes closed (the account's comment_writes is not true, #14549), a comment and a send can only come back not_found: the decision already sent with the words is the whole request (#14797).
             const hubNoComments = isCloud() && !commentWritesOn() && decided && !images.length;
             if (!out?.text_kept && !hubNoComments) {
@@ -524,6 +524,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
                 if (!who) throw new Error('No agent is recorded for this artifact, so there is nobody to ask: use a comment.');
                 const commentKey = JSON.stringify([fileKey(was), body, images, who]); // the file, the words, the pictures and who: any one changing is a new comment
                 const c = legacyComment?.key === commentKey ? legacyComment : await createComment(was.hex, was.server, { body: `Changes requested: ${body}`, anchor: { whole: true }, board: was.name, images });
+                if (c.id > 0) wordsAreSaved();
                 if (!current()) return;
                 if (!Number.isSafeInteger(c.id) || c.id <= 0) throw new Error('The comment was not confirmed.');
                 legacyComment = { key: commentKey, id: c.id };
@@ -592,6 +593,6 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         },
         destroy() { lifetime.abort(); gen++; clearProgress(); tray.destroy(); cur = null; },
         keepWords,
-        close() { keepWords(); legacyDecision = null; legacyComment = null; gen++; clearProgress(); show(null); sendCtx = null; syncSendItem(); form.hidden = true; tray.clear(); },
+        close() { holdWords(); legacyDecision = null; legacyComment = null; gen++; clearProgress(); show(null); sendCtx = null; syncSendItem(); form.hidden = true; tray.clear(); },
     };
 }
