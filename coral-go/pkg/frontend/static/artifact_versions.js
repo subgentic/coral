@@ -63,6 +63,7 @@ export function diffLines(a, b) {
 
 /** Wire the version bar into the viewer `dialog`. hooks: show(row) opens that version, reload() draws the version on show again, body() is the element the document is drawn in. Returns { open, close }. */
 export function attachVersions(dialog, hooks) {
+    const mark = (n, on) => { if (dialog.layoutMark) dialog.layoutMark(n, on); else if (n.startsWith('data-')) { if (on) dialog.setAttribute(n, n === 'data-review-pending' ? '1' : ''); else dialog.removeAttribute(n); } else dialog.classList.toggle(n, !!on); }; // a shape mark: the viewer holds it while the window opens (task #26939)
     const bar = el('div', 'pane-head pane-head-bar av-bar'); bar.hidden = true;
     bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Versions');
     const live = el('div', 'sr-only av-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
@@ -209,7 +210,7 @@ export function attachVersions(dialog, hooks) {
     async function startCompare() {
         const i = cur(), row = st.rows[i], before = st.rows[i - 1];
         if (!TEXTY.test(row.media_type || '') && !/\.(md|markdown|txt|json|ya?ml|toml|csv|log)$/i.test(row.name || '')) { say('Compare is for text files.'); return; }
-        dialog.classList.toggle('av-keep-wide', dialog.classList.contains('ac-on')); // the dialog keeps the width the version had with its comments: no jump on Compare
+        mark('av-keep-wide', dialog.classList.contains('ac-on')); // the dialog keeps the width the version had with its comments: no jump on Compare
         st.comparing = true; st.sheetWas = hooks.sheetOpen(); if (st.sheetWas && isPhoneLayout()) hooks.setSheet(false); draw(); // a phone's open comments sheet would keep the document out of the keyboard's reach
         st.abort?.abort(); st.abort = new AbortController();
         const gen = ++st.gen, signal = st.abort.signal;
@@ -298,7 +299,7 @@ export function attachVersions(dialog, hooks) {
     }
     function leaveCompare() {
         st.comparing = false; st.gen++; st.abort?.abort();
-        dialog.classList.remove('av-comparing', 'av-keep-wide');
+        dialog.classList.remove('av-comparing'); mark('av-keep-wide', false);
         draw();
         hooks.reload(); // the version is drawn again, with its comments
         if (st.sheetWas) hooks.setSheet(true);
@@ -316,7 +317,7 @@ export function attachVersions(dialog, hooks) {
             const same = scoped && st.hex !== hex && st.rows.some(r => r.digest === hex);
             if (!scoped) st.rows = null;
             st.hex = hex; st.server = server; st.board = scope; st.listOpen = false; st.ambiguous = false;
-            if (!switched) { st.comparing = false; dialog.classList.remove('av-comparing', 'av-keep-wide'); }
+            if (!switched) { st.comparing = false; dialog.classList.remove('av-comparing'); mark('av-keep-wide', false); }
             if (!same && !(st.rows && st.rows.some(r => r.digest === hex))) { st.rows = null; draw(); const gen = st.gen, scopeNow = st.board; const res = await load(hex, server, scopeNow); if (gen !== st.gen || st.hex !== hex || st.server !== server || st.board !== scopeNow) return; st.rows = res.rows; st.ambiguous = res.ambiguous; }
             draw();
             if (switched && !bar.hidden) {

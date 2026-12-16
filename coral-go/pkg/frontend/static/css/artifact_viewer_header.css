@@ -50,6 +50,8 @@
     .artifact-viewer-foot .artifact-review-approve, .artifact-viewer-foot .artifact-review-changes { flex: 1 1 0; min-height: 44px; }
     .artifact-review { flex: 0 0 auto; min-height: 0; max-height: max(120px, calc(var(--visual-viewport-height, 100dvh) - 260px)); overflow-y: auto; } /* the change-request form scrolls inside what the keyboard leaves, so Send is reachable (#12226 review); it does not shrink under the file below it, which scrolls instead, so Cancel is not cut off (#17131) */
     .artifact-viewer-foot .artifact-review-approve[hidden], .artifact-viewer-foot .artifact-review-changes[hidden] { display: none; }
+    .av-holding[data-review-pending="1"] .artifact-viewer-foot { display: flex; } /* a review waiting on the person opens with its Approve bar's room (task #26939) */
+    .av-holding[data-review-pending="1"] .artifact-viewer-foot > :is(.artifact-review-approve, .artifact-review-changes)[hidden] { display: block !important; visibility: hidden; }
     .artifact-viewer[data-review-form-open] .artifact-viewer-foot { display: none; } /* the note form's Send request / Approve with comment / Cancel are the only actions while it is open; Cancel or send brings the bar back (#20736, the Operator: multiple Approve buttons) */
 }
 /* A phone's header (#15033, the Operator: it was squished): the name, Comments and ⋯ on one row; Details is an item of ⋯ (the button comes back only while Details is open, to close it); the version is one button, 'v1 of 4', with no Previous and Next; Sandboxed, Waiting for review and Scripts on read as one muted line beside it. */
@@ -226,7 +228,8 @@
 .artifact-viewer-opening-status { display: none; }
 .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-opening-status { display: block; visibility: visible; position: absolute; inset: 80px 24px auto; color: var(--text-secondary); }
 .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-title { visibility: visible; }
-.artifact-viewer-metadata-status { padding: var(--space-xs) var(--space-md); flex-shrink: 0; display: flex; flex-wrap: wrap; gap: var(--space-sm); color: var(--text-secondary); font-size: var(--fs-sm); }
+.artifact-viewer-metadata-status { height: 0; padding: 0 var(--space-md); flex-shrink: 0; display: flex; flex-wrap: wrap; align-content: flex-end; gap: var(--space-sm); position: relative; z-index: 3; color: var(--text-secondary); font-size: var(--fs-sm); } /* what is still loading, drawn over the document's last line: no room of its own, so the window does not move when it comes and goes (task #26939) */
+.artifact-viewer-metadata-status > :not(.sr-only) { margin-bottom: var(--space-xs); padding: 2px var(--space-sm); border-radius: var(--radius-sm, 6px); background: var(--bg-primary); }
 .artifact-viewer-metadata-status:empty { display: none; }
 
 .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-foot, .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-close { visibility: visible; }

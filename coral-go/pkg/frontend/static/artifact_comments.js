@@ -86,6 +86,7 @@ let panelSeq = 0; // one id per panel (the viewer's and the docked pane's)
 const written = new Map();
 const fileKeyOf = st => JSON.stringify([st.server || '', st.board || '', st.hex]);
 export function attachComments(dialog, body, host, opts = {}) {
+    const mark = (n, on) => { if (dialog.layoutMark) dialog.layoutMark(n, on); else if (n.startsWith('data-')) { if (on) dialog.setAttribute(n, n === 'data-review-pending' ? '1' : ''); else dialog.removeAttribute(n); } else dialog.classList.toggle(n, !!on); }; // a shape mark: the viewer holds it while the window opens (task #26939)
     const sourcePolicy = data => opts.readOnly?.() ? { ...data, canComment: false, canLock: false, reason: 'Open this file from its original team to write comments.', comments: data.comments.map(c => ({ ...c, can: { reply: false, edit: false, delete: false, resolve: false } })) } : data;
     const st = { metadataReady: false, undelivered: new Map(), lifetime: 0, video: null, videoTime: null, groupOpen: {}, series: false, hex: null, server: undefined, board: undefined, source: '', text: false, whole: false, data: null, showResolved: false, active: null, composing: null, busy: false, error: '', ranges: new Map(), orphan: new Set(), gone: false };
     st.hintOn = opts.hintOn; st.hint = opts.hint; // a line under the writing box (the viewer's: where Approve is, for a file waiting for review, #15128)
@@ -136,7 +137,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     const remember = (open) => { const key = prefKey(); if (key) browserLocal.set(key, open ? 'open' : 'closed'); };
     const remembered = () => { const key = prefKey(), choice = key ? browserLocal.get(key) : null; return choice === 'open' ? true : choice === 'closed' ? false : null; };
     const columnForced = () => draftMode() && remembered() !== false; // a review's comments are the page's column unless the person hid them
-    const syncOn = () => dialog.classList.toggle('ac-on', !!st.shownNow && (phone.matches || isOpen() || !!st.data?.comments?.length)); // the width the dialog has WITH the column, open or shut: opening the comments no longer widens it under the pointer (#15119)
+    const syncOn = () => mark('ac-on', !!st.shownNow && (phone.matches || isOpen() || !!st.data?.comments?.length)); // the width the dialog has WITH the column, open or shut: opening the comments no longer widens it under the pointer (#15119)
     const shown = opts.shown || (() => !dialog.hidden);
     // Available on both the side column and the bottom sheet; never reserve a
     // column the person cannot hide.
@@ -276,8 +277,8 @@ export function attachComments(dialog, body, host, opts = {}) {
     function render() {
         const wasDraftDocument = dialog.classList.contains('av-draft-document');
         const draftDocument = !!st.reviewDrafts?.snapshot().data?.drafts_supported;
-        dialog.classList.toggle('av-draft-document', draftDocument);
-        if (wasDraftDocument !== draftDocument) dialog.dispatchEvent(new Event('av-review-layout'));
+        mark('av-draft-document', draftDocument);
+        if (wasDraftDocument !== dialog.classList.contains('av-draft-document')) dialog.dispatchEvent(new Event('av-review-layout'));
         syncPassageStop();
         const kept = focusKey();
         // The Send bar is kept as it is when a redraw would draw the same bar: a click that lands on the button while the live tick redraws would reach a node that is gone (#21484).

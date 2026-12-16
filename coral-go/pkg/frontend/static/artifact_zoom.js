@@ -22,7 +22,7 @@ export function attachArtifactZoom(dialog) {
         frame.style.width = fit ? '100%' : `${w}px`; frame.style.height = fit ? '100%' : `${h}px`;
         frame.style.transform = fit ? '' : `scale(${scale})`;
         stage.style.width = fit ? '100%' : `${w * scale}px`; stage.style.height = fit ? '100%' : `${h * scale}px`;
-        reset.textContent = `${zoomPercent}%`; reset.setAttribute('aria-label', `Preview zoom ${zoomPercent}%. Reset to 100%`); minus.disabled = zoomPercent <= 50; plus.disabled = zoomPercent >= 300;
+        reset.textContent = `${zoomPercent}%`; reset.setAttribute('aria-label', `Preview zoom ${zoomPercent}%. Reset to 100%`); minus.disabled = zoomPercent <= 50; plus.disabled = zoomPercent >= 300; reset.disabled = false;
     }
     function set(value) {
         if (!current) return;
@@ -41,8 +41,10 @@ export function attachArtifactZoom(dialog) {
             current = { frame, viewport: stage.parentElement, stage }; zoomPercent = 100;
             resize = new ResizeObserver(paint); resize.observe(current.viewport); paint();
         }
-        group.hidden = !current; dialog.classList.toggle('has-preview-zoom', !!current);
+        if (dialog.layoutMark) dialog.layoutMark('has-preview-zoom', !!current); else dialog.classList.toggle('has-preview-zoom', !!current); // a page's zoom row is there from the window's first frame (task #26939): off until its frame is
+        group.hidden = !dialog.classList.contains('has-preview-zoom'); if (!current) minus.disabled = reset.disabled = plus.disabled = true;
     };
+    dialog.addEventListener('av-layout', sync);
     new MutationObserver(sync).observe(body, { childList: true, subtree: true });
     // The Mac app's View menu (Zoom In, Zoom Out, Actual Size: Cmd +, Cmd -, Cmd 0) zooms the whole window. With an HTML preview open it zooms the preview instead (task #24686): with the focus
     // in the sandboxed frame the keys never reach the handler below, the menu took them, and the window grew until the viewer fell into its phone layout. theme_init.js asks here first.

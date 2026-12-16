@@ -280,6 +280,7 @@ const written = new Map(); // a file (fileKey) -> the words of its What should c
 
 /** The review bar of the viewer `d`: attachReview(d, { reload }) returns { open(hex, opts), close() }. */
 export function attachReview(d, { reload, slots = {}, onApproved = null, closeWindow = null, approveLabel = '', inline = false, reviewTargets = null }) {
+    const mark = (n, on) => { if (d.layoutMark) d.layoutMark(n, on); else if (n.startsWith('data-')) { if (on) d.setAttribute(n, n === 'data-review-pending' ? '1' : ''); else d.removeAttribute(n); } else d.classList.toggle(n, !!on); }; // a shape mark: the viewer holds it while the window opens (task #26939)
     const lifetime = new (d.ownerDocument.defaultView?.AbortController || AbortController)();
     const find = selector => slots[selector] || d.querySelector(selector);
     const bar = document.createElement('div');
@@ -301,8 +302,9 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     // "3 earlier versions" in the header (#22258): the version list, with Open and Restore, was only on the old row; the v19 row has no link, so the viewer carries it
     const earlier = mk('button', 'inbox-review-earlier default-notice-link artifact-review-earlier', '', { title: 'See every version of this file' }); earlier.hidden = true;
     const earlierCount = r => Math.max((r.earlier || []).length, Number(r.earlier_versions) || 0, (Number(r.version) || 1) - 1);
+    const drawEarlier = r => { const n = r ? earlierCount(r) : 0; earlier.hidden = !n; earlier.textContent = n ? `${n} earlier version${n === 1 ? '' : 's'}` : ''; };
     const paintEarlier = async s => { // the series' own count comes from the Needs-you row of this file, which holds the older versions; the stored row alone may not
-        earlierRow = s ? s.row : null; const draw = () => { const n = earlierRow ? earlierCount(earlierRow) : 0; earlier.hidden = !n; earlier.textContent = n ? `${n} earlier version${n === 1 ? '' : 's'}` : ''; }; draw(); if (!s) return;
+        earlierRow = s ? s.row : null; const draw = () => drawEarlier(earlierRow); draw(); if (!s) return;
         try { const m = await importOnce('./inbox_reviews.js'), hex = s.row.hex || rowHex(s.row), q = m.reviewItems().find(a => a.hex === hex); if (cur === s && q) { earlierRow = { ...s.row, earlier: q.earlier, version: q.version || s.row.version, earlier_versions: Math.max(Number(s.row.earlier_versions) || 0, (q.earlier || []).length) }; draw(); } } catch { /* the stored row's own count stands */ }
     };
     let earlierRow = null;
@@ -379,14 +381,14 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     const show = (s) => {
         const hadFocus = d.contains(document.activeElement), focused = document.activeElement;
         cur = s; draftWarned = false;
-        d.toggleAttribute('data-document-review', !!s); d.dispatchEvent(new Event('av-review-layout'));
+        mark('data-document-review', !!s); d.dispatchEvent(new Event('av-review-layout'));
         form.querySelector('label').textContent = 'What should change?'; // Delivery names the actual routed recipient after sending; the uploader can differ.
         const waiting = !!s && (s.state === 'pending' || s.state === 'changes');
         const pending = waiting && !decisionNeedsPerson(s.server); // a remote of a self-hosted hub: the decision is made on that machine's own dashboard (#11372)
         bar.hidden = !s;
         approve.hidden = changes.hidden = approveNote.hidden = refuse.hidden = refuseItem.hidden = !pending;
         waitItem.hidden = !pending || s.state !== 'pending'; // a file already waiting on the agent has nothing to move
-        if (pending) d.setAttribute('data-review-pending', '1'); else d.removeAttribute('data-review-pending'); // the header's one-line rules read it (#20241) // the comment box says where approving is (#15128)
+        mark('data-review-pending', pending); // the header's one-line rules read it (#20241) // the comment box says where approving is (#15128)
         for (const h of d.querySelectorAll('.ac-hint')) { h.hidden = !pending; const t = h.parentNode.querySelector('textarea'); if (t) { const how = t.dataset.sendhint || ''; if (pending || how) t.setAttribute('aria-describedby', pending ? `${h.id} ${how}`.trim() : how); else t.removeAttribute('aria-describedby'); } } // a box that is open follows the file's state, not the state it was drawn in
         syncHold();
         paintApprove(); // changes were asked for: Approve is still the Operator's, and says it approves this version as it is; with a newer version in the series it names the one it approves (#15197)
@@ -573,16 +575,19 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
             keepWords();
             legacyDecision = null; legacyComment = null;
             const g = ++gen; tray.clear(); clearProgress(); sending = false; text.readOnly = false; syncSend(); show(null); sendCtx = null; syncSendItem(); if (!opts.switched) done = false;
+            const guessed = !!opts.review && !decisionNeedsPerson(opts.server); // a Needs-you row: its status line is there from the first frame (task #26939), and the answer replaces it
+            if (guessed) { stateEl.textContent = 'Waiting for your review'; stateEl.hidden = false; drawEarlier(typeof opts.review === 'object' ? opts.review : null); } // and its earlier versions, as the row counts them
+            const unguess = () => { if (guessed && g === gen && !cur) { stateEl.textContent = ''; stateEl.hidden = true; drawEarlier(null); } };
             const settled = () => d.dispatchEvent(new CustomEvent('av-review')); // the review's state is known: the version picker follows a review that waits on the person (task #23425); not on the quiet clear above, which would hide it on each version switch
-            if (!opts.board || opts.sourceNamed === false) { settled(); return; }
+            if (!opts.board || opts.sourceNamed === false) { unguess(); settled(); return; }
             const team = identityKey(opts.server, opts.board);
             let s = null;
             let failed = false;
             try { s = await withinSeconds(reviewStateOf(team, hex), REVIEW_STATE_SECONDS); } catch { s = null; failed = true; } // a read that fails or never answers is not 'not for review': the viewer says so, with Retry (task #26584)
             if (g !== gen) return;
-            if (failed) { settled(); return { failed: true }; }
+            if (failed) { unguess(); settled(); return { failed: true }; }
             sendCtx = { team, hex, server: opts.server, filename: opts.filename || '', inReview: !!s && (s.state === 'pending' || s.state === 'changes') }; syncSendItem();
-            if (!s) { settled(); return; }
+            if (!s) { unguess(); settled(); return; }
             tray.destroy();
             tray = createFieldPictures({ project: team, field: 'text', onChange: syncSend });
             pictureHost.replaceChildren(tray.node); tray.attach(pictureHost.parentElement, text);

@@ -8,7 +8,7 @@ const { captureRowReturn } = await importOnce('./row_focus_return.js');
 import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
 import { copyText, escapeHtml, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside, fileIdOf, versionLineOf } from './utils.js';
-import { serverUrl, artifactPath, isCloud, contextServer, normServer } from './server_base.js';
+import { serverUrl, artifactPath, isCloud, contextServer, normServer, decisionNeedsPerson } from './server_base.js';
 import { manifestDownload } from './artifact_address.js';
 
 import { downloadArtifact, sanitizeDownloadName } from './artifact_download.js';
@@ -112,6 +112,27 @@ function setFullScreen(d, on, remember = false) {
     const fsItem = d.querySelector('.artifact-viewer-fullscreen-item');
     if (fsItem) fsItem.textContent = on ? 'Exit full screen' : 'Full screen';
     if (remember && _layoutType) browserLocal.set('coral-artifact-fullscreen:' + _layoutType, String(on));
+}
+/* The window opens in its final shape (task #26939; the Operator saw "a bunch of different modals"): what the caller knows (a Needs-you review, the file's type) sets the marks that size and lay out
+   the window before its first frame, and they hold while the readers (review, versions, comments, content) answer. Each answer is kept and applied once all have come in: a right guess never moves it. */
+function setMark(d, name, on) { if (!name.startsWith('data-')) d.classList.toggle(name, !!on); else if (on) d.setAttribute(name, name === 'data-review-pending' ? '1' : ''); else d.removeAttribute(name); }
+const hasMark = (d, name) => name.startsWith('data-') ? d.hasAttribute(name) : d.classList.contains(name);
+function holdLayout(d, opts) {
+    const type = layoutType(opts) || '', marks = [['is-image', /^image\//.test(type)], ['is-markdown', type === 'text/markdown'], ['has-preview-zoom', type === 'text/html']];
+    if (opts.review) {
+        const pending = !decisionNeedsPerson(opts.server), key = type ? 'coral-artifact-comments:' + type + '-review' : '';
+        marks.push(['data-document-review', true], ['data-review-pending', pending], ['vc-on', pending], ['av-keep-wide', pending], ['av-draft-document', true], ['ac-on', isPhoneLayout() || !key || browserLocal.get(key) !== 'closed']);
+    }
+    d._held = null; for (const [n, on] of marks) setMark(d, n, on);
+    d._held = new Map(marks); d.classList.add('av-holding'); d.dispatchEvent(new Event('av-layout'));
+}
+function releaseLayout(d) {
+    const held = d._held; d._held = null; d.classList.remove('av-holding');
+    if (!held) return;
+    const moved = [...held].filter(([n, on]) => hasMark(d, n) !== on);
+    for (const [n, on] of moved) setMark(d, n, on);
+    if (moved.length) d.dispatchEvent(new Event('av-layout'));
+    if (moved.some(([n]) => n === 'data-document-review' || n === 'av-draft-document')) d.dispatchEvent(new Event('av-review-layout'));
 }
 /* A link inside the document opens the linked file as a step in this viewer (#18208): the document is kept on _trail with its scroll, 'Back to <name>' (and Escape, and the browser's Back) returns to it. */
 const bodyScroller = d => d.querySelector('.artifact-viewer-body');
@@ -291,6 +312,7 @@ function _build() {
     let _isPicture = false, _canWrite = false;
     const syncMarkUp = () => { d.querySelector('.artifact-viewer-markup').hidden = d.querySelector('.artifact-viewer-markup-item').hidden = !(_isPicture && _canWrite); };
     d._markUp = { picture: on => { _isPicture = on; syncMarkUp(); }, write: on => { _canWrite = on; syncMarkUp(); } };
+    d.layoutMark = (name, on) => { if (d._held?.has(name)) d._held.set(name, !!on); else setMark(d, name, on); }; // how the readers set a shape mark: while the window opens, an answer waits for the others (holdLayout)
     _comments = attachComments(d, d.querySelector('.artifact-viewer-body'), d.querySelector('.artifact-viewer-main'), { inlineWhole: true, shown: () => !d.hidden && !_editor, hint: () => 'To approve, use Approve on the file: writing here does not approve it.', hintOn: () => !!d.dataset.reviewPending, readOnly: () => _lastOpts.sourceNamed === false, uploader: () => _lastOpts.uploader, onCanWrite: ok => d._markUp.write(ok), preferenceKey: () => _layoutType ? 'coral-artifact-comments:' + _layoutType : null });
     attachArtifactZoom(d);
     _versions = attachVersions(d, {
@@ -535,7 +557,8 @@ export function openArtifactViewer(hex, opts = {}) {
     _sendCapability = null; const sendButton = d.querySelector('.artifact-edit-send-action'); sendButton.hidden = true; sendButton.disabled = false; const sendNote = d.querySelector('.artifact-edit-send-note'); sendNote.hidden = !opts.editSaved; sendNote.textContent = opts.editSaved ? 'Saved as a new version. Nothing was sent to an agent automatically.' : '';
     _editCapability = null; const editButton = d.querySelector('.artifact-viewer-edit'); editButton.hidden = true; d.querySelector('.artifact-viewer-edit-item').hidden = true; d.querySelector('.artifact-viewer-edit-item').disabled = false; editButton.disabled = false; editName(editButton, 'Edit');
     _layoutType = null;
-    setFullScreen(d, false);
+    holdLayout(d, opts); // before the readers below clear what the last file had
+    { const type = layoutType(opts); setFullScreen(d, !!type && browserLocal.get('coral-artifact-fullscreen:' + type) === 'true'); } // the type's remembered full screen from the first frame; typeResolved confirms it
     d.querySelector('.artifact-viewer-fullscreen').disabled = true;
     // renderArtifact owns the read marker; opening must not start it twice.
     const url = serverUrl(artifactPath(hex), opts.server);
@@ -550,7 +573,7 @@ export function openArtifactViewer(hex, opts = {}) {
     const newTab = d.querySelector('.artifact-viewer-newtab');
     newTab.hidden = true; newTab.removeAttribute('href');
     const sharingReady = d._sharing.open(hex, opts);
-    d.classList.remove('is-image');
+    d.layoutMark('is-image', false);
     dl.href = url;
     dl.hidden = false; // a manifest may have hidden it (below): this artifact is not that one
     // No address until the artifact's kind is known (#9941): a manifest's own link would save its .json, and an early click on this one would. typeKnown (below) gives it its address.
@@ -654,7 +677,7 @@ export function openArtifactViewer(hex, opts = {}) {
             dl.href = target.url; dl.setAttribute('download', target.name);
             dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(target.url, sanitizeDownloadName(target.name)).catch(err => { title.textContent = err.message; }); } : null;
         },
-    })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.classList.toggle('is-image', !!body.querySelector('.image-panes')); d.classList.toggle('is-markdown', !!body.querySelector('.artifact-viewer-markdown')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
+    })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.layoutMark('is-image', !!body.querySelector('.image-panes')); d.layoutMark('is-markdown', !!body.querySelector('.artifact-viewer-markdown')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
     // Fast opens still paint the complete toolbar together. A stalled input gets
     // three seconds, then a disabled slot; its late result replaces that slot.
     const slots = [
@@ -691,6 +714,7 @@ export function openArtifactViewer(hex, opts = {}) {
     }, 3000);
     Promise.allSettled([contentReady, commentsReady, versionsReady, reviewReady, sharingReady]).then(() => {
         clearTimeout(toolbarDeadline); revealToolbar();
+        if (gen === _gen) releaseLayout(d); // every reader has answered: a mark the guess got wrong changes once, here
     });
     // Metadata may arrive after the document. Its requests must not hold the file blank.
     const metadataStatus = d.querySelector('.artifact-viewer-metadata-status');
@@ -748,6 +772,7 @@ export function openArtifactViewer(hex, opts = {}) {
     loadedModule('./preview_find.js')?.closeIfOpen(_dialog);
     stopEditSend(); stopMarkdownEdit();
     leaveTrail(); showTrail(_dialog);
+    releaseLayout(_dialog); // closed while opening: the readers' own clears below apply as they always did
     _versions?.close();
     _vchg?.close();
     _review?.close();
