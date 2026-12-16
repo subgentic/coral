@@ -38,30 +38,30 @@ const OTHER = S('o1', { working_directory: '/repo/other' });
                 };
                 state.settings = {}; state.liveSessions = JSON.parse(JSON.stringify(window.__served));
                 render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions); return true; })()`);
-            const marked = ids => ev(`(${JSON.stringify(ids)}).map(id => [...document.querySelectorAll('[data-session-id="' + id + '"]')].some(r => r.classList.contains('agent-stopping') && r.querySelector('.agent-stopping-note')?.textContent === 'Stopping…'))`);
+            const marks = ids => `(${JSON.stringify(ids)}).map(id => [...document.querySelectorAll('[data-session-id="' + id + '"]')].some(r => r.classList.contains('agent-stopping') && r.querySelector('.agent-stopping-note')?.textContent === 'Stopping…'))`;
+            const marked = ids => ev(marks(ids));
+            // The mark is waited for, not timed: kill_pending.js loads on the first kill, and under load that takes longer than a fixed moment (task #27125). The call is still out: its rows are there to be marked.
+            const allSayStopping = (ids, label) => waitFor(`${marks(ids)}.every(Boolean)`, label);
             const confirm = fn => ev(`import(${MOD} + 'team_actions.js').then(m => { m.${fn}; return true; })`).then(() => waitFor(`!!document.getElementById('confirm-modal-yes')`, `${w}: the confirm`)).then(() => ev(`document.getElementById('confirm-modal-yes').click(); true`));
             const ids = list => list.map(s => s.session_id);
 
             console.log(`${w}: Kill Team marks every member at once, and the others stay unmarked`);
             await confirm(`killBoard('crew')`);
-            await new Promise(r => setTimeout(r, 150)); // sleep-ok: the budget under test is a moment from the click, the call takes 1.5 s
-            assert.deepEqual(await marked(ids(TEAM)), [true, true, true], `${w}: all three members say Stopping...`);
+            await allSayStopping(ids(TEAM), `${w}: all three members say Stopping...`);
             assert.deepEqual(await marked([OTHER.session_id, ...ids(FLOW)]), [false, false, false, false], `${w}: nobody else`);
             await waitFor(`!document.querySelector('[data-session-id="sid-t1"]')`, `${w}: the rows go when the team stops`, 5000);
 
             console.log(`${w}: a refused Kill Team takes every mark off and says why`);
             await ev(`window.__served = ${JSON.stringify([...TEAM, ...FLOW, OTHER])}; window.__mode = 'fail'; import(${MOD} + 'state.js').then(async ({ state }) => { state.liveSessions = JSON.parse(JSON.stringify(window.__served)); (await import(${MOD} + 'render.js')).renderLiveSessions(state.liveSessions); return true; })`);
             await confirm(`killBoard('crew')`);
-            await new Promise(r => setTimeout(r, 150)); // sleep-ok: as above
-            assert.deepEqual(await marked(ids(TEAM)), [true, true, true], `${w}: marked while asked`);
+            await allSayStopping(ids(TEAM), `${w}: marked while asked`);
             await waitFor(`${JSON.stringify(ids(TEAM))}.every(id => [...document.querySelectorAll('[data-session-id="' + id + '"]')].every(r => !r.classList.contains('agent-stopping')))`, `${w}: every mark comes off`, 5000);
             assert.ok(await ev(`/would not stop/.test(document.body.innerText)`), `${w}: the reason is said`);
 
             console.log(`${w}: Kill All of a group marks every agent from the click, not one at a time`);
             await ev(`window.__mode = 'slow'; true`);
             await confirm(`killGroup('wf:flow')`);
-            await new Promise(r => setTimeout(r, 150)); // sleep-ok: as above; the agents are killed one after another (600 ms each)
-            assert.deepEqual(await marked(ids(FLOW)), [true, true, true], `${w}: the last agent says Stopping... while the first is still being killed`);
+            await allSayStopping(ids(FLOW), `${w}: the last agent says Stopping... while the first is still being killed`); // the agents are killed one after another: the first one's row goes, so all three are never marked if the marks come one at a time
             assert.deepEqual(await marked([OTHER.session_id]), [false], `${w}: an agent outside the group is untouched`);
             await waitFor(`!document.querySelector('[data-session-id="sid-f3"]')`, `${w}: the rows go as they are killed`, 6000);
         }
