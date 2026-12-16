@@ -275,7 +275,7 @@
             <span class="sr-only" id="main-start" tabindex="-1">Main content</span>
             <div class="main-stage" id="main-stage">
             <!-- Mobile Agent List (shown on mobile instead of sidebar) -->
-            <div id="mobile-agent-list" class="mobile-agent-list"><div class="notice notice-info agents-loading-notice phone-boot-notice" role="status"><span class="startup-spinner" aria-hidden="true"></span><span>Getting Coral ready…</span></div></div><!-- the phone hides the sidebar, so this stands until app.js moves the list here (mobile.js, task #27162) -->
+            <div id="mobile-agent-list" class="mobile-agent-list" data-boot><div class="notice notice-info agents-loading-notice phone-boot-notice" role="status"><span class="startup-spinner" aria-hidden="true"></span><span>Getting Coral ready…</span></div></div><!-- the phone hides the sidebar, so this stands until app.js moves the list here (mobile.js, task #27162) -->
 
             <div id="welcome-screen" class="welcome">
                 <!-- Built when the screen is first shown (utils.js showView; at once on a wide window): a phone shows the agent list instead and never builds it (#4497) -->
