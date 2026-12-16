@@ -17,6 +17,7 @@ const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the
 const DT = await importOnce('./data_table.js'); // the one table (#7743): the goal's column is its folded form
 const { el } = DT;
 const { goalTracker } = await importOnce('./goal_decisions.js');
+const { keepPlace } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
 const { selectionBar } = await importOnce('./selection_bar.js');
 const { rowList, rowOf } = await importOnce('./inbox_row.js');
 const { operatorAsks, openAskDialog } = await importOnce('./operator_asks.js');
@@ -135,7 +136,7 @@ let goalIntent = null;
 function drawPage() {
     const body = root && root.querySelector('.goals-body'); if (!body) return;
     if (!model.openId || !goalById(model.openId)) clearDetail();
-    keepFocus(body, () => (model.openId && goalById(model.openId) ? drawGoalPageRaw(body) : drawTableRaw(body)));
+    keepPlace(root, () => keepFocus(body, () => (model.openId && goalById(model.openId) ? drawGoalPageRaw(body) : drawTableRaw(body)))); // goals that arrive or re-sort above the reader leave the row being read where it was, and wait for a held finger (task #26990)
     root.classList.toggle('goals-open', !!model.openId && !!goalById(model.openId));
 }
 

@@ -14,6 +14,7 @@ const { agentLink } = await importOnce('./agent_link.js'); // an agent's name is
 const { agentCopyButton } = await importOnce('./agent_copy_button.js'); // the robot (#15063)
 const TV = await importOnce('./tasks_view.js'); // the one Tasks view: the other lists are drawn by tasksTable
 const TR = await importOnce('./team_tasks_rows.js'); // the team's Tasks list: rows of the shared library
+const { keepPlace } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
 const TB = await importOnce('./task_bulk.js'); // what the selection bar does to the selected tasks
 const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const FM = await importOnce('./filter_menu.js'); // the one filter control (task #24554)
@@ -235,7 +236,8 @@ const rowsNow = () => (TF.isQuery(model.filters) ? model.q.rows : model.rows);
 
 const counts = () => filterCounts(rowsNow(), TF.isQuery(model.filters) ? {} : { all: model.totalOpen != null && model.totalDone != null ? model.totalOpen + model.totalDone : null, done: model.totalDone });
 
-function draw() {
+function draw() { if (root) keepPlace(root, drawNow); } // new tasks arrive above the reader: the row being read stays put, and nothing moves under a finger (task #26990)
+function drawNow() {
     const body = root && root.querySelector('.team-tasks-body'); if (!body) return;
     if (!phoneWatched) { phoneWatched = true; PHONE.addEventListener('change', () => draw()); }
     ensureBar();

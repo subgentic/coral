@@ -38,3 +38,46 @@ export function follow(host, scrolls) {
     stopLast = stop;
     again();
 }
+
+// Task #26990 (the phone scroll walk's M1): a page that draws its own rows (a team's Tasks, Goals, Needs you and Artifacts tabs) keeps the reader's place the same way: keepPlace(host, draw)
+// notes each scroller's place and the rows on screen, draws, and holds the row that was read where it was. While a finger is on the page (or a pointer is pressed on it) the draw waits
+// until it lifts, so no row moves or re-sorts under it; then it draws once. A press older than 10 s, or on something that has left the page, holds nothing.
+function placeOf(host) {
+    const rows = [...host.querySelectorAll(KEYED)].filter(r => r.getClientRects().length).map(r => [r.dataset.key ?? r.dataset.rowKey, r.getBoundingClientRect().top]), out = [];
+    for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) out.push([e, e.scrollTop, e.getBoundingClientRect().top, rows]);
+    const page = document.scrollingElement;
+    if (page?.scrollTop > 0 && !out.some(([e]) => e === page)) out.push([page, page.scrollTop, 0, rows]);
+    for (const box of host.querySelectorAll('.dt-box')) if (box.scrollTop > 0) out.push([box, box.scrollTop, box.getBoundingClientRect().top, rows, '.dt-box']); // a table's own box, built again with the table
+    return out;
+}
+let press = null;
+const waiting = new Map(); // a page -> the draw that waits for the finger
+const pressedIn = host => !!press && Date.now() - press.at < 10000 && press.el.isConnected && host.contains(press.el);
+function lifted() {
+    if (!press) return;
+    press = null;
+    setTimeout(() => { for (const [host, draw] of [...waiting]) { waiting.delete(host); if (host.isConnected) keepPlace(host, draw); } }, 0); // after the click of this very press
+}
+if (typeof document !== 'undefined') {
+    const down = e => { if (e.target instanceof Element) press = { el: e.target, at: Date.now() }; };
+    document.addEventListener('touchstart', down, { capture: true, passive: true });
+    document.addEventListener('pointerdown', down, true);
+    for (const k of ['touchend', 'touchcancel', 'pointerup', 'pointercancel']) document.addEventListener(k, lifted, true);
+    window.addEventListener('blur', lifted);
+}
+
+export function keepPlace(host, draw) {
+    if (!host) return draw();
+    if (pressedIn(host)) {
+        if (!waiting.has(host)) setTimeout(function again() { if (!waiting.has(host)) return; if (pressedIn(host)) { setTimeout(again, 300); return; } const later = waiting.get(host); waiting.delete(host); if (host.isConnected) keepPlace(host, later); }, 300); // interval-ok: a lift that never comes is not waited for past 10 s
+        waiting.set(host, draw);
+        return undefined;
+    }
+    waiting.delete(host);
+    const place = placeOf(host);
+    try { return draw(); } finally {
+        const now = place.map(([e, ...rest]) => [rest[3] ? host.querySelector(rest[3]) || e : e, ...rest.slice(0, 3)]).filter(([e]) => e.isConnected);
+        for (const [e, top] of now) if (Math.abs(e.scrollTop - top) >= 1) e.scrollTop = top;
+        if (now.length) follow(host, now);
+    }
+}
