@@ -80,6 +80,10 @@ const HEX='d'.repeat(64), OTHER='e'.repeat(64);
    check(t&&t.shown&&t.inView,at+'the review header has a visible Comments button: '+JSON.stringify(t));
    const icon=await ev(`(()=>{const t=document.querySelector('.artifact-viewer .ac-toggle'),b=getComputedStyle(t,'::before');return{size:t.textContent,bubble:b.content!=='none'&&(b.maskImage||b.webkitMaskImage||'').includes('svg'),name:t.getAttribute('aria-label')}})()`);
    check(icon.size===''&&icon.bubble&&/^(Hide|Show) comments/.test(icon.name),at+'the button is the message icon, named Hide/Show comments for a screen reader: '+JSON.stringify(icon));
+   await Emulation.setEmulatedMedia({features:[{name:'forced-colors',value:'active'}]});await frames();
+   const forced=await ev(`(()=>{const t=document.querySelector('.artifact-viewer .ac-toggle'),i=getComputedStyle(t,'::before').backgroundColor,b=getComputedStyle(t).backgroundColor;return{icon:i,button:b}})()`);
+   await Emulation.setEmulatedMedia({features:[{name:'forced-colors',value:'none'}]});await frames();
+   check(forced.icon!==forced.button&&forced.icon!=='rgba(0, 0, 0, 0)',at+'in forced colours the icon is drawn in a system text colour, not the button\'s own colour: '+JSON.stringify(forced));
    if(w===390)check(t&&t.h>=44,at+'the button is a 44 px target: '+JSON.stringify(t));
    if(w===1280){
     check(await panelShown(),at+'the comments column starts shown');
