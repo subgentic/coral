@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, nextFrame } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -55,10 +55,9 @@ const { coralReady } = require('./helpers/wait');
             if (mobile) {
                 const level = async when => { const m = await measure(); check(Math.abs(m.field.t - m.picker.t) <= 1 && Math.abs(m.field.b - m.picker.b) <= 1, `390 Chat ${when}: one box, both halves level: ${JSON.stringify({ field: m.field, picker: m.picker })}`); return m; };
                 const ta = `document.getElementById('mb-post-input')`;
-                const frames = () => ev('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))'); // the box has been sized and laid out
-                await ev(`${ta}.value = 'one\\ntwo\\nthree'; true`); await frames(); await level('with three lines typed');
-                await ev(`${ta}.value = ''; ${ta}.placeholder = 'A placeholder long enough to wrap onto a second and a third line in this narrow box'; ${ta}.dispatchEvent(new Event('input')); true`); await frames();
-                await ev(`${ta}.placeholder = 'Message team…'; true`); await frames();
+                await ev(`${ta}.value = 'one\\ntwo\\nthree'; true`); await nextFrame(ev); await level('with three lines typed');
+                await ev(`${ta}.value = ''; ${ta}.placeholder = 'A placeholder long enough to wrap onto a second and a third line in this narrow box'; ${ta}.dispatchEvent(new Event('input')); true`); await nextFrame(ev);
+                await ev(`${ta}.placeholder = 'Message team…'; true`); await nextFrame(ev);
                 const m = await level('after the placeholder changes'); check(m.field.h <= 46, `390 Chat after the placeholder changes: back to one row, not ${m.field.h} px`);
             }
             check(views.Chat.glyph === views.Table.glyph, `${w}: Chat shows the Table's glyph: ${JSON.stringify([views.Chat.glyph, views.Table.glyph])}`);
