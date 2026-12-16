@@ -1,7 +1,7 @@
 /* What the sidebar's menus do to a team or a folder's agents: stop team, stop all, share, save as a template, sleep (moved out of render.js, #4996; no behaviour change). */
 import { state } from './state.js';
 import { registerDialog } from './modal_chrome.js';
-import { sessionFolderKey, keyLabel, splitKey, inTeam } from './server_base.js';
+import { sessionFolderKey, keyLabel, splitKey, inTeam, teamFetch } from './server_base.js';
 import { browserLocal } from './safe_storage.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { launchBlockedReason } from './hub_access.js';
@@ -151,10 +151,54 @@ export function saveTeamFromSidebar(boardName) {
     return importOnce('./team_template_build.js').then(m => m.saveTeamFromSidebar(boardName));
 }
 
+/** Wake team found members that were ended (Stop agents, or their own exit) and says so: ask once to resume them all, each in its own folder with its earlier chat, on the team's own computer. */
+async function offerResumeEnded(boardName, ended) {
+    if (!Array.isArray(ended) || !ended.length) return;
+    const { endedSessionOf, resumeEndedAgents, resumeEndedWords, resumeEndedQuestion } = await importOnce('./resume_ended.js');
+    const members = ended.map(endedSessionOf).filter(Boolean);
+    if (!members.length) return;
+    const { server, name: board } = splitKey(boardName);
+    showConfirmModal('Resume agents', resumeEndedQuestion(keyLabel(boardName), members.map(m => m.name)), async () => {
+        const result = await resumeEndedAgents(server, ended, board);
+        showToast(resumeEndedWords(keyLabel(boardName), result), result.failed.length > 0);
+    }, undefined, { danger: false, label: 'Resume agents' });
+}
+
+/** What a Wake that started some of the team and not all says: who did not start, and the first reason in the server's words (#14172). Plain text. */
+export function teamWakeFailureWords(team, failed) {
+    const name = f => String(f.name || 'An agent');
+    const first = failed[0];
+    const rest = failed.slice(1).map(name);
+    return `Team "${team}" is only partly awake. ${name(first)} did not start${first.error ? `: ${String(first.error)}` : ''}${rest.length ? `. Also not started: ${rest.join(', ')}` : ''}.`;
+}
+
 export function toggleTeamSleep(boardName, action) {
     if (action === 'archive' || action === 'restore') return importOnce('./team_archive.js').then(m => m[action](boardName)); // #17491
     document.dispatchEvent(new CustomEvent('coral:team-action', { detail: { team: boardName } }));
-    const doIt = () => importOnce('./team_waking.js').then(m => m.runTeamSleep(boardName, action)).catch(() => showToast('Failed to toggle team sleep', true)); // the request and what it says are lazy (task #27079)
+    const doIt = async () => {
+        let done = () => {}; // takes down "Putting team to sleep…" (task #27079)
+        try {
+            if (action === 'sleep') done = await importOnce('./team_waking.js').then(m => m.showGoingToSleep(boardName, keyLabel(boardName))).catch(() => done);
+            const resp = await teamFetch(boardName, n => `/api/sessions/live/team/${encodeURIComponent(n)}/${action}`, { method: 'POST' });
+            const data = await resp.json().catch(() => ({}));
+            // The route answers 200 with ok: false when it did nothing (no sessions on that board): that is a refusal to say, not a team that is awake (#12417: Sleep team "did nothing" and said nothing).
+            if (!resp.ok || data.ok === false) {
+                showToast(data.error || data.message || `Could not ${action} the team (HTTP ${resp.status})`, true);
+                if (action === 'wake') offerResumeEnded(boardName, data.ended); // members Stop agents ended: one click brings them back (#14208)
+                return;
+            }
+            const sleeping = !!data.sleeping;
+            const failed = Array.isArray(data.failed) ? data.failed.filter(f => f && typeof f.session_id === 'string') : []; // members whose terminal did not start (#14172) stay asleep on the page; one a Sleep could not stop is asleep all the same
+            const failedIds = new Set(sleeping ? [] : failed.map(f => f.session_id));
+            await importOnce('./team_waking.js').then(m => m.applyTeamSleep(boardName, sleeping, failedIds)).catch(() => {}); // lazy: updates rows, active_teams fold, team page availability, and redraws (#10052, #10359, #26973)
+            if (failed.length) { showToast((done.words || teamWakeFailureWords)(keyLabel(boardName), failed), true); return; }
+            showToast(sleeping ? `Team "${keyLabel(boardName)}" is now sleeping` : `Team "${keyLabel(boardName)}" is awake`);
+        } catch (e) {
+            showToast('Failed to toggle team sleep', true);
+        } finally {
+            done();
+        }
+    };
     if (action === 'sleep') {
         showConfirmModal('Sleep team', `Put all agents on "${keyLabel(boardName)}" to sleep? Their chats stay, and Wake team starts them again.`, doIt, undefined, { danger: false, label: 'Sleep team' });
     } else {
