@@ -65,6 +65,9 @@ const { coralReady } = require('./helpers/wait');
             await ev(`window.__opened = null; window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`!!document.querySelector('button[aria-label="Answer the question of Orchestrator"]')`, at + 'the row again', 10000);
             await openDialog(at);
+            // the unsent reply waits for its question (task #26992): emptied here, so this is the dialog with nothing typed
+            assert.equal(await ev(`document.querySelector('dialog.inbox-ask-dialog[open] textarea').value`), 'half a reply', at + 'the unsent reply is still in the box');
+            await ev(`(() => { const t = document.querySelector('dialog.inbox-ask-dialog[open] textarea'); t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await clickAt('dialog.inbox-ask-dialog[open] .agent-link'); await settle(500);
             assert.ok(await ev(`!!window.__opened`) && !(await confirm()).shown, at + 'with nothing typed the click opens the chat with no question');
         }
