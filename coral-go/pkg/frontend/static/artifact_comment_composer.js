@@ -58,6 +58,7 @@ export function createComposer({ st, render, run, ownHex }) {
         const draftHint = draft ? el('p', 'ac-draft-save-hint', 'Save keeps this comment private until you send it. Send delivers it to the agent now.') : null;
         if (draftHint) { draftHint.id = `ac-draft-hint-${++hintSeq}`; ta.setAttribute('aria-describedby', `${draftHint.id} ${how.id}`); }
         box.append(ta, ...(elsewhereNote ? [elsewhereNote] : []), ...(draftHint ? [draftHint] : []), ...(hintEl ? [hintEl] : []), how, ...(tray ? editOf ? [tray.node] : [tray.node, tray.hint()] : []), err, row);
+        if (cm.orphan) { const n = el('p', 'ac-note ac-orphan-note', `The comment ${cm.orphan} was deleted. Your words are here as a new comment.`); n.id = `ac-orphan-${++hintSeq}`; n.setAttribute('role', 'status'); ta.before(n); ta.setAttribute('aria-describedby', `${n.id} ${ta.getAttribute('aria-describedby')}`); }
         const sendWhy = el('p', 'ac-note ac-composer-send-reason'); sendWhy.id = `ac-send-reason-${++hintSeq}`; sendWhy.hidden = true;
         if (saveSend) { box.append(sendWhy); saveSend.setAttribute('aria-describedby', sendWhy.id); }
         const syncButtons = () => {
