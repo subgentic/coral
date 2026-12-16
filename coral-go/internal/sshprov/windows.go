@@ -168,6 +168,11 @@ const (
 	// winOurLauncher is the other shape of our task's action (task #26615): the System32 powershell.exe, arguments that start with the fixed prefix naming this install's run-coral.ps1, and that file a regular file, no link.
 	winOurLauncher = `($a.Execute -ieq $ps -and $a.Arguments.StartsWith($ap+$L+'" ',5) -and ($f=Get-Item -LiteralPath $L -Force -EA 0) -and -not $f.PSIsContainer -and -not($f.Attributes -band 1024))`
 	winNoReparse   = `[IO.FileAttributes]::ReparsePoint`
+	// winBootChoice sets $want (the person's choice "Start Coral when this computer starts": yes unless <install>\boot-start says no; task #26890) and $adm (this session is elevated: an at-startup task that runs
+	// whether anyone is logged on needs it). The task is then registered for S4U (this user's own token, no password asked, held or stored, no network credentials) with an at-startup trigger beside the at-logon one;
+	// anything else keeps the earlier at-logon task and the kind task-admin (wanted, but the session is not elevated) or the kind the launcher gave.
+	winBootChoice = `$bs='';$bf=Join-Path $I 'boot-start';if(Test-Path -LiteralPath $bf -PathType Leaf){$bs=(Get-Content -LiteralPath $bf -Raw).Trim()};$want=($bs -ne 'no');` +
+		`$adm=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator);`
 )
 
 // Exit codes of the Windows start command, besides 0: 7 tmux was chosen, 8 nobody is logged on as this user, 9 no instance id yet, 10 a task of the name that is not this install's, 11 the install folder is open to
@@ -209,6 +214,16 @@ var winSpecs = map[Command]spec{
 	// and the start keeps the earlier task). Exit 9: no instance id yet.
 	CmdWriteLauncher: {template: winHead + winSecure + `$id='';$g=Join-Path $I 'instance-id';if(Test-Path -LiteralPath $g -PathType Leaf){$id=(Get-Content -LiteralPath $g -Raw).Trim()};if($id -notmatch '^[0-9a-f]{32}$'){exit 9};` + winPlain +
 		`Remove-Item -LiteralPath (Join-Path $I 'stopped') -Force -ErrorAction SilentlyContinue;$lf=Join-Path $I 'run-coral.ps1';if(-not $plain){Remove-Item -LiteralPath $lf -Force -ErrorAction SilentlyContinue;exit 0};` + winLauncherScript() + `exit 0`, timeout: 60 * time.Second},
+	// The boot start (task #26890), after a good start: this install's task (the same ours check as Stop and Remove) is registered again with the same action, an at-startup trigger beside the at-logon one and an S4U
+	// principal (this user's own token: no password is asked, held or stored; it has no network credentials), when the choice is yes and this session is elevated. The choice no puts the plain at-logon task back.
+	// The running Coral is not stopped. Exit 0 with the kind in <install>\supervisor; 9 no instance id; 10 a task of the name that is not ours.
+	CmdWinBootTask: {template: winHead + winTask + winBootChoice + `if($id -notmatch '^[0-9a-f]{32}$'){exit 9};if(-not $t){exit 0};if(-not $ours){exit 10};$sf=Join-Path $I 'supervisor';$sup='';if(Test-Path -LiteralPath $sf -PathType Leaf){$sup=(Get-Content -LiteralPath $sf -Raw).Trim()};` +
+		`if($sup -eq '` + SupervisorTask + `'){exit 0};$me=[Security.Principal.WindowsIdentity]::GetCurrent().Name;$act=$t.Actions[0];$trg=New-ScheduledTaskTrigger -AtLogOn -User $me;` +
+		`$set=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew;$k='` + SupervisorTaskRestart + `';` +
+		`if($want -and $adm){try{$pri=New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited;Register-ScheduledTask -TaskName $n -Action $act -Trigger @($trg,(New-ScheduledTaskTrigger -AtStartup)) -Principal $pri -Settings $set -Description ('coral-instance:'+$id) -Force|Out-Null;$k='` + SupervisorTaskBoot + `'}catch{$k='` + SupervisorTaskAdmin + `'}}` +
+		`elseif($want){$k='` + SupervisorTaskAdmin + `'}else{$pri=New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited;Register-ScheduledTask -TaskName $n -Action $act -Trigger $trg -Principal $pri -Settings $set -Description ('coral-instance:'+$id) -Force|Out-Null};` +
+		`[IO.File]::WriteAllText($sf,$k);exit 0`, timeout: 60 * time.Second},
+	CmdSetBootStart:   {template: winHead + winSecure + `[IO.File]::WriteAllText((Join-Path $I 'boot-start'),'%[1]s')`, args: []*regexp.Regexp{bootChoiceRe}},
 	CmdReadSupervisor: {template: winHead + `$f=Join-Path $I 'supervisor';if(Test-Path -LiteralPath $f -PathType Leaf){[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())}`},
 	CmdReadBackend:    {template: winHead + `$f=Join-Path $I 'backend';if(Test-Path -LiteralPath $f -PathType Leaf){[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())}`},
 	CmdListInstalled: {template: winHead + `Get-ChildItem -LiteralPath $I -Directory -ErrorAction SilentlyContinue|Where-Object{$_.Name -match '^[0-9]+\.[0-9]+\.[0-9]+' -and -not($_.Attributes -band ` + winNoReparse + `) -and ` +

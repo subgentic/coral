@@ -122,6 +122,9 @@ const CmdSetBootStart Command = CmdCreateLinkKey + 6
 // daemon could not be added and the login agent is back; see macBootInstall.
 const CmdMacBootInstall Command = CmdCreateLinkKey + 7
 
+// CmdWinBootTask adds the at-startup trigger and the S4U principal to this install's scheduled task after a good start (task #26890); a Windows command only (see windows.go).
+const CmdWinBootTask Command = CmdCreateLinkKey + 8
+
 // ourCoralPids lists, one per line, the PIDs of this user's processes that run a Coral from the install folder: the program is the first word of the command line and is exactly <install>/<version>/root/coral (the version folder is one name that does not start with a dot, so "." and ".." are not one, #16041).
 // It is what the stop and the check mean by "this install's Coral", whatever coral.pid says: a Coral that restarted itself runs under a PID the file never learned (#15997, the Operator's upgrade to v2.0.67).
 // The program is read as a word of its own, so the shell that runs this very command (its text is in its arguments) is never taken for one.

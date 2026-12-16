@@ -30,6 +30,10 @@ const (
 	SupervisorLaunchd = "launchd"
 	// SupervisorTaskRestart is a Windows PC whose task runs the launcher (task #26615): Coral restarts after a crash (3 times, a minute apart) and starts at logon.
 	SupervisorTaskRestart = "task-restart"
+	// SupervisorTaskBoot is a Windows PC whose task also starts at startup, whether anyone is logged on (S4U: this user's own token, no password) and restarts Coral after a crash (task #26890).
+	SupervisorTaskBoot = "task-boot"
+	// SupervisorTaskAdmin is a Windows PC where the start at startup was wanted but the SSH session is not elevated: the task starts at logon, as before.
+	SupervisorTaskAdmin = "task-admin"
 	// SupervisorTask is a Windows PC: a scheduled task that starts Coral at logon. It does NOT restart Coral after a crash: frontier showed (task #26615) that the Task Scheduler restart setting does not act on a program that exits after starting.
 	SupervisorTask = "task"
 )
@@ -53,6 +57,10 @@ func SupervisorNote(kind string) string {
 		return "Coral restarts by itself after a crash and starts when you log in to this Mac."
 	case SupervisorTaskRestart:
 		return "Coral restarts by itself after a crash (up to 3 times) and starts when you log in to this PC."
+	case SupervisorTaskBoot:
+		return "Coral restarts by itself after a crash (up to 3 times) and starts when this PC starts, before anyone logs on."
+	case SupervisorTaskAdmin:
+		return "Coral starts when you log in to this PC; starting it when the PC starts needs an administrator SSH session: set it up again from one."
 	case SupervisorTask:
 		return "Coral starts when you log in to this PC; it does not restart by itself after a crash, so start it again from here."
 	}

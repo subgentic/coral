@@ -288,9 +288,24 @@ func (r Runner) SetBootStart(ctx context.Context, t Target, enabled bool) error 
 	return nil
 }
 
-// AddBootStart finishes the boot start after a good Start (task #26890): on a Mac it adds, refreshes or (when the choice is no) removes the LaunchDaemon, with `sudo -n` only. A Mac without passwordless sudo is
-// not an error here: nothing was changed and Supervisor says launchd-sudo, which the page turns into the one command to run. Linux and Windows do their part inside the start, so this does nothing there.
+// AddBootStart finishes the boot start after a good Start (task #26890): on a Windows PC it adds the at-startup trigger and the S4U principal to the task; on a Mac it adds, refreshes or (when the choice is no) removes the LaunchDaemon, with `sudo -n` only. A Mac without passwordless sudo is
+// not an error here: nothing was changed and Supervisor says launchd-sudo, which the page turns into the one command to run. Linux does its part inside the start, so this does nothing there.
 func (r Runner) AddBootStart(ctx context.Context, t Target) error {
+	if t.OS == OSWindows {
+		res, err := r.Run(ctx, t, CmdWinBootTask)
+		if err != nil {
+			return err
+		}
+		switch res.ExitCode {
+		case 0:
+			return nil
+		case 9:
+			return ErrNoInstanceID
+		case 10:
+			return ErrWinNotOurs
+		}
+		return &StartError{ExitCode: res.ExitCode}
+	}
 	if t.OS != OSDarwin {
 		return nil
 	}
@@ -335,8 +350,11 @@ func (r Runner) Supervisor(ctx context.Context, t Target) string {
 		return SupervisorLaunchd
 	case OSWindows:
 		res, err := r.Run(ctx, t, CmdReadSupervisor)
-		if err == nil && res.ExitCode == 0 && strings.TrimSpace(res.Stdout) == SupervisorTaskRestart {
-			return SupervisorTaskRestart
+		if err == nil && res.ExitCode == 0 {
+			switch k := strings.TrimSpace(res.Stdout); k {
+			case SupervisorTaskRestart, SupervisorTaskBoot, SupervisorTaskAdmin:
+				return k
+			}
 		}
 		return SupervisorTask // the earlier task (or nothing recorded): it starts at logon and does not restart
 	}
