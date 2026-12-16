@@ -260,6 +260,9 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	if t.OS == OSDarwin && res.ExitCode == 10 {
 		return ErrNotOurs
 	}
+	if t.OS == OSDarwin && res.ExitCode == 22 {
+		return ErrMacDaemonNeedsAdmin
+	}
 	if t.OS == OSDarwin && res.ExitCode == 9 {
 		return ErrNoInstanceID
 	}
@@ -269,11 +272,66 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	return nil
 }
 
+// SetBootStart records the setup's choice "Start Coral when this computer starts" on the far computer, before the start (task #26890). A computer with no record behaves as if the choice were yes.
+func (r Runner) SetBootStart(ctx context.Context, t Target, enabled bool) error {
+	choice := "no"
+	if enabled {
+		choice = "yes"
+	}
+	res, err := r.Run(ctx, t, CmdSetBootStart, choice)
+	if err != nil {
+		return err
+	}
+	if res.ExitCode != 0 {
+		return &StartError{ExitCode: res.ExitCode}
+	}
+	return nil
+}
+
+// AddBootStart finishes the boot start after a good Start (task #26890): on a Mac it adds, refreshes or (when the choice is no) removes the LaunchDaemon, with `sudo -n` only. A Mac without passwordless sudo is
+// not an error here: nothing was changed and Supervisor says launchd-sudo, which the page turns into the one command to run. Linux and Windows do their part inside the start, so this does nothing there.
+func (r Runner) AddBootStart(ctx context.Context, t Target) error {
+	if t.OS != OSDarwin {
+		return nil
+	}
+	res, err := r.Run(ctx, t, CmdMacBootInstall)
+	if err != nil {
+		return err
+	}
+	switch res.ExitCode {
+	case 0, 20:
+		return nil
+	case 9:
+		return ErrNoInstanceID
+	case 10:
+		return ErrNotOurs
+	case 12:
+		return ErrMacDaemonNeedsAdmin
+	case 21:
+		return ErrMacDaemonFailed
+	case 22:
+		return ErrMacDaemonNeedsAdmin
+	}
+	return &StartError{ExitCode: res.ExitCode}
+}
+
+// ErrMacDaemonNeedsAdmin is a Mac with Coral's LaunchDaemon where `sudo -n` does not work: the daemon cannot be updated, started or removed from here (task #26890). Nothing was deleted.
+var ErrMacDaemonNeedsAdmin = errors.New("sshprov: Coral's start-at-boot service on that Mac needs an administrator (sudo without a password) to change")
+
+// ErrMacDaemonFailed is a Mac where `sudo -n` worked but the LaunchDaemon could not be added; the login agent is back as it was (task #26890).
+var ErrMacDaemonFailed = errors.New("sshprov: the start-at-boot service could not be added on that Mac; Coral starts at login as before")
+
 // Supervisor is what keeps Coral up on the computer (SupervisorSystemd, SupervisorNohup, SupervisorLaunchd, SupervisorTaskRestart or SupervisorTask), for the one line on its page (SupervisorNote): a Mac and a Windows PC are known from
 // the system; a Linux computer is read from what its last start recorded. "" when that was never recorded (a Coral set up before task #26600).
 func (r Runner) Supervisor(ctx context.Context, t Target) string {
 	switch t.OS {
 	case OSDarwin:
+		if res, err := r.Run(ctx, t, CmdReadSupervisor); err == nil && res.ExitCode == 0 {
+			switch k := strings.TrimSpace(res.Stdout); k {
+			case SupervisorLaunchdBoot, SupervisorLaunchdSudo:
+				return k
+			}
+		}
 		return SupervisorLaunchd
 	case OSWindows:
 		res, err := r.Run(ctx, t, CmdReadSupervisor)
@@ -287,7 +345,7 @@ func (r Runner) Supervisor(ctx context.Context, t Target) string {
 		return ""
 	}
 	switch k := strings.TrimSpace(res.Stdout); k {
-	case SupervisorSystemd, SupervisorNohup:
+	case SupervisorSystemd, SupervisorNohup, SupervisorNohupLinger, SupervisorNohupNoBoot:
 		return k
 	}
 	return ""

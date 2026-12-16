@@ -10,7 +10,7 @@ import "strings"
 // The unit carries "# coral-instance: <this install's instance id>"; Stop and Remove act on a unit only with that marker (a file of someone else's, or a link, is never touched). KillMode=process keeps
 // the tmux server and the agents of a tmux backend alive when Coral itself is restarted.
 //
-// Mac: launchd KeepAlive (SuccessfulExit false). A Mac that starts Coral before anybody logs in needs a LaunchDaemon, which needs an administrator: not built; the docs say so.
+// Mac: launchd KeepAlive (SuccessfulExit false) as a LaunchAgent; with "Start Coral when this computer starts" a LaunchDaemon that runs as the user, added with `sudo -n` only (task #26890, darwin.go).
 // Windows: the scheduled task starts at logon and does not restart Coral after a crash (task #26615 replaces the claim of task #26600); an at-startup trigger needs the account's password, which this hub never holds, so there is none.
 
 const (
@@ -22,6 +22,10 @@ const (
 	SupervisorNohupLinger = "nohup-linger"
 	// SupervisorNohupNoBoot is a Linux computer where the person turned "Start Coral when this computer starts" off: a plain process, no start at boot, none after a crash.
 	SupervisorNohupNoBoot = "nohup-noboot"
+	// SupervisorLaunchdBoot is a Mac where a LaunchDaemon that runs as the user starts Coral when the Mac starts, before anyone logs in, and restarts it after a crash (task #26890).
+	SupervisorLaunchdBoot = "launchd-boot"
+	// SupervisorLaunchdSudo is a Mac that could not add the LaunchDaemon (no passwordless sudo): Coral starts at login until an administrator runs the one command the page shows.
+	SupervisorLaunchdSudo = "launchd-sudo"
 	// SupervisorLaunchd is a Mac: a LaunchAgent that restarts Coral after a crash and starts it at login.
 	SupervisorLaunchd = "launchd"
 	// SupervisorTaskRestart is a Windows PC whose task runs the launcher (task #26615): Coral restarts after a crash (3 times, a minute apart) and starts at logon.
@@ -37,8 +41,12 @@ func SupervisorNote(kind string) string {
 		return "Coral restarts by itself after a crash and starts when the computer boots."
 	case SupervisorNohup:
 		return "Coral does not restart by itself here (no systemd user service or lingering): start it again after a crash or a reboot."
+	case SupervisorLaunchdBoot:
+		return "Coral restarts by itself after a crash and starts when this Mac starts (a LaunchDaemon that runs as you); with FileVault on, after a login."
+	case SupervisorLaunchdSudo:
+		return "Coral starts when you log in to this Mac; an administrator runs one command there to start it when the Mac starts."
 	case SupervisorNohupLinger:
-		return "Coral does not start by itself after a restart: run once on that computer, as its administrator, sudo loginctl enable-linger $USER, then set it up again from here."
+		return "Coral does not start after a restart: run sudo loginctl enable-linger $USER once on that computer, then set it up again."
 	case SupervisorNohupNoBoot:
 		return "Coral does not start when this computer starts (you turned that off) and does not restart by itself after a crash."
 	case SupervisorLaunchd:

@@ -90,21 +90,56 @@ const (
 	macXML = `x() { printf %%s "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }; `
 )
 
+// The boot start of a Mac (task #26890): a LaunchDaemon that runs Coral AS THE USER (UserName, never root) when the Mac starts, before anyone logs in. Adding one to /Library/LaunchDaemons needs an administrator:
+// it is done with `sudo -n` only (passwordless sudo; a password is never asked for, held or stored). Without it nothing is changed except a staged copy of the plist in the install folder and the kind launchd-sudo,
+// and the page shows the one command an administrator runs there. The daemon replaces the login agent (two supervisors would fight for the port): the agent is booted out and disabled first, and put back if the
+// daemon could not be added. FileVault: the disk stays locked until someone logs in once after a restart, so Coral cannot start before that; the page says so.
+const (
+	// macBootVars sets I, u, un (the user's name, plain characters only), L (the agent's label), B (the daemon's label), p (the agent's plist), d (the daemon's plist) and id.
+	macBootVars = "I=\"$HOME/" + InstallDir + "\"; u=$(id -u); un=$(id -un); L=" + MacLabel + "; B=" + MacLabel + ".boot; p=\"$HOME/Library/LaunchAgents/$L.plist\"; dp=/Library/LaunchDaemons/$B.plist; id=$(cat \"$I/instance-id\" 2>/dev/null); "
+	// macDaemonOurs is true only for a daemon plist that is a regular file, no link, with this install's instance id.
+	macDaemonOurs = "{ [ ${#id} -eq 32 ] && [ -f \"$dp\" ] && [ ! -L \"$dp\" ] && grep -Fq \"<string>$id</string>\" \"$dp\"; }"
+)
+
+// macBootInstall runs after a good start. Exit 0: done (the kind is in <install>/supervisor); 20: no passwordless sudo, the plist is staged and the kind is launchd-sudo; 21: sudo worked but the daemon could not
+// be added, the agent is back; 22: a daemon is there and sudo is not (a start or an upgrade cannot reach it); 12: the daemon could not be removed; 9: no instance id; 10: the agent's plist is not this install's; 11: a name or folder with an unusual character.
+const macBootInstall = "umask 077; " + macBootVars + "sv=\"$I/supervisor\"; bs=$(cat \"$I/boot-start\" 2>/dev/null); if [ \"$bs\" = no ]; then if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then " + macDaemonOurs + " || exit 10; " +
+	"{ command -v sudo >/dev/null 2>&1 && sudo -n launchctl bootout system/$B >/dev/null 2>&1; sudo -n rm -f \"$dp\"; }; [ -e \"$dp\" ] && exit 12; " +
+	"launchctl enable \"gui/$u/$L\" 2>/dev/null; launchctl bootstrap \"gui/$u\" \"$p\" 2>/dev/null; fi; printf " + SupervisorLaunchd + " > \"$sv\"; exit 0; fi; " +
+	"case \"$id\" in ''|*[!0-9a-f]*) exit 9;; esac; [ ${#id} -eq 32 ] || exit 9; case \"$un$HOME\" in *[!A-Za-z0-9_./-]*) exit 11;; esac; " +
+	"{ [ -f \"$p\" ] && [ ! -L \"$p\" ] && grep -Fq \"<string>$id</string>\" \"$p\"; } || exit 10; " +
+	"t=\"$I/boot.plist.tmp.$$\"; sed -e \"s|<string>$L</string>|<string>$B</string><key>UserName</key><string>$un</string>|\" \"$p\" > \"$t\" && mv -f \"$t\" \"$I/boot.plist\" || { rm -f \"$t\"; exit 1; }; " +
+	"printf " + SupervisorLaunchdSudo + " > \"$sv\"; if ! { command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; }; then if [ -e \"$dp\" ]; then exit 22; fi; exit 20; fi; " +
+	"if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then " + macDaemonOurs + " || exit 10; sudo -n launchctl bootout system/$B >/dev/null 2>&1; fi; " +
+	"launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl disable \"gui/$u/$L\" 2>/dev/null; " +
+	"if sudo -n install -m 644 -o root -g wheel \"$I/boot.plist\" \"$dp\" && sudo -n launchctl bootstrap system \"$dp\"; then printf " + SupervisorLaunchdBoot + " > \"$sv\"; exit 0; fi; " +
+	"sudo -n rm -f \"$dp\"; launchctl enable \"gui/$u/$L\" 2>/dev/null; launchctl bootstrap \"gui/$u\" \"$p\" 2>/dev/null; exit 21"
+
+// macBootRemove is part of the remove: the daemon, only when it is this install's, is taken out of launchd and its file deleted, with `sudo -n`. Without passwordless sudo the remove stops (exit 12) and leaves
+// everything, since a daemon left behind would start a Coral that is gone every 30 seconds; the person is told the one command. A staged plist and the supervisor record go with the install folder.
+const macBootRemove = "if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then if " + macDaemonOurs + "; then { command -v sudo >/dev/null 2>&1 && sudo -n launchctl bootout system/$B >/dev/null 2>&1; sudo -n rm -f \"$dp\"; } ; " +
+	"if [ -e \"$dp\" ]; then exit 12; fi; fi; fi; "
+
 // macCheckPort is the check before a start on a Mac: netstat lists every user's listeners (lsof shows only this user's), and a Mac that cannot be asked exits 3, which the start treats as a refusal (ErrPortUnknown), not a go-ahead.
 const macCheckPort = "if tmux has-session -t =coral-server 2>/dev/null; then exit 0; fi; if " + aliveTest + "; then exit 0; fi; command -v netstat >/dev/null 2>&1 || exit 3; " +
 	"out=$(netstat -an -p tcp 2>/dev/null) || exit 3; [ -n \"$out\" ] || exit 3; " +
 	"if printf '%%s\\n' \"$out\" | awk -v p=%[1]s '$6 == \"LISTEN\" { n = split($4, a, \".\"); if (a[n] == p) f = 1 } END { exit f ? 0 : 1 }'; then exit 2; fi; exit 0"
 
+// macDaemonStart marks a start on a Mac that has this install's LaunchDaemon (task #26890): the daemon owns Coral there, so the start still writes the login agent's plist (the new release's paths) but does not
+// bootstrap the agent, and needs no login session; the boot install that follows copies the plist to the daemon with `sudo -n`.
+const macDaemonStart = "B=" + MacLabel + ".boot; dp=/Library/LaunchDaemons/$B.plist; dm=0; if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then if " + macDaemonOurs + "; then dm=1; else exit 10; fi; fi; "
+
 var darwinSpecs = map[Command]spec{
-	CmdMacVersion: {template: "sw_vers -productVersion"},
-	CmdCheckPort:  {template: macCheckPort, args: []*regexp.Regexp{portArgRe}},
+	CmdMacBootInstall: {template: macBootInstall, timeout: 2 * time.Minute},
+	CmdMacVersion:     {template: "sw_vers -productVersion"},
+	CmdCheckPort:      {template: macCheckPort, args: []*regexp.Regexp{portArgRe}},
 	CmdDownload: {template: "command -v curl >/dev/null 2>&1 || exit 6; umask 077 && cd \"$HOME/" + InstallDir + "/%[1]s\" && rm -f package.tar.gz && " +
 		"{ curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --max-redirs 3 --max-filesize 314572800 --connect-timeout 20 --retry 2 --retry-delay 3 --retry-max-time 120 --speed-limit 20480 --speed-time 30 --max-time 540 -o package.tar.gz " +
 		"\"https://github.com/subgentic/coral/releases/download/v%[1]s/coral-darwin-%[2]s-%[1]s.tar.gz\" || { rm -f package.tar.gz; exit 4; }; } && " +
 		"got=$({ shasum -a 256 package.tar.gz; } | cut -d' ' -f1) && { [ \"$got\" = '%[3]s' ] || { rm -f package.tar.gz; exit 5; }; }",
 		args: []*regexp.Regexp{versionRe, archRe, sha256Re}, timeout: 10 * time.Minute},
 	// Exit 8: nobody is logged in to the Mac as this user (no gui domain); 9: no instance id yet; 10: a file of that name that is not this install's (a link, or no marker); 7: tmux was chosen and there is none.
-	CmdStartDaemon: {template: "umask 077 && " + macPlist + "mkdir -p \"$I\" \"$HOME/Library/LaunchAgents\" || exit 1; launchctl print \"gui/$u\" >/dev/null 2>&1 || exit 8; " +
+	CmdStartDaemon: {template: "umask 077 && " + macPlist + "mkdir -p \"$I\" \"$HOME/Library/LaunchAgents\" || exit 1; " + macDaemonStart + "[ \"$dm\" = 1 ] || launchctl print \"gui/$u\" >/dev/null 2>&1 || exit 8; " +
 		"case \"$id\" in ''|*[!0-9a-f]*) exit 9;; esac; [ ${#id} -eq 32 ] || exit 9; " +
 		"if [ -e \"$p\" ] || [ -L \"$p\" ]; then " + macOurs + " || exit 10; fi; " +
 		"if " + aliveTest + "; then exit 0; fi; bf=\"$I/backend\"; b=%[2]s; " +
@@ -117,10 +152,10 @@ var darwinSpecs = map[Command]spec{
 		"printf '<key>Label</key><string>%%s</string>\\n<key>CoralInstance</key><string>%%s</string>\\n<key>ProgramArguments</key>\\n<array>\\n' \"$L\" \"$id\"; " +
 		"for a in /bin/sh -c \"$S\" sh \"$C\" %[4]s \"$b\" \"$h\" \"$P\"; do printf '<string>%%s</string>\\n' \"$(x \"$a\")\"; done; " +
 		"printf '</array>\\n<key>RunAtLoad</key><true/>\\n<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>\\n<key>ThrottleInterval</key><integer>30</integer>\\n<key>StandardOutPath</key><string>%%s</string>\\n<key>StandardErrorPath</key><string>%%s</string>\\n</dict>\\n</plist>\\n' \"$(x \"$l\")\" \"$(x \"$l\")\"; } > \"$t\" && mv -f \"$t\" \"$p\" || { rm -f \"$t\"; exit 1; }; " +
-		"launchctl enable \"gui/$u/$L\" 2>/dev/null; launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl bootstrap \"gui/$u\" \"$p\" || exit 1",
+		"if [ \"$dm\" = 1 ]; then exit 0; fi; launchctl enable \"gui/$u/$L\" 2>/dev/null; launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl bootstrap \"gui/$u\" \"$p\" || exit 1",
 		args: []*regexp.Regexp{versionRe, backendArgRe, dataDirArgRe, portArgRe}},
 	CmdStopDaemon: {template: macPlist + macOff + aliveTest + " && kill \"$(cat \"$HOME/" + InstallDir + "/coral.pid\")\" 2>/dev/null; for p in $(" + ourCoralPids + "); do kill \"$p\" 2>/dev/null; done; true"},
 	// The guards are the Linux ones (a Coral's folder, no link); then the plist, only when it is this install's, is taken out of launchd and deleted; then the folder.
 	CmdRemoveAll: {template: "[ -n \"$HOME\" ] || exit 1; d=\"$HOME/" + InstallDir + "\"; if [ ! -e \"$d\" ] && [ ! -L \"$d\" ]; then exit 0; fi; " +
-		"if [ -L \"$d\" ] || [ ! -d \"$d\" ] || [ -L \"$d/instance-id\" ] || [ ! -f \"$d/instance-id\" ]; then exit 7; fi; " + macPlist + "if " + macOurs + "; then launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl disable \"gui/$u/$L\" 2>/dev/null; rm -f \"$p\"; fi; rm -rf -- \"$d\""},
+		"if [ -L \"$d\" ] || [ ! -d \"$d\" ] || [ -L \"$d/instance-id\" ] || [ ! -f \"$d/instance-id\" ]; then exit 7; fi; " + macPlist + macBootVars + macBootRemove + "if " + macOurs + "; then launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl disable \"gui/$u/$L\" 2>/dev/null; rm -f \"$p\"; fi; rm -rf -- \"$d\""},
 }

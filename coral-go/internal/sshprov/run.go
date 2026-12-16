@@ -118,6 +118,10 @@ const CmdWaitStarted Command = CmdCreateLinkKey + 5
 // "no" means setup adds no boot start of any kind: no lingering, no LaunchDaemon, no at-startup task.
 const CmdSetBootStart Command = CmdCreateLinkKey + 6
 
+// CmdMacBootInstall adds the LaunchDaemon that starts Coral when the Mac starts (task #26890), after a good start; a Mac command only. Exit 20: no passwordless sudo (nothing changed but the staged plist); 21: the
+// daemon could not be added and the login agent is back; see macBootInstall.
+const CmdMacBootInstall Command = CmdCreateLinkKey + 7
+
 // ourCoralPids lists, one per line, the PIDs of this user's processes that run a Coral from the install folder: the program is the first word of the command line and is exactly <install>/<version>/root/coral (the version folder is one name that does not start with a dot, so "." and ".." are not one, #16041).
 // It is what the stop and the check mean by "this install's Coral", whatever coral.pid says: a Coral that restarted itself runs under a PID the file never learned (#15997, the Operator's upgrade to v2.0.67).
 // The program is read as a word of its own, so the shell that runs this very command (its text is in its arguments) is never taken for one.
