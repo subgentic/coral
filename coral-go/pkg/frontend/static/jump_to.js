@@ -63,7 +63,7 @@ const has = (words, text) => words.every(w => text.toLowerCase().includes(w));
 const OPEN = {
     goal: h => window.openTeamPage(h.board, { tab: 'goals', item: Number(h.id) }),
     task: h => window.openTeamPage(h.board, { tab: 'tasks', item: Number(h.id) }),
-    artifact: (h, q) => window.openTeamPage(h.board, { tab: 'artifacts', query: q, file: h.id }), // the list for these words, with the picked file open in it (task #26958)
+    artifact: (h, q) => window.openTeamPage(h.board, { tab: 'artifacts', query: q, file: h.id, fileName: h.title }), // the list for these words, with the picked file open in it (task #26958)
     message: h => window.openTeamPage(h.board, { tab: 'messages', item: Number(h.id) }), // the Board at the picked message
 };
 const resultRow = (kind, q) => h => ({ group: kind, label: h.title || 'Untitled', detail: [h.team, h.state && kind !== 'message' ? h.state : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => OPEN[kind](h, q) });

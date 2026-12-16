@@ -63,15 +63,15 @@ const BASE = require('./test_base').BASE;
             await soft(paneShows(file), `${w} file: the picked file is open`, FILES);
             await soft(`document.querySelector('#team-page-view [data-artifact-id="${hex}"]')?.closest('[data-key]').getAttribute('aria-current') === 'true'`, `${w} file: its row is the selected one`, FILES);
             await ev(framesJs(3)); await shot(`jump-file-${w}`);
-            await ev(`[...document.querySelectorAll('.detail-close, .detail-back')].find(b => b.getClientRects().length).click(); true`); // the open file covers the list: closed, the person is at its row
+            await ev(`[...document.querySelectorAll('.detail-close, .detail-back')].find(b => b.getClientRects().length)?.click(); true`); // the open file covers the list: closed, the person is at its row
             await soft(`(() => { const b = document.querySelector('#team-page-view [data-artifact-id="${hex}"]'); return ${IN_VIEW}(b) && !!b.closest('[data-key]')?.contains(document.activeElement); })()`, `${w} file: closing it leaves the person at its row, in view`, `({ f: document.activeElement.outerHTML.slice(0, 200) })`);
             // 2. all the files for the words
             await home(); await pick(`${W}-screen`, 'artifacts', `/^See all files/.test(o.textContent)`);
             await soft(`document.querySelectorAll('#team-page-view [data-artifact-id]').length === 2 && document.querySelector('#team-page-view .list-bar-search').value === '${W}-screen'`, `${w} See all files: the two files for the words, with the words in the search`, FILES);
             await ev(framesJs(3)); await shot(`jump-files-all-${w}`);
             // 3. an older version of a file is not in the list: it opens by its id
-            await ev(`window.openTeamPage('${B}', { tab: 'artifacts', query: '${W}-plan', file: '${old}' }); true`);
-            await soft(`[...document.querySelectorAll('h1')].some(h => h.getClientRects().length && h.textContent.includes('${W} plan, first'))`, `${w} an older version opens`, `document.body.innerText.slice(0, 400)`);
+            await ev(`window.openTeamPage('${B}', { tab: 'artifacts', query: '${W}-plan', file: '${old}', fileName: '${W}-plan.md' }); true`);
+            await soft(`(v => !!v && !v.hidden && v.textContent.includes('${W} plan, first') && v.textContent.includes('${W}-plan.md'))(document.getElementById('artifact-viewer'))`, `${w} an older version opens`, `document.body.innerText.slice(0, 400)`);
             // 4. a message, on a Board left on Questions
             await home(); await ev(`window.openTeamPage('${B}', { tab: 'messages' }); true`);
             await waitFor(`document.querySelectorAll('#mb-messages > .mb-message').length >= 40`, `${w}: the Board's latest page`, 8000);
