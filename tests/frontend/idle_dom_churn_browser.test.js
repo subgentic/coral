@@ -66,7 +66,7 @@ const S = "(window.__coralStatic || '/static/')";
             check(kept.on === kept.all && kept.all > 0, `${w} board panel: the words already marked keep their nodes (${kept.on} of ${kept.all})`);
 
             // 2. rows with a word in the name (as in Needs you), while the computers' list is read again
-            await ev(`(async () => { const g = await import(${S} + 'glossary.js'); const box = document.createElement('div'); box.id = 'churn-rows'; box.style.cssText = 'position:fixed;left:0;top:60px;width:360px;z-index:60;background:var(--bg-primary)';
+            await ev(`(async () => { const g = await import(${S} + 'glossary.js'); const box = document.createElement('div'); box.id = 'churn-rows'; box.style.cssText = 'position:fixed;left:0;top:60px;width:360px;height:calc(100vh - 120px);overflow:auto;z-index:60;background:var(--bg-primary)';
                 for (let i = 0; i < 30; i++) { const r = document.createElement('article'); r.className = 'ir-row'; r.innerHTML = '<div class="ir-title"><button type="button" class="ir-name"></button></div>'; r.querySelector('.ir-name').textContent = 'Approve slice ' + i; box.append(r); }
                 document.body.append(box); for (const r of box.children) await g.decorateGlossary(r, { server: 'local', board: '${B}' }, { selector: '.ir-name' }); return true; })()`);
             if (!mobile) await visit('#churn-rows .ir-row');
