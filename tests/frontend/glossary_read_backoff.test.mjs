@@ -1,6 +1,6 @@
 // Task #26638 (coral-hub: GET /api/board/{project}/glossary about 95 times a minute through the Hub, each a closed-route 404): a failed glossary read is remembered.
 // A 404 is not asked again for 10 minutes, a 500 or a network error not for 30 s, and a fresh read (the Glossary page) does not get past it; words are read again
-// on a change event for that team. The clock is the test's own (Date.now), so nothing waits.
+// on a change event for that team or after five minutes. The clock is the test's own (Date.now), so nothing waits.
 import assert from 'node:assert/strict';
 import {installDom,importUi} from './helpers/jsdom_env.mjs';
 installDom({mode:'local'});
@@ -28,15 +28,25 @@ assert.equal(await read('offline'),'error');for(let i=0;i<20;i++)await read('off
 assert.equal(calls,1,'no answer at all is remembered too');
 console.log('PASS a network error is remembered for 30 s');
 
-calls=0;let seen=[];globalThis.fetch=async(u,o)=>{calls++;seen.push(o?.headers?.['If-None-Match']||'');return calls===1?new Response(JSON.stringify({words:[{id:1,term:'slice'}]}),{headers:{ETag:'"v1"'}}):new Response(null,{status:304});};
-assert.equal((await read('team')).length,1);for(let i=0;i<20;i++)await read('team');
-now+=3600_000;
+calls=0;
+const seen=[];
+let version=1;
+answer=(_u,o)=>{
+    const etag='"v'+version+'"', prior=o.headers?.['If-None-Match']||'';
+    seen.push(prior);
+    return prior===etag ? new Response(null,{status:304}) : Response.json({words:[{id:1,term:'slice'},...(version===2?[{id:2,term:'batch'}]:[])]},{headers:{ETag:etag}});
+};
+globalThis.fetch=async(u,o)=>{calls++;return answer(u,o);};
 assert.equal((await read('team')).length,1);
+version=2; // added by an agent elsewhere, without a page event
+now+=299999;
 document.dispatchEvent(new CustomEvent('coral-glossary-changed',{detail:{server:'local',board:'other'}}));
-await read('team');
-assert.equal(calls,1,'words survive idle time and changes on other teams');
+assert.equal((await read('team')).length,1);assert.equal(calls,1,'other teams do not invalidate the cache');
+now++;
+assert.equal((await read('team'))[1]?.term,'batch','an external edit arrives on the first read at five minutes');
 document.dispatchEvent(new CustomEvent('coral-glossary-changed',{detail:{server:'local',board:'team'}}));
-assert.equal((await read('team')).length,1);
-assert.equal(calls,2);assert.deepEqual(seen,['','"v1"'],'a change revalidates only that team');
-now+=3600_000;await read('team');assert.equal(calls,2,'a 304 is cached for the rest of the page too');
-console.log('PASS team glossary stays cached until its change event');
+assert.equal((await read('team')).length,2);
+assert.deepEqual(seen,['','"v1"','"v2"'],'a local change revalidates just that team immediately');
+now+=299999;await read('team');assert.equal(calls,3,'a 304 restarts the five minute window');
+now++;await read('team');assert.equal(calls,4,'the next conditional check is still scheduled after a 304');
+console.log('PASS external words arrive after five minutes, local changes revalidate immediately');

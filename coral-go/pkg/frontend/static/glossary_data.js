@@ -7,7 +7,9 @@ export const glossaryWritable = server => !isCloud() && (!server || server === '
 export const glossaryAllowed = server => personalInboxAllowed(server || 'local');
 const keyOf = (server, board) => JSON.stringify([server || 'local', board]);
 export function glossaryPath(server, board, tail = '') { return serverUrl(`/api/board/${encodeURIComponent(board)}/glossary${tail}`, server); }
-// Keep each team's words for this page. A change invalidates just that team before decoration redraws.
+// Local changes invalidate just that team before decoration redraws. Edits by agents and other pages
+// send no event here, so the next read after five minutes checks the ETag (#27050).
+const GLOSSARY_FRESH_MS = 5 * 60000;
 // Keep the ETag for a conditional read. An old request still in flight cannot fill the replacement entry.
 document.addEventListener('coral-glossary-changed', ({ detail }) => {
     if (!detail?.board) return;
@@ -30,11 +32,11 @@ export async function readGlossary(server, board, fresh = false) {
         let r;
         try { r = await fetch(glossaryPath(server, board), { headers: entry.etag ? { 'If-None-Match': entry.etag } : {} }); } catch { if (cache.get(key) !== entry) return []; failed(GLOSSARY_RETRY_MS); }
         if (cache.get(key) !== entry) return [];
-        if (r.status === 304) { entry.until = Infinity; return entry.words; }
+        if (r.status === 304) { entry.until = Date.now() + GLOSSARY_FRESH_MS; return entry.words; }
         if (!r.ok) failed(r.status === 404 ? GLOSSARY_GONE_MS : GLOSSARY_RETRY_MS);
         const data = await r.json().catch(() => null); if (cache.get(key) !== entry) return [];
         if (!data) failed(GLOSSARY_RETRY_MS);
-        entry.words = Array.isArray(data.words) ? data.words : []; entry.etag = r.headers.get('ETag') || ''; entry.error = null; entry.until = Infinity; return entry.words;
+        entry.words = Array.isArray(data.words) ? data.words : []; entry.etag = r.headers.get('ETag') || ''; entry.error = null; entry.until = Date.now() + GLOSSARY_FRESH_MS; return entry.words;
     })().finally(() => { entry.pending = null; });
     return entry.pending;
 }
