@@ -70,6 +70,8 @@
 .session-list li.empty-state {
     cursor: default;
 }
+.session-list .agents-loading { display: block; padding: 8px; cursor: default; background: none !important; box-shadow: none !important; } /* "Getting Coral ready…" until the first agents list is in (task #26872): a notice across the list, not a row (no row hover) */
+.agents-loading-notice { align-items: center; }
 
 .session-list li.empty-welcome { display: none; font-style: normal; color: var(--text-secondary); padding: 20px 12px; }
 .session-list li.empty-welcome h2 { margin: 0 0 6px; font-size: var(--icon-size); font-weight: var(--fw-strong); color: var(--text-primary); }
