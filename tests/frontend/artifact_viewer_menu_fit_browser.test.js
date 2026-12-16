@@ -44,7 +44,7 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.artifact-viewer-content').scrollLeft`),0);assert.equal(await ev(`document.querySelector('.artifact-viewer-menu').hidden`),false,'horizontal finger nudge leaves fitting menu open');
    await tap('.artifact-viewer-edit-item');await editing();await cancel();
    // A real scroll of an ancestor still dismisses the menu, as before.
-   await ev(`(()=>{const spacer=document.createElement('div');spacer.id='menu-test-scroll-space';spacer.style.height='200vh';document.body.append(spacer);window.__menuBodyMin=document.body.style.minHeight;document.body.style.minHeight='200vh';return true;})()`);await click('.artifact-viewer-more');await opened();await ev(`scrollTo(0,12);true`);
+   await ev(`(()=>{const spacer=document.createElement('div');spacer.id='menu-test-scroll-space';spacer.style.height='200vh';document.body.append(spacer);window.__menuBodyMin=document.body.style.minHeight;document.body.style.minHeight='200vh';return true;})()`);await click('.artifact-viewer-more');await opened();await ev(`document.body.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:12}));scrollTo(0,12);true`); // the person's scroll: a wheel, then the move (a scroll the page starts itself leaves the menu open, task #26880)
    await waitFor(`document.querySelector('.artifact-viewer-menu').hidden`,'actual ancestor scroll dismisses menu',5000);
    await ev(`document.querySelector('#menu-test-scroll-space').remove();document.body.style.minHeight=window.__menuBodyMin;scrollTo(0,0);true`);await click('.artifact-viewer-close');
    console.log('PASS pointer/keyboard/touch and ancestor-scroll dismissal '+label);

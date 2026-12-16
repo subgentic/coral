@@ -12,9 +12,10 @@ let current = null; // { toggle, menu }
 
 const items = menu => [...menu.querySelectorAll('[role="menuitem"]:not([disabled]):not([hidden]),[role="menuitemcheckbox"]:not([disabled]):not([hidden])')].filter(e => { const style = getComputedStyle(e); return style.display !== 'none' && style.visibility !== 'hidden'; });
 
-export function closeMenus({ restoreFocus = false } = {}) {
+export function closeMenus({ restoreFocus = false, leaveFocus = false } = {}) {
     if (!current) return;
     const { toggle, menu, restore, observer, stopTrackingFocus } = current;
+    const focusInMenu = menu.contains(document.activeElement);
     current = null;
     observer?.disconnect();
     stopTrackingFocus?.();
@@ -23,6 +24,9 @@ export function closeMenus({ restoreFocus = false } = {}) {
     menu.classList.remove('team-menu-up');
     toggle.setAttribute('aria-expanded', 'false');
     if (restoreFocus) toggle.focus();
+    // Any other close (a scroll, a resize, another view, a choice) while the focus was in the menu: the hidden menu would drop it to <body>, and the next Escape would close what is behind
+    // (the preview pane, task #26880). It goes back to the button, as Escape does; Tab moves on from the menu itself (leaveFocus).
+    else if (focusInMenu && !leaveFocus && toggle.isConnected && toggle.getClientRects().length && !menu.contains(toggle)) toggle.focus({ preventScroll: true });
 }
 
 /** Table menus stay in the DOM for their row's selectors, but paint in the top layer, outside every clipping ancestor. */
@@ -116,6 +120,7 @@ export function openMenu(toggle, { focusFirst = true } = {}) {
     } else place(toggle, menu);
     if (focusFirst) items(menu)[0]?.focus({ preventScroll: true }); // the placed menu is already on screen: taking focus must not scroll the dialog (that scroll would close the menu, #12909)
     if (again?.restoreFocus) { const action = again.focus?.action && items(menu).find(b => (b.getAttribute('aria-label') || b.textContent.trim()) === again.focus.action); (action || toggle).focus({ preventScroll: true }); } // a vanished action must not turn the next Enter into a different command
+    current.userScrolled = false;
     current.scrolled = scrollPositions(toggle); // the baseline for 'moved since open' is taken after the open's own focus and placement: only a LATER scroll closes it
 }
 
@@ -133,7 +138,7 @@ document.addEventListener('keydown', e => {
     const list = items(menu);
     const i = list.indexOf(on);
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenus({ restoreFocus: true }); return; }
-    if (e.key === 'Tab') { closeMenus(); return; }
+    if (e.key === 'Tab') { closeMenus({ leaveFocus: true }); return; }
     const to = menuMove(e.key, list.length, on === toggle ? -1 : i);
     if (to < 0) return;
     e.preventDefault();
@@ -174,5 +179,11 @@ document.addEventListener('scroll', e => {
     if (!el) return;
     if (el !== document.scrollingElement && !el.contains(current.toggle)) return; // a list that does not hold the toggle (the board's messages jumping to a search match) does not move the menu's row (#12905)
     if (current.scrolled.get(el) === el.scrollTop) return; // it did not move since the menu opened: the event is for an earlier scroll
+    // Only the person's scroll closes it (task #26880): a scroll the page starts itself (a redraw putting the list back, keep_place, a fresh open going to the top) leaves the menu
+    // open, with the focus in it (it went to <body>, and the next Escape closed the preview pane). A lifted menu follows its button meanwhile.
+    if (!current.userScrolled) return;
     closeMenus();
 }, true);
+// The person scrolling: a wheel or a touch, a press (a scrollbar), or a key the menu did not take (Page Down), since the menu opened. A press on the menu itself is a choice, not a scroll.
+for (const type of ['wheel', 'touchmove', 'pointerdown']) document.addEventListener(type, e => { if (current && !current.menu.contains(e.target)) current.userScrolled = true; }, { capture: true, passive: true });
+window.addEventListener('keydown', e => { if (current && !e.defaultPrevented) current.userScrolled = true; });
