@@ -73,4 +73,21 @@ assert.equal(morphStats.full - before.full, 0);
 // An old node changed as well as one inserted: not an insert; still what innerHTML gives.
 morphHtml(box, item(7) + item(0, '!') + mid + item(1) + item(2) + item(5));
 assert.equal(box.innerHTML, plain(item(7) + item(0, '!') + mid + item(1) + item(2) + item(5)));
+// Task #26982: a node inserted while an old one changed inside (a post arrives while a row is open): the old nodes stay, the changed
+// one is updated in place, no full rebuild. An old node gone as well is still a full one.
+await importUi('dom_morph_keyed'); // the keyed insert is a lazy module a board loads when it mounts
+resetMorph(box);
+const row = (i, open = '') => `<div class="m${open ? ' on' : ''}" data-id="${i}"><b>message ${i}</b>${open}</div>`; // an open row's class changes too
+morphHtml(box, row(3) + row(2) + row(1));
+[...box.children].forEach((n, i) => { n.__tag = 'r' + i; });
+before = { ...morphStats };
+const grown = row(4) + row(3) + row(2, '<i>Reply</i>') + row(1);
+added = morphHtml(box, grown);
+assert.equal(box.innerHTML, plain(grown), 'inserted and changed: what innerHTML gives');
+assert.deepEqual([...box.children].map(n => n.__tag ?? null), [null, 'r0', 'r1', 'r2'], 'every old node is the same node, the changed one too');
+assert.equal(morphStats.full - before.full, 0, 'no full rebuild');
+assert.ok(added.some(n => n.dataset?.id === '4'), 'the inserted node is reported');
+const gone = row(5) + row(4) + row(2, '<i>Reply</i>') + row(1);
+morphHtml(box, gone);
+assert.equal(box.innerHTML, plain(gone), 'an old node gone as well: what innerHTML gives');
 console.log('dom_morph_append: ok');

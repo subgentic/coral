@@ -40,9 +40,10 @@ function remember(team, data, say = false) {
 /** The Actions menu item's words (the same button the Board column owns, adopted into the team page's menu). A team asleep keeps its own word, Wake Team. */
 function syncButton() {
     const b = document.getElementById('mb-pause-btn'), p = state.teamPause; if (!b || !p) return;
-    if (!p.bySleep) b.textContent = p.paused ? 'Resume team' : 'Pause team';
+    const say = (n, t) => { if (n.textContent !== t) n.textContent = t; }; // the same words are not written again: the status is read many times a second (task #26982)
+    if (!p.bySleep) say(b, p.paused ? 'Resume team' : 'Pause team');
     const note = document.getElementById('mb-pause-note');
-    if (note && !p.bySleep) note.textContent = p.paused ? 'Agents get messages again when you resume.' : 'Agents stop receiving new messages until you resume.';
+    if (note && !p.bySleep) say(note, p.paused ? 'Agents get messages again when you resume.' : 'Agents stop receiving new messages until you resume.');
     b.classList.toggle('mb-action-danger', !!p.paused && !p.bySleep);
 }
 

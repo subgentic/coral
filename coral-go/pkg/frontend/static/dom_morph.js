@@ -145,6 +145,7 @@ function morphInto(parent, html, depth, added) {
             return;
         }
     }
+    if (liveMatches && d > 0 && keyed?.(parent, parts, prev, depth, added)) return;
     if (!liveMatches || d) { full(parent, html, parts, added); return; }
     const nodes = prev.nodes.slice();
     for (let k = 0; k < parts.length; k++) {
@@ -231,3 +232,8 @@ export function morphHtml(parent, html, { depth = 3 } = {}) {
 
 /** Forget what morphHtml knows about `parent` (after writing its contents another way). */
 export function resetMorph(parent) { _state.delete(parent); }
+
+/* Task #26982: nodes inserted while old ones changed too (a post arrives while a board row is open) keep the old nodes. The code is
+ * dom_morph_keyed.js, which a board loads; it registers here. Until then such an update is a full one, as before. */
+let keyed;
+export const keyedMorph = f => (keyed = f, [_state, morphStats, ATOMIC, splitTopLevel, parseNodes, mark, morphInto]);

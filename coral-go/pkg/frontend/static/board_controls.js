@@ -34,8 +34,9 @@ function updatePauseButton(say = true) {
     const btn = document.getElementById('mb-pause-btn');
     if (!btn) return;
     // A sleeping team's board is paused by the sleep: one name for the way out, Wake team, here and in the Sleep item (#12335).
-    btn.textContent = isSleeping ? 'Wake team' : bs.isPaused ? 'Resume team' : 'Pause team';
-    const note = document.getElementById('mb-pause-note'); if (note) note.textContent = isSleeping ? 'Starts every agent again; the board takes messages again.' : bs.isPaused ? 'Agents get messages again when you resume.' : 'Agents stop receiving new messages until you resume.'; // what it does (#10008)
+    const put = (n, t) => { if (n.textContent !== t) n.textContent = t; }; // the same words are not written again: the team's state is read many times a second (task #26982)
+    put(btn, isSleeping ? 'Wake team' : bs.isPaused ? 'Resume team' : 'Pause team');
+    const note = document.getElementById('mb-pause-note'); if (note) put(note, isSleeping ? 'Starts every agent again; the board takes messages again.' : bs.isPaused ? 'Agents get messages again when you resume.' : 'Agents stop receiving new messages until you resume.'); // what it does (#10008)
     btn.classList.toggle('mb-action-danger', bs.isPaused);
     // On the team page the Sleep item of the same menu is already the way out (Wake team, with its own line): the Pause item says it a second time while the team sleeps (#16394), so it waits.
     const inTeamMenu = !!btn.closest('#team-page-more-menu');
