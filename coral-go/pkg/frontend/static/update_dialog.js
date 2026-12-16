@@ -129,6 +129,7 @@ async function sendRelaunch(go, later) {
         const step = mk('p', 'update-note update-step', stepWords('installing')); text.append(step);
         box.append(spin, text); body.append(box);
         watchUpdate(to, () => installStalled(body, to), s => { step.textContent = stepWords(s); }); later.textContent = 'Close'; later.disabled = false; go.hidden = true;
+        later.focus(); // the two buttons were off while the request ran (with no agent, before the dialog ever took the keyboard): it stays in the dialog, on Close (task #27163)
         return;
     }
     if (res.status === 409 && res.code === 'stale_ack' && res.relaunch) {
@@ -138,6 +139,7 @@ async function sendRelaunch(go, later) {
         return;
     }
     go.disabled = false; later.disabled = false;
+    if (!dialog.contains(document.activeElement)) later.focus();
     // 409 stale_version: the staged update is not the one this dialog showed; the status is read again and the dialog is drawn for what is ready now, nothing was installed (#7338)
     // 409 not_newer (#395): what is staged is not newer than this Coral; the same re-read leaves nothing to offer, so the dialog closes and the banner is gone
     if (res.status === 409 && (res.code === 'stale_version' || res.code === 'not_newer')) {
