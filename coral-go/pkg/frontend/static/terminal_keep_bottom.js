@@ -40,20 +40,20 @@ export function keepBottom(term) {
 // xterm consumes touch movement itself, so the browser cannot supply native inertia.
 // Continue only a gesture that actually scrolled its viewport (never a mouse report).
 function touchMomentum(element, viewport, person) {
-    let frame = 0, gesture = null;
+    let frame = 0, touchState = null;
     const stop = () => { cancelAnimationFrame(frame); frame = 0; };
     const start = event => {
         stop();
-        gesture = event.touches.length === 1 ? { y: event.touches[0].clientY, time: performance.now(), velocity: 0, top: viewport.scrollTop } : null;
+        touchState = event.touches.length === 1 ? { y: event.touches[0].clientY, time: performance.now(), velocity: 0, top: viewport.scrollTop } : null;
     };
     const move = event => {
-        if (!gesture || event.touches.length !== 1) { gesture = null; return; }
-        const now = performance.now(), y = event.touches[0].clientY, elapsed = now - gesture.time;
-        if (elapsed > 0) gesture.velocity = Math.max(-3, Math.min(3, (gesture.y - y) / elapsed));
-        gesture.y = y; gesture.time = now;
+        if (!touchState || event.touches.length !== 1) { touchState = null; return; }
+        const now = performance.now(), y = event.touches[0].clientY, elapsed = now - touchState.time;
+        if (elapsed > 0) touchState.velocity = Math.max(-3, Math.min(3, (touchState.y - y) / elapsed));
+        touchState.y = y; touchState.time = now;
     };
     const end = () => {
-        const g = gesture; gesture = null;
+        const g = touchState; touchState = null;
         if (!g || performance.now() - g.time > 80 || Math.abs(viewport.scrollTop - g.top) < 2 || Math.abs(g.velocity) < 0.1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         let velocity = g.velocity, time = performance.now();
         const tick = now => {
@@ -66,7 +66,7 @@ function touchMomentum(element, viewport, person) {
         };
         frame = requestAnimationFrame(tick);
     };
-    const cancel = () => { stop(); gesture = null; };
+    const cancel = () => { stop(); touchState = null; };
     const listeners = [['touchstart', start], ['touchmove', move], ['touchend', end], ['touchcancel', cancel], ['wheel', cancel], ['keydown', cancel], ['pointerdown', cancel]];
     for (const [name, fn] of listeners) element.addEventListener(name, fn, {capture: true, passive: true});
     return () => {
