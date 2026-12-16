@@ -809,7 +809,7 @@ func TestTheWindowsBootTaskIsS4UNeverAPasswordNeverHighestAndOnlyForOurTask(t *t
 		t.Fatal(err)
 	}
 	for _, want := range []string{"-LogonType S4U", "New-ScheduledTaskTrigger -AtStartup", "New-ScheduledTaskTrigger -AtLogOn", "-RunLevel Limited", "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-		"if(-not $ours){exit 10}", "$bs -ne 'no'", "$t.Actions[0]", "-LogonType Interactive"} {
+		"if(-not $ours){exit 10}", "$bs -ne 'no'", "if($bs -ne 'yes' -and $bs -ne 'no'){exit 0}", "$t.Actions[0]", "-LogonType Interactive"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the boot task command lacks %q", want)
 		}
@@ -824,6 +824,9 @@ func TestTheWindowsBootTaskIsS4UNeverAPasswordNeverHighestAndOnlyForOurTask(t *t
 		if !strings.Contains(text, "'"+k+"'") || SupervisorNote(k) == "" {
 			t.Errorf("kind %s", k)
 		}
+	}
+	if i, j := strings.Index(text, "if($bs -ne 'yes' -and $bs -ne 'no'){exit 0}"), strings.Index(text, "Register-ScheduledTask"); i < 0 || j < 0 || i > j {
+		t.Error("an install with no boot-start record must be left alone before any task is registered (task #26890)")
 	}
 	if !strings.Contains(strings.ReplaceAll(text, " ", ""), "if($sup-eq'"+SupervisorTask+"'){exit0}") {
 		t.Error("a task without the launcher is left alone")

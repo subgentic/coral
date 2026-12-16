@@ -277,7 +277,7 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	return nil
 }
 
-// SetBootStart records the setup's choice "Start Coral when this computer starts" on the far computer, before the start (task #26890). A computer with no record behaves as if the choice were yes.
+// SetBootStart records the setup's choice "Start Coral when this computer starts" on the far computer, before the start (task #26890). A computer with no record (set up before the choice existed) is left as it is: nothing in a start or an upgrade adds boot start there.
 func (r Runner) SetBootStart(ctx context.Context, t Target, enabled bool) error {
 	choice := "no"
 	if enabled {
