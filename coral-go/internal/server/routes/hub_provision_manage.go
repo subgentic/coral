@@ -474,6 +474,10 @@ func (pr *Provisioner) removeSteps(ctx context.Context, p *provisionPlan) {
 		pr.fail(p, "remove", "The install folder on that computer is a link, or is not a Coral install folder, so nothing was deleted. Look at it there.")
 		return
 	}
+	if err == nil && r.ExitCode == 12 && p.Target.OS == sshprov.OSDarwin { // task #26890: Coral's start-at-boot service is there and sudo there asks for a password: nothing was deleted
+		pr.fail(p, "remove", "Coral on that Mac starts when the Mac starts, and removing that service needs an administrator (sudo without a password), so nothing was deleted. Run on that Mac: sudo launchctl bootout system/dev.coral.server.boot && sudo rm /Library/LaunchDaemons/dev.coral.server.boot.plist, then remove it again from here.")
+		return
+	}
 	if err != nil || r.ExitCode != 0 {
 		pr.fail(p, "remove", "Could not delete the files on that computer.")
 		return

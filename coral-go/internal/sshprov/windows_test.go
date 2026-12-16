@@ -762,13 +762,15 @@ func TestTheWindowsStartWritesTheLauncherThenStartsThenWaits(t *testing.T) {
 		switch {
 		case strings.Contains(script, "WriteAllText($lf"):
 			kinds = append(kinds, "launcher")
+		case strings.Contains(script, "-AtStartup"):
+			kinds = append(kinds, "boot") // task #26890: the boot start follows the wait
 		case strings.Contains(script, "Register-ScheduledTask"):
 			kinds = append(kinds, "start")
 		case strings.Contains(script, "Start-Sleep 1"):
 			kinds = append(kinds, "wait")
 		}
 	}
-	if got := strings.Join(kinds, ","); got != "launcher,start,wait" {
+	if got := strings.Join(kinds, ","); got != "launcher,start,wait,boot" {
 		t.Errorf("the order of the Windows start: %s\n%s", got, b)
 	}
 }

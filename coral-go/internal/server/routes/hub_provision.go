@@ -109,7 +109,9 @@ type provisionPlan struct {
 	dataDir string
 	// port is the port the far Coral listens on, the person's choice for a set up (1024 to 65535); 0 is the default, 8420. An upgrade uses the one stored with the computer.
 	port int
-	tmux string
+	// noBootStart is true when the person unchecked "Start Coral when this computer starts" (task #26890); the default, false, adds the boot start.
+	noBootStart bool
+	tmux        string
 	// agentsSurvive is, for an upgrade, whether the agents on that computer survive the restart: it runs with tmux (the backend recorded there, or tmux where it is installed and none was recorded). "" before
 	// it was read, then "yes" or "no".
 	agentsSurvive string
@@ -689,6 +691,8 @@ type runRequest struct {
 	DataDir string `json:"data_dir"`
 	// Port is the port Coral listens on over there (loopback only), 1024 to 65535; 0 is the default, 8420. Set up only.
 	Port int `json:"port"`
+	// StartAtBoot is the setup's "Start Coral when this computer starts" (task #26890): checked unless the request says false. Unchecked, setup adds no boot start of any kind. Set up only.
+	StartAtBoot *bool `json:"start_at_boot"`
 	// AllowDowngrade lets an upgrade install this hub's release over a NEWER one on that computer; without it that is refused before anything is changed (#12217).
 	AllowDowngrade bool `json:"allow_downgrade"`
 	// PackageSource is where the release package comes from (#15691): "far" (or empty: the other computer downloads it), "hub" (this hub downloads it and sends it) or "upload" (the one uploaded for this plan). Set up and upgrade only.
@@ -806,6 +810,9 @@ func (pr *Provisioner) Run(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.kind() == kindSetup && req.Port != 0 && req.Port != sshprov.DefaultPort {
 		p.port = req.Port
+	}
+	if p.kind() == kindSetup && req.StartAtBoot != nil && !*req.StartAtBoot {
+		p.noBootStart = true
 	}
 	p.mu.Unlock()
 	if len(keys) > 0 {
@@ -1185,6 +1192,9 @@ func (pr *Provisioner) realStartRemote(ctx context.Context, p *provisionPlan) (s
 	if err != nil {
 		return "", "", fail("Could not make this server's identity on that computer.")
 	}
+	if err := pr.runner.SetBootStart(ctx, p.Target, !p.noBootStart); err != nil { // the setup's choice, kept on that computer so every later start and upgrade follows it (task #26890)
+		return "", "", fail("Could not record on that computer whether Coral starts when it starts.")
+	}
 	if err := pr.runner.StartOn(ctx, p.Target, pr.version, p.backendOrDefault(), p.dataDir, p.portOrDefault()); err != nil {
 		if errors.Is(err, sshprov.ErrPortInUse) {
 			if p.Target.OS == sshprov.OSWindows {
@@ -1443,6 +1453,8 @@ func macRefusalSentence(err error, again string) string {
 		return "Coral could not tell whether the port is free on that Mac, so it was not started. Choose another port or check what is using this one, then " + again + "."
 	case errors.Is(err, sshprov.ErrNoInstanceID):
 		return "Coral on that computer has no instance id yet, so it was not started. Please " + again + "."
+	case errors.Is(err, sshprov.ErrMacDaemonNeedsAdmin):
+		return "Coral on that Mac starts when the Mac starts, through a service only an administrator can change, and sudo there asks for a password, so it could not be started or updated from here. Run on that Mac: sudo launchctl kickstart -k system/dev.coral.server.boot (to start it), or turn off \"Start Coral when this computer starts\" after removing the service by hand with: sudo launchctl bootout system/dev.coral.server.boot && sudo rm /Library/LaunchDaemons/dev.coral.server.boot.plist. Then " + again + "."
 	case errors.Is(err, sshprov.ErrNotOurs):
 		return "That Mac has a start-up file for Coral that this Coral did not write, so it was left alone and Coral was not started. Remove or rename ~/Library/LaunchAgents/dev.coral.server.plist on that Mac, then " + again + "."
 	}
