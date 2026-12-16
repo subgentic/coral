@@ -54,7 +54,7 @@ const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unre
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
 import { markHidden } from './visible_marks.js';
-const { noteBack, putBack: putPlaceBack } = await importOnce('./back_place.js'); // the list's place for Back (task #26991)
+const { noteBack, putBack: putPlaceBack, dropBack } = await importOnce('./back_place.js'); // the list's place for Back (task #26991)
 const { numbered } = await importOnce('./goal_task_words.js');
 import { onInboxHooks, setInboxCount, askOf, updateInboxTab, needsCount } from './inbox_tab.js';
 const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUnanswered, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
@@ -2172,7 +2172,7 @@ function mountInbox() {
     if (_mounted) return;
     _mounted = true;
     window.addEventListener('kill', () => CH.chatsStopped(() => { renderInboxNav(true); if (group === 'chats-active') refreshGroupTable('hub-inbox'); }));
-    new MutationObserver(() => { if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') { _wasShown = false; needsOrder = null; needsState.shown = null; if (needsFilters.kind) { needsFilters = { ...needsFilters, kind: '' }; persistNeedsFilters(); } } }).observe(document.body, { attributes: true, attributeFilter: ['data-nav-tab'] });
+    new MutationObserver(() => { if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') { dropBack('group:'); /* a folder opened later is a fresh open (task #27019) */ _wasShown = false; needsOrder = null; needsState.shown = null; if (needsFilters.kind) { needsFilters = { ...needsFilters, kind: '' }; persistNeedsFilters(); } } }).observe(document.body, { attributes: true, attributeFilter: ['data-nav-tab'] });
     $('inbox-view').addEventListener('click', () => quietFocus($('inbox-view')), true);
     document.addEventListener('click', e => { const t = e.target.closest?.('[data-task-id]'), table = $('group-table-view'); if (t && table?.contains(t) && t.closest('.ir-name, a[href]')) noteBack(`group:${table.dataset.group}`, t); }, true); // a task opened from a folder's row: Back or the arrow brings the reader to it, in place (task #26991)
     if (nativeInbox()) $('inbox-search')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; /* a held Enter is one search */ filterInbox(e.target.value); } }); // a chat search runs when it is asked for, not on each key (coral-hub's rate condition)
@@ -2227,6 +2227,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
     noteFolder(group);
     openGroupTable('hub-inbox', group); // a phone too: the table has the folders' select on top
     putPlaceBack(`group:hub-inbox:${group}`, $('group-table-view')); // Back from a task opened in this folder: its place and the row's focus (task #26991)
+    dropBack('group:'); // the other folders' places: the reader went on from those (task #27019)
     const came = folder && group === 'needs' && itemOpeners.get('needs'), tbl = $('group-table-view'); if (came && tbl) { itemOpeners.delete('needs'); putBack(tbl, came); } // Back from a goal opened off Needs you: the list's place and the row's focus (#11950, #11964); the note is spent once used, so a later fresh open of Needs you does not jump back to it (#12319)
     markReady('inboxListDrawn'); // window.__coralReady (#12124)
 }
@@ -2254,6 +2255,7 @@ export async function openInboxGroup(name) {
     if (opener && table) { itemOpeners.delete(name); putBack(table, opener); } // spent once used (#12319)
     else if (putPlaceBack(`group:hub-inbox:${name}`, table)) { /* Back from a task opened in this folder (task #26991) */ }
     else if (table) { table.scrollTop = 0; dropPlace(); } // A fresh folder starts at its top, not the previous folder's offset (#14532), nor a place keep_place.js would put back after (task #26848).
+    dropBack('group:'); // the other folders' places: the reader went on from those (task #27019)
 }
 
 /** The list a person came back to is drawn (and redrawn) after the route, so its rows may not be there yet and a draw can put the scroll back to the top: for about a second keep its place and the row's focus where they were, until
