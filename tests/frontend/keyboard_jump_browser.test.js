@@ -82,7 +82,7 @@ const { coralReady } = require('./helpers/wait');
         const has = (l, re) => l.some(x => re.test(x));
         assert.ok(has(lists.mac, /^Cmd\+Option\+N New agent/) && !has(lists.mac, /Alt\+N|Ctrl\+K|Ctrl\+F/), `a Mac sees Cmd and Option: ${JSON.stringify(lists.mac)}`);
         assert.ok(has(lists.pc, /^Alt\+N New agent/) && has(lists.pc, /^Ctrl\+P or Ctrl\+K Search/) && has(lists.pc, /^Ctrl\+, Settings/), `another computer sees Ctrl and Alt: ${JSON.stringify(lists.pc)}`);
-        for (const l of [lists.mac, lists.pc]) assert.ok(has(l, /Search agents/) && has(l, /Stop a reply/), 'the list has Search agents and Stop a reply');
+        for (const l of [lists.mac, lists.pc]) assert.ok(has(l, /Search agents/) && has(l, /Back to agent list \(empty message box\); stop a reply/), 'the list has Search agents and Back to agent list / stop a reply');
 
         // Cmd+Option+N is New agent on a Mac
         await ev(`Object.defineProperty(navigator, 'platform', { configurable: true, get: () => 'MacIntel' }); Object.defineProperty(navigator, 'userAgentData', { configurable: true, get: () => ({ platform: 'macOS' }) }); document.activeElement && document.activeElement.blur(); true`); // the page asks userAgentData first, then platform: both say Mac (a Linux runner says Linux)
