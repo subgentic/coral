@@ -170,7 +170,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             if (decoratedHead) { observer?.unobserve(decoratedHead); visibleReads.delete(decoratedHead); }
             decoratedHead = head;
             const decorate = () => { if (!head.isConnected) return; const sp = splitKey(team); importOnce('./glossary.js').then(m => m.decorateGlossary(head, { server: sp.server, board: sp.name }, { selector: '.ir-name,.ir-context' })).catch(() => {}); };
-            if (observer) { visibleReads.set(head, decorate); observer.observe(head); } else queueMicrotask(decorate);
+            if (chunked && observer) { visibleReads.set(head, decorate); observer.observe(head); } else queueMicrotask(decorate);
             head.setAttribute('aria-label', `${head.getAttribute('aria-label')}. ${stateLabel}`);
             const tg = head.querySelector(':scope > .ir-side .ir-fold'); tg.classList.add('goal-decision-toggle'); tg.dataset.goalId = String(g.id); tg.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} goal ${g.id}: ${safe(g.title)}, ${stateLabel}`);
             { const nm = head.querySelector('.ir-name'), text = [...nm.childNodes].find(n => n.nodeType === 3); nm.classList.add('gl-goal-name'); nm.querySelector('.ir-mode-title')?.classList.add('goal-decision-title'); if (text) { const t = el('span', 'goal-decision-title'); t.textContent = text.textContent; text.replaceWith(t); } } /* the title alone keeps its hook; the id sits beside it */ { const chip = head.querySelector('.ir-status .chip'); /* in the side, or on a phone in the meta line (task #24522) */ chip?.classList.add('goal-decision-state', `goal-state-${g.state || 'unknown'}`); chip?.setAttribute('aria-label', stateLabel); if (chip) chip.title = stateLabel; }
