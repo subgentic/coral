@@ -96,6 +96,13 @@ const STUB = `(() => {
                 return !!(a && c && a.getClientRects().length && c.getClientRects().length);
             })()`, `${width}: Approve and Request changes visible in preview pane`, 8000);
 
+            // Task #26965: review strip has a named group role for assistive technology
+            const stripA11y = await ev(`(() => {
+                const s = document.querySelector('#preview-pane .preview-review-strip');
+                return s ? { role: s.getAttribute('role'), label: s.getAttribute('aria-label') } : null;
+            })()`);
+            assert.deepEqual(stripA11y, { role: 'group', label: 'Review decision' }, `${width}: review strip must expose role=group and aria-label="Review decision"`);
+
             if (mobile) {
                 const sizes = await ev(`(() => {
                     const a = document.querySelector('#preview-pane .artifact-review-approve').getBoundingClientRect();
