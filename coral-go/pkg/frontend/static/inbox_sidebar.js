@@ -2275,7 +2275,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
         if (!attentionFirst || group === 'saved') saved.loadSaved();
     }
-    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true, { reuse: true }), refreshReviews(true, { reuse: true }), refreshProposals(true));
+    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(), refreshReviews(true, { reuse: true }), refreshProposals(true));
     if (!firstCountsReady) Promise.allSettled(attentionReads).then(() => {
         if (firstCountsReady) return;
         firstCountsReady = true;
