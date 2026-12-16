@@ -50,6 +50,13 @@ function test_(name, fn) { fn(); console.log('ok -', name); }
         assert.ok(body.dataset.deep.includes('d-model-menu'), 'adding it restores its flag');
         row.hidden = true; await drain();
         assert.ok(!body.dataset.deep?.includes('d-model-menu'), 'non-class dependencies remain watched');
-        console.log('PASS flags ignore unrelated classes and retain additions/removals/hidden behavior');
+        const host = w.document.createElement('div'); host.id = 'group-table-view'; host.dataset.group = 'hub-inbox:goals'; body.append(host); await drain();
+        queries = 0; host.dataset.group = 'hub-inbox:goals'; await drain();
+        assert.equal(queries, 0, 'writing the same attribute value must not rescan the page');
+        host.dataset.group = 'automations:queue'; await drain();
+        assert.ok(body.dataset.deep.includes('d-queue-folder'), 'a changed attribute still updates its flag');
+        host.removeAttribute('data-group'); await drain();
+        assert.ok(!body.dataset.deep?.includes('d-queue-folder'), 'attribute removal clears its flag');
+        console.log('PASS flags ignore unrelated/no-op attributes and retain class/hidden/group behavior');
     } finally { w.close(); }
 }

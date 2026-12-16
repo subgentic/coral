@@ -316,6 +316,7 @@ function watchRoot(fam, root) {
         const seen = new Set();
         for (const r of records) {
             if (r.type === 'attributes' && OWN.has(r.attributeName)) continue;
+            if (r.type === 'attributes' && r.oldValue === r.target.getAttribute(r.attributeName)) continue; // repeated dataset/hidden setters do not change a selector's answer
             if (r.type === 'attributes' && r.attributeName === 'class' && classNames) {
                 const before = new Set((r.oldValue || '').split(/\s+/)), after = r.target.classList;
                 if (!classNames.some(name => before.has(name) !== after.contains(name))) continue;
