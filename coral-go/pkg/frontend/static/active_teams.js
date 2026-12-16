@@ -6,7 +6,7 @@ import { registerActions } from './actions.js';
 import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { escapeHtml } from './utils.js';
 import { state } from './state.js';
-import { sessionTeamKey } from './server_base.js';
+import { sessionTeamKey, sessionServer } from './server_base.js';
 import { _getGroupOrder } from './list_order.js';
 import { importOnce } from './import_once.js';
 import { getListFilters } from './agent_filter.js';
@@ -41,12 +41,15 @@ export function noteTeamSleep(team, sleeping) {
 export function clearSlept(team) { if (team) slept.delete(team); }
 const held = () => { const l = liveListEl(); return !!l && (l.matches(':hover') || l.contains(document.activeElement) || [...l.querySelectorAll('.sidebar-kebab-menu')].some(m => m.style.display !== 'none')); };
 function keepOrder(ranked) {
+    // An agent route keeps an abbreviated currentSession: get its team from the ranked feed, scoped to its computer.
+    const current = !state.atWelcome && state.currentSession?.type === 'live' && state.currentSession;
+    const pinned = state.selectedTeam || (current && ranked.find(([, sessions]) => sessions.some(s => s.session_id === current.session_id && sessionServer(s) === sessionServer(current)))?.[0]);
     const keys = ranked.map(e => e[0]), at = k => { const i = drawn.indexOf(k); return i < 0 ? 1e6 : i; };
     let out = ranked;
     if (held() && drawn.length) out = [...ranked].sort((a, b) => at(a[0]) - at(b[0])); // a team that is new goes after the ones in view (the sort is stable)
-    else if (state.selectedTeam && drawn.includes(state.selectedTeam) && keys.includes(state.selectedTeam)) { // the open team stays at its place; the others take the order the sort gave them
-        const open = ranked.find(e => e[0] === state.selectedTeam), rest = ranked.filter(e => e !== open);
-        rest.splice(Math.min(drawn.indexOf(state.selectedTeam), rest.length), 0, open);
+    else if (pinned && drawn.includes(pinned) && keys.includes(pinned)) { // the open team stays at its place; the others take the order the sort gave them
+        const open = ranked.find(e => e[0] === pinned), rest = ranked.filter(e => e !== open);
+        rest.splice(Math.min(drawn.indexOf(pinned), rest.length), 0, open);
         out = rest;
     }
     drawn = out.map(e => e[0]);
