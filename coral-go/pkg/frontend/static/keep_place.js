@@ -6,16 +6,22 @@ const KEYED = 'tr[data-key],.ir-row[data-row-key]', STOP_ON = ['wheel', 'touchst
 const topOf = e => (e === document.scrollingElement ? 0 : e.getBoundingClientRect().top);
 let stopLast = null;
 
-function putBack([e, n, top, rows], host) {
+function putBack([e, n, top, rows, tall], host) {
     const at = rows.findIndex(([, t]) => t >= top - 0.5), read = rows[at];
     // A key can show twice (a task in two goals' groups, which rebuild lazily): the copy that keeps the page nearest where it was, never one more than a screen away, so a
     // rebuild that mounts or drops a far copy cannot send the reader 25,000 px off (task #26775); with no near copy the scrollTop number stays
     let want = n, best = e.clientHeight + 1;
+    const copies = [];
     if (read) for (const r of host.querySelectorAll(KEYED)) {
         if ((r.dataset.key ?? r.dataset.rowKey) !== read[0] || !r.getClientRects().length) continue;
         const w = e.scrollTop + r.getBoundingClientRect().top - topOf(e) - (read[1] - top);
+        copies.push(w);
         if (Math.abs(w - n) < best) { best = Math.abs(w - n); want = w; }
     }
+    // More than a screen of rows came in above the one read (seven questions posted while a review window was open, drawn at once on close: task #27053): its only copy is
+    // followed when the list grew at least that much, the same way; a far copy left after a rebuild dropped the near one comes with a list that shrank, or grew less
+    const grew = e.scrollHeight - (tall ?? e.scrollHeight);
+    if (want === n && copies.length === 1 && Math.abs(copies[0] - n) > e.clientHeight && Math.sign(grew) === Math.sign(copies[0] - n) && Math.abs(grew) >= Math.abs(copies[0] - n) - 1) want = copies[0];
     if (Math.abs(e.scrollTop - want) >= 1) e.scrollTop = want;
     set.set(e, e.scrollTop);
 }
