@@ -109,6 +109,34 @@ func (h *GlossaryHandler) List(w http.ResponseWriter, r *http.Request) {
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"project": project, "version": version, "words": words, "marks": marks})
 }
 
+// ListAll returns each team's own glossary in one owner-only page read.
+func (h *GlossaryHandler) ListAll(w http.ResponseWriter, r *http.Request) {
+	if routekit.RefuseNonOwner(w, r) {
+		return
+	}
+	if _, operator, _ := glossaryWho(r); !operator {
+		routekit.WriteError(w, http.StatusForbidden, "operator_only", "Only the person at this computer reads all team glossaries.")
+		return
+	}
+
+	projects, err := h.bs.ListProjects(r.Context())
+	if err != nil {
+		routekit.ErrInternalServer(w, "could not read the glossaries")
+		return
+	}
+	teams := make(map[string][]board.GlossaryWord, len(projects))
+	for _, project := range projects {
+		words, err := h.bs.GlossaryWords(r.Context(), project.Project)
+		if err != nil {
+			routekit.ErrInternalServer(w, "could not read the glossaries")
+			return
+		}
+		teams[project.Project] = words
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"teams": teams})
+}
+
 // Show answers GET /api/board/{project}/glossary/{id}.
 func (h *GlossaryHandler) Show(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) {
@@ -319,6 +347,7 @@ func (h *GlossaryHandler) Ask(w http.ResponseWriter, r *http.Request) {
 // Register mounts the glossary's routes on r (#24907): a team's words and their meanings; reads and adds for the board's agents, the Operator removes; owner only through
 // the Hub. "What does this mean?" is the Operator asking the author of a post to add a word.
 func (h *GlossaryHandler) Register(r chi.Router) {
+	r.Get("/api/glossaries", h.ListAll)
 	r.Get("/api/board/{project}/glossary", h.List)
 	r.With(routekit.RefuseSignInLink).Post("/api/board/{project}/glossary", h.Add)
 	r.With(routekit.RefuseSignInLink).Post("/api/board/{project}/glossary/ask", h.Ask)

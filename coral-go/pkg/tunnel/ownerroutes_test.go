@@ -100,7 +100,7 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 				continue
 			}
 			// The team glossary through the Hub (#24907) is new: the old list never had it.
-			if strings.HasPrefix(p, "/api/board/") && strings.Contains(p, "/glossary") {
+			if p == "/api/glossaries" || strings.HasPrefix(p, "/api/board/") && strings.Contains(p, "/glossary") {
 				continue
 			}
 			// The $ skills menu through the Hub (#19430) is new: the old list never had it.

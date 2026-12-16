@@ -1,7 +1,7 @@
 import { serverUrl, personalInboxAllowed, isCloud, splitKey } from './server_base.js';
 import { onAccountForgotten } from './local_store.js';
-const cache = new Map(); let generation = 0;
-onAccountForgotten(() => { generation++; cache.clear(); });
+const cache = new Map(), pageCache = new Map(); let generation = 0;
+onAccountForgotten(() => { generation++; cache.clear(); pageCache.clear(); });
 export const glossaryContext = key => splitKey(key || '');
 export const glossaryWritable = server => !isCloud() && (!server || server === 'local');
 export const glossaryAllowed = server => personalInboxAllowed(server || 'local');
@@ -40,6 +40,24 @@ export async function readGlossary(server, board, fresh = false) {
     })().finally(() => { entry.pending = null; });
     return entry.pending;
 }
+// Decoration shares one owner-only read per computer; values remain keyed by team.
+export async function readPageGlossary(server, board) {
+    if (!board || !glossaryAllowed(server)) return [];
+    const key = server || 'local', current = generation;
+    let pending = pageCache.get(key);
+    if (!pending) {
+        pending = (async () => {
+            const response = await fetch(serverUrl('/api/glossaries', server));
+            if (!response.ok) throw new Error('The glossaries could not be read.');
+            const data = await response.json();
+            return current === generation ? data.teams || {} : {};
+        })();
+        pageCache.set(key, pending);
+    }
+    const teams = await pending;
+    return current === generation && pageCache.get(key) === pending && glossaryAllowed(server) && Object.hasOwn(teams, board) && Array.isArray(teams[board]) ? teams[board] : [];
+}
+document.addEventListener('coral-glossary-changed', () => pageCache.clear());
 export async function writeGlossary(server, board, method, tail, body) {
     if (!glossaryWritable(server)) throw new Error('Change the glossary on its computer.');
     const current = generation;

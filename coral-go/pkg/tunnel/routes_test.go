@@ -895,3 +895,9 @@ func TestChatAttachmentAndTaskDiffReachTheHubForTheOwnerOnly(t *testing.T) {
 	assert.Equal(t, TierNever, Classify("GET", "/api/sessions/live/001/attachment/"+ref+"/x", ""))
 	assert.Equal(t, TierNever, Classify("GET", "/api/board/proj/tasks/12/changes.diff/x", ""))
 }
+
+func TestGlossaryAggregateIsOwnerView(t *testing.T) {
+	_, mode := OwnerRoute("GET", "/api/glossaries")
+	assert.Equal(t, OwnerRefuse, mode)
+	assert.False(t, ForwardsDeviceHeaders("GET", "/api/glossaries"))
+}

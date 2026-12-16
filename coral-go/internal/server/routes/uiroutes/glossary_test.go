@@ -35,6 +35,7 @@ func newGlossaryRig(t *testing.T) *glossaryRig {
 	require.NoError(t, err)
 	h := NewGlossaryHandler(bs)
 	r := chi.NewRouter()
+	r.Get("/api/glossaries", h.ListAll)
 	r.Get("/api/board/{project}/glossary", h.List)
 	r.Post("/api/board/{project}/glossary", h.Add)
 	r.Post("/api/board/{project}/glossary/ask", h.Ask)
@@ -145,4 +146,33 @@ func TestGlossaryAskPostsOneQuestionToTheAuthor(t *testing.T) {
 	assert.Equal(t, 400, code)
 	code, _, _ = g.do("operator", "POST", base, map[string]any{"term": "x", "message_id": 99999})
 	assert.Equal(t, 404, code)
+}
+
+func TestGlossaryPageReadKeepsTeamLists(t *testing.T) {
+	g := newGlossaryRig(t)
+	_, err := g.bs.Subscribe(context.Background(), "beta", "dev-2", "Dev Two", "dev-two", nil, "")
+	require.NoError(t, err)
+	for _, team := range []string{"alpha", "beta"} {
+		code, _, _ := g.do("operator", "POST", "/api/board/"+team+"/glossary", map[string]any{"term": "team phrase", "meaning": team + " meaning"})
+		require.Equal(t, http.StatusCreated, code)
+	}
+	code, _, _ := g.do("Dev One", "GET", "/api/glossaries", nil)
+	require.Equal(t, http.StatusForbidden, code)
+	code, out, _ := g.do("operator", "GET", "/api/glossaries", nil)
+	require.Equal(t, http.StatusOK, code)
+	teams, ok := out["teams"].(map[string]any)
+	require.True(t, ok)
+	require.Contains(t, teams, "alpha")
+	require.Contains(t, teams, "beta")
+	for _, team := range []string{"alpha", "beta"} {
+		found := false
+		for _, raw := range teams[team].([]any) {
+			word := raw.(map[string]any)
+			if word["term"] == "team phrase" {
+				assert.Equal(t, team+" meaning", word["meaning"])
+				found = true
+			}
+		}
+		require.True(t, found, "team-specific word returned for %s", team)
+	}
 }

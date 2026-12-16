@@ -1,6 +1,6 @@
 /* Owner-only, render-time text decoration; all glossary text is untrusted. */
 const { glossaryMatches } = await importOnce('./glossary_match.js');
-const { readGlossary, glossaryAllowed, glossaryWritable, writeGlossary, glossaryContext } = await importOnce('./glossary_data.js');
+const { readPageGlossary, glossaryAllowed, glossaryWritable, writeGlossary, glossaryContext } = await importOnce('./glossary_data.js');
 import { markHidden } from './visible_marks.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -115,7 +115,7 @@ export async function decorateGlossary(root, ctx, options = {}) {
     const refresh = async (onlyIfChanged = false) => {
         if (bindings.get(root) !== binding) return;
         if (!root.isConnected) { binding.observer?.disconnect(); bindings.delete(root); return; }
-        const words = await readGlossary(ctx.server, ctx.board).catch(() => []);
+        const words = await readPageGlossary(ctx.server, ctx.board).catch(() => []);
         if (bindings.get(root) !== binding) return;
         const signature = drawnFor(root, ctx, words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
         binding.observer.disconnect(); draw(root, ctx, words, options); binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });

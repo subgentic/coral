@@ -66,6 +66,7 @@ GET /api/custom-models redact
 GET /api/custom-modes redact
 GET /api/folder-tags redact
 GET /api/folder-tags/{name} redact
+GET /api/glossaries redact
 GET /api/goal-links redact
 GET /api/goals redact
 GET /api/goals/metrics redact
