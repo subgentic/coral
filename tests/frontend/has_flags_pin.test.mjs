@@ -28,3 +28,28 @@ test_('has_flags.js leaves an editor that owns its DOM alone and ignores its own
     for (const where of ['flagElement', 'attach', 'scan']) assert.ok(new RegExp(where + '[^\\n]*\\n?[^\\n]*foreign\\(').test(src), where + ' must check foreign()');
 });
 function test_(name, fn) { fn(); console.log('ok -', name); }
+
+// A goal clock/class update cannot affect body's menu/dialog flags. Relevant
+// class additions AND removals still must update those flags (oldValue matters).
+{
+    const { JSDOM } = await import('jsdom');
+    const dom = new JSDOM('<!doctype html><body><div class="model-chip-menu"></div></body>', { runScripts: 'outside-only' });
+    const w = dom.window, body = w.document.body, row = body.firstElementChild;
+    const drain = () => new Promise(resolve => w.queueMicrotask(() => w.queueMicrotask(resolve)));
+    try {
+        w.eval(src.replace(/\bexport /g, ''));
+        await drain();
+        assert.ok(body.dataset.deep.includes('d-model-menu'));
+        let queries = 0; const query = body.querySelector.bind(body);
+        body.querySelector = selector => { queries++; return query(selector); };
+        row.classList.add('goal-clock-ticked'); await drain();
+        assert.equal(queries, 0, 'an unrelated class must not scan the whole page');
+        row.classList.remove('model-chip-menu'); await drain();
+        assert.ok(!body.dataset.deep?.includes('d-model-menu'), 'removing a watched class clears its flag');
+        row.classList.add('model-chip-menu'); await drain();
+        assert.ok(body.dataset.deep.includes('d-model-menu'), 'adding it restores its flag');
+        row.hidden = true; await drain();
+        assert.ok(!body.dataset.deep?.includes('d-model-menu'), 'non-class dependencies remain watched');
+        console.log('PASS flags ignore unrelated classes and retain additions/removals/hidden behavior');
+    } finally { w.close(); }
+}
