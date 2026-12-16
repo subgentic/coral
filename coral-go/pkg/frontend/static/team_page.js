@@ -173,14 +173,18 @@ function stopItems() {
 /** The team's stop items, last in More under a line (labels follow the team: asleep or not; #15856: Stop agents is no longer a button of its own). */
 function syncStop() {
     const host = $('team-page-more-menu'); if (!host) return;
+    const items = stopItems(), drawn = JSON.stringify(items.map(i => [i.key, i.label, i.hint, i.why, i.danger])), del = $('mb-delete-btn');
+    const removeLast = del?.parentElement === host, tail = removeLast ? del.previousElementSibling : host.lastElementChild;
+    if (host.dataset.stopItems === drawn && tail?.dataset.stop === items.at(-1).key && !(removeLast && del.nextElementSibling)) return; // the status is read many times a second on a busy team: the same items, still last, stay (task #26982)
+    host.dataset.stopItems = drawn;
     for (const old of host.querySelectorAll('[data-stop], .team-more-stop-sep')) old.remove();
     const r = el('hr', 'overflow-menu-divider team-more-stop-sep'); r.dataset.stop = 'sep'; host.append(r);
-    for (const it of stopItems()) {
+    for (const it of items) {
         const b = el('button', `menu-item team-more-stop${it.danger ? ' menu-item-danger' : ''}`); const label = el('span', 'menu-item-text', it.label); if (it.hint && !it.why) label.append(el('span', 'menu-item-hint', it.hint)); b.append(label); b.type = 'button'; b.dataset.stop = it.key;
         if (it.why) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); b.append(' ', el('span', 'overflow-menu-note', it.why)); } b.addEventListener('click', () => { if (it.why) return; importOnce('./menu_button.js').then(x => x.closeMenus()); it.run(); });
         host.append(b);
     }
-    const del = $('mb-delete-btn'); if (del && del.parentElement === host) host.append(del); // Remove team is the very last item, after Stop agents
+    if (del && del.parentElement === host) host.append(del); // Remove team is the very last item, after Stop agents
 }
 
 function buildMore() {
@@ -308,7 +312,8 @@ function syncStatusChip() {
     const chip = shortStatus($('team-page-status')?.textContent); let c = $('team-page-status-chip');
     if (!chip) { c?.remove(); return; }
     if (!c) { c = el('span', 'team-status-chip'); c.id = 'team-page-status-chip'; c.setAttribute('aria-hidden', 'true'); h.after(c); }
-    c.className = `chip team-status-chip ${chip.tone}`;
+    const cls = `chip team-status-chip ${chip.tone}`; if (c.className === cls && c.textContent === chip.text) return; // the same badge is not drawn again
+    c.className = cls;
     c.replaceChildren(el('span', 'team-status-dot'), el('span', 'team-status-words', chip.text)); // the words in a span: with little room the badge is its dot (team_archived.css)
 }
 
@@ -348,7 +353,7 @@ function drawStatusLine(data) {
     const b = $('team-page-health');
     if (b) {
         b.hidden = !shown || uncertainAttention;
-        if (shown && !uncertainAttention) { b.replaceChildren(el('span', 'team-status-dot'), el('span', 'team-health-words', text)); b.firstChild.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', `Team health: ${text}`); b.dataset.n = String(shown); }
+        if (shown && !uncertainAttention && b.dataset.said !== text) { b.dataset.said = text; b.replaceChildren(el('span', 'team-status-dot'), el('span', 'team-health-words', text)); b.firstChild.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', `Team health: ${text}`); b.dataset.n = String(shown); }
     }
     if (s.textContent === text) return; // the same words are not said again
     s.className = `team-page-status ${stopped || uncertainAttention || asleep ? 'unknown' : shown ? 'needs sr-only' : unknown ? 'unknown' : 'well'}`; // Asleep takes the neutral dot, as waiting does

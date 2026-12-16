@@ -7,6 +7,7 @@ const { agentLinkHtml } = await importOnce('./agent_link.js'); // an agent's nam
 /* Moved out of render.js as it was (#3795): no behaviour change. */
 import { formatHourMinute } from './format.js';
 import { morphHtml } from './dom_morph.js';
+importOnce('./dom_morph_keyed.js').catch(() => {}); // a post that arrives while a row is open keeps the other rows (task #26982)
 import { copyText, OPERATOR_ID, isOperatorId, escapeHtml, showToast, escapeAttr, getAgentColor, askBadge, externalMessageBadge, replyWithHtml, hubUserBadge, boardSenderName, renderBoardMessageBody, setBoardMentionNames, highlightMentionsIn, boardMessageColorStyle } from './utils.js';
 import { splitKey, keyLabel, boardFetch, isCloud, LOCAL_SERVER } from './server_base.js';
 

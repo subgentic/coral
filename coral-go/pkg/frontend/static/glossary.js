@@ -100,21 +100,27 @@ function draw(root, ctx, words, options) {
     }
     const tails = new Map(); for (const [parent, proxy] of proxies) { (tails.get(parent) || parent).after(proxy); tails.set(parent, proxy); }
 }
+const printed = new WeakMap(), printOf = words => { let s = printed.get(words); if (s === undefined) printed.set(words, s = JSON.stringify(words)); return s; }; // a board's words as text, made once: every row asks
+/** What the marks of a row depend on beside its own text (which its observer hears): the same answer means there is nothing to draw again. */
+const drawnFor = (root, ctx, words) => [meaningsOn() && glossaryAllowed(ctx.server), isPhoneLayout(), root.classList.contains('mb-open'), root.getClientRects().length > 0, printOf(words)].join('|');
 export async function decorateGlossary(root, ctx, options = {}) {
     if (!root || !ctx.board) return;
     const sp = glossaryContext(ctx.board); ctx = { server: sp.server !== 'local' ? sp.server : ctx.server || sp.server, board: sp.name };
     if (!glossaryAllowed(ctx.server)) return;
     await loadStyles('glossary.css');
-    const old = bindings.get(root); old?.observer.disconnect(); clearTimeout(old?.timer);
+    const old = bindings.get(root);
+    if (old && old.ctx.server === ctx.server && old.ctx.board === ctx.board && !!old.options.opened === !!options.opened && old.options.selector === options.selector) return old.refresh(true); // a list decorates every row on each update: one already marked is left alone (task #26982)
+    old?.observer.disconnect(); clearTimeout(old?.timer);
     const binding = { ctx, options, observer: null, timer: null };
     const refresh = async (onlyIfChanged = false) => {
         if (bindings.get(root) !== binding) return;
         if (!root.isConnected) { binding.observer?.disconnect(); bindings.delete(root); return; }
         const words = await readGlossary(ctx.server, ctx.board).catch(() => []);
         if (bindings.get(root) !== binding) return;
-        const signature = JSON.stringify(words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
+        const signature = drawnFor(root, ctx, words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
         binding.observer.disconnect(); draw(root, ctx, words, options); binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     };
+    const opening = r => r.type === 'attributes' && r.target === root; // the row opened or closed (a phone marks an open row's words only): drawn again if that changes what is drawn
     const mine = r => { // only a change in the words it reads or the nodes that bring them (task #26758): a time or a count ticking elsewhere in the row leaves the drawn words alone
         if (r.type === 'attributes' && r.target.matches('.glossary-word')) return false;
         const sel = options.selector; if (!sel) return true;
@@ -122,9 +128,9 @@ export async function decorateGlossary(root, ctx, options = {}) {
         if (inScope(r.target)) return true;
         return [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel)));
     };
-    binding.observer = new MutationObserver(records => { if (!records.some(mine)) return; clearTimeout(binding.timer); binding.timer = setTimeout(refresh, 40); }); for (const [r,b] of bindings) if (!r.isConnected) { b.observer.disconnect(); clearTimeout(b.timer); bindings.delete(r); } bindings.set(root, binding); binding.refresh = refresh; if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
+    binding.observer = new MutationObserver(records => { const words = records.some(mine); if (!words && !records.some(opening)) return; binding.full ||= words; clearTimeout(binding.timer); binding.timer = setTimeout(() => { const full = binding.full; binding.full = false; refresh(!full); }, 40); }); /* a change of words waiting is not lost to an opening after it */ for (const [r,b] of bindings) if (!r.isConnected) { b.observer.disconnect(); clearTimeout(b.timer); bindings.delete(r); } bindings.set(root, binding); binding.refresh = refresh; if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
 }
-function redrawAll() { for (const [root, b] of bindings) { if (!root.isConnected) { b.observer.disconnect(); bindings.delete(root); } else b.refresh(); } }
+function redrawAll() { for (const [root, b] of bindings) { if (!root.isConnected) { b.observer.disconnect(); bindings.delete(root); } else b.refresh(true); } }
 document.addEventListener('coral-glossary-changed', () => { closeCard(); redrawAll(); });
 document.addEventListener('coral:servers-updated', () => { if (anchor && !glossaryAllowed(wordsOf.get(anchor)?.ctx.server)) closeCard(); redrawAll(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawAll(); });
