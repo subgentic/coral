@@ -24,7 +24,7 @@ const MOCK = `(() => {
  for(let i=0;i<5;i++)for(const mode of ['cold','warm']){
  if(mode==='cold')await client.Network.clearBrowserCache();
  const start=Date.now();await Page.navigate({url:BASE+'/inbox/goals'});await Page.loadEventFired();await install();await coralReady(ev);
- await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-head').length===224`,'all 224 goal rows',30000);
+ await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-head').length===224`,'all 224 goal rows',30000,`({rows:document.querySelectorAll('.goal-decision-head').length,trackers:[...document.querySelectorAll('.goal-decision-tracker')].map(r=>({busy:r.getAttribute('aria-busy'),rows:r.querySelectorAll('.goal-decision-head').length})),requests:window.__goalPerf.requests})`);
  await ev(framesJs(3));
  const data=await ev(`(()=>{const p=window.__goalPerf,goals=p.requests.filter(r=>r.path==='/api/goals'),begin=Math.min(...goals.map(r=>r.end));return {long:p.long.filter(t=>t.start>=begin),goals,asks:p.requests.filter(r=>r.path==='/api/operator-asks').length,counts:p.requests.filter(r=>r.path==='/api/team-artifacts').length,nodes:document.querySelector('#group-table-view').querySelectorAll('*').length};})()`);
  measurements.push({mode,run:i+1,content:Date.now()-start,maxTask:Math.max(0,...data.long.map(t=>t.duration)),...data});

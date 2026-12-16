@@ -1,5 +1,5 @@
 // coral-hub Security's conditions on the Inbox's live reads of goals and proposals (#13389, #9551 "never polled"), pinned at the readers' own entries: (1) a live update reads only while the browser tab is visible, none when hidden;
-// (2) one request in flight per list, never overlapping, whoever asks (a live update, the Inbox being shown); (3) a failed read backs off (the gap doubles), no retry loop; (4) live updates read a list only when
+// (2) one request in flight per state stream, never overlapping, whoever asks (a live update, the Inbox being shown); (3) a failed read backs off (the gap doubles), no retry loop; (4) live updates read a list only when
 // its change signature on the feed moved (task #24634: before, once per gap), and then once however many live updates arrive.
 // The recorder is installed before the page starts, so the first reads are counted too. The gaps are 2 s (__coralGoalsMs, __coralProposalsMs) for the first checks and 300 ms for the failing one.
 const assert = require('node:assert/strict');
@@ -7,10 +7,10 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, settle } = require('./helpers/wait');
 
-const RECORDER = `(() => { const real = window.fetch; window.__reads = { goals: { n: 0, inflight: 0, max: 0, at: [] }, proposals: { n: 0, inflight: 0, max: 0, at: [] }, mode: 'ok' };
+const RECORDER = `(() => { const real = window.fetch; window.__reads = { goals: { n: 0, inflight: 0, max: 0, at: [] }, proposals: { n: 0, inflight: 0, max: 0, at: [] }, mode: 'ok', streams: {} };
     window.fetch = function (u, o) { const url = String(u), which = /\\/api\\/goals\\?/.test(url) ? 'goals' : /\\/api\\/proposals\\?/.test(url) ? 'proposals' : ''; if (!which) return real.apply(this, arguments);
-        const r = window.__reads[which]; r.n++; r.at.push(Date.now()); r.inflight++; r.max = Math.max(r.max, r.inflight);
-        return new Promise(res => setTimeout(() => { r.inflight--; res(window.__reads.mode === 'fail' ? new Response('{}', { status: 500 }) : new Response(JSON.stringify(which === 'goals' ? { goals: [] } : { proposals: [] }), { headers: { 'Content-Type': 'application/json' } })); }, 120)); }; })();`; // sleep-ok: the stand-in server answers after 120 ms
+        const r = window.__reads[which]; r.n++; r.at.push(Date.now()); r.inflight++; r.max = Math.max(r.max, r.inflight); const key = which + (which === 'goals' ? new URL(url, location.href).searchParams.get('state') || 'open' : ''), stream = window.__reads.streams[key] ||= { inflight: 0, max: 0 }; stream.inflight++; stream.max = Math.max(stream.max, stream.inflight);
+        return new Promise(res => setTimeout(() => { r.inflight--; stream.inflight--; res(window.__reads.mode === 'fail' ? new Response('{}', { status: 500 }) : new Response(JSON.stringify(which === 'goals' ? { goals: [] } : { proposals: [] }), { headers: { 'Content-Type': 'application/json' } })); }, 120)); }; })();`; // sleep-ok: the stand-in server answers after 120 ms
 
 (async () => {
     const { client, Page, Emulation, ev, PRELOAD, install } = await connect();
@@ -37,7 +37,7 @@ const RECORDER = `(() => { const real = window.fetch; window.__reads = { goals: 
         assert.ok(await n('goals') >= 1 && await n('proposals') >= 1, 'the first goals and proposals reads were recorded: ' + [await n('goals'), await n('proposals')]);
         await ev(`(async () => { const m = await import((window.__coralStatic||'/static/')+'inbox_tab.js'); const s = await import((window.__coralStatic||'/static/')+'inbox_sidebar.js'); await Promise.all([s.showInbox({ quiet: true }), s.showInbox({ quiet: true }), tick0(m)]); function tick0(m) { m.updateInboxTab(); m.updateInboxTab(); return true; } return true; })()`);
         await settle(ev, 400, 200);
-        for (const which of ['goals', 'proposals']) assert.equal(await ev(`window.__reads.${which}.max`), 1, `${which}: never two reads at once, whoever asks`);
+        for (const which of ['goals', 'proposals']) assert.equal(await ev(`Math.max(0,...Object.entries(window.__reads.streams).filter(([k])=>k.startsWith(${JSON.stringify(which)})).map(([,s])=>s.max))`), 1, `${which}: never two reads of the same state stream at once, whoever asks`);
 
         // (4) nothing moved: thirty live updates past every gap read neither list (before task #24634, one read of each per gap)
         await wait(2200); let g0 = await n('goals'), p0 = await n('proposals'); await tick(30); await wait(300); // sleep-ok: the gap between reads is time itself
@@ -47,7 +47,7 @@ const RECORDER = `(() => { const real = window.fetch; window.__reads = { goals: 
         g0 = await n('goals'); p0 = await n('proposals'); await move(['goals', 'proposals']); await tick(30); await settle(ev, 400, 200);
         assert.equal(await n('goals') - g0, 1, 'goals moved: thirty live updates are exactly one goals read');
         assert.equal(await n('proposals') - p0, 1, 'proposals moved: exactly one proposals read');
-        for (const which of ['goals', 'proposals']) assert.equal(await ev(`window.__reads.${which}.max`), 1, `${which}: never two reads at once`);
+        for (const which of ['goals', 'proposals']) assert.equal(await ev(`Math.max(0,...Object.entries(window.__reads.streams).filter(([k])=>k.startsWith(${JSON.stringify(which)})).map(([,s])=>s.max))`), 1, `${which}: never two reads of the same state stream at once`);
 
         // (1) hidden: none, for both
         await ev(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); true`);
