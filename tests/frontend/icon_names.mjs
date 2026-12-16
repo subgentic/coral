@@ -1,7 +1,7 @@
 // Which Material Icons the dashboard's own source can show (#3973). The icon font is a ligature font: an element's TEXT is the icon's
 // name ("close", "arrow_back"), so a name left out of the font's subset renders as plain text. This scans every dashboard source
 // file for anything that could be an icon name or an icon's code point and returns the set of icons the subset must keep. It is a
-// SUPERSET on purpose (any whole string or element text that equals a ligature name counts, whatever it is used for), so a word that
+// SUPERSET on purpose (any whole string or element text that equals a ligature name counts, unless it is only compared), so a word that
 // merely looks like an icon costs a few bytes and a real icon is never missed. A name assembled at run time ('arrow_' + dir) is the
 // one thing a scan cannot see: icon_subset_browser.test.js checks the rendered dashboard for that.
 //   node icon_names.mjs          prints the names, one per line
@@ -25,12 +25,11 @@ function walk(dir, out = []) {
 
 /** Everything in `src` that is a whole string literal or the whole text of an element: the places an icon name is written. */
 export function candidates(src, filename = '') {
-    // #13756: Marked's lexer token comparison is not icon text. Exclude only these
-    // comparisons in the Markdown model; a list icon in any file (including this
-    // model's textContent or markup) must still count. Keep the startup font intact.
-    if (filename.replaceAll('\\', '/').endsWith('/static/artifact_markdown_model.js')) {
-        src = src.replace(/\b(?:[a-zA-Z_$][\w$]*\.)?type\s*===\s*(['"])list\1/g, match => match.replace(/(['"])list\1/, "''"));
-    }
+    // A compared string is never drawn: an icon's name is written where it is put on the page, not where it is tested for
+    // (pointerType !== 'mouse' #27056, Marked's type === 'list' #13756). `>=` and `<=` are not comparisons with a string here.
+    src = src.replace(/([=!]==?)\s*(['"`])[a-z0-9_]{1,40}\2/g, "$1 ''")
+        .replace(/(['"`])[a-z0-9_]{1,40}\1(\s*[=!]==?)/g, "''$2")
+        .replace(/\bcase\s+(['"`])[a-z0-9_]{1,40}\1\s*:/g, "case '':");
     // An ARIA role or attribute value is never an icon's text (role="list", setAttribute('role', 'list'), setAttribute('aria-autocomplete', 'list')): left out, so the roles the pages need do not pull the icons named like them into the font (#5813).
     src = src.replace(/\baria-autocomplete\s*=\s*(["'])[a-z]+\1/g, 'aria-autocomplete=').replace(/\brole\s*=\s*(["'])[a-z]+\1/g, 'role=').replace(/(['"])role\1\s*,\s*(['"])[a-z]+\2/g, "'role', ''").replace(/(['"])aria-[a-z]+\1\s*,\s*(['"])[a-z]+\2/g, "'aria-', ''");
     // A value named by a `source` or `package_source` key or comparison is a setting's name, never an icon's text (the package source 'upload' is not the Material icon of that name, #15691).
@@ -45,7 +44,8 @@ export function candidates(src, filename = '') {
     const found = new Set();
     for (const m of src.matchAll(/(['"`])([a-z0-9_]{1,40})\1/g)) found.add(m[2]);                  // 'close'
     for (const m of src.matchAll(/>\s*([a-z0-9_]{1,40})\s*</g)) found.add(m[1]);                   // <span class="material-icons">close</span>
-    for (const m of src.matchAll(/=\s*([a-z0-9_]{1,40})\s*[;,)]/g)) found.add(m[1]);               // textContent = close (rare)
+    // An unquoted word after = is markup (data-icon=close), never a string in a script: there it is a variable (const g = gesture; #26994).
+    if (!/\.m?js$/.test(filename)) for (const m of src.matchAll(/=\s*([a-z0-9_]{1,40})\s*[;,)]/g)) found.add(m[1]);
     for (const m of src.matchAll(/icon[A-Za-z]*\s*[:=]\s*['"`]([a-z0-9_ ]{1,40})['"`]/g)) for (const w of m[1].split(' ')) found.add(w);
     return found;
 }
