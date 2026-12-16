@@ -6,8 +6,8 @@
     #mobile-agent-list[data-phone-teams] .phone-bar { display: flex; min-height: 50px; height: auto; padding: 0 4px; gap: 0; flex-wrap: wrap; border-bottom: 1px solid var(--border-color); }
     #mobile-agent-list[data-phone-teams] .phone-bar-title { display: flex; flex: 0 0 auto; padding: 2px; border: 1px solid var(--border-color); border-radius: 9px; height: 32px; font-size: var(--fs-md); align-items: center; }
     .phone-teams-toggle button { display: block; position: relative; isolation: isolate; border: 0; background: none; color: var(--text-muted); padding: 0 7px; min-width: 44px; min-height: 44px; border-radius: 7px; font: inherit; font-weight: var(--fw-strong); }
-    .phone-teams-toggle button[aria-pressed="true"] { color: var(--text-primary); }
-    .phone-teams-toggle button[aria-pressed="true"]::before { content: ''; position: absolute; inset: 8px 0; z-index: -1; border-radius: inherit; background: var(--bg-tertiary); }
+    .phone-teams-toggle button[aria-pressed="true"] { color: var(--text-on-accent); }
+    .phone-teams-toggle button[aria-pressed="true"]::before { content: ''; position: absolute; inset: 8px 0; z-index: -1; border-radius: inherit; background: var(--accent-dim); }
     #mobile-agent-list[data-phone-teams] .phone-menu-btn, #mobile-agent-list[data-phone-teams] .phone-account-btn { flex: none; width: 44px; min-width: 44px; height: 44px; }
     .phone-teams-tools { display: flex; margin-left: auto; }
     .phone-teams-tools button { width: 44px; height: 44px; padding: 0; border: 0 solid transparent; background: none; color: var(--text-secondary); font-size: var(--fs-2xl); }
