@@ -16,5 +16,6 @@ export function leaveTextBox(e, form, written) {
     e.preventDefault(); e.stopPropagation();
     form.tabIndex = -1; form.setAttribute('aria-label', 'Your words are kept');
     form.focus({ preventScroll: true });
+    form.addEventListener('blur', () => form.removeAttribute('aria-label'), { once: true }); // said once: it is not the form's name (task #26985)
     return true;
 }

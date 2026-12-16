@@ -177,7 +177,14 @@ export function attachComments(dialog, body, host, opts = {}) {
         st.visibilitySet = true;
         setSheet(opts.initialOpen ?? remembered() ?? (st.video ? true : false));
         const kept = !st.composing && st.data.canComment && !st.data.locked && written.get(fileKeyOf(st));
-        if (kept) { written.delete(fileKeyOf(st)); st.composing = kept; if (kept.parentId != null || kept.editId) st.active = kept.parentId ?? kept.editId; setSheet(true); }
+        if (kept) { written.delete(fileKeyOf(st)); st.composing = stillThere(kept); if (st.composing === kept && (kept.parentId != null || kept.editId)) st.active = kept.parentId ?? kept.editId; setSheet(true); }
+    }
+    /** A kept edit or reply whose comment was deleted meanwhile has nowhere to go: its words become a new comment, and the box says so (task #26985). An edit's pictures were the deleted comment's; a reply's go along. */
+    function stillThere(cm) {
+        const id = cm.parentId ?? cm.editId;
+        if (id == null || st.data.comments.some(c => c.id === id && !c.deleted)) return cm;
+        if (cm.editId) cm.tray?.destroy();
+        return { anchor: opts.wholeAnchor ? opts.wholeAnchor() : { whole: true }, draft: cm.draft, tray: cm.editId ? undefined : cm.tray, orphan: cm.editId ? 'you were editing' : 'you were replying to' };
     }
     const keepWriting = () => { if (st.hex && isWritten(st.composing)) written.set(fileKeyOf(st), st.composing); st.composing = null; };
     let pendingRead = null;

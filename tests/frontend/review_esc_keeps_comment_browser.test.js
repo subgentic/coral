@@ -1,6 +1,7 @@
 // Esc in a comment box keeps what was typed (task #26952, beta walk #26630 M2: "Esc in the Needs you comment box closes the review window and throws away the typed text"). On a real file for review, at 1280 and 390,
 // for each box a person can type in (the whole document, a passage, a reply, an edit, What should change?): the first Esc leaves the box with its words, the second closes the window, and the file opened again shows the
 // words in that box. Another file opened in between does not show them. Cancel still drops them.
+// Task #26985: the form is called "Your words are kept" only while the focus is on it; and the words of an edit or a reply whose comment was deleted meanwhile come back as a new comment, with a note, and can be saved.
 const os = require('node:os');
 const { connect } = require('./agent_view_harness');
 const { removeBoards, killSessions } = require('./helpers/board_cleanup');
@@ -58,7 +59,13 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 await esc();
                 check(await ev(`!!${V} && ${box}?.value === ${JSON.stringify(words)}`), `${at}: the first Esc keeps the window and the words`);
                 check(await ev(`document.activeElement !== ${box} && !!${V}?.contains(document.activeElement)`), `${at}: the first Esc leaves the box, and the focus stays in the window`);
+                const name = `${box}?.closest('form')?.getAttribute('aria-label')`;
+                check(await ev(`${name} === 'Your words are kept'`), `${at}: the first Esc says the words are kept`);
                 if (kind === 'whole document') await shot(`esc-first-${w}`);
+                await ev(`${box}.focus(); true`); await ev(framesJs(2));
+                check(await ev(`${name} === null`), `${at}: back in the box, the form is not called that any more`);
+                await esc();
+                check(await ev(`${name} === 'Your words are kept' && ${box}?.value === ${JSON.stringify(words)}`), `${at}: Esc again in the box says it again`);
                 for (let i = 0; i < 2 && await ev(`!!${V}`); i++) await esc(); // a phone's sheet is a layer of its own: it may take one more
                 check(await ev(`!${V}`), `${at}: Esc again closes the window`);
                 if (await ev(`!!${V}`)) await ev(`${V}.querySelector('.artifact-viewer-close').click(); true`);
@@ -74,6 +81,22 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 await open(hex);
                 check(await ev(`![...${V}.querySelectorAll('textarea')].some(t => t.value.trim())`), `${at}: Cancel drops them`);
                 await ev(`${V}.querySelector('.artifact-viewer-close').click(); true`);
+            }
+            for (const kind of ['edit', 'reply']) { // the comment is deleted while its edit or reply waits
+                const at = `${w} ${kind} of a deleted comment`, words = `orphan ${kind}`, k = kinds[kind], box = `${V}?.querySelector(${JSON.stringify(k.box)})`, fresh = `[...(${V}?.querySelectorAll('.ac-composer .ac-input') || [])].find(t => !t.closest('.ac-card'))`;
+                const list = await api('GET', `/api/artifacts/${hex}/comments?board=${B}`), target = list.body.comments.find(c => !c.deleted && c.body === 'Is Friday firm?');
+                await open(hex); await k.start(); await waitFor(`!!${box}`, at + ': the box', 5000);
+                await ev(`${box}.focus(); ${box}.select(); true`); await Input.insertText({ text: words }); await ev(framesJs(3));
+                for (let i = 0; i < 3 && await ev(`!!${V}`); i++) await esc();
+                const gone = await api('DELETE', `/api/artifacts/${hex}/comments/${target.id}?board=${B}`); check(gone.status < 300, `${at}: deleted (${gone.status})`);
+                await open(hex);
+                check(await waitFor(`${fresh}?.value === ${JSON.stringify(words)} && ${fresh}.getClientRects().length > 0`, at + ': back', 5000).then(() => true, () => false), `${at}: the words are back as a new comment`);
+                check(await ev(`(() => { const t = ${fresh}, n = t?.closest('form').querySelector('.ac-orphan-note'); return !!n && /was deleted/.test(n.textContent) && n.getClientRects().length > 0 && t.getAttribute('aria-describedby').split(' ').includes(n.id); })()`), `${at}: a note says the comment was deleted`);
+                await shot(`orphan-${kind}-${w}`);
+                await ev(`${fresh}?.closest('form').requestSubmit(); true`);
+                check(await waitFor(`!${fresh}?.value && (${V}?.querySelector('.ac-panel').textContent || '').includes(${JSON.stringify(words)})`, at + ': saved', 5000).then(() => true, () => false), `${at}: they can be saved`);
+                await ev(`${V}?.querySelector('.artifact-viewer-close').click(); true`);
+                await api('POST', `/api/artifacts/${hex}/comments?board=${B}`, { body: 'Is Friday firm?', anchor: { whole: true } });
             }
         }
     } finally {
