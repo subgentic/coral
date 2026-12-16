@@ -37,7 +37,7 @@ async function run(width, height, mobile) {
         await waitFor(`!!document.getElementById('chat-status-bar')`, 'the status line');
         const mode = await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`);
         assert.equal(mode, 'cloud', "the page is the Hub's");
-        await waitFor(`(async () => { const base = window.__coralStatic || '/static/', ta = await import(base + 'team_availability.js'); return ta.getCachedAgentAvailability({ session_id: 'hub-agent-2', name: 'hub-agent-2', server: 'm2', board_project: 'qa-team' })?.availability === 'task_idle'; })()`, 'the page holds the team status that says task_idle', 8000);
+        await waitFor(`(async () => { const base = window.__coralStatic || '/static/', ta = await import(base + 'team_availability.js'); return ta.getCachedAgentAvailability({ session_id: 'hub-agent-2', name: 'hub-agent-2', server: 'm2', board_project: 'qa-team' })?.availability === 'task_idle'; })()`, 'the page holds the team status that says task_idle');
         // open another agent and come back, so the line is drawn from the row and the status the page now holds
         await ev(`window.selectLiveSession('hub-agent-0', 'claude', 'hub-agent-0', 'm1'); true`);
         await ev(`window.selectLiveSession('hub-agent-2', 'claude', 'hub-agent-2', 'm2'); true`);
