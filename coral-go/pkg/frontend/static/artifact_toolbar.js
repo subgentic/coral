@@ -11,7 +11,7 @@ const wiredEscape = new WeakSet();
 export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
     const pane = document.getElementById('preview-pane');
     if (pane && close) {
-        tab.onPreviewClose = tab.options.onClose || (() => { if (tab.opener?.isConnected) tab.opener.focus({ preventScroll: true }); });
+        tab.onPreviewClose = tab.options.onClose || (() => { const el = tab.opener; if (el?.isConnected) { if (el.tabIndex < 0) el.tabIndex = -1; el.focus({ preventScroll: true }); } });
         pane.onArtifactEscape = e => {
             if (e.key !== 'Escape') return false;
             if (document.querySelector('.preview-tab.active')?.dataset.tabId !== String(tab.id) || !pane.getClientRects().length || e.target.closest?.('.xterm')) return false;

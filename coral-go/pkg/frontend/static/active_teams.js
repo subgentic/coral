@@ -40,8 +40,14 @@ export function pick(entries) {
     return shown;
 }
 
-/** Show all teams, or only the active ones: the choice every list shares. */
-export function toggleShowAll() { browserLocal.set(KEY, showingAll() ? 'false' : 'true'); redrawLiveList(); }
+/** Show all teams, or only the active ones: the choice every list shares. Keeps focus on the fold button when toggled by keyboard (Space/Enter, #26953 S1). */
+export function toggleShowAll() {
+    const active = document.activeElement?.closest?.('[data-on-click="teams-show-all"]');
+    const list = active?.closest('#live-sessions-list, #mobile-agent-list');
+    browserLocal.set(KEY, showingAll() ? 'false' : 'true');
+    redrawLiveList();
+    if (active) (list || document).querySelector('[data-on-click="teams-show-all"]')?.focus({ preventScroll: true });
+}
 
 
 registerActions({
