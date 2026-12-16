@@ -31,6 +31,7 @@ import (
 	"github.com/subgentic/coral/internal/loginpath"
 	"github.com/subgentic/coral/internal/logrotate"
 	"github.com/subgentic/coral/internal/logsafe"
+	"github.com/subgentic/coral/internal/mountedcoral"
 	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/secrets"
 	"github.com/subgentic/coral/internal/server/routes"
@@ -424,6 +425,7 @@ func main() {
 	// and the self-test print nothing of a server's (#3506).
 	// A Coral not started from a shell (Finder, a launcher, a login item) has the system's bare PATH: it gets the folders its user's login shell has, behind its own, before the PATH is logged (#15072).
 	loginpath.Widen()
+	mountedcoral.StripProcessPath() // no agent inherits a Coral that was opened from a disk image (#27089)
 	// The PATH is logged here once, with the home folder as "~" (logsafe); no other line carries it.
 	log.Printf("[STARTUP] coral server starting%s pid=%d go=%s os=%s arch=%s exe=%q %s",
 		config.FlavorNote(), os.Getpid(), runtime.Version(), runtime.GOOS, runtime.GOARCH, logsafe.Path(mustExecutable()), logsafe.PathSummary())

@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/subgentic/coral/internal/mountedcoral"
 	"github.com/subgentic/coral/internal/secfile"
 )
 
@@ -16,7 +17,8 @@ import (
 //
 // envFile is $CLAUDE_ENV_FILE (empty: the CLI offers none, nothing is done); dir is the folder this hook runs from, the bundle's tools folder. Nothing is written when dir holds
 // no coral-agent or coral-board (a hook run from somewhere else must not pin an arbitrary folder), on Windows (a different path syntax; the launch line covers it), or when
-// the line is already there (SessionStart fires again on a resume, a clear and a compaction).
+// that line is already the file's last pin (SessionStart fires again on a resume, a clear and a compaction). The last line wins in the shell, so a session that was once pinned
+// to another folder is put right by the next start. A hook that runs from a Coral opened from a disk image pins the installed app's folder, when there is one (#27089).
 func PinToolsPath(envFile, dir string) error {
 	if envFile == "" || dir == "" || runtime.GOOS == "windows" {
 		return nil
@@ -24,8 +26,11 @@ func PinToolsPath(envFile, dir string) error {
 	if !hasTool(dir, "coral-agent") && !hasTool(dir, "coral-board") {
 		return nil
 	}
+	if mountedcoral.Is(dir) && (hasTool(installedToolsDir, "coral-agent") || hasTool(installedToolsDir, "coral-board")) {
+		dir = installedToolsDir
+	}
 	line := pinLine(dir)
-	if old, err := os.ReadFile(envFile); err == nil && strings.Contains(string(old), line) {
+	if old, err := os.ReadFile(envFile); err == nil && lastPin(string(old)) == line {
 		return nil
 	}
 	f, err := secfile.OpenNoFollow(envFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
@@ -37,6 +42,20 @@ func PinToolsPath(envFile, dir string) error {
 		werr = cerr
 	}
 	return werr
+}
+
+// installedToolsDir is the installed app's tools folder; a variable so a test names its own.
+var installedToolsDir = "/Applications/Coral.app/Contents/MacOS"
+
+// lastPin is the last line of the env file that has pinLine's form, or "".
+func lastPin(file string) string {
+	last := ""
+	for _, l := range strings.SplitAfter(file, "\n") {
+		if strings.HasPrefix(l, "export PATH='") && strings.HasSuffix(l, `':"$PATH"`+"\n") {
+			last = l
+		}
+	}
+	return last
 }
 
 // pinLine is the shell line: dir quoted as a literal, only $PATH expanded.
