@@ -1,0 +1,23 @@
+/* The divider stays between the agent list and the expanded panel. */
+.main-row.dock-full > #main-stage,
+.main-row.dock-full :is(#preview-dock-btn, #preview-max-btn) { display: none; }
+.main-row.dock-full > #agentic-state { flex: 1; max-width: none; }
+#task-bar-resize-handle[tabindex="0"] { touch-action: none; }
+.main-row.dock-full > #task-bar-resize-handle {
+    width: 12px;
+    display: grid;
+    place-items: center;
+    z-index: 3;
+}
+.main-row.dock-full > #task-bar-resize-handle::after {
+    width: 4px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    background: var(--text-primary);
+    opacity: 1;
+}
+@media (forced-colors: active) {
+    .main-row.dock-full > #task-bar-resize-handle::after { background: Canvas; }
+}
+#task-bar-resize-handle:focus-visible { outline: 2px solid var(--accent); z-index: 3; }
+#task-bar-resize-handle:focus-visible + #agentic-state { transition: none; }

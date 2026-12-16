@@ -1,5 +1,6 @@
 /* Sidebar drag-to-resize functionality */
 
+import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { fitTerminal } from './xterm_renderer.js';
 import { makeDraggable } from './draggable.js';
@@ -29,39 +30,27 @@ export function initSidebarResize() {
 
 /* Task bar drag-to-resize functionality */
 
-const AGENTIC_MIN_WIDTH = DOCK_MIN_WIDTH;
-const maxAgenticWidth = dockMaxWidth; // the limits are shared with a goal page's task column (dock_resize.js)
-
+/** Restore the split before paint. The drag and full-width state load with the open panel. */
+let splitter;
 export function initTaskBarResize() {
-    const handle = document.getElementById("task-bar-resize-handle");
-    const taskBar = document.getElementById("agentic-state");
-    const liveBody = document.querySelector(".main-row"); // the row the views and the sidebar share (#4539)
-
-    if (!handle || !taskBar || !liveBody) return;
-
+    const handle = document.getElementById('task-bar-resize-handle');
+    if (!handle) return;
     applyDockWidth();
-
     makeDraggable(handle, {
         cursor: 'col-resize',
-        onMove: (e) => {
-            const rect = liveBody.getBoundingClientRect();
-            const newWidth = rect.right - e.clientX;
-            return Math.min(Math.max(newWidth, AGENTIC_MIN_WIDTH), maxAgenticWidth(liveBody));
-        },
-        onFlush: (v) => { taskBar.style.width = v + "px"; },
-        onEnd: (v) => {
-            if (v != null) browserLocal.set(dockKey('coral-taskbar-width'), Math.round(v));
-        },
+        canDrag: () => !!splitter,
+        onMove: e => splitter.move(e),
+        onFlush: width => splitter.apply(width),
+        onEnd: width => { if (width !== null) browserLocal.set(dockKey('coral-taskbar-width'), width); },
     });
 }
 
-/** The width this kind of page last had (the CSS width when it has none). */
 function applyDockWidth() {
     const taskBar = document.getElementById("agentic-state");
     if (!taskBar) return;
     const saved = browserLocal.get(dockKey('coral-taskbar-width'));
     const w = saved ? parseInt(saved, 10) : 0;
-    taskBar.style.width = w >= AGENTIC_MIN_WIDTH ? Math.min(w, maxAgenticWidth(document.querySelector(".main-row"))) + "px" : '';
+    taskBar.style.width = w >= DOCK_MIN_WIDTH ? Math.min(w, dockMaxWidth(document.querySelector(".main-row"))) + "px" : '';
 }
 
 /* Agentic block resize (top/bottom split) */
@@ -304,6 +293,7 @@ export function toggleAgenticPanel(forceState) {
 }
 
  function _syncPanelToggleBtn(isOpen) {
+    if (isOpen && !splitter && document.body.dataset.dockPage) importOnce('./agent_splitter.js').then(m => { splitter = m; }).catch(() => {});
     document.body.setAttribute('data-dock-open', isOpen ? '1' : '0'); // for the page's own layout (the board's toolbar makes room when the sidebar is open)
     const btn = document.getElementById('panel-toggle-btn');
     if (btn) { btn.classList.toggle('active', isOpen); btn.setAttribute('aria-pressed', isOpen ? 'true' : 'false'); }
@@ -375,7 +365,7 @@ const CHAT_MIN_WIDTH = 480;
 let autoRailed = false;
 function fitColumns() {
     const layout = document.querySelector('.layout'), sidebar = document.querySelector('.sidebar'), panel = document.getElementById('agentic-state');
-    if (!layout || !sidebar) return;
+    if (!layout || !sidebar || panel?.parentElement?.classList.contains('dock-full')) return;
     const wide = !isPhoneLayout() && window.innerWidth >= 1024; // under 1024 the sidebar is a drawer (mobile.css) and has no rail
     const dock = panel && !panel.classList.contains('collapsed') ? panel.offsetWidth : 0;
     const railed = layout.classList.contains('sidebar-collapsed');

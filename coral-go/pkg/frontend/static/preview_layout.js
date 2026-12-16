@@ -56,7 +56,7 @@ export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath,
 
     const _isMobile = () => isPhoneLayout();
     const _effectiveDock = () => {
-        if (_isMobile()) return 'bottom';
+        if (_isMobile() || document.querySelector('.main-row.dock-full')) return 'bottom';
         const room = document.querySelector('.live-body')?.getBoundingClientRect().width || window.innerWidth;
         // Keep the chosen column preference, but a task must leave a readable chat beside it (#8905), unless the person expanded it into the column themselves (#9076).
         if (_dock === 'column' && !_maximised && !_taskExpanded && room - _clampColumnWidth(_paneWidth) - HANDLE_W < 420) return 'bottom';
