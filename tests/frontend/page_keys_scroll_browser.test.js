@@ -32,11 +32,10 @@ const BASE = require('./test_base').BASE;
     await waitStable(ev,`${SC}.scrollHeight`,`${width}: ${name} has drawn`,500);
     sweep: for(const where of ['middle','left edge']){
      for(const key of Object.keys(KEYS)){
-      // A tall end so the page scrolls whatever it holds; put back if a redraw took it.
-      await ev(`(()=>{const s=${SC};if(!s.querySelector(':scope > .t27057')){const d=document.createElement('div');d.className='t27057';d.style.cssText='min-height:3000px;flex:0 0 3000px';s.appendChild(d);}document.activeElement?.blur?.();s.scrollTop=0;})()`);
-      // A point of plain content inside the scroller: not a control, a row or anything that takes the click.
-      const POINT=`(()=>{const s=${SC},r=s.getBoundingClientRect(),h=Math.min(r.bottom,innerHeight)-r.top;const bad=e=>!e||!s.contains(e)||e.closest('button,a,input,textarea,select,summary,label,tr,[data-on-click],[tabindex]:not(${sel},#main-stage)');
-       const xs=${where==='middle'?'[r.width/2,r.width*0.7,r.width*0.3,r.width*0.9]':'[3,6,10,16]'};for(const fy of [0.5,0.65,0.8,0.35,0.9,0.2,0.97])for(const dx of xs){const x=r.left+dx,y=r.top+h*fy;if(!bad(document.elementFromPoint(x,y)))return{x,y};}return null;})()`;
+      // A plain block at the top to click, whatever the page holds, and a tall end so it scrolls; put back if a redraw took them.
+      const POINT=`(()=>{const s=${SC};if(!s)return null;const add=(cls,h,first)=>{let d=s.querySelector(':scope > .'+cls);if(!d){d=document.createElement('div');d.className=cls;d.style.cssText='min-height:'+h+'px;flex:0 0 '+h+'px;grid-column:1/-1';first?s.prepend(d):s.append(d);}return d;};
+       const plain=add('t27057-top',120,true);add('t27057-end',3000,false);s.scrollTop=0;const r=plain.getBoundingClientRect(),x=${where==='middle'?'r.left+r.width/2':'r.left+3'},y=r.top+r.height/2;return document.elementFromPoint(x,y)===plain?{x,y}:null;})()`;
+      await ev(`document.activeElement?.blur?.(); true`);
       await waitFor(`!!${POINT}`,`${width}: ${name}: a plain ${where} point`,8000);const p=await ev(POINT);
       await click(p);await press(key);
       try{await waitStable(ev,`${SC}.scrollTop`,`${width}: ${name}: ${key} after a ${where} click`,200,{accept:y=>y>0,timeout:2000});}
