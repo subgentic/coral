@@ -47,7 +47,9 @@ const BASE = require('./test_base').BASE;
         await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Writer', job_title: 'Writer', session_name: `${live.agent_type}-${author.sid}` });
         // the items to find are the oldest; what comes after them fills more than a page
         await upload(`${W}-screen-14.md`, `# ${W} screen 14`); const file = `${W}-screen-28.md`, hex = await upload(file, `# ${W} screen 28`);
-        const old = await upload(`${W}-plan.md`, `# ${W} plan, first`); await upload(`${W}-plan.md`, `# ${W} plan, second`, old);
+        const old = await upload(`${W}-plan.md`, `# ${W} plan, first`), second = Math.floor(Date.now() / 1000);
+        while (Math.floor(Date.now() / 1000) === second) await ev(framesJs(3)); // an upload's time is kept to the second, and the newest version is told by it
+        await upload(`${W}-plan.md`, `# ${W} plan, second`, old);
         for (let i = 0; i < 60; i++) await upload(`live-${i}.md`, `# live ${i} ${B}`);
         let msg = 0;
         for (let i = 0; i < 130; i++) { const r = await api('POST', `/api/board/${B}/messages`, { subscriber_id: 'Writer', content: i === 5 || i === 60 ? `${W} note ${i}: the billing export moved` : `Update ${i}: still working` }); assert.ok(r.status < 300, JSON.stringify(r)); if (i === 5) msg = r.data.id; }
