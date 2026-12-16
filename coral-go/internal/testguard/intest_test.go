@@ -53,6 +53,30 @@ func TestShippedBinariesDoNotLinkTesting(t *testing.T) {
 	}
 }
 
+// The census above asks one toolchain, and net/http/httptest only links the testing package in some Go releases (a Windows box on a newer Go failed it while CI on the pinned Go passed). So also refuse the cause on any toolchain:
+// no production file of Coral imports net/http/httptest (its recorder is a few lines; routes has replyRecorder).
+func TestNoProductionFileImportsHttptest(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go list")
+	}
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("no go command to ask")
+	}
+	cmd := exec.Command(goBin, "list", "-tags", "dev fts5", "-f", "{{.ImportPath}} {{join .Imports \" \"}}", "../../...")
+	out, err := cmd.Output()
+	require.NoError(t, err)
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && strings.HasSuffix(fields[0], "/internal/updater/testrig") {
+			continue // the updater's rehearsal rig: a test tool that is never part of a shipped binary
+		}
+		for _, imp := range fields[min(1, len(fields)):] {
+			assert.NotEqual(t, "net/http/httptest", imp, "%s imports net/http/httptest in a non-test file: use a small recorder of its own (routes.replyRecorder)", fields[0])
+		}
+	}
+}
+
 // #10014: a shipped binary whose launcher gives it a -test.* argument counts as a test for the package-init scrub (InTest, which has to answer before the flags exist) but is NOT a test run: its test flags
 // are not registered, so what acts on a test-only environment variable (dbcrypt's migration fault injection) stays off. The probe is a plain main package run with such an argument.
 func TestAShippedBinaryGivenTestFlagsIsNotATestRun(t *testing.T) {

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"unicode/utf8"
 
@@ -235,16 +234,16 @@ func (h *SessionsHandler) LaunchWorker(w http.ResponseWriter, r *http.Request) {
 	inner2, _ := http.NewRequestWithContext(context.WithValue(r.Context(), workerLaunchKey{}, true), http.MethodPost, "/api/sessions/launch", strings.NewReader(string(raw)))
 	inner2.Header, inner2.RemoteAddr, inner2.Host, inner2.TLS = r.Header.Clone(), r.RemoteAddr, r.Host, r.TLS
 	inner2.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
+	rec := &replyRecorder{header: http.Header{}, status: http.StatusOK} // not httptest: a production file must not link the testing package
 	h.Launch(rec, inner2)
 	var result map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &result)
-	if rec.Code != http.StatusOK || result == nil {
-		for k, v := range rec.Header() {
+	_ = json.Unmarshal(rec.body.Bytes(), &result)
+	if rec.status != http.StatusOK || result == nil {
+		for k, v := range rec.header {
 			w.Header()[k] = v
 		}
-		w.WriteHeader(rec.Code)
-		_, _ = w.Write(rec.Body.Bytes())
+		w.WriteHeader(rec.status)
+		_, _ = w.Write(rec.body.Bytes())
 		return
 	}
 	if in.Worktree && in.TaskID > 0 {
