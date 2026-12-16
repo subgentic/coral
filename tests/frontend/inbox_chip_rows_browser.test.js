@@ -21,6 +21,9 @@ const BASE = require('./test_base').BASE;
                 T.state.liveSessions = []; T.state.servers = []; T.state.settings = { ...T.state.settings, inbox_welcome: 'off', inbox_welcome_done: 'agent,team' }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
             await waitFor(`document.querySelector('#group-table-view button[aria-label="Answer the question of Lead"]')`, 'one board ask', 10000);
+            // Questions can be used while the initial review count is still loading (#27060).
+            // Wait only for the placeholder to clear. The exact total is asserted below.
+            await waitFor(`(() => { const total = document.querySelector('#group-table-view .nl-summary>strong')?.textContent; return !!total && total !== 'Loading…'; })()`, 'initial Needs you count at ' + width, 10000);
             const pick = async (label, expected) => {
                 const kinds = await ev(`[...document.querySelectorAll('.inbox-kind-control [role=menuitemcheckbox]')].map(b=>b.textContent.trim())`);
                 const before = label === 'All' ? await ev(`document.querySelector('.nl-summary>strong').textContent`) : kinds.find(word=>word.startsWith(label+' '));
