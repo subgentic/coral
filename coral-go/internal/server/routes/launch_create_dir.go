@@ -141,6 +141,19 @@ func newFolderCallerRefusal(r *http.Request) string {
 	return ""
 }
 
+// homePathRefusal is the answer for a working folder that still starts with "~/" (or is "~") when it is to be used: expandLaunchHome left it, or the call does not expand it. It is never read as a
+// path below Coral's own working folder, where "~/.." would name that folder itself (task #27003). "" for any other value.
+func homePathRefusal(dir string) string {
+	if dir != "~" && !strings.HasPrefix(dir, "~/") && !strings.HasPrefix(dir, `~\`) {
+		return ""
+	}
+	rest := strings.TrimLeft(filepath.FromSlash(dir[1:]), string(filepath.Separator))
+	if rest != "" && !filepath.IsLocal(rest) {
+		return fmt.Sprintf("%s can't be a working folder: a path starting with ~/ stays inside the home folder. Type the folder's full path.", dir)
+	}
+	return fmt.Sprintf("directory not found: %s", dir)
+}
+
 // expandLaunchHome reads a leading "~", "~/" or "~\" as the home folder of the computer that runs the launch (task #25983). New team on another computer sends ~/Coral/<name>: the Hub's own home
 // folder means nothing there, so the page does not expand it. "~name", a "~/" path that would climb out of the home folder ("~/../x": name such a folder in full) and every other value are left as they are.
 func expandLaunchHome(p string) string {
