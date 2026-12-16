@@ -91,6 +91,8 @@ func winSample(t *testing.T, c Command, s spec) []string {
 			pick[a.String()] = "Hub key 1"
 		case sha256Re.String():
 			pick[a.String()] = strings.Repeat("a", 64)
+		case bootChoiceRe.String():
+			pick[a.String()] = "yes"
 		default:
 			t.Fatalf("command %d: no sample for %s", c, a)
 		}
@@ -660,7 +662,8 @@ func TestWinBase64Lines(t *testing.T) {
 }
 
 // Task #26615: the Task Scheduler never starts a program again that ran and exited (frontier, the Windows team's probe), so the task runs a fixed launcher that restarts coral.exe after a non-zero exit. An at-startup
-// trigger would need the account's password: there is none, and the principal stays the logged-on user with no password and no elevation.
+// trigger would need the account's password: there is none, and the principal stays the logged-on user with no password and no elevation. The start itself still holds none of the boot start (task #26890 does it in
+// its own command, CmdWinBootTask, tested below).
 func TestTheWindowsTaskRunsAFixedLauncherAndNeedsNoPasswordOrElevation(t *testing.T) {
 	start, _ := remoteTextFor(OSWindows, CmdStartDaemon, "2.1.28", "pty", "@keep", "8420")
 	for _, want := range []string{"New-ScheduledTaskTrigger -AtLogOn", "-LogonType Interactive", "-RunLevel Limited",
@@ -793,5 +796,46 @@ func TestTheWindowsTaskReadSurvivesAPCWithNoTask(t *testing.T) {
 			}
 			i += 1 + j
 		}
+	}
+}
+
+// Task #26890: the Windows boot start is its own command after the start: an at-startup trigger beside the at-logon one and an S4U principal (this user's own token; never a password), only for this install's task,
+// only when the choice is yes and the session is elevated, and the choice no puts the plain at-logon task back.
+func TestTheWindowsBootTaskIsS4UNeverAPasswordNeverHighestAndOnlyForOurTask(t *testing.T) {
+	text, err := remoteTextFor(OSWindows, CmdWinBootTask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"-LogonType S4U", "New-ScheduledTaskTrigger -AtStartup", "New-ScheduledTaskTrigger -AtLogOn", "-RunLevel Limited", "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+		"if(-not $ours){exit 10}", "$bs -ne 'no'", "$t.Actions[0]", "-LogonType Interactive"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the boot task command lacks %q", want)
+		}
+	}
+	for _, bad := range []string{"-LogonType Password", "-Password", "-RunLevel Highest", "-User 'SYSTEM'", "NT AUTHORITY", "S-1-5-18'+", "Get-Credential", "ConvertTo-SecureString"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("the boot task command holds %q", bad)
+		}
+	}
+	// the kinds it records are the ones sshprov knows
+	for _, k := range []string{SupervisorTaskBoot, SupervisorTaskAdmin, SupervisorTaskRestart} {
+		if !strings.Contains(text, "'"+k+"'") || SupervisorNote(k) == "" {
+			t.Errorf("kind %s", k)
+		}
+	}
+	if !strings.Contains(strings.ReplaceAll(text, " ", ""), "if($sup-eq'"+SupervisorTask+"'){exit0}") {
+		t.Error("a task without the launcher is left alone")
+	}
+}
+
+func TestTheWindowsBootChoiceIsOneOfYesAndNoWrittenToBootStart(t *testing.T) {
+	for _, v := range []string{"yes", "no"} {
+		text, err := remoteTextFor(OSWindows, CmdSetBootStart, v)
+		if err != nil || !strings.Contains(text, "boot-start") {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+	if _, err := remoteTextFor(OSWindows, CmdSetBootStart, "yes; calc"); err == nil {
+		t.Error("an arbitrary value was accepted")
 	}
 }
