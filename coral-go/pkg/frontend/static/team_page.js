@@ -1,5 +1,5 @@
 import { openTask } from './task_navigation.js';
-import { noteBack, putBack } from './back_place.js';
+const { noteBack, putBack } = await importOnce('./back_place.js'); // the list's place for Back (task #26991)
 import { menuMove } from './menu_keys.js';
 /* The team page (#7453, UI/UX's one team page): the page a team's row opens. Its header (the team's name and ONE status, Add agent and More) and its tab strip (Goals, Messages, Tasks, Agents, Artifacts, Knowledge, Settings) never move; under them
  * is the tab's table or an item's page (a goal's, a task's) with a link back that returns the focus to the row; documents open in the detail pane on the right (detail_pane.js). The address follows: /team/<name>/<tab>[/<n>].

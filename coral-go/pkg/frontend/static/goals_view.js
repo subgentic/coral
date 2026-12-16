@@ -12,7 +12,7 @@ import { onGoalsSeq } from './goals_feed.js';
 import { pollEvery } from './overload.js';
 import { toGoalList, mergeGoalLists, errorOf, LIST_PATH } from './goals_adapter.js';
 import { importOnce } from './import_once.js';
-import { noteBack, putBack } from './back_place.js';
+const { noteBack, putBack } = await importOnce('./back_place.js'); // the list's place for Back (task #26991)
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const DT = await importOnce('./data_table.js'); // the one table (#7743): the goal's column is its folded form
 const { el } = DT;

@@ -53,7 +53,7 @@ const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unre
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
 import { markHidden } from './visible_marks.js';
-import { noteBack, putBack as putPlaceBack } from './back_place.js';
+const { noteBack, putBack: putPlaceBack } = await importOnce('./back_place.js'); // the list's place for Back (task #26991)
 const { numbered } = await importOnce('./goal_task_words.js');
 import { onInboxHooks, setInboxCount, askOf, updateInboxTab, needsCount } from './inbox_tab.js';
 const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUnanswered, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
