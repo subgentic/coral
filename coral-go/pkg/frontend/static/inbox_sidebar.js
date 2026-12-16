@@ -2048,6 +2048,7 @@ registerGroupSource('hub-inbox', {
         }
         if (key === 'goals') {
             const rows = goalRows();
+            GoalDecisions.updateGoalTracker(rows);
             const waitingGoals = goalProposals().length, waitingNote0 = waitingGoals ? `${waitingGoals} goal${waitingGoals === 1 ? '' : 's'} an agent proposed ${waitingGoals === 1 ? 'is' : 'are'} waiting for your approval in Needs you.` : '';
             const waitingNote = [goalsUpdateNote(), waitingNote0, !goalFilters.state && doneGoalsCapped('all') ? 'Each computer shows up to 100 goals, oldest first. Newer goals may be missing when this limit is reached.' : '', goalFilters.state === 'done' && doneGoalsCapped() ? 'Each computer shows up to 100 finished goals, oldest first. Newer goals may be missing when this limit is reached.' : ''].filter(Boolean).join(' ');
             const hasDone = goals.some(g => String(g.state || '').toLowerCase() === 'done');
@@ -2056,7 +2057,7 @@ registerGroupSource('hub-inbox', {
             const others = goalOtherStates(), elsewhere = GW.otherStatesText(goalFilters.state, rows.length, others); // a search the State hides matches of says so (task #26570)
             const unanswered = goalsReadFailed() && !rows.length, emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (unanswered ? 'A computer did not answer, so this list may be incomplete.' : elsewhere || (narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.'));
             return { title: 'Goals', noun: ['goal', 'goals'], count: `${plural(rows.length, 'goal')} · ${rows.filter(g => g.state === 'active').length} active` /* what the list shows, filters and team included (task #24522: it said 54 active, every computer's total, over 15 rows) */, rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, ...(elsewhere && !pendingGoals && !unanswered ? { go: { action: 'inbox-empty-go', label: GW.otherStatesAction(others) } } : {}), hint: pendingGoals || unanswered || goalsUpdateNote() || elsewhere ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
-                signature: JSON.stringify([pendingGoals, elsewhere, rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
+                signature: JSON.stringify([pendingGoals, elsewhere, rows.length > 40 ? GoalDecisions.goalTrackerShape(rows) : rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
                 node: () => withOtherStates(elsewhere, others, GoalDecisions.goalTracker({ goals: rows, teamOf: goalTeam, newGoal: () => newGoalAction().click(),
                     openTeam: g => go(keyRoute('team', g.board_id, 'messages')),
                     questions: g => operatorAsks().filter(a => identityKey(a.server, a.board) === g.board_id && Number(a.goal_id) === g.id),
