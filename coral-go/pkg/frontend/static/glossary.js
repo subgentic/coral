@@ -136,11 +136,12 @@ export async function decorateGlossary(root, ctx, options = {}) {
         return;
     }
     old?.observer.disconnect(); old?.viewport?.disconnect(); clearTimeout(old?.timer);
+    root.classList.toggle('glossary-item', !root.matches('.ir-row')); root.classList.toggle('glossary-opened', !!options.opened);
     const binding = { ctx, options, observer: null, timer: null, near: !root.matches('.ir-row,.mb-message'), viewport: null };
     const refresh = async (onlyIfChanged = false) => {
         if (bindings.get(root) !== binding) return;
         if (!root.isConnected) { binding.observer?.disconnect(); binding.viewport?.disconnect(); bindings.delete(root); return; }
-        if (!binding.near && !root.contains(document.activeElement)) { binding.dirty = true; return; }
+        if (meaningsOn() && glossaryAllowed(ctx.server) && !binding.near && !root.contains(document.activeElement)) { binding.dirty = true; return; }
         binding.dirty = false;
         const words = await readGlossary(ctx.server, ctx.board).catch(() => []);
         if (bindings.get(root) !== binding) return;
