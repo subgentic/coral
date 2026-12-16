@@ -88,6 +88,11 @@ let _boardChatBoardTotal = 0;  // the whole board's count, beside the reader's o
 const _newestFirst = () => boardView() === 'table';
 const _atLatest = (el, flip = _newestFirst()) => flip ? el.scrollTop < 20 : el.scrollTop >= el.scrollHeight - el.clientHeight - 20;
 const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.scrollHeight; };
+/* The reader's place (task #27054, phone walk N2): the first row whose bottom is in view, and how far from the list's top. After the list is drawn again the list
+ * scrolls by however far that row moved, so posts arriving above it (the Table, newest first) or a row redrawn above it (a reply count, a queue run) do not push the
+ * text. The browser's own anchoring is off here: Safari has none, Chrome's loses its row when the list is rebuilt, and two would move it twice. */
+const _readingRow = (el) => { const top = el.getBoundingClientRect().top; for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) { const b = r.getBoundingClientRect(); if (b.bottom > top + 1) return { id: r.dataset.messageId, y: b.top - top }; } return null; };
+const _holdRow = (el, at) => { const r = at && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(at.id)}"]`); if (!r) return; const d = r.getBoundingClientRect().top - el.getBoundingClientRect().top - at.y; if (Math.abs(d) >= 1) el.scrollTop += d; };
 function _inDrawOrder(items, flip) { // top-level blocks (a message with the replies drawn under it), newest first in the Table
     if (!flip) return items;
     const blocks = [];
@@ -410,6 +415,8 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     }
     const flip = _newestFirst();
     const wasAtBottom = scrollToBottom || _atLatest(msgsEl, flip);
+    msgsEl.style.overflowAnchor = 'none';
+    const reading = !wasAtBottom && _readingRow(msgsEl);
 
     // No "Load earlier" button or count (#7762): earlier messages load on scroll-up. Once the board's first message is loaded, a quiet line says so.
     const loadEarlierHtml = _boardChatOffset <= 0 ? '<div class="mb-earlier-line">Start of the board</div>' : '';
@@ -463,6 +470,7 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     refreshReplies(msgsEl);
     resolveBoardArtifacts(msgsEl, _activeBoardChat ? splitKey(_activeBoardChat).server : undefined, _activeBoardChat || '');
     if (wasAtBottom) _goLatest(msgsEl, flip);
+    else _holdRow(msgsEl, reading); // the row the reader is on stays where it is (task #27054)
     msgsEl.dataset.rendered = '1';
     _syncScopeNote();
     _dockSearch.highlight(msgsEl);
