@@ -10,36 +10,36 @@
    "length": 86068
   },
   "desktop: team first, sleeping and archived open": {
-   "sha256": "4ea93280235c35098bc3bb0388c0433eb8cd3538b73f28809188f41031970d15",
-   "length": 51760
+   "sha256": "a8a34db1dfbceffc3bddd311ee85a761ed39e19a1f735f0caf47833c6128cf5d",
+   "length": 51763
   },
   "desktop: team first, a team and a folder collapsed": {
-   "sha256": "31e13e2d27db07cf22b0a3337374d96af75bb3751f2ee96f7427fda5a42e2a65",
-   "length": 49951
+   "sha256": "45910628d2baf655e61a57216e72716d03675a61d69e9be7da2e8bc4c9830e59",
+   "length": 49954
   },
   "desktop: folder first, a folder collapsed": {
    "sha256": "982e220005a855c09569a7e8c0406157bc677d9da90c6ad1b35ce6e9020e5946",
    "length": 84186
   },
   "desktop: hub, servers shown": {
-   "sha256": "4b3c0a84919dd4da3d66e170ea32aea6b6526bd1bfbeb7f6daff2186c60ee477",
-   "length": 80156
+   "sha256": "d299f6d2630df0dde1e86d84dbdb3ca529127748a9c8671269856cbfa0500f07",
+   "length": 80159
   },
   "desktop: hub, grouped by server": {
-   "sha256": "0bd828265c87277a31c1bd71acbc7531457f83d2e7ab1c4ba3aaae6392b55daf",
-   "length": 96224
+   "sha256": "3679abe1abc66d765f4c4124a9f6560065607f7963d72802768f5fd1f3abd420",
+   "length": 96227
   },
   "desktop: hub, grouped by server, folder first": {
    "sha256": "13da86808336bfa8b4c2cdd75505a1f8e67adf9d03dd272785d50e5c559ff569",
    "length": 127535
   },
   "desktop: a search": {
-   "sha256": "c1da94f02ad236cd7aa759231175b40737674965a232f843fce2d2242d372cf3",
-   "length": 14969
+   "sha256": "bd3e78720a0f8b15a673d155b54747e6ef1d04f092329f854cf9a0dbc5053412",
+   "length": 14972
   },
   "desktop: a search with no match": {
-   "sha256": "d0b9e3ff4b5adc32495c3a53890992034c821207b5cb803efc334cea71106f11",
-   "length": 15028
+   "sha256": "a643b115aba744aed047be54659e1e5c22c4a0adfdf678e411f404e0e2e78aeb",
+   "length": 15031
   },
   "phone: team first": {
    "sha256": "8ee712236d11a473590929782e2974d34880ccfcf1195a270c27117adf86b10a",
@@ -50,36 +50,36 @@
    "length": 87499
   },
   "phone: team first, sleeping and archived open": {
-   "sha256": "e4f1869277f0a9231f3b20d8cb94337496b231fb2d3e459cefd8a91ed0038149",
-   "length": 52905
+   "sha256": "6fd275c8ac89160c9b226599b0f75a6ccecf1f65d1ebad9ce9f1376537e43826",
+   "length": 52908
   },
   "phone: team first, a team and a folder collapsed": {
-   "sha256": "19be4dad8f80cf96fc07bcd9b29aea8453c5af2aab308c9437b70afda8e4378a",
-   "length": 50953
+   "sha256": "d1ff8418e8d3577c144bb188f4471a423d422364398fc127e3fb3b7a69d8141b",
+   "length": 50956
   },
   "phone: folder first, a folder collapsed": {
    "sha256": "12f8a4f0a7835466a714fefaf06068f58a3dd528c79211c1e952af8960814f30",
    "length": 85474
   },
   "phone: hub, servers shown": {
-   "sha256": "fdbaff8f1c36028f898411fcc6a86b4f0603661bae2b174207059c8301dce5d0",
-   "length": 81733
+   "sha256": "50996cb138e65f035d4e84963f6551dc774ef633e2adb3dfe4418b05950bb719",
+   "length": 81736
   },
   "phone: hub, grouped by server": {
-   "sha256": "84b8d0c2da756e5892ec359143f6f9136ada5201a12234bfb4873ed5e6fc2e9b",
-   "length": 97801
+   "sha256": "6ed67d03f07e91d8b54f838b1738a043e6ec14e1731e07d605721f2d74a6d3ce",
+   "length": 97804
   },
   "phone: hub, grouped by server, folder first": {
    "sha256": "49d6c5495855ec30c071cc24a01815e013063e51e817b92825b41788b45efb7b",
    "length": 129398
   },
   "phone: a search": {
-   "sha256": "04dd1309e9f5e526658a56b13edd6ee2471c7ac8e4a5e55fa410b023b071a21c",
-   "length": 15398
+   "sha256": "7d89679a6cab733481d7fdd61390b0b4bf9e312590905c8a256a9db5078b1bb5",
+   "length": 15401
   },
   "phone: a search with no match": {
-   "sha256": "765174a90c4848cbc70f1ecf4e7c787d9b285687c25325d65a7801d318f16b83",
-   "length": 15457
+   "sha256": "bb0391d04620afd2a50bbcb453361b45ba6534cfc892972144488d7b84dade3e",
+   "length": 15460
   }
  },
  "samples": {
