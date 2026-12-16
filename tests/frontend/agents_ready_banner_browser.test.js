@@ -84,6 +84,19 @@ const HOLD = `(() => {
             }
         }
         await ev(`sessionStorage.removeItem('ready-banner-kind'); true`);
+        // Task #27162: a phone was blank until app.js arrived (seconds through a Hub). With app.js never arriving, the page still says what it is doing.
+        const boot = `(() => { const n = [...document.querySelectorAll('.agents-loading-notice')].filter(e => e.getClientRects().length); return { shown: n.length, text: n[0]?.innerText.trim() || null, cue: !!n[0]?.querySelector('.startup-spinner') }; })()`;
+        await client.Network.enable();
+        await client.Network.setCacheDisabled({ cacheDisabled: true });
+        await client.Network.setBlockedURLs({ urls: ['*/app.js', '*/app.js?*'] });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
+        const before = await ev(boot);
+        console.log('390-no-app', JSON.stringify(before));
+        await shot('ready-banner-390-before-app');
+        if (before.shown !== 1 || before.text !== 'Getting Coral ready…' || !before.cue) problems.push(`390: before app.js runs the phone should show one "Getting Coral ready…" notice: ${JSON.stringify(before)}`);
+        await client.Network.setBlockedURLs({ urls: [] });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
+        await waitFor(`!!document.getElementById('mobile-session-list') && !document.querySelector('.phone-boot-notice')`, '390: the list takes over from the first notice');
         assert.deepEqual(problems, []);
         console.log('PASS agents_ready_banner: "Getting Coral ready…" shows in the Agents list until the first list is in, at 1280 and 390, with no empty-state flash; it goes with agents and with none');
     } finally { await client.close(); }
