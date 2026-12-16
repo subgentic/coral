@@ -80,7 +80,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     const inBacklog = waiting.length ? ` · ${waiting.length} in the backlog` : '';
     const viewFlat = () => !teamPage && flat;
     const root = el('div', `goal-decision-tracker${teamPage ? ' team-goals-tracker' : ''}`), refreshers = [], visibleReads = new Map();
-    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(items => { for (const item of items) if (item.isIntersecting && item.target.isConnected) { observer.unobserve(item.target); visibleReads.get(item.target)?.(); } }, { rootMargin: '200px' }) : null;
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(items => { for (const item of items) if (item.isIntersecting && item.target.isConnected) { observer.unobserve(item.target); const run = visibleReads.get(item.target); visibleReads.delete(item.target); run?.(); } }, { rootMargin: '200px' }) : null;
     const cards = []; // each goal's key, paint and read, for the toolbar's expand-all / collapse-all
     const phoneQuery=matchMedia(PHONE_QUERY),relayout=()=>cards.forEach(c=>c.paint());phoneQuery.addEventListener?.('change',relayout);
     mounted = { root, cards, refresh: () => refreshers.forEach(run => run()), dispose: () => { observer?.disconnect();phoneQuery.removeEventListener?.('change',relayout); }, setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''; if (viewFlat()) { for (const c of cards) c.load(); mounted.paintFlat(); } } };
@@ -153,6 +153,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const asksOf = () => [...(st.answered || []), ...questions(g).filter(a => !(st.answered || []).some(b => b.id === a.id && b.board === a.board))];
         const subject = a => ({ team, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
         const group = groupBody(groupId, folds.get(key), `Goal ${g.id}: ${safe(g.title)}`); group.classList.add('goal-decision-body'); // kept across paints: its rows are patched by key (task #25793)
+        let decoratedHead = null;
         function paint() {
             const expanded = folds.get(key), stateLabel = safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), asks = asksOf(), c = counts(st.items);
             const pending = asks.filter(a => !a.answered).length, waits = [pending ? `${pending} ${pending === 1 ? 'question' : 'questions'}` : '', ''].filter(Boolean).join(' · ');
@@ -164,7 +165,12 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
                 context: [...(g.new_comments > 0 ? [{ node: Object.assign(document.createElement('span'), { className: 'goal-new-comments', textContent: 'New comments' }) }] : []), ...(waits ? [{ strong: waits }] : []), ...(g.done_when || g.doneWhen ? [`Done when: ${safe(g.done_when || g.doneWhen)}`] : [])], agent: !teamPage && g.driver ? { name: safe(g.driver) } : undefined, time: (teamPage ? g.updated_at || g.updatedAt : stamps[0]) ? { at: teamPage ? g.updated_at || g.updatedAt : stamps[0] } : undefined,
                 actions: [...(backlog ? [{ label: 'Start goal', primary: true, run: start }] : []), { label: 'Open', run: open }, { label: 'Add task', run: () => window.showCreateTaskModal?.({ project: team, goal_id: g.id, onCreated: () => load(false, true) }) }], more: [{ label: expanded ? 'Collapse goal' : 'Expand goal', run: () => { setFold(head, !folds.get(key)); fold(!folds.get(key)); } }, ...(['active', 'blocked'].includes(g.state) ? [{ label: 'Move to backlog', run: () => Backlog.moveToBacklog(team, g) }] : []), { label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }],
                 fold: { open: expanded, controls: groupId, onToggle: fold, rowOpens: teamPage } }, { modes }).row;
-            { const sp = splitKey(team); importOnce('./glossary.js').then(m => m.decorateGlossary(head, { server: sp.server, board: sp.name }, { selector: '.ir-name,.ir-context' })).catch(() => {}); }
+            // Only nearby headings need render-time glossary measurement. Visiting
+            // every off-screen heading forces layout after each decoration.
+            if (decoratedHead) { observer?.unobserve(decoratedHead); visibleReads.delete(decoratedHead); }
+            decoratedHead = head;
+            const decorate = () => { if (!head.isConnected) return; const sp = splitKey(team); importOnce('./glossary.js').then(m => m.decorateGlossary(head, { server: sp.server, board: sp.name }, { selector: '.ir-name,.ir-context' })).catch(() => {}); };
+            if (observer) { visibleReads.set(head, decorate); observer.observe(head); } else queueMicrotask(decorate);
             head.setAttribute('aria-label', `${head.getAttribute('aria-label')}. ${stateLabel}`);
             const tg = head.querySelector(':scope > .ir-side .ir-fold'); tg.classList.add('goal-decision-toggle'); tg.dataset.goalId = String(g.id); tg.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} goal ${g.id}: ${safe(g.title)}, ${stateLabel}`);
             { const nm = head.querySelector('.ir-name'), text = [...nm.childNodes].find(n => n.nodeType === 3); nm.classList.add('gl-goal-name'); nm.querySelector('.ir-mode-title')?.classList.add('goal-decision-title'); if (text) { const t = el('span', 'goal-decision-title'); t.textContent = text.textContent; text.replaceWith(t); } } /* the title alone keeps its hook; the id sits beside it */ { const chip = head.querySelector('.ir-status .chip'); /* in the side, or on a phone in the meta line (task #24522) */ chip?.classList.add('goal-decision-state', `goal-state-${g.state || 'unknown'}`); chip?.setAttribute('aria-label', stateLabel); if (chip) chip.title = stateLabel; }
@@ -242,7 +248,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     const chunked = !teamPage && goals.length > 40;
     if (chunked) root.setAttribute('aria-busy', 'true');
     const buildNext = () => {
-        if (mounted?.root !== root) return;
+        if (mounted?.root !== root || (next > 0 && !root.isConnected)) return;
         const began = performance.now(), start = next;
         appendTo = chunked ? document.createDocumentFragment() : list;
         do { buildGoal(goals[next], next++); }
@@ -251,7 +257,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         if (next < goals.length) setTimeout(buildNext, 0);
         else { root.removeAttribute('aria-busy'); if (!onSort && sort) sortCards(); }
     };
-    if (goals.length) buildNext();
+    if (goals.length) { if (chunked) setTimeout(buildNext, 0); else buildNext(); }
     return root;
 }
 // Existing decisions notify every ledger. Invalidate rather than inventing local review state.
