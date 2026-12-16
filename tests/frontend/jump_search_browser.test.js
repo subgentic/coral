@@ -34,6 +34,11 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`!!document.getElementById('jump-modal') && getComputedStyle(document.getElementById('jump-modal')).display !== 'none' && document.activeElement.id === 'jump-input'`, `${w}: the box`, 8000);
             await Input.insertText({ text: 'zebra' });
             await waitFor(`document.querySelectorAll('#jump-list [role=option]').length >= 5`, `${w}: the rows`, 8000);
+            // asking again for the same words (the open goals arriving late, a repeated input event) never blanks the list on screen: every redraw has rows
+            await ev(`(() => { const l = document.getElementById('jump-list'), o = l.replaceChildren.bind(l); window.__draws = []; l.replaceChildren = (...n) => { window.__draws.push(n.length); return o(...n); }; document.getElementById('jump-input').dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+            await waitFor(`window.__draws.length >= 1`, `${w}: the list is drawn again for the same words`, 4000);
+            await waitFor(`document.querySelectorAll('#jump-list [role=option]').length >= 5`, `${w}: the rows are back`, 4000);
+            assert.ok(await ev(`window.__draws.every(n => n > 0)`), `${w}: a second read of the same words never blanks the list: ${JSON.stringify(await ev('window.__draws'))}`);
             const heads = await ev(`[...document.querySelectorAll('#jump-list .jump-group')].map(h => h.textContent)`);
             assert.deepEqual(heads, ['Goals', 'Tasks', 'Files', 'Messages', 'Chats'], `${w}: one heading per kind, in order`);
             const rows = await ev(`[...document.querySelectorAll('#jump-list [role=option]')].map(o => o.textContent)`);
