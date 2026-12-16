@@ -18,6 +18,9 @@ function laterClose() { clearTimeout(openTimer); clearTimeout(closeTimer); close
 async function showCard(node) {
     const info = wordsOf.get(node); if (!info || !node.isConnected || !meaningsOn()) return;
     if (!glossaryAllowed(info.ctx.server)) { closeCard(); return; }
+    // A board update draws the words again, and the pointer "enters" the new one under the last touch: the open card of that word stays as it is, with the focus where the person put it.
+    const was = card && anchor && wordsOf.get(anchor);
+    if (was && (anchor === node || !anchor.isConnected) && was.word.id === info.word.id && was.formText === info.formText && was.ctx.board === info.ctx.board && was.ctx.server === info.ctx.server) { clearTimeout(closeTimer); anchor = node; return; }
     closeCard(); anchor = node; const { word, ctx } = info;
     card = el('section', 'glossary-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', `${text(word.term)} meaning`); card.setAttribute('aria-live', 'polite');
     card.append(el('h3', '', info.formText || node.textContent), el('p', 'glossary-kind', word.scope === 'team' ? 'This team’s word' : 'Built into Coral'));

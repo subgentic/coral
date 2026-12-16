@@ -17,6 +17,7 @@ export function initGrowingTextarea(input) {
         set(v) { desc.set.call(this, v); grow(); },
     });
     input.addEventListener('input', grow);
+    new MutationObserver(grow).observe(input, { attributes: true, attributeFilter: ['placeholder'] }); // an empty box is as tall as its placeholder
     if (typeof ResizeObserver === 'function') {
         new ResizeObserver(entries => {
             const w = Math.round(entries[entries.length - 1].contentRect.width);

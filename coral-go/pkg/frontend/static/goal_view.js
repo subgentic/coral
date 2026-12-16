@@ -503,12 +503,22 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         return ul;
     }
 
+    function rowControl(col) {
+        const a = document.activeElement; if (!a || a === col || !col.contains(a)) return null;
+        const key = a.closest('.ir-row[data-row-key]')?.dataset.rowKey, ctl = a.dataset.irCtl;
+        if (!key && !ctl) return null;
+        const own = ctl ? `[data-ir-ctl="${CSS.escape(ctl)}"]` : a.classList.contains('ir-row') ? '' : a.classList.contains('ir-name') ? '.ir-name' : null;
+        if (own === null) return null;
+        return () => { const scope = key ? col.querySelector(`.ir-row[data-row-key="${CSS.escape(key)}"]`) : col; (own ? scope?.querySelector(own) : scope)?.focus({ preventScroll: true }); };
+    }
+
     function drawGoalPageRaw(col) {
         const g = goalById(model.openId);
         const keep = document.activeElement && document.activeElement.id === 'goals-detail-title', keepBack = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('goals-back') && col.contains(document.activeElement);
         const keepMore = !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('task-more-btn') && col.contains(document.activeElement) && document.activeElement.closest('.goal-head-actions')); // Escape from the header's More menu leaves the keyboard on its button: a redraw that waited for the menu keeps it there
         const splitScroll = col.querySelector('.goal-review-desk')?.scrollTop || 0;
         const place = scrollPlace(col); // the person's place (#11646): the page is drawn again for a tab, and the box that scrolled it is a new one
+        const refocus = rowControl(col); // a task row's check or name: the new row's same control gets the keyboard back
         col.replaceChildren();
         const split = el('div', 'goal-split'); split.dataset.goal = String(g.id); split.classList.toggle('goal-split-open', !previewEl.hidden);
         const main = el('div', 'goal-main');
@@ -525,6 +535,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         markPreviewRow();
         if (split.classList.contains('goal-review-desk')) split.scrollTop = splitScroll;
         place.restore(main);
+        refocus?.();
         if (keep) h.focus();
         else if (keepBack) col.querySelector('.goals-back')?.focus({ preventScroll: true });
         else if (keepMore) main.querySelector('.goal-head-actions .task-more-btn')?.focus({ preventScroll: true });

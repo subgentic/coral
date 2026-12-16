@@ -23,6 +23,10 @@ const BASE=require('./test_base').BASE;
  await tap(geometry.x+geometry.w/2,geometry.y+geometry.h/2-20);
  await waitFor(`document.querySelector('.glossary-sheet')`,'tap padded area opens meaning');
  assert.ok(await ev(`document.querySelector('.glossary-sheet').textContent.includes('One small part')`));await shot('glossary-phone-390-meaning');
+ // A board update rebuilds the word under the last touch, and the browser says the pointer entered the new one: the open card stays the same card and the focus stays where the person put it (task #27135).
+ await ev(`(()=>{window.__card=document.querySelector('.glossary-card');window.__card.querySelector('button').focus();window.__held=document.activeElement.textContent;document.querySelector('#mb-messages .glossary-word').dispatchEvent(new PointerEvent('pointerenter'));return true})()`);
+ await new Promise(r=>setTimeout(r,700)); // sleep-ok: a hover opens a card after 300 ms; nothing is to happen
+ assert.deepEqual(await ev(`[document.querySelector('.glossary-card')===window.__card,document.activeElement.textContent===window.__held]`),[true,true],'the open card is not rebuilt and keeps the focus where it was');
  console.log('PASS 390px real touch on padded meaning area, neighboring control centers and screenshot capture');
  }finally{await removeBoards(ev,[board]).catch(()=>{});await client.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
