@@ -199,7 +199,10 @@ func (h *SessionsHandler) buildSharedWSTick(r *http.Request, done chan struct{},
 		remote = h.buildWSRemotePart(gen, genOK)
 	}
 	if localStale || local.hasRemotes != remote.snap.Configured() {
-		local = h.buildWSLocalPart(r, remote.snap.Configured(), local)
+		// The server's first build (no part yet: the page that opened at start, or the first after a relaunch) takes the HTTP list's fast path: cold rows'
+		// log, transcript and screen reads are warmed in the background, and their full rows follow as a coral_diff when the warm-up ends (kickIfWarm). Built
+		// in full, the first message waited on every agent's reads: 430 ms with 30 awake agents, 3.3 s with 150 (task #26922).
+		local = h.buildWSLocalPartMode(r, remote.snap.Configured(), local, local == nil)
 		local.kickGen = kickGen // a kick during this build leaves it stale for the next request
 	}
 
@@ -221,12 +224,27 @@ func (h *SessionsHandler) buildSharedWSTick(r *http.Request, done chan struct{},
 // "Exactly as it did" is sameJSONValue over the whole built row: any value that is not a type it
 // knows counts as changed, and the row is serialized again.
 func (h *SessionsHandler) buildWSLocalPart(r *http.Request, hasRemotes bool, prev *wsLocalPart) *wsLocalPart {
+	return h.buildWSLocalPartMode(r, hasRemotes, prev, false)
+}
+
+// buildWSLocalPartMode is buildWSLocalPart; fast builds the rows as the HTTP list does (more than 8 awake agents: cold rows enrichment_pending, warmed in the
+// background) and asks for a kick when that warm-up ends (task #26922).
+func (h *SessionsHandler) buildWSLocalPartMode(r *http.Request, hasRemotes bool, prev *wsLocalPart, fast bool) *wsLocalPart {
 	if h.wsBuildHook != nil {
 		h.wsBuildHook()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wsListBuildTimeout)
 	defer cancel()
-	sessions, err := h.buildSessionListForWS(r.Clone(ctx))
+	sessions, err := h.buildSessionListForWSMode(r.Clone(ctx), !fast)
+	if fast && err == nil {
+		for _, s := range sessions {
+			if pending, _ := s["enrichment_pending"].(bool); pending {
+				h.warmKick.Store(true)
+				h.kickIfWarm() // the warm-up may already be over
+				break
+			}
+		}
+	}
 	p := &wsLocalPart{hasRemotes: hasRemotes, err: err, sessions: sessions}
 	var before map[string]int // key -> index in prev
 	if prev != nil && prev.err == nil && err == nil {

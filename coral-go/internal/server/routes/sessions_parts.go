@@ -80,6 +80,9 @@ type sessionsHandlerSessions struct {
 	transcriptWarm    map[string]bool
 	transcriptPending map[string]bool
 	transcriptWarmSem chan struct{}
+	// warmKick: the feed's first build took the fast path and left rows enrichment_pending; when the last log and transcript warm-up ends the feed is kicked, so the
+	// full rows follow as a coral_diff instead of at the next poll (task #26922).
+	warmKick atomic.Bool
 	// resumeCache avoids repeating the authoritative live-session lookup on
 	// every one-second chat poll. Session IDs are immutable; the cached value
 	// is still loaded from the database and is never taken from the client.

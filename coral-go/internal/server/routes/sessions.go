@@ -382,23 +382,26 @@ func (h *SessionsHandler) cachedLogStatus(path string) map[string]any {
 	return value
 }
 
-func (h *SessionsHandler) readyLogStatus(path string) (map[string]any, bool) {
+// readyLogStatus is the cached status of a log without reading it: ready when there is one for this file, fresh when the file has not changed since it was read. A file that
+// grew keeps its last status (its staleness from the new write) while it is read again in the background, so a working agent's row does not fall back to enrichment_pending
+// and an empty status at each output (task #26922).
+func (h *SessionsHandler) readyLogStatus(path string) (value map[string]any, ready, fresh bool) {
 	if path == "" {
-		return nil, false
+		return nil, false, false
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return nil, false
+		return nil, false, false
 	}
 	h.logStatusMu.Lock()
 	defer h.logStatusMu.Unlock()
 	cached, ok := h.logStatusCache[path]
-	if !ok || cached.info == nil || !os.SameFile(cached.info, info) || cached.size != info.Size() || !cached.modTime.Equal(info.ModTime()) {
-		return nil, false
+	if !ok || cached.info == nil || !os.SameFile(cached.info, info) {
+		return nil, false, false
 	}
-	value := cloneLogStatus(cached.value)
+	value = cloneLogStatus(cached.value)
 	value["staleness_seconds"] = time.Since(info.ModTime()).Seconds()
-	return value, true
+	return value, true, cached.size == info.Size() && cached.modTime.Equal(info.ModTime())
 }
 
 func (h *SessionsHandler) warmLogStatus(path string) {
@@ -418,6 +421,7 @@ func (h *SessionsHandler) warmLogStatus(path string) {
 			h.logWarmMu.Lock()
 			delete(h.logWarm, path)
 			h.logWarmMu.Unlock()
+			h.kickIfWarm()
 		}()
 		h.logWarmSem <- struct{}{}
 		_ = h.cachedLogStatus(path)
@@ -443,6 +447,7 @@ func (h *SessionsHandler) warmTranscript(agent AgentInfo) {
 			delete(h.transcriptPending, agent.SessionID)
 			h.transcriptWarm[agent.SessionID] = true
 			h.transcriptWarmMu.Unlock()
+			h.kickIfWarm()
 		}()
 		h.transcriptWarmSem <- struct{}{}
 		switch agent.AgentType {
@@ -456,6 +461,22 @@ func (h *SessionsHandler) warmTranscript(agent AgentInfo) {
 		h.jsonl.FirstUserPrompt(agent.SessionID, agent.WorkingDir, agent.AgentType)
 		<-h.transcriptWarmSem
 	}()
+}
+
+// kickIfWarm kicks the feed once no log or transcript warm-up is left, if the feed's fast first build asked for it (warmKick, task #26922).
+func (h *SessionsHandler) kickIfWarm() {
+	if !h.warmKick.Load() {
+		return
+	}
+	h.logWarmMu.Lock()
+	logs := len(h.logWarm)
+	h.logWarmMu.Unlock()
+	h.transcriptWarmMu.Lock()
+	transcripts := len(h.transcriptPending)
+	h.transcriptWarmMu.Unlock()
+	if logs == 0 && transcripts == 0 && h.warmKick.CompareAndSwap(true, false) {
+		h.kickWS()
+	}
 }
 
 func (h *SessionsHandler) transcriptReady(sessionID string) bool {
