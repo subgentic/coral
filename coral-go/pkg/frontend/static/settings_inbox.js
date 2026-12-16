@@ -125,7 +125,7 @@ export function drawMutedLine() {
     if (!words) { el.replaceChildren(); return; }
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'btn btn-quiet btn-small'; b.textContent = 'Show them';
-    b.addEventListener('click', () => { if (window.hideSettingsModal) window.hideSettingsModal(); if (window.switchNavTab) window.switchNavTab('hub-inbox'); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('artifacts')).catch(() => {}); }); // the folder they are in
+    b.addEventListener('click', () => { if (window.hideSettingsModal) window.hideSettingsModal(); importOnce('./inbox_tab.js').then(m => m.openInboxFolder('artifacts')).catch(() => {}); }); // the folder they are in
     el.replaceChildren(`Muted in the last 7 days: ${words}. `, b);
 }
 

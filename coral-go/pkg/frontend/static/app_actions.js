@@ -216,7 +216,7 @@ registerActions({
         const arg = el.dataset.arg;
         const tab = { 'nav-agents': 'agents', 'nav-automations': 'automations', 'nav-analytics': 'tokens' }[arg];
         if (tab) window.switchNavTab(tab);
-        else { window.switchNavTab('hub-inbox'); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => importOnce('./phone_bar.js')).then(p => p.clearPhonePageName()); } // the Inbox slot is the Inbox's first folder, Needs you, as Gmail's Inbox is its primary tab // the bar's Tasks is the Tasks table: the pill says Tasks, not the Inbox's name that the tab put there (#11401)
+        else { window.switchNavTab('hub-inbox', { folder: 'needs' }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => importOnce('./phone_bar.js')).then(p => p.clearPhonePageName()); } // the Inbox slot is the Inbox's first folder, Needs you, as Gmail's Inbox is its primary tab // the bar's Tasks is the Tasks table: the pill says Tasks, not the Inbox's name that the tab put there (#11401)
     },
     'phone-fab': (el, event) => { // the + : New agent, New team (the menu is drawn above it)
         event.stopPropagation();

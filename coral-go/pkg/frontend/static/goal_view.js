@@ -414,7 +414,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
                     if (disposed || !status.isConnected || !(teamTotal > 0) || status.classList.contains('goal-artifacts-elsewhere')) return;
                     status.classList.add('goal-artifacts-elsewhere'); status.append(` This team has ${teamTotal} ${teamTotal === 1 ? 'file' : 'files'} in all. `);
                     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-quiet btn-small'; b.textContent = 'Open all Artifacts';
-                    b.addEventListener('click', async () => { window.switchNavTab?.('hub-inbox'); await (await importOnce('./inbox_tab.js')).selectInboxTab('artifacts'); });
+                    b.addEventListener('click', async () => { await (await importOnce('./inbox_tab.js')).openInboxFolder('artifacts'); });
                     status.append(b);
                 }, openFile: (item, opener, items) => openPreviewArtifact(item, opener, Decisions.decisionFiles(Decisions.decisionOrder(items), item, model.project)) });
             }).catch(() => {});
