@@ -13,6 +13,7 @@ const MOCK = `(() => {
  return new Response(JSON.stringify({goals:closed?[]:goals.slice(offset,offset+limit),next_cursor:!closed&&offset+limit<goals.length?String(offset+limit):'',state_counts:{active:312,proposed:0,blocked:0,done:0,dropped:0}}),{status:200,headers:{'Content-Type':'application/json'}});}
  if(url.pathname==='/api/operator-asks'||url.pathname==='/api/team-artifacts'&&url.searchParams.get('waiting')==='1')p.requests.push({path:url.pathname,query:url.search,start:performance.now()});
  return real(input,opts);};
+ localStorage.setItem('coral-goals-flat','0');
  localStorage.setItem('coral-inbox-goals-filters',JSON.stringify({state:'active'}));
 })();`;
 (async()=>{
