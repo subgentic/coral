@@ -11,7 +11,7 @@ const COUNTS = { all: N, group: 0, notes: 0, starred: 0, active: N, archived: 0,
 const ROWS = `document.querySelectorAll('#group-table-view tr[data-key], #group-table-view .ir-row[data-row-key]')`;
 const SCROLLER = `(() => { for (let e = ${ROWS}[0]; e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e; } return document.scrollingElement; })()`;
 // the row being read: the one at the top of the view, by its chat's words
-const READING = `(() => { const s = ${SCROLLER}, top = s === document.scrollingElement ? 0 : s.getBoundingClientRect().top; return [...${ROWS}].find(r => r.getBoundingClientRect().top >= top - 0.5); })()`;
+const READING = `(() => { const s = ${SCROLLER}, top = s === document.scrollingElement ? 0 : s.getBoundingClientRect().top; return [...${ROWS}].find(r => r.getBoundingClientRect().top >= top - 2); })()`; /* rows are 72 px: 2 px of slack keeps the row being read the same row when scrollTop (whole pixels) drifts a fractional row height, e.g. 72.375 */
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
