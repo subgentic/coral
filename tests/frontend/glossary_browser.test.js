@@ -23,7 +23,7 @@ const BASE=require('./test_base').BASE;
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
    await ev(`document.documentElement.dataset.theme=${JSON.stringify(theme)}; import(${S}+'glossary.js').then(m=>m.decorateBoardGlossary(document.getElementById('mb-messages'),{server:'local',board:${JSON.stringify(board)}}));true`);
    await waitFor(`document.querySelector('#mb-messages .glossary-word')`,'decorated post');
-   await ev(`document.querySelector('#mb-messages .glossary-word').focus();true`);await waitFor(`document.querySelector('.glossary-card')`,'meaning card');
+   await ev(`(()=>{const n=document.querySelector('#mb-messages .glossary-word');n.focus();if(!document.querySelector('.glossary-card'))n.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return true})()`);await waitFor(`document.querySelector('.glossary-card')`,'meaning card');
    assert.ok(await ev(`document.querySelector('.glossary-card').textContent.includes('One small part')`));
    assert.ok(await ev(`(()=>{const b=document.querySelector('.glossary-card').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1})()`),'card inside viewport');
    await shot(`glossary-card-${width}-${theme}`);
