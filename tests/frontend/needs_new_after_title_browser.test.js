@@ -1,6 +1,6 @@
 // New sits right after the title in Normal rows (task #24562, the Operator 2026-12-05: 'New should be closer to the title text'). On a desktop in Normal, an unread row's blue dot and 'New' follow
-// its title text instead of standing at the far right beside the status pill; the status slot keeps only the status. Compact keeps New in its own column before Status (task #24523), and a phone keeps
-// New on its meta line. Needs you's file rows and the Inbox Artifacts list, 1280 Normal and Compact, 390; Normal 1280 light and dark shots (CORAL_SCREENSHOT_DIR).
+// its title text instead of standing at the far right beside the status pill; the status slot keeps only the status. Compact keeps New in its own column before Status (task #24523), and phones keep
+// New on the metadata line unless Answer or Review shares that line (#27119). Needs you's file rows and the Inbox Artifacts list, 1280 Normal and Compact, 390; Normal 1280 light and dark shots (CORAL_SCREENSHOT_DIR).
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -39,7 +39,7 @@ const WORLD = `(() => {
     const measure = `(() => { const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).clipPath !== 'inset(50%)' && getComputedStyle(e).visibility !== 'hidden'; /* a visually-hidden (clipped) box is not seen */ const R = e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) }; };
         const textRight = n => { const g = document.createRange(); g.selectNodeContents(n); const rs = [...g.getClientRects()]; return rs.length ? Math.round(Math.max(...rs.filter(x => x.width).map(x => x.right))) : null; };
         return [...document.querySelectorAll('.ir-row')].filter(vis).map(row => { const news = [...row.querySelectorAll('.chip.ir-new')].filter(vis), name = row.querySelector('.ir-name'), stat = [...row.querySelectorAll('.ir-status > .chip:not(.ir-new)')].find(vis);
-            return { name: name?.textContent.trim().slice(0, 30), count: news.length, heard: [...row.querySelectorAll('.chip.ir-new:not([aria-hidden=true])')].filter(e => e.getClientRects().length).length, titleSaysNew: /New/.test(row.querySelector('.ir-title')?.textContent || ''), inTitle: news.some(n => n.closest('.ir-title')), newL: news[0] ? R(news[0]).l : null, newMid: news[0] ? (R(news[0]).t + R(news[0]).b) / 2 : null, nameR: news[0] && news[0].closest('.ir-title') && news[0].previousElementSibling ? textRight(news[0].previousElementSibling) : name ? textRight(name) : null, /* the text just before New: the name, or its version or task reference */ nameMid: name ? (R(name).t + R(name).b) / 2 : null, statusL: stat ? R(stat).l : null }; }).filter(r => r.count || r.inTitle); })()`;
+            return { inline: row.classList.contains('nl-inline-act'), label: row.getAttribute('aria-label'), name: name?.textContent.trim().slice(0, 30), count: news.length, heard: [...row.querySelectorAll('.chip.ir-new:not([aria-hidden=true])')].filter(e => e.getClientRects().length).length, titleSaysNew: /New/.test(row.querySelector('.ir-title')?.textContent || ''), inTitle: news.some(n => n.closest('.ir-title')), newL: news[0] ? R(news[0]).l : null, newMid: news[0] ? (R(news[0]).t + R(news[0]).b) / 2 : null, nameR: news[0] && news[0].closest('.ir-title') && news[0].previousElementSibling ? textRight(news[0].previousElementSibling) : name ? textRight(name) : null, /* the text just before New: the name, or its version or task reference */ nameMid: name ? (R(name).t + R(name).b) / 2 : null, statusL: stat ? R(stat).l : null }; }).filter(r => r.count || r.inTitle); })()`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: WORLD });
         for (const [w, mobile] of [[1280, false], [390, true]]) {
@@ -54,6 +54,10 @@ const WORLD = `(() => {
                     check(rows.length > 0, at + 'some row says New');
                     for (const r of rows) {
                         check(r.count === 1, at + `New is said once on the screen: ${JSON.stringify(r)}`);
+                        if (mobile && r.inline) {
+                            check(r.inTitle && !r.titleSaysNew && r.heard === 0 && /^Unread\b/.test(r.label), at + `New is beside the title, the row announces Unread and the action strip has no duplicate: ${JSON.stringify(r)}`);
+                            continue;
+                        }
                         check(r.heard === 1 && !r.titleSaysNew, at + `a screen reader hears New once, and the title's text is still only the title: ${JSON.stringify(r)}`);
                         if (!mobile && size === 'normal') {
                             check(r.inTitle && r.nameR != null && r.newL >= r.nameR && r.newL - r.nameR <= 16, at + `New sits right after the title text, its version or task reference (at most 16 px after it): ${JSON.stringify(r)}`);

@@ -480,7 +480,11 @@
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: 0; margin-right: 0; } /* at 360 px it may end in its ellipsis; its link still opens the team */ /* New and To review stay whole: the team's name gives way first */
     body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { padding-right: 120px; flex-wrap: nowrap; min-height: 28px; align-items: center; margin-top: 12px; } /* 12 px over the strip (the mock shows about 6): its links' 44 px touch areas stay off the title line, or a tap on the title's numbers opens the team (Chrome's touch adjustment, inbox_phone_row_tap) */ /* the strip is the pill's line: 28 px, its middle the pill's (the pill sits on the row's 10 px bottom padding) */ /* one line beside the pill at 360 px: the team's name gives way (its ellipsis); at 200% text the strip may wrap */ /* the strip's words end before the pill and its ⋯ (a long team name gives way) */
     /* mock c504dec0, QA4's round-1 MUSTs (task #26221): a question row is title, then one line "Lead Designer [Waiting] ... Answer ⋯"; a file row keeps its sender avatar and its ⋯ after Review (Save for later; waiver pending); a goal head is title and status */
-    .needs-ledger .nl-question.nl-inline-act > .ir-main .ir-context, .needs-ledger .nl-inline-act > .ir-side > .ir-team-inherited { display: none; } /* the agent's name moves into the strip; the team is the goal head's; the New marker stays visible alongside the status */
+    .needs-ledger .nl-question.nl-inline-act > .ir-main .ir-context, .needs-ledger .nl-inline-act > .ir-side > .ir-team-inherited { display: none; } /* the agent's name moves into the strip; the team is the goal head's */
+    /* Leave the metadata strip room for the asker, team and action. The row's
+       accessible label already announces Unread. */
+    .needs-ledger .nl-inline-act > .ir-side > .ir-status > .nl-new { display: none; }
+    .needs-ledger .nl-inline-act .ir-title > .chip.ir-title-new { display: inline-flex; }
     .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .ir-agent-dot { display: none; }
     .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .nl-agent-word { display: inline; color: var(--text-secondary); white-space: nowrap; }
     .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent { margin-right: 0; }
