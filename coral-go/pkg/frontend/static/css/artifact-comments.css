@@ -319,3 +319,27 @@
 .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle::after { content: attr(data-count); font: var(--fw-medium) var(--fs-md)/1 var(--font-sans); }
 @media (max-width: 767px) { .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle:not([hidden]) { min-width: 44px; min-height: 44px; } }
 @media (forced-colors: active) { .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle::before { forced-color-adjust: none; background: ButtonText; } } /* the masked icon is a background: forced colours would paint it Canvas on Canvas */
+
+/* Review decision strip inside the docked / phone-full preview pane (#26953 S5):
+   shown only for artifacts waiting on the Operator (data-document-review). */
+.preview-review-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-md);
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
+    min-width: 0;
+}
+.preview-review-strip[hidden] { display: none; }
+.preview-review-chips { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); min-width: 0; }
+.preview-review-actions { display: inline-flex; align-items: center; gap: var(--space-sm); margin-left: auto; flex: 0 0 auto; }
+.preview-review-actions .artifact-review-changes { order: 1; }
+.preview-review-actions .artifact-review-approve { order: 2; }
+.preview-review-actions .artifact-review-refuse { display: none; }
+@media (max-width: 767px), (pointer: coarse) {
+    .preview-review-strip { padding: var(--space-xs) var(--space-md); }
+    .preview-review-actions .btn { min-height: var(--control-touch-height, 44px); }
+}
