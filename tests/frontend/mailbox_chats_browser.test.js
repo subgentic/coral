@@ -61,6 +61,7 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(t.n, 50, 'the first page is 50 chats'); assert.equal(t.agent, 'Backend Dev'); assert.equal(t.title, 'Chat title 0'); assert.equal(t.snippet, false, 'no first message on the row (#8961)'); assert.ok(t.h <= 56, 'a one-line row ' + JSON.stringify(t) + await ev(`JSON.stringify([...document.querySelector('#group-table-view .dt-table tbody tr:not(.dt-group)').children].map(c => [c.className, Math.round(c.getBoundingClientRect().height)]))`)); assert.equal(t.group, false, 'All chats is the agents\' chats: no group chat in it');
         assert.ok(t.groups.length >= 3 && t.groups[0] === 'Today' && t.groups[1] === 'Yesterday', 'day dividers ' + JSON.stringify(t.groups));
         assert.equal((await ev(`window.__asked[0]`)).type, 'agent', 'All chats asks for the agents\' chats only');
+        await waitFor(`!!document.querySelector('#group-table-view .session-group-count')`, 'the folder heading draws its count', 5000); // the count is drawn after the rows; reading it at once found no element on a loaded runner
         assert.equal(await ev(`document.querySelector('#group-table-view .session-group-count').textContent`), '119', 'the heading says the folder\'s total (119), not the 50 rows loaded');
         console.log('   ✓');
 
