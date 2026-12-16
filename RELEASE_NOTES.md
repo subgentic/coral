@@ -1,5 +1,105 @@
 # Release Notes
 
+## v2.1.48 — Search all, Settings search, agent-made team templates, automated runs out of the way, terminal first paint, SSH computers that restart Coral, phone fixes
+
+Task numbers in brackets. Built on v2.1.47. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Finding things
+
+- **Search all (Cmd/Ctrl+K)** finds goals, tasks, files, messages, agents and chats, with scope tabs (#26571). Typing the same words again keeps the results on screen until the new answer arrives, instead of blanking the list (#26910).
+- **Settings has one search box** over every section; the search loads on the box's first focus, so opening Settings stays as light as before (#26433).
+- **Goals keeps its search box on the row**, and a search finds done and dropped goals too (#26570).
+- **Search access**: the Operator can set it for agents on a joined board, and All now covers artifacts and joined-board agents (#26557).
+
+#### Agents, chat and terminal
+
+- **Automated runs stay out of the way**: History and Chats leave out job, one-shot and workflow runs by default. A Show automated runs setting brings them back, folder counts follow it, and the hidden count is shown. Agent search can exclude them; older runs are sorted at start (#26579, #26606, #26643).
+- **Chat status line**: one fixed 44 px line under the chat, the message box's width, with no idle text and one Terminal/Chat switch. It keeps the chat's room on a phone turned sideways, has a focus ring, and grows with 200% text instead of cutting a word (#26640, #26692, #26742).
+- **A send from another screen no longer snaps an open chat to the bottom**; your own send keeps you at the end only if you were already there (#26662).
+- **A message you typed at this computer** drops "this computer" from its byline, in chat and on the board (#26738, #26756).
+- **No 'as <person>' label beside Send**, on desktop and phone (#26821).
+- **One Chat/Terminal switch icon in the header** flips with the view; the status line's switch is found by its own name, so More > Terminal, the switch shortcut and keyboard areas reach it (#26822, #26854, #26754). A click in the Mac app no longer leaves Terminal or Chat highlighted after the view changes (#26825); the Chief page has no Terminal switch (#26842).
+- **A failed last turn says so** instead of Ready for input, for Claude, Codex and Pi, and the Orchestrator hears of it at once (#26726, #26727).
+- **The chat's background shells are read every 30 s**, not every 6 s (#26851).
+- **A terminal's first paint is the screen tmux or the pty actually holds**: colours, regions, the alternate screen and the cursor, not a cut replay. The capture text is allow-listed before it reaches the browser (#26438).
+- **A tmux viewer's replay ends where its live stream begins**, so no line shows twice after a reconnect (#26663); a terminal at the bottom stays there after the chat view or a resize (#26603).
+- **Links in an agent terminal**: `coral://artifacts/<digest>` opens the artifact (#26602, #26675), and OSC 8 hyperlinks open in the system browser, http(s) only, showing the real address first (#26677, #26681).
+- **The other-account card's words load lazily**, keeping the start path small (#26511).
+
+#### Inbox, Needs you and artifacts
+
+- **The Inbox opens faster cold**: stylesheets and late modules are hinted up front, the modules a cold open imports one by one come as one file, and the skills and privacy reads are shared (#26702, #26703, #26710, #26862, #26855).
+- **Inbox lists keep the row being read in place** when rows arrive above it, and a fresh open of a folder starts at its top (#26696, #26848).
+- **Needs you reads are batched** (questions, task closures, buttons, waits and proposals), which keeps a big board quick (#26745).
+- **The Saved footer is one row**, with its actions under More (#26609); Remove from saved uses the accessible danger colour (#26829).
+- **Needs you**: ages tick in place, a stale review query refreshes in place, and live updates with the same content or another team's goals in a new order leave the list alone (#26717, #26708, #26733). A review file's menu offers Approve and Request changes again, on desktop and phone (#26694).
+- **Ask lists stay quick on a big board**, and so does Waiting on agent (#26722, #26743); team artifacts read their boards in one scan (#26744, #26632).
+- **Artifact previews stay open through live list refreshes**, say when a file was deleted, and check availability by revision (#26563). Escape closes one preview layer at a time and focus comes back to the row; repeat opens from posts and Needs you work (#26573, #26614, #26695). Escape on the Inbox stays on the Inbox (#26608).
+- **Artifact search and the phone filters are easier to reach** (#26572); a phone review that cannot load says so and offers Retry (#26584).
+- **A displayed file's metadata check is not treated as a download** (#26714). Through a Hub, opening an artifact from Inbox Artifacts or a Goal preview records the version you opened (#26768).
+- **Team artifacts sent in the same instant stay in order** without the page sorting the whole list again (#26776); Artifacts filter bars are cleaned up when you switch agents or computers (#26833).
+- **Menus stay open through page redraws**: only your own scroll, press or key closes an open menu, and a close gives the focus back to its button, so Escape no longer closes the preview behind a Share menu (#26880).
+
+#### Teams and the agent list
+
+- **Agent-made team templates**: an Orchestrator can propose a team template (`coral-board template add|list|show|remove`); it waits on the Playbooks page until the Operator approves those exact agents (#26535).
+- **A team of only asleep agents sits behind one folded Asleep row** in Teams, the Agents list and the phone drawer. A State, Board or Computer filter, or a terminal-gone agent, always shows the team (#26576, #26657, #26660, #26671, #26652, #26709).
+- **Up and Down walk every row** of the agent list, team rows and folds included (#26588).
+- **Teams sidebar**: icons show only on the selected, hovered or focused row (#26605), and team names match agent names' size and weight (#26748).
+- **The Computer picker keeps its options in place** while open during live redraws (#26734).
+- **One team picker everywhere**: recent and active teams first, with search; it loads only when used, its labels stay put on refresh, and its hidden select is out of the Tab order (#26578, #26757, #26764, #26832). Analytics no longer loads the whole Inbox for it (#26846).
+- **Teams can be put in your own order**: Move up and Move down in a team's menu, the same order in every list (#26577); the move controls load only when used (#26849).
+- **Teams view folder rows**: the copy and more icons sit on the chevron's line (#26838), and the fold glyph and ⋯ brighten on hover without a fill (#26747, #26809).
+- **On a phone, Teams cards and the team sheet say Needs input** for an agent asking a question, as the desktop row does (#26782).
+- **Settings search keeps the keyboard focus in the dialog** (#26812), and the Goals title lines up with the Inbox's (#26815). The Glossary no longer redraws a row's words when something else in it changes (#26758).
+
+#### Computers, SSH and the app
+
+- **SSH computers restart Coral after a crash**: a systemd user unit on Linux, a fixed launcher on Windows, and the Computer page says whether it does (#26600, #26615, #26611).
+- **SSH setup**: tmux by default where the computer has it, one sentence and Set up with every choice behind Options. Progress steps show as automatic; a stale plan never locks a computer, and Stop and Remove always get through. Only actions under way count toward the limit (#26586, #26585, #26559, #26574). An offline computer gets one clear next step (#26560). Windows reads free space reliably and warns instead of blocking (#26564).
+- **Hooks never point into an ejected disk image**: Coral prefers the installed app and warns at startup (#26534).
+- **The native app**: no system beep for a key nothing uses (#26580), and a page's `window.open` opens in the system browser (#26568).
+- **Dropbox**: Open in Dropbox uses the folder Dropbox named for the app (#26567), and Share offers the way to 127.0.0.1 instead of a red error (#26566).
+- **Go live shows nothing on an agent at another computer** (#26582). The opened mark and the Glossary retry quietly instead of red toasts (#26642, #26638).
+- **Phone**: large text follows the text size live (#26540), Saved items offer Reopen (#26558), and a tap on a row menu item's words runs it (#26646).
+- **Typed answers to an Operator question** are recorded per agent, and the Hub owner is checked (#26554).
+- **The merge queue advances to the release tag that holds a change**, and keeps that proof after a cherry-pick to main (#26735). A stage whose git check ran out of time shows Checking, never an older stage (#26870).
+- **Agents on one local model server are nudged a few seconds apart**, and a failure in that nudge cannot stop the server (#26728, #26865).
+- **The hourly prune writes in bounded batches** and retries a timed-out delete in smaller ones, so it no longer holds up other writes (#26790).
+- **A resource `claim --wait` never waits forever** on a claim that is gone (#26607). The docs say Coral never turns lingering off, and that Stop leaves tmux agents running (#26613).
+
+### For Hub operators
+
+- New in v2.1.48: `POST /api/board/{project}/asks/{messageID}/answer` (a typed answer to an Operator question) is Interact and owner-only: a grantee gets 403 (#26554).
+- Arrived in v2.1.46, missing from its notes: `GET /api/merges` and `GET /api/resource-spread` are View and owner-only (#26297), and `/api/playbooks`, `/api/playbooks/{id}`, background jobs and their output are never served through the Hub.
+
+### Under the hood
+
+- Start JS 395300 bytes gzip (+373 on v2.1.47); the accepted cap is 395400, raised with the Orchestrator's OK for this batch. Start CSS fell by 146 bytes and stays under its cap.
+- The static tree budget is raised to 9,850,880 bytes (the tree is 9,784,988).
+
+### Test and gate fixes in this release
+
+- Ask reply mocks follow the ask's new answer route (#26685, #26691, #26713, #26645).
+- Goldens, pins and censuses follow this release's markup: task detail ago times (#26765), the phone artifact toolbar's Filters (#26572), the Teams name font (#26748), the identity census for the merge queue's own reads (#26735), and the safefs join (#26612).
+- Gate flakes fixed: task_jump_agent and chat_reading_position (#26664), computers_page_words (#26624), the sshprov test folders' modes (#26625), the terminal first-paint fixture (#26553), and testguard reds (#26583).
+- affected_suites maps a common word only to suites that name the changed file (#26672).
+- More gate and stress fixes: the status line switch in agent_keys, actions_live, needs_row_opens_chat and terminal_open_from_card (#26753, #26843), desktop_teams and terminal_toggle_key (#26831, #26819), message_menu (#26817), the byline test input (#26824), raf_hygiene (#26775), the artifact count hook (#26785), inbox_server_select_stays (#26797), the startup hook golden (#26836), agent_list_compact, keyboard_gaps and select_session_trace (#26850), first_reply_wait (#26861), team_archive_teams (#26577), chat_task_refs (#26884), forced_colors (#26868, #26882), inbox_local and inbox_panel (#26609), inbox_chats_keep_place under fractional row heights (#26905), jump_search waiting through a redrawn row (#26910), and the tmux blank-rows test, which could read the screen before it was cleared (#26438).
+- test:cloud no longer crawls (#26800); windows-tests runs the big-board Needs you walk (#26808).
+- Cross-build builds the native app's key-silencing file only with the webview tag, as the rest of the app (#26580).
+
+### Held back
+
+- Your messages, the folded view of agent turns, waits for a later release (#26820).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.48 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
 ## v2.1.47 — Fixes: permission prompts, agy declines, terminal first paint, account cards, PDF preview, Open in Finder, phone text size, desktop Teams rows
 
 Task numbers in brackets. Built on v2.1.46. Fixes, plus four small changes the Operator asked for. A prerelease until the Operator approves it.
