@@ -32,7 +32,7 @@ import { importOnce } from './import_once.js';
 import { syncSigninLine } from './signin_line.js';
 import { historyFetch, historyServer } from './history_source.js';
 import { state, loadSessionDrafts } from './state.js';
-import { renderLiveSessions, renderHistorySessions } from './render.js';
+import { renderLiveSessions, renderHistorySessions, liveListFailed } from './render.js';
 import { buildApiParams } from './search_filters.js';
 import { serverUrl, initHub, fetchValidated, isCloud } from './server_base.js';
 import { updateServersTabVisibility } from './servers_tab.js';
@@ -124,6 +124,7 @@ async function _loadLiveSessions(onFailure) {
         return true;
     } catch (e) {
         console.error("Failed to load live sessions:", e);
+        liveListFailed(); // the "Getting Coral ready" banner goes (task #26872)
         if (typeof onFailure === 'function') onFailure(rendering ? 'init_failed' : e.status ? 'sessions_fetch_http' : e instanceof SyntaxError ? 'sessions_fetch_invalid' : 'sessions_fetch_network');
         return false;
     }

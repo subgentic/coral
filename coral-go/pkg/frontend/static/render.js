@@ -161,6 +161,8 @@ export function agentSearchKey(e) {
 /** Render the agent list now (user actions, which may read the DOM right after).
  *  A pending scheduled render is dropped: this one shows the latest list. */
 let _listLoaded; // the first list from the server is in (api.js): a render before it (a pin, a feed message, a folder's tags asks for one) draws the empty cache and is not 'ready' (task #24851)
+let _listFailed; // the first list load failed (api.js): the list says what it has in its usual words, not "Getting Coral ready" for ever (task #26872)
+export const liveListFailed = () => { _listFailed = 1; redrawLiveList(); };
 export function renderLiveSessions(sessions, loaded) {
     _listLoaded ||= loaded;
     if (_scheduledRender) { cancelAnimationFrame(_scheduledRender); _scheduledRender = 0; }
@@ -319,6 +321,10 @@ function _renderLiveSessions(sessions) {
     _renderSidebarRail(sessions);
     const SG = loadedModule('./status_groups.js') || (importOnce('./status_groups.js').then(redrawLiveList, () => markReady('liveList')), 0); // the list by status (#21466), the default, and its Team | Status switch: asked for with the first draw, empty or not (small, and not at start)
 
+    // Task #26872 (the Operator: "lets put a getting coral ready banner while we load things in"): until the first list is in, the list keeps sidebar.html's "Getting Coral ready…"
+    // (the phone's Agents page moves this same list, #4497), not "No live sessions" or the welcome cards; left alone, a screen reader hears it once. The section stays open for it
+    // (an empty section shuts itself, below) unless the person shut it.
+    if (!_listLoaded && !_listFailed && !unfilteredCount) { const s = liveListEl()?.closest('.sidebar-section'); if (s && !s.dataset.manualCollapse) s.classList.remove('collapsed'); return; }
     updateSectionVisibility('live-sessions', unfilteredCount + pinnedFolders().length); // before the Teams draw too: the first draw has no agents and shuts the section, which only this reopens (task #26468)
     if (SG && SG.renderTeams(_filteredMatches)) return;
     const list = liveListEl();
