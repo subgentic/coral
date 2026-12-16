@@ -156,9 +156,16 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer(${JSON.stringify(H_MD)}, { filename: 'release-notes.md', board: 'team-a' })).then(() => true)`);
             await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]):not(.av-opening) .preview-pane-markdown h1')`, `${w}: artifact viewer markdown opens`, 8000);
 
+            // A review can sit above hundreds of Inbox rows. Until Find is invoked,
+            // its highlight styles should not participate in the page's layout (#27095).
+            const findSheets = () => ev(`document.querySelectorAll('link[rel="stylesheet"][href*="preview_find.css"]').length`);
+            assert.equal(await findSheets(), 0, 'opening a document does not load Find styles');
+
             const openRes = await dispatchFind(ev);
             assert.equal(openRes.prevented, true, `${w}: Cmd/Ctrl+F inside markdown preview must call preventDefault`);
             await waitFor(`!!document.querySelector('#artifact-viewer .preview-find-bar:not([hidden]) .preview-find-input')`, `${w}: preview find bar opens`, 4000);
+
+            assert.equal(await findSheets(), 1, 'the first Find loads its styles');
 
             // Geometry: one row, above preview, does not hide first line (and 44px touch targets at 390)
             await checkBarGeometry(ev, '#artifact-viewer', '.artifact-viewer-body .preview-pane-markdown h1', w);

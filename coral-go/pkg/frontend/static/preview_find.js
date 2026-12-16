@@ -6,7 +6,6 @@ import { loadStyles } from './lazy_styles.js';
 import { debounce } from './debounce.js';
 import { platform } from './platform/detect.js';
 
-const stylesReady = loadStyles('preview_find.css');
 const MAX_MATCHES = 2000;
 const BLOCK_TAGS = new Set([
     'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DD', 'DETAILS', 'DIALOG', 'DIV', 'DL', 'DT',
@@ -273,7 +272,9 @@ function activeMarkdownPreview() {
 }
 
 async function openPreviewFind(mdEl) {
-    await stylesReady;
+    // The global highlight rules slow style recalculation even before a search.
+    await loadStyles('preview_find.css');
+    if (activeMarkdownPreview() !== mdEl) return false; // navigation during the first load
     const t = resolveTarget(mdEl);
     if (!t || !t.content) return false;
     target = t;
