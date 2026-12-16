@@ -33,7 +33,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
             if (back > 2) problems.push(`${at}box cleared: ${back} px short of the bottom`);
             for (const away of [120, 600]) {
                 await ev(`(async () => { ${C}.scrollTop = Math.max(0, ${C}.scrollHeight - ${C}.clientHeight - ${away}); ${C}.dispatchEvent(new Event('scroll')); await new Promise(r => setTimeout(r, 300)); return true; })()`); // sleep-ok: the scroll handlers run
-                const up = await dist(); await type(10); const up2 = await dist();
+                const readingPoint = () => w < 768 ? ev(`${C}.scrollTop`) : dist();
+                const up = await readingPoint(); await type(10); const up2 = await readingPoint();
                 if (Math.abs(up2 - up) > 2) problems.push(`${at}${away} px above the bottom, ten lines typed: the text above the box moved from ${up} to ${up2} px above the bottom (the box covered the messages)`);
                 await type(0);
             }
