@@ -579,6 +579,7 @@ export function openArtifactViewer(hex, opts = {}) {
     if (!wasOpen && isPhoneLayout()) document.querySelectorAll('#toast-host > .toast:not(.error):not(.has-action)').forEach(t => t.remove()); // a plain toast was announced and sat over the viewer's header and versions at the top of a phone (#11621)
     if (!wasOpen) importOnce('./overlay_hold.js').catch(() => {}); // a page write right after the viewer gives its entry back ("Open the computer") waits for that Back (task #25903)
     if (!wasOpen && !_overlay) _overlay = pushOverlay(viewerPopped); // Back closes it (above a phone's preview full screen, under its comments sheet), on a computer too: Back is one step, not the viewer and the page under it (task #25903)
+    _review.keepWords(); // first: words carried from the comment box into What should change? go back to it
     const commentsReady = _comments.open(hex, opts.server, opts.board, true, /^(text\/|image\/)/.test(layoutType(opts) || '')); // true: the comments of earlier versions of a series too (the server answers the plain list for an artifact in none)
     const versionsReady = _versions.open(hex, opts.server, { switched: !!opts.switched, board: opts.board || '' });
     const reviewReady = _review.open(hex, opts);

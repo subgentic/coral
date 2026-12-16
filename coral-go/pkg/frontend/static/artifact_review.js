@@ -20,6 +20,7 @@ const [reviewDrafts, { showConfirmModal }, { createComment, sendComment }, { res
     importOnce('./field_pictures.js'),
     importOnce('./artifact_comment_images.js')
 ]);
+const { leaveTextBox } = await importOnce('./escape_layer.js');
 const HEX = /(?:sha256:|coral:\/\/artifacts\/)?([a-f0-9]{64})$/i;
 const rowHex = a => HEX.exec(a.uri || a.digest || a.id || '')?.[1]?.toLowerCase() || '';
 
@@ -275,6 +276,8 @@ export function sayApproved(rawName, out) {
     else showToast(`Approved ${name}.`);
 }
 
+const written = new Map(); // a file (fileKey) -> the words of its What should change? box, kept when the file closes or another opens (task #26952)
+
 /** The review bar of the viewer `d`: attachReview(d, { reload }) returns { open(hex, opts), close() }. */
 export function attachReview(d, { reload, slots = {}, onApproved = null, closeWindow = null, approveLabel = '', inline = false, reviewTargets = null }) {
     const lifetime = new (d.ownerDocument.defaultView?.AbortController || AbortController)();
@@ -344,6 +347,12 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     // Both are bound to THE FILE they were made for (#14263, QA Reviewer 2's surviving mutants on #14187): another file opened in this form never reuses this one's recorded decision or its comment, whatever else is or is not cleared on open.
     const fileKey = x => JSON.stringify([x.team, x.server || '', x.hex]);
     let legacyDecision = null, legacyComment = null;
+    /** The words typed for this file wait for it to open again; the box is empty for the next file. */
+    const keepWords = () => {
+        if (carriedDraft) openForm(false);
+        if (cur && text.value.trim()) written.set(fileKey(cur), text.value);
+        text.value = '';
+    };
     let draftWarned = false; // Approve found an unsent comment and said so (#16399)
     let cur = null, gen = 0, sending = false, done = false, inProgress = false, progressTimer = null;
     const progress = $('.artifact-review-pending');
@@ -410,7 +419,8 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
     });
     refuse.addEventListener('click', () => { if (cur) openDenyDialog(cur.team, cur.row, () => show({ ...cur, state: 'denied', at: new Date().toISOString() }), { refuse: true }); });
-    $('.artifact-review-cancel').addEventListener('click', () => { openForm(false); changes.focus(); });
+    $('.artifact-review-cancel').addEventListener('click', () => { openForm(false); text.value = ''; changes.focus(); });
+    text.addEventListener('keydown', e => leaveTextBox(e, form, !!text.value.trim()));
     document.addEventListener('coral:review-approved', e => { if (cur && cur.team === e.detail.team && cur.row.id === e.detail.id && cur.state !== 'approved') show({ ...cur, state: 'approved', at: e.detail.at }); }, { signal: lifetime.signal });
     // The file may be settled while its viewer is open (a link opens from the rows the Inbox has, up to a scan old; #13128): when the Inbox's list is read again and no longer holds the pending file, the file's own state
     // is read once more and the viewer says what it is now (Approved, no Approve button), instead of leaving a decision that the server would only refuse.
@@ -470,6 +480,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         sending = true; syncSend(); error.textContent = '';
         try {
             const out = await approveRow(was.team, was.row, note, decisionPictures('note'));
+            written.delete(fileKey(was));
             if (generation !== gen || cur?.hex !== was.hex) return;
             sayApproved(was.row.name || 'the artifact', out); announceNotice(`Approved ${shown(was.row.name || 'the artifact')}.`);
             text.value = ''; tray.clear(); openForm(false); if (closeWindow) { closeWindow(); return; } show({ ...was, state: 'approved', at: out.review?.at || new Date().toISOString() });
@@ -504,6 +515,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
             }
             kept = out?.text_kept === true; older = decided && !Object.hasOwn(out || {}, 'text_kept');
             if (older) legacyDecision = fileKey(was);
+            if (kept) written.delete(fileKey(was));
             // Through the Hub with its comment writes closed (the account's comment_writes is not true, #14549), a comment and a send can only come back not_found: the decision already sent with the words is the whole request (#14797).
             const hubNoComments = isCloud() && !commentWritesOn() && decided && !images.length;
             if (!out?.text_kept && !hubNoComments) {
@@ -557,7 +569,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     });
     return {
         async open(hex, opts = {}) {
-            if (carriedDraft) openForm(false);
+            keepWords();
             legacyDecision = null; legacyComment = null;
             const g = ++gen; tray.clear(); clearProgress(); sending = false; text.readOnly = false; syncSend(); show(null); sendCtx = null; syncSendItem(); if (!opts.switched) done = false;
             const settled = () => d.dispatchEvent(new CustomEvent('av-review')); // the review's state is known: the version picker follows a review that waits on the person (task #23425); not on the quiet clear above, which would hide it on each version switch
@@ -574,9 +586,12 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
             tray = createFieldPictures({ project: team, field: 'text', onChange: syncSend });
             pictureHost.replaceChildren(tray.node); tray.attach(pictureHost.parentElement, text);
             show({ ...s, team, hex, server: opts.server, name: opts.board }); settled();
-            if (opts.requestChanges && !opts.switched && !done && (s.state === 'pending' || s.state === 'changes')) openForm(true); // not on the reload after a send: the form stays closed
+            const words = !approve.hidden && written.get(fileKey(cur));
+            if (words) { written.delete(fileKey(cur)); text.value = words; openForm(true); }
+            else if (opts.requestChanges && !opts.switched && !done && (s.state === 'pending' || s.state === 'changes')) openForm(true); // not on the reload after a send: the form stays closed
         },
         destroy() { lifetime.abort(); gen++; clearProgress(); tray.destroy(); cur = null; },
-        close() { if (carriedDraft) openForm(false); legacyDecision = null; legacyComment = null; gen++; clearProgress(); show(null); sendCtx = null; syncSendItem(); form.hidden = true; tray.clear(); },
+        keepWords,
+        close() { keepWords(); legacyDecision = null; legacyComment = null; gen++; clearProgress(); show(null); sendCtx = null; syncSendItem(); form.hidden = true; tray.clear(); },
     };
 }
