@@ -67,6 +67,7 @@ func TestTheMergesReadAndTheDeploysListThroughTheHubAreTheOwnersAloneAndKeepTheF
 		require.Equal(t, http.StatusOK, code, "the owner: "+path)
 		assert.Contains(t, body, `"name":"Web"`, path)
 		assert.NotContains(t, body, repo, "the repository folder is a path on this computer: "+path)
+		assert.NotContains(t, body, inJSON(repo), "nor as the JSON text of that path: "+path)
 		// the same stamp with another user, or without the owner word, is not the owner, even when the actor is kind hub
 		code, body = g.getAs(ownerHeaders("hub-user-9999ffff"), owner, http.MethodGet, path)
 		assert.Equal(t, http.StatusForbidden, code, "another user under the owner word: "+path)
@@ -79,7 +80,7 @@ func TestTheMergesReadAndTheDeploysListThroughTheHubAreTheOwnersAloneAndKeepTheF
 		}
 		code, body = g.getAs(nil, Actor{Kind: ActorOperator, Name: "Operator"}, http.MethodGet, path)
 		require.Equal(t, http.StatusOK, code, "this computer: "+path)
-		assert.Contains(t, body, repo, "the Operator at this computer still reads the folder: "+path)
+		assert.Contains(t, body, inJSON(repo), "the Operator at this computer still reads the folder: "+path)
 	}
 	// the writes are as before: the Hub's owner is not a manager, and nothing is made or changed
 	code, body := g.getAs(ownerHeaders(ownerLabel), owner, http.MethodPost, "/api/merges/queues")

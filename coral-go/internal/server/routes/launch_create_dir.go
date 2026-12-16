@@ -151,5 +151,8 @@ func expandLaunchHome(p string) string {
 	if err != nil || home == "" {
 		return p
 	}
-	return home + p[1:]
+	if p == "~" {
+		return home
+	}
+	return filepath.Join(home, filepath.FromSlash(p[2:])) // the whole path is native to this computer: forward slashes on Windows would mix with its backslashes
 }
