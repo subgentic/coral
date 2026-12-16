@@ -66,7 +66,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26576 (asleep teams folded, +96 gz): Orchestrator approved raising to 395200 for the v2148 batch (2026-12-15 01:46Z); measured 395151 with #26588, #26554 and #26576 in (go1.26.11); CSS unchanged. Task #26640 takes about 319 back. Remove once main carries it.
 // rp-2148-split (v2148 without #26640, #26662 and #26573): Orchestrator approved raising to 395260 (2026-12-15 04:40Z); measured 395249 (go1.26.11), since #26640's -319 is not in. Keep it when #26640 returns with #26692 (no lowering mid-batch). Remove once main carries it.
 // v2.1.48 fold (#26855, #26854, #26838): Orchestrator approved raising in its own commit when a pick goes over (2026-12-15 18:33Z, the Operator allows it); measured 395264 with #26855 and #26854 in (go1.26.11), #26838 adds about 85, plus a small margin; CSS unchanged. Remove once main carries it.
-export const ACCEPTED_START_APP = 395400;
+// v2.1.49 gather (task #26954): Orchestrator authorized raising in its own commit when the batch goes over (2026-12-16 05:10Z). Measured 395504 (+204 on v2.1.48's 395300, go1.26.11): named sums +3 #26901, +44 #26872, +23 #26921, +39 #26923; the other +95 from the rest of the batch (#26858, #26866, #26875, #26900, #26902/#26926, #26888, #26922); #26878 (+39) not in yet. Start CSS 105596, under its cap.
+export const ACCEPTED_START_APP = 395504;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
