@@ -7,7 +7,7 @@ import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 
 // Independent lazy dependencies load together on first use.
-const [{ buildAnchor }, api, { linkArtifactRefsIn }, { createAsk }, { createComposer }, { createDraftReview }, { showConfirmModal }, { draftPanel }, { createHighlights }, { commentIcon }, { agentLink, linkAvatar }] = await Promise.all([
+const [{ buildAnchor }, api, { linkArtifactRefsIn }, { createAsk }, { createComposer, isWritten }, { createDraftReview }, { showConfirmModal }, { draftPanel }, { createHighlights }, { commentIcon }, { agentLink, linkAvatar }] = await Promise.all([
     importOnce('./artifact_anchor.js'),
     importOnce('./artifact_comments_api.js'),
     importOnce('./artifact_refs.js'),
@@ -82,6 +82,9 @@ function avatar(c) {
  *  document now (the viewer: a phone's width; the pane: the pane's own width, so a narrow docked pane on a desktop gets the sheet too); shown(): whether the pane is on screen; observe: the element whose
  *  size decides sheet(). */
 let panelSeq = 0; // one id per panel (the viewer's and the docked pane's)
+// A comment still being written when its file closes or another one opens (Escape, Close, Back, a version switch) waits here, with its pictures, for that file to open again (task #26952). Cancel and a sent comment end it.
+const written = new Map();
+const fileKeyOf = st => JSON.stringify([st.server || '', st.board || '', st.hex]);
 export function attachComments(dialog, body, host, opts = {}) {
     const sourcePolicy = data => opts.readOnly?.() ? { ...data, canComment: false, canLock: false, reason: 'Open this file from its original team to write comments.', comments: data.comments.map(c => ({ ...c, can: { reply: false, edit: false, delete: false, resolve: false } })) } : data;
     const st = { metadataReady: false, undelivered: new Map(), lifetime: 0, video: null, videoTime: null, groupOpen: {}, series: false, hex: null, server: undefined, board: undefined, source: '', text: false, whole: false, data: null, showResolved: false, active: null, composing: null, busy: false, error: '', ranges: new Map(), orphan: new Set(), gone: false };
@@ -173,7 +176,10 @@ export function attachComments(dialog, body, host, opts = {}) {
         if (st.visibilitySet || !st.metadataReady || !st.data) return;
         st.visibilitySet = true;
         setSheet(opts.initialOpen ?? remembered() ?? (st.video ? true : false));
+        const kept = !st.composing && st.data.canComment && !st.data.locked && written.get(fileKeyOf(st));
+        if (kept) { written.delete(fileKeyOf(st)); st.composing = kept; if (kept.parentId != null || kept.editId) st.active = kept.parentId ?? kept.editId; setSheet(true); }
     }
+    const keepWriting = () => { if (st.hex && isWritten(st.composing)) written.set(fileKeyOf(st), st.composing); st.composing = null; };
     let pendingRead = null;
     function refresh() {
         if (pendingRead) return pendingRead;
@@ -468,7 +474,8 @@ export function attachComments(dialog, body, host, opts = {}) {
         // Reviews already show the error inline and announce success; a duplicate toast covers the comment.
         const reviewFeedback = !!st.reviewDrafts?.snapshot().data?.drafts_supported;
         const hadKeys = panel.contains(document.activeElement); // the keyboard was in the comment box: it must not be dropped on the page when the box goes (#15174)
-        try { const sentTo = await fn(); st.error = ''; st.composing = null; st.wholeComposer = null; await refresh(); if (hadKeys && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected)) (panel.querySelector(`.ac-card[data-id="${st.active}"] .ac-replybox`) || panel.querySelector('.ac-card .ac-replybox') || toggle).focus(); if (said) announce(said + (typeof sentTo === 'string' && sentTo ? `. Sent to ${sentTo}` : sentTo && sentTo.queuedFor ? `. Queued for ${sentTo.queuedFor}, delivers when it's free` : '')); if (!reviewFeedback && typeof sentTo === 'string' && sentTo) showToast(`Sent to ${sentTo}`, false); else if (!reviewFeedback && sentTo && sentTo.queuedFor) showToast(`Queued for ${sentTo.queuedFor}, delivers when it's free`, false); } // the owner's comment reaches the agent on its own (#12203): the person sees who got it
+        const writing = st.composing;
+        try { const sentTo = await fn(); for (const [k, cm] of written) if (cm === writing) written.delete(k); st.error = ''; st.composing = null; st.wholeComposer = null; await refresh(); if (hadKeys && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected)) (panel.querySelector(`.ac-card[data-id="${st.active}"] .ac-replybox`) || panel.querySelector('.ac-card .ac-replybox') || toggle).focus(); if (said) announce(said + (typeof sentTo === 'string' && sentTo ? `. Sent to ${sentTo}` : sentTo && sentTo.queuedFor ? `. Queued for ${sentTo.queuedFor}, delivers when it's free` : '')); if (!reviewFeedback && typeof sentTo === 'string' && sentTo) showToast(`Sent to ${sentTo}`, false); else if (!reviewFeedback && sentTo && sentTo.queuedFor) showToast(`Queued for ${sentTo.queuedFor}, delivers when it's free`, false); } // the owner's comment reaches the agent on its own (#12203): the person sees who got it
         catch (e) { st.error = e.message || 'The change was refused.'; if (!reviewFeedback) showToast(st.error, true); render(); }
         finally { st.busy = false; }
     }
@@ -704,7 +711,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         sheetOpen: () => isOpen(), setSheet: (open) => setSheet(open),
         /** A new artifact is on show. */
         // The computer whose artifact it is: the caller's, else the one on show (the rule renderArtifact reads the content by); a bare /api/ route is the hub's own and 404s there (#6245).
-        open(hex, server, board, series = false, prefetch = false) { st.metadataReady = false; pendingRead = null; st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = prefetch; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); return prefetch ? refresh() : undefined; },
+        open(hex, server, board, series = false, prefetch = false) { keepWriting(); st.metadataReady = false; pendingRead = null; st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = prefetch; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); return prefetch ? refresh() : undefined; },
         /** The document was drawn: `text` says whether it is text the comments apply to. */
         /** The document drawn is not text the comments can point into (HTML in its frame, a picture, a PDF, a table, a video, a download): the panel is there for a comment on the whole document. */
         /** Mark up in the viewer (#12367): the marked copy of the picture on show starts a comment on the whole file, in the tray with the text box ready, and the panel (a phone's sheet) opens on it. Resolves false when this person cannot comment here. */
@@ -743,6 +750,6 @@ export function attachComments(dialog, body, host, opts = {}) {
             if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh();
         },
         docRendered(source, text) { st.metadataReady = true; st.source = source || ''; st.text = !!text; if (!st.text) { render(); return; } region(true); if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh(); },
-        close() { st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; clearTimeout(selTimer); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
+        close() { keepWriting(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; clearTimeout(selTimer); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
     };
 }
