@@ -15,6 +15,7 @@ import (
 
 type macBoot struct {
 	home, id, daemons, log, bin, user string
+	system                            string // the PATH after the stand-ins
 }
 
 // newMacBoot makes a home with a start already done (the login agent's plist, as CmdStartDaemon writes it) and the stand-ins. sudo: "ok" runs the command, "none" has no sudo program, "asks" refuses as `sudo -n` does
@@ -35,7 +36,10 @@ func newMacBoot(t *testing.T, sudo string, bootstrapFails bool) *macBoot {
 	case "asks":
 		progs["sudo"] = "echo \"sudo $*\" >> '" + b.log + "'\necho 'sudo: a password is required' >&2\nexit 1"
 	}
-	b.bin = stubs(t, progs)
+	b.bin, b.system = stubs(t, progs), basicPath
+	if sudo == "none" {
+		b.system = systemPathWithout(t, "sudo") // a Linux box keeps sudo in /usr/bin, and a CI runner's asks no password: the real one must not be found (#27027)
+	}
 	// the login agent's plist, as the start wrote it: our instance id and the program arguments
 	if got := b.run(t, CmdStartDaemon, "2.1.27", "pty", "@keep", "8461"); got != 0 {
 		t.Fatalf("start exit %d", got)
@@ -59,7 +63,7 @@ func (b *macBoot) text(t *testing.T, c Command, args ...string) string {
 func (b *macBoot) run(t *testing.T, c Command, args ...string) int {
 	t.Helper()
 	cmd := exec.Command("sh", "-c", b.text(t, c, args...))
-	cmd.Env = append(os.Environ(), "HOME="+b.home, "PATH="+b.bin+":"+basicPath)
+	cmd.Env = append(os.Environ(), "HOME="+b.home, "PATH="+b.bin+":"+b.system)
 	if err := cmd.Run(); err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
 			return ee.ExitCode()
