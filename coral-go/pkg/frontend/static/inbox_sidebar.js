@@ -2105,8 +2105,10 @@ export function filterInbox(value) {
  * page before Saved. nav.js shows nothing for an entry whose address is the one on screen; this module answers it. Every way back (Esc, the arrows, Reopen, Remove) goes the same way, and
  * Saved shown again puts back the place noted when the row was opened: agents posting while the message is open draw the list again behind the page. */
 const SAVED_ENTRY = 'coralSavedItem';
-function backToSaved() { if (history.state?.[SAVED_ENTRY]) history.back(); else openInboxGroup('saved'); }
-window.addEventListener('popstate', () => { if (page?.kind === 'saved' && !history.state?.[SAVED_ENTRY]) openInboxGroup('saved'); });
+// Saved again, with the keyboard on the row's own button (a saved row takes focus too, and back_place.js gives it to a row that does)
+function showSaved(id) { openInboxGroup('saved'); $('group-table-view')?.querySelector(`.sl-row[data-key="msg:${CSS.escape(id)}"] .ir-name, tr[data-key="msg:${CSS.escape(id)}"] .dt-primary`)?.focus({ preventScroll: true }); }
+function backToSaved() { if (history.state?.[SAVED_ENTRY]) history.back(); else showSaved(page.id); }
+window.addEventListener('popstate', () => { if (page?.kind === 'saved' && !history.state?.[SAVED_ENTRY]) showSaved(page.id); });
 function openSavedPage(id) {
     const it = saved.findSavedItem(id);
     if (!it) return;
