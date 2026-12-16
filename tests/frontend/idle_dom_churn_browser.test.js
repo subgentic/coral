@@ -45,6 +45,9 @@ const S = "(window.__coralStatic || '/static/')";
             const ROWS = `document.querySelectorAll('#board-panel-msgs > .mb-message')`;
             await waitFor(`${ROWS}.length >= 40`, `${w}: panel rows loaded`);
             if (!mobile) await visit('#board-panel-msgs > .mb-message');
+            // scrollIntoView aligns a row, not the panel's latest-post position.
+            await ev(`document.getElementById('board-panel-msgs').scrollTop=0; true`);
+            await waitFor(`document.getElementById('board-panel-msgs').scrollTop===0`, `${w}: back at the latest post`);
             // a phone marks the words of an open row only
             const marked = mobile ? `${ROWS}.length >= 40 && ${ROWS}[5].matches('.glossary-item')` : `${ROWS}.length >= 40 && [...${ROWS}].every(r => r.querySelector('.glossary-word'))`;
             await waitFor(marked, `${w}: the panel's rows with their words marked`, 20000, `(rs => ({ rows: rs.length, marked: rs.filter(r => r.querySelector('.glossary-word')).length, first: rs.filter(r => !r.querySelector('.glossary-word')).slice(0, 3).map(r => r.dataset.messageId + ' ' + r.className + ' ' + r.getClientRects().length) }))([...${ROWS}])`);
@@ -54,7 +57,7 @@ const S = "(window.__coralStatic || '/static/')";
             await ev(`window.__kept = [...document.querySelectorAll('#board-panel-msgs .glossary-word')]; window.__rows = [...${ROWS}]; import(${S} + 'dom_morph.js').then(m => { window.__full = m.morphStats.full; }); true`);
             const held = await ev(`${ROWS}.length`);
             await count('#board-panel-msgs');
-            for (let i = 0; i < 6; i++) { const was = await ev(`${ROWS}.length`); await post(total++); await waitFor(`${ROWS}.length > ${was} && ${ROWS}[0].matches('.glossary-item')${mobile ? '' : ` && !!${ROWS}[0].querySelector('.glossary-word')`}`, `${w}: post ${total} in the panel, its word marked`, 12000); }
+            for (let i = 0; i < 6; i++) { const was = await ev(`${ROWS}.length`); await post(total++); await waitFor(`${ROWS}.length > ${was} && ${ROWS}[0].matches('.glossary-item')${mobile ? '' : ` && !!${ROWS}[0].querySelector('.glossary-word')`}`, `${w}: post ${total} in the panel, its word marked`, 12000, `(()=>{const rows=[...${ROWS}],r=rows[0],p=document.getElementById("board-panel-msgs"),b=r?.getBoundingClientRect();return {was:${was},rows:rows.length,first:r?.outerHTML.slice(0,1000),box:b&&{top:b.top,bottom:b.bottom},scroll:p?.scrollTop,height:p?.clientHeight,hidden:document.hidden}})()`); }
             const panel = await counted(), kept = await ev(`({ all: window.__kept.length, on: window.__kept.filter(n => n.isConnected).length })`), rowsKept = await ev(`import(${S} + 'dom_morph.js').then(m => ({ all: window.__rows.length, on: window.__rows.filter(n => n.isConnected).length, full: m.morphStats.full - window.__full }))`);
             console.log(`MEASURE ${w} board panel rows: ${rowsKept.on} of ${rowsKept.all} kept, ${rowsKept.full} whole redraws`);
             check(rowsKept.on === rowsKept.all, `${w} board panel: every row drawn before keeps its node (${rowsKept.on} of ${rowsKept.all})`);
