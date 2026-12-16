@@ -1582,7 +1582,7 @@ button.server-update-badge { background: transparent; font: inherit; cursor: poi
 /* The machine menu's launch row (#5487): Launch agent first, Launch team, Open folder on the hub's own machine, and Open in Servers as a text link so the row stays one line at about 380 px. */
 .server-launch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); margin: 0 0 var(--space-sm); }
 .server-open-btn { margin-left: auto; padding: 5px 2px; border: 0; background: none; color: var(--link-text, var(--accent)); font: inherit; font-size: var(--fs-lg); text-decoration: underline; cursor: pointer; }
-.server-launch-note, .server-launch-hint { margin: 0 0 var(--space-md); color: var(--text-secondary); font-size: var(--fs-md); }
+.server-launch-note { margin: 0 0 var(--space-md); color: var(--text-secondary); font-size: var(--fs-md); }
 .server-version { justify-self: start; cursor: help; border-bottom: 1px dotted var(--text-secondary); }
 .server-details-update:not(.server-below-minimum) { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--border); }
 /* 'Show server': the computer of a team/folder on its own quiet line under the name, in italics, cut with an ellipsis (#3507, #12949). */

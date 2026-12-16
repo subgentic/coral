@@ -1,5 +1,5 @@
 // QA (#5487): the expanded machine row, rendered from the page's own code for the cases a person meets: an online remote with an update available and a dev build version, one that must update,
-// an offline one, and the hub's own machine. At a 380 px phone and a 1280 px desktop, in both themes: one launch row (Launch agent first, Launch team, Open in Computers as a text link; Open folder only
+// an offline one, and the hub's own machine. At a 380 px phone and a 1280 px desktop, in both themes: one launch row (Launch agent first, Launch team, Open in Computers as a text link; Open folder on every computer (#27150), was only
 // on the hub's own machine, a hint elsewhere), exactly one Update control, no Collapse/Expand button, the version cut before "+" with the full build in its tooltip and name, nothing wider than the
 // viewport, and every control keyboard-reachable and named. With QA_SHOTS=<dir> it also saves a screenshot of each menu.
 const assert = require('node:assert/strict');
@@ -70,9 +70,8 @@ const SERVERS = [
                     })()`);
                     if (r.missing) { check(`${tag}: the machine row exists`, false); continue; }
                     const kinds = r.launch.map(x => x.kind).join();
-                    check(`${tag}: launch buttons ${kinds}`, id === 'local' ? kinds === 'agent,team,folder' : kinds === 'agent,team', JSON.stringify(r.launch.map(x => x.text)));
-                    check(`${tag}: no Open folder button or text on a remote`, id === 'local' || !/Open folder/.test(r.text));
-                    if (id !== 'local' && id !== 'm3') check(`${tag}: a remote says to choose the folder when launching`, /choose it when you launch an agent/i.test(r.text));
+                    check(`${tag}: launch buttons ${kinds}`, kinds === 'agent,team,folder', JSON.stringify(r.launch.map(x => x.text)));
+                    check(`${tag}: Open folder on every computer, and no hint to choose the folder when launching (#27150)`, /Open folder/.test(r.text) && !/choose it when you launch an agent/i.test(r.text));
                     if (id === 'm3') check(`${tag}: an offline machine's launch buttons are disabled and the reason is said once`, r.launch.every(x => x.disabled) && (r.text.match(/unavailable \(offline\)/g) || []).length === 1, r.text.slice(0, 120));
                     if (id !== 'm3') check(`${tag}: an online machine's launch buttons are enabled`, r.launch.every(x => !x.disabled));
                     check(`${tag}: Launch agent is first`, r.launch[0] && r.launch[0].kind === 'agent');
@@ -80,7 +79,7 @@ const SERVERS = [
                     check(`${tag}: no Collapse or Expand button in the panel`, !r.hasCollapse);
                     check(`${tag}: nothing wider than the viewport (panel ${r.panel.l}..${r.panel.r} of ${r.vw})`, !r.overflowX && !r.docOverflow && r.panel.l >= 0 && r.panel.r <= r.vw);
                     const mids = r.launch.map(x => x.box).map(b => (b.t + b.b) / 2); const rows = new Set(); mids.forEach(m => { if (![...rows].some(x => Math.abs(x - m) < 12)) rows.add(m); });
-                    check(`${tag}: the launch buttons are ${id === 'local' ? 'at most two rows (the hub has a third, Open folder)' : 'one row'} (${rows.size})`, id === 'local' ? rows.size <= 2 : rows.size === 1);
+                    check(`${tag}: the launch buttons are at most two rows (the third, Open folder, may wrap) (${rows.size})`, rows.size <= 2);
                     const expectUpdate = id === 'm1' || id === 'm2' ? 1 : 0;
                     check(`${tag}: exactly ${expectUpdate} Update control (${JSON.stringify(r.updateText)})`, r.updates === expectUpdate);
                     if (id === 'm1') check(`${tag}: the version is cut before + and the full build is the tooltip and the name`, r.ver && r.ver.shown === '1.4.129-dev' && r.ver.title === '1.4.129-dev+f9fef71f.dirty' && /full build 1\.4\.129-dev\+f9fef71f\.dirty/.test(r.ver.aria) && r.ver.tab === 0, JSON.stringify(r.ver));

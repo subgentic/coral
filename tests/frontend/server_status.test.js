@@ -112,7 +112,7 @@ const { pathToFileURL } = require('url');
         assert.ok(!/>(Collapse|Expand)</.test(header), 'no Collapse or Expand button in the menu');
         assert.ok(/aria-expanded="true"/.test(header), 'the header toggles the group and says so');
         assert.strictEqual((header.match(/server-open-btn/g) || []).length, 1, 'Open in Computers once, in the launch row');
-        assert.ok(!/data-server-launch="folder"/.test(header) && /To use a folder, choose it when you launch an agent\./.test(header), 'a remote has no Open folder, only the hint');
+        assert.ok(/data-server-launch="folder"/.test(header) && !/To use a folder, choose it when you launch an agent\./.test(header), 'a remote has Open folder (#27150), and no hint');
         const rel = m.serverDetailsHtml({ id: 'm2', label: 'rel', status: 'online', version: '1.4.134', last_seen: '2026-10-20T00:00:00Z' });
         assert.ok(/<dd>1\.4\.134<\/dd>/.test(rel) && !/server-version/.test(rel), 'a release version has no build suffix and no tooltip');
         state.servers = []; state.hub = false;

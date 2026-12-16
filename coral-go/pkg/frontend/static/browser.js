@@ -14,6 +14,7 @@ import { importOnce } from './import_once.js';
 let _dirServerResolver = null;
 export function setDirServerResolver(fn) { _dirServerResolver = typeof fn === 'function' ? fn : null; }
 function activeServer() {
+    if (_activeDirInputId === 'open-folder-dir') return normServer(document.getElementById('open-folder-modal')?.dataset.server); // Open folder's own computer (#27150): the folder is browsed where it will be pinned
     return normServer(_dirServerResolver ? _dirServerResolver(_activeDirInputId) : LOCAL_SERVER);
 }
 

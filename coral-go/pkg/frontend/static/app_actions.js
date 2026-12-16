@@ -21,7 +21,7 @@ import { showTerminalView, showChatView } from './live_chat.js';
 import { switchAgenticTab } from './agentic_state.js';
 import { copyText, copyBranchName } from './utils.js';
 import { showFolderTagDropdown, addFolderTag, removeFolderTag, createAndAddFolderTag } from './folder_tags.js';
-import { pinFolder, unpinFolder, showOpenFolderModal, hideOpenFolderModal, submitOpenFolder } from './pinned_folders.js';
+import { pinFolder, unpinFolder, showOpenFolderModal, hideOpenFolderModal, submitOpenFolder, openFolderServerChanged } from './pinned_folders.js';
 import { checkForUpdates, dismissUpdateToast } from './update_check.js';
 import { nativeInbox } from './server_base.js';
 import { showServersModal } from './servers.js';
@@ -108,6 +108,7 @@ registerActions({
     'm-hide-launch-modal': el => { window.hideLaunchModal(); },
     'm-hide-launch-modal-then-show-job-modal': el => { window.hideLaunchModal(); window.showJobModal(); },
     'm-hide-mobile-connect-modal': el => { window._hideMobileConnectModal(); },
+    'm-open-folder-server': el => { window.openFolderServerChanged(el.value); },
     'm-hide-open-folder-modal': el => { window.hideOpenFolderModal(); },
     'm-hide-prompt-modal': el => { window.hidePromptModal(); },
     'm-dialog-step': el => { if (['persona', 'agent', 'next', 'back'].includes(el.dataset.arg)) restartStage(el.dataset.arg); }, // Restart's Next and Back: the name carries no "restart" so the popout's destructive-control scan (agent_popout) does not count them
@@ -334,7 +335,7 @@ Object.assign(window, {
     // update_check
     checkForUpdates, dismissUpdateToast,
     // pinned folders (#3630)
-    pinFolder, unpinFolder, showOpenFolderModal, hideOpenFolderModal, submitOpenFolder,
+    pinFolder, unpinFolder, showOpenFolderModal, hideOpenFolderModal, submitOpenFolder, openFolderServerChanged,
     // terminal backend (#3634): the banner's End them, loaded on first use
     endLeftoverTmux: () => importOnce('./terminal_backend.js').then(m => m.endLeftoverTmux()),
     // auto-wake (#3636): the over-the-cap banner's two buttons
