@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -71,9 +72,21 @@ var uploadSettings func(context.Context) (map[string]string, error)
 // SetUploadSettings gives the upload handler the settings reader.
 func SetUploadSettings(fn func(context.Context) (map[string]string, error)) { uploadSettings = fn }
 
+// uploadDirsMu guards uploadDir and uploadCoralDir: each new server sets them, and a test builds a second server while the first is still answering (task #27170).
+var uploadDirsMu sync.RWMutex
+
+// uploadDirs returns the uploads folder and the data folder it sits in.
+func uploadDirs() (uploads, coral string) {
+	uploadDirsMu.RLock()
+	defer uploadDirsMu.RUnlock()
+	return uploadDir, uploadCoralDir
+}
+
 // InitUploadDir sets the upload directory based on the coral data directory.
 // Must be called during server initialization before handling upload requests.
 func InitUploadDir(coralDir string) {
+	uploadDirsMu.Lock()
+	defer uploadDirsMu.Unlock()
 	uploadDir = filepath.Join(coralDir, "uploads")
 	uploadCoralDir = coralDir
 }
@@ -141,6 +154,7 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	uploadDir, uploadCoralDir := uploadDirs()
 	if err := os.MkdirAll(uploadDir, 0o700); err != nil { // this user's files only (#3602 W28)
 		errInternalServer(w, "Failed to create upload directory")
 		return
@@ -241,6 +255,7 @@ func GetUpload(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "not an upload name")
 		return
 	}
+	uploadDir, _ := uploadDirs()
 	root, err := safefs.OpenRoot(uploadDir)
 	if err != nil {
 		if errors.Is(err, safefs.ErrRootGone) {
@@ -314,6 +329,7 @@ func safeDownloadName(name string) string {
 // DeleteUpload removes one upload by its file name (#3364).
 // DELETE /api/upload/{name}
 func DeleteUpload(w http.ResponseWriter, r *http.Request) {
+	uploadDir, _ := uploadDirs()
 	err := uploads.Delete(uploadDir, chi.URLParam(r, "name"))
 	switch {
 	case err == nil:

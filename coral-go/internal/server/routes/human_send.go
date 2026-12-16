@@ -527,6 +527,7 @@ func (h *SessionsHandler) latestIsCompacting(ctx context.Context, sessionID stri
 // attachesImages reports whether a composer message has images attached: the composer puts their upload paths first
 // ("<uploads>/a.png <uploads>/b.png the text").
 func attachesImages(text string) bool {
+	uploadDir, _ := uploadDirs()
 	if uploadDir == "" {
 		return false
 	}

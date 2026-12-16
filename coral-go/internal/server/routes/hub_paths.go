@@ -198,6 +198,7 @@ func hubDisplayText(s string) string {
 // pasted image, <path> is an absolute path in the uploads folder, and when that folder is under the home directory the path names the OS account; the text comes back
 // in the chat fields that are shown as written. Only this one folder is rewritten (each home form it can be spelled with), so other free text is still left alone.
 func hubUploadText(s string) string {
+	uploadDir, _ := uploadDirs()
 	if uploadDir == "" || !strings.ContainsAny(s, `/\`) {
 		return s
 	}
