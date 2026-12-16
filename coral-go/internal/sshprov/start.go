@@ -269,6 +269,11 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	if res.ExitCode != 0 {
 		return &StartError{ExitCode: res.ExitCode}
 	}
+	// the boot start (task #26890) follows every good start, so an upgrade or a restart refreshes the Mac's daemon and the Windows task too; only a daemon that cannot be reached fails the start, any other outcome is
+	// read by Supervisor (a computer's page says what it found)
+	if err := r.AddBootStart(ctx, t); errors.Is(err, ErrMacDaemonNeedsAdmin) {
+		return err
+	}
 	return nil
 }
 
