@@ -4,7 +4,7 @@
  #desktop-team-needs { display: block; width: 100%; text-align: left; padding: 8px 16px; border: 0; background: var(--bg-tertiary); color: var(--warning); cursor: pointer; }
  .desktop-team-choice { display: flex; align-items: center; gap: 8px; padding: 8px 0; color: var(--text-muted); }
  .desktop-team-choice button { border: 1px solid var(--control-border); border-radius: var(--radius-md); padding: 4px 10px; background: var(--bg-tertiary); color: var(--text-primary); font: inherit; } /* a 3:1 border (the control border), and the page's text size so it grows with 200% text (#26381) */
- .desktop-team-choice [aria-pressed="true"] { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--border-light); } /* neutral, no blue (task #26888) */
+ .desktop-team-choice [aria-pressed="true"] { border-color: var(--text-secondary); } /* A stronger neutral edge distinguishes the selected view (#26888, #27035). */
  .desktop-teams-list { padding: 4px 8px; }
  .desktop-teams-list > .session-group-header { min-height: 44px; }
  .desktop-teams-list > .session-group-header .folder-group-icon { margin-left: -6px; } /* the folder's drawn edge in line with the "Teams · 1" heading (the Operator on task #26838's before/after) */
