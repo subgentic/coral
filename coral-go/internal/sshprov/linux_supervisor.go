@@ -79,10 +79,10 @@ const (
 	sdLauncher = `echo $$ > "$5"; exec "$1" --host 127.0.0.1 --port "$2" --no-browser --cloud-url off --backend "$3" --home "$4" >> "$6" 2>&1`
 	// sdLinger turns lingering on for this user (the user manager and Coral then start at boot and outlive the SSH session) or returns 1 from sd. It never takes a password: loginctl for the user's own account first, then
 	// `sudo -n` (passwordless sudo only; a sudo that would ask fails at once), and only for `loginctl enable-linger <this user>`. Lingering that was off and that Coral turned on is recorded in <install>/linger-set-by-coral
-	// so the uninstall turns it off again; lingering that was already on is never recorded, and so never turned off. A refusal is recorded as the kind nohup-linger: the page says the one command to run there.
+	// so the uninstall turns it off again; all of that (the sudo, the record, the kind) happens only for a recorded `yes` in <install>/boot-start: an install with no record (set up before this choice existed) is restarted and upgraded as it always was, with the user's own loginctl only; lingering that was already on is never recorded, and so never turned off. A refusal is recorded as the kind nohup-linger: the page says the one command to run there.
 	sdLinger = "lg() { loginctl show-user \"$u\" -p Linger 2>/dev/null | grep -Fxq Linger=yes; }; " +
-		"if ! lg; then loginctl enable-linger \"$u\" >/dev/null 2>&1; lg || sudo -n loginctl enable-linger \"$u\" >/dev/null 2>&1; " +
-		"lg || { printf " + SupervisorNohupLinger + " > \"$I/supervisor\"; return 1; }; printf 1 > \"$I/linger-set-by-coral\"; fi; "
+		"if ! lg; then loginctl enable-linger \"$u\" >/dev/null 2>&1; if [ \"$bs\" = yes ]; then lg || sudo -n loginctl enable-linger \"$u\" >/dev/null 2>&1; fi; " +
+		"lg || { if [ \"$bs\" = yes ]; then printf " + SupervisorNohupLinger + " > \"$I/supervisor\"; fi; return 1; }; if [ \"$bs\" = yes ]; then printf 1 > \"$I/linger-set-by-coral\"; fi; fi; "
 	// sdUnlinger is part of the remove: lingering goes off again only when this install turned it on (<install>/linger-set-by-coral, a regular file, no link); lingering that was on before, or that the person set, stays.
 	// Like the turning on it takes no password: loginctl for the user's own account, then `sudo -n`.
 	sdUnlinger = "if [ -f \"$HOME/" + InstallDir + "/linger-set-by-coral\" ] && [ ! -L \"$HOME/" + InstallDir + "/linger-set-by-coral\" ] && command -v loginctl >/dev/null 2>&1; then u=$(id -un); " +

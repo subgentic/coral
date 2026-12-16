@@ -230,6 +230,7 @@ func (b *sdBox) assertFallbackKind(t *testing.T, why, kind string) {
 
 func TestLinuxStartFallsBackToNohupWhenLingeringCannotBeTurnedOn(t *testing.T) {
 	b := newSDBox(t, true, "")
+	b.bootStart(t, "yes")
 	if got := b.start(t, b.systemdPath(t)); got != 0 {
 		t.Fatalf("start exit %d", got)
 	}
@@ -339,6 +340,7 @@ func TestLinuxStopTurnsOurUnitOffBeforeEndingIt(t *testing.T) {
 
 func TestLinuxRemoveDeletesOurUnitAndTheLauncherAndTurnsOffLingeringCoralTurnedOn(t *testing.T) {
 	b := newSDBox(t, false, "")
+	b.bootStart(t, "yes")
 	if got := b.start(t, b.systemdPath(t)); got != 0 {
 		t.Fatal(got)
 	}
@@ -451,6 +453,7 @@ func TestLinuxBootStartUsesPasswordlessSudoOnlyForEnableLinger(t *testing.T) {
 	b := newSDBox(t, false, "")
 	b.lingerNeedsSudo(t)
 	b.withSudo(t, "passwordless")
+	b.bootStart(t, "yes")
 	if got := b.start(t, b.systemdPath(t)); got != 0 {
 		t.Fatalf("start exit %d\n%s", got, b.callLog(t))
 	}
@@ -488,6 +491,7 @@ func TestLinuxBootStartRefusedFallsBackToNohupAndSaysTheOneCommand(t *testing.T)
 		b := newSDBox(t, false, "")
 		b.lingerNeedsSudo(t)
 		b.withSudo(t, mode)
+		b.bootStart(t, "yes")
 		if got := b.start(t, b.systemdPath(t)); got != 0 {
 			t.Fatalf("%s: start exit %d\n%s", mode, got, b.callLog(t))
 		}
@@ -537,5 +541,44 @@ func TestSetBootStartTakesOnlyYesOrNo(t *testing.T) {
 		if _, err := remoteText(CmdSetBootStart, ok); err != nil {
 			t.Errorf("%q refused: %v", ok, err)
 		}
+	}
+}
+
+// Task #26890 (UI Accessibility's MUST): an install with no boot-start record was set up before the choice existed. A start or an upgrade leaves it as it always was: the user's own loginctl only, no sudo, no
+// record that Coral turned lingering on, and a refusal is the plain nohup kind, never a failure.
+func TestLinuxOldInstallWithNoBootStartRecordNeverUsesSudoOrRecordsLinger(t *testing.T) {
+	b := newSDBox(t, false, "")
+	b.lingerNeedsSudo(t)
+	b.withSudo(t, "passwordless")
+	if _, err := os.Stat(filepath.Join(b.home, InstallDir, "boot-start")); err == nil {
+		t.Fatal("the box has a boot-start record")
+	}
+	if got := b.start(t, b.systemdPath(t)); got != 0 {
+		t.Fatalf("start exit %d\n%s", got, b.callLog(t))
+	}
+	if strings.Contains(b.callLog(t), "sudo") {
+		t.Fatalf("an old install used sudo:\n%s", b.callLog(t))
+	}
+	if _, err := os.Stat(b.marker()); err == nil {
+		t.Fatal("a marker was written for an install with no record")
+	}
+	if got := strings.TrimSpace(b.supervisor(t)); got != SupervisorNohup {
+		t.Fatalf("supervisor %q, want the plain %q when the user's own loginctl is refused", got, SupervisorNohup)
+	}
+	if _, err := os.Stat(b.unit()); err == nil {
+		t.Fatal("a unit was written although lingering is off")
+	}
+}
+
+func TestLinuxOldInstallWhereLingeringWorksStaysSystemdWithNoRecord(t *testing.T) {
+	b := newSDBox(t, false, "")
+	if got := b.start(t, b.systemdPath(t)); got != 0 {
+		t.Fatalf("start exit %d\n%s", got, b.callLog(t))
+	}
+	if got := strings.TrimSpace(b.supervisor(t)); got != SupervisorSystemd {
+		t.Fatalf("supervisor %q", got)
+	}
+	if _, err := os.Stat(b.marker()); err == nil {
+		t.Fatal("a marker was written for an install with no record")
 	}
 }

@@ -101,11 +101,11 @@ const (
 	macDaemonOurs = "{ [ ${#id} -eq 32 ] && [ -f \"$dp\" ] && [ ! -L \"$dp\" ] && grep -Fq \"<string>$id</string>\" \"$dp\"; }"
 )
 
-// macBootInstall runs after a good start. Exit 0: done (the kind is in <install>/supervisor); 20: no passwordless sudo, the plist is staged and the kind is launchd-sudo; 21: sudo worked but the daemon could not
+// macBootInstall runs after a good start and acts only on a recorded choice: no record (an install set up before the choice existed) changes nothing and exits 0. Exit 0: done (the kind is in <install>/supervisor); 20: no passwordless sudo, the plist is staged and the kind is launchd-sudo; 21: sudo worked but the daemon could not
 // be added, the agent is back; 22: a daemon is there and sudo is not (a start or an upgrade cannot reach it); 12: the daemon could not be removed; 9: no instance id; 10: the agent's plist is not this install's; 11: a name or folder with an unusual character.
 const macBootInstall = "umask 077; " + macBootVars + "sv=\"$I/supervisor\"; bs=$(cat \"$I/boot-start\" 2>/dev/null); if [ \"$bs\" = no ]; then if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then " + macDaemonOurs + " || exit 10; " +
 	"{ command -v sudo >/dev/null 2>&1 && sudo -n launchctl bootout system/$B >/dev/null 2>&1; sudo -n rm -f \"$dp\"; }; [ -e \"$dp\" ] && exit 12; " +
-	"launchctl enable \"gui/$u/$L\" 2>/dev/null; launchctl bootstrap \"gui/$u\" \"$p\" 2>/dev/null; fi; printf " + SupervisorLaunchd + " > \"$sv\"; exit 0; fi; " +
+	"launchctl enable \"gui/$u/$L\" 2>/dev/null; launchctl bootstrap \"gui/$u\" \"$p\" 2>/dev/null; fi; printf " + SupervisorLaunchd + " > \"$sv\"; exit 0; fi; [ \"$bs\" = yes ] || exit 0; " +
 	"case \"$id\" in ''|*[!0-9a-f]*) exit 9;; esac; [ ${#id} -eq 32 ] || exit 9; case \"$un$HOME\" in *[!A-Za-z0-9_./-]*) exit 11;; esac; " +
 	"{ [ -f \"$p\" ] && [ ! -L \"$p\" ] && grep -Fq \"<string>$id</string>\" \"$p\"; } || exit 10; " +
 	"t=\"$I/boot.plist.tmp.$$\"; sed -e \"s|<string>$L</string>|<string>$B</string><key>UserName</key><string>$un</string>|\" \"$p\" > \"$t\" && mv -f \"$t\" \"$I/boot.plist\" || { rm -f \"$t\"; exit 1; }; " +

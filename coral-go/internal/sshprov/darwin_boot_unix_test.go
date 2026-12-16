@@ -285,3 +285,27 @@ func TestMacBootUncheckedLaterRemovesTheDaemonAndBringsTheLoginAgentBack(t *test
 		t.Errorf("the login agent is not back (kind %q):\n%s", b.kind(), b.calls())
 	}
 }
+
+// Task #26890 (UI Accessibility's MUST): an install with no boot-start record was set up before the choice existed; a start or an upgrade of it must not add a root daemon, call sudo, or fail on a Mac with no
+// passwordless sudo.
+func TestMacOldInstallWithNoBootStartRecordChangesNothingAndNeverFails(t *testing.T) {
+	for _, sudo := range []string{"ok", "asks", "none"} {
+		b := newMacBoot(t, sudo, false)
+		if _, err := os.Stat(filepath.Join(b.home, InstallDir, "boot-start")); err == nil {
+			t.Fatal("the box has a boot-start record")
+		}
+		before := b.kind()
+		if got := b.run(t, CmdMacBootInstall); got != 0 {
+			t.Fatalf("sudo=%s: boot install exit %d", sudo, got)
+		}
+		if _, err := os.Stat(b.daemon()); err == nil {
+			t.Fatalf("sudo=%s: a daemon was added", sudo)
+		}
+		if strings.Contains(b.calls(), "sudo") || strings.Contains(b.calls(), "bootout") {
+			t.Fatalf("sudo=%s: an old install used sudo or touched the agent:\n%s", sudo, b.calls())
+		}
+		if b.kind() != before {
+			t.Fatalf("sudo=%s: the kind changed from %q to %q", sudo, before, b.kind())
+		}
+	}
+}
