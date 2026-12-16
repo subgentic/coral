@@ -21,6 +21,7 @@ import { messageTimeHtml } from './message_time.js';
 import { messageAttachmentAttrs, messageAttachmentsHtml } from './board_attachments.js';
 import { resolveBoardArtifacts } from './board_artifacts.js';
 import { scrollBehavior } from './motion.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { highlightBoard, boardSearchState } from './board_search.js';
 
 import { bs } from './board_state.js';
@@ -158,9 +159,16 @@ function wireBoardScroll(container) {
         if (e.target.closest?.('.mb-load-earlier')) focusScrollUntil = performance.now() + 300;
     });
     // The newest message stays in view when the box changes height (the keyboard comes up or goes, the composer grows): a box that was at the end is at the end again (#10088); one scrolled up stays where it was.
-    let pinned = atLatest(container);
+    let pinned = atLatest(container), screenTop = container.getBoundingClientRect().top;
     container._mbUnpin = () => { pinned = false; }; // a jump to a message (a search hit, a link) is a read higher up: the pin is stale until the scroll event says where the box is, and a resize in that frame must not drag it to the end (#14950)
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (pinned && container.clientHeight > 0) goLatest(container); }).observe(container);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+        const nextTop = container.getBoundingClientRect().top;
+        if (container.clientHeight > 0) {
+            if (pinned) goLatest(container);
+            else if (isPhoneLayout()) container.scrollTop += nextTop - screenTop; // folded keyboard chrome moves the list's top; keep the same message at its screen coordinate
+        }
+        screenTop = nextTop;
+    }).observe(container);
     container.addEventListener('scroll', () => {
         pinned = atLatest(container);
         if (performance.now() < focusScrollUntil && document.activeElement?.closest?.('.mb-load-earlier')) return;

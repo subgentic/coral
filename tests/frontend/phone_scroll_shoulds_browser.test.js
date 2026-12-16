@@ -2,6 +2,8 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
+const { removeBoards } = require('./helpers/board_cleanup');
+const BOARD = 'scroll-26994-' + Date.now().toString(36);
 const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -26,6 +28,17 @@ const BASE = require('./test_base').BASE;
         await waitFor(`window.__draftResize?.h > ${before.h}`, 'draft resize observer settled');
         assert.ok(await ev(`Math.abs(window.__draftResize.y - ${before.y}) < 2`), 'reading anchor survives a growing draft: ' + JSON.stringify(await ev(`window.__draftResize`))); 
         assert.ok(await ev(`document.getElementById('live-history-messages').scrollTop > 0`), 'reader stays scrolled back');
+        await ev(`fetch('/api/board/${BOARD}/subscribe', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Boss',job_title:'Orchestrator'})}).then(r=>r.status)`);
+        await ev(`(async () => { for(let i=0;i<35;i++) await fetch('/api/board/${BOARD}/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Boss',content:'Reading row '+i+' with enough words to wrap onto several lines on this phone.'})}); localStorage.setItem('coral.board.view','chat'); await window.openTeamPage('${BOARD}',{tab:'messages'}); return true; })()`);
+        await waitFor(`document.querySelectorAll('#mb-messages .mb-message').length >= 30`, 'long Board');
+        await ev(`document.getElementById('mb-messages').style.overflowAnchor='none'; document.getElementById('mb-messages').scrollTop=500; true`);
+        await ev(framesJs(3));
+        const boardY = await ev(`(() => { const s=document.getElementById('mb-messages'), r=s.getBoundingClientRect(); window.__boardAnchor=[...s.querySelectorAll('.mb-message')].find(m=>m.getBoundingClientRect().top>=r.top+15); return window.__boardAnchor.getBoundingClientRect().top; })()`);
+        await Emulation.setDeviceMetricsOverride({width:390,height:508,deviceScaleFactor:1,mobile:true});
+        await ev(`document.getElementById('mb-post-input').focus(); true`);
+        await ev(framesJs(3));
+        const keyboardY = await ev(`window.__boardAnchor.getBoundingClientRect().top`);
+        assert.ok(Math.abs(keyboardY-boardY)<2, 'Board keyboard keeps the reading anchor: '+JSON.stringify({before:boardY,after:keyboardY}));
         console.log('PASS phone scroll SHOULDs at 390');
-    } finally { await client.close(); }
+    } finally { await removeBoards(ev,[BOARD]); await client.close(); }
 })().catch(e => {console.error(e);process.exit(1);});
