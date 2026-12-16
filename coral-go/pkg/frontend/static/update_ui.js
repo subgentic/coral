@@ -152,7 +152,9 @@ async function openDialog() {
 /** Update now (task #27131): the click is the yes. With no agent to restart the install starts at once; otherwise the confirmation names them first, and the same if the list changed (409 stale_ack). */
 async function updateNow() {
     await refreshUpdateStatus();
-    if (!relaunchOffered(status) || !canStart(status)) return;
+    // The notice is already gone: a click that cannot start says so (task #27163).
+    if (!status) { showToast('Could not check the update. Nothing was installed.', true); return; }
+    if (!relaunchOffered(status) || !canStart(status)) { showToast('The update is no longer ready. Nothing was installed.', true); return; }
     await openDialog();
     if (!status.relaunch.restarts.length) document.querySelector('#update-confirm-modal .update-go')?.click();
 }

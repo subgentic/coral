@@ -124,6 +124,21 @@ const stagedFrom = (source, relaunch = {}) => { const st = staged('1.4.160', {},
             const sent = (await calls()).slice(b3.length).filter(c => c !== 'GET /status');
             const title = await ev(`document.querySelector('#update-confirm-title').textContent`);
             check(`${tag}: Update now with nothing to restart sends the relaunch once and says it is installing`, sent.length === 1 && /^POST \/relaunch/.test(sent[0]) && title === 'Installing Coral 1.4.162', JSON.stringify([sent, title]));
+            const held = await ev(`(() => { const a = document.activeElement; return { inside: !!a.closest('#update-confirm-modal'), text: a.textContent.trim() }; })()`);
+            check(`${tag}: once it is installing the keyboard is in the dialog, on Close (${JSON.stringify(held)})`, held.inside && held.text === 'Close');
+            await ev(`document.querySelector('#update-confirm-modal .update-later').click(); true`);
+
+            // Update now that cannot start says so: the status read fails, or no longer offers the update
+            for (const [version, next, words] of [['1.4.163', null, 'Could not check the update. Nothing was installed.'],
+                ['1.4.164', staged('1.4.164', {}, { available: false, reason: 'busy' }), 'The update is no longer ready. Nothing was installed.']]) {
+                await setStatus(staged(version));
+                await waitFor(`document.querySelector('#update-ready-notice .update-ready-lead').textContent.includes('${version}')`, `the ${version} notice`);
+                const b4 = await calls();
+                await ev(`window.__upd.status = ${JSON.stringify(next)}; document.querySelector('#update-ready-notice .update-ready-review').click(); true`);
+                await waitFor(`[...document.querySelectorAll('.toast-message')].some(t => t.textContent === ${JSON.stringify(words)})`, `the toast "${words}"`, 3000).catch(() => {});
+                const toasts = await ev(`[...document.querySelectorAll('.toast-message')].map(t => t.textContent)`);
+                check(`${tag}: Update now that cannot start says so, and sends nothing (${words})`, toasts.includes(words) && (await calls()).slice(b4.length).every(c => c === 'GET /status'), JSON.stringify(toasts));
+            }
         }
 
         console.log('\na notice waiting for a hidden tab shows the moment the tab is seen');
