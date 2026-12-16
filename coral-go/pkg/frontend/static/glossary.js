@@ -14,6 +14,7 @@ const el = (tag, cls, value) => { const n = document.createElement(tag); n.class
 export const meaningsOn = () => browserLocal.get(storeKey('coral-glossary-show')) !== 'false';
 export function setMeanings(on) { browserLocal.set(storeKey('coral-glossary-show'), String(on)); closeCard(); redrawAll(); }
 function closeCard(focus = false) { clearTimeout(openTimer); clearTimeout(closeTimer); card?.remove(); card = null; const back = anchor && (wordsOf.get(anchor)?.focusNode || anchor); anchor = null; if (focus && back?.isConnected) { restoringFocus = true; back.focus(); restoringFocus = false; } }
+window.addEventListener('resize', () => closeCard());
 function laterClose() { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => closeCard(), 180); }
 async function showCard(node) {
     const info = wordsOf.get(node); if (!info || !node.isConnected || !meaningsOn()) return;
@@ -50,9 +51,21 @@ function draw(root, ctx, words, options) {
     unwrap(root); root.classList.toggle('glossary-item', !root.matches('.ir-row')); root.classList.toggle('glossary-opened', !!options.opened);
     if (!meaningsOn() || !glossaryAllowed(ctx.server) || (isPhoneLayout() && !options.opened && !root.classList.contains('mb-open'))) return;
     const seen = new Set(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    // Style visibility does not need a box/layout measurement. Cache ancestors
+    // so a hidden preview cannot consume a visible body's first word match.
+    const visibility = new Map();
+    const visible = p => {
+        if (!p) return true;
+        if (visibility.has(p)) return visibility.get(p);
+        const style = getComputedStyle(p);
+        const value = !p.hidden && style.display !== 'none' && style.visibility !== 'hidden' && visible(p.parentElement);
+        visibility.set(p, value); return value;
+    };
     while (walk.nextNode()) {
         const n = walk.currentNode, p = n.parentElement;
-        if (!p.getClientRects().length) { nodes.push(null); continue; }
+        // Do not force layout after unwrapping another row. Hidden text is excluded
+        // structurally; offscreen list rows are scheduled by IntersectionObserver.
+        if (!visible(p) || p.closest('[aria-hidden="true"]')) { nodes.push(null); continue; }
         if (p.closest('code,pre,a,input,textarea,select,script,style,[contenteditable],.material-icons,.glossary-card')) { nodes.push(null); continue; }
         if (options.selector && !p.closest(options.selector)) { nodes.push(null); continue; }
         if (p.closest('button') && !p.closest('.ir-name,.goals-detail-title,.board-task-title,.mb-row-snippet')) { nodes.push(null); continue; }
@@ -109,12 +122,21 @@ export async function decorateGlossary(root, ctx, options = {}) {
     if (!glossaryAllowed(ctx.server)) return;
     await loadStyles('glossary.css');
     const old = bindings.get(root);
-    if (old && old.ctx.server === ctx.server && old.ctx.board === ctx.board && !!old.options.opened === !!options.opened && old.options.selector === options.selector) return old.refresh(true); // a list decorates every row on each update: one already marked is left alone (task #26982)
-    old?.observer.disconnect(); clearTimeout(old?.timer);
-    const binding = { ctx, options, observer: null, timer: null };
+    // Owners may bind the same unchanged row after a theme/viewport update.
+    // Keep its word controls (and focus) instead of unwrapping them again.
+    if (old && old.ctx.server === ctx.server && old.ctx.board === ctx.board && JSON.stringify(old.options) === JSON.stringify(options)) {
+        await old.refresh(true);
+        const focused = document.activeElement;
+        if (focused?.matches('.glossary-word') && root.contains(focused)) await showCard(focused);
+        return;
+    }
+    old?.observer.disconnect(); old?.viewport?.disconnect(); clearTimeout(old?.timer);
+    const binding = { ctx, options, observer: null, timer: null, near: !root.matches('.ir-row,.mb-message'), viewport: null };
     const refresh = async (onlyIfChanged = false) => {
         if (bindings.get(root) !== binding) return;
-        if (!root.isConnected) { binding.observer?.disconnect(); bindings.delete(root); return; }
+        if (!root.isConnected) { binding.observer?.disconnect(); binding.viewport?.disconnect(); bindings.delete(root); return; }
+        if (!binding.near && !root.contains(document.activeElement)) { binding.dirty = true; return; }
+        binding.dirty = false;
         const words = await readGlossary(ctx.server, ctx.board).catch(() => []);
         if (bindings.get(root) !== binding) return;
         const signature = drawnFor(root, ctx, words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
@@ -128,9 +150,18 @@ export async function decorateGlossary(root, ctx, options = {}) {
         if (inScope(r.target)) return true;
         return [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel)));
     };
-    binding.observer = new MutationObserver(records => { const words = records.some(mine); if (!words && !records.some(opening)) return; binding.full ||= words; clearTimeout(binding.timer); binding.timer = setTimeout(() => { const full = binding.full; binding.full = false; refresh(!full); }, 40); }); /* a change of words waiting is not lost to an opening after it */ for (const [r,b] of bindings) if (!r.isConnected) { b.observer.disconnect(); clearTimeout(b.timer); bindings.delete(r); } bindings.set(root, binding); binding.refresh = refresh; if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
+    binding.observer = new MutationObserver(records => { const words = records.some(mine); if (!words && !records.some(opening)) return; binding.full ||= words; clearTimeout(binding.timer); binding.timer = setTimeout(() => { const full = binding.full; binding.full = false; refresh(!full); }, 40); }); for (const [r,b] of bindings) if (!r.isConnected) { b.observer.disconnect(); b.viewport?.disconnect(); clearTimeout(b.timer); bindings.delete(r); } bindings.set(root, binding); binding.refresh = refresh;
+    if (!binding.near) {
+        binding.viewport = new IntersectionObserver(entries => {
+            binding.near = entries.some(entry => entry.isIntersecting);
+            if (binding.near && binding.dirty) refresh();
+        }, { rootMargin: '300px' });
+        binding.viewport.observe(root);
+    }
+    if (!old) root.addEventListener('focusin', () => { const b = bindings.get(root); if (b?.dirty) b.refresh(); });
+    if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
 }
-function redrawAll() { for (const [root, b] of bindings) { if (!root.isConnected) { b.observer.disconnect(); bindings.delete(root); } else b.refresh(true); } }
+function redrawAll() { for (const [root, b] of bindings) { if (!root.isConnected) { b.observer.disconnect(); b.viewport?.disconnect(); bindings.delete(root); } else b.refresh(true); } }
 document.addEventListener('coral-glossary-changed', () => { closeCard(); redrawAll(); });
 document.addEventListener('coral:servers-updated', () => { if (anchor && !glossaryAllowed(wordsOf.get(anchor)?.ctx.server)) closeCard(); redrawAll(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawAll(); });
@@ -151,4 +182,4 @@ function selectedWord(row, ctx) {
 
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.glossary-selection')) document.querySelector('.glossary-selection')?.remove(); });
 
-onAccountForgotten(() => { closeCard(); document.querySelector('.glossary-selection')?.remove(); for (const [root,b] of bindings) { b.observer.disconnect(); clearTimeout(b.timer); unwrap(root); root.classList.remove('glossary-item','glossary-opened'); } bindings.clear(); });
+onAccountForgotten(() => { closeCard(); document.querySelector('.glossary-selection')?.remove(); for (const [root,b] of bindings) { b.observer.disconnect(); b.viewport?.disconnect(); clearTimeout(b.timer); unwrap(root); root.classList.remove('glossary-item','glossary-opened'); } bindings.clear(); });
