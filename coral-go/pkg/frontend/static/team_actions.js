@@ -176,7 +176,9 @@ export function toggleTeamSleep(boardName, action) {
     if (action === 'archive' || action === 'restore') return importOnce('./team_archive.js').then(m => m[action](boardName)); // #17491
     document.dispatchEvent(new CustomEvent('coral:team-action', { detail: { team: boardName } }));
     const doIt = async () => {
+        let done = () => {}, waking; // takes down "Putting team to sleep…" (task #27079)
         try {
+            if (action === 'sleep') await importOnce('./team_waking.js').then(m => { waking = m; done = m.showGoingToSleep(boardName, keyLabel(boardName)); }).catch(() => {});
             const resp = await teamFetch(boardName, n => `/api/sessions/live/team/${encodeURIComponent(n)}/${action}`, { method: 'POST' });
             const data = await resp.json().catch(() => ({}));
             // The route answers 200 with ok: false when it did nothing (no sessions on that board): that is a refusal to say, not a team that is awake (#12417: Sleep team "did nothing" and said nothing).
@@ -186,13 +188,16 @@ export function toggleTeamSleep(boardName, action) {
                 return;
             }
             const sleeping = !!data.sleeping;
-            const failed = Array.isArray(data.failed) ? data.failed.filter(f => f && typeof f.session_id === 'string') : []; // members whose terminal did not start (#14172): they stay asleep on the page
-            const failedIds = new Set(failed.map(f => f.session_id));
+            const failed = Array.isArray(data.failed) ? data.failed.filter(f => f && typeof f.session_id === 'string') : []; // members whose terminal did not start (#14172) stay asleep on the page; one a Sleep could not stop is asleep all the same
+            const failedIds = new Set(sleeping ? [] : failed.map(f => f.session_id));
             await importOnce('./team_waking.js').then(m => m.applyTeamSleep(boardName, sleeping, failedIds)).catch(() => {}); // lazy: updates rows, active_teams fold, team page availability, and redraws (#10052, #10359, #26973)
-            if (failed.length) { showToast(teamWakeFailureWords(keyLabel(boardName), failed), true); return; }
+            done();
+            if (failed.length) { showToast((sleeping && waking ? waking.teamSleepFailureWords : teamWakeFailureWords)(keyLabel(boardName), failed), true); return; }
             showToast(sleeping ? `Team "${keyLabel(boardName)}" is now sleeping` : `Team "${keyLabel(boardName)}" is awake`);
         } catch (e) {
             showToast('Failed to toggle team sleep', true);
+        } finally {
+            done();
         }
     };
     if (action === 'sleep') {

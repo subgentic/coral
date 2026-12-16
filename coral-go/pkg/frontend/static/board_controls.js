@@ -8,6 +8,7 @@ import { state } from './state.js';
 const { renderMessages } = await importOnce('./board_window.js'); // a part of the board page's group: loaded with it
 
 let isSleeping = false;
+let stopping = ''; // the team being put to sleep, until the answer is in (task #27079)
 
 /** Copy link: the message's own address (the team page's Board tab with the message's number). */
 export async function copyMessageLink(id) {
@@ -108,15 +109,21 @@ function updateSleepUI() {
     updatePauseButton(false); // Repainting sleep controls is not a pause change.
     const input = document.getElementById('mb-post-input');
     const sendBtn = document.querySelector('#mb-board .btn-primary');
+    const going = !!stopping && stopping === (state.boardPageProject || bs.currentProject);
     if (input) {
-        input.disabled = isSleeping;
-        input.placeholder = isSleeping ? (archived ? 'Team is archived. Restore team to send messages' : 'Team is sleeping. Wake team to send messages') : innerWidth < 640 && input.closest('#team-panel-messages') ? 'Message team…' : 'Message the team (the Orchestrator reads every post)';
+        input.disabled = isSleeping || going;
+        input.placeholder = going ? 'Putting the team to sleep…' : isSleeping ? (archived ? 'Team is archived. Restore team to send messages' : 'Team is sleeping. Wake team to send messages') : innerWidth < 640 && input.closest('#team-panel-messages') ? 'Message team…' : 'Message the team (the Orchestrator reads every post)';
     }
     if (sendBtn) {
-        sendBtn.disabled = isSleeping;
-        sendBtn.style.opacity = isSleeping ? '0.4' : '';
+        sendBtn.disabled = isSleeping || going;
+        sendBtn.style.opacity = isSleeping || going ? '0.4' : '';
     }
 }
+
+document.addEventListener('coral:team-going-to-sleep', e => {
+    stopping = e.detail.pending ? e.detail.team : '';
+    if ((state.boardPageProject || bs.currentProject) === e.detail.team) updateSleepUI();
+});
 
 // Sleep team or Wake team from anywhere (the Agents tab, the card, the page): the board follows (#12335).
 document.addEventListener('coral:team-sleep-changed', e => {
