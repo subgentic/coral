@@ -33,6 +33,19 @@ const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset
                 const before = await top(); await act(); await ev(framesJs(6)); const now = await top();
                 if (now == null || Math.abs(now - before) > 1) problems.push(`${at}: ${what} moved the row being read ${now == null ? 'away' : Math.round(now - before) + ' px'}`);
             };
+            // The person's own collapse and expand (a tap or the keyboard, no pointer on the row) leave the toggled header where it is.
+            if (view === 'agents') {
+                const HEADS = `[...${LIST}.querySelectorAll('.board-card-header[data-group-name]')].filter(h => h.getClientRects().length)`;
+                const group = await ev(`(() => { const box = window.__box.getBoundingClientRect(); return ${HEADS}.find(h => h.getBoundingClientRect().top >= box.top + box.height * ${mobile ? 0.35 : 0}).dataset.groupName; })()`);
+                const head = `${HEADS}.find(h => h.dataset.groupName === ${JSON.stringify(group)})`;
+                for (const what of ['collapsing', 'expanding']) {
+                    await ev(framesJs(3));
+                    const before = await ev(`${head}.getBoundingClientRect().top`);
+                    await ev(`(${head}.querySelector('[data-on-click="group-chevron"]') || ${head}).click(); true`); await ev(framesJs(6));
+                    const now = await ev(`${head}?.getBoundingClientRect().top ?? null`);
+                    if (now == null || Math.abs(now - before) > 1) problems.push(`${at}: ${what} a team moved its header ${now == null ? 'away' : Math.round(now - before) + ' px'}`);
+                }
+            }
             await step('a team above sleeping', () => set(['a']));
             if (!mobile) {
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: read.x, y: read.y });
@@ -42,6 +55,6 @@ const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset
             }
         }
         assert.deepEqual(problems, [], problems.join('\n'));
-        console.log('PASS the Agents list keeps the row being read as teams above sleep, at 1280 (Agents and Teams views) and 390');
+        console.log('PASS the Agents list keeps the row being read as teams above sleep, and a toggled team header stays, at 1280 (Agents and Teams views) and 390');
     } finally { await client.close(); }
 })().catch(e => { console.error(e.message || e); process.exit(1); });
