@@ -93,9 +93,8 @@ async function runRemote(width, height, mobile) {
 }
 
 (async () => {
-    await run(1280, 900, false);
-    await run(390, 844, true);
-    await runRemote(1280, 900, false);
-    await runRemote(390, 844, true);
+    const sizes = [[1280, 900, false], [390, 844, true]];
+    for (const size of sizes) await run(...size);
+    for (const size of sizes) await runRemote(...size);
     console.log('PASS team_sleep_progress: Sleep team says so at once and names what did not stop, here and on another computer, at 1280 and 390');
 })().catch(e => { console.error(e && e.message || e); process.exit(1); });
