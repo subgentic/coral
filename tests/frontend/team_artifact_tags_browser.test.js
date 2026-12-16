@@ -229,11 +229,18 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`/^Approved .+/.test(document.querySelector('.detail-head .artifact-review-line')?.textContent || '')`, 'Approved with its time in the sheet of the approved file', 10000);
         assert.deepEqual(await ev(`[...document.querySelectorAll('.detail-head .artifact-tag-list .artifact-tag')].map(t => t.firstChild.textContent)`), ['approved'], 'above its one chip');
         // the full viewer of that file (the sheet's Open) says it in its head too, and so does the newest of two versions (Mobile Beta Tester: the head of a two-version artifact had no line)
-        const viewerLine = async hex => { await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer('${hex}', { filename: 'log.txt', board: ${JSON.stringify(B)} })); true`); await waitFor(`/^Approved .+/.test(document.querySelector('.artifact-review-state')?.textContent || '')`, 'the viewer head of ' + hex.slice(0, 8) + ' says Approved with its time', 10000); await ev(`document.querySelector('.artifact-viewer-close').click(); true`); };
+        // The preview from step 6 has its own review state (#27030). Check the open viewer's header in both paths.
+        const checkViewer = async what => {
+            await waitFor(`/^Approved .+/.test(document.querySelector('#artifact-viewer:not([hidden]) .artifact-viewer-header .artifact-review-state:not([hidden])')?.textContent || '')`, what + ' says Approved with its time', 10000);
+            await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
+        };
+        const viewerLine = async hex => {
+            await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer('${hex}', { filename: 'log.txt', board: ${JSON.stringify(B)} })); true`);
+            await checkViewer('the viewer head of ' + hex.slice(0, 8));
+        };
         await viewerLine(files[2]);
         await ev(`[...document.querySelectorAll('.detail-actions button, .detail-pane button')].find(b => b.textContent.trim() === 'Open')?.click(); true`);
-        await waitFor(`/^Approved .+/.test(document.querySelector('.artifact-review-state')?.textContent || '')`, 'the viewer opened by the sheet\'s Open button says Approved with its time', 10000);
-        await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
+        await checkViewer("the viewer opened by the sheet's Open button");
         // review from the list (#15120, walk 3 N4): a file waiting for review has Approve and Request changes in its sheet; Approve there is the same decision as the viewer's
         await put(files[2], ['for review']); await reload(); await sheet('log.txt');
         await waitFor(`document.querySelectorAll('.detail-head .artifact-sheet-review button').length === 2`, 'Approve and Request changes in the sheet of a file waiting for review', 10000);
