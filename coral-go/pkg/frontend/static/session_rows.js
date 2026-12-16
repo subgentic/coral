@@ -235,7 +235,8 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
     // collapses to the dot's ring, which survives on every glyph.
     // A message the paste gate held (the last automated one Coral did not type, #7727) is a state a person must see: the row's one chip, "Message held", when no attention chip owns it (Needs you wins; the hold stays in the tip and on the page).
     const skipped = s.sleeping || !(Number(s.board_unread) > 0) ? null : skippedOf(s);
-    const heldChip = !waitingBadge && skipped ? ` <button type="button" class="chip chip-caps session-state-pill neutral session-held-chip" title="${escapeAttr(skipped.why)}" data-on-click="held-why">Message held</button>` : '';
+    const sid = s.session_id || ""; // raw: every use below escapes it (it was escaped here too, and a second time at each use: an id with a quote or an ampersand reached the click handlers as "&#39;")
+    const heldChip = !waitingBadge && skipped ? ` <button type="button" class="chip chip-caps session-state-pill neutral session-held-chip" title="${escapeAttr(skipped.why)}" data-on-click="held-why" data-session-id="${escapeAttr(sid)}" data-server="${escapeAttr(sessionServer(s))}">Message held</button>` : '';
     // Terminal-gone sleepers already have their restart chip. A sleeping agent is a row like any other (#10062): its one quiet chip says Sleeping (when no other chip owns the row; titled when Coral stopped it), and Wake is on the row at a hover or the keyboard, named for the agent
     
     // An ended agent (its CLI exited, #15777) has one word, Ended (no moon, no Sleeping pill); at a hover it offers Restart, Wake and Sleep in the chip's place
@@ -248,7 +249,6 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
     const sleepBtn = (isGoneAsleep(s) || isExitedAsleep(s)) && !goneTerminal && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="sleep" aria-label="Put ${escapeAttr(resolveSessionIdentity(s))} to sleep">Sleep</button>` : '';
     const ctxHigh = s.context_pct !== null && s.context_pct !== undefined && s.context_pct >= 80;
     const isTerminal = s.agent_type === "terminal";
-    const sid = s.session_id || ""; // raw: every use below escapes it (it was escaped here too, and a second time at each use: an id with a quote or an ampersand reached the click handlers as "&#39;")
     // Row label follows the shared identity chain (display_name -> auto_name
     // -> board_job_title -> Agent/Terminal). The prompt is never a name; it
     // shows on the goal line below when there is no summary.

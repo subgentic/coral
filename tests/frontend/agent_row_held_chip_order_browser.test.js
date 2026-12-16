@@ -147,6 +147,21 @@ const { framesJs } = require('./helpers/wait');
                     runCheck(tag, () => assert.ok(reasonShown, 'Enter reveals the reason and keeps focus on the chip'));
                 } else failures.push(tag + ': Tab did not reach the Message held button');
 
+                if (view === 'teams') {
+                    // Both members are held. A redraw must not move focus to the first chip.
+                    const restored = await ev(`(() => {
+                        const second = () => document.querySelector('#live-sessions-list .desktop-team-agents .session-group-item[data-session-id="h-long"] .session-held-chip');
+                        const before = second();
+                        before.focus();
+                        T.state.liveSessions.find(s => s.session_id === 'plain').display_name = 'Updated worker';
+                        T.render.renderLiveSessions(T.state.liveSessions);
+                        const after = second();
+                        return !before.isConnected && document.activeElement === after &&
+                            after.dataset.sessionId === 'h-long' && after.dataset.server === after.closest('li.session-group-item').dataset.server;
+                    })()`);
+                    runCheck(tag, () => assert.ok(restored, 'redraw keeps focus on the second held member'));
+                }
+
                 if (sw) {
                     await ev(`document.documentElement.style.fontSize = '32px'; true`);
                     await ev(framesJs(3));
