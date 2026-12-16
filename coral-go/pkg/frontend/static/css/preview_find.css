@@ -1,14 +1,16 @@
 /* In-page find bar for markdown previews (#26878): lazy-loaded so start CSS stays unchanged.
-   Sits in normal flow directly above the scrollable preview body so it never covers the first line. */
+   Sits in normal flow directly above the scrollable preview body so it never covers the first line.
+   Right-justified on desktop (typical Cmd/Ctrl+F placement) with evenly spaced Material Icons. */
 ::highlight(preview-find) { background-color: rgba(var(--warning-rgb, 210, 153, 34), 0.35); color: inherit; }
 ::highlight(preview-find-current) { background-color: rgba(var(--accent-rgb), 0.6); color: inherit; }
 
 .preview-find-bar {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     flex-wrap: nowrap;
-    gap: var(--space-xs);
-    padding: var(--space-xs) var(--space-md);
+    gap: var(--space-md);
+    padding: var(--space-xs) var(--space-lg);
     flex: 0 0 auto;
     background: var(--bg-secondary);
     border-bottom: 1px solid var(--border);
@@ -16,20 +18,27 @@
     min-width: 0;
 }
 .preview-find-bar[hidden] { display: none; }
-.preview-find-input { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.preview-find-input { flex: 0 1 240px; min-width: 140px; max-width: 260px; }
 .preview-find-bar.no-results .preview-find-input { border-color: var(--error); }
 .preview-find-count {
     flex: 0 0 auto;
-    min-width: 56px;
     font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
     color: var(--text-muted);
     white-space: nowrap;
     text-align: right;
 }
+.preview-find-count:empty { display: none; }
+.preview-find-actions {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 2px;
+}
 .preview-find-bar .btn-icon { flex: 0 0 auto; }
 
 @media (max-width: 767px), (pointer: coarse) {
-    .preview-find-bar { gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); }
+    .preview-find-bar { gap: var(--space-md); padding: var(--space-xs) var(--space-md); }
     .preview-find-bar .preview-find-input {
         flex: 1 1 0;
         min-width: 0;
@@ -37,7 +46,7 @@
         min-height: var(--control-touch-height, 44px);
         font-size: var(--fs-xl);
     }
-    .preview-find-count { min-width: 0; }
+    .preview-find-actions { gap: 0; }
     .preview-find-bar .btn-icon {
         min-width: var(--control-touch-height, 44px);
         min-height: var(--control-touch-height, 44px);
