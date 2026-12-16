@@ -40,6 +40,7 @@ await loadStyles('operator_ask_dialog.css');
 const { askPageLabel, openAskPage } = await importOnce('./ask_open_page.js'); // loaded with the dialog, never at startup (#18768)
 
 const drafts = new Map(); // a question -> the words of its reply box, kept until the page is reloaded or an answer is sent (task #26992, the rule of task #26952)
+const trays = new Map(); // a question -> the tray of its reply's pictures, kept with the words (task #27031): a closed box would otherwise come back with the words and without the picture
 const isReply = action => /^reply$/.test(action);
 
 // The person's own Yes, No, reply or Ignore leaves the row at once: the table redraws once, not held under the pointer that rests on the list (#17501, walk 72 M6); the same event pair the other actions use (sidebar_groups.js).
@@ -127,10 +128,11 @@ export async function openAskDialog(a, onDone, runners = {}) {
         importOnce('./overlay_hold.js').catch(() => {}); // a page opened from the box waits for its history entry to be given back
     };
     const leave = () => { if (away) return; away = true; if (entry) { popOverlay(entry); entry = 0; } dlg.close(); if (onDone) onDone(); restoreRow(); };
-    const finish = () => { leave(); if (tray) tray.destroy(); dlg.remove(); };
+    const finish = () => { leave(); if (tray) { tray.detach(); tray.listen(null); } dlg.remove(); }; // the tray stays for the question (trays)
+    const forget = () => { drafts.delete(draftKey); trays.delete(draftKey); if (tray) { tray.destroy(); tray = null; } }; // answered or dismissed: nothing is kept
     const comeBack = () => { if (away && dlg.isConnected) { away = false; dlg.showModal(); takeEntry(); } }; // refused: the same dialog, with the words and pictures as they were
     /** Send an answer: the dialog closes and the row goes as it is sent (task #26937); a refusal brings both back and throws. */
-    const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); drafts.delete(draftKey); finish(); return got; } catch (e) { comeBack(); throw e; } };
+    const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); forget(); finish(); return got; } catch (e) { comeBack(); throw e; } };
     let sending = false; const choices = [];
     const picturesBlocked = () => !!tray && (tray.busy() || tray.failed());
     const replyText = () => [box.value.trim(), tray ? tray.hexes().map(h => `coral://artifacts/${h}`).join('\n') : ''].filter(Boolean).join('\n\n');
@@ -234,9 +236,10 @@ export async function openAskDialog(a, onDone, runners = {}) {
     if (imageModules) { // the picture is stored on the question's own team, as a goal's pictures are
         const [m, api, agentApi] = imageModules;
         // a single agent's picture is kept as that agent's own file (POST /api/agent-asks/<id>/images): it has no team to keep it with (#18668)
-        tray = a.kind === 'agent' ? m.createImageTray({ upload: blob => agentApi.uploadAgentAskImage(a, blob), hintText: `Pictures are shared with ${who} as they are; nothing is hidden.` })
-            : m.createImageTray({ upload: (blob, versionOf) => api.uploadCommentImage(null, a.server, blob, versionOf, a.board) });
-        tray.attach(dlg, box); tray.listen(sync);
+        tray = trays.get(draftKey) || (a.kind === 'agent' ? m.createImageTray({ upload: blob => agentApi.uploadAgentAskImage(a, blob), hintText: `Pictures are shared with ${who} as they are; nothing is hidden.` })
+            : m.createImageTray({ upload: (blob, versionOf) => api.uploadCommentImage(null, a.server, blob, versionOf, a.board) }));
+        trays.set(draftKey, tray);
+        tray.detach(); tray.attach(dlg, box); tray.listen(sync); sync(); // detach: a box left by a link to a chat never ran finish
         const picker = tray.picker(), add = picker.querySelector('button');
         add.textContent = 'Add image'; add.title = 'Add image';
         pickSlot.append(picker); addSlot.append(tray.hint()); pics.prepend(tray.node);
@@ -245,7 +248,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     dismiss.addEventListener('click', async () => {
         if (sending) return;
         sending = true; err.textContent = ''; dismiss.disabled = true; sync();
-        const left = ownAction(); try { const m = await importOnce('./ask_ignore.js'); await m.ignoreAsk(a, markHidden(a.asker, { strict: true })); forgetAsk(a); finish(); left(); }
+        const left = ownAction(); try { const m = await importOnce('./ask_ignore.js'); await m.ignoreAsk(a, markHidden(a.asker, { strict: true })); forgetAsk(a); forget(); finish(); left(); }
         catch (e) { if (e && e.code === 'owner_only') { dismiss.hidden = true; err.textContent = 'Only this computer\u2019s owner can dismiss it.'; } else err.textContent = e.message || 'Could not dismiss it.'; dismiss.disabled = false; sending = false; sync(); }
     });
     dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
