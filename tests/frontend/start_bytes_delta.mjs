@@ -68,7 +68,8 @@ export const ACCEPTED_START_CSS = 106343;
 // v2.1.48 fold (#26855, #26854, #26838): Orchestrator approved raising in its own commit when a pick goes over (2026-12-15 18:33Z, the Operator allows it); measured 395264 with #26855 and #26854 in (go1.26.11), #26838 adds about 85, plus a small margin; CSS unchanged. Remove once main carries it.
 // v2.1.49 gather (task #26954): Orchestrator authorized raising in its own commit when the batch goes over (2026-12-16 05:10Z). Measured 395504 (+204 on v2.1.48's 395300, go1.26.11): named sums +3 #26901, +44 #26872, +23 #26921, +39 #26923; the other +95 from the rest of the batch (#26858, #26866, #26875, #26900, #26902/#26926, #26888, #26922); #26878 rebased on the gather (226271a502) adds +20, measured 395524 (Orchestrator 05:22Z); #26937 -39 (395485); #26953 rebased (0a2b76bc3b) +60, measured 395545 (Orchestrator 05:46Z). Start CSS 105596, under its cap.
 // v2.1.50 gather (task #27084): Orchestrator authorized raising in its own commit when the batch goes over (2026-12-16 14:38Z). Measured 395554 (+57 on v2.1.49's 395497, go1.26.11): +11 #27011, +2 #27006, -13 #26992, +57 #26982; the other picks add 0. Start CSS 105596, under its cap.
-export const ACCEPTED_START_APP = 395554;
+// v2.1.50 gather, task #27056 round 2 (8ccbfc29ee): +19, measured 395573 (go1.26.11); Orchestrator said they would raise it, as it is not the CSS cap (2026-12-16 17:20Z). Start CSS 105594.
+export const ACCEPTED_START_APP = 395573;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
