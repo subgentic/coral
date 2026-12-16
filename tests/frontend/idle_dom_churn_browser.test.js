@@ -21,8 +21,8 @@ const S = "(window.__coralStatic || '/static/')";
     const counted = () => ev(`window.__counted()`);
     // Offscreen marks are scheduled: visit each row before taking an idle/node-retention snapshot.
     const visit = async selector => {
-        const n = await ev(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
-        for (let i = 0; i < n; i++) {
+        // Scrolling the Board can append an older page; include those rows too.
+        for (let i = 0; i < await ev(`document.querySelectorAll(${JSON.stringify(selector)}).length`); i++) {
             await ev(`document.querySelectorAll(${JSON.stringify(selector)})[${i}].scrollIntoView({block:'center'}); true`);
             await waitFor(`!!document.querySelectorAll(${JSON.stringify(selector)})[${i}].querySelector('.glossary-word')`, 'visited row '+i+' has its meaning');
         }
