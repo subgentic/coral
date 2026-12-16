@@ -51,21 +51,34 @@ func TestFirstStartWithOpenNonTTYStdinDoesNotBlock(t *testing.T) {
 	cmd := exec.Command(bin, "--host", "127.0.0.1", "--port", fmt.Sprint(port), "--no-browser")
 	cmd.Env = append(os.Environ(), "CORAL_DATA_DIR="+dataDir, "HOME="+dataDir, "USERPROFILE="+dataDir, "CORAL_NO_DEMO_SEED=1")
 	cmd.Stdin = pr
+	var serverOut syncBuffer // the server's own words, shown when it fails to come up
+	cmd.Stdout, cmd.Stderr = &serverOut, &serverOut
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	t.Cleanup(func() { cmd.Process.Kill(); <-exited })
 
+	// A server that blocks in a prompt never answers, so a generous deadline keeps the test's
+	// meaning: 20 s was too short for a cold start on a loaded gate runner (go-tests 49711477166).
+	// A server that exits (the port taken meanwhile, a start error) fails at once with its output.
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		resp, err := http.Get(base + "/api/health")
 		if err == nil {
 			resp.Body.Close()
 			break
 		}
+		select {
+		case werr := <-exited:
+			exited <- werr // for the cleanup
+			t.Fatalf("server exited before answering /api/health (%v):\n%s", werr, serverOut.String())
+		default:
+		}
 		if time.Now().After(deadline) {
-			t.Fatalf("server never answered /api/health with an open non-TTY stdin: %v", err)
+			t.Fatalf("server never answered /api/health with an open non-TTY stdin: %v\n%s", err, serverOut.String())
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
