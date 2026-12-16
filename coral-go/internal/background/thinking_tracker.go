@@ -27,6 +27,11 @@ const maxThinkingDuration = 30 * time.Minute
 // read for the first time are history, not activity.
 const thinkingBackfillWindow = 2 * time.Minute
 
+// thinkingFirstReadTail bounds the first read of a transcript (task #26922): only turns that ended in the backfill
+// window are recorded, so a restart need not re-read every transcript from the top (150 agents x 10 MB was 1.5 GB read
+// at once, the largest background cost of a restart). The same bound as ClaudeBgJobs (claudeBgTail).
+const thinkingFirstReadTail = 4 << 20
+
 // thinkingTurn is one stretch of model thinking found in a Claude transcript.
 type thinkingTurn struct {
 	// RefID is the transcript uuid of the turn's first thinking entry.
@@ -161,6 +166,8 @@ type transcriptTail struct {
 	path    string
 	offset  int64
 	scanner thinkingScanner
+	started bool // the first read was placed (at the tail of a long transcript)
+	partial bool // the read began inside an entry: the rest of it is skipped
 }
 
 // NewThinkingTracker creates a ThinkingTracker.
@@ -259,6 +266,13 @@ func (tl *transcriptTail) read() ([]thinkingTurn, error) {
 		// Truncated or replaced: start over.
 		tl.offset = 0
 		tl.scanner = thinkingScanner{}
+		tl.started, tl.partial = false, false
+	}
+	if !tl.started {
+		tl.started = true
+		if info.Size() > thinkingFirstReadTail {
+			tl.offset, tl.partial = info.Size()-thinkingFirstReadTail, true
+		}
 	}
 	if _, err := f.Seek(tl.offset, io.SeekStart); err != nil {
 		return nil, err
@@ -278,6 +292,10 @@ func (tl *transcriptTail) read() ([]thinkingTurn, error) {
 			return turns, err
 		}
 		tl.offset += int64(len(line))
+		if tl.partial {
+			tl.partial = false // the tail began inside an entry: what is left of it is not one
+			continue
+		}
 		turns = append(turns, tl.scanner.Feed(line)...)
 	}
 }
