@@ -71,6 +71,9 @@ func TestWithTheSwitchOnATerminalSocketThroughTheHubRefusesEveryActingFrame(t *t
 			require.NoError(t, err)
 			defer c.CloseNow()
 			_, data, err := c.Read(ctx)
+			if err == nil {
+				_, _, _ = c.Read(ctx) // answers the server's close: without it the server's Close waits 5 s for this side (task #27208)
+			}
 			<-done
 			if tc.refused {
 				require.NoError(t, err)

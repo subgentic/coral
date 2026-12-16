@@ -78,7 +78,9 @@ func TestProvisionStartCommandCarriesThePortAndChecksIt(t *testing.T) {
 			pe.p.version = "2.0.10"
 			pl := pe.p.plan(plan)
 			pl.port = c.port
-			_, _, _ = pe.p.realStartRemote(context.Background(), pl) // only the commands sent matter here
+			require.NoError(t, os.WriteFile(filepath.Join(pe.dir, "haskey"), nil, 0o600)) // without a key the start waits out sshprov's 90 s for one (task #27208)
+			_, _, err := pe.p.realStartRemote(context.Background(), pl)
+			require.NoError(t, err)
 			log := sshLogOf(t, pe)
 			assert.Contains(t, log, c.want)
 			assert.NotContains(t, log, c.not)
