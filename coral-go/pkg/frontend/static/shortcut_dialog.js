@@ -11,7 +11,7 @@ export const shortcutList = (mac = onMac()) => {
     const c = mac ? 'Cmd+' : 'Ctrl+', o = mac ? 'Option' : 'Alt';
     return [[mac ? 'Cmd+Option+N' : 'Alt+N', 'New agent', 'Navigation'], [`${c}P or ${c}K`, 'Search goals, tasks, files, messages, agents and chats', 'Navigation'], [`${c}Shift+P or F1`, 'The command list', 'Navigation'], [`${c},`, 'Settings', 'Navigation'], [`${c}B`, 'Show or hide the sidebar', 'Navigation'],
         [`${c}Shift+F`, 'Search all chats', 'Search'], ['/', 'Search agents (Agents page)', 'Search'], [`${o}+Down or Up`, 'Next or previous agent', 'Navigation'], [`${o}+Shift+Down or Up`, 'Next or previous team', 'Navigation'], ['Ctrl+`', "The agent's terminal, and back to its chat (from the terminal too)", 'Navigation'],
-        ['?', 'Show these shortcuts', 'Dialogs'], ['Any letter', "Type in the open agent's message box", 'Chat'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line in a message', 'Chat'], ['Escape', 'Stop a reply (empty message box); close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search']];
+        ['?', 'Show these shortcuts', 'Dialogs'], ['Any letter', "Type in the open agent's message box", 'Chat'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line in a message', 'Chat'], ['Escape', 'Back to agent list (empty message box); stop a reply; close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search']];
 };
 
 // A row's keys as chips: "Cmd+P or Cmd+K" is two alternatives of two keys each. A bare Up or Down after "Option+Down or" is the same modifiers with the other arrow. A Mac shows its glyphs; any other computer the words.

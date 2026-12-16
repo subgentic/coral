@@ -289,11 +289,12 @@ const phoneWelcome = () => emptyList()?.phoneWelcome() || '';
 // One Tab stop for the whole agent list (#10579, like the Inbox's list): the row the keyboard was last on, else the open agent, else the first row that is shown; Up, Down, Home and End move between the rows.
 // It is written into the markup (the same string is drawn and parsed again), so a redraw never has two stops.
 let rowStop = ''; // the session id of the row the keyboard moved to
+document.addEventListener('coral:agent-selected', () => { rowStop = ''; }); // a selected agent becomes the list's single Tab stop (#26953 S2)
 function oneRowStop(html) {
-    const rows = [...html.matchAll(/<li class="session-group-item([^"]*)"[^>]*?data-session-id="([^"]*)"/g)];
+    const rows = [...html.matchAll(/<li\b[^>]*?\bclass="session-group-item([^"]*)"[^>]*?data-session-id="([^"]*)"/g)];
     if (!rows.length) return html;
     const stop = (rows.find(m => m[2] === rowStop) || rows.find(m => / active /.test(`${m[1]} `)) || rows[0])[2];
-    return html.replace(/(<li class="session-group-item[^"]*"[^>]*?)tabindex="0"([^>]*?data-session-id="([^"]*)")/g, (all, a, b, sid) => `${a}tabindex="${sid === stop ? 0 : -1}"${b}`);
+    return html.replace(/(<li\b[^>]*?\bclass="session-group-item[^"]*"[^>]*?)tabindex="0"([^>]*?data-session-id="([^"]*)")/g, (all, a, b, sid) => `${a}tabindex="${sid === stop ? 0 : -1}"${b}`);
 }
 
 function _renderLiveSessions(sessions) {

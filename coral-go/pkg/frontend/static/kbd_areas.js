@@ -64,6 +64,7 @@ const privateComposite = t => {
 const keyOf = s => s ? (s.dataset.sessionId || s.dataset.rowKey || s.dataset.key || s.closest?.('tr[data-key]')?.dataset.key || s.id || s.textContent.trim().slice(0, 40)) : '';
 
 const memory = {}; // area id -> the stop's key the keyboard was last on
+document.addEventListener('coral:agent-selected', () => { delete memory.side; }); // a clicked agent becomes the landing stop when Esc/F6 returns to the list (#26953 S2)
 let current = null, cameFrom = [], mark = null, hintEl = null;
 
 const isOpen = s => s.getAttribute('aria-current') === 'true' || s.getAttribute('aria-current') === 'page' || s.classList.contains('active') || s.getAttribute('aria-selected') === 'true';

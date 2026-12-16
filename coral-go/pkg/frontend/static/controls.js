@@ -790,6 +790,8 @@ function moveActiveRow() {
         li.removeAttribute("aria-current");
     }
     if (!next.classList.contains("active") || !next.classList.contains("list-row-current")) { next.classList.add("active", "list-row-current"); next.setAttribute("aria-current", "true"); }
+    for (const li of list.querySelectorAll('li.session-group-item[tabindex="0"]')) if (li !== next) li.tabIndex = -1;
+    next.tabIndex = 0; // Tab into the list lands on the selected agent (#26953 S2)
     for (const tile of document.querySelectorAll("#sidebar-rail .sidebar-rail-item")) tile.classList.toggle("active", tile.dataset.sessionId === sid);
     return true;
 }
