@@ -72,6 +72,7 @@ export function initPreviewPane() { layout.initPreviewPane(); }
 
 function _hidePane() {
     _comments?.close(); // no tab, no comments (#5311)
+    document.getElementById('preview-toolbar')?._reviewClose?.();
     _placePane();
     _keepAddress();
 }
@@ -113,14 +114,10 @@ function _renderTabs() {
 
     bar.querySelectorAll('.preview-tab').forEach(el => {
         el.addEventListener('click', (e) => {
-            if (e.target.closest('.preview-tab-close, .preview-tab-keep')) return;
-            switchTab(el.dataset.tabId);
+            if (!e.target.closest('.preview-tab-close, .preview-tab-keep')) switchTab(el.dataset.tabId);
         });
-    });
-    bar.querySelectorAll('.preview-tab').forEach(el => {
         el.addEventListener('dblclick', (e) => {
-            if (e.target.closest('.preview-tab-close, .preview-tab-keep')) return;
-            _pin(_tabs.find(t => t.id === el.dataset.tabId));
+            if (!e.target.closest('.preview-tab-close, .preview-tab-keep')) _pin(_tabs.find(t => t.id === el.dataset.tabId));
         });
     });
     bar.querySelectorAll('.preview-tab-keep').forEach(btn => btn.addEventListener('click', e => {
@@ -150,16 +147,15 @@ function _modeBtn(mode, icon, title, tab) {
 function _renderToolbar(tab) {
     const bar = document.getElementById('preview-toolbar');
     if (!bar) return;
-    if (!tab) { bar._artifactSharing?.reset(); bar.innerHTML = ''; return; }
-
-    if (tab.kind === 'task' || tab.mount) { bar._artifactSharing?.reset(); bar.replaceChildren(); return; }
+    bar._artifactSharing?.reset();
+    if (tab?.kind !== 'artifact') bar._reviewClose?.();
+    if (!tab) { bar.innerHTML = ''; return; }
+    if (tab.kind === 'task' || tab.mount) { bar.replaceChildren(); return; }
     if (tab.kind === 'artifact') {
-        bar._artifactSharing?.reset();
         for (const node of [...bar.children]) if (node.dataset.tabId !== String(tab.id)) node.remove();
         importOnce('./artifact_toolbar.js', 'the file actions').then(m => { if (_activeTab() === tab) m.renderArtifactToolbar(bar, tab, wireDownloads, () => closeTab(tab.id)); }).catch(e => console.error('[coral] artifact toolbar', e));
         return;
     }
-    bar._artifactSharing?.reset();
 
     if (tab.kind === 'chat-image') { // an image the chat showed (#5028): its name, nothing to edit or star
         const unshare = tab.unshare ? `<div class="inline-preview-actions"><button type="button" class="inline-preview-mode-btn preview-unshare-btn" data-action="unshare" aria-label="Remove shared copy of ${escapeAttr(tab.filepath)}" title="Remove shared copy"><span class="material-icons" aria-hidden="true">delete</span></button></div>` : '';

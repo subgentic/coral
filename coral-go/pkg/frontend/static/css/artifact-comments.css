@@ -313,3 +313,27 @@
     .artifact-viewer-content:has(.artifact-linked-preview) .artifact-viewer-header { padding-block: 6px; }
     .artifact-viewer-body:has(> .artifact-linked-preview) { padding: 0; }
 }
+
+/* Review decision strip inside the docked / phone-full preview pane (#26953 S5):
+   shown only for artifacts waiting on the Operator (data-document-review). */
+.preview-review-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-md);
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
+    min-width: 0;
+}
+.preview-review-strip[hidden] { display: none; }
+.preview-review-chips { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); min-width: 0; }
+.preview-review-actions { display: inline-flex; align-items: center; gap: var(--space-sm); margin-left: auto; flex: 0 0 auto; }
+.preview-review-actions .artifact-review-changes { order: 1; }
+.preview-review-actions .artifact-review-approve { order: 2; }
+.preview-review-actions .artifact-review-refuse { display: none; }
+@media (max-width: 767px), (pointer: coarse) {
+    .preview-review-strip { padding: var(--space-xs) var(--space-md); }
+    .preview-review-actions .btn { min-height: var(--control-touch-height, 44px); }
+}

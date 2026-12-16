@@ -144,5 +144,12 @@
     },
     "policy": "named",
     "decision": "Managed and inline artifact previews name link.server plus the source board."
+  },
+  "artifact_toolbar.js": {
+    "calls": {
+      "openArtifactTab": 1
+    },
+    "policy": "named",
+    "decision": "Preview review version reload forwards the active artifact's resolved server and board."
   }
 }

@@ -1,13 +1,94 @@
 // The preview pane's artifact-only toolbar is lazy, like its renderer (#23712).
 import { resolveArtifactSource } from './artifact_address.js';
-import { serverUrl } from './server_base.js';
+import { serverUrl, splitKey } from './server_base.js';
+import { state } from './state.js';
 import { visibleName } from './artifact_names.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { importOnce } from './import_once.js';
+import { loadStyles } from './lazy_styles.js';
 const { closeEscapeLayer } = await importOnce('./escape_layer.js');
 const { artifactSharing } = await importOnce('./artifact_sharing.js');
 
 const wiredEscape = new WeakSet();
+let _previewReviewSeq = 0;
+
+function ensurePreviewReview(pane) {
+    if (pane._previewReview) return pane._previewReview;
+    const main = document.getElementById('preview-main');
+    if (!main) return null;
+    loadStyles('artifact-comments.css');
+    const strip = document.createElement('div');
+    strip.className = 'preview-review-strip';
+    strip.hidden = true;
+    const chips = document.createElement('div');
+    chips.className = 'preview-review-chips';
+    const actions = document.createElement('div');
+    actions.className = 'preview-review-actions';
+    const menu = document.createElement('div');
+    menu.hidden = true;
+    strip.append(chips, actions, menu);
+    main.before(strip);
+    pane.addEventListener('av-review-layout', () => { strip.hidden = !pane.hasAttribute('data-document-review'); });
+    const handle = { api: null, loading: null, strip, openNext: null };
+    pane._previewReview = handle;
+    const closeReview = () => {
+        ++_previewReviewSeq;
+        pane._previewReviewKey = '';
+        handle.api?.close();
+        strip.hidden = true;
+    };
+    pane._previewReviewClose = closeReview;
+    const tb = document.getElementById('preview-toolbar');
+    if (tb) tb._reviewClose = closeReview;
+    return handle;
+}
+
+async function openPreviewReview(pane, tab, hex, src) {
+    let board = tab.options?.board || state.currentSession?.board_project || '';
+    let server = src.server;
+    if (!board && state.selectedTeam) { const sp = splitKey(state.selectedTeam); board = sp.name; if (!server) server = sp.server; }
+    if (board && pane._previewReviewKey === `${tab.id}:${hex}:${board}:${server || ''}`) return;
+    const seq = ++_previewReviewSeq;
+    if (!board) {
+        try {
+            const ir = await importOnce('./inbox_reviews.js');
+            const found = ir.reviewItems().find(a => a.hex === hex);
+            if (found?.team) { const sp = splitKey(found.team); board = sp.name; if (!server) server = sp.server; }
+        } catch { /* no team review context */ }
+    }
+    if (!board) board = '~no-team';
+    if (seq !== _previewReviewSeq) return;
+    const revKey = `${tab.id}:${hex}:${board}:${server || ''}`;
+    if (pane._previewReviewKey === revKey) return;
+    pane._previewReviewKey = revKey;
+    const handle = ensurePreviewReview(pane);
+    if (!handle) return;
+    handle.openNext = nextHex => {
+        importOnce('./preview_pane.js').then(m => m.openArtifactTab(`coral://artifacts/${nextHex}`, { ...tab.options, server, board })).catch(() => {});
+    };
+    if (!handle.api) {
+        handle.loading ||= importOnce('./artifact_review.js').then(m => {
+            if (handle.api) return handle.api;
+            const main = document.getElementById('preview-main');
+            handle.api = m.attachReview(pane, {
+                inline: true,
+                slots: {
+                    '.artifact-viewer-header': handle.strip,
+                    '.artifact-viewer-actions': handle.strip.querySelector('.preview-review-actions'),
+                    '.artifact-viewer-chips': handle.strip.querySelector('.preview-review-chips'),
+                    '.artifact-viewer-menu': handle.strip.querySelector('[hidden]'),
+                    '.artifact-viewer-main': main,
+                    '.artifact-viewer-close': document.getElementById('preview-full-back'),
+                },
+                reload: nextHex => { if (nextHex && nextHex !== hex) handle.openNext(nextHex); else handle.api?.open(hex, { server, board, filename: tab.options?.filename, switched: true }); },
+            });
+            return handle.api;
+        });
+        await handle.loading;
+    }
+    if (seq !== _previewReviewSeq || pane._previewReviewKey !== revKey) return;
+    handle.api.open(hex, { server, board, filename: tab.options?.filename || '' });
+}
 export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
     const pane = document.getElementById('preview-pane');
     if (pane && close) {
@@ -49,5 +130,8 @@ export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
     if (hex && src && !src.externalURL) {
         bar._artifactSharing = artifactSharing(bar, { preview: true });
         bar._artifactSharing.open(hex, { ...tab.options, server: src.server });
+        if (pane) openPreviewReview(pane, tab, hex, src).catch(() => {});
+    } else {
+        bar._reviewClose?.();
     }
 }
