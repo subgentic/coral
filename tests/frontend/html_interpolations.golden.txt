@@ -193,6 +193,7 @@
 1	cost_charts.js	points[points.length - 1].split(',')[1]
 1	cost_dashboard.js	checked
 1	desktop_teams.js	CHEV_DOWN
+1	desktop_teams.js	SVGO.o4
 1	desktop_teams.js	_renderGroups(solo,false,false,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="
 1	desktop_teams.js	cls
 1	desktop_teams.js	d
@@ -329,14 +330,16 @@
 1	people_settings.js	markHtml(p)
 1	people_settings.js	rows
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
+1	phone_teams.js	asleepHtml
+1	phone_teams.js	asleepRow
 1	phone_teams.js	attrs(t)
 2	phone_teams.js	avatar(t.name)
+1	phone_teams.js	expanded ? asleep.map(sheetAgentRow).join('') : ''
 1	phone_teams.js	lead
 1	phone_teams.js	pulse(t)
 1	phone_teams.js	pulseHtml(t)
 1	phone_teams.js	shownSolo.map(soloRow).join('')
 1	phone_teams.js	shownTeams.map(row).join('')
-1	phone_teams.js	t.agents.map(s=>`<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.sess
 1	phone_teams.js	t.asleep
 1	phone_teams.js	t.awake
 2	phone_teams.js	t.needs
@@ -344,6 +347,7 @@
 1	phone_teams.js	t.ready
 2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.needs?' '+t.needs:''
+1	phone_teams.js	visible.map(sheetAgentRow).join('')
 1	pins.js	SVGO.o0
 1	preview_content.js	content
 1	preview_content.js	lang

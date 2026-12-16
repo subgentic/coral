@@ -8,6 +8,8 @@ import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_ba
 import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity, sessionStateInfo, SESSION_STATES } from './session_state.js';
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
+import { inView } from './session_rows.js';
+import { quickPick } from './group_cards.js';
 let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
 function activityReady() {
     const activity = loadedModule('./team_activity.js');
@@ -131,9 +133,15 @@ export function syncPhoneTeams() {
     if (!list) { list = document.createElement('section');list.className='phone-teams-list';host.append(list); }
     const query=(host.querySelector('.mobile-search-input')?.value||'').trim().toLowerCase();
     const matches=s => [label(s),sessionGoalText(s)].join(' ').toLowerCase().includes(query);
-    const shownTeams=[...teams.values()].filter(t=>t.name.toLowerCase().includes(query)||t.agents.some(matches));
+    const matched=[...teams.values()].filter(t=>t.name.toLowerCase().includes(query)||t.agents.some(matches));
+    const AT=loadedModule('./active_teams.js');
+    if(!AT && matched.some(t=>t.agents.every(s=>s.sleeping))) importOnce('./active_teams.js').then(()=>{if(phone())syncPhoneTeams();},()=>{});
+    const entries=matched.map(t=>[t.key,t.agents]);
+    const picked=query ? Object.assign(entries,{idle:0,hide:false}) : (AT ? AT.pick(entries) : Object.assign(quickPick(entries),{idle:0,hide:false}));
+    const shownTeams=picked.map(([k])=>teams.get(k)).filter(Boolean);
+    const asleepRow=picked.idle ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left;padding:0 16px" data-on-click="teams-show-all" aria-expanded="${escapeAttr(picked.hide?'false':'true')}">${esc(picked.hide?`${picked.idle} asleep team${picked.idle===1?'':'s'}`:'Hide asleep teams')}</button>` : '';
     const shownSolo=solo.filter(matches);
-    const html = `<div class="phone-teams-section"><strong>TEAMS · ${shownTeams.length}</strong><span>Tap to open Orchestrator</span></div>${shownTeams.map(row).join('')}<div class="phone-teams-section"><strong>SOLO · ${shownSolo.length}</strong><span>No team</span></div>${shownSolo.map(soloRow).join('')}`;
+    const html = `<div class="phone-teams-section"><strong>TEAMS · ${shownTeams.length}</strong><span>Tap to open Orchestrator</span></div>${shownTeams.map(row).join('')}${asleepRow}<div class="phone-teams-section"><strong>SOLO · ${shownSolo.length}</strong><span>No team</span></div>${shownSolo.map(soloRow).join('')}`;
     if (list.innerHTML !== html) list.innerHTML = html;
     syncPhoneTeamHeader(state.currentSession);
 }
@@ -167,19 +175,34 @@ export function syncPhoneTeamHeader(s) {
     const input=document.getElementById('command-input');if(input)input.placeholder=`Message ${t.name}...`;
 }
 function closeSheet() { document.querySelector('.phone-team-sheet')?.close(); document.querySelector('.phone-team-sheet')?.remove(); }
+function sheetAgentRow(s) {
+    return `<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}</span><span><strong>${esc(label(s))}</strong><small>${esc((s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s)||'No messages yet'))}</small></span><span class="phone-team-agent-state">${esc(orchestrator(s)?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
+}
 function showSheet() {
     const t=currentTeam;if(!t)return;closeSheet();
+    const isCur = s => s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession);
+    const visible = t.agents.filter(s => inView(s) || isCur(s));
+    const asleep = t.agents.filter(s => !inView(s) && !isCur(s));
+    const expanded = browserLocal.get(`coral-sleeping-expanded:${t.key}`) === 'true';
+    const asleepHtml = asleep.length ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="phone-team-sheet-asleep" aria-expanded="${escapeAttr(expanded ? 'true' : 'false')}" aria-label="${escapeAttr(asleep.length + ' asleep in ' + t.name)}">${esc(`${asleep.length} asleep`)}</button>${expanded ? asleep.map(sheetAgentRow).join('') : ''}` : '';
     const d=document.createElement('dialog');d.className='phone-team-sheet' + (t.needs ? ' has-needs' : '');d.setAttribute('aria-label',`${t.name} team`);
-    d.innerHTML=`<div class="phone-team-sheet-head">${avatar(t.name)}<span><strong>${esc(t.name)}</strong><small>${t.agents.length} agents · ${t.working} working · ${t.needs} needs you</small></span><button type="button" data-on-click="phone-team-sheet-close" aria-label="Close team sheet">×</button></div><div class="phone-team-sheet-tiles">${[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','Needs','error_outline']].map(([tab,name,icon])=>`<button type="button" data-on-click="phone-team-page" data-tab="${escapeAttr(tab)}"><span class="material-icons" aria-hidden="true">${esc(icon)}</span>${esc(name)}${tab==='needs'&&t.needs?' '+t.needs:''}</button>`).join('')}</div><div class="phone-teams-section"><strong>TEAM AGENTS · ${t.agents.length}</strong><button type="button" data-on-click="phone-team-add"><span aria-hidden="true">+</span> Add agent</button></div>${t.agents.map(s=>`<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}</span><span><strong>${esc(label(s))}</strong><small>${esc((s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s)||'No messages yet'))}</small></span><span class="phone-team-agent-state">${esc(orchestrator(s)?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`).join('')}<button class="phone-team-full-page" type="button" data-on-click="phone-team-page" data-tab="artifacts">Open full Team page (Artifacts, Knowledge, Settings) ›</button>`;
+    d.innerHTML=`<div class="phone-team-sheet-head">${avatar(t.name)}<span><strong>${esc(t.name)}</strong><small>${t.agents.length} agents · ${t.working} working · ${t.needs} needs you</small></span><button type="button" data-on-click="phone-team-sheet-close" aria-label="Close team sheet">×</button></div><div class="phone-team-sheet-tiles">${[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','Needs','error_outline']].map(([tab,name,icon])=>`<button type="button" data-on-click="phone-team-page" data-tab="${escapeAttr(tab)}"><span class="material-icons" aria-hidden="true">${esc(icon)}</span>${esc(name)}${tab==='needs'&&t.needs?' '+t.needs:''}</button>`).join('')}</div><div class="phone-teams-section"><strong>TEAM AGENTS · ${t.agents.length}</strong><button type="button" data-on-click="phone-team-add"><span aria-hidden="true">+</span> Add agent</button></div>${visible.map(sheetAgentRow).join('')}${asleepHtml}<button class="phone-team-full-page" type="button" data-on-click="phone-team-page" data-tab="artifacts">Open full Team page (Artifacts, Knowledge, Settings) ›</button>`;
     document.body.append(d);d.showModal();
 }
 registerActions({
     'phone-teams-retry': () => {activityFailed=false;syncPhoneTeams();},
     'phone-teams-mode': el => {browserLocal.set('coral-phone-agents-view',el.dataset.mode);syncPhoneTeams();},
     'phone-teams-search': () => {const h=document.getElementById('mobile-agent-list');h.classList.toggle('phone-teams-searching');h.querySelector('.mobile-search-input')?.focus();},
-    'phone-team-open': el => {const t=teams.get(el.dataset.teamKey);if(t?.lead)return openAgent(t.lead);if(t)return openPage(t);},
+    'phone-team-open': el => {loadedModule('./active_teams.js')?.clearSlept?.(el.dataset.teamKey);const t=teams.get(el.dataset.teamKey);if(t?.lead)return openAgent(t.lead);if(t)return openPage(t);},
     'phone-solo-open': el => {const s=state.liveSessions.find(s=>s.session_id===el.dataset.sessionId&&sessionServer(s)===el.dataset.server);closeSheet();return openAgent(s);},
     'phone-team-sheet': showSheet,
+    'phone-team-sheet-asleep': () => {
+        if (!currentTeam) return;
+        const k = `coral-sleeping-expanded:${currentTeam.key}`;
+        browserLocal.set(k, browserLocal.get(k) === 'true' ? 'false' : 'true');
+        showSheet();
+        document.querySelector('.phone-team-sheet[open] [data-on-click="phone-team-sheet-asleep"]')?.focus({ preventScroll: true });
+    },
     'phone-team-needs': () => currentTeam && openPage(currentTeam,'needs'),
     'phone-team-sheet-close': closeSheet,
     'phone-team-page': el => currentTeam && openPage(currentTeam,el.dataset.tab),

@@ -3,7 +3,6 @@ import { state } from './state.js';
 import { registerDialog } from './modal_chrome.js';
 import { sessionFolderKey, keyLabel, splitKey, inTeam, teamFetch } from './server_base.js';
 import { browserLocal } from './safe_storage.js';
-import { redrawLiveList } from './list_hooks.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { launchBlockedReason } from './hub_access.js';
 import { copyText, showToast, escapeHtml } from './utils.js';
@@ -189,12 +188,7 @@ export function toggleTeamSleep(boardName, action) {
             const sleeping = !!data.sleeping;
             const failed = Array.isArray(data.failed) ? data.failed.filter(f => f && typeof f.session_id === 'string') : []; // members whose terminal did not start (#14172): they stay asleep on the page
             const failedIds = new Set(failed.map(f => f.session_id));
-            for (const s of state.liveSessions) {
-                // Team wake leaves archived agents asleep (#3030).
-                if (inTeam(s, boardName) && !s.archived && !failedIds.has(s.session_id)) s.sleeping = sleeping;
-            }
-            importOnce('./team_waking.js').then(m => m.noteTeamSleep(boardName, sleeping)).catch(() => {}); // the team page's status counts the agents that have reported since a Wake and says Asleep after a Sleep (#10052, #10359); loaded here, not at start (page weight)
-            redrawLiveList();
+            await importOnce('./team_waking.js').then(m => m.applyTeamSleep(boardName, sleeping, failedIds)).catch(() => {}); // lazy: updates rows, active_teams fold, team page availability, and redraws (#10052, #10359, #26973)
             if (failed.length) { showToast(teamWakeFailureWords(keyLabel(boardName), failed), true); return; }
             showToast(sleeping ? `Team "${keyLabel(boardName)}" is now sleeping` : `Team "${keyLabel(boardName)}" is awake`);
         } catch (e) {
