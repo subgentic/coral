@@ -1,15 +1,23 @@
-/* A box that grows under its messages pushes them up (#15401): when the box gets taller by some pixels the messages scroll by as many, so the text just above the box stays just above it (the box does not cover it), and when it gets shorter they scroll back. Pinned at the bottom stays pinned. Only a change of the box's own height moves the view (not a button or a note appearing, not the box being shown or hidden). It works from the last scroll position seen, not the current one: when the box gets shorter the browser has already pulled a bottom-pinned position back, and counting from that would take the change off twice. */
+import { isPhoneLayout } from './phone_layout.js';
+
+/* On phones, a reader scrolled back keeps the same text at the same screen position as the draft grows; bottom-pinned output still follows. On desktop, a box that grows under its messages pushes them up (#15401): when the box gets taller by some pixels the messages scroll by as many, so the text just above the box stays just above it (the box does not cover it), and when it gets shorter they scroll back. Pinned at the bottom stays pinned. Only a change of the box's own height moves the view (not a button or a note appearing, not the box being shown or hidden). It works from the last scroll position seen, not the current one: when the box gets shorter the browser has already pulled a bottom-pinned position back, and counting from that would take the change off twice. */
 export function keepGap(scroller, box) {
     if (!scroller || !box || scroller._keepGap || typeof ResizeObserver !== 'function') return;
-    let h = scroller.clientHeight, hb = box.offsetHeight, top = scroller.scrollTop;
+    let h = scroller.clientHeight, hb = box.offsetHeight, top = scroller.scrollTop, pinned = scroller.scrollHeight - top - h < 2;
     // kept in the pane's last handled height: a scroll that comes after the pane changed height but before the observer below runs (under load: the browser's pull-back, or Send going to the bottom)
     // keeps its position; counted raw, the change was taken off twice and a sent message ended 80 px short of the bottom, read as a scroll up, unpinned (task #26067)
-    scroller.addEventListener('scroll', () => { top = scroller.scrollTop + scroller.clientHeight - h; }, { passive: true });
+    scroller.addEventListener('scroll', () => {
+        if (isPhoneLayout()) {
+            const bottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 2;
+            if (scroller.clientHeight === h || bottom) { top = scroller.scrollTop + (bottom ? scroller.clientHeight - h : 0); pinned = bottom; }
+        } else top = scroller.scrollTop + scroller.clientHeight - h;
+    }, { passive: true });
     scroller._keepGap = new ResizeObserver(() => {
         const n = scroller.clientHeight, nb = box.offsetHeight;
-        if (nb && hb && nb !== hb && n !== h) scroller.scrollTop = top + h - n; // the box changed (not shown or hidden) and the messages got shorter or taller with it
+        if (nb && hb && nb !== hb && n !== h) scroller.scrollTop = isPhoneLayout() && !pinned ? top : top + h - n; // the box changed (not shown or hidden) and the messages got shorter or taller with it
         else top = scroller.scrollTop; // not moved: where it is now, in the new height
         h = n; hb = nb;
+        if (isPhoneLayout()) top = scroller.scrollTop;
     });
     scroller._keepGap.observe(scroller); scroller._keepGap.observe(box);
 }
