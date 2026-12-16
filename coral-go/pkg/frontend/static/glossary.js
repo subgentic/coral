@@ -144,8 +144,8 @@ export async function decorateGlossary(root, ctx, options = {}) {
     const refresh = async (onlyIfChanged = false) => {
         if (bindings.get(root) !== binding) return;
         if (!root.isConnected) { binding.observer?.disconnect(); binding.viewport?.disconnect(); bindings.delete(root); return; }
-        if (meaningsOn() && glossaryAllowed(ctx.server) && !binding.near && !root.contains(document.activeElement)) { binding.dirty = true; return; }
-        binding.dirty = false;
+        if (meaningsOn() && glossaryAllowed(ctx.server) && !binding.near && !root.contains(document.activeElement)) { binding.dirty = true; binding.redraw ||= !onlyIfChanged; return; }
+        binding.dirty = false; binding.redraw = false;
         const words = await readGlossary(ctx.server, ctx.board).catch(() => []);
         if (bindings.get(root) !== binding) return;
         const signature = drawnFor(root, ctx, words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
@@ -173,11 +173,11 @@ export async function decorateGlossary(root, ctx, options = {}) {
     if (!binding.near) {
         binding.viewport = new IntersectionObserver(entries => {
             binding.near = entries.some(entry => entry.isIntersecting);
-            if (binding.near && binding.dirty) refresh();
+            if (binding.near && binding.dirty) refresh(!binding.redraw);
         }, { rootMargin: '300px' });
         binding.viewport.observe(root);
     }
-    if (!old) root.addEventListener('focusin', () => { const b = bindings.get(root); if (b?.dirty) b.refresh(); });
+    if (!old) root.addEventListener('focusin', () => { const b = bindings.get(root); if (b?.dirty) b.refresh(!b.redraw); });
     if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
 }
 function redrawAll() { for (const [root, b] of bindings) { if (!root.isConnected) { b.observer.disconnect(); b.viewport?.disconnect(); bindings.delete(root); } else b.refresh(true); } }
