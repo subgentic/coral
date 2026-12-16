@@ -241,7 +241,6 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         visibleReads.set(card, () => load(false)); observer?.observe(card);
         paint(); appendTo.append(card); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }
-    trim(entries, goals.length); trim(folds, goals.length);
     // Large Inbox lists yield between small batches so input and first paint do
     // not wait for every off-screen goal's DOM. A replaced list stops its work.
     let next = 0;
@@ -255,9 +254,10 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         while (next < goals.length && (!chunked || (next - start < 8 && (next - start < 4 || performance.now() - began < 24))));
         if (chunked) list.append(appendTo);
         if (next < goals.length) setTimeout(buildNext, 0);
-        else { root.removeAttribute('aria-busy'); if (!onSort && sort) sortCards(); }
+        else { trim(entries, goals.length); trim(folds, goals.length); root.removeAttribute('aria-busy'); if (!onSort && sort) sortCards(); }
     };
     if (goals.length) { if (chunked) setTimeout(buildNext, 0); else buildNext(); }
+    else { trim(entries, 0); trim(folds, 0); }
     return root;
 }
 // Existing decisions notify every ledger. Invalidate rather than inventing local review state.
