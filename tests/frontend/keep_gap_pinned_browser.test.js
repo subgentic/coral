@@ -38,9 +38,9 @@ const BASE = require('./test_base').BASE;
             await ev(`(window.__kg.box.style.height = '120px', true)`); await ev(framesJs(4));
             // scrolled up: the text just above the box stays just above it as the box grows and shrinks (#15401)
             await ev(`(window.__kg.sc.scrollTop = 600, true)`); await ev(framesJs(3));
-            const before = await ev(`window.__kg.sc.scrollTop + window.__kg.sc.clientHeight`);
+            const before = await ev(`window.__kg.sc.scrollTop + (${width} < 768 ? 0 : window.__kg.sc.clientHeight)`);
             await ev(`(window.__kg.box.style.height = '200px', true)`); await ev(framesJs(4));
-            const after = await ev(`window.__kg.sc.scrollTop + window.__kg.sc.clientHeight`);
+            const after = await ev(`window.__kg.sc.scrollTop + (${width} < 768 ? 0 : window.__kg.sc.clientHeight)`);
             if (Math.abs(after - before) > 1) problems.push(`${width}: scrolled up, box 80 px taller: the line above the box moved by ${after - before} px`);
             await ev(`(document.getElementById('kg-probe').remove(), true)`);
         }

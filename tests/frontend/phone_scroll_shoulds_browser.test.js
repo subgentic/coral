@@ -39,6 +39,50 @@ const BASE = require('./test_base').BASE;
         await ev(framesJs(3));
         const keyboardY = await ev(`window.__boardAnchor.getBoundingClientRect().top`);
         assert.ok(Math.abs(keyboardY-boardY)<2, 'Board keyboard keeps the reading anchor: '+JSON.stringify({before:boardY,after:keyboardY}));
-        console.log('PASS phone scroll SHOULDs at 390');
+        await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});
+        await ev(`(async () => { const root=window.__coralStatic||'/static/'; await (await import(root+'vendor_loader.js')).loadXterm();
+            const host=document.createElement('div'); host.id='flick-terminal'; host.style.cssText='position:fixed;inset:0;background:black;z-index:99999'; document.body.append(host);
+            const t=new window.Terminal({cols:35,rows:30,scrollback:500}); t.open(host); window.__flickTerm=t;
+            await new Promise(resolve=>t.write(Array.from({length:300},(_,i)=>'Line '+i+'\\r\\n').join(''),resolve));
+            window.__stopFlick=(await import(root+'terminal_keep_bottom.js')).keepBottom(t); t.element.dispatchEvent(new WheelEvent('wheel')); t.scrollToLine(150); return true; })()`);
+        await ev(framesJs(4));
+        const touch = async (type,y) => client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:180,y,radiusX:2,radiusY:2,force:1}]});
+        await Emulation.setEmulatedMedia({features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+        const initial=await ev(`window.__flickTerm.element.querySelector('.xterm-viewport').scrollTop`);
+        await touch('touchStart',350);
+        for(const y of [320,290,260,230]) { await ev(framesJs(1)); await touch('touchMove',y); }
+        await touch('touchEnd');
+        const released = await ev(`window.__flickTerm.element.querySelector('.xterm-viewport').scrollTop`);
+        assert.ok(released>initial+40,'gesture scrolls the real terminal viewport: '+JSON.stringify({initial,released,geometry:await ev(`({term:window.__flickTerm.element.getBoundingClientRect().toJSON(),hit:document.elementFromPoint(180,350)?.outerHTML.slice(0,180),viewport:window.__flickTerm.element.querySelector('.xterm-viewport').getBoundingClientRect().toJSON()})`)}));
+        await ev(framesJs(12));
+        const coasted = await ev(`window.__flickTerm.element.querySelector('.xterm-viewport').scrollTop`);
+        assert.ok(coasted>released+20,'terminal continues after a flick: '+JSON.stringify({released,coasted}));
+        await touch('touchStart',230); await ev(framesJs(2));
+        const stopped=await ev(`window.__flickTerm.element.querySelector('.xterm-viewport').scrollTop`);
+        await ev(framesJs(8));
+        assert.equal(await ev(`window.__flickTerm.element.querySelector('.xterm-viewport').scrollTop`),stopped,'new touch stops momentum');
+        await touch('touchEnd');
+        await ev(`window.__stopFlick(); window.__flickTerm.dispose(); document.getElementById('flick-terminal').remove(); true`);
+        // Phone reading anchors coexist with the older bottom-pin contract, at both widths.
+        for (const width of [390,1280]) {
+            await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
+            await ev(`import((window.__coralStatic||'/static/')+'keep_gap.js').then(m=>{
+                const wrap=document.createElement('div'); wrap.id='kg-check'; wrap.style.cssText='position:fixed;inset:0 auto auto 0;width:300px;height:400px;display:flex;flex-direction:column;z-index:99999';
+                const sc=document.createElement('div'); sc.style.cssText='flex:1;min-height:0;overflow:auto;overflow-anchor:none'; sc.innerHTML='<div style="height:2000px"></div>';
+                const box=document.createElement('textarea'); box.style.cssText='height:120px;flex:none;box-sizing:border-box'; wrap.append(sc,box); document.body.append(wrap); window.__kg={sc,box}; m.keepGap(sc,box); sc.scrollTop=sc.scrollHeight; return true; })`);
+            await ev(framesJs(3));
+            await ev(`window.__kg.box.style.height='40px'; void window.__kg.sc.scrollTop; window.__kg.sc.dispatchEvent(new Event('scroll')); true`); await ev(framesJs(4));
+            assert.ok(await ev(`Math.abs(window.__kg.sc.scrollHeight-window.__kg.sc.scrollTop-window.__kg.sc.clientHeight)<2`),width+' bottom pin survives box shrink');
+            await ev(`window.__kg.box.style.height='120px'; true`); await ev(framesJs(4));
+            assert.ok(await ev(`Math.abs(window.__kg.sc.scrollHeight-window.__kg.sc.scrollTop-window.__kg.sc.clientHeight)<2`),width+' bottom pin survives box growth');
+            await ev(`window.__kg.sc.scrollTop=600; true`); await ev(framesJs(3));
+            const point=await ev(`window.__kg.sc.scrollTop+(${width}===390?0:window.__kg.sc.clientHeight)`);
+            await ev(`window.__kg.box.style.height='200px'; true`); await ev(framesJs(4));
+            assert.ok(Math.abs(await ev(`window.__kg.sc.scrollTop+(${width}===390?0:window.__kg.sc.clientHeight)`)-point)<2,width+' preserves reading point');
+            await ev(`window.__kg.box.style.height='40px'; window.__kg.sc.scrollTop=window.__kg.sc.scrollHeight; window.__kg.sc.dispatchEvent(new Event('scroll')); true`); await ev(framesJs(4));
+            assert.ok(await ev(`Math.abs(window.__kg.sc.scrollHeight-window.__kg.sc.scrollTop-window.__kg.sc.clientHeight)<2`),width+' Send returns to bottom');
+            await ev(`window.__kg.sc._keepGap.disconnect(); document.getElementById('kg-check').remove(); true`);
+        }
+        console.log('PASS phone scroll SHOULDs at 390 and bottom-pin contracts at 390/1280');
     } finally { await removeBoards(ev,[BOARD]); await client.close(); }
 })().catch(e => {console.error(e);process.exit(1);});
