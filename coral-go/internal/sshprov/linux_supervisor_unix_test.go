@@ -61,7 +61,7 @@ func newSDBox(t *testing.T, lingerRefused bool, failVerbs string) *sdBox {
 	b.bin = dir
 	t.Cleanup(func() {
 		if p, err := os.ReadFile(filepath.Join(b.home, InstallDir, "coral.pid")); err == nil {
-			_ = exec.Command("sh", "-c", "kill "+strings.TrimSpace(string(p))+" 2>/dev/null; true").Run()
+			_ = exec.Command("sh", "-c", "p="+strings.TrimSpace(string(p))+"; kill $p 2>/dev/null; i=0; while kill -0 $p 2>/dev/null && [ $i -lt 100 ]; do i=$((i+1)); sleep 0.05; done; true").Run()
 		}
 	})
 	return b
