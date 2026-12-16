@@ -25,7 +25,7 @@ const { coralReady } = require('./helpers/wait');
         const items = () => ev(`[...document.getElementById('nav-more-menu').querySelectorAll('.nav-drawer-head, .nav-drawer-group, .nav-drawer-folder, .nav-more-sep, .nav-more-item:not(.nav-drawer-folder)')].map(c => c.classList.contains('nav-more-sep') ? '|' : c.classList.contains('nav-drawer-head') ? '#' + c.textContent : c.classList.contains('nav-drawer-group') ? '~' + c.textContent : (c.querySelector('.nav-drawer-label') || c).textContent.replace(/\\s+/g, ' ').trim())`);
         await waitFor(`document.querySelectorAll('#nav-more-menu .nav-drawer-folder').length >= 2`, 'the Agents drawer has its rows', 5000);
         let ag = await items();
-        check(JSON.stringify(ag.slice(0, 2)) === JSON.stringify(['#Coral', 'All agents']) && !ag.includes('Needs you') && !ag.includes('Saved'), 'on Agents: All agents and the teams, not the Inbox folders: ' + JSON.stringify(ag.slice(0, 6)));
+        check(JSON.stringify(ag.slice(0, 3)) === JSON.stringify(['#Coral', 'Search everywhere', 'All agents']) && !ag.includes('Needs you') && !ag.includes('Saved'), 'on Agents: All agents and the teams, not the Inbox folders: ' + JSON.stringify(ag.slice(0, 6)));
         check(ag.some(t => /^alpha-team/.test(t)) && ag.some(t => /^quiet-team/.test(t)) && ag.some(t => /^beta-team · Laptop 2/.test(t)), 'the teams are the boards of every computer of the hub, a team with no agent included, each named with its computer: ' + JSON.stringify(ag));
         await ev(`document.getElementById('nav-drawer-scrim').click(); true`);
         await waitFor(`document.getElementById('nav-more-menu').hidden`, 'closed', 5000);
