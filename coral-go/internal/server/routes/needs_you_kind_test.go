@@ -64,3 +64,19 @@ func TestNeedsYouKindTakesDeviceKey(t *testing.T) {
 	code, _ = readNeedsYou(t, h, "?kind=device_keys", asPerson)
 	assert.Equal(t, http.StatusBadRequest, code)
 }
+
+// #27046: the dashboard asks for the device keys every 20 seconds: that read asks no other source.
+func TestNeedsYouDeviceKeyKindReadsNothingElse(t *testing.T) {
+	h, _ := operatorAsksRig(t)
+	other := 0
+	h.SetNeedsYouAgents(func(*http.Request) ([]NeedsYouItem, error) { other++; return nil, nil })
+	h.SetNeedsYouSkills(func(context.Context) ([]NeedsYouItem, error) { other++; return nil, nil })
+	h.SetNeedsYouDeviceKeys(func(context.Context) ([]NeedsYouItem, error) {
+		return []NeedsYouItem{{Kind: "device_key", ID: "device_key:k:1", At: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339Nano)}}, nil
+	})
+	code, out := readNeedsYou(t, h, "?kind=device_key", asPerson)
+	require.Equal(t, http.StatusOK, code, out)
+	assert.EqualValues(t, 1, out["count"])
+	require.Len(t, needsYouItems(out), 1)
+	assert.Zero(t, other, "no other kind is read")
+}

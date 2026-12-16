@@ -352,7 +352,11 @@ func (h *BoardHandler) NeedsYou(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "kind is one of agent, question, wait, proposal, review, goal_done, skill, device_key")
 		return
 	}
-	items, unread, muted, err := h.needsYouItemsOf(r, kind == "skill") // ?kind=skill reads the skills only: count and counts then say what that read holds (#18623)
+	only := ""
+	if kind == "skill" || kind == "device_key" { // these two are read alone: count and counts then say what that read holds (#18623, #27046)
+		only = kind
+	}
+	items, unread, muted, err := h.needsYouItemsOf(r, only)
 	if err != nil {
 		errInternalServer(w, "could not read the boards")
 		return
@@ -544,20 +548,20 @@ func onlyFileLinks(text string) []string {
 // needsYouItems is everything waiting for the Operator that the server can see, and the parts it could not read (unread). r is the person's own request:
 // the agent rows are read as that person sees them. muted counts the files the Operator's settings keep out, by kind. An error is the boards themselves not reading.
 func (h *BoardHandler) needsYouItems(r *http.Request) (items []NeedsYouItem, unread []string, muted map[string]int, err error) {
-	return h.needsYouItemsOf(r, false)
+	return h.needsYouItemsOf(r, "")
 }
 
-// needsYouItemsOf is needsYouItems; onlySkills reads nothing but the skills that wait (#18623): the agent rows, every team's questions, waits, proposals, review files and finished goals are not read, as a Hub's
-// shell reading ?kind=skill threw them away after the scans (0.1 to 0.6 s of the first dashboard load).
-func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items []NeedsYouItem, unread []string, muted map[string]int, err error) {
+// needsYouItemsOf is needsYouItems; only "skill" or "device_key" reads nothing but that kind: the agent rows, every team's questions, waits, proposals, review files and finished goals are not
+// read. A Hub's shell threw them away after the scans (0.1 to 0.6 s of the first dashboard load, #18623), and the dashboard asks for device_key every 20 s (#27046).
+func (h *BoardHandler) needsYouItemsOf(r *http.Request, only string) (items []NeedsYouItem, unread []string, muted map[string]int, err error) {
 	ctx := r.Context()
-	muted = map[string]int{}               // the files the Operator's settings mute, by kind: counted here and nowhere else (#12144)
-	if h.agentAsks != nil && !onlySkills { // a single agent's question (#18106): kind question, no team
+	muted = map[string]int{}              // the files the Operator's settings mute, by kind: counted here and nowhere else (#12144)
+	if h.agentAsks != nil && only == "" { // a single agent's question (#18106): kind question, no team
 		for _, a := range h.agentAsks(r) {
 			items = append(items, NeedsYouItem{Kind: "question", From: needsYouLine(a.Asker), Line: needsYouLine(a.Text), ID: "agent-ask:" + strconv.FormatInt(a.ID, 10), At: needsYouTime(a.At)})
 		}
 	}
-	if h.needsYouAgents != nil && !onlySkills {
+	if h.needsYouAgents != nil && only == "" {
 		if rows, err := h.needsYouAgents(r); err != nil {
 			unread = append(unread, "agents")
 		} else {
@@ -565,7 +569,7 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 		}
 	}
 	var projects []board.ProjectInfo
-	if !onlySkills {
+	if only == "" {
 		if projects, err = h.bs.ListProjects(ctx); err != nil {
 			return nil, nil, nil, err
 		}
@@ -670,7 +674,7 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 		}
 	}
 
-	if !onlySkills { // the files agents on no team sent for review are kept under the no-team key, which is no team of the list above: the Inbox lists them, so Needs you does too (task #25951)
+	if only == "" { // the files agents on no team sent for review are kept under the no-team key, which is no team of the list above: the Inbox lists them, so Needs you does too (task #25951)
 		rows := h.standaloneUploadItems(r, nil, projects)
 		listed := map[string]bool{}
 		for _, it := range items {
@@ -696,7 +700,7 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 			items = append(items, NeedsYouItem{Kind: "review", Line: needsYouLine(f.Name), Team: noTeamLabel, ID: "review:" + noTeamBoardID + ":" + f.ID, At: needsYouTime(f.CreatedAt), NewComments: f.NewComments})
 		}
 	}
-	if h.needsYouMemberFull != nil && !onlySkills { // a live Full grant of a Hub person (#20581 d)
+	if h.needsYouMemberFull != nil && only == "" { // a live Full grant of a Hub person (#20581 d)
 		if rows, err := h.needsYouMemberFull(ctx); err != nil {
 			unread = appendOnce(unread, "member_grants")
 		} else {
@@ -704,7 +708,7 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 		}
 	}
 
-	if h.needsYouSkills != nil { // the skills that wait for the Operator's approval (#12139)
+	if h.needsYouSkills != nil && (only == "" || only == "skill") { // the skills that wait for the Operator's approval (#12139)
 		if rows, err := h.needsYouSkills(ctx); err != nil {
 			unread = appendOnce(unread, "skills")
 		} else {
@@ -712,7 +716,7 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 		}
 	}
 
-	if h.needsYouDeviceKeys != nil && !onlySkills { // a device key a signed message added or raised (#20515 M4)
+	if h.needsYouDeviceKeys != nil && (only == "" || only == "device_key") { // a device key a signed message added or raised (#20515 M4)
 		if rows, err := h.needsYouDeviceKeys(ctx); err != nil {
 			unread = appendOnce(unread, "device_keys")
 		} else {
@@ -721,11 +725,11 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 	}
 
 	var hiddenGoals, readGoals map[string]bool
-	if !onlySkills {
+	if only == "" {
 		hiddenGoals, readGoals = h.goalDoneHiddenSet(ctx), h.goalDoneReadSet(ctx)
 	}
 	var goalNews map[string]int // replies agents left in the Operator's threads on a goal, unseen (#12073): the goal's item carries the count, and a read goal with news counts again
-	if h.commentNews != nil && !onlySkills {
+	if h.commentNews != nil && only == "" {
 		goalNews, _ = h.commentNews(ctx)
 	}
 	for _, p := range projects {
