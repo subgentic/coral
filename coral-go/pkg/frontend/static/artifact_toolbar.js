@@ -19,6 +19,8 @@ function ensurePreviewReview(pane) {
     loadStyles('artifact-comments.css');
     const strip = document.createElement('div');
     strip.className = 'preview-review-strip';
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', 'Review decision');
     strip.hidden = true;
     const chips = document.createElement('div');
     chips.className = 'preview-review-chips';
