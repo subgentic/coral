@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
-installDom({ mode: 'cloud' });
+installDom({ mode: 'cloud', boot: { inbox: 'native' } });
 const server = await importUi('server_base');
 assert.equal(server.isCloud(), true, 'the page is the Hub-served one');
 const { state } = await importUi('state');
@@ -15,11 +15,14 @@ const row = i => ({ id: i.toString(16).padStart(64, '0'), name: `File ${i}`, boa
 globalThis.fetch = async (url) => {
     const u = new URL(String(url), 'https://hub.example/');
     reads.push(u.pathname + u.search);
+    if (u.pathname === '/api/account') return Response.json({ saved_native: true });
+    if (u.pathname.endsWith('/tags')) return Response.json({});
     if (u.pathname.endsWith('/api/board/projects') || u.pathname === '/api/board/projects') return Response.json([{ project: 'a' }]);
     if (u.pathname.endsWith('/api/team-artifacts')) {
         if (!asOwner) return Response.json({ code: 'owner_only', error: 'through Coral Hub only the account this computer is linked to can read artifacts' }, { status: 403 });
         if (u.searchParams.get('tag') === 'saved') return Response.json({ artifacts: [], total: 0, has_more: false });
         assert.equal(u.searchParams.get('tag'), 'for review');
+        if (u.searchParams.has('digest')) return Response.json({ artifacts: [row(1)], total: 1, has_more: false });
         return Response.json({ artifacts: [row(1), row(2)], total: 2, has_more: false });
     }
     return Response.json({}, { status: 404 });
@@ -29,6 +32,15 @@ await M.refreshReviews(true);
 assert.ok(reads.some(p => p.includes('/api/team-artifacts')), 'the Inbox read the team\'s artifacts under isCloud(): ' + reads.join(', '));
 assert.equal(M.reviewItems().length, 2, 'the owner gets the For-review rows through the Hub');
 assert.equal(M.reviewErrors().length, 0);
+
+// Native Saved requires a known recent computer. The older for-review route
+// can still mark this owner's file read without widening a Saved lookup.
+await server.initCloudAccountFlags();
+const first = row(1).id, team = server.identityKey('srv1', 'a');
+const opening = M.reviewOfTeam(team, first, { anyState: true });
+await assert.rejects(opening, /Saved file lookup/);
+await M.markOpenedRead(first, team, opening);
+assert.ok(reads.some(p => p.endsWith('/artifacts/' + first + '/tags')));
 
 asOwner = false; reads = [];
 await M.refreshReviews(true);

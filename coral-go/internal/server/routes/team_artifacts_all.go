@@ -171,8 +171,22 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 			if digestAsk { // only the files asked for are copied into the list: `all` and `teams` count them (task #26632)
 				var kept []teamArtifact
 				for i := range rows {
-					if tq.digests[artifactStoreID(rows[i])] {
-						kept = append(kept, rows[i])
+					id := artifactStoreID(rows[i])
+					if tq.digests[id] {
+						row := rows[i] // leave the cached row unchanged
+						// A subscriber can have joined after launch, without a board in
+						// the upload record. Like editTargetOf, check every copy of these
+						// bytes on this team before ruling out a first Markdown edit.
+						if row.UploadedBy == "owner" && row.Version == 0 {
+							row.NoBoardEdit = true
+							for _, record := range recordsOfDigest(h.coralDir, id) {
+								if record.rec.Board == p.Project {
+									row.NoBoardEdit = false
+									break
+								}
+							}
+						}
+						kept = append(kept, row)
 					}
 				}
 				rows = kept

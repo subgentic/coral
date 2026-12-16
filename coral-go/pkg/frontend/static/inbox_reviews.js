@@ -277,12 +277,14 @@ export async function reviewsOfGoal(team, goalId) {
     return collapseVersions((await readTeam(team)).sort(byAge)).filter(a => String(a.goal_id) === String(goalId));
 }
 
+const supportsAnyState = server => !isCloud() || !nativeSaved() || nativeSavedSourceAllowed(server);
+
 /** One protected, source-scoped read for a linked file or a fresh tag write. */
 export async function reviewOfTeam(team, digest, { anyState = false } = {}) {
     const hex = String(digest || '').toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(hex)) throw new Error('The review file has no valid digest.');
     const source = splitKey(team);
-    if (anyState && isCloud() && nativeSaved() && !nativeSavedSourceAllowed(source.server)) throw new Error('Saved file lookup requires an owned, online computer running Coral 2.0.62 or newer.');
+    if (anyState && !supportsAnyState(source.server)) throw new Error('Saved file lookup requires an owned, online computer running Coral 2.0.62 or newer.');
     const params = new URLSearchParams({ team: source.name, digest: hex, ...(!anyState ? { tag: 'for review' } : {}) });
     const query = params.toString();
     const data = await readComputerPage(source.server, { query, cursor: '', limit: 50, revisionBound: false }); // this scoped read must survive recording the opened version: that write increments the list revision while its mark-read tag read is in flight
@@ -581,6 +583,8 @@ export function markOpenedRead(hex, team = '', opening) {
     if (reading.has(readKey)) return reading.get(readKey);
     const p = (async () => {
         let own = null; // the file's own row, read from its own team alone when the Inbox's scan of every team has not run (a file opened through the Hub): one team's list, not nine (#13489)
+        // Native Saved has a stricter version gate than the for-review read.
+        if (opening && !supportsAnyState(splitKey(team).server)) opening = null;
         if (opening) {
             own = await opening;
             if (!own?.tags?.includes('for review') && !(own?.new_comments > 0 && own.tags?.some(t => t === 'approved' || t === 'denied'))) return;
@@ -592,7 +596,12 @@ export function markOpenedRead(hex, team = '', opening) {
                 const { listComments } = await importOnce('./artifact_comments_api.js');
                 let seen = true;
                 await listComments(row.hex, splitKey(row.team).server, splitKey(row.team).name).catch(() => { seen = false; });
-                if (seen) { row.new_comments = 0; revision++; invalidateArtifactReads(); changed(); } // only a read that went through marks them seen on the server: a failed one leaves the marker, and it clears at the next open (Security's SHOULD on #12026)
+                if (seen) {
+                    row.new_comments = 0;
+                    const listed = items.find(a => a.reviewKey === row.reviewKey);
+                    if (listed) listed.new_comments = 0;
+                    revision++; invalidateArtifactReads(); changed();
+                } // only a read that went through marks them seen on the server: a failed one leaves the marker, and it clears at the next open (Security's SHOULD on #12026)
                 else if (!row.tags?.includes('for review')) return; // a decided file is in Needs you only for its news: with the news still unseen its row stays (the tag write below would drop it)
             }
             if (opening && !row.tags?.includes('for review')) return;

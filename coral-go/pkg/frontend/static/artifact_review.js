@@ -28,7 +28,7 @@ const rowHex = a => HEX.exec(a.uri || a.digest || a.id || '')?.[1]?.toLowerCase(
 export const REVIEW_STATE_SECONDS = 12;
 const withinSeconds = (promise, seconds) => new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('The review did not answer.')), seconds * 1000); promise.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); }); });
 
-// Operator shares have no series or editable board attachment. An Operator's saved edit does.
+// A first Operator share has no series yet. Its first board edit can create one.
 export const standaloneShare = row => row?.uploaded_by === 'owner' && !row.version && !row.versions && !row.series_id;
 
 export async function openingReview(team, hex) {

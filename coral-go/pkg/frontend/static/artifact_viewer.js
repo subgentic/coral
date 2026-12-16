@@ -663,7 +663,21 @@ export function openArtifactViewer(hex, opts = {}) {
             setFullScreen(d, browserLocal.get('coral-artifact-fullscreen:' + _layoutType) === 'true');
             d.querySelector('.artifact-viewer-fullscreen').disabled = false;
         },
-        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { standalone.then(skip => { if (!skip && gen === _gen && !d.hidden) return Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); }); } },
+        renderContent: (el, content, path, server) => {
+            textShown = true;
+            renderArtifactText(el, content, path, server);
+            Promise.resolve(_comments.docRendered(content, true)).catch(() => {});
+            if (!/\.(?:md|markdown|mdown)$/i.test(path || '')) return;
+            Promise.resolve(opening).catch(() => null).then(row => {
+                if (gen !== _gen || d.hidden) return;
+                // An unversioned team share can start its first series with Edit.
+                // Older computers omit the hint and still decide through /edit.
+                return Promise.allSettled([
+                    !row?.no_board_edit && offerMarkdownEdit(d, hex, opts, gen),
+                    !standaloneShare(row) && offerEditSend(d, hex, opts, gen),
+                ]);
+            });
+        },
         resetContent: () => { textShown = false; _comments.docWhole(); },
         openEntry: (entry) => {
             const m = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(entry.uri || '');

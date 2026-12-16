@@ -362,3 +362,25 @@ func TestAUuidShapedSuffixOfALongerSessionIsNoAgent(t *testing.T) {
 	entries, _ := os.ReadDir(filepath.Join(e.coralDir, "artifacts", "objects"))
 	assert.Empty(t, entries)
 }
+
+func TestOperatorShareEditHintUsesTheUploadBoard(t *testing.T) {
+	e := newShareEnv(t, true)
+	check := func(session, text string, noBoard bool) {
+		t.Helper()
+		code, out := e.upload(t, session, "plan.md", text)
+		require.Equal(t, http.StatusCreated, code, out)
+		req := httptest.NewRequest(http.MethodGet, "/api/team-artifacts?team=alpha&digest="+out["id"].(string), nil)
+		resp := httptest.NewRecorder()
+		e.h.ListAllTeamArtifacts(resp, req)
+		require.Equal(t, http.StatusOK, resp.Code)
+		var page struct {
+			Artifacts []map[string]any `json:"artifacts"`
+		}
+		require.NoError(t, json.Unmarshal(resp.Body.Bytes(), &page))
+		require.Len(t, page.Artifacts, 1)
+		assert.Equal(t, noBoard, page.Artifacts[0]["no_board_edit"] == true)
+	}
+	check(sessBob, "standalone", true)
+	check(sessAlice, "team", false)
+	check(sessAlice, "standalone", false) // the same bytes now have an upload on this team
+}

@@ -31,4 +31,13 @@ test('a loaded read-tagged row becomes read only after its actual version is ope
     assert.equal(reviews.unreadReviewItems().length, 0);
 });
 
+test('opening a separate digest row clears the listed comment marker immediately', async () => {
+    const listed = reviews.reviewItems()[0];
+    listed.new_comments = 1;
+    const own = { ...listed };
+    await reviews.markOpenedRead(hex, listed.team, Promise.resolve(own));
+    assert.equal(own.new_comments, 0);
+    assert.equal(listed.new_comments, 0);
+});
+
 test.after(() => dom.window.close());
