@@ -38,9 +38,9 @@ export function addCheckButtons(a, box) {
         btn.addEventListener('click', async e => {
             e.stopPropagation(); for (const x of all()) x.disabled = true;
             try {
-                const got = await claimButton(a, b);
+                const { answerAsk } = await importOnce('./leave_at_once.js'), got = await answerAsk(a, () => claimButton(a, b), { accepted: g => g.ran });
                 if (!got.ran) { for (const x of all()) x.disabled = false; return; }
-                forgetAsk(a); refreshOperatorAsks(true); showToast(got.result === 'approved' ? w.approved : w.denied);
+                refreshOperatorAsks(true); showToast(got.result === 'approved' ? w.approved : w.denied);
             } catch (err) {
                 for (const x of all()) x.disabled = false;
                 if (err && err.code === w.changed) { forgetAsk(a); refreshOperatorAsks(true); }

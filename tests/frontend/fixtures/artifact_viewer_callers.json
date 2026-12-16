@@ -50,9 +50,9 @@
     "note": "Call supplies the source computer, including local, from its own row/team"
   },
   "artifact_review.js": {
-    "calls": 1,
+    "calls": 2,
     "policy": "named",
-    "note": "Opened from the header's earlier-versions list (#22258); the server is the review row's own computer, as the Needs-you row's link did"
+    "note": "Opened from the header's earlier-versions list (#22258); the server is the review row's own computer, as the Needs-you row's link did. And Open on the toast of a refused approval (task #26937): the server is the one the decision was sent to"
   },
   "terminal_artifact_links.js": {
     "calls": 1,

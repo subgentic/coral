@@ -386,7 +386,7 @@
   "inbox_top_search_browser.test.js": 3,
   "inbox_trust_row_browser.test.js": 5,
   "inbox_two_tabs_browser.test.js": 8,
-  "inbox_viewer_approved_stays_browser.test.js": 1,
+  "inbox_viewer_approved_closes_browser.test.js": 1,
   "inbox_vs_chat_browser.test.js": 1,
   "inbox_walk1_fixes_browser.test.js": 1,
   "inbox_walk5_browser.test.js": 1,

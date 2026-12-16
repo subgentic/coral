@@ -62,11 +62,12 @@ const { coralReady } = require('./helpers/wait');
         };
         await clickApprove(1);
         await waitFor(`window.__approveRequests === 1`, 'first approval is pending', 5000);
-        assert.equal(await ev(`document.querySelector('.artifact-review-approve').disabled`), true, 'pending approval disables the button');
+        assert.equal(await ev(`document.getElementById('artifact-viewer').hidden`), true, 'the window closes as the approval is sent (task #26937)');
         await clickApprove(2);
         assert.equal(await ev(`window.__approveRequests`), 1, 'double click sends one approval');
         await ev(`window.__releaseApproval(); true`);
-        await waitFor(`/Approved/.test(document.querySelector('.artifact-review-state')?.textContent || '')`, 'one press approves even with an unopened file', 12000);
+        await waitFor(`fetch('/api/board/${B}/artifacts').then(r => r.json()).then(b => (b.artifacts || []).some(a => String(a.uri || a.id).includes('${h3}') && (a.tags || []).includes('approved')))`, 'one press approves even with an unopened file', 12000);
+        assert.equal(await ev(`window.__approveRequests`), 1, 'still one approval once it is answered');
         console.log('PASS latest version approves in one press; file names and older-version warnings remain');
     } finally {
         if (sid) await ev(`fetch('/api/sessions/live/${encodeURIComponent(sname || '')}/kill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: 'terminal', session_id: ${JSON.stringify(sid)} }) }).then(() => true)`).catch(() => {});

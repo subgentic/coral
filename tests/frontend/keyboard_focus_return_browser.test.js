@@ -42,11 +42,8 @@ const BASE = require('./test_base').BASE;
         await ev(`(${file}).querySelector('.ir-name').focus();(${file}).querySelector('.ir-name').click();true`);
         await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden]):not(:disabled)')`,'review enabled');
         await ev(`const b=document.querySelector('#artifact-viewer .artifact-review-approve');b.focus();b.click();true`);
-        await waitFor(`(() => {const m=document.getElementById('confirm-modal');if(m&&getComputedStyle(m).display!=='none')document.getElementById('confirm-modal-yes').click();return /^Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent||'');})()`,'review approved');
-        await check(`document.activeElement.matches('.artifact-viewer-close')&&${visibleFocus}`,'approval keeps the viewer open and focuses Close');
-        await ev(`document.querySelector('#artifact-viewer .ac-resizer')?.focus();true`);
-        await key('Escape');await waitFor(`document.getElementById('artifact-viewer').hidden`,'viewer closes');
-        await check(`document.activeElement.closest('#group-table-view')&&${visibleFocus}`,'viewer close returns to a visible row or empty list');
+        await waitFor(`(() => {const m=document.getElementById('confirm-modal');if(m&&getComputedStyle(m).display!=='none')document.getElementById('confirm-modal-yes').click();return document.getElementById('artifact-viewer').hidden&&!(${file});})()`,'review approved: the viewer closes and its row leaves');
+        await check(`document.activeElement.closest('#group-table-view')&&${visibleFocus}`,'approval closes the viewer and returns to a visible row or empty list');
         // Explicitly exercise every removal position and the empty-list target,
         // using the same shared row renderer and return snapshot as both dialogs.
         const positions = await ev(`(async()=>{
@@ -63,6 +60,6 @@ const BASE = require('./test_base').BASE;
         })()`);
         assert.deepEqual(positions,['return-1','return-2','return-1',true]);
         assert.deepEqual(failures,[]);
-        console.log('PASS keyboard focus returns: folder first row, answer next row, approved viewer Close, viewer close list');
+        console.log('PASS keyboard focus returns: folder first row, answer next row, approved viewer closes to the list');
     } finally { if(stand)await stand.stop().catch(()=>{});await removeBoards(ev,[board]).catch(()=>{});await client.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});

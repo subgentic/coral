@@ -27,7 +27,7 @@ import { isPhoneBar } from './phone_layout.js';
 
 const { activateSavedReviews, mutedReviewItems, mutedWords, reviewItems, reviewStarChanged, unreadReviewItems, reviewErrors, refreshReviews, reviewsChangedOnServer, reviewGroups, setReviewRead, isRead, savedFiles, reviewPages, savedReviewPages, loadMoreReviews, loadMoreSavedFiles, queryReviews, queriedReviews, moreQueriedReviews, retryQueriedReviews, reviewQueryState, reviewQueryKey, reviewFilterOptions, countSavedReviews, reviewPageSummary } = await importOnce('./inbox_reviews.js');
 import { failedUnread, refreshRuns, markSeen, runRoute, failureWords } from './automation_runs.js';
-import { operatorAsks, refreshOperatorAsks, askLine, askFull, askIsLong, askOpened, askKey, openAskDialog, askSubjects, questionContextNote, yesNoButtons, buttonsOffered, claimButton, forgetAsk, closeAnsweredDuplicates, noteButtonsOwnerOnly } from './operator_asks.js';
+import { operatorAsks, refreshOperatorAsks, askLine, askFull, askIsLong, askOpened, askKey, openAskDialog, askSubjects, questionContextNote, yesNoButtons, buttonsOffered } from './operator_asks.js';
 import { go, note, backIs, currentRoute } from './nav.js';
 import { unreadReviewCount, reviewAttentionCount } from './ask_filter.js'; // the files waiting: the full read's once it has run, else what the computers counted (#13172)
 
@@ -720,7 +720,7 @@ function fileDecisions(row) {
     if (!row || decidedWithNews(row) || stillWaitingOnAgent(row) || decisionNeedsPerson(splitKey(row.team).server)) return [];
     const file = markHidden(row.name, { strict: true });
     const approve = () => importOnce('./artifact_review.js').then(async ({ approveRow, sayApproved }) => { sayApproved(row.name, await approveRow(row.team, row)); sayLive(`Approved ${file}.`); })
-        .catch(e => importOnce('./notifications.js').then(m => m.showToast(`${file} was not approved: ${e?.message || 'try again'}`, true)));
+        .catch(e => e?.said || importOnce('./notifications.js').then(m => m.showToast(`${file} was not approved: ${e?.message || 'try again'}`, true)));
     return [
         { label: 'Approve', title: 'Approve the file; the agent is told', run: () => isRead(row) ? approve() : showConfirmModal('Approve without opening?', `${file} has not been opened. Approve it without reading it?`, approve, () => openReview(row), { label: 'Approve', cancelLabel: 'Open it first', danger: false }) },
         { label: 'Request changes', title: 'Say what to change; the agent is told', run: () => openReview(row, { requestChanges: true }) },
@@ -758,9 +758,7 @@ function askActions(a) {
             btn.setAttribute('aria-label', `${yes ? 'Approve' : 'Deny'}, reply ${b.label} to the question of ${who}`);
             btn.addEventListener('click', async e => {
                 e.stopPropagation(); const feedback = askInboxAction(a, `${yes ? 'Approving' : 'Denying'}: ${who}…`); btn.disabled = true;
-                const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the answer began: its one redraw is the person's own result, not held under the resting pointer (task #24484: the row stayed ~2 s at 1280)
-                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); feedback.done(); showToast(`Sent: ${got.label} to ${who}`); sayLive(`Sent ${got.label} to ${who}.`); } else { feedback.done(); btn.disabled = false; } }
-                catch (err) { feedback.fail(err); btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
+                try { if (await (await importOnce('./leave_at_once.js')).answerFromRow(a, b, who)) sayLive(`Sent ${b.label} to ${who}.`); } finally { feedback.done(); btn.disabled = false; } // the row goes as it is sent, back if it is refused (task #26937)
             });
             box.append(btn);
         }
@@ -772,9 +770,7 @@ function askActions(a) {
                 e.stopPropagation();
                 if (!/^reply$/.test(b.action)) { reply.click(); return; }
                 const feedback = askInboxAction(a, `Sending ${b.label}: ${who}…`); btn.disabled = true;
-                const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the answer began: its one redraw is the person's own result, not held under the resting pointer (task #24484: the row stayed ~2 s at 1280)
-                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); feedback.done(); showToast(`Sent: ${got.label} to ${who}`); sayLive(`Sent ${got.label} to ${who}.`); } else { feedback.done(); btn.disabled = false; } }
-                catch (err) { feedback.fail(err); btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
+                try { if (await (await importOnce('./leave_at_once.js')).answerFromRow(a, b, who)) sayLive(`Sent ${b.label} to ${who}.`); } finally { feedback.done(); btn.disabled = false; } // the row goes as it is sent, back if it is refused (task #26937)
             });
             box.append(btn);
         }

@@ -91,14 +91,12 @@ const { coralReady } = require('./helpers/wait');
             if (vcOn) assert.ok(await ev(`[...document.querySelectorAll('#artifact-viewer .vc-compare option')].some(o => /^v2/.test(o.textContent))`), `${w}: Compare with v2 is in the picker's baseline list (task #23425)`);
             else { assert.ok(await ev(`!!document.querySelector('.av-compare') && document.querySelector('.av-compare').getClientRects().length > 0 && document.querySelector('.av-compare').textContent.includes('Compare with v2')`), `${w}: Compare with v2 is in the version list`);
             await ev(`document.querySelector('.av-current').click(); true`); }
-            // Approve: the status chip says Approved at once, and the two buttons go (#12112's leftover: it kept saying "Waiting for your review")
+            // Approve closes the window (task #26937); an approval made elsewhere while it is open turns its status to Approved at once, and the two buttons go (#12112's leftover: it kept saying "Waiting for your review")
             assert.match(await ev(`document.querySelector('.artifact-review-state').textContent`), /Waiting for your review/, `${w}: before Approve the status waits for the review`);
             await ev(`document.querySelector('.artifact-review-approve').click(); true`);
             // The fixture has three open threads: Approve asks nothing about them (task #23920, the Operator), and they stay open
-            await waitFor(`/^Approved/.test(document.querySelector('.artifact-review-state').textContent)`, `${w}: the status chip says Approved after Approve (it said: ` + await ev(`document.querySelector('.artifact-review-state').textContent`) + ')', 4000);
-            assert.ok(await ev(`document.querySelector('.artifact-review-approve').hidden && document.querySelector('.artifact-review-changes').hidden`), `${w}: Approve and Request changes are gone once approved`);
-            await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
-            // the other two ways to approve while the file is open: Approve with a note, and the Inbox row's own Approve (artifact_review.approveRow) (#12112's leftover)
+            await waitFor(`document.getElementById('artifact-viewer').hidden`, `${w}: Approve closes the window`, 4000);
+            // the other two ways to approve while the file is open: Approve with a note (closes it too), and the Inbox row's own Approve (artifact_review.approveRow) (#12112's leftover)
             for (const how of ['note', 'row']) {
                 await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer('${H3}', { filename: 'release-plan.md', board: 'team-a' })).then(() => true)`);
                 await waitFor(`!!document.querySelector('.artifact-review-approve:not([hidden])')`, `${w}: reopened, waiting for the review (${how})`, 8000);
@@ -112,10 +110,11 @@ const { coralReady } = require('./helpers/wait');
                     await ev(`(() => { const t = document.getElementById('artifact-review-text'); t.value = 'Fine, mind the date.'; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.artifact-review-approve-note').click(); return true; })()`);
                     // three open threads, and no question about them (task #23920)
                 } else await ev(`import(${S} + 'artifact_review.js').then(r => import(${S} + 'server_base.js').then(b => r.approveRow(b.identityKey(undefined, 'team-a'), { id: '${H3}', name: 'release-plan.md', team: b.identityKey(undefined, 'team-a') }))).then(() => true)`);
-                await waitFor(`/^Approved/.test(document.querySelector('.artifact-review-state').textContent)`, `${w}: the status chip says Approved after Approve ${how === 'note' ? 'with a note' : 'from the Inbox row'}`, 4000);
+                if (how === 'note') { await waitFor(`document.getElementById('artifact-viewer').hidden`, `${w}: Approve with a note closes the window`, 4000); continue; }
+                await waitFor(`/^Approved/.test(document.querySelector('.artifact-review-state').textContent)`, `${w}: the status chip says Approved after Approve from the Inbox row`, 4000);
+                assert.ok(await ev(`document.querySelector('.artifact-review-approve').hidden && document.querySelector('.artifact-review-changes').hidden`), `${w}: Approve and Request changes are gone once approved`);
                 await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
             }
-            await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
         }
         console.log('   heights before/after are in the lines above: ' + JSON.stringify(heights));
     } finally { await client.close(); }

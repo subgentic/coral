@@ -431,7 +431,7 @@
  "goal_title_phone_browser.test.js": 7.7,
  "goals_active_hides_backlog_browser.test.js": 7.7,
  "hub_usage_item_browser.test.js": 7.7,
- "inbox_viewer_approved_stays_browser.test.js": 7.7,
+ "inbox_viewer_approved_closes_browser.test.js": 7.7,
  "settings_text_200_browser.test.js": 7.7,
  "tab_customize_browser.test.js": 7.7,
  "waiting_pill_scrolled_browser.test.js": 7.7,

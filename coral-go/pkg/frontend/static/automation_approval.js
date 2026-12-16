@@ -2,6 +2,7 @@
 // the server against the hash the question was filed with. The card shows every step whole: all of it is set with textContent, nothing the Orchestrator wrote is ever parsed as markup.
 import { buttonsOf, buttonsOffered, claimButton, forgetAsk, refreshOperatorAsks } from './operator_asks.js';
 import { loadStyles } from './lazy_styles.js';
+import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
 import { modelName, typeName } from './model_labels.js';
@@ -113,9 +114,9 @@ export function addAutomationButtons(a, box) {
         btn.addEventListener('click', async e => {
             e.stopPropagation(); for (const x of all()) x.disabled = true;
             try {
-                const got = await claimButton(a, b);
+                const { answerAsk } = await importOnce('./leave_at_once.js'), got = await answerAsk(a, () => claimButton(a, b), { accepted: g => g.ran });
                 if (!got.ran) { for (const x of all()) x.disabled = false; return; }
-                forgetAsk(a); refreshOperatorAsks(true); showToast(got.result === 'approved' ? 'Automation approved: it is on, exactly as shown.' : again ? 'Denied: the automation stays off.' : 'Denied: the proposal is removed.');
+                refreshOperatorAsks(true); showToast(got.result === 'approved' ? 'Automation approved: it is on, exactly as shown.' : again ? 'Denied: the automation stays off.' : 'Denied: the proposal is removed.');
             } catch (err) {
                 for (const x of all()) x.disabled = false;
                 if (err && (err.code === 'automation_changed' || err.code === 'automation_gone')) { forgetAsk(a); refreshOperatorAsks(true); }

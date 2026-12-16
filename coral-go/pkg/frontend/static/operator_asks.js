@@ -8,18 +8,18 @@ import { markHidden } from './visible_marks.js';
 import { readOutcome } from './needs_incomplete.js';
 import { isHiddenAsk, prepareAskReviews } from './ask_filter.js';
 import { importOnce } from './import_once.js';
-import { OPERATOR_ID } from './utils.js';
 import { showToast } from './notifications.js';
 import { isCloud, isLocalServer, serverFetch, LOCAL_SERVER, normServer, decisionNeedsPerson } from './server_base.js';
 import { inboxSources, ownerOnlyAt } from './inbox_servers.js';
 
 const FRESH_MS = 15000, LINE_MAX = 140;
-let asks = [], pending = null, lastRead = 0;
+let asks = [], pending = null, lastRead = 0, reads = 0;
+const gone = new Map(); // askKey -> Infinity while its answer is on its way, else the last read begun before it was answered: that read cannot bring it back (task #26937)
 const listeners = new Set();
 /** The open questions, oldest first (without one that only links a file for review). */
 export const operatorAsks = () => {
     const groups = new Map();
-    for (const a of asks.filter(a => !isHiddenAsk(a))) {
+    for (const a of asks.filter(a => gone.get(askKey(a)) !== Infinity && !isHiddenAsk(a))) {
         const key = duplicateKey(a), existing = groups.get(key);
         if (existing) existing.duplicates.push(a);
         else groups.set(key, { ...a, duplicates: [] });
@@ -98,6 +98,7 @@ export function refreshOperatorAsks(force = false) {
             return rows.map(a => (server === LOCAL_SERVER || !a || typeof a !== 'object' ? a : { ...a, server }));
         } catch { readOutcome('questions', server, false); return null; }
     };
+    const read = ++reads;
     pending = Promise.all(asked.map(readAsks)).then(async results => {
         if (results.includes(null)) state.inboxFailed?.('asks'); // retried on the list's own time, not left until the next move (task #24634)
         const next = [];
@@ -107,7 +108,7 @@ export function refreshOperatorAsks(force = false) {
             next.push(...rows.filter(a => a && typeof a.board === 'string' && typeof a.asker === 'string' && Number.isFinite(Number(a.id))));
         });
         await prepareAskReviews(next);
-        asks = next; // the same rows or new ones: the list is drawn again either way
+        asks = next.filter(a => !(gone.get(askKey(a)) >= read && gone.get(askKey(a)) < Infinity)); // the same rows or new ones: the list is drawn again either way
         fire();
     }).catch(() => {}).finally(() => { pending = null; });
     return pending;
@@ -117,28 +118,7 @@ export function refreshOperatorAsks(force = false) {
 export async function refreshReviewAskVisibility() { await prepareAskReviews(asks); fire(); }
 
 /** Post the reply as the Operator. An ask uses its dedicated dashboard answer route; either way the asker is @named so the board tells it. Rejects with the server's words when the post is refused. */
-export async function replyToAsk(a, text) {
-    const body = String(text || '').trim();
-    if (!body) throw new Error('Write a reply first.');
-    const content = `@${a.asker} ${body}`;
-    const resp = await serverFetch(a.server, `/api/board/${encodeURIComponent(a.board)}/${a.kind === 'ask' ? `asks/${+a.id}/answer` : 'messages'}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content }),
-    });
-    if (!resp.ok) {
-        let why = '';
-        try { const b = await resp.json(); if (b && typeof b.error === 'string') why = b.error; } catch { /* not JSON */ }
-        throw new Error(why ? `Not sent: ${why}` : `Not sent (HTTP ${resp.status}).`);
-    }
-    await closeAnsweredDuplicates(a);
-    asks = asks.filter(x => askKey(x) !== askKey(a)); // gone at once; the next read confirms it
-    fire();
-    refreshOperatorAsks(true); // Reconcile reads begun before this accepted reply, after removing its row immediately.
-}
-
-
-/** Only after an answer succeeded: retire matching source asks with an explicit note, never another approval. Failed closes remain visible on refresh. */
-export async function closeAnsweredDuplicates(a) { return (await importOnce('./ask_ignore.js')).finishAnsweredDuplicates(a); }
+export async function replyToAsk(a, text) { return (await importOnce('./leave_at_once.js')).sendReply(a, text); }
 
 // ── Buttons an agent put on a question (#11445, #11643) ─────────────────────────────────────────────────
 // The agent DECLARES up to three buttons; nothing runs until the Operator clicks one here. The label is the agent's text, so it is drawn with textContent after markHidden (strict), and the ACTION is named in
@@ -209,8 +189,17 @@ export async function openAskDialog(a, onDone, runners = {}) {
     try { return (await importOnce('./operator_ask_dialog.js')).openAskDialog(a, onDone, runners); }
     catch (e) { showToast('The reply could not be opened. Try again.', true); throw e; }
 }
+/** Take a question (and its duplicates) out of the list while its answer is sent; the returned function puts back what was not answered. */
+export function hideAsk(a) {
+    const keys = [a, ...(a.duplicates || [])].map(askKey);
+    for (const k of keys) gone.set(k, Infinity);
+    fire();
+    return () => { for (const k of keys) if (gone.get(k) === Infinity) gone.delete(k); fire(); };
+}
+/** The question as last read, also while its answer is on its way. */
+export const askNow = a => asks.find(x => askKey(x) === askKey(a));
 /** Remove one answered/dismissed ask from the shared list, then notify its readers. */
-export function forgetAsk(a) { asks = asks.filter(x => askKey(x) !== askKey(a)); fire(); }
+export function forgetAsk(a) { gone.set(askKey(a), reads); asks = asks.filter(x => askKey(x) !== askKey(a)); fire(); }
 
 /** Caution from the linked task’s recorded state; unlinked and older questions are never guessed from prose. */
 export function questionContextNote(a) {

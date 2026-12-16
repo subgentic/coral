@@ -30,14 +30,14 @@ await M.refreshReviews(true);
 let row=local?M.reviewItems().find(r=>r.team==='team'):M.reviewItems()[0];assert.equal(M.earlierVersions(row).length,1,'fixture has a real earlier version');
 if(local) {
  const out=await ui.approveRow(row.team,row);
- assert.deepEqual(out.earlier,{settled:0,failed:1},'a real 404 on this computer still counts as failed');
+ assert.deepEqual(await out.earlier,{settled:0,failed:1},'a real 404 on this computer still counts as failed');
 } else {
 let out=await ui.approveRow(row.team,row);
-assert.deepEqual(out.earlier,{settled:1,failed:0});
+assert.deepEqual(await out.earlier,{settled:1,failed:0});
 assert.deepEqual(calls.find(c=>c.path.includes(ids[0])).body,{decision:'ignore',quiet:true},'automatic settlement is distinguished from an Operator dismissal');
 for(const [code,expected] of [['not_for_review',{settled:1,failed:0}],['some_other_conflict',{settled:0,failed:1}],['missing_route',{settled:0,failed:0}]]){
  mode=code;calls=[];await M.refreshReviews(true);row=M.reviewItems()[0];out=await ui.approveRow(row.team,row);
- assert.deepEqual(out.earlier,expected,code);
+ assert.deepEqual(await out.earlier,expected,code);
 }
 // The same conflict on the person's own decision must still surface as a failure.
 await assert.rejects(()=>ui.ignoreRow(row.team,{...row,id:ids[0]}),/already settled/);
