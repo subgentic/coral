@@ -1,5 +1,74 @@
 # Release Notes
 
+## v2.1.49 — Start at boot for SSH computers, Cmd+K opens what you pick, review window polish, Teams colours and asleep folds, keyboard focus fixes, phone fixes
+
+Task numbers in brackets. Built on v2.1.48. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Agents, chat and the agent list
+
+- **The agent list shows "Getting Coral ready…"** until the first list is in; after 30 s with no list it says "Still loading your agents." with Reload (#26872, #26921). The first list is built on the fast path, and a long transcript is first read from its last 4 MB (#26922).
+- **The team order holds still** while the pointer is over the list, a menu is open or the focus is inside it; the open team keeps its place (#26951).
+- **Keyboard focus comes back where it was**: Escape on a link menu, a preview or a ⋯ menu returns focus to its button, Space opens the Asleep fold, leaving the composer returns to the agent list, the selected agent is one Tab stop, and Escape on a row tip keeps focus in the list (#26953, #27021).
+- **The folded asleep row reads "1 asleep team" / "N asleep teams"** (#26953).
+- **A held message's chip sits left of the row's ⋯ button** (#27002); the selected desktop list view has a stronger border (#27035).
+- **Background shells**: opening the shells popover reads them again, so a tap shows the current ones (#26858), and agents on another computer show their background shells in the status line (#26976).
+- **Chat code blocks show Copy and Wrap only on hover**, and a chat with only you in it no longer says "Operator (you)" (#26894). Markdown files get the same Copy and Wrap on their code blocks (#26900).
+- **The agent divider reaches the full width** and drags back (#26923).
+
+#### Review window, previews and search
+
+- **A Comments button, the message icon, shows and hides the comments panel** on desktop and phone, named Show/Hide comments, and drawn in system colours under forced colours (#26902, #26926). It sits right of Share; the phone header has no expand icon (#26945).
+- **Approve closes the review window and clears its row at once** (#26937).
+- **Escape in a review comment box keeps what you typed**, and words already sent are not shown as a draft again when the window closed before the answer (#26952).
+- **A file opened from a chat link offers Approve and Request changes** when it is in review (#26953). The review buttons form one named group for a screen reader (#26965), and on a phone Tab meets the toolbar in its drawn order (#26961).
+- **Markdown previews**: the darkest surface in the dark theme (#26877), and Cmd/Ctrl+F finds words in the native app, with a match count a screen reader hears (#26878, #26935).
+- **Cmd+K opens what you pick**: a file or message opens that item, an older version of a file opens in the viewer, and "See all" opens the page searched for your words (#26958).
+
+#### Teams
+
+- **The Teams view follows the approved colours**: flat hairline rows, an 8 px status dot, amber only for Needs you and green only for Working (#26888).
+- **Asleep members fold away**, and a team you put to sleep moves into the Asleep fold (#26968, #26973). The Sleeping heading lines up with the task headings, and the Team page uses the Terminal styling (#27004).
+- **Back from a task or goal keeps your place in the list**, by the Back button or the arrow (#26991).
+
+#### Phone
+
+- **Row words end before the row's buttons**, and a goal review chip stays clear of the team line (#26866).
+- **The page is never taller than the screen**, so a chat cannot scroll past its last message (#26875).
+- **The image button sits inside the rounded message box** (#26874).
+
+#### Computers, SSH and the app
+
+- **SSH computers can start Coral when they start**: a "Start Coral when this computer starts" option, a lingering user unit on Linux, a LaunchDaemon that runs as you on a Mac, and an at-startup task on Windows. Boot start is set up only when you said yes, with `sudo -n` only, and uninstall undoes only what Coral did (#26890).
+- **The update notice never offers a release that is not approved**, unless you are on the Agentic channel (#26901).
+- **Tray Quit says agents keep running** (tmux in brackets) (#26871).
+- **coral-board never waits past `CORAL_TIMEOUT`** on a server that does not answer (#26889).
+
+### Under the hood
+
+- Start JS 395497 bytes gzip (+197 on v2.1.48); the accepted cap is 395545, raised with the Orchestrator's OK for this batch. Start CSS is 105596 and stays under its cap.
+- The static tree budget is raised to 9,917,440 bytes (#26991).
+- Shipped code no longer imports `net/http/httptest`, and a census refuses it (#26971). `~/` paths that climb out of home are left as typed (#26995).
+- Pool machines report orphan busy loops, counting only agents' runs (#26883). Test rules compare a change stacked on the gather branch with that branch (#26984).
+
+### Test and gate fixes in this release
+
+- Windows tests: `~/` expands to a native path, JSON bodies are compared as JSON, and the history clock, callback address, tmux and junction cases pass (#26969, #26970).
+- Goldens follow this release: the startup sequence (#26921, #26953) and the live list's asleep row (#26953).
+- Suites updated for this release's screens: the review header and Comments toggle (#26945, #26926, #26952), keyboard_jump (#26953), the Approve suites (#26936, #26937), team_artifact_tags (#27030), team_view_counts_fold (#27033), agent_list_morph_parity (#27037) and select_session_trace (#27036).
+- Flakes fixed: the Inbox Goals refetch suite (#26979), the open non-TTY stdin start test, phone_bottom_bar (the bar-hiding stylesheet can land after the agent is selected), and phone_polish_walk31. The Mac boot "no sudo" test really has no sudo on Linux CI (#27027).
+
+### Held back
+
+- Needs you head counts (#26981), deleted review comment edits (#26985) and the other approved changes since the freeze come in the next release.
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.49 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
 ## v2.1.48 — Search all, Settings search, agent-made team templates, automated runs out of the way, terminal first paint, SSH computers that restart Coral, phone fixes
 
 Task numbers in brackets. Built on v2.1.47. A prerelease until the Operator approves it.
