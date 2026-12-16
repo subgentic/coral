@@ -274,14 +274,14 @@ function activeMarkdownPreview() {
 function openPreviewFind(mdEl) {
     const t = resolveTarget(mdEl);
     if (!t || !t.content) return false;
-    // Global highlight rules slow later reviews. Own the link only while
-    // Find is open, and focus immediately so typing never waits for CSS.
+    // Re-enable the loaded sheet synchronously on repeat searches. Global
+    // highlights slow later reviews, so disable them while Find is closed.
     if (!findStyles) {
         findStyles = document.createElement('link');
         findStyles.rel = 'stylesheet';
         findStyles.href = new URL('./css/preview_find.css', import.meta.url).href;
         document.head.appendChild(findStyles);
-    }
+    } else findStyles.disabled = false;
     target = t;
     mountBar(t);
     bar.hidden = false;
@@ -291,8 +291,17 @@ function openPreviewFind(mdEl) {
     lastQuery = input.value;
     input.focus({ preventScroll: true });
     input.select();
-    if (!observer) observer = new MutationObserver(debounce(() => runSearch(false), 200));
+    if (!observer) {
+        const refresh = debounce(() => runSearch(false), 200);
+        observer = new MutationObserver(() => {
+            // The last side tab hides the pane. Release Find before the next
+            // paint instead of waiting for the debounced content search.
+            if (target?.host?.id === 'preview-pane' && target.host.style.display === 'none') closePreviewFind(false);
+            else refresh();
+        });
+    }
     observer.disconnect();
+    if (t.host.id === 'preview-pane') observer.observe(t.host, { attributes: true, attributeFilter: ['style'] });
     if (t.scroll) observer.observe(t.scroll, { childList: true, subtree: true, characterData: true });
     runSearch(true);
     return true;
@@ -333,8 +342,11 @@ function closePreviewFind(restoreFocus = false) {
     const wasOpen = !!(bar && !bar.hidden);
     const prevHost = target?.host;
     if (bar) bar.hidden = true;
-    findStyles?.remove();
-    findStyles = null;
+    if (findStyles?.sheet) findStyles.disabled = true;
+    else { // Retry an interrupted or failed first load on the next search.
+        findStyles?.remove();
+        findStyles = null;
+    }
     ranges = [];
     current = -1;
     lastQuery = '';

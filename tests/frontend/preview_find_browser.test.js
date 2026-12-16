@@ -158,7 +158,7 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
 
             // A review can sit above hundreds of Inbox rows. Until Find is invoked,
             // its highlight styles should not participate in the page's layout (#27095).
-            const findSheets = () => ev(`document.querySelectorAll('link[rel="stylesheet"][href*="preview_find.css"]').length`);
+            const findSheets = () => ev(`[...document.querySelectorAll('link[rel="stylesheet"][href*="preview_find.css"]')].filter(link => !link.disabled).length`);
             assert.equal(await findSheets(), 0, 'opening a document does not load Find styles');
 
             // Hold the stylesheet off the network until the first keystrokes arrive.
@@ -275,10 +275,15 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             await waitFor(`!document.querySelector('#artifact-viewer .preview-find-bar:not([hidden])')`, `${w}: first Esc closes find bar`, 4000);
             assert.equal(await ev(`!document.getElementById('artifact-viewer').hidden`), true, `${w}: artifact viewer stays open after first Esc`);
             assert.equal(await ev(`CSS.highlights.has('preview-find') || CSS.highlights.has('preview-find-current')`), false, `${w}: highlights cleared on close`);
-            assert.deepEqual({ typed, sheets: await findSheets() }, { typed: 'fast', sheets: 0 }, 'slow Find keeps early typing and releases its stylesheet on close');
+            assert.deepEqual({ typed, sheets: await findSheets() }, { typed: 'fast', sheets: 0 }, 'slow Find keeps early typing and disables its stylesheet on close');
 
             // Native menu hook window.__coralFind.open() re-opens it
-            await ev(`window.__coralFind.open(); true`);
+            assert.ok(await ev(`(() => {
+                const link = document.querySelector('link[href*="preview_find.css"]');
+                if (!link?.disabled) return false;
+                window.__coralFind.open();
+                return !link.disabled && link.isConnected && getComputedStyle(document.querySelector('.preview-find-bar')).display === 'flex';
+            })()`), 'the same sheet styles Find immediately on reopen');
             await waitFor(`!!document.querySelector('#artifact-viewer .preview-find-bar:not([hidden])')`, `${w}: __coralFind.open() opens find bar`, 4000);
 
             // Esc while focus is on the viewer body (outside the input) also closes ONLY the find bar first
@@ -326,7 +331,14 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
                 return true;
             })()`);
             await waitFor(`!document.querySelector('#preview-pane .preview-find-bar:not([hidden])')`, `${w}: Esc closes preview pane find`, 4000);
+            await dispatchFind(ev);
+            await waitFor(`document.querySelector('#preview-pane .preview-find-bar:not([hidden])') && CSS.highlights.has('preview-find')`, 'side pane Find reopened with matches');
             await ev(`import(${S} + 'preview_pane.js').then(m => { m.closeAllTabs(); return true; })`);
+            assert.deepEqual(await ev(`({
+                open: !!document.querySelector('#preview-pane .preview-find-bar:not([hidden])'),
+                matches: CSS.highlights.has('preview-find') || CSS.highlights.has('preview-find-current'),
+                active: [...document.querySelectorAll('link[href*="preview_find.css"]')].some(link => !link.disabled && link.rel === 'stylesheet')
+            })`), { open:false, matches:false, active:false }, `${w}: closing the side pane closes Find`);
         }
 
         // 4. Windows WebView2 simulation: Win32 UA + Ctrl+F synchronously sets defaultPrevented = true so WebView2's own Ctrl+F does not open
