@@ -2,7 +2,6 @@
 // Lazy-loaded on first use; uses CSS Custom Highlight API so markdown DOM and
 // comment highlights are never mutated. Mounts in normal flex flow above the
 // preview body so the first line is never covered (at 1280 or 390).
-import { loadStyles } from './lazy_styles.js';
 import { debounce } from './debounce.js';
 import { platform } from './platform/detect.js';
 
@@ -15,6 +14,7 @@ const BLOCK_TAGS = new Set([
 ]);
 
 let bar = null;
+let findStyles = null;
 let target = null; // { host, content, before, scroll, md }
 let ranges = [];
 let current = -1;
@@ -271,12 +271,17 @@ function activeMarkdownPreview() {
     return isVisible(inline) ? inline : null;
 }
 
-async function openPreviewFind(mdEl) {
-    // The global highlight rules slow style recalculation even before a search.
-    await loadStyles('preview_find.css');
-    if (activeMarkdownPreview() !== mdEl) return false; // navigation during the first load
+function openPreviewFind(mdEl) {
     const t = resolveTarget(mdEl);
     if (!t || !t.content) return false;
+    // Global highlight rules slow later reviews. Own the link only while
+    // Find is open, and focus immediately so typing never waits for CSS.
+    if (!findStyles) {
+        findStyles = document.createElement('link');
+        findStyles.rel = 'stylesheet';
+        findStyles.href = new URL('./css/preview_find.css', import.meta.url).href;
+        document.head.appendChild(findStyles);
+    }
     target = t;
     mountBar(t);
     bar.hidden = false;
@@ -328,6 +333,8 @@ function closePreviewFind(restoreFocus = false) {
     const wasOpen = !!(bar && !bar.hidden);
     const prevHost = target?.host;
     if (bar) bar.hidden = true;
+    findStyles?.remove();
+    findStyles = null;
     ranges = [];
     current = -1;
     lastQuery = '';

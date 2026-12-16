@@ -161,7 +161,22 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             const findSheets = () => ev(`document.querySelectorAll('link[rel="stylesheet"][href*="preview_find.css"]').length`);
             assert.equal(await findSheets(), 0, 'opening a document does not load Find styles');
 
+            // Hold the stylesheet off the network until the first keystrokes arrive.
+            await ev(`(() => {
+                const append = document.head.appendChild;
+                document.head.appendChild = function(node) {
+                    if (!node.href?.includes('preview_find.css')) return append.call(this, node);
+                    window.releaseFindCSS = () => { delete this.appendChild; append.call(this, node); };
+                    return node;
+                };
+                return true;
+            })()`);
             const openRes = await dispatchFind(ev);
+            await client.Input.insertText({ text: 'fast' });
+            const typed = await ev(`document.activeElement?.value || ''`);
+            await ev(`window.releaseFindCSS(); true`);
+            await waitFor(`!!document.querySelector('link[href*="preview_find.css"]')?.sheet`, 'Find styled');
+            await ev(`(() => { const input = document.querySelector('.preview-find-input'); input.value = ''; input.dispatchEvent(new Event('input')); return true; })()`);
             assert.equal(openRes.prevented, true, `${w}: Cmd/Ctrl+F inside markdown preview must call preventDefault`);
             await waitFor(`!!document.querySelector('#artifact-viewer .preview-find-bar:not([hidden]) .preview-find-input')`, `${w}: preview find bar opens`, 4000);
 
@@ -260,6 +275,7 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             await waitFor(`!document.querySelector('#artifact-viewer .preview-find-bar:not([hidden])')`, `${w}: first Esc closes find bar`, 4000);
             assert.equal(await ev(`!document.getElementById('artifact-viewer').hidden`), true, `${w}: artifact viewer stays open after first Esc`);
             assert.equal(await ev(`CSS.highlights.has('preview-find') || CSS.highlights.has('preview-find-current')`), false, `${w}: highlights cleared on close`);
+            assert.deepEqual({ typed, sheets: await findSheets() }, { typed: 'fast', sheets: 0 }, 'slow Find keeps early typing and releases its stylesheet on close');
 
             // Native menu hook window.__coralFind.open() re-opens it
             await ev(`window.__coralFind.open(); true`);
