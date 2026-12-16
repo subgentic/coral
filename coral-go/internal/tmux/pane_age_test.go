@@ -2,6 +2,7 @@ package tmux
 
 import (
 	"os/exec"
+	"runtime"
 	"testing"
 	"time"
 
@@ -11,6 +12,9 @@ import (
 
 // #25906: the age of a pane is the age of its shell process, read from the process table (ps lstart).
 func TestPaneAgeOfAShellStartedJustNow(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the pane age reads ps and runs sleep; tmux panes do not exist on Windows (task #26970)")
+	}
 	cmd := exec.Command("sleep", "30")
 	require.NoError(t, cmd.Start())
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })

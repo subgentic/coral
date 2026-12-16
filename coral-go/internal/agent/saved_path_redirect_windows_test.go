@@ -50,8 +50,13 @@ func TestProfileIsRedirectedComparesFoldersNotText(t *testing.T) {
 	junction := filepath.Join(t.TempDir(), "link")
 	out, err := consoletest.HiddenCommand("cmd", "/c", "mklink", "/J", junction, real).CombinedOutput()
 	require.NoError(t, err, string(out))
-	require.NoError(t, os.Setenv("USERPROFILE", junction))
-	assert.False(t, profileIsRedirected(), "a junction to the profile is the profile")
+	// Windows 11 build 26300 refuses to traverse a junction it does not trust (task #26970): then the junction cannot be opened, nothing can follow it, and this part of the test has nothing to say.
+	if _, derr := os.ReadDir(junction); derr != nil {
+		t.Logf("junction not traversable on this Windows, its case is skipped: %v", derr)
+	} else {
+		require.NoError(t, os.Setenv("USERPROFILE", junction))
+		assert.False(t, profileIsRedirected(), "a junction to the profile is the profile")
+	}
 
 	// another folder, by its short name, is still another folder
 	other := t.TempDir()

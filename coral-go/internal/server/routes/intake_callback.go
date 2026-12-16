@@ -109,10 +109,7 @@ func newCallbackSender(allowLoopback bool) *callbackSender {
 			if ip == nil {
 				return errCallbackAddress
 			}
-			if allowLoopback && ip.IsLoopback() {
-				return nil
-			}
-			if httputil.IsIPBlocked(ip) {
+			if !callbackIPAllowed(ip, allowLoopback) {
 				return errCallbackAddress
 			}
 			return nil
@@ -131,6 +128,14 @@ func newCallbackSender(allowLoopback bool) *callbackSender {
 		Timeout:       10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
+}
+
+// callbackIPAllowed is whether Coral may call ip: loopback only when allowed, nothing private, link-local, unspecified or reserved. The dial's Control hook and send's check of a literal address share it.
+func callbackIPAllowed(ip net.IP, allowLoopback bool) bool {
+	if allowLoopback && ip.IsLoopback() {
+		return true
+	}
+	return !httputil.IsIPBlocked(ip)
 }
 
 var errCallbackAddress = errors.New("the address is one Coral does not call (private, loopback, link-local or reserved)")
@@ -152,6 +157,12 @@ func (c *callbackSender) send(ctx context.Context, rawURL, secret, delivery stri
 	}
 	if p := callbackURLProblem(rawURL, c.allowLoopback); p != "" {
 		return errors.New("the callback address " + p)
+	}
+	// A literal address is refused here, before any dial: Windows refuses to connect to 0.0.0.0 before the dial's Control hook runs, so the hook alone gave "could not be reached" there (task #26970). A name is still checked at the connection.
+	if u, err := url.Parse(rawURL); err == nil {
+		if ip := net.ParseIP(u.Hostname()); ip != nil && !callbackIPAllowed(ip, c.allowLoopback) {
+			return errCallbackAddress
+		}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawURL, bytes.NewReader(body))
 	if err != nil {

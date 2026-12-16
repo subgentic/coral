@@ -220,7 +220,11 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 		budget = chatkit.HistoryBudgetNamed
 	}
 	// past stopAt no further session is started; the one being read has the file grace more
-	stopAt := time.Now().Add(budget)
+	now := h.historyNow
+	if now == nil {
+		now = time.Now
+	}
+	stopAt := now().Add(budget)
 	grace := chatkit.HistoryFileGrace
 	if p.mixed {
 		grace = chatkit.HistoryFileGraceMixed
@@ -238,7 +242,7 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 	}
 	defer release()
 	for _, item := range sessions {
-		if ctx.Err() != nil || !time.Now().Before(stopAt) { // the budget is spent: the sessions left are not read
+		if ctx.Err() != nil || !now().Before(stopAt) { // the budget is spent: the sessions left are not read
 			truncated = true
 			break
 		}

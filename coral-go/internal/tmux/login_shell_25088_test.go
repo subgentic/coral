@@ -3,6 +3,7 @@ package tmux
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -58,6 +59,9 @@ func TestALoginShellWhoseProfileLeavesAProgramRunningDoesNotHoldTheLookup(t *tes
 
 // Task #25102: a launch that came while the login shell was still looking was told tmux was missing. A caller that acts on "missing" waits for the lookup.
 func TestALaunchWaitsForALoginShellsLateAnswerInsteadOfFindingTmuxMissing(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the login shell is a /bin/sh script and tmux is not run on Windows (task #26970)")
+	}
 	captureLog(t)
 	dir := t.TempDir()
 	fake := filepath.Join(dir, "tmux")
