@@ -163,6 +163,34 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             // Geometry: one row, above preview, does not hide first line (and 44px touch targets at 390)
             await checkBarGeometry(ev, '#artifact-viewer', '.artifact-viewer-body .preview-pane-markdown h1', w);
 
+            // Live region stays rendered while empty (#26935) so the first announcement is not dropped,
+            // without introducing an extra flex gap between the input and action buttons.
+            const emptyLive = await ev(`(() => {
+                const bar = document.querySelector('#artifact-viewer .preview-find-bar:not([hidden])');
+                const cnt = bar?.querySelector('.preview-find-count');
+                const inp = bar?.querySelector('.preview-find-input');
+                const acts = bar?.querySelector('.preview-find-actions');
+                if (!cnt || !inp || !acts) return { missing: true };
+                const cs = getComputedStyle(cnt);
+                const cr = cnt.getBoundingClientRect();
+                const ir = inp.getBoundingClientRect();
+                const ar = acts.getBoundingClientRect();
+                return {
+                    ariaLive: cnt.getAttribute('aria-live'),
+                    text: cnt.textContent,
+                    display: cs.display,
+                    visibility: cs.visibility,
+                    width: Math.round(cr.width),
+                    inputToActionsGap: Math.round(ar.left - ir.right),
+                };
+            })()`);
+            assert.equal(emptyLive.ariaLive, 'polite', `${w}: count must keep aria-live=polite while empty`);
+            assert.equal(emptyLive.text, '', `${w}: count starts empty before typing`);
+            assert.notEqual(emptyLive.display, 'none', `${w}: empty count live region must stay rendered (not display:none)`);
+            assert.notEqual(emptyLive.visibility, 'hidden', `${w}: empty count live region must not be visibility:hidden`);
+            assert.ok(emptyLive.width <= 1, `${w}: empty count must not consume horizontal space: ${JSON.stringify(emptyLive)}`);
+            assert.ok(emptyLive.inputToActionsGap >= 6 && emptyLive.inputToActionsGap <= 10, `${w}: empty count must not create a double flex gap: ${JSON.stringify(emptyLive)}`);
+
             // Focus is on the find input
             const focused = await ev(`document.activeElement?.classList?.contains('preview-find-input')`);
             assert.equal(focused, true, `${w}: find input must be focused on open`);

@@ -28,7 +28,14 @@
     white-space: nowrap;
     text-align: right;
 }
-.preview-find-count:empty { display: none; }
+/* Keep the aria-live=polite count rendered while empty (#26935) so the first announcement is not dropped,
+   without consuming layout width or adding an extra flex gap between the input and action buttons. */
+.preview-find-count:empty {
+    width: 0;
+    min-width: 0;
+    overflow: hidden;
+    margin-inline-end: calc(-1 * var(--space-md));
+}
 .preview-find-actions {
     display: inline-flex;
     align-items: center;
