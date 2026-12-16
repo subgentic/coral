@@ -48,10 +48,10 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 			_, _ = s.boardStore.PostSystemMessage(context.Background(), sub.Project, "Coral Queue", "@Orchestrator "+text, nil)
 		},
 		Alive: func(agent string) bool { return agentStillOnABoard(s, agent) },
-		Skipped: func(agent, resource string) { // the queue calls this from a claim or the timer: the typing runs apart
+		Skipped: func(agent, session, resource string) { // the queue calls this from a claim or the timer: the typing runs apart
 			s.goBackground(func(ctx context.Context) {
 				if s.boardHandler != nil {
-					s.boardHandler.TellSkippedPlace(ctx, agent, resource)
+					s.boardHandler.TellSkippedPlace(ctx, agent, session, resource)
 				}
 			})
 		},

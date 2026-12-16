@@ -374,7 +374,7 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 	if !res.Granted {
 		all = h.M.Queue().All()
 	}
-	if steer := resources.Steer(all, name, res.Granted, res.Entry.Via); steer != "" { // a wait on a plain Mac resource while a pool box is free (#24197)
+	if steer := resources.Steer(all, name, who, res.Granted, res.Entry.Via); steer != "" { // a wait on a plain Mac resource while a pool box is free (#24197)
 		out["steer"] = steer
 	}
 	routekit.WriteJSON(w, code, out)

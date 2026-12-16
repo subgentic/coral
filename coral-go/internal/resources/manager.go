@@ -48,7 +48,7 @@ type Options struct {
 	Tell        func(agent, text string)                                    // a failed cleanup: the holder's team is told (task #24838); nil: nobody
 	Cleanup     func(ctx context.Context, j resourcequeue.CleanupJob) error // nil: RunCleanup, the line on this computer; tests give their own
 	Veto        func(member resourcequeue.Resource) bool                    // see resourcequeue.Config.Veto (#17586)
-	Skipped     func(agent, resource string)                                // told once when a waiting place begins to be skipped because its command ended (#27099); nil: nobody
+	Skipped     func(agent, session, resource string)                       // told once when a waiting place begins to be skipped because its command ended (#27099); nil: nobody
 	HistoryPath string                                                      // the file that keeps the record of the queue's use (#13671; "": none). A file that cannot be opened loses the record only.
 }
 
@@ -83,7 +83,7 @@ func Open(o Options) (*Manager, error) {
 				record(e)
 			}
 			if e.Kind == "away" {
-				o.Skipped(e.Agent, e.Resource)
+				o.Skipped(e.Agent, e.Session, e.Resource)
 			}
 		}
 	}
@@ -139,6 +139,7 @@ func (m *Manager) Close() { m.hist.Close() }
 
 func (m *Manager) claim(ctx context.Context, resource string, who resourcequeue.Claimant) (resourcequeue.Result, error) {
 	agent := who.Agent
+	who.Session = SessionName(ctx)
 	if m.pri != nil {
 		if task, project, prio, err := m.pri.Of(ctx, agent); err == nil {
 			who.Task, who.Project, who.Priority = task, project, prio

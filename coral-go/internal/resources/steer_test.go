@@ -24,14 +24,14 @@ func TestSteerNamesTheFreeBoxOfThePoolOnlyForAWaitingClaimByName(t *testing.T) {
 		st("mini", 2, 0, nil, nil, map[string]string{"node": "18"}),
 		st("cdp-pool", 6, 0, []string{"mac-heavy", "epoch-go", "mini"}, []string{"node>=22"}, nil),
 	}
-	got := Steer(all, "mac-heavy", false, "")
+	got := Steer(all, "mac-heavy", "Dev", false, "")
 	assert.Contains(t, got, "cdp-pool pool has a free slot on epoch-go")
 	assert.NotContains(t, got, "mini", "a box that lacks the pool's needs is not offered")
 	assert.Contains(t, got, "coral-board resource claim cdp-pool --wait --run")
 
-	assert.Empty(t, Steer(all, "mac-heavy", true, ""), "a granted claim is not steered")
-	assert.Empty(t, Steer(all, "mac-heavy", false, "hook"), "the hook's own claim is not steered")
-	assert.Empty(t, Steer(all, "cdp-pool", false, ""), "a claim of the pool is already the right call")
+	assert.Empty(t, Steer(all, "mac-heavy", "Dev", true, ""), "a granted claim is not steered")
+	assert.Empty(t, Steer(all, "mac-heavy", "Dev", false, "hook"), "the hook's own claim is not steered")
+	assert.Empty(t, Steer(all, "cdp-pool", "Dev", false, ""), "a claim of the pool is already the right call")
 	all[1] = st("epoch-go", 2, 2, nil, nil, map[string]string{"node": "22"})
-	assert.Empty(t, Steer(all, "mac-heavy", false, ""), "no free capable box: no steer")
+	assert.Empty(t, Steer(all, "mac-heavy", "Dev", false, ""), "no free capable box: no steer")
 }

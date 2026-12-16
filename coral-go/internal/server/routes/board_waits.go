@@ -377,13 +377,13 @@ func skippedPlaceText(resource string) string {
 	return "[Coral] Your place in line for " + board.TypedLabel(resource) + " is skipped: your waiting command ended. Run the same claim again within 10 minutes to keep it."
 }
 
-// TellSkippedPlace types that line into the session of agent, waiting or not, and says whether it did: a skipped place must reach its owner. A session that is not this board's live agent is refused.
-func (h *BoardHandler) TellSkippedPlace(ctx context.Context, agent, resource string) bool {
-	if h.bs == nil || h.terminal == nil {
+// TellSkippedPlace types that line into the session the place was claimed from, waiting or not, and says whether it did: a skipped place must reach its owner. The agent's name alone is not used (#27179): another team can have an agent of the same name. An unknown session, or one that is not on a board as that agent, is told nothing.
+func (h *BoardHandler) TellSkippedPlace(ctx context.Context, agent, session, resource string) bool {
+	if h.bs == nil || h.terminal == nil || session == "" {
 		return false
 	}
-	sub, err := h.bs.GetSubscription(ctx, agent)
-	if err != nil || sub == nil || sub.Project == "" || sub.SessionName == "" {
+	sub, err := h.bs.GetSubscriptionBySessionName(ctx, session)
+	if err != nil || sub == nil || sub.SubscriberID != agent || sub.Project == "" {
 		return false
 	}
 	if err := h.sendAutomated(ctx, sub.Project, sub.SessionName, skippedPlaceText(resource)); err != nil {
