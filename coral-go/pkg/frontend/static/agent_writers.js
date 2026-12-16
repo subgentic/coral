@@ -18,6 +18,8 @@ export const writersNeeded = (session, server) => others.has(keyOf(session, serv
 export function hasMultipleWriters(session, server) {
     return (sessions.get(keyOf(session, server))?.people.size || 0) > 1;
 }
+/** The person keys that typed in this agent (as last read). */
+export const writerKeys = (session, server) => [...(sessions.get(keyOf(session, server))?.people || [])];
 export function loadWriters(session, server, force = false) {
     if (!session) return Promise.resolve();
     const key = keyOf(session, server);

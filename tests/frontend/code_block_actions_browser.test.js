@@ -22,7 +22,7 @@ const { coralReady } = require('./helpers/wait');
         const state = () => ev(`[...document.querySelectorAll('#cb-box .code-block')].map(b => { const copy = b.querySelector('.code-copy-btn'), wrap = b.querySelector('.code-wrap-btn'), hint = b.querySelector('.code-scroll-hint'), pre = b.querySelector('pre'); return { copyOpacity: copy ? Number(getComputedStyle(copy).opacity) : null, wrapName: wrap && wrap.getAttribute('aria-label'), wrapPressed: wrap && wrap.getAttribute('aria-pressed'), hint: !!hint && hint.getClientRects().length > 0, hintText: hint && hint.textContent.trim(), scrolls: Math.max(pre.scrollWidth - pre.clientWidth, (pre.querySelector('code') || pre).scrollWidth - (pre.querySelector('code') || pre).clientWidth) > 1, wrapped: b.classList.contains('code-wrapped') }; })`);
         let s = await state();
         assert.equal(s.length, 2, 'two code blocks');
-        assert.ok(s.every(b => b.copyOpacity >= 0.5), 'Copy is drawn at rest, not only on hover: ' + JSON.stringify(s));
+        assert.ok(s.every(b => b.copyOpacity === 0), 'Copy is hidden at rest and shows on hover (task #26894, the Operator: "only show these on hover"; #10533 drew it at rest): ' + JSON.stringify(s));
         assert.ok(s.every(b => b.wrapName === 'Wrap lines' && b.wrapPressed === 'false'), 'each block has a Wrap lines toggle: ' + JSON.stringify(s));
         assert.ok(s[0].scrolls && s[0].hint && /Scrolls sideways/.test(s[0].hintText), 'the long block says it scrolls: ' + JSON.stringify(s[0]));
         assert.ok(!s[1].scrolls && !s[1].hint, 'a short block has no hint: ' + JSON.stringify(s[1]));
@@ -34,6 +34,6 @@ const { coralReady } = require('./helpers/wait');
         await new Promise(r => setTimeout(r, 300)); // sleep-ok: the block reflows
         s = await state();
         assert.ok(!s[0].wrapped && s[0].scrolls && s[0].hint, 'toggled back: it scrolls and says so again: ' + JSON.stringify(s[0]));
-        console.log('PASS code blocks: Copy at rest, Wrap lines, a hint when a line scrolls');
+        console.log('PASS code blocks: Copy hidden at rest, Wrap lines, a hint when a line scrolls');
     } finally { await client.close(); }
 })().catch(e => { console.error(e.message); process.exit(1); });

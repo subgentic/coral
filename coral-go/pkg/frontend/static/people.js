@@ -144,6 +144,29 @@ export const isBehind = (item, key) => !key || item.created_person === key || it
  *  typing"). Through the Hub, or from another computer, where they come from is still said. */
 export const typedHere = p => !!p && p.you && p.key === 'local';
 
+/** Whether these person keys are only the person looking (task #26894, the Operator: "the Operator (you) shouldn't show when it's just me"): no key is a named person whose name differs from theirs.
+ *  The same person typing through a Hub or the phone (another key, the same name) counts as one, and a Hub person with no name yet is not someone else. True when the Coral is not shared. */
+export function onlyMe(keys, server) {
+    const s = slot(server).state;
+    if (!s.shared) return true;
+    const me = s.byKey.get(s.me), mine = me && !me.anon ? me.name.toLowerCase() : '';
+    for (const k of keys) {
+        const p = k ? s.byKey.get(String(k)) : null;
+        if (p && !p.you && !p.anon && p.name.toLowerCase() !== mine) return false;
+    }
+    return true;
+}
+const onlyMeSeen = new WeakMap();
+/** onlyMe over a board's loaded messages (their person keys), read again only when the list grows or the people change: a board draws row by row. */
+export function onlyMeOn(messages, server) {
+    if (!Array.isArray(messages)) return true;
+    const at = slot(server).at, seen = onlyMeSeen.get(messages);
+    if (seen && seen.n === messages.length && seen.at === at && seen.server === server) return seen.v;
+    const v = onlyMe(new Set(messages.map(m => m && m.person)), server);
+    onlyMeSeen.set(messages, { n: messages.length, at, server, v });
+    return v;
+}
+
 /** The byline: name, "(you)" for the person looking, then where they come from (not with `here: false` for the person looking at their own computer, typedHere). withMark puts the mark first (rows
  *  that have no mark of their own). It opens the person's card (a button for the keyboard and a screen reader). */
 export function bylineHtml(p, { withMark = false, you = true, card = true, here = true } = {}) {
