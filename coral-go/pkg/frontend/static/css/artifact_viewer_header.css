@@ -329,8 +329,9 @@
 /* #26321: unresolved parts keep their toolbar space after the settle cap. */
 /* On phones the decisions live in the footer and a file without versions has
    no version strip. A timeout must not force either hidden slot into the header. */
-.artifact-viewer .artifact-viewer-sharewrap[data-toolbar-wait] { display: inline-flex !important; align-items: center; }
-@media (min-width: 769px) {
+.artifact-viewer .artifact-viewer-sharewrap[data-toolbar-wait],
+.artifact-viewer:not(.vc-on) .av-bar[data-toolbar-slot="known-versions"] { display: inline-flex !important; align-items: center; }
+@media (min-width: 769px) and (not ((pointer: coarse) and (max-height: 500px) and (max-width: 950px))) {
     .artifact-viewer [data-toolbar-wait] { display: inline-flex !important; align-items: center; }
 }
 .artifact-viewer [data-toolbar-wait] > :not(.av-toolbar-placeholder) { display: none !important; }

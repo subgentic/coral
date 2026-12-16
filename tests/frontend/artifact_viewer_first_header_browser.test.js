@@ -20,11 +20,14 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
     client.Network.loadingFinished(e => { const r = requests.get(e.requestId); if (r) { timings.push({ ...r, ms: Math.round((e.timestamp - r.start) * 1000) }); requests.delete(e.requestId); } });
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [width, delayed] of [1280, 918, 390].flatMap(w => [[w, 'versions'], [w, 'drafts'], [w, 'needs-review'], [w, 'versions-cap'], [w, 'review-cap'], [w, 'share-cap']])) {
+        for (const [width, delayed] of [[844,'versions-cap'], [390,'versions-known-cap'], [844,'versions-known-cap'], ...[1280, 918, 390].flatMap(w => [[w, 'versions'], [w, 'drafts'], [w, 'needs-review'], [w, 'versions-cap'], [w, 'review-cap'], [w, 'share-cap']])]) {
+            const phone = width === 390 || width === 844;
+            const known = delayed === 'versions-known-cap';
             const needs = delayed === 'needs-review' || delayed === 'review-cap';
             const cappedCase = delayed.endsWith('-cap');
             const slot = delayed === 'review-cap' ? '.artifact-viewer-actions' : delayed === 'share-cap' ? '.artifact-viewer-sharewrap' : '.av-bar';
-            await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
+            await Emulation.setDeviceMetricsOverride({ width, height: width === 844 ? 390 : 844, deviceScaleFactor: 1, mobile: phone });
+            await Emulation.setTouchEmulationEnabled({ enabled: phone });
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install(); await coralReady(ev);
             if (needs) {
                 if (!needsFile.hex) {
@@ -78,7 +81,7 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
             })()`);
             activeCase = `${width}-${delayed}`;
             if (needs) await ev(`(()=>{const row=[...document.querySelectorAll('.inbox-needs-results .nl-row')].find(r=>r.textContent.includes(${JSON.stringify(needsFile.name)}));row.querySelector('.nl-file-open').click();return true;})()`);
-            else await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer('${HEX}', { filename: 'two-versions.html', mediaType: 'text/html' })); true`);
+            else await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer('${HEX}', { filename: 'two-versions.html', mediaType: 'text/html', knownVersions: ${known} })); true`);
             await waitFor(`!!window.__releaseMetadata && !!document.querySelector('.artifact-viewer-body iframe') && (${JSON.stringify(delayed)} === 'drafts' ? !!document.querySelector('.av-opening-wait') : !document.querySelector('#artifact-viewer').hasAttribute('aria-busy'))`, 'opening frame while metadata waits');
             await ev(framesJs(2));
             const early = await ev(`window.__headers`);
@@ -87,7 +90,9 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
                 await waitFor(`!document.querySelector('#artifact-viewer').classList.contains('av-toolbar-pending')`, 'toolbar settle cap', 4500);
                 const capped = await ev(`({at: performance.now()-window.__openAt, disabled: document.querySelector(${JSON.stringify(slot+' .av-toolbar-placeholder')})?.disabled, more: !!document.querySelector('.artifact-viewer-more').getClientRects().length})`);
                 assert.ok(capped.at >= 2800 && capped.at < 4400, 'toolbar appears around three seconds: '+JSON.stringify(capped));
-                if (width === 390 && delayed !== 'share-cap') {
+                if (known) {
+                    assert.ok(await ev(`document.querySelector('.av-bar').getClientRects().length`), 'reserve the known version strip');
+                } else if (phone && delayed !== 'share-cap') {
                     assert.equal(await ev(`document.querySelector(${JSON.stringify(slot)}).getClientRects().length`), 0, 'phone header keeps the hidden ' + delayed + ' slot out of layout');
                 }
                 assert.ok(capped.disabled && capped.more, 'pending '+delayed+' is disabled while More is usable');
@@ -100,6 +105,7 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
             assert.ok(frames.length, `${width}: final toolbar is painted`);
             assert.deepEqual(early, [], `${width}: no partial toolbar while ${delayed} waits`);
             if (!cappedCase) assert.ok(frames.every(f => f.versions && f.height === frames[0].height && f.tools === frames[0].tools), `${width}: first visible header is final: ${JSON.stringify(frames)}`);
+            if (known) assert.ok(frames.every(f => f.height === frames[0].height), `${width}: stable version header heights ${[...new Set(frames.map(f => f.height))]}`);
             if (delayed === 'versions-cap') assert.equal(await ev(`!!document.querySelector('.av-current') && !document.querySelector('.av-bar [disabled]')`), true, 'late versions replace disabled slot');
             if (cappedCase) await waitFor(`!document.querySelector(${JSON.stringify(slot)}).hasAttribute('data-toolbar-slot') && !document.querySelector(${JSON.stringify(slot+' .av-toolbar-placeholder')})`, 'late result clears loading slot and reserved width');
             if (delayed === 'share-cap') assert.equal(await ev(`document.querySelector('.artifact-viewer-sharewrap').hidden`), false, 'late sharing capability enables Share');

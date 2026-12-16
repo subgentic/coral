@@ -723,7 +723,8 @@ export function openArtifactViewer(hex, opts = {}) {
             if (slot.settled || !slot.el) continue;
             const { el, label } = slot;
             el.setAttribute('data-toolbar-wait', label);
-            el.setAttribute('data-toolbar-slot', label);
+            const knownVersions = label === 'Versions' && (opts.knownVersions || opts.review?.version > 1 || opts.review?.earlier_versions > 0 || opts.review?.earlier?.length);
+            el.setAttribute('data-toolbar-slot', knownVersions ? 'known-versions' : label);
             const placeholder = document.createElement('button');
             placeholder.type = 'button'; placeholder.className = 'btn av-toolbar-placeholder';
             placeholder.disabled = true; placeholder.textContent = label === 'Share' ? '↥' : label;
