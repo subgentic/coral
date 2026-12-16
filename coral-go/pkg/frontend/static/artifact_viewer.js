@@ -152,6 +152,7 @@ function escapeViewer() {
     if (md) {
         el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'artifact', server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null)}</div>`;
         highlightCodeIn(el);
+        if (el.querySelector('pre')) importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(el, '.artifact-viewer-markdown pre')).catch(() => {}); // chat's Copy and Wrap, with chat's hover rule (task #26900)
         linkArtifactRefsIn(el, { asWritten: true, server });
         const markdown = el.firstElementChild, opts = { server, board: _lastOpts.board };
         importOnce('./artifact_sibling_links.js').then(m => { if (markdown.isConnected) return m.linkSiblings(markdown, { ...opts, filename: path, open: (hex, filename) => openArtifactViewer(hex, { ...opts, filename }) }); });
