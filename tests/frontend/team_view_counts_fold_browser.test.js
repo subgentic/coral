@@ -1,4 +1,4 @@
-// #26472: Teams reuses the Agents asleep fold, shows whole counts, and counts awake members consistently on a phone.
+// #26472: Teams folds sleeping members, shows whole counts, and counts awake members consistently on a phone.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -41,7 +41,8 @@ const BASE = require('./test_base').BASE;
                 await shot('1280-expanded-counts');
                 if (v.clipped) problems.push('1280: desktop counts are clipped: ' + JSON.stringify(v));
                 if (v.count !== '6' || !/2 needs you.*4 working.*4 asleep/.test(v.text)) problems.push('1280: wrong counts: ' + JSON.stringify(v));
-                if (!/^4 sleeping agents/.test(v.fold || '') || v.archived) problems.push('1280: shared asleep fold/archived exclusion: ' + JSON.stringify(v));
+                // #27004: Teams puts the count after Sleeping. The fifth sleeping member is archived.
+                if (v.fold !== 'Sleeping 4' || v.archived) problems.push('1280: Sleeping heading/archived exclusion: ' + JSON.stringify(v));
                 await ev(`(() => { const m = window.__m; for (let n = 0; n < 22; n++) m.add('Filler ' + n, 'F', 2, { board_project: 'aaa-filler', sleeping: false, board_is_orchestrator: n === 0 }); T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); document.querySelector('[data-on-click="desktop-team-fold"][data-team="aaa-filler"]').click(); document.querySelector('[data-on-click="desktop-team-fold"][data-team="atlas"]').click(); return true; })()`);
                 await ev(`window.selectLiveSession('Asleep 4', 'claude', 'Asleep 4-id', 'local')`); await ev(framesJs(5));
                 const jump = await ev(`(() => { const r = document.querySelector('#live-sessions-list .session-group-item.list-row-current'), b = r?.getBoundingClientRect(); return { visible: !!b && b.width > 0 && b.height > 0, inside: !!b && b.top >= 0 && b.bottom <= innerHeight }; })()`);
