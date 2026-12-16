@@ -87,25 +87,22 @@ func (h *SessionsHandler) sleepTeam(ctx context.Context, boardName string) (int,
 		boardPaused = true
 	}
 
-	// Kill tmux sessions for agents on this board (not a plain terminal's: it is never put to sleep, #25710)
-	killed := 0
-	for _, ls := range boardSessions {
-		if ls.AgentType == "terminal" {
-			continue
-		}
-		err := h.terminal.KillSessionOnly(ctx, ls.AgentName, ls.AgentType, ls.SessionID)
-		if err == nil {
-			killed++
-		}
-	}
+	// End the agents' terminals, several at a time (task #27079).
+	killed, failed := stopForSleep(ctx, boardSessions, func(ctx context.Context, ls store.LiveSession) error {
+		return h.terminal.KillSessionOnly(ctx, ls.AgentName, ls.AgentType, ls.SessionID)
+	})
 
-	return http.StatusOK, map[string]any{
+	out := map[string]any{
 		"ok":                true,
 		"sleeping":          true,
 		"sessions_affected": affected,
 		"sessions_killed":   killed,
 		"board_paused":      boardPaused,
 	}
+	if len(failed) > 0 {
+		out["failed"] = failed // each member whose terminal did not stop, for the person to be told which
+	}
+	return http.StatusOK, out
 }
 
 // Wake wakes a sleeping team: relaunches sessions, clears sleeping, unpauses board.
