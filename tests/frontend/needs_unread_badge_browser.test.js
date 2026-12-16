@@ -12,7 +12,7 @@ const S=`(window.__coralStatic||'/static/')`;
 // Every number on screen that says how many Needs you items are unread, and the New tags of the rows.
 const numbers=width=>ev(`(()=>{const t=n=>n&&!n.hidden?n.textContent.trim():'';const sum=document.querySelector(${width===390?`'.nl-phone-count'`:`'.nl-summary-new'`})?.textContent||'';
  return {tab:t(document.getElementById('nav-tab-hub-inbox-badge')),phone:t(document.getElementById('phone-nav-inbox-badge')),sidebar:t(document.querySelector('.view-list-item[data-key="needs"] .view-list-count')),
- listNew:(/(\\d+) new/.exec(sum)||[])[1]||'',tagged:String(document.querySelectorAll('.needs-ledger .nl-row .nl-new').length)};})()`);
+ listNew:(/(\\d+) unread/.exec(sum)||[])[1]||'',tagged:String(document.querySelectorAll('.needs-ledger .nl-row .nl-new').length)};})()`);
 const agree=(n,want,width,when)=>{const keys=width===390?['phone','listNew','tagged']:['tab','sidebar','listNew','tagged'];for(const k of keys)assert.equal(n[k],String(want),`${width} px ${when}: ${k} says ${JSON.stringify(n[k])}, the list has ${want} New rows: ${JSON.stringify(n)}`);};
 const seed=async()=>{
  await ev(`(()=>{['coral-inbox-group-mode','coral-needs-question-read','coral-inbox-needs-filters','coral-inbox-needs-tab'].forEach(k=>localStorage.removeItem(k));
@@ -69,7 +69,7 @@ for(const width of [1280,390]){
  await ev(`import(${S}+'inbox_tab.js').then(m=>m.updateInboxTab())`);
  const before=await numbers(width);
  await ev(`window.switchNavTab('hub-inbox');import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs'))`);
- try{await waitFor(`document.querySelectorAll('.needs-ledger .nl-row').length>=6&&/\\d+ new/.test(document.querySelector('${width===390?'.nl-phone-count':'.nl-summary-new'}')?.textContent||'')`,'the Needs you list is drawn',15000);}
+ try{await waitFor(`document.querySelectorAll('.needs-ledger .nl-row').length>=6&&/\\d+ unread/.test(document.querySelector('${width===390?'.nl-phone-count':'.nl-summary-new'}')?.textContent||'')`,'the Needs you list is drawn',15000);}
  catch(e){console.log(JSON.stringify({errors,dom:await ev(`document.querySelector('#group-table-view')?.textContent.slice(0,3000)`)}));throw e;}
  const listed=await numbers(width);
  assert.equal(listed.tagged,'4',`${width} px: the list marks New the two unread questions, the permission and the unread file: ${JSON.stringify(listed)}`);

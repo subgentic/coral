@@ -66,7 +66,7 @@ const GOAL = 'We are starting a small open-source tool called Tidepool. It reads
             const hdr = await ev(`(() => { const c = document.querySelector('#top-phone-bar .nl-phone-count'); return { count: c && c.getClientRects().length ? c.textContent.trim() : null, listed: [...document.querySelectorAll('#group-table-view .nl-row')].filter(x => x.getClientRects().length).length }; })()`);
             console.log(`${w} ${mode}: ` + JSON.stringify(hdr) ); const heads = await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head')].filter(x => x.getClientRects().length).length`); // task #23556: a goal's head row is drawn but is not an item: the header counts the question rows only
             if (mode === 'goal') check(heads >= 1, `${at}a goal head row is drawn above the listed item (so the count has one to wrongly include): ${heads}`);
-            if (mobile) { const m = /^(\d+) of (\d+) \u00b7 (\d+) new$/.exec(hdr.count || ''); check(m && Number(m[1]) === hdr.listed && Number(m[1]) < Number(m[2]), `${at}the header says how many of the items are listed ('1 of 2 · 2 new'): ${JSON.stringify(hdr)}`); }
+            if (mobile) { const m = /^(\d+) of (\d+) \u00b7 (\d+) unread$/.exec(hdr.count || ''); check(m && Number(m[1]) === hdr.listed && Number(m[1]) < Number(m[2]), `${at}the header says how many of the items are listed ('1 of 2 · 2 unread'): ${JSON.stringify(hdr)}`); }
             else check(hdr.count === null, `${at}a computer has no phone header: ${JSON.stringify(hdr)}`);
         }
         assert.deepEqual(problems, [], 'Needs you with a filter:\n  ' + problems.join('\n  '));

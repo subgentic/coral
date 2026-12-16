@@ -579,6 +579,7 @@ function inboxNeedsToolbar() {
         (node.querySelector(':scope > .list-bar-search-row') || node).prepend(bar); // on the heading's line, as the mock draws it; the heading itself stays for a screen reader
     }
 
+    if (!loading && mine) node.querySelector('[data-needs-tab="you"]').append(' total');
     if (needsFilters.team && !activeNeedsTeam) { const n = DT.el('p', 'goals-note inbox-filter-note', `Filtered by team: ${needsFilters.team} `), c = DT.el('button', 'btn', 'Clear'); c.type = 'button'; c.setAttribute('aria-label', `Clear the team filter: ${needsFilters.team}`); c.addEventListener('click', () => { needsFilters = { ...needsFilters, team: '', server: '' }; persistNeedsFilters(); renderInboxNav(true); }); n.append(c); node.append(n); } /* a team filter kept from last time says so above the list (walk 15 M2, #15259) */
     if (!node.querySelector('.inbox-copy-for-agent')) {
         node.querySelectorAll('.needs-more').forEach(e => e.remove());
@@ -1702,9 +1703,16 @@ export function teamNeedsCount(team) {
     const rows = [...GR.rows(), ...waitingSessions(), ...askRows(), ...proposalRows(), ...goalDoneRows(), ...skillRows()].filter(row => forNeedsTeam(row, team));
     const nonReview = rows.filter(needsUnread).length;
     const review = teamReviewTotals.get(team);
+    // While viewing a complete unfiltered team list use its current rows for
+    // the badge too. Never replace a wider total with a partial or filtered page.
+    const scope = activeNeedsTeam === team && !NF.isFiltered(needsFilters) && !needsNewOnly && reviewFilters();
+    const files = scope && queriedReviews(scope);
+    const page = files && reviewQueryState();
+    const completeList = page && !page.loading && !page.error && !page.more && page.total === files.length && !review?.ownerOnly;
+    const unreadFiles = completeList ? files.filter(needsReviewAttention) : null;
     const source = splitKey(team).server;
     const incomplete = readGaps().some(gap => gap.source === source);
-    return { value: nonReview + (review?.value || 0), complete: !!review?.complete && !incomplete, ownerOnly: !!review?.ownerOnly, firstReviewName: review?.complete ? review.firstReviewName || '' : '' };
+    return { value: nonReview + (unreadFiles?.length ?? review?.value ?? 0), complete: !!review?.complete && !incomplete, ownerOnly: !!review?.ownerOnly, firstReviewName: unreadFiles ? unreadFiles[0]?.name || '' : review?.complete ? review.firstReviewName || '' : '' };
 }
 export function refreshTeamNeedsCount(team, force = false) {
     const previous = teamReviewTotals.get(team);

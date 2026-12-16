@@ -140,7 +140,13 @@ export function reviewGroups(rows) {
         const key = `${splitKey(row.team).server}:${row.session_id || row.produced_by || row.team}`;
         if (!groups.has(key)) groups.set(key, { name: row.produced_by || UNKNOWN_AGENT, rows: [], more: [] });
         const group = groups.get(key);
-        (group.rows.length < 10 ? group.rows : group.more).push(row);
+        group.rows.push(row);
+    }
+    for (const group of groups.values()) {
+        // Keep the only unread file out of overflow even when ten newer files are read.
+        if (group.rows.length <= 10) continue;
+        group.rows.sort((a, b) => Number(unreadFile(b)) - Number(unreadFile(a)));
+        group.more = group.rows.splice(10);
     }
     return [...groups.values()];
 }

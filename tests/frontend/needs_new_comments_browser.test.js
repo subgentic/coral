@@ -2,7 +2,7 @@
 // same row (the badge, the folder count and the heading agree). Opening the file at its thread clears it; another reply makes it unread again. A file with no news carries no marker. The server's rule (what
 // /api/needs-you counts, what the list says, what opening the comments clears) is in internal/server/routes; here the page's side, with the list and the comments stood in at its fetch. 1280 and 390.
 // #22094: Waiting on you is the Needs you ledger (needs_ledger.js): a file is an article.nl-row.nl-file in its goal group, its name the .nl-file-open button, unread shows .nl-new, a decided file's
-// line '.nl-body > .nl-meta' (the shared row's context line) reads 'Approved · N new comments', the list's count is the .nl-summary 'N items · M new'. Waiting on an agent and Saved are still tables.
+// line '.nl-body > .nl-meta' (the shared row's context line) reads 'Approved · N new comments', the list's count is the .nl-summary 'N items · M unread'. Waiting on an agent and Saved are still tables.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -80,7 +80,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.ok(!(await marker('Quiet file.txt')), 'a file with no news carries no marker');
                 assert.ok(await ev(`!!(${row('Replied file.txt')}).querySelector('.nl-new')`), 'the row is unread again (New)');
                 assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].filter(r => /Replied file/.test(r.textContent)).length`), 1, 'one row, not a second item');
-                assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').textContent`), /^4 items ?· 4 new/, 'the list\'s summary agrees');
+                assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').textContent`), /^4 items ?· 4 unread/, 'the list\'s summary agrees');
                 assert.ok(!(await ev(`window.__tagReads.includes('new comments')`)), 'the page asks for one list (for review), not a second one for news (#12097)');
                 // opening it at its thread clears it
                 await ev(`(${row('Replied file.txt')}).querySelector('.nl-file-open').click(); true`);

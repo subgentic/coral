@@ -30,7 +30,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`!!document.querySelector('.hub-join-requests')?.textContent.includes('hub.example.net')`, `${w}: the join card`, 10000);
             await settle(1500, 600);
             const n = await numbers();
-            const badge = Number(n.badge), sum = /^(\d+)\+? items?\s*· (\d+) new/.exec(n.summary || ''), phone = /^(\d+)\+? · (\d+) new$/.exec(n.phone || '');
+            const badge = Number(n.badge), sum = /^(\d+)\+? items?\s*· (\d+) unread/.exec(n.summary || ''), phone = /^(\d+)\+? · (\d+) unread$/.exec(n.phone || '');
             assert.equal(badge, 6, `${w}: the badge counts the three files, the two device notices and the join request: ${JSON.stringify(n)}`);
             assert.deepEqual((w < 768 ? phone : sum)?.slice(1).map(Number), [6, 6], `${w}: the list's head says the number the badge says, notices included: ${JSON.stringify(n)}`);
             if (process.env.PROBE) require('node:fs').appendFileSync(process.env.PROBE, w + ': ' + JSON.stringify(n) + '\n');

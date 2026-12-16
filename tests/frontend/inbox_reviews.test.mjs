@@ -6,6 +6,10 @@ const groups = M.reviewGroups([...Array.from({length:11},(_,i)=>row(i)),row(20,'
 assert.equal(groups.length,2,'same session on another server is a separate producer');
 assert.equal(groups[0].rows.length,10); assert.equal(groups[0].more.length,2,'same agent across teams shares its cap');
 assert.equal(groups[1].rows.length,1);
+const oldest = row(13);
+const [mixed] = M.reviewGroups([...Array.from({length:12}, (_,i) => ({...row(i), tags:['for review','read']})), oldest]);
+assert.equal(mixed.rows[0], oldest, 'the only unread review stays visible before applying the ten-file cutoff');
+assert.equal(mixed.more.length, 3);
 let artifacts = Array.from({length:201},(_,i)=>row(i+1)), writes = [], fail = false, failRead = false;
 let release, entered, slow = false, reads = 0;
 const started = new Promise(resolve => { entered = resolve; });

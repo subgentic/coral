@@ -33,7 +33,7 @@ for(const width of [1280,390]){
  try{await waitFor(`[...document.querySelectorAll('.needs-ledger .nl-file')].filter(n=>n.getClientRects().length).length===4`,'expanded question goal has four review files',15000);}catch(e){console.log(JSON.stringify({errors,dom:await ev(`document.querySelector('#group-table-view')?.textContent.slice(0,5000)`),requests:await ev('window.__requests')}));throw e;}
  assert.ok(await ev(`(()=>{const h=document.querySelector('.needs-ledger-toolbar .inbox-folder-head');return !h||(getComputedStyle(h).clipPath==='inset(50%)'&&h.getBoundingClientRect().height<=1)})()`),'legacy title and duplicate count stay visually hidden');
  await ev(`document.querySelector('.needs-ledger-toolbar .skip-link').click();true`);assert.ok(await ev(`document.activeElement.matches('.nl-row')`),'skip link reaches new rows');
- assert.match(await ev(`document.querySelector('.nl-summary').textContent`),/9 items.*4 new/,'summary keeps both unanswered permissions New despite an attempted read mark');
+ assert.match(await ev(`document.querySelector('.nl-summary').textContent`),/9 items.*4 unread/,'summary keeps both unanswered permissions New despite an attempted read mark');
  assert.equal(await ev(`document.querySelectorAll('.needs-ledger .nl-section, .needs-ledger .nl-subhead').length`),0,'one list: no sections and no subheads');
  const heads=await ev(`[...document.querySelectorAll('.nl-group-head')].map(h=>h.querySelector('.nl-title').textContent.replace(/^(#\\d+)/,'$1 ')+'|'+h.querySelector('.nl-group-toggle').getAttribute('aria-expanded'))`);
  assert.deepEqual(heads,['Checkout redesign: one page, guest checkout first|true','Checkout redesign: one page, guest checkout first|true','Spring sale emails (three sends)|false'],'goal heads newest first; a group with a prompt or a question opens, the files-only one folds: '+JSON.stringify(heads));
@@ -75,7 +75,7 @@ for(const width of [1280,390]){
  if(width===390) await ev(`document.querySelector('.nl-phone-count').click();true`);
  await setNeedsToggle(ev, waitFor, false);
  await waitFor(`document.querySelector('.needs-ledger')&&!document.querySelector('.nl-group-toggle')`,'None uses flat newest-first rows');
- assert.ok(await ev(`(()=>{const at=[...document.querySelectorAll('.nl-row .nl-when')].map(t=>Date.parse(t.dateTime));return at.every((n,i)=>!i||at[i-1]>=n)})()`),'flat rows keep strict time order');
+ assert.ok(await ev(`(()=>{const at=[...document.querySelectorAll('.nl-row .nl-when')].map(t=>({time:Date.parse(t.dateTime),unread:t.closest('.nl-row').classList.contains('ir-unread')}));return at.every((n,i)=>!i||(at[i-1].unread!==n.unread ? at[i-1].unread : at[i-1].time>=n.time))})()`),'flat rows put unread first and keep time order within both sections');
  assert.equal(await ev(`document.querySelectorAll('.nl-row').length`),9,'flat mode retains every underlying record');
  await ev(`window.__asks[0].may_no_longer_apply='task_completed';import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true))`);
  try { await waitFor(`document.querySelector('.needs-ledger')?.textContent.includes('The linked task is finished.')`,'stale task caution survives the redesigned question'); } catch(e) { console.log(JSON.stringify(await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'operator_asks.js');return {asks:m.operatorAsks(),fixture:window.__asks,words:document.querySelector('.needs-ledger')?.textContent}})()`))); throw e; }

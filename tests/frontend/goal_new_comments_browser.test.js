@@ -47,7 +47,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 assert.ok(await tagOn('Read goal with news'), 'a goal opened before, with news since, says New comments');
                 assert.ok(!(await tagOn('Read goal without news')), 'a read goal with no news carries none');
                 // one number: the unread rows are counted, a read goal with news again among them, a read one without news is listed and not counted
-                assert.equal(await ev(`(document.querySelector('${T} .nl-summary-new') || {}).textContent`), '· 3 new', 'the heading counts the goal with news, the other unread one, and the read one that has news again');
+                assert.equal(await ev(`(document.querySelector('${T} .nl-summary-new') || {}).textContent`), '· 3 unread', 'the heading counts the goal with news, the other unread one, and the read one that has news again');
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row, ${T} .goal-decision-card')].find(r => /Read goal without news/.test(r.textContent)).querySelector('.nl-new') === null`), 'the read goal without news is drawn read');
                 assert.ok(!(await ev(`[...document.querySelectorAll('${T} .nl-row, ${T} .goal-decision-card')].find(r => /Read goal with news/.test(r.textContent)).querySelector('.nl-new') === null`)), 'and the one with news is drawn unread');
                 // the Goals list

@@ -79,7 +79,7 @@ const { expandGoals } = require('./helpers/needs_ledger');
                 assert.ok(await ev(`!!(${row('Read me 2.txt')}).querySelector('.nl-new')`),'unopened file retains its readable New mark');
                 assert.ok(await ev(`[${row('Read me 1.txt')},${row('Read me 2.txt')}].every(r=>Number(getComputedStyle(r.querySelector('.nl-title')).fontWeight)>=600)`),'both read and unread file titles stay prominent');
                 assert.equal(await ev(`document.querySelector('.nl-summary>strong').textContent`),'3 items','summary counts all listed rows');
-                assert.match(await ev(`document.querySelector('.nl-summary-new').textContent`),/2 new/,'summary separately counts two unread rows');
+                assert.match(await ev(`document.querySelector('.nl-summary-new').textContent`),/2 unread/,'summary separately counts two unread rows');
                 assert.ok(await ev(`![...document.querySelectorAll('.nl-file .nl-meta')].some(n=>n.textContent.trim()==='read')`),'there is no redundant read pill');
                 const nc = await navCount(); assert.ok(nc !== null && /(^|\D)2( of \d+)?$/.test(nc), 'Needs you folder counts the two unread: '+nc);
                 const heights=await ev(`[${row('Read me 1.txt')},${row('Read me 2.txt')}].map(r=>r.getBoundingClientRect().height)`);

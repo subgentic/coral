@@ -73,7 +73,7 @@ const GOAL = 'We are starting a small open-source tool called Tidepool. It reads
                 return { asked: t.includes(${JSON.stringify(ASK)}), other: t.includes('may I delete the old table'), card: !!v.querySelector('.empty-state'), chip: chip ? chip.textContent.replace(/\\s+/g, ' ').trim() : null, count: count && count.getClientRects().length ? count.textContent : null, badge: badge ? badge.textContent : null }; })()`);
             check(q.asked && !q.other && !q.card, `${at}the question on the goal's own task is listed under its Goal filter, the other one is not, and there is no empty card: ${JSON.stringify(q)}`);
             check(q.chip && q.chip.startsWith('Goal: We are starting a small open-source tool called Tidepool'), `${at}the Goal filter shows as a chip: ${JSON.stringify(q.chip)}`);
-            if (mobile) { const m = /\u00b7 (\d+) new/.exec(q.count || ''); check(m && m[1] === q.badge, `${at}the header's new count is the badge's: header ${JSON.stringify(q.count)}, badge ${JSON.stringify(q.badge)}`); }
+            if (mobile) { const m = /\u00b7 (\d+) unread/.exec(q.count || ''); check(m && m[1] === q.badge, `${at}the header's new count is the badge's: header ${JSON.stringify(q.count)}, badge ${JSON.stringify(q.badge)}`); }
             const d = process.env.CORAL_SCREENSHOT_DIR; if (d) fs.writeFileSync(`${d}/needs-review-them-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
             if (q.chip) {
                 await ev(`[...document.querySelectorAll('.nl-phone-chips button, .list-bar-chips button')].find(b => b.getClientRects().length && /^Goal: /.test(b.textContent.trim())).click(); true`);

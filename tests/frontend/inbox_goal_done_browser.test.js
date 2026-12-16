@@ -144,7 +144,7 @@ const B = 'goal-done-' + Date.now().toString(36);
         await waitFor(`Number((document.getElementById('nav-tab-hub-inbox-badge') || {}).textContent || 0) === ${unreadBadge - 1}`, 'and out of the Inbox number', 10000);
         assert.equal((await doneRows()).length, 1, 'listed once');
         assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row')].find(tr => tr.dataset.needsKey.includes('goal_done:')).querySelector('.nl-new') === null`), 'the opened row is drawn read (needsUnread, QA #11983)');
-        assert.equal(await ev(`(document.querySelector('${T} .nl-summary-new') || {}).textContent`), '· 0 new', 'the heading counts what the badge counts: nothing unread (needsUnread)');
+        assert.equal(await ev(`(document.querySelector('${T} .nl-summary-new') || {}).textContent`), '· 0 unread', 'the heading counts what the badge counts: nothing unread (needsUnread)');
         assert.ok(await ev(`/^1 item(?!s)/.test(document.querySelector('.nl-summary').textContent)`), 'the All chip counts the one listed row (#16548)');
         const readSaved = JSON.parse((await root('GET', '/api/settings')).json.settings.goal_done_read);
         assert.equal(readSaved.length, 1);
