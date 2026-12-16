@@ -3,7 +3,7 @@
  * while the search box has words in it. Loaded when the list draws a team (group_cards.js asks for it, so the first paint carries none of these bytes); it also carries the team menu's Needs you item (#17781; a chip on the row until #22105), so the row adds no start-path import of its own. */
 import { browserLocal } from './safe_storage.js';
 import { registerActions } from './actions.js';
-import { redrawLiveList } from './list_hooks.js';
+import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { escapeHtml } from './utils.js';
 import { state } from './state.js';
 import { sessionTeamKey } from './server_base.js';
@@ -28,13 +28,33 @@ const searching = () => !!(document.getElementById('agent-search-input')?.value 
 const asleepLabel = n => `${n} asleep team${n === 1 ? '' : 's'}`;
 const row = (hide, n) => `<li class="teams-show-all teams-asleep-row" style="list-style:none;padding:var(--space-2, 8px) var(--space-3, 12px)"><button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="teams-show-all" aria-expanded="${hide ? "false" : "true"}">${escapeHtml(hide ? asleepLabel(n) : 'Hide asleep teams')}</button></li>`;
 
+// The order the list last drew, held while a person is working in it (task #26951, beta walk M1): the teams re-sorted by newest message every few seconds, so a right-click or a menu landed on another team. Held while the pointer is over the list, a menu is open or focus is inside it; the open team keeps its place whatever the sort says.
+let drawn = [];
+const held = () => { const l = liveListEl(); return !!l && (l.matches(':hover') || l.contains(document.activeElement) || [...l.querySelectorAll('.sidebar-kebab-menu')].some(m => m.style.display !== 'none')); };
+function keepOrder(ranked) {
+    const keys = ranked.map(e => e[0]), at = k => { const i = drawn.indexOf(k); return i < 0 ? 1e6 : i; };
+    let out = ranked;
+    if (held() && drawn.length) out = [...ranked].sort((a, b) => at(a[0]) - at(b[0])); // a team that is new goes after the ones in view (the sort is stable)
+    else if (state.selectedTeam && drawn.includes(state.selectedTeam) && keys.includes(state.selectedTeam)) { // the open team stays at its place; the others take the order the sort gave them
+        const open = ranked.find(e => e[0] === state.selectedTeam), rest = ranked.filter(e => e !== open);
+        rest.splice(Math.min(drawn.indexOf(state.selectedTeam), rest.length), 0, open);
+        out = rest;
+    }
+    drawn = out.map(e => e[0]);
+    return out;
+}
+const letGo = () => setTimeout(() => { if (!held()) redrawLiveList(); }, 0); // what was held is applied once the person leaves
+document.addEventListener('mouseout', e => { const l = liveListEl(); if (l && l.contains(e.target) && !(e.relatedTarget && l.contains(e.relatedTarget))) letGo(); });
+document.addEventListener('focusout', e => { const l = liveListEl(); if (l && l.contains(e.target)) letGo(); });
+
 /** The entries ([key, sessions]) to draw: active first, newest message first when the person set no order; the array carries the row under it (.row). A team of only asleep agents is behind the Asleep row at any number of teams. */
 export function pick(entries) {
     const open = state.selectedTeam, here = state.currentSession && sessionTeamKey(state.currentSession), ordered = _getGroupOrder().length > 0;
     const idle = entries.filter(([k, list]) => asleepOnly(list) && k !== open && k !== here);
-    const ranked = ordered
+    let ranked = ordered
         ? [...entries].sort((a, b) => asleepOnly(a[1]) - asleepOnly(b[1]))
         : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (newest(b[1]) - newest(a[1])));
+    if (!ordered) ranked = keepOrder(ranked); // a saved order (Move up / down) is the person's own
     const hide = !(showingAll() || searching()) && idle.length > 0, shown = hide ? ranked.filter(e => !idle.includes(e)) : ranked;
     shown.row = idle.length && !searching() ? row(hide, idle.length) : '';
     Object.assign(shown, { idle: searching() ? 0 : idle.length, hide }); // for a list that draws its own row (the phone drawer, #18744)
