@@ -4,6 +4,7 @@ import { state } from './state.js';
 import { inTeam } from './server_base.js';
 import { redrawLiveList } from './list_hooks.js';
 import { importOnce } from './import_once.js';
+import { showToast } from './utils.js';
 
 const WAKING_MAX_MS = 120000;
 const since = new Map();
@@ -41,3 +42,33 @@ export function wakingSince(team) {
 
 /** Every agent has reported, or the person left: the progress line is done. */
 export function stopWaking(team) { since.delete(team); }
+
+/** Sleep team was confirmed, and ending the terminals takes a few seconds: say so at once and dim the team's rows until the answer is in (task #27079). Returns what takes it all down again. */
+export function showGoingToSleep(team, label) {
+    const toast = showToast(`Putting team "${label}" to sleep…`, false, Infinity);
+    if (toast) toast.dataset.at = String(Number.MAX_SAFE_INTEGER); // it is about the request, not the page: a change of page does not take it away (notifications.js)
+    const q = v => `"${CSS.escape(String(v))}"`;
+    // the sidebar's rows carry the session id; the team page's agent rows carry the board name or the session id
+    const rows = state.liveSessions.filter(s => inTeam(s, team) && !s.archived && !s.sleeping && s.agent_type !== 'terminal')
+        .flatMap(s => [`[data-session-id=${q(s.session_id)}]`, ...[s.session_id, s.display_name].filter(Boolean).map(k => `.agents-row[data-row-key=${q(k)}]`)]);
+    const sheet = new CSSStyleSheet(); // a rule, not a class on each row: it holds through every redraw of the lists
+    if (rows.length) sheet.replaceSync(`${rows.join(',')}{opacity:.6;cursor:progress}`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    const say = pending => document.dispatchEvent(new CustomEvent('coral:team-going-to-sleep', { detail: { team, pending } }));
+    say(true);
+    let up = true;
+    return () => {
+        if (!up) return;
+        up = false;
+        toast?.remove();
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheet);
+        say(false);
+    };
+}
+
+/** What a Sleep that could not stop every terminal says: who, and the first reason in the server's words. Plain text. */
+export function teamSleepFailureWords(team, failed) {
+    const name = f => String(f.name || 'an agent');
+    const rest = failed.slice(1).map(name);
+    return `Team "${team}" is asleep, but Coral could not stop ${name(failed[0])}${failed[0].error ? `: ${String(failed[0].error)}` : ''}${rest.length ? `. Also not stopped: ${rest.join(', ')}` : ''}.`;
+}
