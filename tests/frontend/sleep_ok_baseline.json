@@ -264,6 +264,7 @@
   "folder_changes_browser.test.js": 3,
   "gdoc_share_browser.test.js": 1,
   "gear_menu_a11y_browser.test.js": 3,
+  "glossary_phone_tap_browser.test.js": 1,
   "goal_close_distill_offer_browser.test.js": 1,
   "goal_close_phone_browser.test.js": 1,
   "goal_closed_count_with_row_browser.test.js": 1,

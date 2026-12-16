@@ -1,0 +1,38 @@
+// A goal's page is drawn again when its tasks change. The keyboard stays on the control of a task row it was on (the row's check, its name), never jumping to the "State" filter (task #27135, Beta walk 3 item 5).
+// Real board, goal and tasks on the isolated dev server, at 1280.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { removeBoards } = require('./helpers/board_cleanup');
+const BASE = require('./test_base').BASE;
+const { coralReady } = require('./helpers/wait');
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const B = 'gf-' + Date.now().toString(36);
+    const api = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
+    const load = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); };
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await load('/');
+        assert.ok((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'orch', job_title: 'Orchestrator', session_name: 'o-' + B })).status < 300);
+        const g = await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Keep the keyboard', outcome: 'o', done_when: 'd' }); assert.equal(g.status, 201);
+        const G = g.body.id;
+        assert.equal((await api('PATCH', `/api/board/${B}/goals/${G}`, { subscriber_id: 'Operator', state: 'active' })).status, 200);
+        const add = async title => { const t = await api('POST', `/api/board/${B}/tasks`, { title, body: 'x', created_by: 'orch', priority: 'medium', assigned_to: 'Operator', goal_id: G }); assert.ok(t.status < 300, JSON.stringify(t)); return t.body.id || t.body.task.id; };
+        const T = await add('The task the keyboard is on'); await add('Another task');
+        await load(`/team/${B}/goals/${G}`);
+        const row = `#team-panel-goals .goal-list .ir-row[data-task-id="${T}"]`;
+        await waitFor(`!!document.querySelector('${row} [data-ir-ctl=select]')`, 'the task row and its check', 15000);
+        for (const [what, ctl] of [['the check', '[data-ir-ctl=select]'], ['the title', '.ir-name']]) {
+            await ev(`window.__old = document.querySelector('${row} ${ctl}'); window.__old.focus(); true`);
+            const title = 'Added while on ' + what;
+            await add(title);
+            await waitFor(`[...document.querySelectorAll('#team-panel-goals .goal-list .ir-name')].some(n => n.textContent.includes(${JSON.stringify(title)}))`, 'the page is drawn again with the new task', 30000);
+            await waitFor(`!window.__old.isConnected`, 'the old row is gone', 5000);
+            const held = await ev(`(() => { const a = document.activeElement; return { row: a.closest('.ir-row')?.dataset.taskId || null, is: a.matches('${ctl}'), what: a.tagName + ' ' + a.className + ' ' + (a.textContent || '').slice(0, 40) }; })()`);
+            assert.ok(held.row === String(T) && held.is, `the keyboard stays on ${what} of task ${T}: ${JSON.stringify(held)}`);
+        }
+        console.log('PASS a goal page redraw keeps the keyboard on the task row control it was on');
+    } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

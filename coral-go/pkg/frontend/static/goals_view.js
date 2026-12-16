@@ -119,7 +119,7 @@ function keepFocus(col, redraw) {
     const a = document.activeElement;
     const held = a && col && col.contains(a) && a !== col ? { sortKey: a.classList.contains('ir-sort') ? a.dataset.irCtl : a.classList.contains('dt-sort') ? a.dataset.key : '', sortSelect: a.classList.contains('dt-sortbar-select'), sortDir: a.classList.contains('dt-sortbar-dir'), filter: a.dataset.filter, goal: a.dataset.goalId, id: a.id, cls: a.className, text: a.textContent } : null;
     redraw();
-    if (!held) return;
+    if (!held || (col.contains(document.activeElement) && document.activeElement !== col)) return; // the redraw kept the keyboard itself (a task row's check)
     const all = [...col.querySelectorAll('button, [tabindex]')];
     const same = held.sortKey ? col.querySelector(`.ir-sort[data-ir-ctl="${CSS.escape(held.sortKey)}"], .dt-sort[data-key="${CSS.escape(held.sortKey)}"]`) : held.sortSelect ? col.querySelector('.dt-sortbar-select') : held.sortDir ? col.querySelector('.dt-sortbar-dir') : held.filter ? (col.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) || col.querySelector(`.filter-menu [data-filter="${CSS.escape(held.filter)}"]`)?.closest('.filter-menu')?.querySelector('.filter-menu-btn')) : held.goal ? col.querySelector(`[data-goal-id="${CSS.escape(held.goal)}"]`) : held.id ? col.querySelector(`#${CSS.escape(held.id)}`) : all.find(e => e.className === held.cls && e.textContent === held.text);
     (same || col.querySelector('.goals-chip[aria-pressed="true"]') || col.querySelector('.filter-menu-btn') || (col.classList.contains('goals-detail-col') ? col : col.querySelector('#goals-detail-title')))?.focus({ preventScroll: true }); // gone because it worked: the pressed chip in the list, the goal's heading in the detail

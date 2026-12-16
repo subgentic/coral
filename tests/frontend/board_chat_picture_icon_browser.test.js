@@ -20,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
         const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
         const glyph = [...add.children].find(shown);
         return { name: add.getAttribute('aria-label') || add.textContent.trim(), words: [...add.childNodes].filter(n => n.nodeType === 3 ? n.textContent.trim() : shown(n) && n.textContent.trim()).map(n => n.textContent.trim()),
-            before: getComputedStyle(add, '::before').content, glyph: glyph ? glyph.outerHTML.replace(/\\s+/g, ' ') : null, add: box(add), ta: box(ta), send: box(send), card: box(form.querySelector('.mb-post-card')),
+            before: getComputedStyle(add, '::before').content, glyph: glyph ? glyph.outerHTML.replace(/\\s+/g, ' ') : null, add: box(add), ta: box(ta), send: box(send), field: box(form.querySelector('.field-pictures')), picker: box(add.closest('.ac-picker')), card: box(form.querySelector('.mb-post-card')),
             hscroll: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -49,6 +49,17 @@ const { coralReady } = require('./helpers/wait');
                 const mid = m.add.t + m.add.h / 2;
                 check(mid > m.ta.t - 1 && mid < m.ta.b + 1 && m.add.l >= m.ta.r - 1 && m.add.r <= m.send.l + 1, `${at}: on the text's row, between the text and Send (not a row of its own): ${JSON.stringify({ add: m.add, ta: m.ta, send: m.send })}`);
                 check(!m.hscroll, `${at}: no horizontal scroll`);
+                if (mobile && view === 'Chat') check(Math.abs(m.field.t - m.picker.t) <= 1 && Math.abs(m.field.b - m.picker.b) <= 1 && Math.abs(m.field.r - m.picker.l) <= 1, `${at}: one box, both halves level: ${JSON.stringify({ field: m.field, picker: m.picker })}`);
+            }
+            // Chat on the phone is one outlined box: the two halves stay level with a draft of several lines, and the box goes back to one row when the placeholder changes under it (task #27135).
+            if (mobile) {
+                const level = async when => { const m = await measure(); check(Math.abs(m.field.t - m.picker.t) <= 1 && Math.abs(m.field.b - m.picker.b) <= 1, `390 Chat ${when}: one box, both halves level: ${JSON.stringify({ field: m.field, picker: m.picker })}`); return m; };
+                const ta = `document.getElementById('mb-post-input')`;
+                const frames = () => ev('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))'); // the box has been sized and laid out
+                await ev(`${ta}.value = 'one\\ntwo\\nthree'; true`); await frames(); await level('with three lines typed');
+                await ev(`${ta}.value = ''; ${ta}.placeholder = 'A placeholder long enough to wrap onto a second and a third line in this narrow box'; ${ta}.dispatchEvent(new Event('input')); true`); await frames();
+                await ev(`${ta}.placeholder = 'Message team…'; true`); await frames();
+                const m = await level('after the placeholder changes'); check(m.field.h <= 46, `390 Chat after the placeholder changes: back to one row, not ${m.field.h} px`);
             }
             check(views.Chat.glyph === views.Table.glyph, `${w}: Chat shows the Table's glyph: ${JSON.stringify([views.Chat.glyph, views.Table.glyph])}`);
             check(views.Chat.add.w === views.Table.add.w && views.Chat.add.h === views.Table.add.h, `${w}: Chat's control is the Table's size: ${JSON.stringify([views.Chat.add, views.Table.add])}`);

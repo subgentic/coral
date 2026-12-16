@@ -90,8 +90,8 @@
     /* The mock's input and picture picker form one pill; Send sits beside it. */
     #team-panel-messages .mb-board .mb-post-form .mb-post-card { padding: 0; gap: 0; border: 0; background: none; }
     #team-panel-messages .mb-board .mb-post-card > .field-pictures { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-right: 0; border-radius: var(--team-phone-pill-radius) 0 0 var(--team-phone-pill-radius); }
-    #team-panel-messages .mb-board .mb-post-card .mb-post-input { min-height: 22px; border: 0; border-radius: 0; }
-    #team-panel-messages .mb-board .mb-post-card > .ac-picker { box-sizing: border-box; height: 44px; align-self: flex-end; border: 1px solid var(--border); border-left: 0; border-radius: 0 var(--team-phone-pill-radius) var(--team-phone-pill-radius) 0; }
+    #team-panel-messages .mb-board .mb-post-card .mb-post-input { min-height: var(--control-touch-height, 44px); padding-block: 10px; margin-block: -10px; border: 0; border-radius: 0; background: none; } /* one line draws a 44 px box; the margins keep the 44 px target */
+    #team-panel-messages .mb-board .mb-post-card > .ac-picker { box-sizing: border-box; min-height: 44px; align-self: stretch; align-items: flex-end; border: 1px solid var(--border); border-left: 0; border-radius: 0 var(--team-phone-pill-radius) var(--team-phone-pill-radius) 0; }
     #team-panel-messages .mb-board .mb-post-card .ac-add-image { margin-block: 0; border: 0; background: none; }
     #team-panel-messages .mb-board .mb-post-card .mb-post-send-btn { width: auto; min-width: 60px; min-height: 44px; height: auto; margin: 0 0 0 8px; padding: 0 10px; }
     #team-panel-messages .board-phone-picks > .filter-menu:first-child .filter-menu-btn { color: var(--link-text); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.15); }
