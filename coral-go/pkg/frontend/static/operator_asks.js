@@ -109,8 +109,8 @@ export function refreshOperatorAsks(force = false) {
         });
         await prepareAskReviews(next);
         asks = next.filter(a => !(gone.get(askKey(a)) >= read && gone.get(askKey(a)) < Infinity)); // the same rows or new ones: the list is drawn again either way
-        fire();
-    }).catch(() => {}).finally(() => { pending = null; });
+        // Clear pending before notifying the Inbox so it can check a revision that arrived during the read (#27050).
+    }).finally(() => { pending = null; }).then(fire).catch(() => {});
     return pending;
 }
 

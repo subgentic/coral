@@ -1,6 +1,6 @@
 // Task #26638 (coral-hub: GET /api/board/{project}/glossary about 95 times a minute through the Hub, each a closed-route 404): a failed glossary read is remembered.
 // A 404 is not asked again for 10 minutes, a 500 or a network error not for 30 s, and a fresh read (the Glossary page) does not get past it; words are read again
-// after 30 s, with the ETag. The clock is the test's own (Date.now), so nothing waits.
+// on a change event for that team. The clock is the test's own (Date.now), so nothing waits.
 import assert from 'node:assert/strict';
 import {installDom,importUi} from './helpers/jsdom_env.mjs';
 installDom({mode:'local'});
@@ -30,6 +30,13 @@ console.log('PASS a network error is remembered for 30 s');
 
 calls=0;let seen=[];globalThis.fetch=async(u,o)=>{calls++;seen.push(o?.headers?.['If-None-Match']||'');return calls===1?new Response(JSON.stringify({words:[{id:1,term:'slice'}]}),{headers:{ETag:'"v1"'}}):new Response(null,{status:304});};
 assert.equal((await read('team')).length,1);for(let i=0;i<20;i++)await read('team');
-assert.equal(calls,1,'words are kept 30 s');
-now+=31_000;assert.equal((await read('team')).length,1);assert.equal(calls,2);assert.deepEqual(seen,['','"v1"'],'then asked again with the ETag');
-console.log('PASS words are read at most once per 30 s, then with the ETag');
+now+=3600_000;
+assert.equal((await read('team')).length,1);
+document.dispatchEvent(new CustomEvent('coral-glossary-changed',{detail:{server:'local',board:'other'}}));
+await read('team');
+assert.equal(calls,1,'words survive idle time and changes on other teams');
+document.dispatchEvent(new CustomEvent('coral-glossary-changed',{detail:{server:'local',board:'team'}}));
+assert.equal((await read('team')).length,1);
+assert.equal(calls,2);assert.deepEqual(seen,['','"v1"'],'a change revalidates only that team');
+now+=3600_000;await read('team');assert.equal(calls,2,'a 304 is cached for the rest of the page too');
+console.log('PASS team glossary stays cached until its change event');

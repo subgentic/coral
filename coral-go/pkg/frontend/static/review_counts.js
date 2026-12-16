@@ -84,6 +84,19 @@ function takeInboxRev() {
         if (was && Object.keys(applied).some(k => was[k] !== applied[k])) update?.();
     }, applied ? DEBOUNCE_MS : 0); // the first signatures are taken at once: they only say where the lists stand
 }
+// Every board post moves waiting (a reply may end a wait), and the feed carries only a signature for asks, not the rows.
+// Keep the first change prompt. During a burst, leave readAs untouched until the trailing check so the latest list wins
+// even if the feed goes quiet. Comments and explicit user actions can still refresh immediately (#27050).
+const nextRead = { asks: 0, waiting: 0 }, trailing = {};
+function deferBurst(kind) {
+    const delay = nextRead[kind] - Date.now();
+    if (delay > 0) {
+        trailing[kind] ??= setTimeout(() => { delete trailing[kind]; update?.(); }, delay);
+        return true;
+    }
+    nextRead[kind] = Date.now() + 4000;
+    return false;
+}
 const FAILED = {}; // a list whose last read failed: back on its own time (and back-off) until a read succeeds
 /** Whether a list read at `at` is current: by its own `ms` without signatures; with them, until one of its kinds moved or SAFETY_MS passed. A list whose read failed
  * waits its own `ms` again (its back-off), not for the next move. Callers ask last, so a "not current" is a read, which is current as of the signatures now. */
@@ -91,12 +104,13 @@ state.inboxFresh = (kinds, at, ms) => {
     kinds = [].concat(kinds);
     // Signatures speak only while the feed is open: one that dropped (a network blip, a restart, a page that detached it) moves nothing, so each list keeps its own time until it is back (task #24695).
     if (!applied || state.coralWs?.readyState !== 1 || isCloud() || state.servers?.length || !kinds.every(k => k in applied)) return Date.now() - at < ms;
-    let moved = false, failed = false;
+    let moved = null, failed = false;
     for (const k of kinds) {
         if (readAs[k] === FAILED) failed = true;
         else if (!(k in readAs)) readAs[k] = applied[k]; // read before the first signatures: that read counts as of them
-        else if (readAs[k] !== applied[k]) moved = true;
+        else if (readAs[k] !== applied[k]) moved = moved ? 'multiple' : k;
     }
+    if (at && !failed && (moved === 'asks' || moved === 'waiting') && deferBurst(moved)) return true;
     const fresh = !!at && Date.now() - at < (failed ? ms : moved ? 0 : SAFETY_MS);
     if (!fresh) for (const k of kinds) readAs[k] = applied[k];
     return fresh;

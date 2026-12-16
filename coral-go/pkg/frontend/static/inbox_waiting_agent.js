@@ -56,9 +56,14 @@ export const titleOf = it => String(it.title || (it.kind === 'comment_sent' ? (i
 export function load({ force = false, onChange = null } = {}) {
     if (onChange) redraw = onChange;
     if (inflight || (!force && state.inboxFresh(['waiting', 'comments'], readAt, FRESH_MS))) return inflight;
+    const rev = state.inboxRev;
     inflight = (isCloud() ? Promise.reject(new Error('hub')) : serverFetch(LOCAL_SERVER, '/api/waiting-on-agent')).then(async r => { if (!r.ok) throw new Error(String(r.status)); const d = await r.json(); return Array.isArray(d?.items) ? d.items : []; })
         .then(got => { const was = JSON.stringify([items, failed]); items = got; failed = false; return was !== JSON.stringify([items, failed]); }, () => { state.inboxFailed?.(['waiting', 'comments']); const was = failed; failed = true; items = []; return !was; })
-        .then(changed => { readAt = Date.now(); inflight = null; if (changed) redraw(); });
+        .then(changed => {
+            readAt = Date.now(); inflight = null;
+            if (changed) redraw();
+            if (rev !== state.inboxRev) load(); // recheck any trailing update that arrived during the read
+        });
     return inflight;
 }
 export const forget = () => { readAt = 0; };
