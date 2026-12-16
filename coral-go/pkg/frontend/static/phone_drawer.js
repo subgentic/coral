@@ -84,7 +84,7 @@ function drawTeams(host) {
     }
     const rows = shown.map(([k, list]) => row('group', teamLabel(k), list.filter(inView).length, () => window.openTeamPage?.(k), false, { noun: 'awake agent' })); // the agents awake, as the agent list's team header counts them (task #22343; the Operator, task #22328: "count only the awake agents")
     if (shown.idle) { // the row under the teams: the choice is the list's own, remembered in this browser
-        const b = row('expand_more', shown.hide ? `Asleep · ${shown.idle}` : 'Hide asleep teams', 0, e => { e.stopPropagation(); loadedModule('./active_teams.js')?.toggleShowAll(); drawTeams(host); host.querySelector('.nav-drawer-teams-all')?.focus(); }); // the drawer stays open for it (a choice closes it: nav_tabs.js)
+        const b = row('expand_more', shown.hide ? `${shown.idle} asleep team${shown.idle === 1 ? '' : 's'}` : 'Hide asleep teams', 0, e => { e.stopPropagation(); loadedModule('./active_teams.js')?.toggleShowAll(); drawTeams(host); host.querySelector('.nav-drawer-teams-all')?.focus(); }); // the drawer stays open for it (a choice closes it: nav_tabs.js)
         b.classList.add('nav-drawer-teams-all'); b.setAttribute('aria-expanded', shown.hide ? 'false' : 'true');
         rows.push(b);
     }

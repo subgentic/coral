@@ -41,7 +41,7 @@ const SESSIONS = [
             const order = await ev(`[...document.querySelectorAll('li.session-board-card, li.session-group-header[data-group-name]')].filter(li => !li.closest('.board-card-agents')).map(li => li.dataset.groupName || li.querySelector('.board-card-header').dataset.groupName)`);
             assert.deepEqual(order, ['alpha', 'wf:Nightly', 'wf:Weekly', 'folder-a', 'folder-b'], JSON.stringify(order));
             await waitFor(`!!document.querySelector('li.teams-asleep-row button')`, 'the Asleep row (the module loads, then the list is drawn again)', 8000);
-            assert.equal(await ev(`document.querySelector('li.teams-asleep-row button').textContent.trim()`), 'Asleep · 1');
+            assert.equal(await ev(`document.querySelector('li.teams-asleep-row button').textContent.trim()`), '1 asleep team');
             await ev(`document.querySelector('li.teams-asleep-row button').click(); true`); // one click opens it: the sleeping team follows the active one
             await waitFor(`document.querySelectorAll('li.session-team-group').length === 2`, 'the Asleep group opens', 5000);
         });

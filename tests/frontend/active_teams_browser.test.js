@@ -33,7 +33,7 @@ const IDLE = ['cli-msg-1', 'cli-msg-2', 'orch-notify-1', 'orch-notify-2', 'old-b
             await waitFor(`document.querySelectorAll('li.session-team-group').length >= 3`, at + 'the team cards', 10000);
             await waitFor(`${ROW}.length > 0`, at + 'the Show all teams row (the module loads, then the list is drawn again)', 10000);
             assert.deepEqual(await ev(NAMES), ['beta', 'alpha', 'gamma'], at + 'only the active teams, the newest message first');
-            assert.equal(await ev(ROW), 'Asleep · 5', at + 'the row says how many are left out');
+            assert.equal(await ev(ROW), '5 asleep teams', at + 'the row says how many are left out');
             assert.equal(await ev(`document.querySelector('li.teams-show-all button').getAttribute('aria-expanded')`), 'false');
             // open team: listed even when idle
             await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(m => { m.state.selectedTeam = 'old-board'; return window._coralSetLiveSessions(${JSON.stringify(SESSIONS)}); }).then(() => true)`);
@@ -50,7 +50,7 @@ const IDLE = ['cli-msg-1', 'cli-msg-2', 'orch-notify-1', 'orch-notify-2', 'old-b
             await ev(`window.switchNavTab('agents'); true`); await draw(SESSIONS);
             await waitFor(`${ROW} === 'Hide asleep teams'`, at + 'the choice kept after a reload', 10000);
             await ev(`document.querySelector('li.teams-show-all button').click(); true`);
-            await waitFor(`${ROW} === 'Asleep · 5'`, at + 'back to the active teams', 5000);
+            await waitFor(`${ROW} === '5 asleep teams'`, at + 'back to the active teams', 5000);
             assert.deepEqual(await ev(NAMES), ['beta', 'alpha', 'gamma']);
             // searching lists every team that matches, idle or not
             await ev(`(() => { const i = document.getElementById('agent-search-input'); i.value = 'cli-msg'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
@@ -59,7 +59,7 @@ const IDLE = ['cli-msg-1', 'cli-msg-2', 'orch-notify-1', 'orch-notify-2', 'old-b
             // at any count a team of only asleep agents is behind the Asleep row (task #26576)
             await ev(`(() => { const i = document.getElementById('agent-search-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await draw(SESSIONS.filter(s => ['cli-msg-1', 'alpha', 'beta', 'gamma'].includes(s.board_project)));
-            await waitFor(`${ROW} === 'Asleep · 1'`, at + 'four teams: the idle one is behind the Asleep row', 5000);
+            await waitFor(`${ROW} === '1 asleep team'`, at + 'four teams: the idle one is behind the Asleep row', 5000);
             assert.equal((await ev(NAMES)).length, 3, at + 'the three active teams are listed');
             await ev(`localStorage.removeItem('coral-teams-show-all'); true`);
             console.log('PASS ' + at + 'active teams first, idle ones behind Show all teams, kept per browser, open and searched teams listed');
