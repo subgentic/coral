@@ -54,6 +54,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/live/links/{id}/viewers/{vid}/remove": "remove a person who can watch a Coral Live link",
 	"DELETE /api/board/{project}/glossary/{id}":      "remove a word of a team's glossary (#24907)",
 	"POST /api/board/{project}/glossary/{id}/seen":   "mark a new glossary word seen (#24907)",
+	"GET /api/glossaries":                            "all team glossaries for the dashboard (#27074)",
 	"POST /api/board/{project}/glossary/ask":         "ask the author of a post what a word means (#24907)",
 	"GET /api/merges":                                "read the Merges view: approved changes joined to git, for the Operator (#24502)",
 	"GET /api/filesystem/trust-probe":                "check project configuration names before choosing folder trust",

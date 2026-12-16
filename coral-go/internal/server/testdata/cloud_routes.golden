@@ -216,6 +216,7 @@ GET /api/filesystem/trust-probe never
 GET /api/folder-tags view
 GET /api/folder-tags/{folderName} view
 GET /api/gdoc/status never
+GET /api/glossaries view
 GET /api/goal-links never
 GET /api/goals view
 GET /api/goals/metrics view
