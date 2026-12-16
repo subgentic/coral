@@ -2,6 +2,7 @@ package resources
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -15,6 +16,32 @@ func Steer(all []resourcequeue.Status, resource string, granted bool, via string
 	if granted || via == "hook" {
 		return ""
 	}
+	if s := poolSteer(all, resource); s != "" {
+		return s
+	}
+	return overflowSteer(all, resource)
+}
+
+// overflowSteer is what a waiting claim is told when a box named as overflow (OverflowFor, #27099) for its resource, or for a pool its resource is in, has a free slot and no line. Coral does not send the run there.
+func overflowSteer(all []resourcequeue.Status, resource string) string {
+	names := []string{resource}
+	for _, p := range all {
+		if containsString(p.Resource.Members, resource) {
+			names = append(names, p.Resource.Key)
+		}
+	}
+	for _, o := range all {
+		free := o.Resource.Slots - len(o.Holders)
+		if o.Resource.Key == resource || free <= 0 || len(o.Queue) > 0 || !slices.ContainsFunc(names, func(n string) bool { return containsString(o.Resource.OverflowFor, n) }) {
+			continue
+		}
+		return fmt.Sprintf("Coral: %s has a line, and %s is free (%d of %d slots). Coral does not send your run there: coral-board resource info %s says how to run on it by hand. Your place in %s is kept until you release it.",
+			resource, o.Resource.Key, free, o.Resource.Slots, o.Resource.Key, resource)
+	}
+	return ""
+}
+
+func poolSteer(all []resourcequeue.Status, resource string) string {
 	by := map[string]resourcequeue.Status{}
 	for _, st := range all {
 		by[st.Resource.Key] = st

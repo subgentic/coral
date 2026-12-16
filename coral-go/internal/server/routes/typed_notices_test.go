@@ -50,6 +50,7 @@ func TestTypedNoticeCensus(t *testing.T) {
 		typedcensus.C("single agent dismissed", typedAgentAskDismissed("Which database?"), typedAgentAskDismissed(h)),
 		typedcensus.C("dialog timeout", dialogTimeoutNotice, dialogTimeoutNotice),
 		typedcensus.C("auto recommend", autoRecommendNotice, autoRecommendNotice),
+		typedcensus.C("resource place skipped", skippedPlaceText("mac-heavy"), skippedPlaceText(h)),
 		typedcensus.C("run finished", finishedRunText("mac-heavy", nil), finishedRunText(h, nil)),
 		typedcensus.C("run finished with an exit", finishedRunText("mac-heavy", &exitOne), finishedRunText(h, &exitOne)),
 	}
@@ -91,6 +92,7 @@ func TestEveryTypedSenderIsInTheCensus(t *testing.T) {
 		typedcensus.S("board_task_edit.go", `taskClaimNudge(`, 4, "census"),
 		typedcensus.S("board_task_flow.go", `taskClaimNudge(`, 1, "census"),
 		typedcensus.S("board_waits.go", `sessionName, text); err`, 1, "WakeWaitingAgent: forwards the text of its caller, finishedRunText (census: run finished, #24452)"),
+		typedcensus.S("board_waits.go", `skippedPlaceText(resource)); err`, 1, "TellSkippedPlace: skippedPlaceText (census: resource place skipped, #27099)"),
 		typedcensus.S("board_waits.go", `nudge); err`, 2, "typedMessageWaitResolved, typedTaskWaitResolved (census)"),
 		typedcensus.S("claude_artifact_nudge.go", `text, what)`, 1, "the nudger's deliver: forwards claudeArtifactNudgeText"),
 		typedcensus.S("claude_artifact_nudge.go", `claudeArtifactNudgeText`, 1, "census: artifact reminder"),

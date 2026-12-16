@@ -40,7 +40,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
   resource release <name>                         Give the slot back, or leave the line
   resource renew <name>                           A full lease from now
-  resource define <name> (--slots N | --pool a,b) [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... --description "what it runs, how to reach it, its rules"
+  resource define <name> (--slots N | --pool a,b) [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... [--overflow-for a,b] --description "what it runs, how to reach it, its rules"
                                                   The Operator or an Orchestrator: make or change a resource
   resource setup <box>... [--pool NAME] [--dry-run]
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
@@ -168,6 +168,7 @@ type resView struct {
 	Description string                  `json:"description"`
 	Facts       map[string]string       `json:"facts"`
 	Weight      int                     `json:"weight"`
+	OverflowFor []string                `json:"overflow_for"`
 	Needs       []string                `json:"needs"`
 	Match       []string                `json:"match"`
 	Handouts    []resourcequeue.Handout `json:"handouts"` // task #24837: what each slot hands its holder
@@ -297,6 +298,9 @@ func resourceInfo(rest []string) {
 			line += "  needs: " + strings.Join(v.Needs, " ")
 		}
 		fmt.Println(plainText(line))
+	}
+	if len(v.OverflowFor) > 0 {
+		fmt.Println(plainText("  overflow for: " + strings.Join(v.OverflowFor, ", ")))
 	}
 	howTo(v, 6)
 	for _, l := range orphanLines(v) {
@@ -805,6 +809,7 @@ func resourceDefine(rest []string) {
 	weight := fs.Int("weight", 0, "its share when a pool spreads work: the cores lent to tests (default 1)")
 	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's runs at once, an Orchestrator's waits for the Operator's approval; "none" clears it`)
 	prelude := fs.String("prelude", "", `the Operator only, at this computer: shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
+	overflow := fs.String("overflow-for", "", `comma-separated resources whose waiting claimants are told this one has a free slot (a box run by hand); "none" clears it`)
 	var facts, needs listFlag
 	fs.Var(&facts, "facts", `what the box can run, name=value (repeat for more): os=linux, go=1.26, cores=16`)
 	fs.Var(&needs, "needs", `on a pool: what a command it claims needs of the box that runs it (repeat): os=linux, go>=1.26, os!=windows`)
@@ -861,6 +866,9 @@ func resourceDefine(rest []string) {
 			fm[k] = v
 		}
 		body["facts"] = fm
+	}
+	if *overflow != "" {
+		body["overflow_for"] = strings.Split(*overflow, ",")
 	}
 	if len(needs) > 0 {
 		body["needs"] = []string(needs)
