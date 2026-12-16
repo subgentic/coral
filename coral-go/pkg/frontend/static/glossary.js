@@ -14,7 +14,7 @@ const el = (tag, cls, value) => { const n = document.createElement(tag); n.class
 export const meaningsOn = () => browserLocal.get(storeKey('coral-glossary-show')) !== 'false';
 export function setMeanings(on) { browserLocal.set(storeKey('coral-glossary-show'), String(on)); closeCard(); redrawAll(); }
 function closeCard(focus = false) { clearTimeout(openTimer); clearTimeout(closeTimer); card?.remove(); card = null; const back = anchor && (wordsOf.get(anchor)?.focusNode || anchor); anchor = null; if (focus && back?.isConnected) { restoringFocus = true; back.focus(); restoringFocus = false; } }
-window.addEventListener('resize', () => closeCard());
+window.addEventListener('resize', () => closeCard(card?.contains(document.activeElement)));
 function laterClose() { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => closeCard(), 180); }
 async function showCard(node) {
     const info = wordsOf.get(node); if (!info || !node.isConnected || !meaningsOn()) return;
@@ -61,11 +61,18 @@ function draw(root, ctx, words, options) {
         const value = !p.hidden && style.display !== 'none' && style.visibility !== 'hidden' && visible(p.parentElement);
         visibility.set(p, value); return value;
     };
+    const closedDetails = p => {
+        for (let d = p.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) {
+            const summary = [...d.children].find(n => n.tagName === 'SUMMARY');
+            if (!summary?.contains(p)) return true;
+        }
+        return false;
+    };
     while (walk.nextNode()) {
         const n = walk.currentNode, p = n.parentElement;
         // Do not force layout after unwrapping another row. Hidden text is excluded
         // structurally; offscreen list rows are scheduled by IntersectionObserver.
-        if (!visible(p) || p.closest('[aria-hidden="true"]')) { nodes.push(null); continue; }
+        if (!visible(p) || p.closest('[aria-hidden="true"]') || closedDetails(p)) { nodes.push(null); continue; }
         if (p.closest('code,pre,a,input,textarea,select,script,style,[contenteditable],.material-icons,.glossary-card')) { nodes.push(null); continue; }
         if (options.selector && !p.closest(options.selector)) { nodes.push(null); continue; }
         if (p.closest('button') && !p.closest('.ir-name,.goals-detail-title,.board-task-title,.mb-row-snippet')) { nodes.push(null); continue; }
@@ -126,8 +133,6 @@ export async function decorateGlossary(root, ctx, options = {}) {
     // Keep its word controls (and focus) instead of unwrapping them again.
     if (old && old.ctx.server === ctx.server && old.ctx.board === ctx.board && JSON.stringify(old.options) === JSON.stringify(options)) {
         await old.refresh(true);
-        const focused = document.activeElement;
-        if (focused?.matches('.glossary-word') && root.contains(focused)) await showCard(focused);
         return;
     }
     old?.observer.disconnect(); old?.viewport?.disconnect(); clearTimeout(old?.timer);
@@ -140,7 +145,17 @@ export async function decorateGlossary(root, ctx, options = {}) {
         const words = await readGlossary(ctx.server, ctx.board).catch(() => []);
         if (bindings.get(root) !== binding) return;
         const signature = drawnFor(root, ctx, words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
-        binding.observer.disconnect(); draw(root, ctx, words, options); binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+        const active = document.activeElement;
+        const focusedWord = [...root.querySelectorAll('.glossary-word')].find(n => n === active || wordsOf.get(n)?.focusNode === active);
+        const focusInfo = wordsOf.get(focusedWord), cardInfo = root.contains(anchor) ? wordsOf.get(anchor) : null;
+        binding.observer.disconnect(); draw(root, ctx, words, options);
+        const replacement = info => info && [...root.querySelectorAll('.glossary-word')].find(n => wordsOf.get(n)?.word.term === info.word.term && wordsOf.get(n)?.word.id === info.word.id);
+        if (focusInfo) {
+            const n = replacement(focusInfo), target = n && (wordsOf.get(n)?.focusNode || n);
+            if (target) { restoringFocus = true; target.focus(); restoringFocus = false; }
+        }
+        if (cardInfo) { const next = replacement(cardInfo); if (next) anchor = next; else closeCard(); }
+        binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     };
     const opening = r => r.type === 'attributes' && r.target === root; // the row opened or closed (a phone marks an open row's words only): drawn again if that changes what is drawn
     const mine = r => { // only a change in the words it reads or the nodes that bring them (task #26758): a time or a count ticking elsewhere in the row leaves the drawn words alone
