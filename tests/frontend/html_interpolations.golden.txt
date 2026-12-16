@@ -331,8 +331,6 @@
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	attrs(t)
 2	phone_teams.js	avatar(t.name)
-1	phone_teams.js	dotClass(0, st)
-1	phone_teams.js	dotClass(t.needs, st)
 1	phone_teams.js	lead
 1	phone_teams.js	pulse(t)
 1	phone_teams.js	pulseHtml(t)

@@ -35,7 +35,7 @@
     .pt-muted-seg { color: var(--text-muted); }
     .pt-sep { color: var(--text-muted); opacity: 0.7; }
     .phone-solo-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team sheet's agent rows keep their initial tile */
-    .phone-team-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: var(--success); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team chat header's tile (the Teams list drops it) */
+    .phone-team-avatar { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team chat header's tile (the Teams list drops it) */
     .phone-team-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
     .phone-team-copy strong { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: 20px; overflow-wrap: anywhere; }
     .phone-team-row.needs-you .phone-team-copy strong { font-weight: var(--fw-strong); }
@@ -80,7 +80,6 @@
     .phone-team-sheet-agent.is-current { background: color-mix(in srgb, var(--accent) 12%, var(--bg-secondary)); border-color: var(--accent); }
     .phone-team-sheet-agent.is-current small, .phone-team-sheet-agent.is-current .phone-team-agent-state { color: var(--accent); }
     .phone-team-agent-state { color: var(--text-muted); font-size: var(--fs-base); white-space: nowrap; }
-    .phone-team-avatar { position: relative; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
     .phone-team-avatar::after { content: ''; position: absolute; width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); border: 2px solid var(--bg-secondary); right: -2px; bottom: -2px; }
 }
 
