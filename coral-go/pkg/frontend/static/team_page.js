@@ -1,4 +1,5 @@
 import { openTask } from './task_navigation.js';
+import { noteBack, putBack } from './back_place.js';
 import { menuMove } from './menu_keys.js';
 /* The team page (#7453, UI/UX's one team page): the page a team's row opens. Its header (the team's name and ONE status, Add agent and More) and its tab strip (Goals, Messages, Tasks, Agents, Artifacts, Knowledge, Settings) never move; under them
  * is the tab's table or an item's page (a goal's, a task's) with a link back that returns the focus to the row; documents open in the detail pane on the right (detail_pane.js). The address follows: /team/<name>/<tab>[/<n>].
@@ -578,6 +579,7 @@ async function openTaskById(id) {
     const fromGoal = /^\/team\/.+\/goals\/\d+$/.test(String(history.state?.prev || '').split('?')[0]);
     const { shortLabel } = await importOnce('./inbox_back_label.js');
     const backLabel = fromGoal ? (shortLabel(history.state?.from) || 'Goal') : 'Tasks';
+    if (!fromGoal) noteBack(`team:${team}:tasks`, origin.querySelector(`.ir-row[data-task-id="${Number(id)}"]`)); // Back or the arrow brings the reader to this row, in place (task #26991)
     origin.hidden = true;
     host.hidden = false;
     (full ? m.renderTaskPage : m.renderTaskGone)(host, full || { id }, {
@@ -627,9 +629,10 @@ function closeItem(restoreFocus) {
     $('team-panel-item')._taskConversation = null;
     $('team-panel-item').replaceChildren();
     origin.hidden = false;
+    const kept = kind === 'task' && putBack(`team:${S.team}:tasks`, origin); // by the arrow or by Back: the list where it was, the keyboard on the row (task #26991)
     if (restoreFocus && kind === 'agent') importOnce('./team_agents_page.js').then(m => m.focusAgentRow(id));
     else if (restoreFocus) {
-        note(here(S.team, 'tasks')); importOnce('./team_tasks_page.js').then(m => { if (!m.focusTaskRow(id)) $('team-tab-tasks')?.focus(); });
+        note(here(S.team, 'tasks')); if (!kept) importOnce('./team_tasks_page.js').then(m => { if (!m.focusTaskRow(id)) $('team-tab-tasks')?.focus(); });
     }
 }
 

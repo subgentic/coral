@@ -12,6 +12,7 @@ import { onGoalsSeq } from './goals_feed.js';
 import { pollEvery } from './overload.js';
 import { toGoalList, mergeGoalLists, errorOf, LIST_PATH } from './goals_adapter.js';
 import { importOnce } from './import_once.js';
+import { noteBack, putBack } from './back_place.js';
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const DT = await importOnce('./data_table.js'); // the one table (#7743): the goal's column is its folded form
 const { el } = DT;
@@ -247,6 +248,7 @@ export function openGoalWhenKnown(id) {
 }
 
 export function openGoal(id, focus = false) {
+    if (!model.openId && root) noteBack(`goals:${model.project}`, root.querySelector(`.goal-card[data-goal-id="${Number(id)}"], .goal-decision-head[data-goal-id="${Number(id)}"]`)); // opened from the list: Back or the arrow brings the reader to its row, in place (task #26991)
     model.openId = id;
     if (layout === 'page') hooks.onItem?.(id);
     draw();
@@ -259,7 +261,7 @@ export function closeGoal() {
     model.openId = 0;
     if (layout === 'page') hooks.onItem?.(0);
     draw();
-    (root.querySelector(`.goal-card[data-goal-id="${id}"]`) || root.querySelector(`.goal-decision-head[data-goal-id="${id}"] .ir-name`))?.focus();
+    if (!putBack(`goals:${model.project}`, root)) (root.querySelector(`.goal-card[data-goal-id="${id}"]`) || root.querySelector(`.goal-decision-head[data-goal-id="${id}"] .ir-name`))?.focus();
 }
 
 /** The goal page's own id (0 on the list): the team page asks it to put the address and the Back button right. */
