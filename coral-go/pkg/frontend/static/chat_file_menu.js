@@ -105,10 +105,19 @@ async function openRefInBrowser(ref) {
 
 // The open file menu (at most one): looked up by reference, not by a selector over the whole page on every key and every scroll of anything (#4985).
 let openFileMenu = null;
-function closeFileRefMenu() {
+let openFileMenuOpener = null;
+function focusRef(el) {
+    if (!el?.isConnected) return;
+    if (el.tabIndex < 0) el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+}
+function closeFileRefMenu({ restoreFocus = false } = {}) {
     if (!openFileMenu) return;
+    const opener = openFileMenuOpener;
     openFileMenu.remove();
     openFileMenu = null;
+    openFileMenuOpener = null;
+    if (restoreFocus) focusRef(opener);
 }
 
 // The file options menu, anchored under the clicked reference. The path is
@@ -147,6 +156,7 @@ export async function showFileRefMenu(el) {
         <button type="button" class="menu-item" role="menuitem" data-action="copy"><span class="material-icons" aria-hidden="true">content_copy</span>${artifactRef ? 'Copy artifact URI' : 'Copy path'}</button>`;
     document.body.appendChild(menu);
     openFileMenu = menu;
+    openFileMenuOpener = el;
 
     const r = el.getBoundingClientRect();
     const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -158,9 +168,10 @@ export async function showFileRefMenu(el) {
     menu.addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-action]");
         if (!btn) return;
+        const opener = openFileMenuOpener;
         closeFileRefMenu();
-        if (btn.dataset.action === "preview") window.openFilePreview?.(filepath, line);
-        else if (btn.dataset.action === "edit") window.openFileEdit?.(filepath, line);
+        if (btn.dataset.action === "preview") window.openFilePreview?.(filepath, line, { opener });
+        else if (btn.dataset.action === "edit") window.openFileEdit?.(filepath, line, { opener });
         else if (btn.dataset.action === "browser") { if (!browserClosed()) openRefInBrowser(ref); }
         else if (btn.dataset.action === "reveal") revealRef(ref);
         else if (btn.dataset.action === "editor") openRefInEditor(ref, editors[btn.dataset.editor]);
@@ -181,7 +192,9 @@ document.addEventListener("keydown", (e) => {
     const menu = openFileMenu;
     if (!menu || !menu.isConnected) return;
     if (e.key === "Escape") {
-        closeFileRefMenu();
+        e.preventDefault();
+        e.stopPropagation();
+        closeFileRefMenu({ restoreFocus: true });
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const items = Array.from(menu.querySelectorAll("button"));

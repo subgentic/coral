@@ -12,10 +12,11 @@ import { importOnce } from './import_once.js';
 export function closeSidebarKebabs({ restoreFocus = false } = {}) {
     for (const m of document.querySelectorAll('.sidebar-kebab-menu')) {
         const open = m.style.display !== 'none', btn = m.previousElementSibling;
+        const hadFocus = open && restoreFocus && m.contains(document.activeElement);
         m.style.display = 'none';
         if (btn?.classList.contains('sidebar-kebab-btn')) {
             btn.setAttribute('aria-expanded', 'false');
-            if (open && restoreFocus && m.contains(document.activeElement)) btn.focus({ preventScroll: true });
+            if (hadFocus) btn.focus({ preventScroll: true });
         }
     }
 }
