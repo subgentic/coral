@@ -245,7 +245,13 @@ function _applyListHtml(list, html, focusedSid, focusedInMenu) {
         // The same tip for the keyboard (#9831: a cut name was readable only with a mouse): it shows when the keyboard puts focus on the row or a control in it, goes when focus leaves the row or on Escape, and takes no focus (the row's name for a screen reader is its own, unchanged).
         item.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) show(); });
         item.addEventListener("focusout", (e) => { if (!item.contains(e.relatedTarget)) hide(); });
-        item.addEventListener("keydown", (e) => { if (e.key === "Escape" && tip.style.display === "block") hide(); });
+        // Consume the dismissal so area navigation does not also move focus to the top tabs.
+        item.addEventListener("keydown", e => {
+            if (e.key === "Escape" && tip.style.display === "block") {
+                e.preventDefault();
+                hide();
+            }
+        });
     }
 
     // Attach drag-and-drop listeners for reordering

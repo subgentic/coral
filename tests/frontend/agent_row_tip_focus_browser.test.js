@@ -29,6 +29,9 @@ const { axName } = require('./helpers/ax_tree');
             const before = await axName(client, '[data-axp="x"]');
             let t = await tips(); check(t.find(x => x.id === 'k1').shown, 'Tab onto the row shows its tip: ' + JSON.stringify(t));
             check(t.find(x => x.id === 'k1').text.includes('the sidebar row has to cut'), 'the tip names the whole agent: ' + JSON.stringify(t.find(x => x.id === 'k1').text.slice(0, 120)));
+            // #27021: a lazy keyboard handler may arrive after the first Escape check.
+            // Record focus through the next key, including any excursion to the tabs.
+            await ev(`window.tipFocus = []; document.addEventListener('focusin', e => window.tipFocus.push(e.target.dataset.sessionId || e.target.id || e.target.tagName)); true`);
             const fAt = await active();
             await key('Escape'); t = await tips(); const fAfter = await active();
             check(!t.find(x => x.id === 'k1').shown, 'Escape hides the tip: ' + JSON.stringify(t));
@@ -36,6 +39,8 @@ const { axName } = require('./helpers/ax_tree');
             const after = await axName(client, '[data-axp="x"]'); check(JSON.stringify(before) === JSON.stringify(after), 'the row\'s accessible name is unchanged: ' + JSON.stringify([before, after]));
             // the list is one Tab stop (#10579): Down moves from k1 to k2 (leaving k1 hides its tip, and k2's row shows its own); Tab then leaves the list
             await key('ArrowDown'); const next = await active();
+            const path = await ev('window.tipFocus');
+            check(path.join() === 'k2', 'Escape leaves focus on k1, Down moves directly to k2: ' + JSON.stringify(path));
             check(next.id === 'k2' && next.row, 'ArrowDown reaches the second row: ' + JSON.stringify(next));
             t = await tips(); check(!t.find(x => x.id === 'k1').shown && t.find(x => x.id === 'k2').shown, 'leaving the first row hides its tip and the second row\'s shows: ' + JSON.stringify(t.map(x => [x.id, x.shown])));
             for (let i = 0; i < 12 && (await active()).id === 'k2'; i++) await key('Tab');
