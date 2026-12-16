@@ -30,6 +30,8 @@ const BASE = require('./test_base').BASE;
                         files[12].tags = JSON.parse(o.body).tags;
                         return Promise.resolve(Response.json({}));
                     }
+                    if (p.pathname === '/api/artifacts/'+files[12].id || p.pathname === '/api/artifacts/'+files[12].id+'/content')
+                        return Promise.resolve(new Response('Harbor preview text', {headers:{'Content-Type':'text/markdown'}}));
                     if (p.pathname === '/api/team-artifacts') return Promise.resolve(Response.json(window.__reviewFixturePage(p,location.href,{[${JSON.stringify(team)}]:files})));
                     return old(u,o);
                 };
@@ -77,6 +79,20 @@ const BASE = require('./test_base').BASE;
             })()`);
             await waitFor(`!document.querySelector('#group-table-view .nl-file .chip.ir-new')`, 'unread marker cleared');
             if (!await ev(staysFirst)) failures.push({ width, afterRead: 'file folded or moved' });
+            // One producer now owns all thirteen. Only ten fit above the overflow link.
+            await ev(`(async () => {
+                window.__files.forEach(f => Object.assign(f,{session_id:'writer-b',produced_by:'Writer'}));
+                window.__files[12].tags = ['for review'];
+                await (await import((window.__coralStatic||'/static/')+'inbox_reviews.js')).refreshReviews(true);
+                return true;
+            })()`);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-file').length === 10 && document.querySelector('#group-table-view .nl-file .chip.ir-new')`, 'unread file above overflow');
+            assert.ok(await ev(staysFirst));
+            await ev(`document.querySelector('#group-table-view .nl-file .nl-file-open').click(); true`);
+            await waitFor(`document.querySelector('#artifact-viewer')?.textContent.includes('Harbor preview text') && window.__files[12].tags.includes('read')`, 'opened the oldest file and marked it read');
+            await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
+            await waitFor(`document.querySelector('#artifact-viewer').hidden && !document.querySelector('#group-table-view .nl-file .chip.ir-new')`, 'returned from the read file');
+            if (!await ev(staysFirst)) failures.push({ width, afterReturn: 'file moved into overflow' });
         }
         assert.deepEqual(failures, []);
     } finally {

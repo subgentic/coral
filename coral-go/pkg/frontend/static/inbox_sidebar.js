@@ -475,7 +475,13 @@ const orderedNeeds = () => NF.ordered(allNeeds().filter(s => inTab(s) && (!needs
 let needsOrder = null; // what the person has seen, in its order (#12636): a computer that answers late adds its rows at the end, it never moves the ones under the finger
 const needsKey = s => `${sessionServer(s)}:${s.session_id}`;
 const filteredNeeds = () => { const kept = NF.keepOrder(orderedNeeds(), needsKey, needsOrder, JSON.stringify([needsFilters, queries.needs]), s => sessionServer(s) !== 'local'); if (needsOrder?.sig !== kept.memory.sig) needsState.unreadOrder = null; needsOrder = kept.memory; return kept.rows; };
-const needsOverflow = () => reviewGroups(filteredNeeds().filter(s => s.review && !s.review.starred).map(s => s.review)).filter(g => g.more.length);
+// The rows and the overflow menu must apply the same per-producer cutoff.
+const needsReviewGroups = rows => {
+    const files = rows.filter(s => s.review && !s.review.starred);
+    const retained = new Set(files.filter(s => needsState.unreadOrder?.has(needsKey(s))).map(s => s.review.reviewKey));
+    return reviewGroups(files.map(s => s.review), retained);
+};
+const needsOverflow = () => needsReviewGroups(filteredNeeds()).filter(g => g.more.length);
 /** Grouped on Waiting on an agent, every row of one agent (or one goal) sits together, in the order of the group's first row: a divider is drawn where the group changes, so a thread row and a file row of one agent apart would each get a heading (#20190, walk item 9: two Writer headings). */
 const clusterAgentRows = rows => { if (needsTab !== 'agent' || !(agentGroup || agentGoal)) return rows; const keyOf = (r, i) => isAgentRow(r) && !r.review?.starred ? (agentGroup ? `agent:${AW.agentWaitState(refOf(r)).who}` : `goal:${r.goal?.id || 'none'}`) : `row:${i}`, by = new Map(); rows.forEach((r, i) => { const k = keyOf(r, i); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }); return [...by.values()].flat(); };
 let liveAttention = null;
@@ -486,7 +492,7 @@ if (!isCloud()) importOnce('./live_needs.js').then(m => {
 }).catch(() => {});
 
 const needsRows = () => {
-    const all = filteredNeeds(), visible = new Set(reviewGroups(all.filter(s => s.review && !s.review.starred).map(s => s.review)).flatMap(g => g.rows.map(a => a.reviewKey)));
+    const all = filteredNeeds(), visible = new Set(needsReviewGroups(all).flatMap(g => g.rows.map(a => a.reviewKey)));
     return [...trustRows(clusterAgentRows(arrangeReviewRows(all.filter(s => !s.review || s.review.starred || visible.has(s.review.reviewKey)), groupReviews)), () => renderInboxNav(true)), ...(activeNeedsTeam || needsTab !== 'you' || NF.isFiltered(needsFilters) ? [] : welcomeRows())]; // Getting started: on Waiting on you only, last, and only while nothing is filtered: a filtered view lists only what matches (task #23413, the Operator; it was untouched by search and filters, #19274); the tab counts them (walk #20009 item 5), the badges do not
 };
 /** The Needs you folder's toolbar (#8604): the search, the kind pills (All, Permission, Question, Needs input), the Filters icon (Team, Agent, Waiting longer than, Sort), the chips of what is on. */

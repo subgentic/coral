@@ -134,7 +134,8 @@ export const mutedReviewItems = () => collapseVersions(muted);
 export const reviewErrors = () => errors;
 
 /** Ten open rows per producer across teams; a session's identity includes its server. */
-export function reviewGroups(rows) {
+export function reviewGroups(rows, retained) {
+    const priority = row => unreadFile(row) ? 2 : retained?.has(row.reviewKey) ? 1 : 0;
     const groups = new Map();
     for (const row of rows) {
         const key = `${splitKey(row.team).server}:${row.session_id || row.produced_by || row.team}`;
@@ -145,7 +146,7 @@ export function reviewGroups(rows) {
     for (const group of groups.values()) {
         // Keep the only unread file out of overflow even when ten newer files are read.
         if (group.rows.length <= 10) continue;
-        group.rows.sort((a, b) => Number(unreadFile(b)) - Number(unreadFile(a)));
+        group.rows.sort((a, b) => priority(b) - priority(a));
         group.more = group.rows.splice(10);
     }
     return [...groups.values()];
