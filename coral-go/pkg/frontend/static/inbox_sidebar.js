@@ -2108,7 +2108,14 @@ const SAVED_ENTRY = 'coralSavedItem';
 // Saved again, with the keyboard on the row's own button (a saved row takes focus too, and back_place.js gives it to a row that does)
 function showSaved(id) { openInboxGroup('saved'); $('group-table-view')?.querySelector(`.sl-row[data-key="msg:${CSS.escape(id)}"] .ir-name, tr[data-key="msg:${CSS.escape(id)}"] .dt-primary`)?.focus({ preventScroll: true }); }
 function backToSaved() { if (history.state?.[SAVED_ENTRY]) history.back(); else showSaved(page.id); }
-window.addEventListener('popstate', () => { if (page?.kind === 'saved' && !history.state?.[SAVED_ENTRY]) showSaved(page.id); });
+// Back or Forward: only while the Inbox is shown, so a Back among a team's tabs leaves a saved message held behind them as it is (task #27100). Onto Saved's own entry the
+// message closes; onto the message's entry it is shown again, after the router has drawn the folder (a tab round trip or Open had put it away, and that Back seemed to do nothing)
+window.addEventListener('popstate', () => {
+    if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
+    const want = history.state?.[SAVED_ENTRY];
+    if (!want) { if (page?.kind === 'saved') showSaved(page.id); return; }
+    requestAnimationFrame(() => { if (document.body.getAttribute('data-nav-tab') === 'hub-inbox' && history.state?.[SAVED_ENTRY] === want && !(page?.kind === 'saved' && page.id === want)) openSavedPage(want); });
+});
 function openSavedPage(id) {
     const it = saved.findSavedItem(id);
     if (!it) return;
