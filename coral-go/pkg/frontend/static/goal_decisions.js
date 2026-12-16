@@ -134,7 +134,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const head = Backlog.sectionHead(o);
         list.append(head);
     }
-    for (const [index, g] of goals.entries()) {
+    function buildGoal(g, index) {
         const team = g.board_id, key = JSON.stringify([team, g.id]);
         keep(entries, key, () => ({ items: [], tasks: [], answered: [], at: 0, loaded: false, busy: false, error: '', cursor: '', waiters: [] }));
         const st = entries.get(key), card = el('section', 'goal-decision-card'); card.dataset.goalKey = key;
@@ -236,7 +236,20 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         paint(); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }
     trim(entries, goals.length); trim(folds, goals.length);
-    if (!onSort && sort) sortCards();
+    // Large Inbox lists yield between small batches so input and first paint do
+    // not wait for every off-screen goal's DOM. A replaced list stops its work.
+    let next = 0;
+    const chunked = !teamPage && goals.length > 40;
+    if (chunked) root.setAttribute('aria-busy', 'true');
+    const buildNext = () => {
+        if (mounted?.root !== root) return;
+        const began = performance.now();
+        do { buildGoal(goals[next], next++); }
+        while (next < goals.length && (!chunked || performance.now() - began < 8));
+        if (next < goals.length) setTimeout(buildNext, 0);
+        else { root.removeAttribute('aria-busy'); if (!onSort && sort) sortCards(); }
+    };
+    if (goals.length) buildNext();
     return root;
 }
 // Existing decisions notify every ledger. Invalidate rather than inventing local review state.
