@@ -236,14 +236,9 @@ func (h *SessionsHandler) buildWSLocalPartMode(r *http.Request, hasRemotes bool,
 	ctx, cancel := context.WithTimeout(context.Background(), wsListBuildTimeout)
 	defer cancel()
 	sessions, err := h.buildSessionListForWSMode(r.Clone(ctx), !fast)
-	if fast && err == nil {
-		for _, s := range sessions {
-			if pending, _ := s["enrichment_pending"].(bool); pending {
-				h.warmKick.Store(true)
-				h.kickIfWarm() // the warm-up may already be over
-				break
-			}
-		}
+	if fast && err == nil && anyEnrichmentPending(sessions) {
+		h.warmKick.Store(true)
+		h.kickIfWarm() // the warm-up may already be over
 	}
 	p := &wsLocalPart{hasRemotes: hasRemotes, err: err, sessions: sessions}
 	var before map[string]int // key -> index in prev

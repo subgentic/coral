@@ -260,6 +260,9 @@ func (h *SessionsHandler) liveSessionRows(r *http.Request, trace *phaseTrace, fu
 		sessions = append(sessions, entry)
 	}
 	trace.end("state_transcript_enrichment", "rows", len(sessions), "large_list", largeList)
+	if !anyEnrichmentPending(sessions) {
+		background.FirstListBuilt() // the catch-up readers of the transcripts may start (task #26922)
+	}
 
 	sessions = append(sessions, h.sleepingRows(allLive, liveSIDs, d.boardSubs, d)...)
 	h.addBoardLabels(r.Context(), sessions)
@@ -916,4 +919,14 @@ func currentTaskFor(tasks map[string]board.CurrentTask, sub *board.Subscriber) a
 		}
 	}
 	return nil
+}
+
+// anyEnrichmentPending says whether a row was left for the background warm-up (enrichment_pending).
+func anyEnrichmentPending(rows []map[string]any) bool {
+	for _, r := range rows {
+		if pending, _ := r["enrichment_pending"].(bool); pending {
+			return true
+		}
+	}
+	return false
 }

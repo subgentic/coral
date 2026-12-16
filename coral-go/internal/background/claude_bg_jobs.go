@@ -48,6 +48,7 @@ func NewClaudeBgJobs(ts *store.TaskStore, ss *store.SessionStore) *ClaudeBgJobs 
 
 // Run reads every Interval until ctx is done.
 func (j *ClaudeBgJobs) Run(ctx context.Context) error {
+	waitFirstList(ctx, firstListWaitMax) // the first agent list goes first (task #26922)
 	return runEvery(ctx, j.Interval, j.Interval, func() { j.RunOnce(ctx) })
 }
 

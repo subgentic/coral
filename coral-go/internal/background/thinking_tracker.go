@@ -185,6 +185,7 @@ func NewThinkingTracker(ss *store.SessionStore, ts *store.TaskStore, interval ti
 
 // Run starts the polling loop.
 func (t *ThinkingTracker) Run(ctx context.Context) error {
+	waitFirstList(ctx, firstListWaitMax) // the first agent list goes first (task #26922)
 	return runOnTicker(ctx, t.interval, func() { t.pollOnce(ctx) })
 }
 
