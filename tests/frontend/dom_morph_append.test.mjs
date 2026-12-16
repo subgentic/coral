@@ -87,6 +87,18 @@ assert.equal(box.innerHTML, plain(grown), 'inserted and changed: what innerHTML 
 assert.deepEqual([...box.children].map(n => n.__tag ?? null), [null, 'r0', 'r1', 'r2'], 'every old node is the same node, the changed one too');
 assert.equal(morphStats.full - before.full, 0, 'no full rebuild');
 assert.ok(added.some(n => n.dataset?.id === '4'), 'the inserted node is reported');
+// Task #27039: what the page set on a kept node at run time stays (a glossary class and data attribute); what the old markup had and the new one has not goes.
+{
+    resetMorph(box);
+    const r2 = (i, cls, extra = '') => `<div class="m ${cls}" data-id="${i}"${extra}><b>message ${i}</b></div>`;
+    morphHtml(box, r2(2, 'closed', ' data-old="1"') + r2(1, 'x'));
+    const kept = box.children[0]; kept.classList.add('glossary-item'); kept.dataset.glossarySelection = '1';
+    morphHtml(box, r2(3, 'x') + r2(2, 'on') + r2(1, 'x'));
+    assert.equal(box.children[1], kept, 'the node is kept');
+    assert.deepEqual([...kept.classList].sort(), ['glossary-item', 'm', 'on'], 'the runtime class stays, the old markup class goes, the new one comes');
+    assert.equal(kept.dataset.glossarySelection, '1', 'the runtime attribute stays');
+    assert.ok(!kept.hasAttribute('data-old'), 'an attribute only the old markup had goes');
+}
 const gone = row(5) + row(4) + row(2, '<i>Reply</i>') + row(1);
 morphHtml(box, gone);
 assert.equal(box.innerHTML, plain(gone), 'an old node gone as well: what innerHTML gives');
