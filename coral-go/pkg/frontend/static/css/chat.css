@@ -1555,9 +1555,12 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 @media (hover: none) {
     .chat-bubble > .message-time { opacity: 1; min-height: 44px; right: 102px; }
     .chat-bubble.human > .message-time { right: 54px; }
-    .chat-bubble.assistant[data-kids~="k-msg-time"] .chat-save-btn { right: 54px; }
     .chat-prose.chat-messages .chat-bubble > .message-time { right: 92px; }
     .chat-prose.chat-messages .chat-bubble.human > .message-time { right: 44px; }
+}
+/* Only a coarse pointer reserves a touch-sized slot for Copy. A desktop without hover still uses the dense buttons (#27060). */
+@media (pointer: coarse) {
+    .chat-bubble.assistant[data-kids~="k-msg-time"] .chat-save-btn { right: 54px; }
     .chat-prose.chat-messages .chat-bubble.assistant[data-kids~="k-msg-time"] .chat-save-btn { right: 44px; }
 }
 .chat-bubble:focus-within .chat-save-btn,
