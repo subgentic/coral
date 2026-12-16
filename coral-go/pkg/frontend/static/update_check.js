@@ -30,8 +30,11 @@ export async function checkForUpdates(force = false) {
         if (!force && browserLocal.get("coral-update-dismissed") === data.latest) return;
 
         const inApp = await inAppPath();
-        if (inApp === 'ready') return; // the top bar's Update and relaunch and its ready notice are the way: no second, worse one (GitHub's download page)
-        showUpdateToast(data, inApp === 'coming');
+        // Ready: update_ui.js's notice and the top bar are the way, no second, worse one (GitHub's download page). Not ready yet: nothing is said until it is (task #27131); a person who asked gets one line.
+        if (inApp) document.getElementById("update-toast")?.remove();
+        if (inApp === 'ready') { if (force) (await importOnce('./update_ui.js')).askAgain(); return; }
+        if (inApp === 'coming') { if (force) showToast(`Coral v${data.latest} is out. It is not ready to install yet.`); return; }
+        showUpdateToast(data);
     } catch {
         if (force) showToast("Could not check for updates.");
     }
@@ -45,7 +48,7 @@ export function dismissUpdateToast(version) {
     document.getElementById("update-toast")?.remove();
 }
 
-/** How this Coral will take the update: 'ready' (downloaded, checked, the top bar offers it), 'coming' (it updates itself; the download is not here yet), or '' (it cannot, so GitHub's page is the way). */
+/** How this Coral will take the update: 'ready' (downloaded, checked, the top bar offers it), 'coming' (it updates itself; nothing is staged yet: downloading, not promoted, or a check to retry), or '' (it cannot, so GitHub's page is the way). */
 async function inAppPath() {
     try {
         const { fetchUpdateStatus, canStart } = await importOnce('./update_api.js');
@@ -53,12 +56,12 @@ async function inAppPath() {
         const s = await fetchUpdateStatus();
         if (!s || !s.enabled) return '';
         if (relaunchOffered(s) && canStart(s)) return 'ready';
-        const why = s.relaunch.reason; // promise only what is surely on its way: nothing is wrong with this install and the update just is not ready; any permanent reason keeps the Download link
+        const why = s.relaunch.reason; // nothing is wrong with this install and the update just is not ready; any permanent reason keeps the Download link
         return s.installKind !== 'homebrew' && s.installKind !== 'unwritable' && (!why || why === 'nothing_staged') && ['not_promoted', 'backoff', 'rate_limited', 'check_failed', 'not_checked', 'applying'].includes(s.notReady) ? 'coming' : '';
     } catch { return ''; }
 }
 
-function showUpdateToast(data, coming = false) {
+function showUpdateToast(data) {
     // Remove any existing toast
     document.getElementById("update-toast")?.remove();
 
@@ -78,7 +81,7 @@ function showUpdateToast(data, coming = false) {
         }
     }
 
-    const downloadBtn = coming ? '<p class="update-toast-coming">Coral is getting it ready and will ask before it installs.</p>' : data.release_url
+    const downloadBtn = data.release_url
         ? `<a href="${escapeAttr(data.release_url)}" target="_blank" rel="noopener" class="update-toast-download" data-on-click="update-download" data-version="${escapeAttr(data.latest)}" data-channel="${data.channel === "agentic" ? "agentic" : "approved"}">Download v${escapeHtml(data.latest)}</a>`
         : "";
 

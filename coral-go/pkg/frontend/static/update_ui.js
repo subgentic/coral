@@ -101,7 +101,7 @@ function renderBanner() {
     if (!wasShown) banner.setAttribute('role', 'alert');
 }
 
-/** The one-time notice (#6292): a verified update that this install can apply now, said once per version in this browser. Review opens the confirmation; Later closes the notice and changes nothing (the control stays). Never drawn where the control is not (Homebrew, unsupported, no run record, Coral Hub off), and never in a hidden tab (it would be marked seen unread). */
+/** The ready notice (#6292): a verified update that this install can apply now, said until the person answers it, once per version in this browser (task #27131: it was marked answered when drawn, so one missed was never asked again). Update now starts the install; Later closes the notice and changes nothing (the control stays). Never drawn where the control is not (Homebrew, unsupported, no run record, Coral Hub off), and never in a hidden tab (it would be marked seen unread). */
 const READY_SEEN_KEY = 'coral-update-ready-seen';
 function readyNotice(s) {
     if (!relaunchOffered(s) || s.relaunch.reason === 'no_run_record' || !canStart(s)) return null;
@@ -115,11 +115,9 @@ function renderReadyNotice() {
     if (!n) { clearReady(box); return; }
     if (box.querySelector('.update-ready-lead').textContent && box.dataset.key === n.key) return; // already showing this one: not announced again
     if (browserLocal.get(READY_SEEN_KEY) === n.key || document.hidden) return;
-    browserLocal.set(READY_SEEN_KEY, n.key);
     box.dataset.key = n.key;
     box.querySelector('.update-ready-lead').textContent = n.lead;
     box.querySelector('.update-ready-rest').textContent = n.rest;
-    box.querySelector('.update-ready-review').textContent = actName(status); // Windows installs from this page and does not relaunch: the notice says what the control says (#7360)
     box.querySelector('.update-ready-acts').hidden = false; // its buttons come with the words
 }
 /** The notice says nothing and takes no room: its status stays in the page, only its words go (and the buttons with them). */
@@ -151,6 +149,20 @@ async function openDialog() {
     m.openUpdateDialog(status);
 }
 
+/** Update now (task #27131): the click is the yes. With no agent to restart the install starts at once; otherwise the confirmation names them first, and the same if the list changed (409 stale_ack). */
+async function updateNow() {
+    await refreshUpdateStatus();
+    if (!relaunchOffered(status) || !canStart(status)) return;
+    await openDialog();
+    if (!status.relaunch.restarts.length) document.querySelector('#update-confirm-modal .update-go')?.click();
+}
+
+/** A person asked "Check for updates" and an update is ready: the notice asks again, answered before or not. */
+export async function askAgain() {
+    browserLocal.remove(READY_SEEN_KEY);
+    await refreshUpdateStatus();
+}
+
 async function tryAgain() {
     const banner = $('update-fail-banner');
     if (banner && banner.dataset.kind === 'rolled' && relaunchOffered(status) && canStart(status)) { openDialog(); return; }
@@ -179,8 +191,8 @@ export function startUpdateUi() {
     banner?.querySelector('.update-fail-again')?.addEventListener('click', tryAgain);
     const ready = $('update-ready-notice');
     // The notice goes away under the button that was pressed, so focus is handed to the control that stays (the top bar's update button) first: the confirmation then returns to it on close, and Later does not drop focus on the page (#6315).
-    const leaveNotice = () => { const pill = $('update-pill'); if (pill && !pill.hidden && pill.getClientRects().length) pill.focus(); clearReady(ready); };
-    ready?.querySelector('.update-ready-review')?.addEventListener('click', () => { leaveNotice(); openDialog(); });
+    const leaveNotice = () => { browserLocal.set(READY_SEEN_KEY, ready.dataset.key || ''); const pill = $('update-pill'); if (pill && !pill.hidden && pill.getClientRects().length) pill.focus(); clearReady(ready); };
+    ready?.querySelector('.update-ready-review')?.addEventListener('click', () => { leaveNotice(); updateNow(); });
     ready?.querySelector('.update-ready-later')?.addEventListener('click', leaveNotice);
     banner?.querySelector('.update-fail-close')?.addEventListener('click', () => { browserLocal.set(DISMISSED_KEY, banner.dataset.key || ''); banner.hidden = true; });
     timer = pollEvery(refreshUpdateStatus, POLL_MS); // skips a hidden tab and an overloaded server (overload.js)

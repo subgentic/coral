@@ -206,12 +206,12 @@
                 </div>
             </div>
 
-            <!-- #6292: a verified update is ready, said once per version; Review opens the confirmation, Later closes this and changes nothing (update_ui.js) -->
+            <!-- #6292: a verified update is ready, said until answered; Update now installs (naming any agent that restarts first), Later closes this and changes nothing (update_ui.js) -->
             <div id="update-ready-notice" class="notice notice-info leftover-tmux-banner update-ready">
                 <span class="material-icons" aria-hidden="true">system_update</span>
                 <div class="leftover-tmux-text" role="status"><b class="update-ready-lead"></b><span class="update-ready-rest"></span></div><!-- always in the page: update_ui.js sets its words, so they are read; empty, the notice takes no room -->
                 <div class="update-ready-acts" hidden>
-                    <button class="btn btn-primary update-ready-review" type="button">Update and relaunch</button>
+                    <button class="btn btn-primary update-ready-review" type="button">Update now</button>
                     <button class="btn update-ready-later" type="button">Later</button>
                 </div>
             </div>

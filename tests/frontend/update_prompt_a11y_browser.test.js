@@ -37,7 +37,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(said1.length, 1, `${tag}: the notice is said once (${JSON.stringify(said1.map(e => e.text))})`);
             const n = await ev(`(() => { const b = document.getElementById('update-ready-notice'); return { role: (b.querySelector('[role=status]') || b).getAttribute('role'), buttons: [...b.querySelectorAll('button')].map(x => (x.getAttribute('aria-label') || x.textContent).trim()), text: b.textContent.replace(/\\s+/g, ' ').trim() }; })()`);
             assert.equal(n.role, 'status', `${tag}: the notice is a status`);
-            assert.ok(n.buttons.every(b => b.length > 0) && /Update and relaunch/.test(n.buttons[0]), `${tag}: its buttons are named (${JSON.stringify(n.buttons)})`);
+            assert.ok(n.buttons.every(b => b.length > 0) && /Update now/.test(n.buttons[0]), `${tag}: its buttons are named (${JSON.stringify(n.buttons)})`);
             assert.ok(/Nothing is installed/.test(n.text), `${tag}: the notice says nothing is installed yet (${n.text})`);
 
             // Later leaves focus on the update button, not on the page
