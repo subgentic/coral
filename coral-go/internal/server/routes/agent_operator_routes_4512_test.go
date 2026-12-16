@@ -24,6 +24,7 @@ import (
 // coral-board, coral-agent, the hooks and the mock agent found none): the terminal stream, turning every agent's
 // auto-accept off, the dashboard's upload and its removal, and opening a file in the Operator's editor (#4512).
 var formerlyOpenOperatorRoutes = []string{
+	"GET /api/glossaries", // all teams in one response: refused to agent tokens (#27074)
 	"GET /ws/terminal/{name}",
 	"GET /api/goals", // every board's goals (#7260)
 	"POST /api/auto-accept/disable-all",
