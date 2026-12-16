@@ -1341,7 +1341,8 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 .code-block .code-copy-btn .material-icons {
     font-size: var(--icon-inline-size);
 }
-.code-block:is(:hover, :focus-within, :has(.code-copy-btn.copied)) :is(.code-copy-btn, .code-wrap-btn) {
+.code-block:is(:hover, :focus-within) :is(.code-copy-btn, .code-wrap-btn),
+.code-block .code-copy-btn.copied {
     opacity: 1;
     pointer-events: auto;
 }
