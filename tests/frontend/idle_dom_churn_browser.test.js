@@ -19,6 +19,15 @@ const S = "(window.__coralStatic || '/static/')";
         const o = new MutationObserver(eat); o.observe(document.querySelector(${JSON.stringify(sel)}), { childList: true, subtree: true, attributes: true, characterData: true });
         window.__counted = () => { eat(o.takeRecords()); o.disconnect(); return { n, by: Object.fromEntries(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 6)) }; }; return true; })()`);
     const counted = () => ev(`window.__counted()`);
+    // Offscreen marks are scheduled: visit each row before taking an idle/node-retention snapshot.
+    const visit = async selector => {
+        const n = await ev(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
+        for (let i = 0; i < n; i++) {
+            await ev(`document.querySelectorAll(${JSON.stringify(selector)})[${i}].scrollIntoView({block:'center'}); true`);
+            await waitFor(`!!document.querySelectorAll(${JSON.stringify(selector)})[${i}].querySelector('.glossary-word')`, 'visited row '+i+' has its meaning');
+        }
+        await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'start'}); true`);
+    };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await api(`/api/board/${B}/subscribe`, { subscriber_id: 'Writer', job_title: 'Writer' });
@@ -34,6 +43,8 @@ const S = "(window.__coralStatic || '/static/')";
                 p.style.cssText = 'display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;width:${dock}px;z-index:50;background:var(--bg-primary)';
                 (await import(${S} + 'render.js')).showBoardChatTab('${B}'); return true; })()`);
             const ROWS = `document.querySelectorAll('#board-panel-msgs > .mb-message')`;
+            await waitFor(`${ROWS}.length >= 40`, `${w}: panel rows loaded`);
+            if (!mobile) await visit('#board-panel-msgs > .mb-message');
             // a phone marks the words of an open row only
             const marked = mobile ? `${ROWS}.length >= 40 && ${ROWS}[5].matches('.glossary-item')` : `${ROWS}.length >= 40 && [...${ROWS}].every(r => r.querySelector('.glossary-word'))`;
             await waitFor(marked, `${w}: the panel's rows with their words marked`, 20000, `(rs => ({ rows: rs.length, marked: rs.filter(r => r.querySelector('.glossary-word')).length, first: rs.filter(r => !r.querySelector('.glossary-word')).slice(0, 3).map(r => r.dataset.messageId + ' ' + r.className + ' ' + r.getClientRects().length) }))([...${ROWS}])`);
@@ -55,6 +66,7 @@ const S = "(window.__coralStatic || '/static/')";
             await ev(`(async () => { const g = await import(${S} + 'glossary.js'); const box = document.createElement('div'); box.id = 'churn-rows'; box.style.cssText = 'position:fixed;left:0;top:60px;width:360px;z-index:60;background:var(--bg-primary)';
                 for (let i = 0; i < 30; i++) { const r = document.createElement('article'); r.className = 'ir-row'; r.innerHTML = '<div class="ir-title"><button type="button" class="ir-name"></button></div>'; r.querySelector('.ir-name').textContent = 'Approve slice ' + i; box.append(r); }
                 document.body.append(box); for (const r of box.children) await g.decorateGlossary(r, { server: 'local', board: '${B}' }, { selector: '.ir-name' }); return true; })()`);
+            if (!mobile) await visit('#churn-rows .ir-row');
             const inRows = mobile ? 0 : 30; // a phone's folded rows have no marks
             await waitFor(`document.querySelectorAll('#churn-rows .glossary-word').length === ${inRows}`, `${w}: the rows' words`, 8000);
             await count('#churn-rows');
@@ -69,6 +81,7 @@ const S = "(window.__coralStatic || '/static/')";
                 await ev(`import(${S} + 'glossary.js').then(g => { g.setMeanings(false); return true; })`);
                 await waitFor(`!document.querySelector('#churn-rows .glossary-word, #board-panel-msgs .glossary-word')`, `${w}: meanings off takes the marks away`, 4000);
                 await ev(`import(${S} + 'glossary.js').then(g => { g.setMeanings(true); return true; })`);
+                await visit('#churn-rows .ir-row');
                 await waitFor(`document.querySelectorAll('#churn-rows .glossary-word').length === 31 && !!document.querySelector('#board-panel-msgs .glossary-word')`, `${w}: meanings on draws them again`, 4000);
             }
             await ev(`document.getElementById('churn-rows').remove(); document.getElementById('agentic-panel-board').hidden = true; document.getElementById('agentic-panel-board').style.display = 'none'; true`);

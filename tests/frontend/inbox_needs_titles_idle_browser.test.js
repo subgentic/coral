@@ -35,6 +35,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`import((window.__coralStatic || '/static/') + 'nav.js').then(async n => { const r = await import((window.__coralStatic || '/static/') + 'routes.js'); await n.go(r.parse('/inbox/needs')); return true; })`);
             await waitFor(`document.querySelectorAll('article.ir-row .ir-title').length >= 10`, `${w}: the Inbox's Needs you shows the files`, 15000);
             await waitFor(`(() => { const n = document.querySelectorAll('article.ir-row *').length; if (window.__n !== n) { window.__n = n; window.__nAt = performance.now(); return false; } return performance.now() - window.__nAt > 1500; })()`, `${w}: the page has settled`, 12000);
+            if (!mobile) await ev(`document.querySelector('article.ir-row.nl-question')?.scrollIntoView({block:'center'}); true`);
             if (!mobile) await waitFor(`document.querySelectorAll('article.ir-row .ir-title .glossary-word').length >= 1`, `${w}: a question's title carries a glossary word (slice, gate)`, 10000); // a phone draws meanings only in an opened post
             await waitFor(`(() => { const n = document.querySelectorAll('article.ir-row *').length; if (window.__n2 !== n) { window.__n2 = n; window.__n2At = performance.now(); return false; } return performance.now() - window.__n2At > 1000; })()`, `${w}: the words are drawn and the page is quiet`, 8000);
             await ev(`(() => { window.__titles = [...document.querySelectorAll('article.ir-row .ir-title')]; window.__titleMut = 0; window.__titleAdds = 0;
