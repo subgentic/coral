@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,7 +74,10 @@ func TestHistorySearchSaysItIsPartialWhenTheBudgetRunsOut(t *testing.T) {
 	env := setupAgentHistoryTestEnv(t)
 	sid := "00000000-0000-4000-8000-0000000025a2"
 	bigHistory(t, env, sid, 2000)
-	env.handler.historyBudget = 1
+	env.handler.historyBudget = time.Nanosecond
+	// the real clock plus a millisecond more each time it is read (the search's deadlines stay real): a real one stays on the same tick on Windows, so a 1 ns budget was never seen spent (task #26970)
+	var tick int64
+	env.handler.historyNow = func() time.Time { return time.Now().Add(time.Duration(atomic.AddInt64(&tick, 1)) * time.Millisecond) }
 	out, _ := searchHistoryOf(t, env, sid, "lorem")
 	assert.True(t, out.Truncated)
 }

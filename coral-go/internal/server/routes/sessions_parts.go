@@ -184,8 +184,9 @@ type sessionsHandlerTasks struct {
 
 // sessionsHandlerHistory holds the SessionsHandler fields that only the agent history area (agent_history, agent_board_search) uses.
 type sessionsHandlerHistory struct {
-	historyCap    int           // the most matches one history search keeps; 0 is maxHistoryMatches (tests set it)
-	historyBudget time.Duration // how long one history search may read transcripts; 0 is historyBudgetNamed (tests set it, #25052)
+	historyCap    int              // the most matches one history search keeps; 0 is maxHistoryMatches (tests set it)
+	historyBudget time.Duration    // how long one history search may read transcripts; 0 is historyBudgetNamed (tests set it, #25052)
+	historyNow    func() time.Time // the clock the budget reads; nil is time.Now (a test's clock moves by steps: Windows' clock is too coarse for a 1 ns budget, task #26970)
 
 	// searchRate is the per-member rate limit of the agent search, refusals counted (#11048).
 	searchRate searchGuard
