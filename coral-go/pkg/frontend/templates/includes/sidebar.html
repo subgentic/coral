@@ -24,7 +24,7 @@
                 <section class="sidebar-section" data-section="live-sessions">
                     <div class="sidebar-section-body">
                         <ul id="live-sessions-list" class="session-list">
-                            <li class="agents-loading"><div class="notice notice-info agents-loading-notice" role="status" aria-live="polite"><span class="startup-spinner" aria-hidden="true"></span>Getting Coral ready…</div></li><!-- until the first agents list is in (render.js, task #26872) -->
+                            <li class="agents-loading"><div class="notice notice-info agents-loading-notice" role="status" aria-live="polite"><span class="startup-spinner" aria-hidden="true"></span><span>Getting Coral ready…</span><span hidden>Still loading your agents. <button type="button" class="btn btn-small" data-on-click="update-reload">Reload</button></span></div></li><!-- until the first agents list is in (render.js, task #26872); after 30 s with no list, the second text (task #26921) -->
                         </ul>
                     </div>
                 </section>
