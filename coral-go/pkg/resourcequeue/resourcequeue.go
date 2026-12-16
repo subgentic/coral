@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -59,7 +60,9 @@ type Resource struct {
 	Dirty           []Dirty
 	Weight          int
 	Needs           []string
-	Match           []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
+	// OverflowFor names the resources whose waiting claimants are told this one has a free slot (#27099): a box Coral cannot send a run to, run by hand. A redefine that leaves it out keeps it; OverflowNone clears it.
+	OverflowFor []string
+	Match       []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
 }
 
 // Claimant is who asks, and how much it matters.
@@ -432,6 +435,9 @@ func (q *Queue) Define(r Resource) error {
 	if r.Weight < 0 || r.Weight > 1000 {
 		return ErrBadWeight
 	}
+	if len(r.OverflowFor) > MaxMembers || slices.Contains(r.OverflowFor, r.Key) || slices.Contains(r.OverflowFor, "") {
+		return ErrBadResource
+	}
 	if len(r.Handouts) > 0 {
 		if pool {
 			return fmt.Errorf("%w: a pool has none of its own: its members hand theirs out", ErrBadHandout)
@@ -450,6 +456,10 @@ func (q *Queue) Define(r Resource) error {
 	cp.Allowed = append([]string(nil), r.Allowed...)
 	cp.Match = append([]string(nil), r.Match...)
 	cp.Needs = append([]string(nil), r.Needs...)
+	cp.OverflowFor = append([]string(nil), r.OverflowFor...)
+	if len(r.OverflowFor) == 1 && r.OverflowFor[0] == OverflowNone {
+		cp.OverflowFor = nil
+	}
 	cp.Handouts = append([]Handout(nil), r.Handouts...)
 	cp.Facts = map[string]string{}
 	for k, v := range r.Facts {
@@ -485,6 +495,9 @@ func (q *Queue) Define(r Resource) error {
 		if len(r.Needs) == 0 {
 			cp.Needs = old.Needs
 		}
+		if len(r.OverflowFor) == 0 {
+			cp.OverflowFor = old.OverflowFor
+		}
 		if len(r.Handouts) == 0 && !pool && ValidHandouts(old.Handouts, r.Slots) == nil { // kept while they still fit the slot count
 			cp.Handouts = old.Handouts
 		}
@@ -502,6 +515,9 @@ const (
 	WhereHere   = "here"
 	WhereRemote = "remote"
 )
+
+// OverflowNone, alone in OverflowFor, clears the list on a redefine.
+const OverflowNone = "none"
 
 // MaxMembers is how many resources one pool may be made of.
 const MaxMembers = 8

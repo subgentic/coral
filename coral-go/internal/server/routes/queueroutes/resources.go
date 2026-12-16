@@ -105,6 +105,7 @@ type resourceView struct {
 	Description string                  `json:"description,omitempty"`
 	Facts       map[string]string       `json:"facts,omitempty"` // #17586: what the box can run (os, go, cores ...), its weight when work is spread, and what a pool's commands need of a member
 	Weight      int                     `json:"weight,omitempty"`
+	OverflowFor []string                `json:"overflow_for,omitempty"` // #27099
 	Needs       []string                `json:"needs,omitempty"`
 	Handouts    []resourcequeue.Handout `json:"handouts,omitempty"` // task #24837: what each slot hands its holder
 	Stats       *resources.Stats        `json:"stats,omitempty"`
@@ -135,7 +136,7 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	for _, d := range st.Resource.Dirty {
 		dirty = append(dirty, dirtyView{Slot: d.Slot, Failed: d.Failed, Why: d.Why})
 	}
-	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, Handouts: st.Resource.Handouts, Holders: []entryView{}, Queue: []entryView{}}
+	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Holders: []entryView{}, Queue: []entryView{}}
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
@@ -505,12 +506,13 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		Members   []string `json:"members"` // a pool (#13719)
 		// Description is the how-to (#17560): required for a resource that is new, and kept when a redefine leaves it out.
 		Description string                  `json:"description"`
-		Facts       map[string]string       `json:"facts"`    // #17586
-		Weight      int                     `json:"weight"`   // its share when work is spread (0: 1)
-		Needs       []string                `json:"needs"`    // a pool: what a command it claims needs of the member that runs it
-		Prelude     string                  `json:"prelude"`  // #24199: the box's setup line; "none" clears it
-		Handouts    []resourcequeue.Handout `json:"handouts"` // task #24837: left out keeps the old ones
-		Cleanup     string                  `json:"cleanup"`  // task #24838: the Operator's line runs when a slot goes back; an Orchestrator's is a proposal; "none" clears it
+		Facts       map[string]string       `json:"facts"`        // #17586
+		Weight      int                     `json:"weight"`       // its share when work is spread (0: 1)
+		Needs       []string                `json:"needs"`        // a pool: what a command it claims needs of the member that runs it
+		OverflowFor []string                `json:"overflow_for"` // #27099: left out keeps the old list; ["none"] clears it
+		Prelude     string                  `json:"prelude"`      // #24199: the box's setup line; "none" clears it
+		Handouts    []resourcequeue.Handout `json:"handouts"`     // task #24837: left out keeps the old ones
+		Cleanup     string                  `json:"cleanup"`      // task #24838: the Operator's line runs when a slot goes back; an Orchestrator's is a proposal; "none" clears it
 	}
 	if !routekit.ReadJSONMax(w, r, &body, 8192) {
 		return
@@ -556,7 +558,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		routekit.ErrBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
 		return
 	}
-	if err := h.M.Queue().Define(resourcequeue.Resource{Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts}); err != nil {
+	if err := h.M.Queue().Define(resourcequeue.Resource{Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
 		h.fail(w, err)
 		return
 	}

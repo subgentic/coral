@@ -372,6 +372,27 @@ func (h *BoardHandler) keepExpiredWaits(ctx context.Context, project string, wai
 	}
 }
 
+// skippedPlaceText is the line an agent is told when its place in a resource line begins to be skipped (#27099).
+func skippedPlaceText(resource string) string {
+	return "[Coral] Your place in line for " + board.TypedLabel(resource) + " is skipped: your waiting command ended. Run the same claim again within 10 minutes to keep it."
+}
+
+// TellSkippedPlace types that line into the session of agent, waiting or not, and says whether it did: a skipped place must reach its owner. A session that is not this board's live agent is refused.
+func (h *BoardHandler) TellSkippedPlace(ctx context.Context, agent, resource string) bool {
+	if h.bs == nil || h.terminal == nil {
+		return false
+	}
+	sub, err := h.bs.GetSubscription(ctx, agent)
+	if err != nil || sub == nil || sub.Project == "" || sub.SessionName == "" {
+		return false
+	}
+	if err := h.sendAutomated(ctx, sub.Project, sub.SessionName, skippedPlaceText(resource)); err != nil {
+		slog.Warn("failed to tell an agent its place in line is skipped", "subscriber", agent, "session", sub.SessionName, "error", err)
+		return false
+	}
+	return true
+}
+
 // WakeWaitingAgent types text into the session of agent when it has an active `coral-board wait`, and says whether it did (task #24452: a finished run left its agent parked). An agent that is not waiting is
 // not interrupted: it reads the run's output where it ran it.
 func (h *BoardHandler) WakeWaitingAgent(ctx context.Context, agent, text string) bool {
