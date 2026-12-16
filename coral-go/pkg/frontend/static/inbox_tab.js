@@ -135,6 +135,8 @@ export { askOf };
 /** The group the Inbox opens on, named before the tab is switched to, so no frame shows the last group first (the bookmark opens the Inbox on Saved, #7431). */
 export function rememberInboxGroup(name) { return importOnce('./inbox_sidebar.js').then(m => m.rememberGroup(name)); }
 export function selectInboxTab(name) { return importOnce('./inbox_sidebar.js').then(m => m.openInboxGroup(name)); }
+/** Switches to the Inbox on a named folder: the switch itself opens that folder, so the folder the Inbox would reopen (Needs you: seconds on a busy Coral) is not built on the way (task #27143). */
+export function openInboxFolder(name) { window.switchNavTab?.('hub-inbox', { folder: name }); return selectInboxTab(name); }
 /** Words put in the open folder's search and run (the sidebar's Search all chats opens All chats this way, #10263). */
 export function searchInboxFolder(text) { return importOnce('./inbox_sidebar.js').then(m => m.setInboxSearch(text)); }
 

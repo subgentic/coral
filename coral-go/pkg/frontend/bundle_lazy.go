@@ -218,7 +218,7 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 		}
 	}
 	plugin := lazyPlugin(static, startup, alias, exports, registered)
-	inboxHints := inboxPreloads(static, startup)
+	pageHints := pagePreloads(static, startup)
 
 	type job struct {
 		name   string   // the file's own name
@@ -274,12 +274,12 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 				skipped[j.name] = e
 				return
 			}
-			out.mapFile, e = inboxPreloadSourceMap(j.name, out.mapFile, inboxHints)
+			out.mapFile, e = pagePreloadSourceMap(j.name, out.mapFile, pageHints)
 			if e != nil {
 				skipped[j.name] = e
 				return
 			}
-			files[j.name] = withInboxPreloads(j.name, out.js, inboxHints)
+			files[j.name] = withPagePreloads(j.name, out.js, pageHints)
 			if len(out.mapFile) > 0 {
 				files[j.name+".map"] = out.mapFile
 			}

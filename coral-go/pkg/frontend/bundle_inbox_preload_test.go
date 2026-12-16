@@ -58,3 +58,22 @@ func TestInboxPreloadsStylesAndColdModules(t *testing.T) {
 		}
 	}
 }
+
+// Task #27143: the Artifacts page (the Inbox folder and a team's tab) fetched its module-scope awaits one round trip after another, 12 files in a row and 2.8 s of
+// a 7.3 s first open at 80 ms latency. Its own built file now starts them all at once.
+func TestArtifactsPageHintsItsAwaitGraph(t *testing.T) {
+	b, _ := realBundle(t)
+	js := string(b.Files["team_artifacts_page.js"])
+	first, _, _ := strings.Cut(js, "\n")
+	if !strings.Contains(first, "modulepreload") || strings.Contains(first, "import(") {
+		t.Fatalf("team_artifacts_page.js does not start with fetch-only hints: %.200s", first)
+	}
+	for _, want := range []string{"./artifact_table.js", "./artifact_tags.js", "./artifact_tag_rules.js", "./artifact_preview.js", "./artifact_report.js", "./content_disposition.js", "./artifact_held.js", "./calendar_button.js", "./artifact_readers.js", "./artifact_private.js", "./css/calendar_filter.css"} {
+		if !strings.Contains(first, `"`+want+`"`) {
+			t.Errorf("no hint for %s, one of the waterfall's files", want)
+		}
+	}
+	if m := b.Files["team_artifacts_page.js.map"]; len(m) > 0 && !strings.Contains(string(m), `"mappings":";`) {
+		t.Error("the source map is not moved down one line for the hints")
+	}
+}
