@@ -77,6 +77,7 @@ type Claimant struct {
 	Pattern  string   // for a hook claim, the resource's match pattern that fired (never the command)
 	Needs    []string // what the member that takes this claim must have (a pool's Needs, copied when the claim is made); empty: any member
 	RunPID   int      // #21800: the process of that `claim --run` on the server's own computer (0: not known, or not local); a run whose process is gone is dropped on the next Reap, so a killed run frees the slot at once
+	Session  string   // #27179: the verified agent session the claim came from (the same name can be on two teams); "": not known
 	RunID    string   // #21790: the id of one `claim --run` (its own, made by the CLI): a second ask from the same agent joins the entry, and the run that ends gives back only its own share of it. "": a plain claim
 }
 
@@ -145,6 +146,7 @@ type Event struct {
 	Kind     string // enqueued, granted, released, cancelled (left the line), kicked (a person removed it), expired (the lease ran out), gone (the agent's session ended), renewed
 	Resource string
 	Agent    string
+	Session  string // the session the place was claimed from (#27179), "" when not known
 	Task     int
 	Entry    int64
 	Via      string
@@ -169,7 +171,7 @@ func (q *Queue) noteWhy(kind, why string, e *Entry) {
 	if q.cfg.OnEvent == nil {
 		return
 	}
-	ev := Event{At: now, Kind: kind, Resource: e.Resource, Agent: e.Agent, Task: e.Task, Entry: e.ID, Via: e.Via, Pattern: e.Pattern, Why: why, Member: e.Member}
+	ev := Event{At: now, Kind: kind, Resource: e.Resource, Agent: e.Agent, Session: e.Session, Task: e.Task, Entry: e.ID, Via: e.Via, Pattern: e.Pattern, Why: why, Member: e.Member}
 	if why != "" {
 		ev.Renews = e.Renews
 	}
@@ -613,6 +615,9 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 			return Result{}, fmt.Errorf("%w (requested %s, held %s)", ErrWrongTarget, key, actual)
 		}
 		e.join(who.RunID, who.RunPID)
+		if who.Session != "" { // a restarted agent asks again from a new session
+			e.Session = who.Session
+		}
 		if e.Waiting() {
 			e.Polled = q.now()
 		}
@@ -1118,6 +1123,9 @@ func (q *Queue) Snapshot() State {
 }
 
 // ---- inside (the lock is held) ----
+
+// MayClaim says whether agent is on the resource's Allowed list; an empty list allows everyone.
+func (r Resource) MayClaim(agent string) bool { return allowed(&r, agent) }
 
 func allowed(r *Resource, agent string) bool {
 	if len(r.Allowed) == 0 {
