@@ -1686,6 +1686,9 @@ onArtifactsRev(team => {
         if (!entry.pending && state.selectedTeam === key && $('team-page-view')?.getClientRects().length) refreshTeamNeedsCount(key, true);
     }
 });
+// A team's row marks only what an agent is blocked on (task #27118, the Operator): a waiting agent (a permission or sign-in prompt, a question), a question posted to the person, an access request. Files in review,
+// proposals, finished goals and skills stay in the Needs you tab and its count (teamNeedsCount). Read or not, a blocked agent is still blocked.
+export const teamBlockedCount = team => [...GR.rows(), ...waitingSessions(), ...askRows()].filter(row => forNeedsTeam(row, team)).length;
 export function teamNeedsCount(team) {
     const rows = [...GR.rows(), ...waitingSessions(), ...askRows(), ...proposalRows(), ...goalDoneRows(), ...skillRows()].filter(row => forNeedsTeam(row, team));
     const nonReview = rows.filter(needsUnread).length;
