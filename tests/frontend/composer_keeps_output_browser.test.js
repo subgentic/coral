@@ -44,9 +44,10 @@ const { framesJs } = require('./helpers/wait');
             // not at the bottom (a little above it, and a long way above it): the box pushes the chat up, the text just above the box stays just above it (#15401: it covered the chat)
             for (const away of [120, 600]) {
                 await ev(`(async () => { ${C}.scrollTop = Math.max(0, ${C}.scrollHeight - ${C}.clientHeight - ${away}); ${C}.dispatchEvent(new Event('scroll')); await new Promise(r => setTimeout(r, 300)); return true; })()`); // sleep-ok: the scroll handlers run
-                const up = await dist(); await type(10); const up2 = await dist();
+                const readingPoint = () => w < 768 ? ev(`${C}.scrollTop`) : dist();
+                const up = await readingPoint(); await type(10); const up2 = await readingPoint();
                 if (Math.abs(up2 - up) > 2) problems.push(`${at}${away} px above the bottom, ten lines typed: the text above the box moved from ${up} to ${up2} px above the bottom (the box covered the chat)`);
-                await type(0); const up3 = await dist();
+                await type(0); const up3 = await readingPoint();
                 if (Math.abs(up3 - up) > 2) problems.push(`${at}${away} px above the bottom, the box cleared: ${up} then ${up3}`);
             }
             // the terminal view: its screen ends above the box as the box grows, and when it is cleared

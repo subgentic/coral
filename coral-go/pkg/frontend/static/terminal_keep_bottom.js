@@ -25,12 +25,52 @@ export function keepBottom(term) {
     term.element.addEventListener('pointerdown', press, { capture: true, passive: true });
     for (const e of ['pointerup', 'pointercancel']) window.addEventListener(e, release, { capture: true, passive: true });
     vp.addEventListener('scroll', onVpScroll, { passive: true });
+    const stopMomentum = touchMomentum(term.element, vp, person);
     const sub = term.onScroll(y => { if (y >= b().baseY) following = true; else if (byPerson()) following = false; });
     return () => {
         for (const e of events) term.element.removeEventListener(e, person, { capture: true });
         term.element.removeEventListener('pointerdown', press, { capture: true });
         for (const e of ['pointerup', 'pointercancel']) window.removeEventListener(e, release, { capture: true });
         vp.removeEventListener('scroll', onVpScroll);
+        stopMomentum();
         sub.dispose();
+    };
+}
+
+// xterm consumes touch movement itself, so the browser cannot supply native inertia.
+// Continue only a gesture that actually scrolled its viewport (never a mouse report).
+function touchMomentum(element, viewport, person) {
+    let frame = 0, gesture = null;
+    const stop = () => { cancelAnimationFrame(frame); frame = 0; };
+    const start = event => {
+        stop();
+        gesture = event.touches.length === 1 ? { y: event.touches[0].clientY, time: performance.now(), velocity: 0, top: viewport.scrollTop } : null;
+    };
+    const move = event => {
+        if (!gesture || event.touches.length !== 1) { gesture = null; return; }
+        const now = performance.now(), y = event.touches[0].clientY, elapsed = now - gesture.time;
+        if (elapsed > 0) gesture.velocity = Math.max(-3, Math.min(3, (gesture.y - y) / elapsed));
+        gesture.y = y; gesture.time = now;
+    };
+    const end = () => {
+        const g = gesture; gesture = null;
+        if (!g || performance.now() - g.time > 80 || Math.abs(viewport.scrollTop - g.top) < 2 || Math.abs(g.velocity) < 0.1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        let velocity = g.velocity, time = performance.now();
+        const tick = now => {
+            const elapsed = Math.min(32, now - time); time = now;
+            const before = viewport.scrollTop;
+            person(); viewport.scrollTop += velocity * elapsed;
+            velocity *= Math.exp(-elapsed / 180);
+            if (viewport.scrollTop !== before && Math.abs(velocity) >= 0.05) frame = requestAnimationFrame(tick);
+            else frame = 0;
+        };
+        frame = requestAnimationFrame(tick);
+    };
+    const cancel = () => { stop(); gesture = null; };
+    const listeners = [['touchstart', start], ['touchmove', move], ['touchend', end], ['touchcancel', cancel], ['wheel', cancel], ['keydown', cancel], ['pointerdown', cancel]];
+    for (const [name, fn] of listeners) element.addEventListener(name, fn, {capture: true, passive: true});
+    return () => {
+        cancel();
+        for (const [name, fn] of listeners) element.removeEventListener(name, fn, {capture: true});
     };
 }
