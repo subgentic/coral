@@ -1,7 +1,8 @@
 /* A team that was just woken (#10052): until its agents report in, the team page's status says how many have, not only "waiting for first signal". The page asks wakingSince(team); it is 0 when the team was not woken
  * here, or when two minutes have passed (an agent that never reports is the "needs attention" story, not a progress line for ever). */
 import { state } from './state.js';
-import { inTeam } from './server_base.js';
+import { inTeam, keyLabel, splitKey, teamFetch } from './server_base.js';
+import { showConfirmModal } from './confirm_dialog.js';
 import { redrawLiveList } from './list_hooks.js';
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
@@ -71,4 +72,52 @@ export function teamSleepFailureWords(team, failed) {
     const name = f => String(f.name || 'an agent');
     const rest = failed.slice(1).map(name);
     return `Team "${team}" is asleep, but Coral could not stop ${name(failed[0])}${failed[0].error ? `: ${String(failed[0].error)}` : ''}${rest.length ? `. Also not stopped: ${rest.join(', ')}` : ''}.`;
+}
+
+/** Wake team found members that were ended (Stop agents, or their own exit) and says so: ask once to resume them all, each in its own folder with its earlier chat, on the team's own computer. */
+async function offerResumeEnded(boardName, ended) {
+    if (!Array.isArray(ended) || !ended.length) return;
+    const { endedSessionOf, resumeEndedAgents, resumeEndedWords, resumeEndedQuestion } = await importOnce('./resume_ended.js');
+    const members = ended.map(endedSessionOf).filter(Boolean);
+    if (!members.length) return;
+    const { server, name: board } = splitKey(boardName);
+    showConfirmModal('Resume agents', resumeEndedQuestion(keyLabel(boardName), members.map(m => m.name)), async () => {
+        const result = await resumeEndedAgents(server, ended, board);
+        showToast(resumeEndedWords(keyLabel(boardName), result), result.failed.length > 0);
+    }, undefined, { danger: false, label: 'Resume agents' });
+}
+
+/** What a Wake that started some of the team and not all says: who did not start, and the first reason in the server's words (#14172). Plain text. */
+function teamWakeFailureWords(team, failed) {
+    const name = f => String(f.name || 'An agent');
+    const first = failed[0];
+    const rest = failed.slice(1).map(name);
+    return `Team "${team}" is only partly awake. ${name(first)} did not start${first.error ? `: ${String(first.error)}` : ''}${rest.length ? `. Also not started: ${rest.join(', ')}` : ''}.`;
+}
+
+/** Sleep team or Wake team: the request and everything it says (moved out of team_actions.js, which is on the start path). */
+export async function runTeamSleep(team, action) {
+    let done = () => {}; // takes down "Putting team to sleep…" (task #27079)
+    try {
+        if (action === 'sleep') done = showGoingToSleep(team, keyLabel(team));
+        const resp = await teamFetch(team, n => `/api/sessions/live/team/${encodeURIComponent(n)}/${action}`, { method: 'POST' });
+        const data = await resp.json().catch(() => ({}));
+        // The route answers 200 with ok: false when it did nothing (no sessions on that board): that is a refusal to say, not a team that is awake (#12417: Sleep team "did nothing" and said nothing).
+        if (!resp.ok || data.ok === false) {
+            showToast(data.error || data.message || `Could not ${action} the team (HTTP ${resp.status})`, true);
+            if (action === 'wake') offerResumeEnded(team, data.ended); // members Stop agents ended: one click brings them back (#14208)
+            return;
+        }
+        const sleeping = !!data.sleeping;
+        const failed = Array.isArray(data.failed) ? data.failed.filter(f => f && typeof f.session_id === 'string') : []; // members whose terminal did not start (#14172) stay asleep on the page; one a Sleep could not stop is asleep all the same
+        const failedIds = new Set(sleeping ? [] : failed.map(f => f.session_id));
+        await applyTeamSleep(team, sleeping, failedIds).catch(() => {}); // updates rows, active_teams fold, team page availability, and redraws (#10052, #10359, #26973)
+        done();
+        if (failed.length) { showToast((sleeping ? teamSleepFailureWords : teamWakeFailureWords)(keyLabel(team), failed), true); return; }
+        showToast(sleeping ? `Team "${keyLabel(team)}" is now sleeping` : `Team "${keyLabel(team)}" is awake`);
+    } catch (e) {
+        showToast('Failed to toggle team sleep', true);
+    } finally {
+        done();
+    }
 }
