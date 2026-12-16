@@ -72,8 +72,8 @@ export function askOpened(a, { code = false } = {}) {
 export const askKey = a => `operator-ask:${a.server && !isLocalServer(a.server) ? `${a.server}/` : ''}${a.board}:${a.kind}:${a.id}`; // two computers can each have a team of one name and a question of one number
 
 /** Read the list (at most once in 15 s unless forced; one read at a time). Safe to call after every live update. */
-export function refreshOperatorAsks(force = false) {
-    if (pending) return force ? pending.then(() => refreshOperatorAsks(true)) : pending; // a forced read is not dropped: it runs when the one on its way ends, which may have started before the change that asked (task #24342: it came back with the answered question)
+export function refreshOperatorAsks(force = false, { reuse = false } = {}) {
+    if (pending) return force && !reuse ? pending.then(() => refreshOperatorAsks(true)) : pending; // a forced read is not dropped: it runs when the one on its way ends, which may have started before the change that asked (task #24342: it came back with the answered question)
     if (!force && state.inboxFresh('asks', lastRead, FRESH_MS)) return null;
     // Every computer the page reads (this one, and each registered computer that is online through the Hub; through the Hub itself only those): a bare /api path through the Hub is the Hub's own, which has no questions (#12612, coral-hub #156454).
     // A row from another computer carries that computer's id, so the dialog and the row know it is not this one's; a computer that cannot be read keeps the rows it had.
