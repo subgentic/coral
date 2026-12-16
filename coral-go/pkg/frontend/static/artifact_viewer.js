@@ -126,10 +126,13 @@ function holdLayout(d, opts) {
     d._held = null; for (const [n, on] of marks) setMark(d, n, on);
     d._held = new Map(marks); d.classList.add('av-holding'); d.dispatchEvent(new Event('av-layout'));
 }
-function releaseLayout(d) {
-    const held = d._held; d._held = null; d.classList.remove('av-holding');
+// Which reader answers each held mark. A hold that ends early (its deadline, or the person pressing Comments) applies only the answered readers' marks and keeps the guess for the rest:
+// a reader still out has not said anything yet, and the window would fall back to a shape it is not (task #27032). That reader's answer then changes its mark once, live.
+const MARK_READER = { 'is-image': 'content', 'is-markdown': 'content', 'has-preview-zoom': 'content', 'data-document-review': 'review', 'data-review-pending': 'review', 'vc-on': 'versions', 'av-keep-wide': 'versions', 'ac-on': 'comments', 'av-draft-document': 'comments' };
+function releaseLayout(d, early = false) {
+    const held = d._held, answered = d._answered || new Set(); d._held = null; d.classList.remove('av-holding');
     if (!held) return;
-    const moved = [...held].filter(([n, on]) => hasMark(d, n) !== on);
+    const moved = [...held].filter(([n, on]) => hasMark(d, n) !== on && (!early || !MARK_READER[n] || answered.has(MARK_READER[n])));
     for (const [n, on] of moved) setMark(d, n, on);
     if (moved.length) d.dispatchEvent(new Event('av-layout'));
     if (moved.some(([n]) => n === 'data-document-review' || n === 'av-draft-document')) d.dispatchEvent(new Event('av-review-layout'));
@@ -313,6 +316,7 @@ function _build() {
     const syncMarkUp = () => { d.querySelector('.artifact-viewer-markup').hidden = d.querySelector('.artifact-viewer-markup-item').hidden = !(_isPicture && _canWrite); };
     d._markUp = { picture: on => { _isPicture = on; syncMarkUp(); }, write: on => { _canWrite = on; syncMarkUp(); } };
     d.layoutMark = (name, on) => { if (d._held?.has(name)) d._held.set(name, !!on); else setMark(d, name, on); }; // how the readers set a shape mark: while the window opens, an answer waits for the others (holdLayout)
+    for (const type of ['pointerdown', 'click', 'keydown']) d.addEventListener(type, e => { if (d._held && e.target.closest?.('.ac-toggle, .ac-resizer')) releaseLayout(d, true); }, true); // the person reaching for Comments or the column's handle ends the hold at once, before the press acts (task #27032)
     _comments = attachComments(d, d.querySelector('.artifact-viewer-body'), d.querySelector('.artifact-viewer-main'), { inlineWhole: true, shown: () => !d.hidden && !_editor, hint: () => 'To approve, use Approve on the file: writing here does not approve it.', hintOn: () => !!d.dataset.reviewPending, readOnly: () => _lastOpts.sourceNamed === false, uploader: () => _lastOpts.uploader, onCanWrite: ok => d._markUp.write(ok), preferenceKey: () => _layoutType ? 'coral-artifact-comments:' + _layoutType : null });
     attachArtifactZoom(d);
     _versions = attachVersions(d, {
@@ -712,13 +716,16 @@ export function openArtifactViewer(hex, opts = {}) {
         }
         revealToolbar();
     }, 3000);
+    const answered = d._answered = new Set();
+    for (const [reader, ready] of [['content', contentReady], ['review', reviewReady], ['versions', versionsReady], ['comments', commentsReady]]) Promise.resolve(ready).finally(() => { if (gen === _gen) answered.add(reader); }).catch(() => {});
+    const holdDeadline = setTimeout(() => { if (gen === _gen && !d.hidden) releaseLayout(d, true); }, 8000); // a reader that stalls (sharing, versions on a slow computer) does not keep the held layout for good (task #27032): released before the review read gives up (12 s); a slow link that still answers settles well inside it, so its shape changes once
     Promise.allSettled([contentReady, commentsReady, versionsReady, reviewReady, sharingReady]).then(() => {
-        clearTimeout(toolbarDeadline); revealToolbar();
+        clearTimeout(toolbarDeadline); clearTimeout(holdDeadline); revealToolbar();
         if (gen === _gen) releaseLayout(d); // every reader has answered: a mark the guess got wrong changes once, here
     });
     // Metadata may arrive after the document. Its requests must not hold the file blank.
     const metadataStatus = d.querySelector('.artifact-viewer-metadata-status');
-    metadataStatus.replaceChildren();
+    metadataStatus.replaceChildren(); metadataStatus.classList.remove('is-failed');
     const progress = document.createElement('span'); progress.className = 'sr-only'; progress.setAttribute('aria-live', 'polite'); metadataStatus.append(progress);
     const metadataReady = [];
     for (const [label, ready] of [['Comments', commentsReady], ['Versions', versionsReady], ['Review', reviewReady], ['Sharing', sharingReady], ['Readers', readersReady]]) {
@@ -727,7 +734,7 @@ export function openArtifactViewer(hex, opts = {}) {
             if (gen !== _gen) return;
             if (label === 'Review' && result && result.failed) { // the review could not be read: Approve is not shown, so say it, and give the way to try again (task #26584)
                 const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn artifact-review-retry'; retry.textContent = 'Retry';
-                status.textContent = 'Review: could not be loaded. '; status.append(retry); status.setAttribute('role', 'status');
+                status.textContent = 'Review: could not be loaded. '; status.append(retry); status.setAttribute('role', 'status'); metadataStatus.classList.add('is-failed'); // a lasting line gets its own room: only the passing Loading lines sit over the document (task #27032)
                 retry.addEventListener('click', () => { if (gen === _gen && !d.hidden) openArtifactViewer(hex, opts); });
             } else status.remove();
         }));

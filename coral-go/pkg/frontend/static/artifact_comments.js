@@ -520,6 +520,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     });
     // A hidden panel is out of reach at every width; an open sheet also removes the document behind it from Tab and screen readers.
     const footEl = dialog.querySelector('.artifact-viewer-foot'); // the viewer's footer (Approve, Request changes, Close): a phone's sheet ends above it, never over it (#15165)
+    const statusEl = dialog.querySelector('.artifact-viewer-metadata-status');
     const needsFootRoom = () => phone.matches && sheet() && panel.classList.contains('ac-sheet-open');
     const writeFootRoom = bottom => {
         if (panel.style.bottom !== bottom) panel.style.bottom = bottom;
@@ -531,13 +532,15 @@ export function attachComments(dialog, body, host, opts = {}) {
         const box = (panel.offsetParent || dialog).getBoundingClientRect();
         const footTop = footEl?.getClientRects().length ? footEl.getBoundingClientRect().top : Infinity;
         const reviewTop = !reviewBar.hidden && reviewBar.getClientRects().length ? reviewBar.getBoundingClientRect().top : Infinity;
-        writeFootRoom(`${Math.max(0, Math.round(box.bottom - Math.min(box.bottom, footTop, reviewTop)))}px`);
+        const statusTop = statusEl?.offsetHeight ? statusEl.getBoundingClientRect().top : Infinity; // a lasting status line ("Review: could not be loaded" and Retry) has room of its own: the sheet ends above it too (task #27032)
+        writeFootRoom(`${Math.max(0, Math.round(box.bottom - Math.min(box.bottom, footTop, reviewTop, statusTop)))}px`);
     };
     // Resize delivery runs after layout and before paint. A later animation frame
     // could move the sheet between a pointer's geometry read and its click.
     const footObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(measureFootRoom) : null;
     if (footEl) footObserver?.observe(footEl);
     footObserver?.observe(reviewBar);
+    if (statusEl) footObserver?.observe(statusEl);
     footObserver?.observe(host);
     // A caller can expose the draft bar and immediately interact with it. Establish
     // the phone sheet's clearance in that turn; resize delivery may be too late.
