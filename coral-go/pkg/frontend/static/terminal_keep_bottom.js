@@ -44,17 +44,17 @@ function touchMomentum(element, viewport, person) {
     const stop = () => { cancelAnimationFrame(frame); frame = 0; };
     const start = event => {
         stop();
-        touchState = event.touches.length === 1 ? { y: event.touches[0].clientY, time: performance.now(), velocity: 0, top: viewport.scrollTop } : null;
+        touchState = event.touches.length === 1 ? { y: event.touches[0].clientY, time: event.timeStamp, velocity: 0, top: viewport.scrollTop } : null;
     };
     const move = event => {
         if (!touchState || event.touches.length !== 1) { touchState = null; return; }
-        const now = performance.now(), y = event.touches[0].clientY, elapsed = now - touchState.time;
+        const now = event.timeStamp, y = event.touches[0].clientY, elapsed = now - touchState.time;
         if (elapsed > 0) touchState.velocity = Math.max(-3, Math.min(3, (touchState.y - y) / elapsed));
         touchState.y = y; touchState.time = now;
     };
-    const end = () => {
+    const end = event => {
         const g = touchState; touchState = null;
-        if (!g || performance.now() - g.time > 80 || Math.abs(viewport.scrollTop - g.top) < 2 || Math.abs(g.velocity) < 0.1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!g || event.timeStamp - g.time > 80 || Math.abs(viewport.scrollTop - g.top) < 2 || Math.abs(g.velocity) < 0.1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         let velocity = g.velocity, time = performance.now();
         const tick = now => {
             const elapsed = Math.min(32, now - time); time = now;
