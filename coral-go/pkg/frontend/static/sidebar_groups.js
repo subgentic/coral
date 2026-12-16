@@ -168,9 +168,9 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     if (src && host?.dataset.group === open.kind + ':' + open.key) {
         // with each scroller its top and every shown row's key and top: keep_place.js finds the row that was read again after the draw (task #26696)
         const rows = [...host.querySelectorAll('tr[data-key],.ir-row[data-row-key]')].filter(r => r.getClientRects().length).map(r => [r.dataset.key ?? r.dataset.rowKey, r.getBoundingClientRect().top]);
-        for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) scrolls.push([e, e.scrollTop, e.getBoundingClientRect().top, rows, e.scrollHeight]);
+        for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) scrolls.push([e, e.scrollTop, e.getBoundingClientRect().top, rows]);
         const page = document.scrollingElement;
-        if (page?.scrollTop > 0 && !scrolls.some(([e]) => e === page)) scrolls.push([page, page.scrollTop, 0, rows, page.scrollHeight]);
+        if (page?.scrollTop > 0 && !scrolls.some(([e]) => e === page)) scrolls.push([page, page.scrollTop, 0, rows]);
     }
     // the landing ('*') of a tab that says so (landing: true): every group's table, one under the other, each with its own head and count, so the page and the sidebar count the same items (#7722)
     const tables = !src ? [] : open.key === LANDING ? src.keys().map(k => src.table(k)).filter(Boolean).map((x, i) => (i ? { ...x, extra: undefined } : x)) : [src.table(open.key)].filter(Boolean);
