@@ -1039,7 +1039,7 @@ function inboxGoalsToolbar() {
             items: [{ key: 'all', label: 'All', count: totals ? counts.reduce((a, b) => a + b, 0) : rows.length }, /* #21846: All includes closed goals through one existing multi-state read. */ ...GF.STATES.map((key, i) => ({ key, label: GF.STATE_LABEL[key], count: !totals && GF.CLOSED.includes(key) && !closedKnown[key] ? undefined : counts[i] }))],
             onPick: key => { const was = goalFilters.state; goalFilters = { ...goalFilters, state: key === 'all' ? '' : key }; GF.saveFilters(goalFilters); renderInboxNav(true); if (was !== goalFilters.state && (!goalFilters.state || GF.CLOSED.includes(was) || GF.CLOSED.includes(goalFilters.state))) refreshGoals(); /* the Done and Dropped pills read their own goals again (one read each) */ } };
     const signature = JSON.stringify([goalFilters, teams.map(t => [t, goalTeam({ board_id: t })]), drivers, counts, rows.length]);
-    if (goalToolbarCache?.signature === signature) return goalToolbarCache;
+    if (goalToolbarCache?.signature === signature && goalToolbarCache.node.contains(goalToolbarCache.menu)) return goalToolbarCache;
     const node = goalBar.draw({
         filters: goalFilters,
         options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, goalTeam({ board_id: t })])) }, driver: { values: drivers } },
@@ -1057,7 +1057,7 @@ function inboxGoalsToolbar() {
     row.insertBefore(chips, row.querySelector('.list-bar-toggle'));
     // One State control, not two (task #24554): the Filters panel's State menu (goal_state_menu.js, task #22888) is gone; the row's menu reads the server's true counts when it opens, as that one did.
     chips.querySelector('.filter-menu-btn').addEventListener('click', async () => { try { if (!(goalMenuCounts && Date.now() - goalMenuCountsAt < 60000)) { const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) return; goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); } if (chips.isConnected) FM.setCounts(chips, goalMenuCounts); } catch { /* the counts it has stay; the choices still work */ } });
-    return goalToolbarCache = { node, signature };
+    return goalToolbarCache = { node, signature, menu: panel.querySelector('.goals-view-menu') };
 }
 /** The Activity folder's toolbar (#12070): the search, Filters (Team, Action, Since) and the order, on the shared list bar. The Computer field is offered only where a Hub-served dashboard reads several computers' records (#15730). */
 let activityCal = null; // the Activity folder's Calendar (task #25813)
