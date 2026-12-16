@@ -310,7 +310,7 @@ function _build() {
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
         const q = x => d.querySelector(x), foot = q('.artifact-viewer-foot'), actions = q('.artifact-viewer-actions'), chips = q('.artifact-viewer-chips');
         const approve = q('.artifact-review-approve'), changes = q('.artifact-review-changes'), toggle = q('.ac-toggle');
-        if (phone.matches) { foot.prepend(...[changes, approve].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-edit')); } // Comments before Edit and Share: Edit stays right of Comments and left of Share, Share and ⋯ side by side (tasks #24683, #25475)
+        if (phone.matches) { foot.prepend(...[changes, approve].filter(Boolean)); if (toggle) { if (d.hasAttribute('data-document-review') && d.classList.contains('av-draft-document')) q('.artifact-viewer-sharewrap').after(toggle); else q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-edit')); } } // Comments before Edit and Share: Edit stays right of Comments and left of Share, Share and ⋯ side by side (tasks #24683, #25475); a document review draws its message icon right of Share, so Tab meets it there too (task #26961)
         else { if (toggle) q('.artifact-viewer-sharewrap').after(toggle); actions.append(...[changes, approve].filter(Boolean)); }
     };
     dock(); phone.addEventListener('change', dock); d.addEventListener('av-review-layout', dock);
