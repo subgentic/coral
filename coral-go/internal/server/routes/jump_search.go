@@ -9,8 +9,8 @@ import (
 	"github.com/subgentic/coral/internal/board"
 )
 
-// jumpGroupCap is how many hits of one kind the Jump to box asks for (it shows four and says "See all").
-const jumpGroupCap = 6
+// All and each kind tab share the same bounded result set.
+const jumpGroupCap = jumpKindCap
 
 // jumpKindCap is how many hits a tab of one kind (the box's Goals, Tasks, Files or Messages view) asks for; jumpMaxQuery bounds the words; jumpTextCap the text of a hit.
 const (
@@ -117,13 +117,28 @@ func (h *SessionsHandler) JumpSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out["goals"], out["tasks"] = newestFirst(goals), newestFirst(tasks)
+	// A displayed number is an exact lookup before textual mentions, scoped to live teams.
+	if id, err := strconv.ParseInt(strings.TrimPrefix(text, "#"), 10, 64); strings.HasPrefix(text, "#") && err == nil && id > 0 {
+		for _, key := range keys {
+			if want("tasks") {
+				if task, err := h.bs.GetTask(ctx, key, id); err == nil && task != nil {
+					out["tasks"] = append([]jumpHit{{Kind: "task", ID: strconv.FormatInt(id, 10), Board: key, Team: team(key), Title: clip(task.Title, jumpTextCap), State: task.Status, At: task.CreatedAt}}, out["tasks"]...)
+				}
+			}
+			if want("goals") {
+				if goal, err := h.bs.GetGoal(ctx, key, id); err == nil && goal != nil {
+					out["goals"] = append([]jumpHit{{Kind: "goal", ID: strconv.FormatInt(id, 10), Board: key, Team: team(key), Title: clip(goal.Title, jumpTextCap), State: goal.State, At: goal.UpdatedAt}}, out["goals"]...)
+				}
+			}
+		}
+	}
 	if msgs, err := h.bs.SearchMessageHits(ctx, text, 40); want("messages") && err == nil {
 		var rows []jumpHit
 		for _, m := range msgs {
 			if _, ok := names[m.Project]; !ok {
 				continue // an archived or unknown team's message
 			}
-			rows = append(rows, jumpHit{Kind: "message", ID: strconv.FormatInt(m.ID, 10), Board: m.Project, Team: team(m.Project), Title: clip(board.WorkSnippet(m.Content, text), jumpTextCap), State: m.JobTitle, At: m.CreatedAt})
+			rows = append(rows, jumpHit{Kind: "message", ID: strconv.FormatInt(m.ID, 10), Board: m.Project, Team: team(m.Project), Title: clip(board.WorkSnippet(text, m.Content), jumpTextCap), State: m.JobTitle, At: m.CreatedAt})
 		}
 		out["messages"] = capRows(newestFirst(rows), perKind)
 	}
@@ -146,6 +161,16 @@ func newestFirst(rows []jumpHit) []jumpHit {
 }
 
 func capRows(rows []jumpHit, n int) []jumpHit {
+	seen := make(map[string]bool)
+	unique := rows[:0]
+	for _, row := range rows {
+		key := row.Kind + ":" + row.Board + ":" + row.ID
+		if !seen[key] {
+			seen[key] = true
+			unique = append(unique, row)
+		}
+	}
+	rows = unique
 	if len(rows) > n {
 		return rows[:n]
 	}

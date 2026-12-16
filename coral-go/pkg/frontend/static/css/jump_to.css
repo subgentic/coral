@@ -6,5 +6,7 @@
 .jump-detail { color: var(--text-muted); font-size: var(--fs-sm); }
 @media (max-width: 639px) { .jump-option { min-height: 44px; } }
 #jump-tabs { margin: 0 0 8px; }
-@media (max-width: 639px) { #jump-tabs .tab { min-height: 44px; } }
 .jump-option[aria-selected="true"] .jump-detail { color: var(--text-primary); opacity: .75; }
+
+/* Every scope remains visible on a phone, including at larger text sizes. */
+@media (max-width: 639px) { #jump-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } #jump-tabs .tab { min-height: 44px; min-width: 0; white-space: normal; overflow-wrap: anywhere; } }
