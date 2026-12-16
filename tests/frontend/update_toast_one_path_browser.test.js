@@ -36,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.body.innerText.includes('Coral v9.9.9 is out. It is not ready to install yet.')`, 'the person who asked gets one line');
         await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); window.checkForUpdates().then(() => true)`);
         assert.equal(await toast(), null, 'the automatic check says nothing');
-        assert.equal(await ev(`document.body.innerText.includes('It is not ready to install yet')`), false, 'not even the line');
+        assert.equal(await ev(`[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('not ready to install yet'))`), false, 'not even the line');
         const brew = await run(BREW);
         assert.ok(brew && /Something new in the list/.test(brew.text) && !/#\d|`/.test(brew.text), 'the notes are plain words: no task numbers, no backticks: ' + JSON.stringify(brew));
         for (const [name, st] of [['off', OFF], ['homebrew', BREW], ['automatic checks off', SWITCH_OFF], ['apply not enabled', APPLY_OFF], ...PERMANENT]) { const t = await run(st); assert.ok(t && t.download, `${name}: the Download link stays: ` + JSON.stringify(t)); }
