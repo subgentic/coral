@@ -142,7 +142,7 @@ func newFolderCallerRefusal(r *http.Request) string {
 }
 
 // expandLaunchHome reads a leading "~", "~/" or "~\" as the home folder of the computer that runs the launch (task #25983). New team on another computer sends ~/Coral/<name>: the Hub's own home
-// folder means nothing there, so the page does not expand it. "~name" and every other value are left as they are.
+// folder means nothing there, so the page does not expand it. "~name", a "~/" path that would climb out of the home folder ("~/../x": name such a folder in full) and every other value are left as they are.
 func expandLaunchHome(p string) string {
 	if p != "~" && !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
 		return p
@@ -154,5 +154,9 @@ func expandLaunchHome(p string) string {
 	if p == "~" {
 		return home
 	}
-	return filepath.Join(home, filepath.FromSlash(p[2:])) // the whole path is native to this computer: forward slashes on Windows would mix with its backslashes
+	rest := strings.TrimLeft(filepath.FromSlash(p[2:]), string(filepath.Separator))
+	if rest != "" && !filepath.IsLocal(rest) {
+		return p
+	}
+	return filepath.Join(home, rest) // the whole path is native to this computer: forward slashes on Windows would mix with its backslashes
 }

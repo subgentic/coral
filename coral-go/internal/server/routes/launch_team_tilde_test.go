@@ -43,6 +43,8 @@ func TestExpandLaunchHome(t *testing.T) {
 	assert.Equal(t, filepath.Join(home, "Coral", "x"), expandLaunchHome("~/Coral/x"))
 	assert.Equal(t, home, expandLaunchHome("~/"), "~/ is the home folder itself")
 	assert.Equal(t, "~other/Coral", expandLaunchHome("~other/Coral"))
+	assert.Equal(t, "~/../x", expandLaunchHome("~/../x"), "a path that climbs out of the home folder is not expanded")
+	assert.Equal(t, filepath.Join(home, "x"), expandLaunchHome("~//x"))
 	assert.Equal(t, "/abs/path", expandLaunchHome("/abs/path"))
 	assert.Equal(t, "", expandLaunchHome(""))
 }
