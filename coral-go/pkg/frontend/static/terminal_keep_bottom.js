@@ -55,13 +55,14 @@ function touchMomentum(element, viewport, person) {
     const end = event => {
         const g = touchState; touchState = null;
         if (!g || event.timeStamp - g.time > 80 || Math.abs(viewport.scrollTop - g.top) < 2 || Math.abs(g.velocity) < 0.1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        let velocity = g.velocity, time = performance.now();
+        let velocity = g.velocity, time = performance.now(), position = viewport.scrollTop;
         const tick = now => {
-            const elapsed = Math.min(32, now - time); time = now;
-            const before = viewport.scrollTop;
-            person(); viewport.scrollTop += velocity * elapsed;
+            const elapsed = Math.max(0, Math.min(32, now - time)); time = now;
+            const limit = viewport.scrollHeight - viewport.clientHeight;
+            position = Math.max(0, Math.min(limit, position + velocity * elapsed));
+            person(); viewport.scrollTop = position;
             velocity *= Math.exp(-elapsed / 180);
-            if (viewport.scrollTop !== before && Math.abs(velocity) >= 0.05) frame = requestAnimationFrame(tick);
+            if (position > 0 && position < limit && Math.abs(velocity) >= 0.05) frame = requestAnimationFrame(tick);
             else frame = 0;
         };
         frame = requestAnimationFrame(tick);
