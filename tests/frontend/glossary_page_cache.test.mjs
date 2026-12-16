@@ -18,3 +18,8 @@ const {forgetAccountMemory}=await importUi('local_store');forgetAccountMemory();
 console.log('PASS page glossary: one read, team isolation, invalidation, ownership and late-account guard');
 
 document.dispatchEvent(new Event('coral-glossary-changed'));const stale=readPageGlossary('one','alpha');document.dispatchEvent(new Event('coral-glossary-changed'));release(Response.json({teams:{alpha:[{term:'stale'}]}}));assert.deepEqual(await stale,[],'late response discarded after glossary change');
+
+document.dispatchEvent(new Event('coral-glossary-changed'));
+const legacyCalls=[];globalThis.fetch=async url=>{legacyCalls.push(url);return url.endsWith('/api/glossaries')?new Response('',{status:404}):Response.json({words:[{term:'legacy'}]})};
+assert.equal((await readPageGlossary('one','legacy'))[0].term,'legacy');await readPageGlossary('one','legacy');assert.equal(legacyCalls.length,2,'one aggregate capability read plus the cached legacy team read');
+console.log('PASS older linked Coral keeps cached per-team glossary');

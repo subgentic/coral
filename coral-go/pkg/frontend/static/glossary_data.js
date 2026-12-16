@@ -48,6 +48,7 @@ export async function readPageGlossary(server, board) {
     if (!pending) {
         pending = (async () => {
             const response = await fetch(serverUrl('/api/glossaries', server));
+            if (response.status === 404) return null; // Older linked Corals keep their per-team route/cache.
             if (!response.ok) throw new Error('The glossaries could not be read.');
             const data = await response.json();
             return current === generation ? data.teams || {} : {};
@@ -55,7 +56,9 @@ export async function readPageGlossary(server, board) {
         pageCache.set(key, pending);
     }
     const teams = await pending;
-    return current === generation && pageCache.get(key) === pending && glossaryAllowed(server) && Object.hasOwn(teams, board) && Array.isArray(teams[board]) ? teams[board] : [];
+    if (current !== generation || pageCache.get(key) !== pending || !glossaryAllowed(server)) return [];
+    if (teams === null) return readGlossary(server, board);
+    return Object.hasOwn(teams, board) && Array.isArray(teams[board]) ? teams[board] : [];
 }
 document.addEventListener('coral-glossary-changed', () => pageCache.clear());
 export async function writeGlossary(server, board, method, tail, body) {
