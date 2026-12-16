@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
 (async () => {
-    const { client, Page, ev, PRELOAD, install } = await connect();
+    const { client, Page, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -27,6 +27,14 @@ const { coralReady } = require('./helpers/wait');
                 return orig(u, o); }; return true; })()`);
         const read = () => ev(`(async () => { const m = await import(${S} + 'operator_asks.js'); await m.refreshOperatorAsks(true); return m.operatorAsks().map(a => ({ asker: a.asker, server: a.server || '', key: m.askKey(a) })); })()`);
 
+        await read();
+        await ev(`import(${S} + 'inbox_sidebar.js').then(m => m.openInboxGroup('needs')).then(() => true)`);
+        await ev(`(() => { const fetch = window.fetch; window.fetch = (u, o) => String(u) === '/api/remote/box-2/api/operator-asks' ? new Promise(resolve => { window.__answerSlow = () => resolve(new Response('[]', { status: 200 })); }) : fetch(u, o); window.__restoreFetch = () => { window.fetch = fetch; }; return true; })()`);
+        await ev(`(async () => { const m = await import(${S} + 'operator_asks.js'); m.forgetAsk(m.operatorAsks().find(a => a.asker === 'QA')); window.__reading = m.refreshOperatorAsks(true); return true; })()`);
+        await waitFor(`(async () => (await import(${S} + 'operator_asks.js')).operatorAsks().some(a => a.asker === 'QA'))()`, 'the fast computer publishes before the slow computer answers');
+        await waitFor(`document.querySelector('#group-table-view')?.textContent.includes('Loading questions from box-2')`, 'Inbox names the computer still loading');
+        assert.deepEqual(await ev(`(async () => (await import(${S} + 'operator_asks.js')).operatorAskLoading())()`), ['box-2'], 'only the unanswered computer is loading');
+        await ev(`window.__answerSlow(); window.__restoreFetch(); window.__reading.then(() => true)`);
         let rows = await read();
         assert.deepEqual(rows.map(r => r.asker).sort(), ['Dev', 'QA'], 'the questions of this computer and of box-1 are read; box-2 failed and box-3 is offline: ' + JSON.stringify(rows));
         assert.equal(rows.find(r => r.asker === 'Dev').server, '', 'a question of this computer carries no server');

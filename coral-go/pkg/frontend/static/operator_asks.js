@@ -15,6 +15,9 @@ import { inboxSources, ownerOnlyAt } from './inbox_servers.js';
 const FRESH_MS = 15000, LINE_MAX = 140;
 let asks = [], pending = null, lastRead = 0, reads = 0;
 const gone = new Map(); // askKey -> Infinity while its answer is on its way, else the last read begun before it was answered: that read cannot bring it back (task #26937)
+const loading = new Set();
+/** Computers whose question read has not settled. */
+export const operatorAskLoading = () => [...loading];
 const listeners = new Set();
 /** The open questions, oldest first (without one that only links a file for review). */
 export const operatorAsks = () => {
@@ -99,18 +102,19 @@ export function refreshOperatorAsks(force = false) {
         } catch { readOutcome('questions', server, false); return null; }
     };
     const read = ++reads;
-    pending = Promise.all(asked.map(readAsks)).then(async results => {
-        if (results.includes(null)) state.inboxFailed?.('asks'); // retried on the list's own time, not left until the next move (task #24634)
-        const next = [];
-        results.forEach((rows, k) => {
-            const server = asked[k];
-            if (rows === null) { next.push(...asks.filter(a => (server === LOCAL_SERVER ? !a.server : a.server === server))); return; } // refused or failed: what is drawn stays (a viewer who may not read it has none)
-            next.push(...rows.filter(a => a && typeof a.board === 'string' && typeof a.asker === 'string' && Number.isFinite(Number(a.id))));
-        });
-        await prepareAskReviews(next);
-        asks = next.filter(a => !(gone.get(askKey(a)) >= read && gone.get(askKey(a)) < Infinity)); // the same rows or new ones: the list is drawn again either way
-        // Clear pending before notifying the Inbox so it can check a revision that arrived during the read (#27050).
-    }).finally(() => { pending = null; }).then(fire).catch(() => {});
+    // Publish a settled computer immediately; another computer must not hold its questions or loading notice behind a shared barrier.
+    asked.forEach(server => loading.add(server));
+    asks = asks.filter(a => asked.includes(a.server || LOCAL_SERVER));
+    pending = Promise.all(asked.map(async server => {
+        const rows = await readAsks(server);
+        try {
+            if (rows === null) { state.inboxFailed?.('asks'); return; }
+            const next = rows.filter(a => a && typeof a.board === 'string' && typeof a.asker === 'string' && Number.isFinite(Number(a.id)));
+            await prepareAskReviews(next);
+            asks = [...asks.filter(a => (a.server || LOCAL_SERVER) !== server), ...next.filter(a => !(gone.get(askKey(a)) >= read && gone.get(askKey(a)) < Infinity))];
+        } finally { loading.delete(server); fire(); }
+    })).finally(() => { pending = null; }).then(fire).catch(() => {});
+    fire();
     return pending;
 }
 
