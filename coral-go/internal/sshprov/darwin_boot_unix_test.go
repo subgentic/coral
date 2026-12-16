@@ -309,3 +309,38 @@ func TestMacOldInstallWithNoBootStartRecordChangesNothingAndNeverFails(t *testin
 		}
 	}
 }
+
+// Task #26914 (Security Reviewer's SHOULD on task #26890): a staged plist without this user as its UserName is never installed, so a daemon that would run as root cannot happen. Here the login agent's Label is
+// written so that the edit that adds UserName finds nothing to change.
+func TestMacBootRefusesAStagedPlistWithoutUserNameAndInstallsNothing(t *testing.T) {
+	b := newMacBoot(t, "ok", false)
+	b.setBoot(t, "yes")
+	agent := filepath.Join(b.home, "Library", "LaunchAgents", MacLabel+".plist")
+	raw, err := os.ReadFile(agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := strings.Replace(string(raw), "<string>"+MacLabel+"</string>", "<string>"+MacLabel+" </string>", 1)
+	if broken == string(raw) {
+		t.Fatal("the agent plist has no Label line to change")
+	}
+	if err := os.WriteFile(agent, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.run(t, CmdMacBootInstall); got != 21 {
+		t.Fatalf("exit %d, want 21\n%s", got, b.calls())
+	}
+	if _, err := os.Stat(b.daemon()); err == nil {
+		t.Fatal("a daemon was installed from a plist with no UserName")
+	}
+	calls := b.calls()
+	if strings.Contains(calls, "install ") || strings.Contains(calls, "bootstrap system") || strings.Contains(calls, "bootout") || strings.Contains(calls, "disable") {
+		t.Fatalf("something was installed or the login agent was touched:\n%s", calls)
+	}
+	if _, err := os.Stat(filepath.Join(b.home, InstallDir, "boot.plist")); err == nil {
+		t.Fatal("the bad plist is still staged for the one command")
+	}
+	if b.kind() != SupervisorLaunchd {
+		t.Fatalf("kind %q, want the login agent's", b.kind())
+	}
+}
