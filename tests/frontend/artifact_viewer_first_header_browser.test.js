@@ -87,6 +87,9 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
                 await waitFor(`!document.querySelector('#artifact-viewer').classList.contains('av-toolbar-pending')`, 'toolbar settle cap', 4500);
                 const capped = await ev(`({at: performance.now()-window.__openAt, disabled: document.querySelector(${JSON.stringify(slot+' .av-toolbar-placeholder')})?.disabled, more: !!document.querySelector('.artifact-viewer-more').getClientRects().length})`);
                 assert.ok(capped.at >= 2800 && capped.at < 4400, 'toolbar appears around three seconds: '+JSON.stringify(capped));
+                if (width === 390 && delayed !== 'share-cap') {
+                    assert.equal(await ev(`document.querySelector(${JSON.stringify(slot)}).getClientRects().length`), 0, 'phone header keeps the hidden ' + delayed + ' slot out of layout');
+                }
                 assert.ok(capped.disabled && capped.more, 'pending '+delayed+' is disabled while More is usable');
             }
             await ev(`window.__releaseMetadata(); true`);
