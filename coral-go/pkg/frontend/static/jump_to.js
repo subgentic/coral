@@ -66,7 +66,8 @@ const OPEN = {
     artifact: (h, q) => window.openTeamPage(h.board, { tab: 'artifacts', query: q, file: h.id, fileName: h.title }), // the list for these words, with the picked file open in it (task #26958)
     message: h => window.openTeamPage(h.board, { tab: 'messages', item: Number(h.id) }), // the Board at the picked message
 };
-const resultRow = (kind, q) => h => ({ group: kind, label: `${kind === 'task' ? 'Task #' + h.id + ' · ' : kind === 'goal' ? 'Goal #' + h.id + ' · ' : ''}${h.title || 'Untitled'}`, detail: [h.team, h.state || '', kind === 'artifact' ? 'File ' + String(h.id).slice(-8) : '', h.snippet && h.snippet !== h.title ? h.snippet : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => OPEN[kind](h, q) });
+const duplicateNames = hits => new Set(hits.filter((h, i) => hits.some((other, j) => i !== j && other.title === h.title)).map(h => h.title));
+const resultRow = (kind, q, duplicates = new Set()) => h => ({ group: kind, label: `${kind === 'task' ? 'Task #' + h.id + ' · ' : kind === 'goal' ? 'Goal #' + h.id + ' · ' : ''}${h.title || 'Untitled'}`, detail: [h.team, h.state || '', kind === 'artifact' && duplicates.has(h.title) ? 'File ' + String(h.id).slice(-8) : '', h.snippet && h.snippet !== h.title ? h.snippet : '', whenText(h.at)].filter(Boolean).join(' · '), open: () => OPEN[kind](h, q) });
 
 let searched = '', shown = ''; // shown: the scope and words the list on screen is the answer for; asking again for the same ones (the open goals arriving late, a repeated input event) keeps it up until the new answer replaces it, never a blank list in between
 async function search() {
@@ -86,7 +87,7 @@ async function search() {
         const work = isCloud() ? null : await serverFetch('', `/api/jump-search?${new URLSearchParams({ q: text, kind: tab })}`).then(r => r.ok ? r.json() : null).catch(() => null);
         if (mine !== seq) return;
         const hits = (work && work.groups && work.groups[tab]) || [], kind = KIND_OF[tab];
-        matches = hits.map(h => resultRow(kind, text)(h));
+        matches = hits.map(resultRow(kind, text, duplicateNames(hits)));
         if (hits.length) matches.push({ group: kind, label: `See all ${TABS.find(t => t[0] === tab)[1].toLowerCase()} in ${hits[0].team}`, open: () => window.openTeamPage(hits[0].board, { tab, query: tab === 'tasks' ? String(new URLSearchParams({ q: text })) : text }) });
         current = matches.length ? 0 : -1; draw(true); shown = key; return;
     }
@@ -101,12 +102,12 @@ async function search() {
     const g = (work && work.groups) || {};
     const order = /^#\d+$/.test(text) ? ['task', 'goal', ...GROUP_ORDER.filter(k => k !== 'task' && k !== 'goal')] : GROUP_ORDER;
     const serverRows = [
-        ...(g.goals || []).map(resultRow('goal', text)), ...(g.tasks || []).map(resultRow('task', text)), ...(g.artifacts || []).map(resultRow('artifact', text)), ...(g.messages || []).map(resultRow('message', text)),
+        ...(g.goals || []).map(resultRow('goal', text)), ...(g.tasks || []).map(resultRow('task', text)), ...(g.artifacts || []).map(resultRow('artifact', text, duplicateNames(g.artifacts || []))), ...(g.messages || []).map(resultRow('message', text)),
     ];
     // After the authoritative answer arrives, All uses the same goals as the Goals tab.
-    matches = [...local.filter(m => m.group !== 'goal'), ...serverRows].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+    matches = [...local.filter(m => !(work && text.length >= 2) || m.group !== 'goal'), ...serverRows].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
     if (chats && chats.sessions) matches = [...matches, ...chats.sessions.filter(c => c.session_id).map(c => ({ group: 'chat', label: chatName(c), detail: [hitWithoutTitle(c) || (chatName(c) === 'Untitled chat' ? 'Matched in conversation' : ''), whenText(c.last_timestamp || c.first_timestamp)].filter(Boolean).join(' · '), open: () => window.selectHistorySession(c.session_id) }))];
-    if (current < 0 && matches.length) current = 0;
+    current = matches.length ? Math.max(0, Math.min(current, matches.length - 1)) : -1;
     if (mine === seq) { draw(true); shown = key; }
 }
 
@@ -118,7 +119,7 @@ function setTab(id) {
 }
 
 /** Open the box: Jump to ('jump', Cmd/Ctrl+P or K) or the command list ('commands', Cmd/Ctrl+Shift+P). */
-export async function openJumpTo(as = 'jump') {
+export async function openJumpTo(as = 'jump', opener = null) {
     await importOnce('./lazy_styles.js').then(m => m.loadStyles('jump_to.css')).catch(() => {}); // the groups' look; the box still works without it
     const modal = ensureBuilt('jump-modal'), input = $('jump-input');
     mode = as;
@@ -148,6 +149,7 @@ export async function openJumpTo(as = 'jump') {
     if (as === 'jump') importOnce('./inbox_coral.js').then(m => m.listInboxGoals()).then(rows => { goals = rows || []; if (mode === 'jump' && $('jump-input').value.trim()) search(); }).catch(() => {}); // the open goals of every team, once
     modal.style.display = 'flex'; // display-ok: a dialog is shown as the flex container the .modal rule centres
     attachDialogFocus(modal);
+    if (opener) modal._focusOpener = opener;
     search();
     input.focus();
 }

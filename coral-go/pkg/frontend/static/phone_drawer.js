@@ -97,7 +97,7 @@ const contextOf = () => document.querySelector('.top-nav-tab.active')?.dataset.a
 /** The nodes above the divider: the heading, then what belongs to the screen it opened from. */
 export function drawerTop() {
     const ctx = contextOf();
-    const out = [heading('nav-drawer-head', 'Coral'), row('search', 'Search everywhere', null, () => { window.__coral.closeTopBarSettings(); importOnce('./jump_to.js').then(m => m.openJumpTo('jump')); })];
+    const out = [heading('nav-drawer-head', 'Coral'), row('search', 'Search everywhere', null, () => { const controls = [...document.querySelectorAll('[aria-controls="nav-more-menu"]')].filter(b => b.getClientRects().length); const opener = controls.find(b => b.getAttribute('aria-expanded') === 'true') || controls[0]; window.__coral.closeTopBarSettings(); opener?.focus(); importOnce('./jump_to.js').then(m => m.openJumpTo('jump', opener)); })];
     if (ctx === 'hub-inbox' || ctx === 'history') { // the Inbox, its Tasks and Chats: the Inbox's folders with their counts
         const rows = state.inboxFolderRows?.(); // every folder of the Inbox, as its sidebar lists them (#13596: a phone has no tab strip)
         if (rows) {
