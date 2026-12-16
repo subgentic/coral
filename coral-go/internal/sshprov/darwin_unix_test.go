@@ -83,11 +83,17 @@ const basicPath = "/usr/bin:/bin"
 // noNetstatPath is a PATH with the system's tools but no netstat: a Linux box with net-tools has one in /usr/bin or /bin, a Mac keeps it in /usr/sbin, so the "cannot tell" cases build their own folder of links.
 func noNetstatPath(t *testing.T) string {
 	t.Helper()
+	return systemPathWithout(t, "netstat")
+}
+
+// systemPathWithout is a folder of links to the system's tools in /usr/bin and /bin, all but the one named.
+func systemPathWithout(t *testing.T, name string) string {
+	t.Helper()
 	dir := t.TempDir()
 	for _, from := range []string{"/usr/bin", "/bin"} {
 		entries, _ := os.ReadDir(from)
 		for _, e := range entries {
-			if e.Name() == "netstat" {
+			if e.Name() == name {
 				continue
 			}
 			if _, err := os.Lstat(filepath.Join(dir, e.Name())); err == nil {
