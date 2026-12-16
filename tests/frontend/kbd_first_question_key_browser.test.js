@@ -9,8 +9,8 @@ const BASE = require('./test_base').BASE;
     const failures = [];
     try {
         await Page.enable(); await Emulation.setFocusEmulationEnabled({enabled:true}); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        await Emulation.setDeviceMetricsOverride({ width:1280,height:800,deviceScaleFactor:1,mobile:false });
-        for (const letter of ['r','a']) {
+        for (const width of [1280, 390]) for (const letter of ['r','a']) {
+            await Emulation.setDeviceMetricsOverride({ width,height:800,deviceScaleFactor:1,mobile:width===390 });
             await Page.navigate({ url:BASE+'/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(async()=>{
                 window.__writes=0;
@@ -34,7 +34,7 @@ const BASE = require('./test_base').BASE;
             await client.Input.dispatchKeyEvent({type:'keyUp',key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0)});
             try {
                 await waitFor(letter==='r'?`!!document.querySelector('dialog.inbox-ask-dialog[open] textarea')`:`!!document.querySelector('#group-table-view .kbd-row-confirm')`,'first '+letter+' opens its existing row action');
-            } catch (e) { failures.push(e.message+' '+await ev(`JSON.stringify({focus:document.activeElement.outerHTML.slice(0,250),loaded:performance.getEntriesByType('resource').some(r=>r.name.includes('/kbd_areas.js')),rowConnected:!!(${row})})`)); }
+            } catch (e) { failures.push(width+': '+e.message+' '+await ev(`JSON.stringify({focus:document.activeElement.outerHTML.slice(0,250),loaded:performance.getEntriesByType('resource').some(r=>r.name.includes('/kbd_areas.js')),rowConnected:!!(${row})})`)); }
             assert.equal(await ev(`window.__writes`),0,'R opens a draft and A only confirms, never sends');
         }
         assert.deepEqual(failures,[]);

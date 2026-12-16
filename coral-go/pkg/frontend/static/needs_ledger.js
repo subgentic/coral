@@ -355,5 +355,10 @@ export function needsLedger(cfg) {
     }
     swapRows(list, nodes);
     root.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && state.selected.size && !e.target.closest('input:not(.check),textarea,details[open]')) { e.preventDefault(); api.clear(); } });
+    api.setLoading = loading => {
+        if (cfg.loading === loading) return;
+        cfg.loading = loading;
+        sync();
+    };
     api.sync = sync; sync(); return api;
 }
