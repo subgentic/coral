@@ -474,7 +474,7 @@ let needsNewOnly = false;
 const orderedNeeds = () => NF.ordered(allNeeds().filter(s => inTab(s) && (!needsNewOnly || needsTab !== 'you' || needsUnread(s)) && matchesNeeds(s, needsFilters)), needsTab === 'agent' ? { ...needsFilters, sort: 'oldest' } : needsFilters, s => (BL ? BL.weightOf(waitsOf(s)) : 0));
 let needsOrder = null; // what the person has seen, in its order (#12636): a computer that answers late adds its rows at the end, it never moves the ones under the finger
 const needsKey = s => `${sessionServer(s)}:${s.session_id}`;
-const filteredNeeds = () => { const kept = NF.keepOrder(orderedNeeds(), needsKey, needsOrder, JSON.stringify([needsFilters, queries.needs]), s => sessionServer(s) !== 'local'); needsOrder = kept.memory; return kept.rows; };
+const filteredNeeds = () => { const kept = NF.keepOrder(orderedNeeds(), needsKey, needsOrder, JSON.stringify([needsFilters, queries.needs]), s => sessionServer(s) !== 'local'); if (needsOrder?.sig !== kept.memory.sig) needsState.unreadOrder = null; needsOrder = kept.memory; return kept.rows; };
 const needsOverflow = () => reviewGroups(filteredNeeds().filter(s => s.review && !s.review.starred).map(s => s.review)).filter(g => g.more.length);
 /** Grouped on Waiting on an agent, every row of one agent (or one goal) sits together, in the order of the group's first row: a divider is drawn where the group changes, so a thread row and a file row of one agent apart would each get a heading (#20190, walk item 9: two Writer headings). */
 const clusterAgentRows = rows => { if (needsTab !== 'agent' || !(agentGroup || agentGoal)) return rows; const keyOf = (r, i) => isAgentRow(r) && !r.review?.starred ? (agentGroup ? `agent:${AW.agentWaitState(refOf(r)).who}` : `goal:${r.goal?.id || 'none'}`) : `row:${i}`, by = new Map(); rows.forEach((r, i) => { const k = keyOf(r, i); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }); return [...by.values()].flat(); };
@@ -1858,7 +1858,7 @@ let needsBanner = null; // the banner over Needs you's list drawn last
 const needsFilterChips = () => NF.chips(needsFilters).filter(c => c.key !== 'q').map(c => ({ label: c.label, clear: () => { needsFilters = NF.clean(NF.without(needsFilters, c.key)); persistNeedsFilters(); renderInboxNav(true); } }));
 function waitingOnYouPhoneCount() {
     const yours = allNeeds().filter(x => !isAgentRow(x));
-    return `${yours.length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount())}${moreReviewsToCome() ? '+' : ''} · ${yours.filter(needsUnread).length} new`;
+    return `${yours.length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount())}${moreReviewsToCome() ? '+' : ''} · ${yours.filter(needsUnread).length} unread`;
 }
 function newNeedsList(rows) {
     const open = s => { markQuestionRead(s); openNeedsItem(s); };

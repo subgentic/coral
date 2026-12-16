@@ -23,8 +23,13 @@ const BASE = require('./test_base').BASE;
                     media_type:'text/markdown', size:80, created_at:new Date(Date.now()-(i+1)*60000).toISOString(),
                     source:'upload', available:true, session_id:i % 2 ? 'writer-a' : 'writer-b', produced_by:i % 2 ? 'Editor' : 'Writer', tags:i === 12 ? ['for review'] : ['for review','read']
                 }));
+                window.__files = files;
                 window.fetch = (u,o) => {
                     const p = new URL(String(u),location.href);
+                    if (p.pathname.endsWith('/artifacts/'+files[12].id+'/tags') && o?.method === 'PUT') {
+                        files[12].tags = JSON.parse(o.body).tags;
+                        return Promise.resolve(Response.json({}));
+                    }
                     if (p.pathname === '/api/team-artifacts') return Promise.resolve(Response.json(window.__reviewFixturePage(p,location.href,{[${JSON.stringify(team)}]:files})));
                     return old(u,o);
                 };
@@ -54,6 +59,24 @@ const BASE = require('./test_base').BASE;
             await ev(`(async()=>{window.switchNavTab('hub-inbox'); await (await import((window.__coralStatic||'/static/')+'inbox_tab.js')).selectInboxTab('needs'); return true;})()`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-file').length === 13 && !document.querySelector('#group-table-view .inbox-needs-tab')?.textContent.includes('Loading')`, 'same files in Inbox');
             await check('#group-table-view');
+            await ev(`(async () => {
+                window.__files.forEach((f,i) => Object.assign(f, {goal_id:i>=10?99:98,goal_title:i>=10?'Harbor launch':'Notes'}));
+                await (await import((window.__coralStatic||'/static/')+'inbox_reviews.js')).refreshReviews(true);
+                return true;
+            })()`);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-goal').length === 2`, 'two goal groups');
+            const staysFirst = `(() => {
+                const row = document.querySelector('#group-table-view .nl-file');
+                return !!row?.getClientRects().length && row.textContent.includes('Harbor launch plan');
+            })()`;
+            assert.ok(await ev(staysFirst));
+            await ev(`(async () => {
+                const m = await import((window.__coralStatic||'/static/')+'inbox_reviews.js');
+                await m.setReviewRead(m.reviewItems().find(a=>a.id===window.__files[12].id),true,{fresh:true,click:true});
+                return true;
+            })()`);
+            await waitFor(`!document.querySelector('#group-table-view .nl-file .chip.ir-new')`, 'unread marker cleared');
+            if (!await ev(staysFirst)) failures.push({ width, afterRead: 'file folded or moved' });
         }
         assert.deepEqual(failures, []);
     } finally {

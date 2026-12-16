@@ -307,7 +307,10 @@ export function needsLedger(cfg) {
     }
     // Keep the selected order within each unread/read section. The agent tab
     // still uses longest waiting first. Sort whole goals and tasks with their rows.
-    const freshRows = new Set(cfg.oldestFirst ? [] : rows.filter(unread));
+    // Retain the position of a just-read row until this view's order resets.
+    // Only the sort uses this snapshot. Markers and counts use live unread state.
+    const freshRows = new Set(cfg.oldestFirst ? [] : rows.filter(row => unread(row) || state.unreadOrder?.has(keyOf(row))));
+    state.unreadOrder = new Set([...freshRows].map(keyOf));
     const hasFresh = group => group.rows.some(row => freshRows.has(row));
     const unreadFirst = (a, b) => Number(hasFresh(b)) - Number(hasFresh(a));
     const late = cfg.oldestFirst ? -1 : 1; // Waiting on an agent: longest waiting first, as its line says (#20017, task #23162); every other list newest first
@@ -328,7 +331,8 @@ export function needsLedger(cfg) {
         for (const g of groups) {
             if (g.loose) { nodes.push(rowNode(g.rows[0], 0, { flat: true })); continue; } // a loose item: a top-level row that names its own team, as a flat list's row does
             const goal = !!g.a.goalId, n = k => g.rows.filter(k).length, waitKind = r => cfg.agentWaitKind?.(r) || '', sb = n(r => waitKind(r) === 'review'), aa = n(r => waitKind(r) === 'answered_ask'), cs = n(r => waitKind(r) === 'comment_sent'), qs = n(question), ps = n(permission), fs = n(r => !!r.review) - sb, os = g.rows.length - qs - ps - fs - sb - aa - cs; // Waiting on an agent counts its own kinds (task #23162)
-            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : hasFresh(g) || qs + ps > 0 || groups.filter(x => !x.loose).length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = g.head ? `Waiting on ${g.head.title}` : `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}`;
+            if (!folds.has(g.key) && hasFresh(g)) keepFold(g.key, true);
+            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.filter(x => !x.loose).length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = g.head ? `Waiting on ${g.head.title}` : `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}`;
             const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review`, /* the count only, never the file names (#23857) */ g.rows.some(unread) && `${g.rows.filter(unread).length} unread`, sb && `${sb} sent back`, aa && `${aa} answered ${aa === 1 ? 'ask' : 'asks'}`, cs && `${cs} comment${cs === 1 ? '' : 's'} sent`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
             const word = String(gf?.state || '').toLowerCase(), newestRow = ordered(g.rows)[0];
             const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', /* an item with no goal is its own row (task #23894); Coral makes no Getting started head (task #24471) */ key: `goal:${g.key}`, shortTitle: goal, /* no #N on a goal's head in Inbox views (#23846) */ /* a long goal title shows its short form on Needs you only (task #23491) */ title: safe(g.a.goalTitle || 'Goal'), cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}`, data: { 'ledger-head': g.key },
