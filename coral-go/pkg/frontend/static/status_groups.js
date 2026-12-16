@@ -273,6 +273,7 @@ export function renderTeams(rows) { return loadedModule('./desktop_teams.js')?.s
 const HELD = '.session-group-item[data-session-id],.board-card-header[data-group-name],.desktop-team-line>[data-team]';
 const heldRows = list => [...list.querySelectorAll(HELD)].filter(r => r.getClientRects().length).map(r => [r.dataset.sessionId ?? r.dataset.groupName ?? r.dataset.team, r.getBoundingClientRect().top, r]);
 export function hold(list) {
+    if (/^(click|key|change|input|pointer|mouse|touch)/.test(window.event?.type)) return null; // a person's own expand, filter or view change: what they acted on stays where it is, the rows below are what moves
     let box = list;
     while (box && !(box.scrollTop > 0)) box = box.parentElement;
     if (!box) return null; // at the top there is nothing above to lose
