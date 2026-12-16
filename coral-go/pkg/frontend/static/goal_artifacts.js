@@ -73,7 +73,7 @@ export function openArtifactInPane(item, { team, host, opener, onClose, backLabe
             reviewHandle.api = m.attachReview(host, { inline: true, approveLabel: nextPending ? 'Approve & Next' : '',
                 slots: { '.artifact-viewer-header': toolbar, '.artifact-viewer-actions': toolbar, '.artifact-viewer-chips': chips, '.artifact-viewer-menu': menu, '.artifact-viewer-main': main, '.artifact-viewer-close': host.querySelector('.detail-close') },
                 reload: hex => { const found = ordered.find(a => managedHex(a) === hex); if (found) openArtifactInPane(found, { team, host, opener, onClose, backLabel, files: Decisions.decisionFiles(ordered, found, team) }); else importOnce('./artifact_viewer.js').then(v => v.openArtifactViewer(hex || link.hex, { server: link.server, board: splitKey(team).name, filename: name })); },
-                onApproved: () => { if (nextPending && paneReviews.get(host) === reviewHandle) openArtifactInPane(nextPending, { team, host, opener, onClose, backLabel, files: Decisions.decisionFiles(ordered, nextPending, team) }); },
+                onApproved: () => { if (nextPending && paneReviews.get(host) === reviewHandle) openArtifactInPane(nextPending, { team, host, opener, onClose, backLabel, files: Decisions.decisionFiles(ordered, nextPending, team) }); else if (!nextPending && paneReviews.get(host) === reviewHandle) host.querySelector('.detail-close')?.click(); },
             }); reviewHandle.api.open(link.hex, { server: link.server, board: splitKey(team).name, filename: name });
         }).catch(() => { if (paneReviews.get(host) === reviewHandle) toolbar.append(el('span', null, 'Review controls could not be loaded. Open the file to try again.')); });
     }

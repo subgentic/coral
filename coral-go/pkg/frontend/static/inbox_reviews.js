@@ -49,6 +49,8 @@ export const earlierVersions = row => {
 // (a JSON key built for each pair): with a few hundred files for review one call took a tenth of a second, a few dozen calls a redraw, and an Approve (which redraws three times) froze the Inbox for seconds.
 // The list is rebuilt when `items` is replaced or `revision` moves (a tag written in place, a row settled), and shared between callers in between.
 let viewFor = null, viewRev = -1, view = [];
+const leaving = new Set(); // the reviewKeys of files whose approval is on its way: not rows, whatever a read brings (task #26937)
+const staying = a => !leaving.has(a.reviewKey);
 /** One row per artifact: the newest version of each series, with the older ones still for review as `earlier` (the same as reviewItems, for any list). */
 function collapseVersions(list) {
     const groups = new Map(); // series key -> its versions, oldest first (items are sorted by age)
@@ -67,7 +69,7 @@ function collapseVersions(list) {
 }
 export const reviewItems = () => {
     if (viewFor === items && viewRev === revision) return view;
-    view = collapseVersions(items);
+    view = collapseVersions(items.filter(staying));
     viewFor = items; viewRev = revision;
     return view;
 };
@@ -107,7 +109,7 @@ let savedFor = null, savedRev = -1, savedView = [];
 export const savedFiles = () => {
     const permitted = rows => isCloud() && nativeSaved() ? rows.filter(row => nativeSavedSourceAllowed(splitKey(row.team).server)) : rows;
     if (savedFor === saved && savedRev === revision) return permitted(savedView);
-    savedView = collapseVersions(saved); savedFor = saved; savedRev = revision;
+    savedView = collapseVersions(saved.filter(staying)); savedFor = saved; savedRev = revision;
     return permitted(savedView);
 };
 export const isRead = a => !!(a.tags && a.tags.includes('read')) && !(a.new_comments > 0) && !hasNewVersion(a); // a read file whose Operator-started thread has agent replies not yet opened is unread again, counted once as itself (#12026)
@@ -215,7 +217,7 @@ export function reviewQueryParams(f, now = Date.now()) {
     if (v.oldest) p.set(SORT_PARAM, 'oldest');
     return p;
 }
-const filterRows = mine => mine.pager.snapshot().flatMap(s => s.artifacts).filter(a => {
+const filterRows = mine => mine.pager.snapshot().flatMap(s => s.artifacts).filter(staying).filter(a => {
     const tags = a.tags || [];
     return (mine.filters.agent !== UNKNOWN_AGENT || !a.produced_by) && (!mine.filters.goal || mine.goal || (a.goal_title || 'No goal') === mine.filters.goal) && a.available && !a.muted && !tags.includes('saved') && !tags.includes('ignored') && !tags.includes('superseded') && !(settledAt.get(a.reviewKey) > mine.started);
 });
@@ -516,6 +518,13 @@ export function applyReviewDecision(row, decision) {
     if (fview?.pager.snapshot().some(source => source.artifacts.some(a => a.reviewKey === key))) fview.pager.put(next, server);
     if (fview) fview.invalidCounts = true;
     publishPages({ decisionChanged: { team: row.team, hex: row.hex || row.id, decision } });
+}
+
+/** Take a file, with the versions before it, out of the lists while its approval is sent; the returned function puts back what was not settled. */
+export function hideReview(row) {
+    const keys = [row.reviewKey || `${row.team}:${row.id}`, ...earlierVersions(row).map(a => a.reviewKey)];
+    const set = on => { for (const k of keys) { if (on) leaving.add(k); else leaving.delete(k); } viewFor = savedFor = null; changed({ countsUnchanged: true }); };
+    set(true); return () => set(false);
 }
 
 /** The Operator decided a review (Approve): the row is out of the list at once, and a read that was already in flight cannot put it back. */

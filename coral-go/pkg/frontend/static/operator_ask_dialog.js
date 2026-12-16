@@ -1,5 +1,6 @@
 const { captureRowReturn } = await importOnce('./row_focus_return.js');
 const { askInboxAction } = await importOnce('./inbox_action_feedback.js');
+const { answerAsk } = await importOnce('./leave_at_once.js');
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
 import { openWithQuestionReturn } from './suspend_native_dialog.js';
@@ -12,7 +13,7 @@ import { loadStyles } from './lazy_styles.js';
 import { showToast } from './notifications.js';
 import { importOnce } from './import_once.js';
 import { readAccount } from './account_info.js';
-import { askWhole, listsOf, withoutOperator, askSubjects, fromAnotherComputer, buttonsOffered, noteButtonsOwnerOnly, yesNoButtons, claimButton, settleButton, wakeMember, refreshOperatorAsks, operatorAsks, askKey, replyToAsk as replyOnBoard, closeAnsweredDuplicates, forgetAsk, questionContextNote } from './operator_asks.js';
+import { askWhole, listsOf, withoutOperator, askSubjects, fromAnotherComputer, buttonsOffered, noteButtonsOwnerOnly, yesNoButtons, claimButton, settleButton, wakeMember, refreshOperatorAsks, askNow, replyToAsk as replyOnBoard, forgetAsk, questionContextNote } from './operator_asks.js';
 const replyToAsk = (a, text) => a.kind === 'agent' ? importOnce('./agent_ask_answer.js').then(m => m.answerAgentAsk(a, text)) : replyOnBoard(a, text); // a single agent's question (#18106) is answered in its conversation, not on a board
 /** What a click does, in the app's own words (never the agent's). Here, not in operator_asks.js: only the dialog says it, so it stays out of the start path (task #24634). */
 function buttonWords(b) {
@@ -113,7 +114,12 @@ export async function openAskDialog(a, onDone, runners = {}) {
     const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.className = 'btn btn-quiet'; dismiss.textContent = 'Dismiss, no reply'; dismiss.title = 'Take it out of Needs you; nobody is told'; dismiss.hidden = missingCloudSource || (a.kind !== 'ask' && a.kind !== 'agent') || (fromAnotherComputer(a) && decisionNeedsPerson(a.server)); // the close route is served for this computer's question and, through the Hub, for the computer's owner (coral-hub batch-125): a phone's rows have no Dismiss of their own (#14419), so the dialog must
     row.append(...(dismiss.hidden ? [close] : [dismiss, close])); // Dismiss alone at the far left (the quiet, different exit: nobody is told), Close at the right (#16371, #15816's footer; Send reply is on the row right under the reply box, #13148, the Operator: 'The send reply is too far away from text input')
     let tray = null;
-    const finish = () => { if (tray) tray.destroy(); dlg.close(); dlg.remove(); if (onDone) onDone(); restoreRow(); };
+    let away = false;
+    const leave = () => { if (away) return; away = true; dlg.close(); if (onDone) onDone(); restoreRow(); };
+    const finish = () => { leave(); if (tray) tray.destroy(); dlg.remove(); };
+    const comeBack = () => { if (away && dlg.isConnected) { away = false; dlg.showModal(); } }; // refused: the same dialog, with the words and pictures as they were
+    /** Send an answer: the dialog closes and the row goes as it is sent (task #26937); a refusal brings both back and throws. */
+    const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); finish(); return got; } catch (e) { comeBack(); throw e; } };
     let sending = false; const choices = [];
     const picturesBlocked = () => !!tray && (tray.busy() || tray.failed());
     const replyText = () => [box.value.trim(), tray ? tray.hexes().map(h => `coral://artifacts/${h}`).join('\n') : ''].filter(Boolean).join('\n\n');
@@ -146,14 +152,13 @@ export async function openAskDialog(a, onDone, runners = {}) {
                     if (sending || (binary && picturesBlocked())) return;
                     const feedback = askInboxAction(a, `Sending ${label}: ${markHidden(a.asker, { strict: true })}…`);
                     sending = true; err.textContent = ''; sync();
-                    const left = ownAction();
                     try {
                         const draft = replyText();
-                        if (a.kind === 'agent') { await replyToAsk(a, draft ? `${b.label}\n\n${draft}` : b.label); finish(); left(); showToast(`Sent: ${markHidden(b.label, { strict: true })}`); return; } // a single agent's choice answers with its label, through the same Answer route as typing it (#18668)
-                        if (binary && draft) { await replyToAsk(a, `${b.label}\n\n${draft}`); finish(); left(); showToast(`Sent: ${b.label} with your reply`); return; }
-                        const got = await claimButton(a, b); // the stored action, whatever the label says
-                        if (got.ran) { forgetAsk(a); finish(); left(); showToast(got.result === 'approved' ? 'Check approved: it runs from now on.' : 'Check denied and removed.'); return; } // a check's approval ran on the server (#20139)
-                        if (isReply(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); finish(); left(); showToast(`Sent: ${markHidden(got.label, { strict: true })}`); return; }
+                        if (a.kind === 'agent') { await answer(() => replyToAsk(a, draft ? `${b.label}\n\n${draft}` : b.label)); showToast(`Sent: ${markHidden(b.label, { strict: true })}`); return; } // a single agent's choice answers with its label, through the same Answer route as typing it (#18668)
+                        if (binary && draft) { await answer(() => replyToAsk(a, `${b.label}\n\n${draft}`)); showToast(`Sent: ${b.label} with your reply`); return; }
+                        const answers = isReply(b.action) || !!CHECK_WORDS[b.action], got = answers ? await answer(() => claimButton(a, b), true) : await claimButton(a, b); // the stored action, whatever the label says
+                        if (got.ran) { showToast(got.result === 'approved' ? 'Check approved: it runs from now on.' : 'Check denied and removed.'); return; } // a check's approval ran on the server (#20139)
+                        if (isReply(got.action)) { showToast(`Sent: ${markHidden(got.label, { strict: true })}`); return; }
                         const navigates = ['open:new-agent', 'open:task', 'open:artifact'].includes(got.action);
                         finish(); // the dialog is modal: it goes before the page it opens
                         try {
@@ -181,18 +186,22 @@ export async function openAskDialog(a, onDone, runners = {}) {
         }
         if (!offers.length && a.kind === 'ask' && a.task_in_review) { // the linked task waits in review (#15078): the two answers a review wants, from the task's own state, never from the words
             review = document.createElement('span'); review.className = 'inbox-ask-review'; review.setAttribute('role', 'group'); review.setAttribute('aria-label', 'Answer this review');
-            const answer = (word, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = word; b.addEventListener('click', async () => {
+            const verdict = (word, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = word; b.addEventListener('click', async () => {
                 if (sending || picturesBlocked()) return;
                 const draft = replyText();
                 if (!text && !draft) { err.textContent = 'Write what to change in the box first.'; box.focus(); return; }
                 sending = true; err.textContent = ''; sync();
-                await refreshOperatorAsks(true); // the task may have left review since the list was read: asked again now, and the two buttons go if it has (#15111)
-                const now = operatorAsks().find(x => askKey(x) === askKey(a));
-                if (now && now.task_in_review !== true) { a.task_in_review = false; sending = false; drawOffers(); sync(); err.textContent = 'That task is no longer waiting for review, so Approve and Request changes are off. You can still reply.'; return; }
-                const left = ownAction(); try { await replyToAsk(a, text ? (draft ? `${text}\n\n${draft}` : text) : `Changes requested:\n\n${draft}`); finish(); left(); showToast(`Sent: ${word}`); }
-                catch (e) { err.textContent = e.message || 'Not sent.'; sending = false; sync(); }
+                try {
+                    await answer(async () => {
+                        await refreshOperatorAsks(true); // the task may have left review since the list was read: asked again now, and the two buttons go if it has (#15111)
+                        const now = askNow(a);
+                        if (now && now.task_in_review !== true) throw Object.assign(new Error('That task is no longer waiting for review, so Approve and Request changes are off. You can still reply.'), { offReview: true });
+                        await replyToAsk(a, text ? (draft ? `${text}\n\n${draft}` : text) : `Changes requested:\n\n${draft}`);
+                    });
+                    showToast(`Sent: ${word}`);
+                } catch (e) { sending = false; if (e.offReview) { a.task_in_review = false; drawOffers(); } sync(); err.textContent = e.message || 'Not sent.'; }
             }); choices.push(b); return b; };
-            review.append(answer('Approve', 'Approved.'), answer('Request changes', ''));
+            review.append(verdict('Approve', 'Approved.'), verdict('Request changes', ''));
             sendRow.insertBefore(review, send);
         }
         if (offered && !binary) reading.append(offered);
@@ -234,7 +243,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
         if (sending || picturesBlocked()) return;
         const feedback = askInboxAction(a, `Sending reply to ${markHidden(a.asker, { strict: true })}…`);
         sending = true; err.textContent = ''; sync();
-        const left = ownAction(); try { await replyToAsk(a, replyText()); finish(); left(); showToast(`Reply sent to ${markHidden(a.asker, { strict: true })}`); } // the dialog closes: say it went (#15078)
+        try { const words = replyText(); await answer(() => replyToAsk(a, words)); showToast(`Reply sent to ${markHidden(a.asker, { strict: true })}`); } // the dialog closes: say it went (#15078)
         catch (e) { feedback.fail(e); err.textContent = e.message || 'Not sent.'; sending = false; sync(); box.focus(); } finally { feedback.done(); } // the text stays
     });
     const readMarks = await importOnce('./needs_question_read.js').catch(() => null);

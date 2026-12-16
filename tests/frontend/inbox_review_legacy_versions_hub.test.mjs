@@ -62,7 +62,7 @@ const latest = (n, earlier) => ({
 
 const acceptedRow = latest(3, 2);
 const accepted = await actions.approveRow(acceptedRow.team, acceptedRow);
-assert.deepEqual(accepted.earlier, { settled: 2, failed: 0 }, 'approval settles both hidden earlier versions');
+assert.deepEqual(await accepted.earlier, { settled: 2, failed: 0 }, 'approval settles both hidden earlier versions');
 const legacyRead = requests.find(r => r.path.endsWith('/api/team-artifacts') && new URLSearchParams(r.query).get('versions') === 'all');
 assert.ok(legacyRead, 'the Hub receives the legacy expansion query');
 const query = new URLSearchParams(legacyRead.query);
@@ -89,7 +89,7 @@ assert.equal(new URLSearchParams(unknownByRead.query).has('by'), false, 'unknown
 const longName = 'é'.repeat(101); // 202 UTF-8 bytes, but only 101 JavaScript characters.
 const longReadStart = requests.length;
 const longOut = await actions.approveRow('@m1/dev', { ...latest(8, 7), name: longName });
-assert.deepEqual(longOut.earlier, { settled: 0, failed: 1, reason: 'The file name exceeds Coral Hub’s 200-byte search limit; earlier versions could not be checked.' });
+assert.deepEqual(await longOut.earlier, { settled: 0, failed: 1, reason: 'The file name exceeds Coral Hub’s 200-byte search limit; earlier versions could not be checked.' });
 assert.equal(requests.slice(longReadStart).some(r => new URLSearchParams(r.query).get('versions') === 'all'), false, 'an over-limit filename is never truncated or queried');
 assert.ok(files.get(hex(7)).tags.includes('for review'), 'an over-limit name does not mark any earlier version settled');
 document.querySelectorAll('.toast').forEach(t => t.remove());
@@ -114,7 +114,7 @@ for (const [label, changes] of [
 refuseAll = true;
 const refusedRow = latest(6, 5);
 const refused = await actions.approveRow(refusedRow.team, refusedRow);
-assert.deepEqual(refused.earlier, { settled: 0, failed: 1, reason: "Earlier versions aren't available through Coral Hub." });
+assert.deepEqual(await refused.earlier, { settled: 0, failed: 1, reason: "Earlier versions aren't available through Coral Hub." });
 assert.ok(decisions.some(d => d.id === hex(6) && d.decision === 'approve'), 'a refused lookup does not block the approved current version');
 assert.ok(files.get(hex(5)).tags.includes('for review'), 'a refused expansion does not mark an earlier version settled');
 document.querySelectorAll('.toast').forEach(t => t.remove());

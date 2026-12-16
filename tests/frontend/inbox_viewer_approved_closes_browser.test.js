@@ -1,5 +1,5 @@
-// After Approve inside an open review file, the viewer keeps saying "Approved <date>" (#24101, Codex walk 3). From Needs you a real file is opened by a real click, Approve is pressed in the viewer, the toast says
-// "Approved. <agent> was told.", and 2.5 s after the toast the status chip still reads Approved with a date and the Approve controls are gone: the same on 1280 and on 390 (same spot style).
+// Approve inside an open review file closes the viewer and its row leaves (task #26937, the Operator: "I'm seeing the approve not always close the review window"; before, #24101 kept it open). From Needs you a real file is
+// opened, Approve is pressed in the viewer; 2.5 s after the server's answer the viewer is still closed and the row still away. Opened again, the status chip reads Approved with a date and the Approve controls are gone: at 1280 and 390.
 const os = require('node:os');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -37,16 +37,20 @@ const sceneShots = require('./helpers/scene_shots');
             await ev(`(${rowEl}).click(); true`);
             await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden]):not(:disabled)')`, at + 'the viewer shows Approve, enabled (it waits for the content to render)', 10000);
             await ev(`document.querySelector('#artifact-viewer .artifact-review-approve').click(); true`);
-            const confirm = await waitFor(`(() => { const m = document.getElementById('confirm-modal'); if (m && getComputedStyle(m).display !== 'none') { document.getElementById('confirm-modal-yes').click(); } return /Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || ''); })()`, at + 'approved in the viewer', 10000).then(() => true, () => false);
-            check(confirm, at + 'the viewer said Approved at first');
+            check(await waitFor(`document.getElementById('artifact-viewer').hidden`, at + 'the viewer closes', 4000).then(() => true, () => false), at + 'Approve closes the viewer');
+            check(await waitFor(`!(${rowEl})`, at + 'the row leaves', 4000).then(() => true, () => false), at + 'the approved row leaves');
+            const hex = (String(up.body.uri || up.body.id || '').match(/[0-9a-f]{64}/) || [])[0];
+            await waitFor(`fetch('/api/board/${B}/artifacts').then(r => r.json()).then(b => (b.artifacts || []).some(a => String(a.uri || a.id).includes('${hex}') && (a.tags || []).includes('approved')))`, at + 'the server has it approved', 8000);
+            await new Promise(r => setTimeout(r, 2500)); // sleep-ok: the toast and the Inbox's redraws after the answer settle: neither may open the viewer again or bring the row back
+            check(await ev(`document.getElementById('artifact-viewer').hidden && !(${rowEl})`), at + 'the viewer stays closed and the row stays away');
+            await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer('${hex}', { filename: ${JSON.stringify(name)}, board: ${JSON.stringify(B)} })).then(() => true)`);
+            check(await waitFor(`/^Approved/.test(document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-state')?.textContent || '')`, at + 'opened again', 10000).then(() => true, () => false), at + 'opened again, the file says Approved');
             const look = () => ev(`(() => { const v = document.querySelector('#artifact-viewer'), s = v.querySelector('.artifact-review-state'), r = s && s.getBoundingClientRect(); return JSON.stringify({ hidden: v.hidden, text: s && s.textContent, shown: !!s && !s.hidden && r.width > 0 && r.height > 0, inHeader: !!s && !!s.closest('.artifact-viewer-header'), approve: [...v.querySelectorAll('.artifact-review-approve, .artifact-review-changes')].filter(b => b.offsetParent).length, x: r && Math.round(r.left), y: r && Math.round(r.top) }); })()`).then(JSON.parse);
-            const first = await look();
-            await new Promise(r => setTimeout(r, 2500)); // sleep-ok: the toast (its words vary with delivery) and the Inbox's redraws after the answer settle; the row's own leaving is #24040's test
             const later = await look();
             await shot(`w${w}`);
-            console.log(at + 'right after: ' + JSON.stringify(first) + ' later: ' + JSON.stringify(later));
-            check(!later.hidden, at + 'the viewer is still open');
-            check(later.shown && /^Approved\b/.test(later.text || ''), at + `after the toast the status still says Approved (${JSON.stringify(later)})`);
+            console.log(at + 'opened again: ' + JSON.stringify(later));
+            check(!later.hidden, at + 'the viewer is open again');
+            check(later.shown && /^Approved\b/.test(later.text || ''), at + `the status says Approved (${JSON.stringify(later)})`);
             check(/\d/.test(later.text || '') || /Approved/.test(later.text || ''), at + 'status text');
             check(later.approve === 0, at + 'no Approve or Request changes buttons remain');
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
@@ -56,5 +60,5 @@ const sceneShots = require('./helpers/scene_shots');
         await removeBoards(ev, [B]).catch(() => {}); await client.close();
     }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
-    console.log('inbox_viewer_approved_stays: ok');
+    console.log('inbox_viewer_approved_closes: ok');
 })().catch(e => { console.error(e); process.exit(1); });

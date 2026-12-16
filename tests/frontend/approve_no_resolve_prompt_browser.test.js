@@ -2,7 +2,7 @@
 // comments. Against the real server: a document for review with 2 open comments, opened from its Needs you row (a Needs you row has no Approve of its own: a file is approved in its viewer),
 // is approved (1) with the viewer's Approve and (2) with the Approve with comment of its Request changes form. No dialog opens, the file is approved, and its 2 comments stay open (approving
 // never resolves them on the server). Before, both asked "Approve this version?" with a choice to resolve the open threads.
-// At 1280 and 390. CORAL_SCREENSHOT_DIR=<dir> saves the approved viewer.
+// At 1280 and 390. CORAL_SCREENSHOT_DIR=<dir> saves the list after the approval.
 const os = require('node:os');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -55,11 +55,12 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden])')`, at + 'the viewer offers Approve', 15000);
             await waitFor(`/^2 open/.test(document.querySelector('#artifact-viewer .ac-count')?.textContent || '')`, at + 'the viewer shows the 2 open comments', 10000); // Approve with the threads loaded: the old question counted them
             await ev(`document.querySelector('#artifact-viewer .artifact-review-approve').click(); true`);
-            const approved = await waitFor(`/^Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || '')`, at + 'approved in the viewer', 6000).then(() => true, () => false);
+            const approved = await waitFor(`document.getElementById('artifact-viewer').hidden`, at + 'the viewer closes', 6000).then(() => true, () => false);
             check(!(await ev(dialogOpen)), at + 'the viewer\'s Approve asks no question about the open comments: ' + await ev(`(document.querySelector('#confirm-modal') || {}).textContent || ''`));
-            check(approved, at + 'the viewer\'s Approve approves the file at once');
+            check(approved, at + 'the viewer\'s Approve closes the window');
             await shoot(`approve-no-prompt-${w}`);
             await ev(`(() => { const m = document.getElementById('confirm-modal-no') || document.querySelector('#confirm-modal .btn-secondary'); if (m && m.getClientRects().length) m.click(); document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); return true; })()`);
+            await waitFor(`fetch('/api/board/${B}/artifacts').then(r => r.json()).then(b => (b.artifacts || []).some(a => a.name === '${docs.viewer.name}' && (a.tags || []).includes('approved')))`, at + 'the server has it approved', 6000).catch(() => {}); // the window closes as the approval is sent (task #26937)
             check((await state(docs.viewer.name)).includes('approved'), at + 'the server has the viewer\'s file approved: ' + JSON.stringify(await state(docs.viewer.name)));
             check(await open(docs.viewer.hex) === 2, at + 'its 2 comments stay open');
 
@@ -73,10 +74,11 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(() => { const t = document.querySelector('#artifact-review-text'); t.value = 'Fine as it is.'; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await waitFor(`!document.querySelector('#artifact-viewer .artifact-review-approve-note').disabled`, at + 'Approve with comment ready', 6000);
             await ev(`document.querySelector('#artifact-viewer .artifact-review-approve-note').click(); true`);
-            const noted = await waitFor(`/^Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || '')`, at + 'approved with a comment', 6000).then(() => true, () => false);
+            const noted = await waitFor(`document.getElementById('artifact-viewer').hidden`, at + 'the viewer closes after the comment', 6000).then(() => true, () => false);
             check(!(await ev(dialogOpen)), at + 'Approve with comment asks no question about the open comments: ' + await ev(`(document.querySelector('#confirm-modal') || {}).textContent || ''`));
-            check(noted, at + 'Approve with comment approves the file at once');
+            check(noted, at + 'Approve with comment closes the window');
             await ev(`(() => { const m = document.getElementById('confirm-modal-no') || document.querySelector('#confirm-modal .btn-secondary'); if (m && m.getClientRects().length) m.click(); document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); return true; })()`);
+            await waitFor(`fetch('/api/board/${B}/artifacts').then(r => r.json()).then(b => (b.artifacts || []).some(a => a.name === '${docs.note.name}' && (a.tags || []).includes('approved')))`, at + 'the server has it approved', 6000).catch(() => {}); // the window closes as the approval is sent (task #26937)
             check((await state(docs.note.name)).includes('approved'), at + 'the server has the commented file approved: ' + JSON.stringify(await state(docs.note.name)));
             check(await open(docs.note.hex) === 2, at + 'its 2 comments stay open');
         }

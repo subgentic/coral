@@ -744,7 +744,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             const headerApproves = Tags.isWaitingWords(Tags.reviewWords(item.tags, item.review, item.produced_by)) && local();
             if (hex && !isUnverified(item) && (item.tags || []).includes(REVIEW) && !headerApproves) { // the panel says 'Waiting for your review': the decision is here too, not only in the viewer and Needs you (#15338, walk 23)
                 const asked = (item.tags || []).includes('changes requested');
-                actions.push({ label: asked ? 'Approve anyway' : 'Approve', primary: true, title: asked ? 'Approve this version as it is' : 'Approve it: it leaves Needs you and the agent is told', run: () => approveHere().catch(e => showToast(e.message, true)) });
+                actions.push({ label: asked ? 'Approve anyway' : 'Approve', primary: true, title: asked ? 'Approve this version as it is' : 'Approve it: it leaves Needs you and the agent is told', run: () => approveHere().catch(e => e.said || showToast(e.message, true)) });
             }
             if (hex && local()) {
                 const on = model.kept.has(hex);
@@ -763,7 +763,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             if (Tags.isWaitingWords(reviewText) && local()) { // review from the list, in two clicks (walk 3 N4): Approve here; Request changes opens the viewer's form
                 const team = inbox ? item.board_id : model.project, row = { ...item, id: hex, hex, team, name }, acts = document.createElement('div'); acts.className = 'artifact-sheet-review'; acts.setAttribute('role', 'group'); acts.setAttribute('aria-label', 'Review this file');
                 const approve = document.createElement('button'); approve.type = 'button'; approve.className = 'btn btn-primary'; approve.textContent = 'Approve';
-                approve.addEventListener('click', async () => { approve.disabled = true; try { await approveHere(); } catch (e) { showToast(e.message, true); approve.disabled = false; } });
+                approve.addEventListener('click', async () => { approve.disabled = true; try { await approveHere(); } catch (e) { if (!e.said) showToast(e.message, true); approve.disabled = false; } });
                 const changes = document.createElement('button'); changes.type = 'button'; changes.className = 'btn'; changes.textContent = 'Request changes';
                 changes.addEventListener('click', () => { const open = actions.find(x => x.label === 'Open'); open?.run(); const t0 = Date.now(), tick = () => { const b = document.querySelector('#artifact-viewer .artifact-review-changes:not([hidden])'); if (b) b.click(); else if (Date.now() - t0 < 4000) setTimeout(tick, 100); }; tick(); }); // sleep-ok: waits for the viewer to draw its own button
                 acts.append(approve, changes); head.append(acts);

@@ -47,7 +47,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`);
             await waitFor(`[...document.querySelectorAll('${T} .nl-group-toggle')].every(b => b.getAttribute('aria-expanded') === 'true')`, at + 'the groups are open', 5000);
             // Approve (v19, the approved Needs you mock): a file row has no Approve and the selection bar has Dismiss and Mark read only; Approve is the viewer's (#287650: decisions in the viewer). So
-            // an Approve here opens the file by its name with a real press and approves it in the viewer's review bar, then closes the viewer: what #11633 is about (the next rows still open) is the same.
+            // an Approve here opens the file by its name with a real press and approves it in the viewer's review bar, which closes the viewer (task #26937): what #11633 is about (the next rows still open) is the same.
             // A visible Approve is still disabled until preview loading finishes (#15636); a real click before that does nothing.
             const press = async n => {
                 const p = await where(n, 'name'); check(!!p, at + `Approve ${n}: the row's name could be reached`); if (!p) return;
@@ -58,9 +58,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 // aimApprove already moved the pointer and checked the resulting layout. Do not move it again before pressing.
                 for (const type of ['mousePressed', 'mouseReleased']) await client.Input.dispatchMouseEvent({ type, x: q.x, y: q.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
                 await ev(`(()=>{const m=document.getElementById('confirm-modal');if(m&&getComputedStyle(m).display!=='none')document.getElementById('confirm-modal-yes').click();return true})()`);
-                await waitFor(`/Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || '')`, at + `Approve ${n}: approved in the viewer`, 8000);
-                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
-                await waitFor(`document.getElementById('artifact-viewer').hidden`, at + `Approve ${n}: the viewer closes`, 4000).catch(() => {});
+                await waitFor(`document.getElementById('artifact-viewer').hidden`, at + `Approve ${n}: the viewer closes by itself (task #26937)`, 8000);
             };
             // A point to click on `el` (JS that finds it): scrolled into view at once (no smooth scroll to wait for), then read again until the pointer's target there really is the element, because a click on a
             // point the page has not scrolled to yet (or that a redraw moved) lands on nothing (#11680: that was the whole flake; the Approve never reached the server).
@@ -123,12 +121,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(rowGone(names.c), at + 'the second approved row leaves', 15000).catch(() => {});
             await openBy(names.d, 'body', 'after two Approves, by the body');
             await openBy(names.b, 'name', 'after two Approves, by the name');
-            // Approve inside the viewer (the review bar), then close it: the rows still open
+            // Approve inside the viewer (the review bar), which closes it: the rows still open
             { const p = await where(names.d, 'name'); check(!!p, at + 'Approve in the viewer: d could be reached'); if (p) await click(p.x, p.y); await waitFor(approveReady, at + 'the preview is rendered and Approve is enabled', 8000);
               await ev(`document.querySelector('#artifact-viewer .artifact-review-approve').click(); true`);
-              await waitFor(`/Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state').textContent)`, at + 'approved in the viewer', 8000);
-              await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
-              await waitFor(`document.getElementById('artifact-viewer').hidden`, at + 'the viewer closes', 4000).catch(() => {}); }
+              await waitFor(`document.getElementById('artifact-viewer').hidden`, at + 'the viewer closes by itself', 8000); }
             await waitFor(rowGone(names.d), at + 'the row approved in the viewer leaves', 15000).catch(() => {});
             await openBy(names.b, 'body', 'after Approve in the viewer, by the body');
             await openBy(names.b, 'name', 'after Approve in the viewer, by the name');

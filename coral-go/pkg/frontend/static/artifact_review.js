@@ -49,7 +49,7 @@ const timeWords = at => { const t = Date.parse(at); return Number.isNaN(t) ? '' 
 
 const NOTE_MAX = 500; // characters of the comment that goes with Approve (#11888)
 const CHANGE_WORDS_MAX = 500; // runes of the words sent with Request changes
-async function decide(team, row, decision, reason, note, quiet = false, words = '', olderVersion = false, pictures = {}) {
+async function decide(team, row, decision, reason, note, quiet = false, words = '', olderVersion = false, pictures = {}, onSending = null) {
     let payload = { decision, ...pictures, ...(reason ? { reason } : {}), ...(note ? { note } : {}), ...(quiet ? { quiet: true } : {}), ...(words ? { text: words } : {}), ...(olderVersion ? { older_version: true } : {}) };
     const hex = rowHex(row), context = splitKey(team);
     const key = storeKey('coral-review-decision:' + JSON.stringify([team, hex]));
@@ -74,6 +74,7 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
             }
         }
     }
+    onSending?.();
     const r = await boardFetch(team, `/artifacts/${encodeURIComponent(row.id)}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -96,8 +97,7 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
 }
 
 /** Approving or denying a version settles the ones before it quietly (no review or message): locally their 'for review' tag comes off; through the Hub automatic superseded settlement keeps the restricted tags route out of it. Resolves { settled, failed }. */
-async function decisionEarlier(m, row) {
-    const older = m.earlierVersions(row);
+async function decisionEarlier(m, row, older = m.earlierVersions(row)) {
     if (!row.series_id && Number(row.earlier_versions) > older.length) return m.legacyEarlierVersions(row);
     if (!row.series_id || !Number.isSafeInteger(row.version) || row.version <= older.length + 1) return older;
     // earlier_digests is capped at 50. Expand only on a decision, and never
@@ -111,10 +111,10 @@ async function decisionEarlier(m, row) {
     return [...found.values()];
 }
 
-async function settleEarlierVersions(m, row, onCleared = () => {}) {
+async function settleEarlierVersions(m, row, onCleared = () => {}, older = undefined) {
     let settled = 0, failed = 0;
     let earlier;
-    try { earlier = await decisionEarlier(m, row); }
+    try { earlier = await decisionEarlier(m, row, older); }
     catch (e) { return { settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) }; }
     for (const e of earlier) {
         try {
@@ -135,13 +135,32 @@ async function settleEarlierVersions(m, row, onCleared = () => {}) {
     return { settled, failed };
 }
 
-/** Approve a review row of Needs you (or the viewer): it is decided, the Inbox list follows. Resolves the server's answer ({delivered, to, reason}). */
-export async function approveRow(team, row, note = '', pictures = {}) { // note (#11888): one short comment that goes to the agent in the approval's one notice; the approval is final
+/** Approve a review row of Needs you (or the viewer). The row leaves as the decision is sent, after any question about draft comments (task #26937); `onSending` runs then, so a window can close with it. A refusal puts the row
+ *  back, says so in a toast with Open, and throws (error.said: it was said). Resolves the server's answer ({delivered, to, reason}); out.earlier resolves when the versions before it are settled, after the row has gone. */
+export async function approveRow(team, row, note = '', pictures = {}, { onSending = null } = {}) { // note (#11888): one short comment that goes to the agent in the approval's one notice; the approval is final
     const feedback = reviewInboxAction(row, `Approving: ${row.name}…`);
-    let out; try { out = await decide(team, row, 'approve', undefined, String(note || '').replace(/\s+/g, ' ').trim(), false, '', false, pictures); } catch (error) { feedback.fail(error); throw error; }
+    let back = null, out, m, asOwn;
+    const sending = () => { asOwn(() => { back = m.hideReview(row); }); onSending?.(); };
+    try {
+        [m, { asOwn }] = await Promise.all([importOnce('./inbox_reviews.js'), importOnce('./leave_at_once.js')]);
+        out = await decide(team, row, 'approve', undefined, String(note || '').replace(/\s+/g, ' ').trim(), false, '', false, pictures, sending);
+    } catch (error) {
+        if (back) {
+            asOwn(back); error.said = true;
+            const at = splitKey(team), hex = rowHex(row);
+            showToast(`${shown(row.name || 'The file')} was not approved: ${error.message || 'try again'}`, true, undefined, hex ? { action: { label: 'Open', onClick: () => importOnce('./artifact_viewer.js').then(v => v.openArtifactViewer(hex, { server: at.server, board: at.name, filename: row.name })) } } : {});
+        }
+        feedback.fail(error); throw error;
+    }
     document.dispatchEvent(new CustomEvent('coral:review-approved', { detail: { team, id: row.id, at: out.review?.at || new Date().toISOString() } })); // an open viewer of this file says Approved at once, whoever approved it (the Inbox row, the viewer, a note)
-    const m = await importOnce('./inbox_reviews.js').catch(() => null);
-    if (m) { const cleared = []; out.earlier = await settleEarlierVersions(m, row, e => cleared.push(e)).catch(e => ({ settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) })); m.settleReview(row, cleared); if (out.earlier.failed) await m.refreshReviews(true); } feedback.done(); // the versions before the approved one are settled with it (#11533)
+    const older = m.earlierVersions(row), cleared = [];
+    asOwn(() => m.settleReview(row, []));
+    feedback.done();
+    out.earlier = settleEarlierVersions(m, row, e => cleared.push(e), older).then(async done => { // the versions before the approved one are settled with it (#11533), after its row has gone
+        if (cleared.length) m.settleReview(row, cleared);
+        back(); if (done.failed) await m.refreshReviews(true); return done;
+    }).catch(e => { back(); return { settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) }; });
+    quietEarlier(out);
     return out;
 }
 
@@ -152,7 +171,7 @@ const finish = h => document.dispatchEvent(new CustomEvent('coral:action-result'
 const settled = (row, h) => importOnce('./inbox_reviews.js').then(m => { m.settleReview(row); }).catch(() => {}).then(() => finish(h));
 const fromWords = out => (out.delivered && out.asleep ? `${out.to || 'The agent'} is asleep: it will see this when it wakes.` : out.delivered ? `${out.to || 'The agent'} was told.` : out.reason === 'no_uploader' ? 'No agent is recorded for it, so nobody was told.' : '');
 /** Earlier versions a decision could not read or clear are left as they are, unsaid: the decision stands, the next decision or a reload settles them (Operator via coral-hub, task #25886: "it's confusing"). A console line keeps a trace. Returns no words. */
-const quietEarlier = out => { if (out?.earlier?.failed) console.debug('review: earlier versions left as they are:', out.earlier.reason || `${out.earlier.failed} not cleared`); return ''; };
+const quietEarlier = out => { if (typeof out?.earlier?.then === 'function') { out.earlier.then(earlier => quietEarlier({ earlier })); return ''; } if (out?.earlier?.failed) console.debug('review: earlier versions left as they are:', out.earlier.reason || `${out.earlier.failed} not cleared`); return ''; };
 
 /** Deny a review row (#11552): a final no, the agent is told it was declined, with the reason if there is one. Resolves the server's answer. */
 /** What a row action does to the file's other versions (#11937): a row stands for the whole file (the newest, with the older ones as "earlier versions"), so the action goes to every version, not only the newest: otherwise the version
@@ -250,7 +269,6 @@ export function openApproveNoteDialog(team, row, onDone) {
 export function sayApproved(rawName, out) {
     if (out.pictures_not_saved) { showToast(savedWords(out, ''), true); return; }
     const name = shown(rawName);
-    quietEarlier(out);
     if (out.delivered && out.asleep) showToast(`Approved. ${out.to || 'The agent'} is asleep: it will see this when it wakes.`);
     else if (out.delivered) showToast(`Approved. ${out.to || 'The agent'} was told.`); // a delivery with no recorded name says 'The agent' (#18778)
     else if (out.reason === 'no_uploader') showToast(`Approved ${name}. No agent is recorded for it, so nobody was told.`);
@@ -258,7 +276,7 @@ export function sayApproved(rawName, out) {
 }
 
 /** The review bar of the viewer `d`: attachReview(d, { reload }) returns { open(hex, opts), close() }. */
-export function attachReview(d, { reload, slots = {}, onApproved = null, approveLabel = '', inline = false, reviewTargets = null }) {
+export function attachReview(d, { reload, slots = {}, onApproved = null, closeWindow = null, approveLabel = '', inline = false, reviewTargets = null }) {
     const lifetime = new (d.ownerDocument.defaultView?.AbortController || AbortController)();
     const find = selector => slots[selector] || d.querySelector(selector);
     const bar = document.createElement('div');
@@ -425,8 +443,13 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         draftWarned = false; // Approve approves: no question about the open threads, which stay as they are (task #23920, the Operator)
         deciding = true; syncHold();
         await paintInboxAction(); // Paint the disabled decision before a fast accepted response replaces it.
-        try { const out = await approveRow(was.team, was.row); sayApproved(was.row.name || 'the artifact', out); if (generation !== gen || cur?.hex !== was.hex) return; show({ ...cur, state: 'approved', at: out.review?.at || new Date().toISOString() }); onApproved?.(was.row); }
-        catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
+        const mine = () => generation === gen && cur?.hex === was.hex;
+        try { // the window closes as the approval is sent (task #26937); with words typed and not sent it waits for the server's yes, so a refusal cannot lose them
+            const out = await approveRow(was.team, was.row, '', {}, { onSending: () => { if (!unsent && mine()) closeWindow?.(); } }); sayApproved(was.row.name || 'the artifact', out);
+            if (!mine()) return;
+            if (closeWindow) { closeWindow(); return; }
+            show({ ...cur, state: 'approved', at: out.review?.at || new Date().toISOString() }); onApproved?.(was.row);
+        } catch (e) { if (!e.said) showToast(e.message, true); } finally { deciding = false; syncHold(); }
     });
     sendItem.addEventListener('click', async () => {
         const c = sendCtx; if (!c) return;
@@ -449,7 +472,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
             const out = await approveRow(was.team, was.row, note, decisionPictures('note'));
             if (generation !== gen || cur?.hex !== was.hex) return;
             sayApproved(was.row.name || 'the artifact', out); announceNotice(`Approved ${shown(was.row.name || 'the artifact')}.`);
-            text.value = ''; tray.clear(); openForm(false); show({ ...was, state: 'approved', at: out.review?.at || new Date().toISOString() });
+            text.value = ''; tray.clear(); openForm(false); if (closeWindow) { closeWindow(); return; } show({ ...was, state: 'approved', at: out.review?.at || new Date().toISOString() });
         } catch (e) { error.textContent = e.message || 'Not saved.'; } finally { sending = false; syncSend(); }
     });
     form.addEventListener('submit', async (e) => {
