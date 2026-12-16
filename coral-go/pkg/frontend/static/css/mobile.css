@@ -714,7 +714,7 @@
         padding: 0 12px 72px;
     }
 
-    .mobile-agent-list:has(> .phone-boot-notice) { display: flex; } /* before app.js has run; showView's inline display still wins (task #27162) */
+    .mobile-agent-list[data-boot] { display: flex; } /* before app.js has run; showView's inline display still wins (task #27162) */
     .phone-boot-notice { flex: none; margin: 8px; }
 
     /* Option A (#10691, the operator): the phone's list is the sidebar's row at a thumb's size. A team or folder header is the sidebar's: chevron, name, count, menu, no card around it. */

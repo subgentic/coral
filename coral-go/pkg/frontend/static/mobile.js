@@ -170,7 +170,7 @@ export function syncMobileAgentList() {
         _sidebarHome = { parent: list.parentElement, next: list.nextSibling };
         list.id = 'mobile-session-list';
         agentList.appendChild(list); // the cloned items kept their data-on-* actions; the moved ones keep their listeners too
-        agentList.querySelector(':scope > .phone-boot-notice')?.remove(); // the list carries its own notice from here (task #27162)
+        agentList.querySelector(':scope > .phone-boot-notice')?.remove(); agentList.removeAttribute('data-boot'); // the list carries its own notice from here (task #27162)
     }
     syncTeamsHome();
 }
