@@ -70,7 +70,8 @@ export const ACCEPTED_START_CSS = 106343;
 // v2.1.50 gather (task #27084): Orchestrator authorized raising in its own commit when the batch goes over (2026-12-16 14:38Z). Measured 395554 (+57 on v2.1.49's 395497, go1.26.11): +11 #27011, +2 #27006, -13 #26992, +57 #26982; the other picks add 0. Start CSS 105596, under its cap.
 // v2.1.50 gather, task #27056 round 2 (8ccbfc29ee): +19, measured 395573 (go1.26.11); Orchestrator said they would raise it, as it is not the CSS cap (2026-12-16 17:20Z). Start CSS 105594.
 // v2.1.50 gather, second round (#27058 rev 2, #27057, #27098, #27079, #26994, #27080, #27089): +37, measured 395610 (go1.26.11): +39 #27079, -2 #27057; the others add 0. Start CSS 105594.
-export const ACCEPTED_START_APP = 395610;
+// v2.1.50 gather, #27135 (aaff148aef): +26, measured 395635 (go1.26.11); #27131 was -1 (395609). Start CSS 105594.
+export const ACCEPTED_START_APP = 395635;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
