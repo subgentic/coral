@@ -75,7 +75,7 @@ export function selectBoardProject(project, messageId = null, { backTo = null } 
 
 /** The team page's Messages tab (#7453): the board's own column (#mb-board: the search bar, the messages, the composer) moved into `host`, and the board loaded and polled as on the board page. leaveBoardPage puts the column back and stops the poll. */
 let _boardHome = null;
-export function showBoardInPage(project, host, messageId = null) {
+export function showBoardInPage(project, host, messageId = null, words = '') {
     const board = document.getElementById('mb-board');
     if (!board || !host) return;
     if (board.parentElement !== host) { _boardHome = { parent: board.parentElement, next: board.nextSibling }; host.append(board); }
@@ -93,6 +93,7 @@ export function showBoardInPage(project, host, messageId = null) {
         }).catch(() => {});
     }
     nameComposerForPage(true);
+    if (words) resetBoardSearch(); // a new search, without the From or dates of the last one
     mountBoardSearch(document.getElementById('mb-tools'), project, SEARCH_HOOKS);
     if (bs._goneProject && bs._goneProject !== project) bs._goneProject = null;
     subscribeDashboard(project).then(r => { // a team deleted elsewhere is not started again by this page (#12995): stop polling and say so
@@ -109,10 +110,15 @@ export function showBoardInPage(project, host, messageId = null) {
     loadPausedState(project, false); // Initial state sync should not announce a change.
     loadSleepState(project);
     syncBoardDeleteButton(project);
+    if (messageId != null || words) showAllRows(); // the Questions or Mentions me pill left on would hide the message asked for
     applyBoardTable(project);
     mountBoardPictures(project);
     if (!again) { clearNewPill(); bs.pendingMessageId = messageId != null ? String(messageId) : null; loadBoardMessages(project); }
     else if (messageId != null) focusMessageById(messageId); // a link to a message of the board already on screen
+    if (words) { // "See all messages" of the search box (Cmd+K, task #26958): the words typed into the board's own search
+        const box = document.querySelector('#mb-tools .list-bar-search');
+        if (box) { box.value = words; box.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
     loadBoardSubscribers(project);
     startBoardPoll();
 }
@@ -213,6 +219,10 @@ const SEARCH_HOOKS = { me: OPERATOR_ID, redraw: () => highlightBoard(document.ge
 // ── The board as a table (#7921) ─────────────────────────────────────────
 let _pill = 'all'; // All, Questions or Mentions me: which rows the table shows
 let _tableTeam = null;
+
+function showAllRows() {
+    if (_pill !== 'all') document.querySelector('#mb-tools .mb-pill[data-pill="all"]')?.click();
+}
 
 /** The table's controls and view on the board's box: the pills and the Table | Chat switch under the search, the open rows dropped when the team changes. */
 function applyBoardTable(project) {

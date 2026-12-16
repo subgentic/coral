@@ -284,6 +284,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             model.error = e.message || 'Unable to load artifacts.';
         } finally {
             if (gen === model.gen) { model.controller = null; model.loading = false; model.loadingMore = false; draw();
+                if (wanted) openWanted();
                 // Follow this same series only; a late refresh cannot replace another file's pane.
                 if (previousDetail && detailKey() === itemKey(previousDetail) && !model.error) {
                     const latest = model.items.find(it => serverOf(it) === serverOf(previousDetail) && it.board_id === previousDetail.board_id &&
@@ -319,6 +320,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             focusList: () => { const b = root?.querySelector('.cal-row, [data-artifact-id] .dt-primary, .ir-row[data-key], tr[data-key] button, [data-artifact-id]'); if (b) { b.focus(); return true; } return false; } });
     }
     function setFilters(next) {
+        wanted = null;
         if (cal && notDates(next) !== notDates(model.filters)) queueMicrotask(() => cal?.refresh());
         if (next.sort !== model.filters.sort) artifactState.sort = tableSortOf(next.sort);
         model.filters = next;
@@ -692,6 +694,20 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         openArtifactSheet(item, opener);
     }
 
+    /** The file the page was opened for: opened in the detail pane with its row in view, once its page of the list is read. One the list does not have (an older version of a file) opens in the preview by its id. */
+    let wanted = null;
+    function openWanted() {
+        if (!root?.isConnected || !root.getClientRects().length) { wanted = null; return; } // the person went elsewhere meanwhile
+        if (model.error || model.waiting) return; // Retry reads the list again, and the file opens then
+        const { id, pages } = wanted, item = model.items.find(it => managedHex(it) === id);
+        if (!item && model.hasMore && pages < 40) { wanted.pages++; queueMicrotask(() => { if (wanted) loadArtifacts({ append: true }); }); return; }
+        wanted = null;
+        if (!item) { importOnce('./preview_pane.js').then(m => m.openArtifactTab(`coral://artifacts/${id}`, { server: server(), board: splitKey(model.project).name, phoneFull: true })).catch(() => {}); return; }
+        const row = () => root.querySelector(`[data-key="${CSS.escape(itemKey(item))}"]`);
+        openArtifact(item, row()?.querySelector('.dt-primary, .ir-name') || null);
+        row()?.scrollIntoView({ block: 'center' });
+    }
+
     /** The team's tags with how many files carry each, for the editor's offer. */
     const teamTags = () => Object.entries(model.tagCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 
@@ -844,6 +860,11 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         watch();
         draw();
         root._share?.attach(); // the + goes beside the search once the bar is drawn
+        wanted = null;
+        if (h.find) { // opened from the search box (Cmd+K, task #26958): the list for its words, over what this browser kept, and the picked file open in it
+            model.filters = { ...F.EMPTY, q: h.find.query, sort: model.filters.sort };
+            if (h.find.file) wanted = { id: h.find.file, pages: 0 };
+        }
         if (scope && sameKey && model.loaded) return Promise.resolve(); // an agent's tab drawn again (another tab and back) keeps its list until Refresh or another agent
         return loadArtifacts();
     }
