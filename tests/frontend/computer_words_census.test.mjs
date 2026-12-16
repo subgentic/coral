@@ -19,6 +19,7 @@ const KEEP = [
     ['mobile_connect.js', 'running server'],                          // this Coral's own process
     ['server_ssh_setup.js', 'a scheduled task named Coral Server'],  // the task's own fixed name in Windows Task Scheduler (#24047)
     ['server_ssh_setup.js', 'Coral-server folder under'],
+    ['registered_server_view.js', 'dev.coral.server.boot.plist'],      // the one administrator command: the daemon's own fixed file name and the install folder, paths (task #26890)
     ['server_ssh_setup.js', '~/.coral-server'],                       // the install folder's own name, a path (#12263)
     ['tmux_banner.js', 'The server returned an invalid response'],  // this Coral's own answer
     ['settings_machine.js', 'this server build'],                     // this Coral's build
