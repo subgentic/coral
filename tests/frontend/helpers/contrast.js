@@ -3,7 +3,7 @@
 //   await setTheme(ev, 'light');                       // the way the dashboard sets it: clearCustomThemeVars() then applyTheme(); settles a frame
 //   const r = await auditRegion(ev, ['#event-search-bar'], { focus: ['#ev-search'] });   // { checked, fails: [{ sel, text, ratio, need, fg, bg }] }
 // What it checks, inside each root: every element that draws text of its own (text nodes, a control's value or placeholder) against its
-// effective background (the first opaque ancestor, alpha composited), 4.5:1 or 3:1 for large text (>= 24 px, or >= 18.66 px and bold); the
+// effective background (the first opaque ancestor, or a fill painted behind it on ::before; alpha composited), 4.5:1 or 3:1 for large text (>= 24 px, or >= 18.66 px and bold); the
 // borders of inputs, selects and buttons against what is behind them, 3:1 (WCAG 1.4.11, as a component's boundary where it has no other cue);
 // and, for each selector in `focus`, the focus ring it shows once focused (outline or box-shadow colour against the background, 3:1).
 // The borders of controls are reported apart (`borders`): the dashboard's inputs all use one border colour, so they are one finding for the style sheet, not one per panel, and WCAG 1.4.11 asks for it only where the border is what identifies the control.
@@ -18,7 +18,7 @@ const AUDIT_SRC = `(() => {
     const over = (f, b) => { const a = f[3]; return [f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a), 1]; };
     const lum = c => { const t = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2]; };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    const bgOf = el => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] >= 1) break; } let base = rgba(getComputedStyle(document.body).backgroundColor); if (base[3] < 1) base = over(base, [255, 255, 255, 1]); for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base); return base; };
+    const bgOf = el => { const layers = []; for (let e = el; e; e = e.parentElement) { const p = getComputedStyle(e, '::before'), under = p.content !== 'none' && p.position === 'absolute' && p.zIndex === '-1' ? rgba(p.backgroundColor) : [0, 0, 0, 0]; if (under[3] > 0) layers.push(under); if (under[3] >= 1) break; const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] >= 1) break; } let base = rgba(getComputedStyle(document.body).backgroundColor); if (base[3] < 1) base = over(base, [255, 255, 255, 1]); for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base); return base; };
     const sel = e => (e.id ? '#' + e.id : e.tagName.toLowerCase()) + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
     const shown = e => { if (!e.getClientRects().length) return false; for (let p = e; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false; } return true; };
     const hex = c => '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
