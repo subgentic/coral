@@ -29,7 +29,7 @@ const BASE=require('./test_base').BASE;
    await shot('desktop-team-regular-header-'+width);
    await ev(`(async()=>{const original=window.fetch;window.fetch=(url,opts)=>String(url).includes('/api/team-artifacts?')?Promise.resolve(new Response(JSON.stringify({total:1,artifacts:[]}),{status:200,headers:{'Content-Type':'application/json'}})):original(url,opts);const m=await import((window.__coralStatic||'/static/')+'inbox_sidebar.js');await m.refreshTeamNeedsCount('desktop-team',true);await m.refreshTeamNeedsCount('desktop-team',true);return true})()`); // the first call can hand back the sidebar's refresh already in flight to the real server (0); the second, forced, reads the stub (red under load, task #26436)
    await waitFor(`document.querySelector('#desktop-team-needs')?.textContent.includes('1 item waiting on you')`,'review count refresh updates the needs bar');
-   assert.ok(await ev(`document.querySelector('.desktop-team-row').textContent.includes('1 needs you')`),'team row shares the review count');
+   assert.ok(await ev(`(()=>{const r=document.querySelector('.desktop-team-row');return !r.textContent.includes('needs you')&&!r.classList.contains('needs-you')&&!r.querySelector('.desktop-team-dot.needs')})()`),'a file in review does not mark the team row (task #27118)');
    await ev(`document.querySelector('.desktop-team-fold').click();true`);
    await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'an open team lists the Agents view rows (task #26436)');
    await ev(`document.querySelector('.desktop-team-fold').focus();T.render.renderLiveSessions(T.state.liveSessions);true`);
