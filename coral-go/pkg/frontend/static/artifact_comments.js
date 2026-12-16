@@ -137,7 +137,8 @@ export function attachComments(dialog, body, host, opts = {}) {
     const shown = opts.shown || (() => !dialog.hidden);
     // Available on both the side column and the bottom sheet; never reserve a
     // column the person cannot hide.
-    const syncToggle = () => { toggle.hidden = !st.shownNow; };
+    const syncToggle = () => { toggle.hidden = !st.shownNow; paintToggle(); };
+    new MutationObserver(() => paintToggle()).observe(dialog, { attributes: true, attributeFilter: ['data-document-review', 'class'] }); // the review mark comes after the panel is built: the button's name follows it
     // The drawn text changes after the comments were placed (a code block coloured once highlight.js has loaded): their ranges follow it, a moment after it settles (#5311).
     let relocateTimer = 0;
     new MutationObserver(() => { if (!shown()) return; clearTimeout(relocateTimer); const again = () => { if (!st.data || !st.text) return; if (panelSelection()) { relocateTimer = setTimeout(again, 400); return; } paint(true); }; relocateTimer = setTimeout(again, 150); }).observe(body, { childList: true, subtree: true, characterData: true });
@@ -666,9 +667,10 @@ export function attachComments(dialog, body, host, opts = {}) {
         const open = panel.classList.contains('ac-sheet-open');
         toggle.setAttribute('aria-expanded', String(open));
         const n = openCount();
-        toggle.textContent = n ? `Comments (${n})` : 'Comments';
+        const review = dialog.hasAttribute('data-document-review') && dialog.classList.contains('av-draft-document'); // the review's button is the message icon: no words in it, the name is its aria-label
+        toggle.textContent = review ? '' : n ? `Comments (${n})` : 'Comments';
         toggle.title = open ? 'Hide the comments' : 'Show the comments';
-        toggle.setAttribute('aria-label', toggle.textContent); toggle.dataset.count = n ? String(n) : ''; // a phone draws the pill as an icon and this count (task #26218)
+        toggle.setAttribute('aria-label', review ? `${open ? 'Hide' : 'Show'} comments${n ? ` (${n} open)` : ''}` : toggle.textContent); toggle.dataset.count = n ? String(n) : ''; // a phone draws the pill as an icon and this count (task #26218)
     }
     // Remember explicit actions; the count-based initial default never writes a preference.
     function userSet(open) { if (draftMode()) remember(open); setSheet(open); if (!draftMode()) remember(open); } // the review's own choice is written first: setSheet(false) is refused while it still says open
