@@ -400,6 +400,21 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         for (let e = node; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
         return null;
     }
+    // Task #27070: the file open in the pane stays where it was on screen. Beside the pane the table narrows (its rows turn into tall cards), uploads draw it again while the preview
+    // is open, and it widens on close: its row is put back at the y it had, at once and as the layout settles, until the person scrolls or presses a key, or 1.5 s pass
+    const rowOfKey = key => [...(root?.querySelectorAll('tr[data-key], .ir-row[data-key]') || [])].find(r => r.dataset.key === key && r.getClientRects().length);
+    const topOfKey = key => rowOfKey(key)?.getBoundingClientRect().top ?? null;
+    const putRow = (box, key, y) => { const r = rowOfKey(key), d = r ? r.getBoundingClientRect().top - y : 0; if (Math.abs(d) >= 1) box.scrollTop += d; };
+    let unhold = null;
+    function holdRow(key, y) {
+        unhold?.();
+        const box = root && scrollBox(root); if (!box || y == null) return;
+        const put = () => putRow(box, key, y), ro = new ResizeObserver(put), mo = new MutationObserver(put), t = setTimeout(stop, 1500), ends = ['wheel', 'touchstart', 'pointerdown', 'keydown']; // interval-ok: one bounded wait for the layout to settle, not a poll
+        function stop() { ro.disconnect(); mo.disconnect(); clearTimeout(t); for (const k of ends) box.removeEventListener(k, stop); if (unhold === stop) unhold = null; }
+        ro.observe(box); ro.observe(root); mo.observe(root, { childList: true, subtree: true });
+        for (const k of ends) box.addEventListener(k, stop, { passive: true });
+        unhold = stop; put();
+    }
     let drawnRows = 0; // the rows of the last drawing: the first new row is the one after them
     const bulkWaiters = []; // bulk actions waiting for the running one (task #23510, task #23523)
     const bulkIdle = () => new Promise(resolve => bulkWaiters.push(resolve));
@@ -516,7 +531,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         const body = root && root.querySelector('.team-artifacts-body'); if (!body) return;
         hooks.onShown?.(model.items.length, model.counts?.all, model.hasMore);
         const rowsBefore = drawnRows;
-        const box = scrollBox(body), at = box ? box.scrollTop : 0;
+        const box = scrollBox(body), at = box ? box.scrollTop : 0, open = currentArtifact(), openAt = open != null && box ? topOfKey(open) : null; // the open file's row, held where it is (task #27070)
         const tableBox = body.querySelector('.dt-box'), tableAt = tableBox ? tableBox.scrollTop : 0; // the table's own box is built again with the table
         ensureBar();
         const a = document.activeElement;
@@ -623,6 +638,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         drawnRows = model.items.length;
         if (tableAt) { const now = body.querySelector('.dt-box'); if (now) now.scrollTop = tableAt; }
         if (box && box.scrollTop !== at) box.scrollTop = at; // the same place in the list, as the redraw left the box shorter for a moment
+        if (openAt != null) putRow(box, open, openAt); // uploads came in above the file open in the pane: its row stays put, not the scroll number
         // Load more: the button again, or, when the last page came and the button is gone, the first new row (the keyboard stays in the list, not on the page)
         if (held === '#load-more') (body.querySelector('.dt-more') || body.querySelectorAll('[data-artifact-id]')[Math.min(rowsBefore, model.items.length - 1)])?.focus({ preventScroll: true });
         else if (held === '#retry') (body.querySelector('.team-artifacts-retry') || body.querySelector('[data-artifact-id]') || bar.node.querySelector('.list-bar-search'))?.focus({ preventScroll: true }); // Retry is drawn away by the answer: the list's first row, never the page
@@ -789,6 +805,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             }
         }
         const dropped = ['team', 'goal'].filter(k => { const th = root?.querySelector(`th[data-key="${k}"]`); return !!th && getComputedStyle(th).display === 'none'; }).length; // a narrow box drops the row's Team and Task columns: their facts are behind Details, and the button says how many
+        let closeAt = null; const openAt = topOfKey(key);
         openDetailPane({
             key, opener, note, hiddenFacts: dropped, title: name, host: hooks.detailHost || null, extra: head, backLabel: inbox ? 'Artifacts' : '', focus, focusClose: inbox, resizable: true, mainMin: inbox ? 0 : 380, // the team page's pane wears the same handle as the Inbox's (detail_pane.js: drag, keys, double click, the width kept; the agent's Artifacts sheet has a host and no handle) (#9410)
             sub: [un ? '' : typeText(item), un ? '' : sizeText(item.size), whenText(item.created_at)].filter(Boolean).join(' · '), subTitle: createdText(item), // the exact time behind the one in words
@@ -799,8 +816,10 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             body: link && link.preview ? (host, { signal, isStale }) => {
                 return renderArtifact(host, hex ? `coral://artifacts/${hex}` : item.uri || '', { server: link.server, board: splitKey(inbox ? item.board_id : model.project).name, filename: name, mediaType: item.media_type, contentURL: link.contentURL }, { signal, isStale, unavailable: () => detailUnavailable(key), renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); } : null,
             actions,
-            onClose: () => { root?.querySelectorAll('tr[aria-current="true"], .ir-row[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); },
+            beforeClose: () => { closeAt = topOfKey(key); },
+            onClose: () => { root?.querySelectorAll('tr[aria-current="true"], .ir-row[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); holdRow(key, closeAt); },
         });
+        holdRow(key, openAt);
         root?.querySelectorAll('tr[data-key], .ir-row[data-key]').forEach(r => { if (r.dataset.key === key) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
     }
 
