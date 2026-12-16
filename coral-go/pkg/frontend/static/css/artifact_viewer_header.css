@@ -229,6 +229,7 @@
 .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-opening-status { display: block; visibility: visible; position: absolute; inset: 80px 24px auto; color: var(--text-secondary); }
 .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-title { visibility: visible; }
 .artifact-viewer-metadata-status { height: 0; padding: 0 var(--space-md); flex-shrink: 0; display: flex; flex-wrap: wrap; align-content: flex-end; gap: var(--space-sm); position: relative; z-index: 3; color: var(--text-secondary); font-size: var(--fs-sm); } /* what is still loading, drawn over the document's last line: no room of its own, so the window does not move when it comes and goes (task #26939) */
+.artifact-viewer-metadata-status.is-failed { height: auto; padding-top: var(--space-xs); } /* "Review: could not be loaded" and Retry stay: their own room, not over the document's last lines (task #27032) */
 .artifact-viewer-metadata-status > :not(.sr-only) { margin-bottom: var(--space-xs); padding: 2px var(--space-sm); border-radius: var(--radius-sm, 6px); background: var(--bg-primary); }
 .artifact-viewer-metadata-status:empty { display: none; }
 
