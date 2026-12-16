@@ -332,3 +332,6 @@
 /* A Markdown document, viewed or edited, on the app's darkest surface in the dark theme, the chat's own: white text on the dialog's mid surface read poorly (the Operator, task #26877). Light is unchanged.
  * is-markdown is set by artifact_viewer.js after a draw, the way is-image is, and stays on through Edit: no :has() (page_has_census). */
 [data-theme="dark"] .artifact-viewer.is-markdown .artifact-viewer-content{background:var(--bg-primary)}
+/* A Markdown file's code block wears chat's Copy and Wrap (task #26900): chat_code_blocks.js wraps the pre, chat.css hides the buttons at rest and shows them on hover, focus, a copy or a tap; here the wrapper takes the pre's place and margin, and on a phone the 44 px buttons get a row of their own above the code, as in chat, inside the block's own fill so the row is not a loose gap. */
+.artifact-viewer-markdown .code-block{position:relative;margin:0 0 .857em}.artifact-viewer-markdown .code-block>pre{margin:0}
+@media (max-width:767px),(pointer:coarse) and (max-height:500px) and (max-width:950px){.artifact-viewer-markdown .code-block{padding-top:56px;border-radius:var(--radius-md);background:var(--bg-tertiary)}}

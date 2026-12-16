@@ -13,8 +13,9 @@ export function flashCopied(btn) {
     }, 1500);
 }
 
-export function addCodeCopyButtons(root) {
-    for (const pre of root.querySelectorAll(".message-text pre")) {
+// A chat reply's code blocks, or another rendered text's (sel: a Markdown file's, task #26900): each gets one wrapper, so a second pass over a redrawn root adds no second set.
+export function addCodeCopyButtons(root, sel = ".message-text pre") {
+    for (const pre of root.querySelectorAll(sel)) {
         if (pre.parentElement.classList.contains("code-block")) continue;
         const wrap = document.createElement("div");
         wrap.className = "code-block";
