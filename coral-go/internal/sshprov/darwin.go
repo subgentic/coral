@@ -101,7 +101,7 @@ const (
 	macDaemonOurs = "{ [ ${#id} -eq 32 ] && [ -f \"$dp\" ] && [ ! -L \"$dp\" ] && grep -Fq \"<string>$id</string>\" \"$dp\"; }"
 )
 
-// macBootInstall runs after a good start and acts only on a recorded choice: no record (an install set up before the choice existed) changes nothing and exits 0. Exit 0: done (the kind is in <install>/supervisor); 20: no passwordless sudo, the plist is staged and the kind is launchd-sudo; 21: sudo worked but the daemon could not
+// macBootInstall runs after a good start and acts only on a recorded choice: no record (an install set up before the choice existed) changes nothing and exits 0. Exit 0: done (the kind is in <install>/supervisor); 20: no passwordless sudo, the plist is staged and the kind is launchd-sudo; 21: the staged plist does not name this user as its UserName (nothing is installed, the staged file is removed) or sudo worked but the daemon could not
 // be added, the agent is back; 22: a daemon is there and sudo is not (a start or an upgrade cannot reach it); 12: the daemon could not be removed; 9: no instance id; 10: the agent's plist is not this install's; 11: a name or folder with an unusual character.
 const macBootInstall = "umask 077; " + macBootVars + "sv=\"$I/supervisor\"; bs=$(cat \"$I/boot-start\" 2>/dev/null); if [ \"$bs\" = no ]; then if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then " + macDaemonOurs + " || exit 10; " +
 	"{ command -v sudo >/dev/null 2>&1 && sudo -n launchctl bootout system/$B >/dev/null 2>&1; sudo -n rm -f \"$dp\"; }; [ -e \"$dp\" ] && exit 12; " +
@@ -110,6 +110,7 @@ const macBootInstall = "umask 077; " + macBootVars + "sv=\"$I/supervisor\"; bs=$
 	"{ [ -f \"$p\" ] && [ ! -L \"$p\" ] && grep -Fq \"<string>$id</string>\" \"$p\"; } || exit 10; " +
 	"t=\"$I/boot.plist.tmp.$$\"; sed -e \"s|<string>$L</string>|<string>$B</string><key>UserName</key><string>$un</string>|\" \"$p\" > \"$t\" && mv -f \"$t\" \"$I/boot.plist\" || { rm -f \"$t\"; exit 1; }; " +
 	"printf " + SupervisorLaunchdSudo + " > \"$sv\"; if ! { command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; }; then if [ -e \"$dp\" ]; then exit 22; fi; exit 20; fi; " +
+	"{ grep -Fq \"<key>UserName</key><string>$un</string>\" \"$I/boot.plist\" && ! grep -Fq '<key>UserName</key><string>root</string>' \"$I/boot.plist\"; } || { rm -f \"$I/boot.plist\"; printf " + SupervisorLaunchd + " > \"$sv\"; exit 21; }; " +
 	"if [ -e \"$dp\" ] || [ -L \"$dp\" ]; then " + macDaemonOurs + " || exit 10; sudo -n launchctl bootout system/$B >/dev/null 2>&1; fi; " +
 	"launchctl bootout \"gui/$u/$L\" 2>/dev/null; launchctl disable \"gui/$u/$L\" 2>/dev/null; " +
 	"if sudo -n install -m 644 -o root -g wheel \"$I/boot.plist\" \"$dp\" && sudo -n launchctl bootstrap system \"$dp\"; then printf " + SupervisorLaunchdBoot + " > \"$sv\"; exit 0; fi; " +
