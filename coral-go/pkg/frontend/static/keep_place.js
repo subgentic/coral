@@ -43,7 +43,10 @@ export function follow(host, scrolls) {
 // notes each scroller's place and the rows on screen, draws, and holds the row that was read where it was. While a finger is on the page (or a pointer is pressed on it) the draw waits
 // until it lifts, so no row moves or re-sorts under it; then it draws once. A press older than 10 s, or on something that has left the page, holds nothing.
 function placeOf(host) {
-    const rows = [...host.querySelectorAll(KEYED)].filter(r => r.getClientRects().length).map(r => [r.dataset.key ?? r.dataset.rowKey, r.getBoundingClientRect().top]), out = [];
+    // The rows from the one under a resting mouse on: that is the row being read, and a row coming in between it and the top one must not push it from under the pointer (#27098).
+    // A touch screen's :hover sticks to the last tap, so it is a mouse's alone.
+    const all = [...host.querySelectorAll(KEYED)].filter(r => r.getClientRects().length), under = matchMedia('(hover: hover)').matches ? all.findIndex(r => r.matches(':hover')) : -1;
+    const rows = all.slice(Math.max(0, under)).map(r => [r.dataset.key ?? r.dataset.rowKey, r.getBoundingClientRect().top]), out = [];
     for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) out.push([e, e.scrollTop, e.getBoundingClientRect().top, rows]);
     const page = document.scrollingElement;
     if (page?.scrollTop > 0 && !out.some(([e]) => e === page)) out.push([page, page.scrollTop, 0, rows]);
