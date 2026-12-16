@@ -128,8 +128,11 @@ export function attachComments(dialog, body, host, opts = {}) {
     const draftMode = () => !phone.matches && dialog.hasAttribute('data-document-review') && !!st.reviewDrafts?.snapshot().data?.drafts_supported; // the Needs-you document review, which holds comments as drafts (the same pair the CSS keys on): the comments are the page's column at every width, never a sheet to open, and no remembered "closed" shuts it (#21425: the column showed, dead, with its only opener hidden)
     const focusInput = () => { const i = panel.querySelector('.ac-input'); i?.focus(); i?.scrollIntoView({ block: 'nearest' }); }; // the box that opened is where the person looks: a long thread no longer leaves it below the fold (#15119)
     const preferenceKey = () => opts.preferenceKey ? opts.preferenceKey() : OPEN_KEY;
-    const remember = (open) => { const key = preferenceKey(); if (key) browserLocal.set(key, open ? 'open' : 'closed'); };
-    const remembered = () => { const key = preferenceKey(), choice = key ? browserLocal.get(key) : null; return choice === 'open' ? true : choice === 'closed' ? false : null; };
+    // A review's column (draftMode) keeps its own choice, apart from the viewer's: hiding the comments on a document you are reviewing says nothing about the files you read (task #26902).
+    const prefKey = () => { const key = preferenceKey(); return key && draftMode() ? key + '-review' : key; };
+    const remember = (open) => { const key = prefKey(); if (key) browserLocal.set(key, open ? 'open' : 'closed'); };
+    const remembered = () => { const key = prefKey(), choice = key ? browserLocal.get(key) : null; return choice === 'open' ? true : choice === 'closed' ? false : null; };
+    const columnForced = () => draftMode() && remembered() !== false; // a review's comments are the page's column unless the person hid them
     const syncOn = () => dialog.classList.toggle('ac-on', !!st.shownNow && (phone.matches || isOpen() || !!st.data?.comments?.length)); // the width the dialog has WITH the column, open or shut: opening the comments no longer widens it under the pointer (#15119)
     const shown = opts.shown || (() => !dialog.hidden);
     // Available on both the side column and the bottom sheet; never reserve a
@@ -268,7 +271,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         panel.replaceChildren(); reviewBar.replaceChildren(); reviewBar.hidden = true;
         const show = (st.text || st.whole) && !st.gone && !!st.data;
         const wasShown = st.shownNow; panel.hidden = !show; st.shownNow = show; syncToggle(); if (wasShown !== show) syncInert(); // inertness follows a change of shown (a file reopened or replaced); every live redraw re-running it lost the panel's scroll and the reply box's scroll into view (task #24697)
-        if (show && draftMode() && !isOpen()) setSheet(true);
+        if (show && columnForced() && !isOpen()) setSheet(true);
         syncOn();
         paintToggle();
         if (!show) return;
@@ -531,7 +534,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         body.inert = !!st.shownNow && sheet() && open && !st.video && phone.matches && !draftMode(); // only a phone's sheet is modal: a docked pane's open sheet leaves the file above it to scroll (#14846)
     }
     phone.addEventListener('change', () => { syncInert(); syncOn(); });
-    dialog.addEventListener('av-review-layout', () => { if (st.shownNow && draftMode() && !isOpen()) setSheet(true); if (host.style.getPropertyValue('--ac-w')) setWidth(currentWidth(), false); }); // the review context (data-document-review) arrives after the comments: the column opens when it does
+    dialog.addEventListener('av-review-layout', () => { if (st.shownNow && columnForced() && !isOpen()) setSheet(true); if (host.style.getPropertyValue('--ac-w')) setWidth(currentWidth(), false); }); // the review context (data-document-review) arrives after the comments: the column opens when it does
     if (opts.observe && typeof ResizeObserver === 'function') new ResizeObserver(() => { syncInert(); syncToggle(); paintToggle(); }).observe(opts.observe); // the pane's width decides whether the panel is a sheet
 
     // ── a card or a highlight is made current, and the other follows
@@ -649,7 +652,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     // ── the phone's sheet
     let sheetOverlay = 0; // the sheet's entry in overlay_history.js while it is open on a phone (#5219)
     function setSheet(open, { popped = false, force = false } = {}) {
-        if (!open && !force && draftMode()) open = true;
+        if (!open && !force && columnForced()) open = true;
         // Reopening/replacing a file can change shownNow while the sheet is already shut: a repeated call still synchronizes inertness (a repeated close must release the document too) and does nothing else
         if (open === panel.classList.contains('ac-sheet-open')) { syncInert(); return; }
         panel.classList.toggle('ac-sheet-open', open);
@@ -664,11 +667,12 @@ export function attachComments(dialog, body, host, opts = {}) {
         toggle.setAttribute('aria-expanded', String(open));
         const n = openCount();
         toggle.textContent = n ? `Comments (${n})` : 'Comments';
+        toggle.title = open ? 'Hide the comments' : 'Show the comments';
         toggle.setAttribute('aria-label', toggle.textContent); toggle.dataset.count = n ? String(n) : ''; // a phone draws the pill as an icon and this count (task #26218)
     }
     // Remember explicit actions; the count-based initial default never writes a preference.
-    function userSet(open) { setSheet(open); remember(open); }
-    toggle.addEventListener('click', () => userSet(!isOpen()));
+    function userSet(open) { if (draftMode()) remember(open); setSheet(open); if (!draftMode()) remember(open); } // the review's own choice is written first: setSheet(false) is refused while it still says open
+    toggle.addEventListener('click', () => { const open = !isOpen(); userSet(open); if (open && draftMode()) { panel.tabIndex = -1; (panel.querySelector('.ac-input') || panel).focus({ preventScroll: true }); } }); // Show puts the focus on the comments
     // Escape closes the docked pane's open sheet and puts focus back on its toggle (#5371); the composer's own Escape (cancel) stops the key before it gets here, and the viewer's dialog keeps Escape for itself.
     panel.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || e.defaultPrevented || draftMode() || !opts.sheet || !sheet() || !panel.classList.contains('ac-sheet-open')) return;
