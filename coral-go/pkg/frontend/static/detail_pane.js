@@ -3,7 +3,7 @@
  * a title (17/700) with one line under it, key facts as a label and a value, the document, and the actions pinned at the bottom, the primary first. Escape and the close button close it and give the focus back to the row that opened it
  * (found again by its key if the table was drawn again meanwhile); choosing another row replaces the content; opening a tab clears it.
  *
- *   openDetailPane({ key, title, sub, facts: [[label, value]], note: a line of text above the actions, extra: node (under the title row), body(el, { signal, isStale }), actions: [{ label, primary, run(button) | href, download }], opener, onClose, resizable, mainMin, backLabel, focus, focusClose, subTitle, details })
+ *   openDetailPane({ key, title, sub, facts: [[label, value]], note: a line of text above the actions, extra: node (under the title row), body(el, { signal, isStale }), actions: [{ label, primary, run(button) | href, download }], opener, onClose, beforeClose, resizable, mainMin, backLabel, focus, focusClose, subTitle, details })
  *   Content first (#7775): facts: [[label, value]] and whatever `details(h, { isStale })` adds through h.add(node) / h.clear() are behind ONE closed "Details" button in the header row (details_disclosure.js); the document comes straight under the header.
  *   resizable: the pane is a right sidebar like a goal page's task column (#7702): a handle on its left edge, dragged or moved with the keys, the width remembered (dock_resize.js). backLabel: the phone's way back ("Knowledge" -> "<- Knowledge"), shown only where the pane is a sheet. focus: false leaves the focus where it is (the pane opened by itself).
  *   closeDetailPane({ restoreFocus: true })      isDetailOpen()      detailKey()
@@ -63,7 +63,7 @@ function addResizeHandle(aside) {
     attachDockResize(grip, { panel: aside, row, mainMin, key: 'coral-detail-width', apply: (w) => { aside.style.setProperty('--detail-w', w ? `${w}px` : ''); value(); } }).restore();
 }
 
-export function openDetailPane({ key, title, sub = '', facts = [], body = null, actions = [], note = '', opener = null, onClose = null, host = null, resizable = false, backLabel = '', focus = true, focusClose = false, subTitle = '', details = null, extra = null, hiddenFacts = 0, mainMin = 0 }) {
+export function openDetailPane({ key, title, sub = '', facts = [], body = null, actions = [], note = '', opener = null, onClose = null, beforeClose = null, host = null, resizable = false, backLabel = '', focus = true, focusClose = false, subTitle = '', details = null, extra = null, hiddenFacts = 0, mainMin = 0 }) {
     const aside = host || pane(); // host: a pane of its own, a sheet over a panel (the agent's Artifacts), not the team page's aside
     if (!aside) return false;
     if (current && current.aside !== aside) closeDetailPane(); // one document at a time: the other pane is put away
@@ -73,7 +73,7 @@ export function openDetailPane({ key, title, sub = '', facts = [], body = null, 
     const mine = ++gen;
     // Replacing keeps the opener the pane was first opened from, so Escape returns to a row that still exists: the newest row is the one chosen.
     const origin = opener || (replacing ? current.opener : document.activeElement);
-    current = { key, opener: origin, openerRoot: origin?.closest?.('.inbox-artifacts-list, #agentic-panel-artifacts, #team-page-view'), onClose, abort, gen: mine, aside, hosted: !!host, extra };
+    current = { key, opener: origin, openerRoot: origin?.closest?.('.inbox-artifacts-list, #agentic-panel-artifacts, #team-page-view'), onClose, beforeClose, abort, gen: mine, aside, hosted: !!host, extra };
     aside.replaceChildren();
     const more = makeDetails({ remember: false, hide: true }); // closed each time a document opens in the pane, as the viewer's is (#12725); the facts and the rest: one closed button in the header row, the document straight under the header
     const head = el('div', 'pane-head detail-head');
@@ -147,7 +147,8 @@ export function openDetailPane({ key, title, sub = '', facts = [], body = null, 
 
 export function closeDetailPane({ restoreFocus = false } = {}) {
     if (!current) return false;
-    const { opener, openerRoot, key, onClose, abort, aside, hosted } = current;
+    const { opener, openerRoot, key, onClose, beforeClose, abort, aside, hosted } = current;
+    if (beforeClose) { try { beforeClose(); } catch { /* the pane is closed either way */ } } // with the pane still shown: the list measures what it holds in place (task #27070)
     current = null;
     abort.abort();
     aside.hidden = true;
