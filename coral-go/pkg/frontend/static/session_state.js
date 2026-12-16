@@ -165,7 +165,7 @@ export function deriveSessionState(s, opts = {}) {
     if (s.last_turn_failed === true && !s.working) return 'turn_failed'; // its last turn ended on an error (task #26727): the next prompt clears it on the server
     const availability = getCachedAgentAvailability(s)?.availability;
     if (availability === 'waiting' && !s.working) return 'waiting_on';
-    if (availability === 'task_idle') return 'task_idle';
+    if (availability === 'task_idle' && !s.working) return 'task_idle';
     if (_isAwaitingUser(s)) return 'your_turn';
     if (s.working) return s.compacting ? 'compacting' : 'working';
     return 'idle';
