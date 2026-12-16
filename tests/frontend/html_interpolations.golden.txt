@@ -196,7 +196,7 @@
 1	desktop_teams.js	_renderGroups(solo,false,false,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="
 1	desktop_teams.js	cls
 1	desktop_teams.js	d
-1	desktop_teams.js	dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!at
+1	desktop_teams.js	dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!bl
 1	desktop_teams.js	kebab(t)
 1	desktop_teams.js	members(t)
 1	desktop_teams.js	open?CHEV_DOWN:CHEV_RIGHT
@@ -345,7 +345,7 @@
 1	phone_teams.js	t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''
 1	phone_teams.js	t.ready
 2	phone_teams.js	t.working
-1	phone_teams.js	tab==='needs'&&t.needs?' '+t.needs:''
+1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
 1	phone_teams.js	visible.map(sheetAgentRow).join('')
 1	pins.js	SVGO.o0
 1	preview_content.js	content
