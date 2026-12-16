@@ -8,7 +8,7 @@ import { importOnce } from './import_once.js';
 import { pollEvery } from './overload.js';
 const { rowTime } = await importOnce('./inbox_row.js'); // the shared rows' time: 14m ago, 2d ago (mock v4)
 const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
-const { personOf, markHtml, bylineHtml, loadPeople, people } = await importOnce('./people.js'); // who sent what (task #25340): the person behind a post on a shared Coral
+const { personOf, markHtml, bylineHtml, loadPeople, people, onlyMeOn } = await importOnce('./people.js'); // who sent what (task #25340): the person behind a post on a shared Coral
 const AGO = /(<time\b[^>]*)>[^<]*<\/time>/;
 pollEvery(() => { for (const t of document.querySelectorAll('time.mb-row-ago[datetime]')) t.textContent = rowTime(t.getAttribute('datetime')); }, 60000)?.unref?.(); // (unref: a node test does not wait on it) the words stay true while the board is open (its rows are drawn once)
 
@@ -26,12 +26,12 @@ function avatarColor(name) {
 
 /** What a message's row adds to the board's own markup, as strings: `toggle` (the one-button head), `tagsOpen` (the tags again at the top of the open message), `actions` (Reply, Copy link, More) and the row's classes.
  * agent is the sender's name, timeHtml the message's <time>, moreLabel the name of its More button, replies how many messages answer it (the status when it is not a Question). */
-export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self = 'operator', more = true, idp = 'mbd', replies = 0, server }) {
+export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self = 'operator', more = true, idp = 'mbd', replies = 0, server, all }) {
     const tags = tagsOf(m, { replyName, self }), open = isRowOpen(m.id), chips = chipsOf(m, tags), who = authorLabel(m, agent);
     const initial = (Array.from(String(who || '?'))[0] || '?').toUpperCase();
     const status = tags.ask ? askBadge(m, true) : replies > 0 ? `<span class="chip mb-row-n">${Number(replies)} ${replies === 1 ? 'reply' : 'replies'}</span>` : tags.mine && !replyName ? '<span class="chip mb-row-wait" title="It names you and nobody has replied">Waiting</span>' : ''; // a post that names you and has no answer waits on you (mock v4)
     if (m.person && m.person !== 'local') loadPeople(false, server); // a post from a person through a Hub: the board has more than one writer, so it reads the people (at most once a minute; through the Hub it asks the person's name on that computer, once). A board only this computer's Operator and its agents wrote fetches nothing new (task #25414)
-    const person = personOf(m.person, server); // a person on a shared Coral: their mark and byline in the sender slot (mock part 1); else the round mark and the name as before
+    const person = shownPerson(m, server, all); // a person on a shared Coral: their mark and byline in the sender slot (mock part 1); else the round mark and the name as before
     const sender = person ? `${markHtml(person)}<span class="mb-row-who" title="${escapeAttr(agent)}" data-server="${escapeAttr(server || '')}">${bylineHtml(person, { card: false, here: false })}</span>` : `<span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span>`;
     const ago = timeHtml.replace(AGO, (_, open) => `${open.replace('class="message-time', 'class="message-time mb-row-ago')}>${escapeHtml(rowTime(m.created_at))}</time>`);
     const op = open ? openParts(m.id, agent, moreLabel, more, layoutChips(chips, { all: true })) : null;
@@ -56,8 +56,8 @@ export function replyCounts(messages) {
 export function bylineLine(p) { return p ? `<div class="mb-row-byline">${bylineHtml(p, { here: false })}</div>` : ''; }
 
 /** The sender in an opened message's header: the person's byline (it opens their card) on a shared Coral, else the given HTML (the name as before). */
-export function senderHtml(m, fallback, server) {
-    const p = personOf(m && m.person, server);
+export function senderHtml(m, fallback, server, all) {
+    const p = shownPerson(m, server, all);
     return p ? bylineHtml(p, { withMark: true, here: false }) : fallback; // the mark first, as each post in the mock; the Operator's own post from this computer says no "this computer" (task #26756, as #26738 for the chat)
 }
 
@@ -73,7 +73,12 @@ export function askLineHtml(m, server) {
 }
 
 /** Whether the Hub's chip ("Operator via Coral Hub") still says something: not when the byline already says who and where from. */
-export const showsPerson = (m, server) => !!personOf(m && m.person, server);
+/** The person a post shows a byline for: none on a board where only the person looking has written (task #26894: one person on two keys, through a Hub, is one). `all` is the board's loaded messages. */
+function shownPerson(m, server, all) {
+    const p = personOf(m && m.person, server);
+    return p && all && onlyMeOn(all, server) ? null : p;
+}
+export const showsPerson = (m, server, all) => !!shownPerson(m, server, all);
 
 // A row drawn closed and then opened gets its open parts from board_table.js (a start module, which knows nothing of people): its byline line is added here, after the head's press has opened it.
 document.addEventListener('click', e => {

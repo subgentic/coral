@@ -51,7 +51,7 @@
 1	board_chat.js	replyWithHtml(m)
 1	board_chat.js	selectedClass
 1	board_chat.js	senderHtml(m, agentLinkHtml(agent, { board: _activeBoardChat || '', text: authorLabel(m, agent, _activeBoardCh
-1	board_chat.js	showsPerson(m, splitKey(_activeBoardChat || '').server) ? '' : hubUserBadge(m)
+1	board_chat.js	showsPerson(m, splitKey(_activeBoardChat || '').server, messages) ? '' : hubUserBadge(m)
 1	board_chat.js	spacing
 1	board_export.js	agentCheckboxes || '<p style="font-size:var(--fs-md);color:var(--text-muted)">No subscribers</p>'
 1	board_export.js	count
@@ -103,7 +103,7 @@
 1	board_window.js	replyWithHtml(m)
 1	board_window.js	selectedClass
 1	board_window.js	senderHtml(m, escapeHtml(authorLabel(m, agent, bs.currentProject || '')), splitKey(bs.currentProject || '').se
-1	board_window.js	showsPerson(m, splitKey(bs.currentProject || '').server) ? '' : hubUserBadge(m)
+1	board_window.js	showsPerson(m, splitKey(bs.currentProject || '').server, bs._allMessages) ? '' : hubUserBadge(m)
 1	board_window.js	spacing
 1	browser.js	machineBlock()
 1	changed_files.js	adds

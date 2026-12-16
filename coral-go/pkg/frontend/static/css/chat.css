@@ -1228,19 +1228,22 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 }
 
 /* Copy button on agent replies: top-right of a bubble, or tucked into the
-   space under the reply's right edge in prose mode. Always there, quiet; full on hover or keyboard focus (#10050: a person who does not hover never found it). */
+   space under the reply's right edge in prose mode. Hidden at rest; shown on hover, with focus in the reply, for a moment after copying, and on a touch screen after a tap on the reply
+   (copy_reveal.js). The Operator (task #26894): "only show these on hover. It's a lot of extra noise" (it was drawn at rest since #10050). */
 .chat-bubble.assistant button.chat-copy-btn {
     position: absolute;
     top: 6px;
     right: 6px;
     margin: 0;
-    opacity: 0.55;
+    opacity: 0;
+    pointer-events: none;
     transition: opacity 0.12s;
 }
-.chat-bubble.assistant:hover .chat-copy-btn,
+.chat-bubble.assistant:is(:hover, :focus-within) .chat-copy-btn,
 .chat-bubble.assistant .chat-copy-btn:focus-visible,
 .chat-bubble.assistant .chat-copy-btn.copied {
     opacity: 1;
+    pointer-events: auto;
 }
 .chat-bubble.assistant .chat-copy-btn.copied {
     color: var(--success, var(--accent));
@@ -1251,9 +1254,7 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
     margin-top: -2px; /* as Save's: inside the bubble's 22 px (#9643) */
 }
 @media (hover: none) {
-    .chat-bubble.assistant .chat-copy-btn {
-        opacity: 0.6;
-    }
+    .chat-bubble.assistant.copy-revealed .chat-copy-btn { opacity: 1; pointer-events: auto; } /* a tap on the reply shows it; a tap elsewhere hides it (copy_reveal.js) */
 }
 /* #16701: on a phone (narrow prose + touch device) the below-bubble copy icon
    overlaps the next row. Move it inside the bubble and hide until tap or focus. */
@@ -1307,7 +1308,8 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
     background: var(--bg-tertiary);
     color: var(--text-secondary);
     cursor: pointer;
-    opacity: 0.75; /* drawn at rest: a keyboard or touch screen never hovers (#10533) */
+    opacity: 0; /* hidden at rest (task #26894, it was drawn at rest since #10533): shown on hover, with focus in the block, after copying, or after a tap on a touch screen */
+    pointer-events: none;
     transition: opacity 0.12s;
 }
 .code-block .code-wrap-btn {
@@ -1322,10 +1324,10 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
     color: var(--text-secondary);
     font: var(--fw-regular) var(--fs-sm)/1 var(--font-sans);
     cursor: pointer;
-    opacity: 0.75;
+    opacity: 0;
+    pointer-events: none;
     transition: opacity 0.12s;
 }
-.code-block:hover .code-wrap-btn, .code-block .code-wrap-btn:focus-visible, .code-block .code-wrap-btn[aria-pressed="true"] { opacity: 1; }
 .code-block .code-wrap-btn[aria-pressed="true"] { color: var(--text-primary); background: var(--bg-hover); }
 .code-block .code-scroll-hint {
     position: absolute;
@@ -1339,10 +1341,12 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 .code-block .code-copy-btn .material-icons {
     font-size: var(--icon-inline-size);
 }
-.code-block:hover .code-copy-btn,
-.code-block .code-copy-btn:focus-visible,
-.code-block .code-copy-btn.copied {
+.code-block:is(:hover, :focus-within, :has(.code-copy-btn.copied)) :is(.code-copy-btn, .code-wrap-btn) {
     opacity: 1;
+    pointer-events: auto;
+}
+@media (hover: none) {
+    .code-block.code-revealed :is(.code-copy-btn, .code-wrap-btn) { opacity: 1; pointer-events: auto; } /* a tap on the block shows them; a tap elsewhere hides them (copy_reveal.js) */
 }
 .code-block .code-copy-btn:hover {
     color: var(--text-primary);
@@ -1350,11 +1354,6 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 }
 .code-block .code-copy-btn.copied {
     color: var(--success, var(--accent));
-}
-@media (hover: none) {
-    .code-block .code-copy-btn {
-        opacity: 0.7;
-    }
 }
 
 /* ── Chat Loading Error State ──────────────────────────────── */
@@ -1446,7 +1445,7 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 .chat-prose.chat-messages .chat-bubble.human .chat-save-btn { right: -4px; }
 .chat-bubble .chat-save-btn[hidden] { display: none; }
 @media (hover: none) {
-    .chat-bubble button.chat-save-btn, .chat-bubble.assistant button.chat-copy-btn { opacity: 1; } /* as specific as the hidden rules above (button.chat-*-btn, #9494): a touch screen has no hover to reveal them */
+    .chat-bubble button.chat-save-btn { opacity: 1; } /* as specific as the hidden rule above (button.chat-*-btn, #9494): a touch screen has no hover to reveal it (Copy is revealed by a tap, task #26894) */
 }
 
 /* A thumbnail on an image chip (#5028): fixed size, shown once the image has loaded. */

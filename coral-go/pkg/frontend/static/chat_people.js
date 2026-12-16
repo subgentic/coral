@@ -14,7 +14,7 @@ const bubbles = new WeakMap();
 function paintBubble(el) {
     const entry = bubbles.get(el), label = el.querySelector('.role-label');
     if (!entry || !label || !personUI || !writerUI) return;
-    const p = writerUI.hasMultipleWriters(entry.session, entry.server) && personUI.personOf(entry.key, entry.server);
+    const p = writerUI.hasMultipleWriters(entry.session, entry.server) && !personUI.onlyMe(writerUI.writerKeys(entry.session, entry.server), entry.server) && personUI.personOf(entry.key, entry.server); // one person on two keys (here and through a Hub) is still "You" (task #26894)
     const time = el.querySelector('.message-time');
     label.innerHTML = p ? personUI.bylineHtml(p, { withMark: true, here: false }) : 'You'; // a message typed here says no "this computer" (task #26738)
     if (time) (p ? label : el).append(time);
