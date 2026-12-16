@@ -12,10 +12,13 @@ export async function artifactMissing(hex, server, { signal } = {}) {
     return bytes.status === 404;
 }
 
-export function watchArtifact(body, hex, server, { signal, isStale, unavailable } = {}) {
+export function watchArtifact(body, hex, server, { signal, isStale, unavailable, opening } = {}) {
     if (!signal || signal.aborted || isStale?.()) return;
     let checking = false, changed = false, stopped = false;
-    const stop = () => { stopped = true; off(); signal.removeEventListener('abort', stop); };
+    // A viewer opening marks the file read and its version opened. Coalesce
+    // the resulting burst of revision hints into the initial availability read.
+    let initial;
+    const stop = () => { stopped = true; clearTimeout(initial); off(); signal.removeEventListener('abort', stop); };
     const gone = () => {
         stop();
         if (signal.aborted || isStale?.() || !body.isConnected) return;
@@ -32,7 +35,8 @@ export function watchArtifact(body, hex, server, { signal, isStale, unavailable 
         catch { /* An unreadable computer keeps the already loaded document. */ }
         finally { checking = false; if (changed && !stopped && !signal.aborted && !isStale?.()) queueMicrotask(check); }
     };
-    const off = onArtifactsRev(check);
+    const off = onArtifactsRev(() => { if (!initial) check(); });
     signal.addEventListener('abort', stop, { once: true });
-    check(); // cover a deletion between the bytes being drawn and this watcher being attached
+    if (opening) initial = setTimeout(() => { initial = null; check(); }, 500);
+    else check(); // cover a deletion between the bytes being drawn and this watcher being attached
 }

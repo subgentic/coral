@@ -8,7 +8,7 @@ const { captureRowReturn } = await importOnce('./row_focus_return.js');
 import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
 import { copyText, escapeHtml, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside, fileIdOf, versionLineOf } from './utils.js';
-import { serverUrl, artifactPath, isCloud, contextServer, normServer, decisionNeedsPerson } from './server_base.js';
+import { serverUrl, artifactPath, isCloud, identityKey, contextServer, normServer, decisionNeedsPerson } from './server_base.js';
 import { manifestDownload } from './artifact_address.js';
 
 import { downloadArtifact, sanitizeDownloadName } from './artifact_download.js';
@@ -27,7 +27,7 @@ import { showToast } from './notifications.js';
 // Asked for when used, not imported: this module loads lazily and may only import startup modules statically.
 
 // Viewer-only requests begin together; no serial import/style waterfall on the first row click.
-const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, loadArtifactInventory }, { readersAllowed, readersBlock }, { privateBlock }, { dropboxBlock }, { makeDetails }, { attachComments, commentBoard }, { attachVersions }, { attachFileNavigation }, { attachReview }, { attachVersionChanges }, { artifactSharing }] = await Promise.all([
+const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, loadArtifactInventory }, { readersAllowed, readersBlock }, { privateBlock }, { dropboxBlock }, { makeDetails }, { attachComments, commentBoard }, { attachVersions }, { attachFileNavigation }, { attachReview, openingReview, standaloneShare }, { attachVersionChanges }, { artifactSharing }] = await Promise.all([
     importOnce('./artifact_preview.js'),
     importOnce('./artifact_refs.js'),
     importOnce('./artifact_source.js'),
@@ -613,8 +613,11 @@ export function openArtifactViewer(hex, opts = {}) {
     if (!wasOpen && !_overlay) _overlay = pushOverlay(viewerPopped); // Back closes it (above a phone's preview full screen, under its comments sheet), on a computer too: Back is one step, not the viewer and the page under it (task #25903)
     _review.keepWords(); // first: words carried from the comment box into What should change? go back to it
     const commentsReady = _comments.open(hex, opts.server, opts.board, true, /^(text\/|image\/)/.test(layoutType(opts) || '')); // true: the comments of earlier versions of a series too (the server answers the plain list for an artifact in none)
-    const versionsReady = _versions.open(hex, opts.server, { switched: !!opts.switched, board: opts.board || '' });
-    const reviewReady = _review.open(hex, opts);
+    // Only this open shares a row. A switch, retry or later decision reads its own team again.
+    const opening = opts.board && opts.sourceNamed ? openingReview(identityKey(opts.server, opts.board), hex) : null;
+    const standalone = Promise.resolve(opening).then(standaloneShare, () => false);
+    const versionsReady = _versions.open(hex, opts.server, { switched: !!opts.switched, board: opts.board || '', standalone });
+    const reviewReady = _review.open(hex, { ...opts, opening });
     // Use the opening's existing 150 ms preparation window to settle toolbar
     // controls before revealing fast content. Slow metadata never holds the file.
     Promise.allSettled([commentsReady, versionsReady, reviewReady, sharingReady]).then(toolbarPrepared);
@@ -651,16 +654,16 @@ export function openArtifactViewer(hex, opts = {}) {
     const scrollBack = _restore; _restore = null; // the scroll of the document we came Back to
     let textShown = false; // the strict text view drew it: comments can point into it. Anything else (a frame, a picture, a PDF, a table, a video, a download) takes whole-document comments (#11444).
     const contentReady = Promise.resolve(renderArtifact(body, `coral://artifacts/${hex}`, { server: opts.server, board: opts.board, sourceNamed: opts.sourceNamed, filename: opts.filename, mediaType: opts.mediaType, scripts: true, quietLoading: true }, {
-        signal: _abort.signal,
+        signal: _abort.signal, opening, standalone,
         isStale: () => gen !== _gen || d.hidden,
-        opened: () => { if (opts.sourceNamed && gen === _gen && !d.hidden) importOnce('./inbox_reviews.js').then(m => m.recordOpenedVersion(hex, { server: opts.server, board: opts.board })).catch(() => {}); },
+        opened: async () => { if (opts.sourceNamed && !await standalone && gen === _gen && !d.hidden) importOnce('./inbox_reviews.js').then(m => m.recordOpenedVersion(hex, { server: opts.server, board: opts.board })).catch(() => {}); },
         typeResolved: metadata => {
             if (gen !== _gen || d.hidden) return;
             _layoutType = layoutType(metadata) || layoutType(opts) || 'application/octet-stream';
             setFullScreen(d, browserLocal.get('coral-artifact-fullscreen:' + _layoutType) === 'true');
             d.querySelector('.artifact-viewer-fullscreen').disabled = false;
         },
-        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); } },
+        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { standalone.then(skip => { if (!skip && gen === _gen && !d.hidden) return Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); }); } },
         resetContent: () => { textShown = false; _comments.docWhole(); },
         openEntry: (entry) => {
             const m = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(entry.uri || '');

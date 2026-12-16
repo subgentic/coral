@@ -231,6 +231,7 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
             },
         });
         redrawn();
+        if (await ctx.standalone || ctx.isStale()) return;
         scripts.forgetOlderVersions(hex, server, board);
         scripts.newerVersionExists(hex, server, board).then(newer => { if (newer && !ctx.isStale() && body.querySelector('.artifact-scripts-bar')) scripts.drawNote(body.querySelector('.artifact-linked-preview'), 'A newer version of this file exists. Scripts are off for it until you turn them on there.'); });
     } catch { /* the plain preview stays */ }
@@ -282,7 +283,7 @@ export async function renderArtifact(body, uri, options, ctx) {
 async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
     const { url, externalURL } = source;
     const opened = CORAL_ARTIFACT_URI_RE.exec(uri);
-    if (opened && options?.sourceNamed !== false) importOnce('./inbox_reviews.js').then(m => m.markOpenedReadVisibly(opened[1], undefined, options && options.board ? boardTeamKey(options.server, options.board) : '')).catch(() => {}); // inferred-source viewers never write review state
+    if (opened && options?.sourceNamed !== false) importOnce('./inbox_reviews.js').then(m => m.markOpenedReadVisibly(opened[1], undefined, options && options.board ? boardTeamKey(options.server, options.board) : '', ctx.opening)).catch(() => {}); // inferred-source viewers never write review state
     if (!options?.quietLoading) body.innerHTML = '<div class="inline-preview-loading">Loading...</div>';
     if (externalURL) {
         if (ctx.isStale()) return;

@@ -409,7 +409,7 @@ function publishPages(detail = {}) {
         for (const a of source.artifacts) if (a.tags?.includes('saved') && ['for review', 'approved', 'denied'].some(t => a.tags.includes(t)) && a.available) nextSaved.push(a); // a decided file keeps 'saved' (#22133): Saved lists it under Done
     }
     items = next.sort(byAge); saved = nextSaved.sort(byAge); muted = nextMuted.sort(byAge); errors = failed;
-    changed({ countsUnchanged: !pagesPublished, ...detail }); // initial page publication is not an edit: the independent startup summary is already reading
+    changed({ published: true, countsUnchanged: !pagesPublished, ...detail }); // initial page publication is not an edit: the independent startup summary is already reading
     pagesPublished = true;
 }
 async function appendReviews(pager, server) {
@@ -556,9 +556,9 @@ function retryQuietReads(onlyTeam) { // onlyTeam: a file of that team was just o
 }
 function armQuietRetry() { if (!quietTimer && quietRetries.size) { quietTimer = setTimeout(retryQuietReads, QUIET_RETRY_MS); quietTimer?.unref?.(); } } // unref: a Node test (jsdom) is not held open for the minute; a browser's timer id is a number (task #26800)
 /** markOpenedRead that says so on the page when the write is refused (#12742): the sentence goes to `say` (the live region) and, at most once in ten seconds, to a visible toast, so a file that stays unread is never silent. Resolves either way. A timeout or a Hub that does not open the route is no toast (#26642): the sentence stays in the live region and the read is tried again, at the next open of any file and after about a minute, at most three times. */
-export function markOpenedReadVisibly(hex, say, team = '') {
+export function markOpenedReadVisibly(hex, say, team = '', opening) {
     if (quietRetries.size) retryQuietReads(team); // another file of the same team is opened: the reads that could not go through are tried again now
-    return markOpenedRead(hex, team).catch(error => {
+    return markOpenedRead(hex, team, opening).catch(error => {
         if (error?.name === 'AbortError') return; // A newer read replaced this one; no write was refused.
         const text = `Could not mark the file read: ${error && error.message ? error.message : 'try again'}`;
         if (say) say(text);
@@ -574,14 +574,17 @@ export function markOpenedReadVisibly(hex, say, team = '') {
 
 const reading = new Map(); // hex -> the write in flight, so the viewer and the preview opening the same artifact write once
 /** The operator opened an artifact (the viewer, a preview, a link): when it is one of the for-review artifacts, tag it read. Any other artifact is never tagged. Resolves when it is done; rejects with the server's words. */
-export function markOpenedRead(hex, team = '') {
+export function markOpenedRead(hex, team = '', opening) {
     hex = String(hex || '').toLowerCase();
     if (!hex) return Promise.resolve();
     const readKey = JSON.stringify([team, hex]);
     if (reading.has(readKey)) return reading.get(readKey);
     const p = (async () => {
         let own = null; // the file's own row, read from its own team alone when the Inbox's scan of every team has not run (a file opened through the Hub): one team's list, not nine (#13489)
-        if (!activated && team) own = await reviewOfTeam(team, hex);
+        if (opening) {
+            own = await opening;
+            if (!own?.tags?.includes('for review') && !(own?.new_comments > 0 && own.tags?.some(t => t === 'approved' || t === 'denied'))) return;
+        } else if (!activated && team) own = await reviewOfTeam(team, hex);
         else if (!activated) await refreshReviews(true, { reuse: true }); else if (pending) await pending;
         const row = own ? (needsReviewAttention(own) || (!isRead(own) && !waitingOnAgent(own)) ? own : undefined) : items.find(a => a.hex.toLowerCase() === hex && (!team || a.team === team) && (needsReviewAttention(a) || (!isRead(a) && !waitingOnAgent(a)))); // A sent-back file with no news is visible but uncounted; automatic viewer reloads leave its read tag alone. Unseen replies can be read normally.
         if (row) {
@@ -592,6 +595,7 @@ export function markOpenedRead(hex, team = '') {
                 if (seen) { row.new_comments = 0; revision++; invalidateArtifactReads(); changed(); } // only a read that went through marks them seen on the server: a failed one leaves the marker, and it clears at the next open (Security's SHOULD on #12026)
                 else if (!row.tags?.includes('for review')) return; // a decided file is in Needs you only for its news: with the news still unseen its row stays (the tag write below would drop it)
             }
+            if (opening && !row.tags?.includes('for review')) return;
             await setReviewRead(row, true, { fresh: !!own });
         }
     })().finally(() => reading.delete(readKey));
@@ -615,7 +619,7 @@ export function recordOpenedVersion(hex, { server, board = '' }) {
         for (const row of [...items, ...saved, ...muted]) if (row.series_id === data.series_id && splitKey(row.team).server === normServer(server) && (!team || row.team === team)) row.opened_version = Math.max(row.opened_version || 0, data.opened_version);
         revision++; invalidateArtifactReads();
         if (fview) { fview.invalidCounts = true; refreshActiveQuery().catch(() => {}); }
-        changed(); return true;
+        changed({ openedVersion: true }); return true;
     })().catch(() => false).finally(() => openingVersions.delete(key));
     openingVersions.set(key, work); return work;
 }

@@ -309,16 +309,20 @@ export function attachVersions(dialog, hooks) {
 
     return {
         /** A version of an artifact is on show: draw the bar when it is one of a series. `switched` says it was chosen from the bar (said once, and the keyboard stays on the bar). */
-        async open(hex, server, { switched = false, board = '' } = {}) {
-            st.gen++;
+        async open(hex, server, { switched = false, board = '', standalone } = {}) {
+            const generation = ++st.gen;
             clearInterval(liveTimer);
-            liveTimer = pollEvery(refreshVersions, Number(globalThis.__coralVersionsPollMs) || 8000, { machine: () => st.server || '' });
             const scope = String(board || ''), scoped = st.rows && st.server === server && st.board === scope; // rows are another team's or computer's when either differs: never shown for this one
             const same = scoped && st.hex !== hex && st.rows.some(r => r.digest === hex);
             if (!scoped) st.rows = null;
             st.hex = hex; st.server = server; st.board = scope; st.listOpen = false; st.ambiguous = false;
             if (!switched) { st.comparing = false; dialog.classList.remove('av-comparing'); mark('av-keep-wide', false); }
-            if (!same && !(st.rows && st.rows.some(r => r.digest === hex))) { st.rows = null; draw(); const gen = st.gen, scopeNow = st.board; const res = await load(hex, server, scopeNow); if (gen !== st.gen || st.hex !== hex || st.server !== server || st.board !== scopeNow) return; st.rows = res.rows; st.ambiguous = res.ambiguous; }
+            if (!same && !st.rows?.some(r => r.digest === hex)) { st.rows = null; draw(); }
+            const skip = await standalone;
+            if (generation !== st.gen) return;
+            if (skip) { st.hex = null; st.rows = null; draw(); return; }
+            liveTimer = pollEvery(refreshVersions, Number(globalThis.__coralVersionsPollMs) || 8000, { machine: () => st.server || '' });
+            if (!st.rows) { const gen = st.gen, scopeNow = st.board; const res = await load(hex, server, scopeNow); if (gen !== st.gen || st.hex !== hex || st.server !== server || st.board !== scopeNow) return; st.rows = res.rows; st.ambiguous = res.ambiguous; }
             draw();
             if (switched && !bar.hidden) {
                 const row = st.rows[cur()], w = whenOf(row.at);

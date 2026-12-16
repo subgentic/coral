@@ -571,6 +571,7 @@
   "return_to_tab_browser.test.js": 1,
   "review_changes_comment_sent_browser.test.js": 1,
   "review_newer_version_browser.test.js": 2,
+  "review_open_reads_browser.test.js": 1,
   "review_opens_settled_browser.test.js": 2,
   "review_size_guard_browser.test.js": 2,
   "review_unsent_comment_browser.test.js": 1,

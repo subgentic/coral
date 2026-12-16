@@ -28,15 +28,22 @@ const rowHex = a => HEX.exec(a.uri || a.digest || a.id || '')?.[1]?.toLowerCase(
 export const REVIEW_STATE_SECONDS = 12;
 const withinSeconds = (promise, seconds) => new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('The review did not answer.')), seconds * 1000); promise.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); }); });
 
-/** The team's row for the artifact and the state of its review: pending, changes, approved or reviewed (the old Mark reviewed); null when it was never for review. */
-export async function reviewStateOf(team, hex, { fresh = false } = {}) {
+// Operator shares have no series or editable board attachment. An Operator's saved edit does.
+export const standaloneShare = row => row?.uploaded_by === 'owner' && !row.version && !row.versions && !row.series_id;
+
+export async function openingReview(team, hex) {
     const { reviewOfTeam } = await importOnce('./inbox_reviews.js');
-    const row = await reviewOfTeam(team, hex, { anyState: true });
+    return reviewOfTeam(team, hex, { anyState: true });
+}
+
+/** The team's row for the artifact and the state of its review: pending, changes, approved or reviewed (the old Mark reviewed); null when it was never for review. */
+export async function reviewStateOf(team, hex, { fresh = false, opening } = {}) {
+    const row = await (opening || openingReview(team, hex));
     if (!row) return null;
     const tags = row.tags || [];
     if (!['approved', 'for review', 'reviewed'].some(t => tags.includes(t))) return null;
     const state = tags.includes('approved') ? 'approved' : tags.includes('for review') ? (tags.includes('changes requested') ? 'changes' : 'pending') : 'reviewed';
-    return { row, state, at: row.review?.at || '', newer: await (await importOnce('./artifact_version_list.js')).newerOf(team, hex, { fresh }) };
+    return { row, state, at: row.review?.at || '', newer: standaloneShare(row) ? null : await (await importOnce('./artifact_version_list.js')).newerOf(team, hex, { fresh }) };
 }
 
 /** Ask the uploader to put an older version back as the newest (#15285): the words go to them as a change request on the newest version; the series keeps one entry per set of bytes, so the agent does the upload. */
@@ -430,6 +437,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     // Inbox's reviews change, not on a timer of this viewer's own, so a quiet Inbox costs nothing; a viewer in any other state returns first and reads nothing.
     document.addEventListener('coral:reviews-changed', async e => {
         const was = cur, g = gen;
+        if (e.detail?.openedVersion) return; // updating the last viewed version cannot settle a review
         const accepted = e.detail?.decisionChanged;
         if (accepted && was && accepted.team === was.team && accepted.hex === was.hex && accepted.decision === 'changes') return; // this viewer owns the accepted write and refreshes its comments once
         if (!was || (was.state !== 'pending' && was.state !== 'changes')) return;
@@ -437,12 +445,21 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         // or series; a changed decision still takes the fresh-read path below.
         const read = e.detail?.readChanged;
         const decisionTags = tags => JSON.stringify((tags || []).filter(t => t !== 'read').sort());
+        // A refreshed page often just echoes the read marker. Only trust an exact match
+        // in that new page. Missing, replaced or settled files still need a fresh lookup.
+        if (e.detail?.published && !accepted) {
+            const { reviewItems } = await importOnce('./inbox_reviews.js');
+            if (g !== gen || cur !== was) return;
+            const row = reviewItems().find(a => a.team === was.team && a.hex === was.hex);
+            if (row && row.series_id === was.row.series_id && row.version === was.row.version && row.versions === was.row.versions &&
+                row.review?.at === was.row.review?.at && decisionTags(row.tags) === decisionTags(was.row.tags)) return;
+        }
         const readState = read?.tags?.includes('approved') ? 'approved' : read?.tags?.includes('for review') ? (read.tags.includes('changes requested') ? 'changes' : 'pending') : 'reviewed';
         if (read?.team === was.team && read.hex === was.hex && readState === was.state && decisionTags(read.tags) === decisionTags(was.row.tags)) return;
         try {
             const s = await reviewStateOf(was.team, was.hex, { fresh: true }); // read again: a newer version may have arrived, and the file may be settled or no longer waiting (#17460, walk 69 M4: Approve stayed live on v1 after v2 came)
             if (g !== gen || cur !== was) return;
-            const next = s || { ...was, state: 'reviewed', newer: await (await importOnce('./artifact_version_list.js')).newerOf(was.team, was.hex, { fresh: true }) }; // no longer waiting for review: no Approve, and the newer version offered
+            const next = s || { ...was, state: 'reviewed', newer: standaloneShare(was.row) ? null : await (await importOnce('./artifact_version_list.js')).newerOf(was.team, was.hex, { fresh: true }) }; // no longer waiting for review: no Approve, and the newer version offered
             if (next.state !== was.state || (next.newer?.hex || '') !== (was.newer?.hex || '')) show({ ...next, team: was.team, hex: was.hex, server: was.server, name: was.name });
         } catch { /* the viewer keeps what it shows; a decision the server refuses says so */ }
     }, { signal: lifetime.signal });
@@ -583,7 +600,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
             const team = identityKey(opts.server, opts.board);
             let s = null;
             let failed = false;
-            try { s = await withinSeconds(reviewStateOf(team, hex), REVIEW_STATE_SECONDS); } catch { s = null; failed = true; } // a read that fails or never answers is not 'not for review': the viewer says so, with Retry (task #26584)
+            try { s = await withinSeconds(reviewStateOf(team, hex, { opening: opts.opening }), REVIEW_STATE_SECONDS); } catch { s = null; failed = true; } // a read that fails or never answers is not 'not for review': the viewer says so, with Retry (task #26584)
             if (g !== gen) return;
             if (failed) { unguess(); settled(); return { failed: true }; }
             sendCtx = { team, hex, server: opts.server, filename: opts.filename || '', inReview: !!s && (s.state === 'pending' || s.state === 'changes') }; syncSendItem();
