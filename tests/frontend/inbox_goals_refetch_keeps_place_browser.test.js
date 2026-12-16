@@ -9,6 +9,7 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { settle } = require('./helpers/wait').bind(ev);
     const team = 'goal-keep-' + Date.now().toString(36);
     const post = (path, body) => ev(`fetch(${JSON.stringify('/api/board/' + team + path)}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(body)}) }).then(r => r.json())`);
     try {
@@ -45,7 +46,7 @@ const { coralReady } = require('./helpers/wait');
                 if (changed) await post('/tasks', { subscriber_id: 'Operator', title: 'A late task', goal_id: firstGoal, assigned_to: 'Dev', description: 'd' }); // the first goal is above the reader: its card grows
                 await brief(++seq); await brief(++seq);
                 await waitFor(`window.__calls >= 1`, w + 'the page read the goals again', 8000);
-                await ev(`new Promise(r => setTimeout(r, 1500))`);
+                await settle(1500, 600);
                 const after = await look(), info = await ev(`({ sets: window.__sets, calls: window.__calls, urls: window.__urls, trace: window.__setTrace })`);
                 // The reader keeps the row they are on where it was on the screen (the scroll number moves when the content above does: keep_place.js, task #26696); with nothing changed nothing moves at all.
                 assert.ok(after.row === before.row && Math.abs(after.y - before.y) <= 1, w + 'the row being read stays where it was (to a pixel): ' + JSON.stringify({ before, after, info }));
