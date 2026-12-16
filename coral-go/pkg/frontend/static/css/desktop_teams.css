@@ -56,6 +56,9 @@
  .desktop-team-dot.working { background: var(--success); border-color: var(--success); }
  .desktop-team-dot.needs { background: var(--warning); border-color: var(--warning); }
  .desktop-team-dot.asleep { border: 2px dotted var(--text-muted); background: none; } /* asleep: the regular sidebar's mark (agent_rows.css mk-sleep) and its dimmed name (task #26436) */
+ @media (pointer: coarse) {
+    :is(#live-sessions-list, #mobile-session-list) .desktop-team-agents .sleeping-summary-row .status-head-toggle { min-height: 44px; align-items: center; }
+ }
  .desktop-team-row > .desktop-team-page { display: flex; margin-inline-start: auto; }
  .sidebar-kebab-menu .overflow-menu-item:disabled, .sidebar-kebab-menu .overflow-menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }
 }

@@ -188,6 +188,32 @@ const makeSession = (overrides) => ({
         check(r && r.rows.some(x => x.id === 'loc-s1' && x.current) && r.rows.filter(x => x.asleep).length === 1, '1280 local mixed (asleep selected): selected asleep member visible, got ' + JSON.stringify(r));
         check(r && r.fold && r.fold.text === 'Sleeping 1' && r.fold.exp === 'false', '1280 local mixed (asleep selected): remaining 1 folds behind "Sleeping 1", got ' + JSON.stringify(r));
 
+        // #27001: rebuilding the roster must keep focus on this team's button.
+        const toggle = card + '.querySelector(".sleeping-summary-row button")';
+        for (const expanded of ['true', 'false']) {
+            await ev(`${toggle}.focus()`);
+            for (const type of ['keyDown', 'keyUp']) {
+                await client.Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : '' });
+            }
+            await ev(framesJs(3));
+            check(await ev(`${toggle}.getAttribute('aria-expanded') === '${expanded}'`), '1280: Enter toggles Sleeping, expanded=' + expanded);
+            check(await ev(`document.activeElement === ${toggle}`),
+                '1280: Enter keeps focus on Sleeping, expanded=' + expanded);
+        }
+        for (const width of [640, 1280]) {
+            await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: true });
+            await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await seed1280(localMixed, { selectId: 'loc-orch' });
+            await openRoster1280('local-mixed');
+            const target = await ev(`(() => {
+                const b = ${toggle}, r = b.getBoundingClientRect();
+                return {coarse: matchMedia('(pointer: coarse)').matches, height: r.height, width: r.width, min: getComputedStyle(b).minHeight};
+            })()`);
+            check(target.coarse && target.height >= 44 && target.width >= 44,
+                width + ' touch: Sleeping is a 44px target ' + JSON.stringify(target));
+        }
+
         // ── 390: Phone Teams roster sheet ──
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true });
@@ -247,6 +273,27 @@ const makeSession = (overrides) => ({
         check(s390 && s390.rows.length === 2 && s390.fold && s390.fold.text === '2 asleep' && s390.fold.exp === 'false', '390 local mixed sheet: 2 awake + "2 asleep" fold, got ' + JSON.stringify(s390));
 
         check(await ev(`document.querySelector('.phone-team-sheet[open] .phone-team-full-page').getBoundingClientRect().height >= 44`), '390: full Team page target stays 44px');
+        // Enough awake workers to push the toggle below a freshly opened sheet.
+        const workers = Array.from({ length: 16 }, (_, i) => makeSession({
+            session_id: 'extra-' + i, display_name: 'Worker ' + i, board_project: 'local-mixed', sleeping: false, status: 'Idle',
+        }));
+        await ev(`(async () => {
+            const m = await import((window.__coralStatic || '/static/') + 'phone_teams.js');
+            T.state.liveSessions.push(...${JSON.stringify(workers)});
+            m.syncPhoneTeams();
+            m.syncPhoneTeamHeader(T.state.currentSession);
+            document.querySelector('#phone-team-chat-identity').click();
+        })()`);
+        const phoneToggle = `document.querySelector('.phone-team-sheet[open] [data-on-click="phone-team-sheet-asleep"]')`;
+        for (const expanded of ['true', 'false']) {
+            await ev(`${phoneToggle}.scrollIntoView({block:'center'}); ${phoneToggle}.click()`);
+            await ev(framesJs(3));
+            check(await ev(`(() => {
+                const b = ${phoneToggle}, box = b.getBoundingClientRect(), sheet = b.closest('dialog').getBoundingClientRect();
+                return b === document.activeElement && b.getAttribute('aria-expanded') === '${expanded}' &&
+                    box.top >= sheet.top && box.bottom <= Math.min(sheet.bottom, innerHeight);
+            })()`), '390: long sheet keeps focused toggle in view, expanded=' + expanded);
+        }
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS teams_asleep_members_fold: asleep members fold behind "N asleep" in open Teams view (local & remote, 1280 & 390)');
     } finally {

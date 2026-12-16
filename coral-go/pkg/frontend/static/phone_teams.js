@@ -201,7 +201,8 @@ registerActions({
         const k = `coral-sleeping-expanded:${currentTeam.key}`;
         browserLocal.set(k, browserLocal.get(k) === 'true' ? 'false' : 'true');
         showSheet();
-        document.querySelector('.phone-team-sheet[open] [data-on-click="phone-team-sheet-asleep"]')?.focus({ preventScroll: true });
+        // The new sheet opens at the top, even if the toggle was below a long roster.
+        document.querySelector('.phone-team-sheet[open] [data-on-click="phone-team-sheet-asleep"]')?.focus();
     },
     'phone-team-needs': () => currentTeam && openPage(currentTeam,'needs'),
     'phone-team-sheet-close': closeSheet,

@@ -50,7 +50,7 @@ function asleepFold(asleep,t){
     if(!asleep.length)return '';
     const expanded=browserLocal.get(`coral-sleeping-expanded:${t.key}`)==='true',ordered=[...asleep.filter(orch),...asleep.filter(s=>!orch(s))];
     // Keep sleeping-summary-row for arrow navigation, with the same heading as On a task / No task.
-    return `<li class="sleeping-summary-row status-sub" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}"><button type="button" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" aria-label="${escapeAttr('Sleeping '+asleep.length+' in '+t.name)}"><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
+    return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" aria-label="${escapeAttr('Sleeping '+asleep.length+' in '+t.name)}"><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
 }
 function members(t){
     const sorted=_sortByOrder(t.agents),hasAwake=sorted.some(s=>!s.sleeping),visible=sorted.filter(inView),plainAsleep=sorted.filter(s=>!inView(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
