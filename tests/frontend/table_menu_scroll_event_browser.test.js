@@ -24,30 +24,36 @@ const { coralReady, framesJs } = require('./helpers/wait');
             assert.equal(await open(), 'true', at + 'the menu is open straight after the open');
             await ev(framesJs(4));
             assert.equal(await open(), 'true', at + 'the late event of a scroll that ended before the open does not close it');
-            // a scroll after it opened does
-            await ev(`document.getElementById('mst').scrollTop = 600; true`);
+            // a scroll the page starts itself (a redraw putting the list back, no wheel, touch, press or key) moves the button but does not close the menu, and the focus stays in it (task #26880)
+            await ev(`document.getElementById('mst').scrollTop = 300; true`);
+            await ev(framesJs(4));
+            assert.equal(await open(), 'true', at + 'a scroll the page started does not close the menu');
+            assert.equal(await ev(`document.getElementById('mm').contains(document.activeElement)`), true, at + 'and the focus is still in the menu');
+            // the person's scroll after it opened does, and the focus goes back to the button, not to <body> (task #26880: the next Escape closed the preview pane)
+            await ev(`document.getElementById('mst').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); document.getElementById('mst').scrollTop = 600; true`);
             await waitFor(`document.getElementById('mt').getAttribute('aria-expanded') === 'false'`, at + 'a scroll after it opened closes it', 5000);
+            assert.equal(await ev(`document.activeElement?.id || document.activeElement?.tagName`), 'mt', at + 'the focus went back to the menu button');
             // and the page itself is a container too
             await ev(`import(${S} + 'menu_button.js').then(m => { m.openMenu(document.getElementById('mt')); return true; })`);
             await ev(framesJs(3));
             assert.equal(await open(), 'true', at + 'opened again with nothing moving: it stays open');
-            await ev(`document.getElementById('mst').scrollTop = 20; true`);
+            await ev(`document.getElementById('mst').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); document.getElementById('mst').scrollTop = 20; true`);
             await waitFor(`document.getElementById('mt').getAttribute('aria-expanded') === 'false'`, at + 'a later scroll closes it again', 5000);
             // a list that does not hold the toggle (the board's messages jumping to a search match) scrolling does not move the menu's row: it stays open (#12905); the page or a list that holds the toggle still closes it
             await ev(`document.body.insertAdjacentHTML('beforeend', '<div id="oth" style="position:fixed;right:0;top:0;width:100px;height:100px;overflow:auto;z-index:50;background:#eee"><div style="height:1000px"></div></div>'); import(${S} + 'menu_button.js').then(m => { m.openMenu(document.getElementById('mt')); return true; })`);
             await ev(framesJs(2));
             assert.equal(await open(), 'true', at + 'opened with another list beside it');
-            await ev(`document.getElementById('oth').scrollTop = 300; true`);
+            await ev(`document.getElementById('oth').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); document.getElementById('oth').scrollTop = 300; true`);
             await ev(framesJs(4));
             assert.equal(await open(), 'true', at + 'a list that does not hold the toggle scrolling does not close the menu');
-            await ev(`document.getElementById('mst').scrollTop = 700; true`);
+            await ev(`document.getElementById('mst').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); document.getElementById('mst').scrollTop = 700; true`);
             await waitFor(`document.getElementById('mt').getAttribute('aria-expanded') === 'false'`, at + 'the list that holds the toggle scrolling closes it', 5000);
             // a plain menu (not a table's) in a dialog-like scroller whose first item is below the fold: taking focus used to scroll the dialog to it, and that scroll, which the open itself caused, closed the menu (#12909, the New team dialog's More). It stays open; a later scroll still closes it.
             await ev(`document.getElementById('mst').remove(); document.body.insertAdjacentHTML('beforeend', '<div id="dlg" style="position:fixed;left:0;top:0;width:280px;height:200px;overflow:auto;z-index:50;background:#fff"><div style="height:700px"></div><button id="mt2" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mm2">More</button><div id="mm2" class="menu" role="menu" hidden style="position:static"><button type="button" role="menuitem">One</button><button type="button" role="menuitem">Two</button></div><div style="height:50px"></div></div>'); import(${S} + 'menu_button.js').then(m => { m.openMenu(document.getElementById('mt2')); return true; })`);
             await ev(framesJs(4));
             assert.equal(await ev(`document.getElementById('mt2').getAttribute('aria-expanded')`), 'true', at + 'a menu in a dialog-like scroller stays open after its first item took focus');
             assert.equal(await ev(`document.getElementById('dlg').scrollTop`), 0, at + 'and taking focus did not scroll the dialog');
-            await ev(`document.getElementById('dlg').scrollTop = 40; true`);
+            await ev(`document.getElementById('dlg').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); document.getElementById('dlg').scrollTop = 40; true`);
             await waitFor(`document.getElementById('mt2').getAttribute('aria-expanded') === 'false'`, at + 'a later scroll of that dialog still closes it', 5000);
             console.log(`   ✓ ${w} px`);
         }
