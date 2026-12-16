@@ -124,7 +124,12 @@ export async function toggleList() {
     if (!d.hidden) { closeList(); return; }
     try {
         const resp = await serverFetch(currentServer(), url(s, `?agent_type=${encodeURIComponent(s.agent_type)}&session_id=${encodeURIComponent(s.session_id)}`));
-        if (!resp.ok) { showToast(await responseErrorText(resp, currentServer(), `The list could not be read (HTTP ${resp.status}).`)); return; }
+        if (!resp.ok) {
+            // A computer or a Hub that does not serve this list answers with a code (not_found, forbidden): say what failed, never the code alone (task #27090).
+            const said = `The list could not be read (HTTP ${resp.status}).`, why = await responseErrorText(resp, currentServer(), said);
+            showToast(/^\S*$/.test(why) ? said : why, true);
+            return;
+        }
         const data = await resp.json();
         _listed = { through: Math.max(0, ...(Array.isArray(data.messages) ? data.messages : []).map(m => Number(m && m.id) || 0)), name: s.name };
         items.replaceChildren(listNode(data));

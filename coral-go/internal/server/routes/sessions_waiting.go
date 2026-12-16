@@ -125,6 +125,9 @@ func (h *SessionsHandler) ListWaiting(w http.ResponseWriter, r *http.Request) {
 // into a prompt that is open or added to text in the input box that is not Coral's (the agent may be in the middle of a turn: the text is typed into its input box and the CLI queues it).
 // POST /api/sessions/live/{name}/waiting/send  {"agent_type":..,"session_id":..}
 func (h *SessionsHandler) SendWaitingNow(w http.ResponseWriter, r *http.Request) {
+	if refuseNonOwner(w, r) { // the owner's alone through Coral Hub (#27090)
+		return
+	}
 	name := chi.URLParam(r, "name")
 	var body struct {
 		AgentType string `json:"agent_type"`
@@ -188,6 +191,9 @@ func (h *SessionsHandler) SendWaitingNow(w http.ResponseWriter, r *http.Request)
 func (h *SessionsHandler) DismissWaiting(w http.ResponseWriter, r *http.Request) {
 	if _, agent := VerifiedSession(r.Context()); agent {
 		errForbidden(w, "An agent can't mark another agent's messages read")
+		return
+	}
+	if refuseNonOwner(w, r) { // the owner's alone through Coral Hub (#27090)
 		return
 	}
 	name := chi.URLParam(r, "name")

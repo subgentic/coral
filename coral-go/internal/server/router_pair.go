@@ -138,6 +138,8 @@ var pairRecordedRoutes = routes.PairRecorded{
 	"POST /api/sessions/live/{name}/share-file":          true,
 	"POST /api/sessions/live/{name}/skills":              true,
 	"POST /api/sessions/live/{name}/tasks":               true,
+	"POST /api/sessions/live/{name}/waiting/dismiss":     true, // the Waiting panel's writes, the owner's through the Hub (#27090)
+	"POST /api/sessions/live/{name}/waiting/send":        true,
 	"POST /api/sessions/live/{sessionID}/archive":        true,
 	"POST /api/sessions/live/{sessionID}/refresh-hooks":  true,
 	"POST /api/sessions/live/{sessionID}/sleep":          true,
