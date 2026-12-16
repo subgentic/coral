@@ -93,6 +93,7 @@ case "$last" in
   *"command -v tmux"*) exit ` + tm + `;;
   *"sw_vers -productVersion"*) cat '` + filepath.Join(dir, "macver") + `' 2>/dev/null || echo 14.6.1; exit 0;;
   *"%04X"*) [ -e '` + filepath.Join(dir, "portheld") + `' ] && exit 2; exit 0;;
+  *" api-key --home "*) [ -e '` + filepath.Join(dir, "haskey") + `' ] && echo ` + provKey + `; exit 0;;
 esac
 exit 0
 `
