@@ -9,6 +9,10 @@ import { showToast } from './utils.js';
 
 const WAKING_MAX_MS = 120000;
 const since = new Map();
+const asking = new Set(); // teams whose Sleep has no answer yet
+
+/** Whether Sleep team was confirmed for this team and the answer is still out: a board drawn after that reads it here. */
+export function isGoingToSleep(team) { return asking.has(team); }
 
 /** Apply a completed Sleep/Wake team response to the local session rows, notify active_teams so a slept team moves into the asleep fold immediately (#26973), update team page availability, and redraw. */
 export async function applyTeamSleep(boardName, sleeping, failedIds = new Set()) {
@@ -56,15 +60,17 @@ export function showGoingToSleep(team, label) {
     const sheet = new CSSStyleSheet(); // a rule, not a class on each row: it holds through every redraw of the lists
     sheet.replaceSync(`${rows.join(',')}{opacity:.6;cursor:progress}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    const say = pending => document.dispatchEvent(new CustomEvent('coral:team-going-to-sleep', { detail: { team, pending } }));
-    say(true);
+    const say = () => document.dispatchEvent(new CustomEvent('coral:team-going-to-sleep', { detail: { team } }));
+    asking.add(team);
+    say();
     let up = true;
     return () => {
         if (!up) return;
         up = false;
         toast?.remove();
         document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheet);
-        say(false);
+        asking.delete(team);
+        say();
     };
 }
 

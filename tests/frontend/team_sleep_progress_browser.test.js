@@ -36,6 +36,7 @@ async function run(width, height, mobile) {
         await sleepTeam();
         // at once: nothing has answered yet
         assert.deepEqual((await toasts()).filter(t => /to sleep/.test(t)), [`Putting team "${TEAM}" to sleep…`], `${width}: said at once`);
+        await waitFor(`document.getElementById('mb-post-input').disabled`, `${width}: the Board's box is closed`);
         assert.deepEqual(await box(), { disabled: true, placeholder: 'Putting the team to sleep…' }, `${width}: the Board's box says so`);
         await tab('Agents');
         await waitFor(`document.querySelectorAll('.agents-row').length === 2`, `${width}: the two agent rows`);
@@ -84,7 +85,7 @@ async function runRemote(width, height, mobile) {
         await ev(`document.getElementById('confirm-modal-yes').click(); true`);
         await waitFor(`!!window.__answer`, `${width}: the request to the other computer is out`);
         assert.ok(await ev(`[...document.querySelectorAll('.toast .toast-message')].some(t => /to sleep…$/.test(t.textContent))`), `${width}: remote, said at once`);
-        assert.equal(await opacity(), '0.6', `${width}: remote, the team's row is pending`);
+        await waitFor(`getComputedStyle(document.querySelector(${JSON.stringify(row)})).opacity === '0.6'`, `${width}: remote, the team's row is pending`); // the row fades there
         await ev(`window.__answer({ ok: true, sleeping: true, sessions_affected: 2 }); true`);
         await waitFor(`[...document.querySelectorAll('.toast .toast-message')].some(t => /is now sleeping/.test(t.textContent))`, `${width}: remote, the toast on finish`);
         assert.equal(await ev(`document.adoptedStyleSheets.length`), 0, `${width}: remote, nothing stays dimmed`);
