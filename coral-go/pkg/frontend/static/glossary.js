@@ -81,7 +81,7 @@ function draw(root, ctx, words, options) {
     const proxies = [], pieces = [], blocked = []; let allText = '', lastBlock = null;
     for (const n of nodes) {
         if (!n) { allText += '\n'; lastBlock = null; continue; }
-        const block = n.parentElement.closest('p,li,dd,h1,h2,h3,h4,h5,h6,div');
+        const block = n.parentElement.closest('p,li,dd,h1,h2,h3,h4,h5,h6,div,summary,details');
         if (lastBlock && block !== lastBlock) allText += '\n'; lastBlock = block;
         const excluded = n.parentElement.closest('.mb-row-snippet') ? previewExclusions(root, n.data) : [];
         if (!excluded) { allText += '\n'; continue; }
