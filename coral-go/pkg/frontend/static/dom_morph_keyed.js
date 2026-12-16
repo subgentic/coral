@@ -5,12 +5,16 @@ import { keyedMorph } from './dom_morph.js';
  * id) or else its whole opening tag, so the old nodes stay; the inserted parts are parsed and the changed ones updated in place, their
  * attributes set to the new markup's. False (nothing touched) when an old part is gone or a change cannot be made in place. */
 const ID_ATTR = /\s(?:data-message-id|data-key|data-id|id)="[^"]*"/;
-/** The node's attributes become the ones of its new opening tag. */
-function syncAttrs(nd, openTag, tag) {
-    const shell = parseNodes(`${openTag}</${tag}>`)[0];
-    if (!shell || shell.nodeType !== 1) return;
-    for (const a of [...nd.attributes]) if (!shell.hasAttribute(a.name)) nd.removeAttribute(a.name);
-    for (const a of shell.attributes) if (nd.getAttribute(a.name) !== a.value) nd.setAttribute(a.name, a.value);
+/** The node's attributes follow its markup from the old opening tag to the new one. What the page set at run time is kept (task #27039: the
+ * glossary's classes glossary-item and glossary-opened and its data-glossary-selection, which says its mouseup listener is on): only an
+ * attribute or class the old markup had and the new one has not is removed. */
+function syncAttrs(nd, oldTag, newTag, tag) {
+    const [was, now] = parseNodes(`${oldTag}</${tag}>${newTag}</${tag}>`);
+    if (was?.nodeType !== 1 || now?.nodeType !== 1) return;
+    for (const a of was.attributes) if (a.name !== 'class' && !now.hasAttribute(a.name)) nd.removeAttribute(a.name);
+    for (const a of now.attributes) if (a.name !== 'class' && nd.getAttribute(a.name) !== a.value) nd.setAttribute(a.name, a.value);
+    for (const c of was.classList) if (!now.classList.contains(c)) nd.classList.remove(c);
+    for (const c of now.classList) nd.classList.add(c);
 }
 const [_state, morphStats, ATOMIC, splitTopLevel, parseNodes, mark, morphInto] = keyedMorph(insertKeyed);
 function insertKeyed(parent, parts, prev, depth, added) {
@@ -42,7 +46,7 @@ function insertKeyed(parent, parts, prev, depth, added) {
                 const oldParts = splitTopLevel(was.src.slice(was.openEnd, was.src.lastIndexOf('</')));
                 if (nd.childNodes.length === oldParts.length) _state.set(nd, { parts: oldParts, nodes: [...nd.childNodes] });
             }
-            if (open(was) !== open(now)) syncAttrs(nd, open(now), now.tag);
+            if (open(was) !== open(now)) syncAttrs(nd, open(was), open(now), now.tag);
             morphInto(nd, now.src.slice(now.openEnd, now.src.lastIndexOf('</')), depth - 1, added);
         }
         mid.push(nd);
