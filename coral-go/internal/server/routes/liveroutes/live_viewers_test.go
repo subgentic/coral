@@ -252,7 +252,7 @@ func TestAStoppedLinkTakesNoNamesAndTheNamesAreKeptOnThisComputer(t *testing.T) 
 	p := filepath.Join(lh.coralDir(), keptFile)
 	st, err := os.Stat(p)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), st.Mode().Perm())
+	assertOwnerOnly(t, st)
 }
 
 func TestGoLiveReadsTheHubAndAHubThatIsDownOrRefusingNeverLooksLive(t *testing.T) {
@@ -1135,7 +1135,7 @@ func TestTheKeptFileIsWrittenAtomicallyAndOwnerOnly(t *testing.T) {
 	ks.set("k", []string{"ann@example.com", "bob@example.com"})
 	st, err := os.Stat(p)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), st.Mode().Perm())
+	assertOwnerOnly(t, st)
 	ents, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	require.Len(t, ents, 1, "no temp file is left in the folder")
@@ -1296,4 +1296,14 @@ func TestTheCreateAnswerMustBeExactlyTheLinkId(t *testing.T) {
 	assert.ErrorIs(t, err, live.ErrCreateUncertain, "no reply: the outcome is not known")
 	_, err = sc.hub().CreateLink(ctx, "lnk", "Team", "not-a-key")
 	assert.ErrorIs(t, err, live.ErrCreateUnavailable, "a key that is not a v4 UUID is never sent")
+}
+
+// assertOwnerOnly checks the 0600 mode of a file Coral keeps. Windows has no Unix mode bits: os.Stat reports 0666 there whatever the file's ACL says, so the bits are checked everywhere else and the file's
+// ownership is left to the Windows ACL rules of the data folder. The Unix check is unchanged.
+func assertOwnerOnly(t *testing.T, st os.FileInfo) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		return
+	}
+	assert.Equal(t, os.FileMode(0o600), st.Mode().Perm())
 }

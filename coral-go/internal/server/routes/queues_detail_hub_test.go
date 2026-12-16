@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -91,8 +92,15 @@ func TestTheMergeQueueDefinitionsThroughTheHubKeepTheFolderOnThisComputer(t *tes
 		require.Equal(t, http.StatusOK, code, "the owner: "+path)
 		assert.Contains(t, body, `"name":"Web"`)
 		assert.NotContains(t, body, repo, "the repository folder is a path on this computer: "+path)
+		assert.NotContains(t, body, inJSON(repo), "nor as the JSON text of that path: "+path)
 		code, body = get(nil, path)
 		require.Equal(t, http.StatusOK, code, "this computer: "+path)
-		assert.Contains(t, body, repo, "the Operator at this computer still reads the folder")
+		assert.Contains(t, body, inJSON(repo), "the Operator at this computer still reads the folder")
 	}
+}
+
+// inJSON is a path as it reads inside a JSON string: on Windows every backslash of C:\Users\... is written twice in a response body, so a body is compared with this, not with the raw path.
+func inJSON(p string) string {
+	b, _ := json.Marshal(p)
+	return string(b[1 : len(b)-1])
 }

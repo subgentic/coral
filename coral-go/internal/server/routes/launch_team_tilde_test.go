@@ -41,6 +41,7 @@ func TestExpandLaunchHome(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	assert.Equal(t, home, expandLaunchHome("~"))
 	assert.Equal(t, filepath.Join(home, "Coral", "x"), expandLaunchHome("~/Coral/x"))
+	assert.Equal(t, home, expandLaunchHome("~/"), "~/ is the home folder itself")
 	assert.Equal(t, "~other/Coral", expandLaunchHome("~other/Coral"))
 	assert.Equal(t, "/abs/path", expandLaunchHome("/abs/path"))
 	assert.Equal(t, "", expandLaunchHome(""))
