@@ -194,6 +194,7 @@
 1	cost_dashboard.js	checked
 1	desktop_teams.js	CHEV_DOWN
 1	desktop_teams.js	_renderGroups(solo,false,false,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="
+1	desktop_teams.js	cls
 1	desktop_teams.js	d
 1	desktop_teams.js	dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!at
 1	desktop_teams.js	kebab(t)
@@ -202,6 +203,8 @@
 1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul><button type="button" class="desktop
 1	desktop_teams.js	picked.map(([k])=>row(byKey.get(k))).join('')
 1	desktop_teams.js	picked.row||''
+1	desktop_teams.js	pulseHtml(t)
+1	desktop_teams.js	text
 1	editions.js	ASK_MODES.map(([value, name, text]) => `<label class="editions-ask-opt"><input type="radio" name="editions-mod
 1	editions.js	switchRow({ label: 'Allow Hub auto-accept', labelClass: 'editions-auto-accept', attrs: ' data-cloud="allow-aut
 1	emoji_picker.js	EMOJI_CATEGORIES.map(cat => ` <div class="emoji-picker-category">${escapeHtml(cat.name)}</div> <div class="emo
@@ -328,15 +331,20 @@
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	attrs(t)
 2	phone_teams.js	avatar(t.name)
-1	phone_teams.js	avatar(t.name, st.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')
-1	phone_teams.js	count
-1	phone_teams.js	count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''
+1	phone_teams.js	dotClass(0, st)
+1	phone_teams.js	dotClass(t.needs, st)
+1	phone_teams.js	lead
 1	phone_teams.js	pulse(t)
+1	phone_teams.js	pulseHtml(t)
 1	phone_teams.js	shownSolo.map(soloRow).join('')
 1	phone_teams.js	shownTeams.map(row).join('')
 1	phone_teams.js	t.agents.map(s=>`<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.sess
-1	phone_teams.js	t.needs
-1	phone_teams.js	t.working
+1	phone_teams.js	t.asleep
+1	phone_teams.js	t.awake
+2	phone_teams.js	t.needs
+1	phone_teams.js	t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''
+1	phone_teams.js	t.ready
+2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.needs?' '+t.needs:''
 1	pins.js	SVGO.o0
 1	preview_content.js	content

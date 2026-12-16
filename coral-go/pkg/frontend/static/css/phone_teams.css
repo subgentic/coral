@@ -64,7 +64,6 @@
     .phone-team-full-page { width: 100%; min-height: 44px; margin-top: auto; border: 1px solid var(--border-color); border-radius: 24px; background: none; font-size: var(--fs-base) !important; }
 }
 @media (max-width: 639px) {
-    .phone-team-end { flex: none; display: flex; gap: 5px; font-size: var(--fs-base); color: var(--text-muted); }
     #phone-team-needs { min-height: 34px; width: 100%; padding: 6px 12px; border: 0; border-bottom: 1px solid var(--warning); background: var(--bg-secondary); color: var(--warning-text); font: inherit; font-size: var(--fs-base); text-align: left; }
 }
 @media (max-width: 639px) {
@@ -83,7 +82,6 @@
     .phone-team-agent-state { color: var(--text-muted); font-size: var(--fs-base); white-space: nowrap; }
     .phone-team-avatar { position: relative; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
     .phone-team-avatar::after { content: ''; position: absolute; width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); border: 2px solid var(--bg-secondary); right: -2px; bottom: -2px; }
-    .phone-team-avatar.is-working::after { background: var(--success); }
 }
 
 @media (max-width: 639px) {
