@@ -2131,10 +2131,18 @@ export function filterInbox(value) {
 // ── Saved message page ──────────────────────
 
 
+/* Task #27058: an open saved message has a history entry of its own (the same address, marked in its state), so the browser's or a phone's Back closes it and lands on Saved, not on the
+ * page before Saved. nav.js shows nothing for an entry whose address is the one on screen; this module answers it. Every way back (Esc, the arrows, Reopen, Remove) goes the same way, and
+ * Saved shown again puts back the place noted when the row was opened: agents posting while the message is open draw the list again behind the page. */
+const SAVED_ENTRY = 'coralSavedItem';
+function backToSaved() { if (history.state?.[SAVED_ENTRY]) history.back(); else openInboxGroup('saved'); }
+window.addEventListener('popstate', () => { if (page?.kind === 'saved' && !history.state?.[SAVED_ENTRY]) openInboxGroup('saved'); });
 function openSavedPage(id) {
     const it = saved.findSavedItem(id);
     if (!it) return;
     const f = saved.savedItemFacts(it);
+    const table = $('group-table-view'), opener = table?.querySelector(`.sl-row[data-key="msg:${CSS.escape(id)}"], tr[data-key="msg:${CSS.escape(id)}"]`);
+    if (opener && table.dataset.group === 'hub-inbox:saved') noteBack('group:hub-inbox:saved', opener); // the list's place, put back when Saved is shown again
     page = { kind: 'saved', id };
     const host = openPageShell('Saved', 'saved');
     host.dataset.saved = id;
@@ -2148,11 +2156,11 @@ function openSavedPage(id) {
     if (x && !x.root.hidden) host.append(x.region);
     if (f.done && !f.gone && savedRouteOpen('done')) {
         const reopen = el('button', 'btn btn-small', 'Reopen'); reopen.type = 'button'; reopen.setAttribute('aria-label', `Reopen, move back to Open: ${f.which}`);
-        reopen.addEventListener('click', async () => { const now = saved.findSavedItem(id); if (now && await saved.savedSetDone(now, false)) { sayLive('Moved back to Open'); closePage(true); } });
+        reopen.addEventListener('click', async () => { const now = saved.findSavedItem(id); if (now && await saved.savedSetDone(now, false)) { sayLive('Moved back to Open'); backToSaved(); } });
         bar.append(reopen);
     }
     if (savedRouteOpen('remove')) {
-        const wrap = moreMenu([{ label: 'Remove from saved', danger: true, run: async () => { if (await saved.savedRemove(it)) { sayLive('Removed from saved'); closePage(true); } } }], f.which, { menu: true, look: 'dots' });
+        const wrap = moreMenu([{ label: 'Remove from saved', danger: true, run: async () => { if (await saved.savedRemove(it)) { sayLive('Removed from saved'); backToSaved(); } } }], f.which, { menu: true, look: 'dots' });
         wrap.classList.add('wf-more');
         const toggle = wrap.querySelector('button'), menu = wrap.querySelector('[role=menu]');
         toggle.classList.remove('btn-quiet');
@@ -2165,6 +2173,8 @@ function openSavedPage(id) {
     if (!isCloud() || it.kind === 'board') bar.append(open);
     host.append(bar);
     setGroup('saved');
+    const here = location.pathname + location.search; // after setGroup: the address is Saved's by now (an Activity row opens a saved message too)
+    if (history.state?.[SAVED_ENTRY]) history.replaceState({ ...history.state, [SAVED_ENTRY]: id }, '', here); else history.pushState({ ...history.state, prev: here, [SAVED_ENTRY]: id }, '', here);
     focusTitle(host);
 }
 
@@ -2375,8 +2385,8 @@ registerActions({
     'inbox-empty-agents': () => window.switchNavTab?.('agents'), // the second button of Waiting on you's empty result (the mock: View Waiting on an agent, then Go to Agents)
     'inbox-empty-go': () => group === 'goals' ? showGoalsAllStates() : NF.isFiltered(needsFilters) ? showAllNeeds() : activeNeedsTeam && needsTab !== 'agent' ? window.switchNavTab?.('agents') : needsTab === 'agent' ? setGroup('activity') : allNeeds().some(isAgentRow) ? setNeedsTab('agent') : window.switchNavTab?.('agents'), // the one button of Needs you's empty result: Show all while a filter hides things, else Go to Agents
     'inbox-saved-chip': el => { const t = textOf(el.dataset.tab); if (t) { saved.setSavedTab(t); sayLive(t === 'done' ? 'Showing the messages marked done' : 'Showing the open messages'); } },
-    'inbox-phone-back': () => closePage(true, true),
-    'inbox-back': () => { const was = page, g = was ? 'saved' : group; closePage(false); openGroupTable('hub-inbox', g); focusCameFrom(was); }, // the link back to the group's table (on a phone too, as the shared back link did), with the focus on the row it came from
+    'inbox-phone-back': () => page?.kind === 'saved' ? backToSaved() : closePage(true, true),
+    'inbox-back': () => { if (page?.kind === 'saved') return backToSaved(); const was = page, g = was ? 'saved' : group; closePage(false); openGroupTable('hub-inbox', g); focusCameFrom(was); }, // the link back to the group's table (on a phone too, as the shared back link did), with the focus on the row it came from
 });
 document.addEventListener('coral:reviews-settled', () => renderInboxNav(true)); // a read that ended with nothing new: the "Loading" it showed goes (#14841); nothing is read (#14906)
 document.addEventListener('coral:asked-dismissed', () => renderInboxNav(true)); // a question asked before Coral restarted leaves the Needs you list (#10368)
