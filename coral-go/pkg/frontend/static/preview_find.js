@@ -70,9 +70,11 @@ function ensureBar() {
     bar.setAttribute('role', 'search');
     bar.innerHTML = `<input type="text" class="field field-dense preview-find-input" placeholder="Find in preview" aria-label="Find in preview" spellcheck="false">`
         + `<span class="preview-find-count" aria-live="polite"></span>`
-        + `<button type="button" class="btn btn-icon btn-quiet btn-small preview-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match"><span aria-hidden="true">&#x2191;</span></button>`
-        + `<button type="button" class="btn btn-icon btn-quiet btn-small preview-find-next" title="Next match (Enter)" aria-label="Next match"><span aria-hidden="true">&#x2193;</span></button>`
-        + `<button type="button" class="btn btn-icon btn-quiet btn-small preview-find-close ic-close" title="Close (Esc)" aria-label="Close find"></button>`;
+        + `<span class="preview-find-actions">`
+        + `<button type="button" class="btn btn-icon btn-quiet btn-small preview-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match"><span class="material-icons" aria-hidden="true">keyboard_arrow_up</span></button>`
+        + `<button type="button" class="btn btn-icon btn-quiet btn-small preview-find-next" title="Next match (Enter)" aria-label="Next match"><span class="material-icons" aria-hidden="true">keyboard_arrow_down</span></button>`
+        + `<button type="button" class="btn btn-icon btn-quiet btn-small preview-find-close" title="Close (Esc)" aria-label="Close find"><span class="material-icons" aria-hidden="true">close</span></button>`
+        + `</span>`;
     const input = bar.querySelector('.preview-find-input');
     const onInput = () => {
         if (input.value === lastQuery && bar && !bar.hidden) return;

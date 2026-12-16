@@ -74,14 +74,23 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
         if (!bar || !first) return { missing: true, hasBar: !!bar, hasFirst: !!first };
         const br = bar.getBoundingClientRect();
         const fr = first.getBoundingClientRect();
-        const controls = [...bar.querySelectorAll('input, button:not([hidden]), .preview-find-count')];
+        const controls = [...bar.querySelectorAll('input, button:not([hidden]), .preview-find-count')]
+            .filter(el => {
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+            });
         const rects = controls.map(el => {
             const r = el.getBoundingClientRect();
             return { tag: el.tagName, cls: el.className, l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) };
         });
+        const inp = rects.find(x => x.tag === 'INPUT');
         const btns = rects.filter(x => x.tag === 'BUTTON');
+        const iconCount = bar.querySelectorAll('button .material-icons[aria-hidden="true"]').length;
         const minTop = Math.min(...rects.map(x => x.t));
         const maxBot = Math.max(...rects.map(x => x.b));
+        const btnMidY = btns.map(x => (x.t + x.b) / 2);
+        const btnGaps = btns.length >= 3 ? [btns[1].l - btns[0].r, btns[2].l - btns[1].r] : [];
+        const lastBtn = btns[btns.length - 1];
         return {
             bar: { l: Math.round(br.left), t: Math.round(br.top), r: Math.round(br.right), b: Math.round(br.bottom), w: Math.round(br.width), h: Math.round(br.height) },
             overflowX: bar.scrollWidth > bar.clientWidth + 1,
@@ -90,6 +99,11 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             oneRow: (maxBot - minTop) <= 52 && rects.every(x => x.t < maxBot && x.b > minTop),
             minBtnW: Math.min(...btns.map(x => x.w)),
             minBtnH: Math.min(...btns.map(x => x.h)),
+            iconCount,
+            btnAlignSpread: Math.max(...btnMidY) - Math.min(...btnMidY),
+            btnGaps,
+            rightGap: lastBtn ? Math.round(br.right - lastBtn.r) : 999,
+            leftGap: inp ? Math.round(inp.l - br.left) : 0,
             rects,
         };
     })()`);
@@ -97,6 +111,14 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
     assert.equal(g.overflowX, false, `${width}px ${containerSel}: find bar must not overflow horizontally: ${JSON.stringify(g)}`);
     assert.equal(g.oneRow, true, `${width}px ${containerSel}: find bar must fit on one row: ${JSON.stringify(g)}`);
     assert.equal(g.firstHiddenByBar, false, `${width}px ${containerSel}: find bar must not hide first line: ${JSON.stringify(g)}`);
+    assert.equal(g.iconCount, 3, `${width}px ${containerSel}: all 3 buttons should use aria-hidden Material Icons: ${JSON.stringify(g)}`);
+    assert.ok(g.btnAlignSpread <= 2, `${width}px ${containerSel}: icon buttons must share vertical center: ${JSON.stringify(g)}`);
+    assert.ok(g.btnGaps.length === 2 && Math.abs(g.btnGaps[0] - g.btnGaps[1]) <= 2 && g.btnGaps[0] >= 0 && g.btnGaps[0] <= 4,
+        `${width}px ${containerSel}: icon buttons must have tight even spacing: ${JSON.stringify(g)}`);
+    assert.ok(g.rightGap <= 24, `${width}px ${containerSel}: find controls must align to right edge: ${JSON.stringify(g)}`);
+    if (g.bar.w >= 600) {
+        assert.ok(g.leftGap > g.bar.w * 0.35, `${width}px ${containerSel}: wide bar controls must be right-justified (leftGap=${g.leftGap}, barW=${g.bar.w})`);
+    }
     if (width <= 767) {
         assert.ok(g.minBtnW >= 44 && g.minBtnH >= 44, `${width}px ${containerSel}: phone find buttons must be >=44px: ${JSON.stringify(g)}`);
     }
