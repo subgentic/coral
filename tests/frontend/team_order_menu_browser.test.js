@@ -3,15 +3,18 @@
 // across the Agents sidebar Teams view (desktop_teams.js), the classic Agents list (list_order.js / group_cards.js),
 // and the Inbox Teams folder (teams_list.js). First item has Move up disabled; last item has Move down disabled.
 // Survives reload and live updates. Focus stays on the moved team's menu button and the new position is announced.
-// Tested at 1280 and 390 on an isolated dev server; restores `group_order` to [] in finally.
+// Tested at 1280 and 390 on an isolated dev server. Settings are put back exactly as found in finally (helpers/settings_guard.js): under the runner a `group_order` row the suite
+// added is deleted again, so no later suite sees it and the runner prints no LEAK line (task #27106; a PUT of [] left the row).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const W = require('./helpers/wait');
+const { guardSettings } = require('./helpers/settings_guard');
 
 const TEAMS = ['alpha', 'beta', 'gamma', 'delta'];
 
 (async () => {
+    const guard = await guardSettings(); // before anything saves group_order
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle } = W.bind(ev);
     const shot = require('./helpers/browser_shot')(Page);
@@ -228,7 +231,7 @@ const TEAMS = ['alpha', 'beta', 'gamma', 'delta'];
         await waitFor(`JSON.stringify([...document.querySelectorAll('#live-sessions-list .desktop-team-row [data-on-click="desktop-team-open"]')].map(b => b.dataset.team)) === ${JSON.stringify(JSON.stringify(initial))}`, 'move with hidden team on saved list', 6000);
         assert.deepEqual(await saved(), ['ghost', ...initial], 'hidden team keeps its top slot and non-strings are stripped');
     } finally {
-        await putOrder([]).catch(() => {});
+        await guard.restore().catch(e => console.error('settings not put back:', e.message));
         await client.close();
     }
     console.log('PASS team menu Move up / Move down: shared group_order across Teams view, classic Agents list, and Inbox Teams folder at 1280 & 390, disabled boundaries, focus, live announce, reload & live updates');
