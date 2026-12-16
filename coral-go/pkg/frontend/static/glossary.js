@@ -155,7 +155,7 @@ export async function decorateGlossary(root, ctx, options = {}) {
             if (target) { restoringFocus = true; target.focus(); restoringFocus = false; }
         }
         if (cardInfo) { const next = replacement(cardInfo); if (next) anchor = next; else closeCard(); }
-        binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+        binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'open'] });
     };
     const opening = r => r.type === 'attributes' && r.target === root; // the row opened or closed (a phone marks an open row's words only): drawn again if that changes what is drawn
     const mine = r => { // only a change in the words it reads or the nodes that bring them (task #26758): a time or a count ticking elsewhere in the row leaves the drawn words alone
