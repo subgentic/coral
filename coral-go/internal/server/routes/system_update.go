@@ -91,8 +91,8 @@ func (h *SystemHandler) UpdateCheck(w http.ResponseWriter, r *http.Request) {
 	if feed != nil {
 		latest, approved = feed.Offer.Version, !feed.Offer.Prerelease
 	}
-	// Only a strictly newer release: a dev, beta or newer build is never sent to an older one.
-	available := updatecheck.Newer(latest, config.Version)
+	// Only a strictly newer release: a dev, beta or newer build is never sent to an older one. And on the Approved channel only an approved one.
+	available := updatecheck.Newer(latest, config.Version) && (approved || ch == updatecheck.Agentic)
 	if available {
 		tracking.NoteOfferedRelease(latest) // the dashboard may report update events only for this release (#5952)
 	}
@@ -124,9 +124,15 @@ func (h *UpdateRelaunchHandler) addChannelFacts(r *http.Request, out map[string]
 	feed, err, ok := updatecheck.Default.PeekFeed(ch, feeds)
 	if !ok {
 		updatecheck.Default.WarmFeed(ch, feeds)
-		return
 	}
-	if err != nil || feed == nil {
+	if ch == updatecheck.Approved {
+		approvedVersion := ""
+		if ok && err == nil && feed != nil && feed.Approved != nil {
+			approvedVersion = feed.Approved.Version
+		}
+		holdBackUnapproved(out, approvedVersion)
+	}
+	if !ok || err != nil || feed == nil {
 		return
 	}
 	if a := feed.Approved; a != nil {
@@ -149,6 +155,38 @@ func (h *UpdateRelaunchHandler) addChannelFacts(r *http.Request, out map[string]
 			waiting = append(waiting, map[string]any{"version": w.Version, "published_at": at, "notes": w.Notes})
 		}
 		out["waiting"] = waiting
+	}
+}
+
+// holdBackUnapproved keeps an unapproved release out of the status of a user on the Approved channel (task #26901). The updater's "newest" and "latest" come from the releases
+// feed, which lists unapproved releases too; the approved release is the one GitHub marks latest. A version newer than that (or any, while the approved release is not known yet) is not
+// said: the newest approved release stands in when it is newer than this build, else nothing is out and the check's own word is "up_to_date".
+func holdBackUnapproved(out map[string]any, approved string) {
+	unapproved := func(v string) bool { return approved == "" || updatecheck.Newer(v, approved) }
+	said := false
+	for _, k := range []string{"newest", "latest"} {
+		v, _ := out[k].(string)
+		if v == "" || !unapproved(v) {
+			continue
+		}
+		said = true
+		if approved != "" && updatecheck.Newer(approved, config.Version) {
+			out[k] = approved
+		} else {
+			delete(out, k)
+		}
+	}
+	if !said {
+		return
+	}
+	if _, kept := out["latest"]; kept {
+		return
+	}
+	if out["not_ready_reason"] == "not_promoted" {
+		out["not_ready_reason"] = "up_to_date"
+	}
+	if out["checked_result"] == "not_promoted" {
+		out["checked_result"] = "up_to_date"
 	}
 }
 
@@ -176,6 +214,12 @@ func (h *SystemHandler) latestFromTheUpdater(ctx context.Context, ch updatecheck
 	}
 	if !updateVersionRe.MatchString(latest) {
 		latest = ""
+	}
+	// The updater reads the releases feed, which names every published release, an unapproved prerelease too, and says nothing of approval: what it saw
+	// is proof of approval only when it is the staged release (a promotion exists only after approval). Anything else newer than this build is asked of the approved
+	// feed (GitHub's releases/latest), which never names a prerelease (task #26901).
+	if latest != "" && updatecheck.Newer(latest, config.Version) && (rec.Staged == nil || rec.Staged.Version != latest) {
+		return "", false
 	}
 	if rec.CheckResult == "failed" && latest == "" {
 		return "", false // a check that failed (for reasons that need not be GitHub's) and saw nothing says nothing: the notice asks GitHub as before, not "up to date" for hours

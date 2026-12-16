@@ -64,12 +64,9 @@ func TestTheNoticeIsAnsweredFromTheUpdatersRecordWithNoRequestToGitHub(t *testin
 		available bool
 		latest    string
 	}{
-		"a newer release the last check saw":                         {freshRecord("not_promoted", "1.4.140"), true, "1.4.140"},
 		"up to date":                                                 {freshRecord("up_to_date", "1.4.130"), false, "1.4.130"},
 		"up to date, nothing newer seen":                             {freshRecord("up_to_date", ""), false, ""},
 		"the newest seen is older than this one":                     {freshRecord("up_to_date", "1.4.100"), false, "1.4.100"},
-		"a rate limit with a newer release":                          {freshRecord("rate_limited", "1.4.140"), true, "1.4.140"},
-		"a failed check keeps what it saw":                           {freshRecord("failed", "1.4.140"), true, "1.4.140"},
 		"a rate limit that saw nothing is still the record's answer": {freshRecord("rate_limited", ""), false, ""},
 		"a failed check that saw only a staged release": {func() UpdaterRecord {
 			r := freshRecord("failed", "")
