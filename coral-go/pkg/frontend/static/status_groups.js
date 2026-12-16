@@ -4,7 +4,7 @@
  * Loaded when the list draws (render.js asks for it), so the first paint carries none of these bytes; its rules are in the start sheet (css/status_groups.css, last before forced-colors), paid for by the theme editor's sheet going lazy. */
 import { browserLocal } from './safe_storage.js';
 import { registerActions, tokenOf, textOf } from './actions.js';
-import { redrawLiveList } from './list_hooks.js';
+import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { sessionTeamKey } from './server_base.js';
 import { importOnce, loadedModule } from './import_once.js';
@@ -197,6 +197,7 @@ for (const t of ['change', 'click']) document.addEventListener(t, () => setTimeo
 nameButton();
 
 export function lay(regular, archived, renderRow, wrap) {
+    const list = liveListEl(), back = list && hold(list); if (back) queueMicrotask(back); // render.js puts the new list in right after this, in the same turn (#27081)
     arch = archived;
     mountGroupBy();
     mountSearchFit();
@@ -266,3 +267,22 @@ loadDesktopTeams();
 matchMedia('(min-width: 640px)').addEventListener('change', loadDesktopTeams);
 
 export function renderTeams(rows) { return loadedModule('./desktop_teams.js')?.syncDesktopTeams(rows); }
+
+// Task #27081: a team that sleeps above the row being read takes its rows out and the list does not scroll, so every row below jumped (469 px on a phone). A redraw of the list takes a hold first
+// (lay below, and desktop_teams.js) and lets it put the row back. The row is the one under a resting mouse; with none, the list moves as most rows on screen moved, so one team re-sorting to the top does not take the list with it.
+const HELD = '.session-group-item[data-session-id],.board-card-header[data-group-name],.desktop-team-line>[data-team]';
+const heldRows = list => [...list.querySelectorAll(HELD)].filter(r => r.getClientRects().length).map(r => [r.dataset.sessionId ?? r.dataset.groupName ?? r.dataset.team, r.getBoundingClientRect().top, r]);
+export function hold(list) {
+    let box = list;
+    while (box && !(box.scrollTop > 0)) box = box.parentElement;
+    if (!box) return null; // at the top there is nothing above to lose
+    const top = box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
+    const seen = heldRows(list).filter(([, t]) => t >= top - 0.5 && t < top + box.clientHeight);
+    const pointed = matchMedia('(hover: hover)').matches && seen.find(([, , r]) => r.matches(':hover')); // a touch screen's :hover sticks to the last tap
+    return () => {
+        const now = new Map(heldRows(list)), moves = new Map();
+        for (const [k, t] of pointed && now.has(pointed[0]) ? [pointed] : seen) if (now.has(k)) { const d = Math.round(now.get(k) - t); moves.set(d, (moves.get(d) || 0) + 1); }
+        const [move] = [...moves].sort((a, b) => b[1] - a[1])[0] || [0];
+        if (move) box.scrollTop += move;
+    };
+}
