@@ -121,6 +121,8 @@ POST /api/sessions/live/{name}/send recorded
 POST /api/sessions/live/{name}/share-file recorded
 POST /api/sessions/live/{name}/skills recorded
 POST /api/sessions/live/{name}/tasks recorded
+POST /api/sessions/live/{name}/waiting/dismiss recorded
+POST /api/sessions/live/{name}/waiting/send recorded
 POST /api/sessions/live/{sessionID}/archive recorded
 POST /api/sessions/live/{sessionID}/refresh-hooks recorded
 POST /api/sessions/live/{sessionID}/sleep recorded

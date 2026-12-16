@@ -274,6 +274,10 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 			if m == http.MethodGet && (strings.HasPrefix(p, "/api/queues/") || strings.HasPrefix(p, "/api/spend-queues") || strings.HasPrefix(p, "/api/merges/queues")) {
 				continue
 			}
+			// The Waiting panel's Send now and Dismiss (#27090) are the owner's alone through the hub: the old list never had them.
+			if m == http.MethodPost && strings.HasPrefix(p, "/api/sessions/live/") && (strings.HasSuffix(p, "/waiting/send") || strings.HasSuffix(p, "/waiting/dismiss")) {
+				continue
+			}
 			// The Automations reads (#19570, coral-hub's design §7.3.5) are the owner's alone through the hub: the old list never had them.
 			if m == http.MethodGet && (strings.HasPrefix(p, "/api/scheduled/jobs") || p == "/api/scheduled/runs/recent" || p == "/api/automations/runs" || strings.HasPrefix(p, "/api/workflows")) {
 				continue

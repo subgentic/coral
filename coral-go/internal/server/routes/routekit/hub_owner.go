@@ -228,6 +228,8 @@ var OwnerRefusals = map[string]string{
 	tunnel.OwnerRouteKey("GET", "/api/resources/{name}"):                                            TextHubResourcesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/search-access/log"):                                           TextSessionReadsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/sessions/live/{name}/waiting"):                                TextSessionReadsOwnerOnly,
+	tunnel.OwnerRouteKey("POST", "/api/sessions/live/{name}/waiting/send"):                          "through Coral Hub only the account this computer is linked to can send an agent's waiting messages now",
+	tunnel.OwnerRouteKey("POST", "/api/sessions/live/{name}/waiting/dismiss"):                       "through Coral Hub only the account this computer is linked to can dismiss an agent's waiting messages",
 	tunnel.OwnerRouteKey("GET", "/api/sessions/live/{sessionID}/agent-candidate"):                   TextSessionReadsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/sessions/resolve"):                                            TextSessionReadsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/teams/detail/{name}/uncommitted"):                             TextSessionReadsOwnerOnly,

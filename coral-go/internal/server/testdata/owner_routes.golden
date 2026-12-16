@@ -171,6 +171,8 @@ POST /api/sessions/live/{name}/notices/pause interact owner-only
 POST /api/sessions/live/{name}/notices/resume interact owner-only
 POST /api/sessions/live/{name}/send interact owner-sees
 POST /api/sessions/live/{name}/skills interact owner-only
+POST /api/sessions/live/{name}/waiting/dismiss interact owner-only
+POST /api/sessions/live/{name}/waiting/send interact owner-only
 POST /api/sessions/record-agents interact owner-only
 POST /api/system/update/check-hub launch owner-only
 POST /api/system/update/relaunch launch owner-only

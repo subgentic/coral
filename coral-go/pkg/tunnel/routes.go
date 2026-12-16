@@ -455,6 +455,8 @@ var routeTable = cat(
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/goals/{id}/done-state")),
 	// Record for all agents (#13834, Security): the bulk route only, after the dry run (?dry_run=1, two signed targets). The OWNER's alone; the machine refuses a request through the Hub with no list of the agents shown (and ?all=1, which the query table drops). The single record-agent, which carries acknowledge_nested, stays never.
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/sessions/record-agents")),
+	// Send now and Dismiss on an agent's waiting team messages (#27090): the OWNER's alone, as the read of that list is (#20257), at Interact as a send is.
+	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/sessions/live/{name}/waiting/send", "/api/sessions/live/{name}/waiting/dismiss")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/goals/{id}/driver", "/api/board/{project}/goals/{id}/move")), // the Operator's own two changes to a goal, who drives it and which team it is on (#12693, #13517): a person's, as the question buttons are
 	// The team's daily knowledge (#13928): what every agent of the team is told at its start, and what spends the person's model usage each day. The owner's alone, a person's click, refused before the handler for anyone else.
 	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/teams/detail/{name}/daily-knowledge", "/api/teams/detail/{name}/daily-knowledge/auto-apply")),

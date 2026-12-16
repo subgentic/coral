@@ -81,6 +81,13 @@ const { coralReady } = require('./helpers/wait');
             check(`${tag}: typing with a message waiting: no hint above the box (task #24301)`, !(await view()).bar, JSON.stringify(await view()));
             await hint({ board_unread: 0 });
             check(`${tag}: delivered: still no hint`, !(await view()).bar);
+
+            // A computer or Hub that does not serve the list answers with a code: the person is told what failed, and the panel stays shut (task #27090).
+            await ev(`(() => { const under = window.fetch; window.fetch = (u, o) => /\\/waiting$/.test(new URL(String(u), location.href).pathname) ? Promise.resolve(new Response('{"error":"not_found"}', { status: 404, headers: { 'Content-Type': 'application/json' } })) : under(u, o); return true; })()`);
+            await seed(1);
+            await ev(`document.getElementById('composer-waiting-list').click(); true`);
+            await waitFor(`[...document.querySelectorAll('.toast.error')].some(t => t.textContent.includes('The list could not be read (HTTP 404).'))`, 'a sentence says the list could not be read', 6000);
+            check(`${tag}: a refused list says so in a sentence, and the panel stays shut`, !(await view()).open && !(await ev(`[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('not_found'))`)));
         }
     } finally { await client.close(); }
     if (results.some(r => !r)) { console.error(`${results.filter(r => !r).length} of ${results.length} failed`); process.exit(1); }

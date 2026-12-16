@@ -214,7 +214,8 @@ func TestTheOwnerRoutesOfTheTableAreTheReviewedSet(t *testing.T) {
 		"PUT /api/board/{project}/tasks/{id}/goal": "owner-sees",
 		"PATCH /api/board/{project}/tasks/{id}":    "owner-sees", "PATCH /api/board/{project}/tasks/{id}/amend": "owner-sees", "PATCH /api/board/{project}/goals/{id}": "owner-sees",
 		"DELETE /api/board/{project}/tasks/{id}/reminder": "owner-sees",
-		"POST /api/system/update/relaunch":                "owner-only", "POST /api/system/update/check-hub": "owner-only", // the Hub updates a computer only as its stamped owner, behind the person's switch (#13258)
+		"POST /api/sessions/live/{name}/waiting/send":     "owner-only", "POST /api/sessions/live/{name}/waiting/dismiss": "owner-only", // the Waiting panel (#27090)
+		"POST /api/system/update/relaunch": "owner-only", "POST /api/system/update/check-hub": "owner-only", // the Hub updates a computer only as its stamped owner, behind the person's switch (#13258)
 	}
 	got := map[string]string{}
 	for _, r := range tunnel.OwnerRoutes() {

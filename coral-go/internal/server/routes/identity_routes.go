@@ -793,7 +793,7 @@ func ValidateAgentSessionRoutes(routes chi.Routes) error {
 
 // orchestratorOwnBoardRoutes are operator-only routes that a team's Orchestrator may also use, for the agents of its own board only (#8558, Goal #58): what waits for an agent, and typing its nudge
 // now. The identity layer lets an agent through when its token's session is an active registered orchestrator of the board it is on; the handler then checks that the target is on that board.
-// Everyone else keeps the 403, and the routes have no tunnel row: Coral Hub never reaches them.
+// Everyone else keeps the 403. Through Coral Hub these are the computer owner's alone (#20257, #27090): no agent reaches them that way.
 var orchestratorOwnBoardRoutes = map[string]bool{
 	"GET /api/sessions/live/{name}/waiting":       true,
 	"POST /api/sessions/live/{name}/waiting/send": true,
