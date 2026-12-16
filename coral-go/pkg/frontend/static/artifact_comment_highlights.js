@@ -50,7 +50,7 @@ export function createHighlights({ st, dialog, body, panel, threads, groupOf, re
         if (hl && r && typeof Highlight === 'function') hl.set('ac-hover', new Highlight(r));
     }
     function paint(relocate = true) {
-        if (relocate) locate();
+        if (relocate && !body.querySelector('.artifact-viewer-markdown[aria-busy]')) locate(); // a long file still being drawn has only some of its text: it is located once it is whole (#27083)
         highlight();
         render();
     }

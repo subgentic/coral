@@ -172,17 +172,44 @@ function escapeViewer() {
     else closeArtifactViewer();
 }
 
-/** Render an artifact's text: Markdown through the strict renderer, anything else as plain text. */
- function renderArtifactText(el, content, path, server) {
+/** A long Markdown file cut between top-level blocks into pieces of about 12,000 characters, each with the file's link definitions. */
+function markdownPieces(content) {
+    if (typeof marked === 'undefined') return [content];
+    const tokens = marked.lexer(content), pieces = [];
+    const defs = Object.entries(tokens.links || {}).map(([name, l]) => `[${name}]: <${String(l.href).replace(/[<>]/g, encodeURIComponent)}>${l.title ? ` "${String(l.title).replace(/["\\]/g, '\\$&')}"` : ''}\n`).join(''); // the lexer keeps link definitions apart from the blocks, so each piece is given them
+    let text = '';
+    for (const t of tokens) { text += t.raw; if (text.length >= 12000) { pieces.push(text + '\n\n' + defs); text = ''; } }
+    if (text) pieces.push(text + '\n\n' + defs);
+    return pieces;
+}
+
+/** Render an artifact's text: Markdown through the strict renderer, anything else as plain text. A long Markdown file returns a promise: true once all of it is drawn. */
+function renderArtifactText(el, content, path, server) {
     const md = /\.(?:md|markdown|mdown)$/i.test(path || ''); el.closest('.artifact-viewer')?.classList.toggle('is-markdown', md); // with the draw, so the dark fill comes with the text (task #26877)
     if (md) {
-        el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'artifact', server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null)}</div>`;
-        highlightCodeIn(el);
-        if (el.querySelector('pre')) importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(el, '.artifact-viewer-markdown pre')).catch(() => {}); // chat's Copy and Wrap, with chat's hover rule (task #26900)
-        linkArtifactRefsIn(el, { asWritten: true, server });
+        const src = server ? hex => serverUrl(artifactPath(hex), normServer(server)) : null, render = text => renderMarkdownStrict(text, 'artifact', src);
+        const pieces = content.length > 50000 && (content.match(/!\[/g) || []).length <= 24 ? markdownPieces(content) : [content]; // the picture cap counts one render, so a file past it is drawn whole
+        el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${render(pieces[0])}</div>`;
         const markdown = el.firstElementChild, opts = { server, board: _lastOpts.board };
-        importOnce('./artifact_sibling_links.js').then(m => { if (markdown.isConnected) return m.linkSiblings(markdown, { ...opts, filename: path, open: (hex, filename) => openArtifactViewer(hex, { ...opts, filename }) }); });
-        importOnce('./preview_find.js').catch(() => {});
+        const finish = () => {
+            highlightCodeIn(el);
+            if (el.querySelector('pre')) importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(el, '.artifact-viewer-markdown pre')).catch(() => {}); // chat's Copy and Wrap, with chat's hover rule (task #26900)
+            linkArtifactRefsIn(el, { asWritten: true, server });
+            importOnce('./artifact_sibling_links.js').then(m => { if (markdown.isConnected) return m.linkSiblings(markdown, { ...opts, filename: path, open: (hex, filename) => openArtifactViewer(hex, { ...opts, filename }) }); });
+            importOnce('./preview_find.js').catch(() => {});
+            return true;
+        };
+        if (pieces.length === 1) return void finish();
+        markdown.setAttribute('aria-busy', 'true');
+        return (async () => { // one piece a task, so a long file does not freeze the page (#27083)
+            for (const piece of pieces.slice(1)) {
+                await new Promise(r => setTimeout(r));
+                if (el.firstElementChild !== markdown) return false; // another file or view took the body
+                markdown.insertAdjacentHTML('beforeend', render(piece));
+            }
+            markdown.removeAttribute('aria-busy');
+            return finish();
+        })();
     } else {
         el.innerHTML = `<pre class="preview-pane-code artifact-viewer-text"><code>${escapeHtml(content)}</code></pre>`;
     }
@@ -660,7 +687,7 @@ export function openArtifactViewer(hex, opts = {}) {
             setFullScreen(d, browserLocal.get('coral-artifact-fullscreen:' + _layoutType) === 'true');
             d.querySelector('.artifact-viewer-fullscreen').disabled = false;
         },
-        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); } },
+        renderContent: (el, content, path, server) => { textShown = true; const drawn = renderArtifactText(el, content, path, server), marks = () => Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (drawn) drawn.then(all => all && marks()); else marks(); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); } },
         resetContent: () => { textShown = false; _comments.docWhole(); },
         openEntry: (entry) => {
             const m = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(entry.uri || '');
