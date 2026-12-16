@@ -53,7 +53,8 @@ export const portOk = (v) => portProblem(v) === '';
 export const dataDirOk = (v) => dataDirProblem(v) === '';
 
 /** What a Mac's setup says before the start (task #23910, Security's MUST 5 of #23896): Coral there runs as a login item of that user. "" for any other computer. */
-export const MAC_NOTE = 'Coral on a Mac starts again at each login of that user. Its agents can use that user\'s login keychain (saved sign-ins). Stop and Remove turn this off.';
+export const MAC_NOTE = 'Coral on a Mac starts again at each login of that user, and when the Mac starts if you leave the box checked (that needs one administrator command, which Set up shows). Its agents can use that user\'s login keychain (saved sign-ins). Stop and Remove turn this off.';
+export const BOOT_START_LABEL = 'Start Coral when this computer starts';
 export const macNote = system => (/^Darwin /.test(String(system || '')) ? MAC_NOTE : '');
 /** What a Windows PC's setup says before the start (task #24047, Security's MUST 7 of #23907): Coral there runs as a scheduled task of that user. "" for any other computer. */
 export const WINDOWS_NOTE = 'Coral on Windows runs as a scheduled task named Coral Server, as that user, and starts at each logon of that user. Its agents can use that user\'s saved sign-ins. No administrator is needed. Stop and Remove turn this off.';
@@ -84,7 +85,7 @@ const [SETUP, UPGRADE, STOP, REMOVE, START] = Object.keys(KINDS); // approvals i
  * onClose() is called when the person leaves it; onChanged() when the server list changed (a server was added or removed, or upgraded). Returns { unmount }.
  */
 export function mountSshSetup(host, { mode = 'setup', server = null, action = null, deleteData = false, resume = '', pollMs = POLL_MS, onClose = () => {}, onChanged = () => {} } = {}) {
-    const st = { step: 'loading', options: null, plan: null, other: null, full: null, elsewhere: false, error: '', busy: false, keysOk: false, typed: '', backend: '', dataDir: '', port: '', allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
+    const st = { step: 'loading', options: null, plan: null, other: null, full: null, elsewhere: false, error: '', busy: false, keysOk: false, typed: '', backend: '', dataDir: '', port: '', startAtBoot: true, allowDowngrade: false, source: 'far', uploads: {}, uploading: '', timer: null, dead: false, form: { host: '', picked: '', label: '' } };
 
     const kind = () => (st.plan ? st.plan.kind : mode === 'manage' ? action : 'setup');
     const words = () => KINDS[kind()] || KINDS.setup;
@@ -253,7 +254,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const body = {};
         if (st.plan.host_keys && st.plan.host_keys.length) { body.accept_keys = true; body.key_fingerprints = st.plan.host_keys.map(k => k.fingerprint); } // the fingerprints the person saw and confirmed: the hub trusts the keys only when these are exactly the ones it holds (#13088)
         if (kind() === REMOVE) body.confirm = st.typed.trim();
-        if (kind() === SETUP) { body.backend = backendChoice(st.backend, st.plan.tmux); const d = cleanDataDir(st.dataDir); if (d) body.data_dir = d; const pt = String(st.port || '').trim(); if (pt && portOk(pt) && Number(pt) !== 8420) body.port = Number(pt); }
+        if (kind() === SETUP) { body.backend = backendChoice(st.backend, st.plan.tmux); const d = cleanDataDir(st.dataDir); if (d) body.data_dir = d; const pt = String(st.port || '').trim(); if (pt && portOk(pt) && Number(pt) !== 8420) body.port = Number(pt); if (st.startAtBoot === false) body.start_at_boot = false; }
         if (kind() === UPGRADE && downgrade()) body.allow_downgrade = !!st.allowDowngrade;
         if (needsTerms() && (st.source === 'hub' || st.source === 'upload')) body.package_source = st.source; // left out, the computer downloads it, as before
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/run`, body);
@@ -493,6 +494,16 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         show();
     }
 
+    /** Task #26890: start Coral there when that computer starts. Checked by default; unchecked sends start_at_boot=false and Coral then starts at login only. */
+    function drawBootStart(root) {
+        const row = el('div', 'ssh-boot-start');
+        const lab = el('label', 'ssh-check');
+        const cb = el('input', ''); cb.type = 'checkbox'; cb.id = 'ssh-boot-start'; cb.checked = st.startAtBoot !== false; cb.disabled = st.busy;
+        cb.addEventListener('change', () => { st.startAtBoot = cb.checked; });
+        lab.append(cb, el('span', '', ' ' + BOOT_START_LABEL));
+        row.append(lab);
+        root.append(row);
+    }
     /** The port Coral listens on over there, loopback only (#13081): default 8420. The hub reaches it through SSH, so any free port from 1024 to 65535 will do; the far side refuses a port that is taken. */
     function drawPort(root) {
         const box = el('fieldset', 'ssh-datadir ssh-port');
@@ -569,6 +580,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             const win = isWindows(p.system), tmuxOn = !win && backendChoice(st.backend, p.tmux) === 'tmux';
             root.append(el('p', 'ssh-intro ssh-defaults', win ? 'Coral will be set up there with the usual settings.' : `Coral will be set up there${tmuxOn ? ', with tmux so agents keep running when Coral restarts (see Options for the trade-off)' : ' with the usual settings'}.`));
             if (!win && p.tmux === false) root.append(el('p', 'ssh-help ssh-no-tmux', "No tmux on that computer, so Coral uses its own terminal."));
+            drawBootStart(root);
             const opts = el('details', 'ssh-more ssh-options');
             opts.open = !!st.optionsOpen || !!st.error;
             opts.addEventListener('toggle', () => { st.optionsOpen = opts.open; });

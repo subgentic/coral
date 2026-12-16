@@ -251,7 +251,9 @@
       "coral-go/pkg/frontend/static/**"
     ],
     "artifact_viewer_chat_reopen_browser.test.js": [
-      "coral-go/cmd/coral-app/links.go"
+      "coral-go/cmd/coral-app/links.go",
+      "coral-go/pkg/frontend/static/board_artifacts.js",
+      "coral-go/pkg/frontend/static/utils.js"
     ],
     "ask_open_pages.test.mjs": [
       "coral-go/internal/askpage/askpage.go",
@@ -798,6 +800,7 @@
     ],
     "reduced_motion_browser.test.js": [
       "coral-go/pkg/frontend/static/chat_jump_latest.js",
+      "coral-go/pkg/frontend/static/css/chat_status_bar.css",
       "coral-go/pkg/frontend/static/css/cost_dashboard.css",
       "coral-go/pkg/frontend/static/lazy_styles.js",
       "coral-go/pkg/frontend/static/motion.js",
@@ -858,6 +861,7 @@
     ],
     "skills_beginner_counts_docs.test.js": [
       "coral-go/pkg/frontend/static/docs.js",
+      "coral-go/pkg/frontend/static/dom_write.js",
       "coral-go/pkg/frontend/static/inbox_artifacts.js"
     ],
     "skills_hub_read_source.test.mjs": [

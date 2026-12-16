@@ -971,6 +971,38 @@ func TestProvisionDataDirChoice(t *testing.T) {
 	assert.Equal(t, ".coral", got["data_dir"], "the plan says where Coral keeps its data")
 }
 
+// Task #26890: "Start Coral when this computer starts" is checked unless the request says start_at_boot=false; the plan keeps the choice the start step records on that computer.
+func TestProvisionStartAtBootChoice(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body map[string]any
+		want bool // noBootStart
+	}{
+		{"absent means checked", map[string]any{}, false},
+		{"true means checked", map[string]any{"start_at_boot": true}, false},
+		{"false is the unchecked box", map[string]any{"start_at_boot": false}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pe := newProvEnv(t, "known", "Linux x86_64", true)
+			_, v := pe.do("POST", "/api/servers/provision/plan", map[string]any{"target": "user@box.example.com"})
+			plan := v["plan"].(string)
+			pe.do("POST", "/api/servers/provision/"+plan+"/connect", nil)
+			body := map[string]any{"accept_terms": true, "terms_sha256": terms.EULADigest()}
+			for k, val := range tc.body {
+				body[k] = val
+			}
+			code, _ := pe.do("POST", "/api/servers/provision/"+plan+"/run", body)
+			require.Equal(t, 202, code)
+			pe.waitPhase(t, plan, "done")
+			pl := pe.p.plan(plan)
+			pl.mu.Lock()
+			got := pl.noBootStart
+			pl.mu.Unlock()
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 // Two keys held (QA Engineer's case on #13088): the echo is the same SET, each once. A,A is refused, B,A is accepted.
 func TestProvisionTwoHeldKeysAreConfirmedAsTheSetNotACount(t *testing.T) {
 	fp := func(blob string) string {

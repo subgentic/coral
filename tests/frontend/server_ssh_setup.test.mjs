@@ -400,6 +400,29 @@ for (const [phase, word] of [['done', /Done/], ['failed', /did not|could not|Cou
     assert.deepEqual(runBody, { backend: 'pty' }, 'port 8420 is the default and is not sent');
 }
 
+// ── task #26890: "Start Coral when this computer starts" is checked by default; unchecked sends start_at_boot=false ──
+{
+    for (const unchecked of [false, true]) {
+        hub({ keys: [] });
+        const host = fresh();
+        mountSshSetup(host, { mode: 'setup', pollMs: 5 });
+        await until(() => $(host, '#ssh-picked'), 'the form');
+        $(host, '#ssh-picked').value = 'build-box'; $(host, '#ssh-picked').dispatchEvent(new dom.window.Event('change'));
+        $(host, 'form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+        await until(() => btn(host, 'Connect'), 'the plan');
+        btn(host, 'Connect').click();
+        await until(() => btn(host, 'Set up'), 'the connected step');
+        const cb = $(host, '#ssh-boot-start');
+        assert.ok(cb, 'the choice is on the page');
+        assert.equal(cb.checked, true, 'checked by default');
+        assert.match(cb.closest('label').textContent, /Start Coral when this computer starts/);
+        if (unchecked) { cb.checked = false; cb.dispatchEvent(new dom.window.Event('change')); }
+        btn(host, 'Set up').click();
+        await until(() => runBody, 'the run');
+        assert.deepEqual(runBody, unchecked ? { backend: 'pty', start_at_boot: false } : { backend: 'pty' }, unchecked ? 'unchecked sends start_at_boot=false' : 'checked sends nothing (the hub default is to start at boot)');
+    }
+}
+
 // ── the host-key confirmation is its own gate: no field's validity, redraw or correction can open Set up while the box is unticked (#13081, UI Reviewer's MUST) ──
 for (const field of ['dataDir', 'port']) {
     for (const order of ['untick-then-fix', 'fix-then-untick']) {

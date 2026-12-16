@@ -13,6 +13,12 @@ const WANT = {
     'task-restart': ['Restarts by itself', /restarts after a crash, up to 3 times/],
     nohup: ["Won't restart by itself", /start Coral again from here after a crash or a reboot/i],
     task: ["Won't restart by itself", /After a crash, start it again from here/],
+    'nohup-linger': ["Won't restart by itself", /user linger is on/],
+    'nohup-noboot': ["Won't restart by itself", /chose not to start Coral when this computer starts/],
+    'launchd-boot': ['Restarts by itself', /starts when this Mac starts.*FileVault.*logs in once after a restart.*keychain wait for that login/],
+    'launchd-sudo': ['Restarts by itself', /sudo sh -c .*dev\.coral\.server\.boot\.plist.*FileVault/],
+    'task-boot': ['Restarts by itself', /starts when this PC starts/],
+    'task-admin': ['Restarts by itself', /needs an administrator account/],
 };
 
 const HUB = rows => `(() => {
