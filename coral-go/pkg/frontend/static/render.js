@@ -163,6 +163,8 @@ export function agentSearchKey(e) {
 let _listLoaded; // the first list from the server is in (api.js): a render before it (a pin, a feed message, a folder's tags asks for one) draws the empty cache and is not 'ready' (task #24851)
 let _listFailed; // the first list load failed (api.js): the list says what it has in its usual words, not "Getting Coral ready" for ever (task #26872)
 export const liveListFailed = () => { _listFailed = 1; redrawLiveList(); };
+// A first list that neither arrives nor fails (the fetch has no timeout) says so after 30 s, with a Reload (task #26921). 30 s: the server's first list is about 1 s (32 agents, 640 MB of transcripts, task #26920), and the Hub calls a feed silent for 30 s stale.
+setTimeout(() => { const t = !_listLoaded && !_listFailed && document.querySelector('.agents-loading-notice [hidden]'); if (t) { t.hidden = false; t.previousSibling.hidden = true; } }, 30000); // sidebar.html holds the text and the Reload (update_banner.js's action), so the start path carries only this
 export function renderLiveSessions(sessions, loaded) {
     _listLoaded ||= loaded;
     if (_scheduledRender) { cancelAnimationFrame(_scheduledRender); _scheduledRender = 0; }

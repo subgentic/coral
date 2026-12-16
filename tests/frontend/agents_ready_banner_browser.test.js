@@ -53,7 +53,7 @@ const HOLD = `(() => {
                 await waitFor('window.__liveHeld > 0', tag + ': the page asked for the agents list', 10000);
                 const banner = `[...document.querySelectorAll('#live-sessions-list .agents-loading, #mobile-session-list .agents-loading')].find(e => e.getClientRects().length)`;
                 const read = () => ev(`(() => { const b = ${banner}, n = b && b.querySelector('[role="status"]'); const r = b && b.getBoundingClientRect();
-                    return { shown: !!b, text: b ? b.textContent.trim() : null, live: n ? n.getAttribute('aria-live') : null, regions: b ? b.querySelectorAll('[aria-live]').length : 0,
+                    return { shown: !!b, text: b ? b.innerText.trim() : null, live: n ? n.getAttribute('aria-live') : null, regions: b ? b.querySelectorAll('[aria-live]').length : 0,
                         cue: !!(b && b.querySelector('.startup-spinner')), w: r ? Math.round(r.width) : 0, span: n ? (() => { const l = b.parentElement.getBoundingClientRect(), m = n.getBoundingClientRect(), cs = e => { const c = getComputedStyle(e); return [e.tagName, e.className, c.display, c.width, c.marginLeft, c.paddingLeft, c.paddingRight, c.justifyContent, c.alignItems].join(' '); }; return { list: [Math.round(l.left), Math.round(l.right)], notice: [Math.round(m.left), Math.round(m.right)], styles: [cs(b.parentElement), cs(b), cs(n)] }; })() : null, flash: window.__flash.slice(0, 3) }; })()`);
                 await ev(`new Promise(r => setTimeout(r, ${HOLD_MS}))`);
                 const held = await read();
