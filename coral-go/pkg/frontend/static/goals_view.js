@@ -17,7 +17,7 @@ const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the
 const DT = await importOnce('./data_table.js'); // the one table (#7743): the goal's column is its folded form
 const { el } = DT;
 const { goalTracker } = await importOnce('./goal_decisions.js');
-const { keepPlace } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
+const { keepPlace, letGo, dropWaiting } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
 const { selectionBar } = await importOnce('./selection_bar.js');
 const { rowList, rowOf } = await importOnce('./inbox_row.js');
 const { operatorAsks, openAskDialog } = await importOnce('./operator_asks.js');
@@ -133,10 +133,14 @@ const doneOf = (rollup) => rollup.done, totalOf = (rollup) => W.allTasksOf(rollu
 let goalsTableState = DT.tableState();
 let goalIntent = null;
 
+let drawnOpen = 0; // the goal the last draw showed (0: the list)
 function drawPage() {
     const body = root && root.querySelector('.goals-body'); if (!body) return;
     if (!model.openId || !goalById(model.openId)) clearDetail();
-    keepPlace(root, () => keepFocus(body, () => (model.openId && goalById(model.openId) ? drawGoalPageRaw(body) : drawTableRaw(body)))); // goals that arrive or re-sort above the reader leave the row being read where it was, and wait for a held finger (task #26990)
+    const shown = model.openId && goalById(model.openId) ? model.openId : 0, turned = shown !== drawnOpen, drawNow = () => { if (shown === drawnOpen) keepFocus(body, () => (shown ? drawGoalPageRaw(body) : drawTableRaw(body))); }; // a draw that waited for a finger and finds another page open is spent (task #27062)
+    drawnOpen = shown;
+    if (!turned) keepPlace(root, drawNow); // goals that arrive or re-sort above the reader leave the row being read where it was, and wait for a held finger (task #26990)
+    else { letGo(); dropWaiting(root); drawNow(); if (shown) for (let e = root; e; e = e.parentElement) if (e.scrollTop > 0) e.scrollTop = 0; if (shown && document.scrollingElement) document.scrollingElement.scrollTop = 0; } // a goal opens at its top, back link in view; the list's place is not held onto it (task #27062)
     root.classList.toggle('goals-open', !!model.openId && !!goalById(model.openId));
 }
 

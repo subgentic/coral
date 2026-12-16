@@ -38,6 +38,7 @@ function putBack([e, n, top, rows], host) {
 const set = new WeakMap(); // the scrollTop this module last left each scroller at
 
 export const letGo = () => stopLast?.(); // a page that moves on ends the hold on the place it left (tasks #27056, #27062)
+export const dropWaiting = host => waiting.delete(host); // a page that turned to another (a goal opened or closed) drops the draw of the old one that waited for the finger (task #27062)
 
 export function follow(host, scrolls) {
     stopLast?.();
@@ -77,8 +78,8 @@ function placeOf(host) {
 let press = null;
 const waiting = new Map(); // a page -> the draw that waits for the finger
 const pressedIn = host => !!press && Date.now() - press.at < 10000 && press.el.isConnected && host.contains(press.el);
-function lifted() {
-    if (!press) return;
+function lifted(e) {
+    if (!press || (e?.type === 'pointercancel' && e.pointerType === 'touch')) return; // a touch scroll cancels the pointer while the finger is still down: its touchend lifts it (task #27062)
     press = null;
     setTimeout(() => { for (const [host, draw] of [...waiting]) { waiting.delete(host); if (host.isConnected) keepPlace(host, draw); } }, 0); // after the click of this very press
 }
