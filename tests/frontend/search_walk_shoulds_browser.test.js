@@ -14,6 +14,8 @@ const BASE = require('./test_base').BASE;
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(() => { const real = window.fetch; window.fetch = (u, o) => { const url = new URL(String(u), location.origin); const json = v => Promise.resolve(new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } }));
+                if (url.pathname === '/api/goals') return json({goals:[{id:501, board_id:'demo', title:'Zebra local fallback'}]});
+                if (url.pathname === '/api/jump-search' && url.searchParams.get('q') === 'z') return json({groups:{}});
                 if (url.pathname === '/api/jump-search') return json({ groups: { goals: Array.from({length: 9}, (_, i) => ({ id: String(i + 1), board: 'demo', team: 'Demo', title: 'Goal ' + i, snippet: 'tamarind outcome ' + i, state: 'active' })), tasks: url.searchParams.get('q') === '#145' ? [{id:'145', board:'demo', team:'Demo', title:'Invoice check'}] : [], artifacts: [], messages: [{id: '44', board: 'demo', team: 'Demo', title: 'live 5: the billing export moved', state: 'Builder'}] } });
                 if (url.pathname === '/api/sessions/history' && url.searchParams.has('q')) return json({sessions: [{session_id: 'board:abc', title: '', snippet: 'tamarind retry conversation'}]});
                 return real(u,o); }; return true; })()`);
@@ -24,7 +26,8 @@ const BASE = require('./test_base').BASE;
             assert.equal(await ev(`document.querySelector('#search-access-dialog input:checked').value`), 'all', `${width}: Space keeps access`);
             await ev(`document.getElementById('search-access-dialog').close(); true`);
             if (width === 390) {
-                await ev(`document.getElementById('top-menu-btn').click(); true`);
+                await waitFor(`!![...document.querySelectorAll('[aria-controls="nav-more-menu"]')].find(b => b.getClientRects().length)`, 'visible phone drawer button');
+                await ev(`window.__searchOpener = [...document.querySelectorAll('[aria-controls="nav-more-menu"]')].find(b => b.getClientRects().length); window.__searchOpener.focus(); window.__searchOpener.click(); true`);
                 await waitFor(`!![...document.querySelectorAll('#nav-more-menu button')].find(b => b.textContent.includes('Search everywhere'))`, 'phone search entry');
                 await shoot('phone-search-drawer-after');
                 await ev(`[...document.querySelectorAll('#nav-more-menu button')].find(b => b.textContent.includes('Search everywhere')).click(); true`);
@@ -43,7 +46,12 @@ const BASE = require('./test_base').BASE;
             assert.deepEqual(await ev(`[...document.querySelectorAll('#jump-list .jump-option')].slice(0,-1).map(e => e.textContent)`), all.slice(0,9), `${width}: All and Goals have identical goal rows`);
             await ev(`document.getElementById('jump-tab-all').click(); document.getElementById('jump-input').value = '#145'; document.getElementById('jump-input').dispatchEvent(new Event('input', {bubbles:true})); true`);
             await waitFor(`/Task #145/.test(document.querySelector('#jump-list .jump-option')?.textContent || '')`, 'exact task number first');
+            await ev(`document.getElementById('jump-input').value = 'z'; document.getElementById('jump-input').dispatchEvent(new Event('input', {bubbles:true})); true`);
+            await waitFor(`!![...document.querySelectorAll('#jump-list .jump-option')].find(e => e.textContent.includes('Zebra local fallback'))`, 'one-letter local goal survives server answer');
+            await waitFor(`!![...document.querySelectorAll('#jump-list .jump-option')].find(e => e.textContent.includes('tamarind retry conversation'))`, 'one-letter response settled');
+            assert.ok(await ev(`document.getElementById('jump-list').textContent.includes('Zebra local fallback')`), `${width}: short query keeps local goals`);
             await ev(`document.getElementById('jump-modal').style.display = 'none'; true`);
+            if (width === 390) await waitFor(`document.activeElement === window.__searchOpener && document.activeElement.getClientRects().length > 0`, 'phone search returns focus to its visible drawer button');
         }
         console.log('PASS search walk SHOULDs at 1280 and 390');
     } finally { await client.close(); }
