@@ -18,11 +18,11 @@ box.appendChild(el('pending-messages'));
 assert.equal(c.lastContent(box).textContent, 'one', 'lastContent skips the trailing chrome');
 c.appendContent(box, el('chat-bubble', 'two'));
 assert.deepEqual(classes(box), ['chat-bubble', 'chat-bubble', 'chat-needs-input', 'pending-messages'], 'content goes before the chrome');
-for (const cls of ['chat-needs-input', 'chat-empty', 'pending-messages']) {
+for (const cls of ['chat-needs-input', 'chat-answer-receipt', 'chat-empty', 'pending-messages']) {
     const b = document.createElement('div'); b.appendChild(el('x')); b.appendChild(el(cls));
     assert.equal(c.lastContent(b).className, 'x', cls + ' is trailing chrome');
 }
-assert.equal(c.TRAILING_CHROME, '.chat-needs-input, .chat-empty, .pending-messages, .first-team-ideas'); // the Working row is gone: the status line under the chat says it (task #26640)
+assert.equal(c.TRAILING_CHROME, '.chat-needs-input, .chat-answer-receipt, .chat-empty, .pending-messages, .first-team-ideas'); // the Working row is gone: the status line under the chat says it (task #26640)
 
 const turn = document.createElement('div');
 c.appendContent(turn, el('chat-bubble human', 'ask'));

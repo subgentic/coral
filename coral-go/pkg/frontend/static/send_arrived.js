@@ -22,10 +22,11 @@ async function typedAnyway(sessionId, server, text, sentAt) {
 }
 
 /** The send arrived after all: settle it as a Sent one (bubble, attachments, error line, draft, toast) and say true; false leaves the caller to take the text back. */
-export async function settleTyped(sessionId, sentAt, session, command, toastSent) {
+export async function settleTyped(sessionId, sentAt, session, command, toastSent, beforeConfirm) {
     if (!await typedAnyway(sessionId, sessionServer(session), command, sentAt)) return false;
+    if (beforeConfirm) beforeConfirm();
     confirmPendingMessage(sessionId, sentAt); clearAttachments(session); clearComposerError();
-    const k = sessionKey(session); if (k) saveSessionDraft(k, "");
+    const k = sessionKey(session); if (k && !beforeConfirm) saveSessionDraft(k, "");
     toastSent(command);
     return true;
 }

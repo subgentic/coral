@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
  try {
@@ -19,7 +19,7 @@ const { coralReady } = require('./helpers/wait');
     const S=window.__coralStatic||'/static/', h=await import(S+'held_sends.js');
     const c=await import(S+'controls.js');
     const pane=document.getElementById('live-history-messages'), input=document.getElementById('command-input');
-    const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const frame=()=>${framesJs(2)};
     await frame(); window.__qaState.autoScroll=false;pane.scrollTop=900; input.value='draft stays';input.focus();input.setSelectionRange(3,3);await frame();
     let anchor=[...pane.children].find(r=>r.getBoundingClientRect().bottom>pane.getBoundingClientRect().top+40);
     const read=()=>({pane:pane.getBoundingClientRect().top,height:pane.clientHeight,composer:input.getBoundingClientRect().top,anchor:anchor.getBoundingClientRect().top,scroll:pane.scrollTop,focus:document.activeElement===input,caret:input.selectionStart});
@@ -34,8 +34,8 @@ const { coralReady } = require('./helpers/wait');
     for(let i=0;i<100&&!release;i++)await frame();
     if(!release)throw Error('composer did not reach held-send endpoint');
     await frame();
-    const flashed=!!pane.querySelector('.pending-sending'), movedOnSend=pane.scrollTop!==before.scroll;
-    release();await sending;await frame();
+    const flashed=!!pane.querySelector('.pending-sending'); let movedOnSend=false;
+    release();await sending;await frame();movedOnSend=Math.abs(pane.scrollHeight-pane.clientHeight-pane.scrollTop)<=1&&window.__qaState.autoScroll;
     h.syncQueuedFromRow({session_id:'place-id',held_messages:null});
     window.fetch=fetch; input.value='draft stays';input.focus();input.setSelectionRange(3,3);
     await frame(); anchor=[...pane.children].find(r=>r.getBoundingClientRect().bottom>pane.getBoundingClientRect().top+40); before=read();
@@ -75,6 +75,42 @@ const { coralReady } = require('./helpers/wait');
         stream.push({pinned,initial,measurements});
     }
 
+    // A refusal must not briefly clear a tall draft or paint a transcript row.
+    input.value=Array.from({length:18},(_,i)=>'Draft line '+i).join(String.fromCharCode(10));input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();await frame();
+    const refusedText=input.value, refusedBefore=read();let refuse;
+    window.fetch=(url,opts)=>String(url).includes('/place/send')?new Promise(r=>{refuse=()=>r(new Response(JSON.stringify({code:'agent_busy',not_sent:true,error:'Other messages to this agent are still being sent: yours was not sent. Try again in a moment.'}),{status:409,headers:{'content-type':'application/json'}}));}):fetch(url,opts);
+    const refusing=c.sendCommand();for(let i=0;i<100&&!refuse;i++)await frame();
+    if(!refuse)throw Error('refused send did not reach endpoint');await frame();
+    const whileRefusing={...read(),text:input.value,bubble:!!pane.querySelector('.pending-sending')};
+    refuse();await refusing;await frame();window.fetch=fetch;
+    const afterRefusal={...read(),text:input.value};
+    const xterm=await import(S+'xterm_renderer.js'), RealWS=window.WebSocket;
+    xterm.disconnectTerminalWs();
+    let socket;
+    class FakeWS {
+        static OPEN=1;static CONNECTING=0;static CLOSING=2;static CLOSED=3;
+        constructor(url){this.url=String(url);this.readyState=1;socket=this;this.frames=[];}
+        send(raw){this.frames.push(JSON.parse(raw));}
+        close(){this.readyState=3;}
+    }
+    window.WebSocket=FakeWS;xterm.connectTerminalWs('place','claude','place-id','local');
+    const wsChecks=[];
+    for(const outcome of ['refused','held','ack']){
+        input.value='Socket draft '+outcome;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();await frame();
+        const text=input.value, geometry=read(), start=socket.frames.length;
+        const promise=c.sendCommand();let sent;
+        for(let i=0;i<100&&!sent;i++){await frame();sent=socket.frames.slice(start).find(f=>f.type==='composer_send');}
+        if(!sent)throw Error('no composer socket frame');
+        const kept=input.value===text&&!pane.querySelector('.pending-sending')&&read().composer===geometry.composer;
+        const reply=type=>socket.onmessage({data:JSON.stringify({type,id:sent.id,session_id:'place-id',sessionId:'place-id',held_id:700+sent.id,heldId:700+sent.id,error:'Other messages are still being sent.',code:'agent_busy',not_sent:true})});
+        reply(outcome==='refused'?'terminal_input_failed':outcome==='held'?'terminal_input_held':'terminal_input_ack');
+        const timely=await Promise.race([promise.then(()=>true),new Promise(r=>setTimeout(()=>r(false),1000))]);
+        if(!timely)throw Error('socket '+outcome+' was not settled by its frame');await frame();
+        const settled=outcome==='refused'?input.value===text:input.value==='';
+        if(outcome==='held')reply('terminal_input_ack');
+        wsChecks.push({outcome,kept,settled});
+    }
+    xterm.disconnectTerminalWs();window.WebSocket=RealWS;
     const phoneCounts=[];
     if(innerWidth===390){
         Object.assign(row,{board_project:'place-team',board_is_orchestrator:true});
@@ -88,7 +124,7 @@ const { coralReady } = require('./helpers/wait');
         }
         window.fetch=fetch;
     }
-    return {before,samples,flashed,movedOnSend,drainCounts,atomicAnswer,atomicNext,cardBefore,cardAfter,stream,phoneCounts,overflow:pane.scrollHeight-pane.clientHeight};
+    return {before,samples,flashed,movedOnSend,drainCounts,atomicAnswer,atomicNext,cardBefore,cardAfter,stream,phoneCounts,refusedText,refusedBefore,whileRefusing,afterRefusal,wsChecks,overflow:pane.scrollHeight-pane.clientHeight};
    })()`);
    console.log(JSON.stringify({width,before:result.before,samples:result.samples,drainCounts:result.drainCounts,atomicAnswer:result.atomicAnswer,atomicNext:result.atomicNext}));
    assert.ok(result.before.scroll>0 && result.overflow>900,`${width}: fixture must scroll`);
@@ -97,6 +133,11 @@ const { coralReady } = require('./helpers/wait');
    assert.deepEqual(result.drainCounts,[3,3,0],`${width}: held batch clears in one step`);
    assert.ok(result.atomicAnswer&&result.atomicNext,`${width}: prompt and acknowledgement replace in the same frame`);
    assert.equal(result.cardAfter.anchor,result.cardBefore.anchor,`${width}: answered card preserves scrolled reader`);
+   assert.equal(result.whileRefusing.text,result.refusedText,`${width}: draft stays while server decides`);
+   assert.equal(result.whileRefusing.composer,result.refusedBefore.composer,`${width}: refused draft never collapses`);
+   assert.equal(result.whileRefusing.bubble,false,`${width}: refused send never paints a bubble`);
+   assert.equal(result.afterRefusal.text,result.refusedText,`${width}: refused draft remains`);
+   for(const check of result.wsChecks)assert.ok(check.kept&&check.settled,`${width}: socket ${check.outcome} preserves draft until accepted`);
    for(const sample of result.phoneCounts){
     assert.ok(sample.inHeader,`${width}: Needs-you count belongs to header row`);
     assert.equal(sample.pane,result.phoneCounts[0].pane,`${width}: count does not shift pane`);
