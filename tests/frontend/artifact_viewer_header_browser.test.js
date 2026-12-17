@@ -92,7 +92,8 @@ const { coralReady } = require('./helpers/wait');
             else { assert.ok(await ev(`!!document.querySelector('.av-compare') && document.querySelector('.av-compare').getClientRects().length > 0 && document.querySelector('.av-compare').textContent.includes('Compare with v2')`), `${w}: Compare with v2 is in the version list`);
             await ev(`document.querySelector('.av-current').click(); true`); }
             // Approve closes the window (task #26937); an approval made elsewhere while it is open turns its status to Approved at once, and the two buttons go (#12112's leftover: it kept saying "Waiting for your review")
-            assert.match(await ev(`document.querySelector('.artifact-review-state').textContent`), /Waiting for your review/, `${w}: before Approve the status waits for the review`);
+            // The successful tags PUT marks the shared opening row read (#27075). The decision is still pending (#16670).
+            assert.equal(await ev(`document.querySelector('.artifact-review-state').textContent`), 'Read, waiting for your decision', `${w}: before Approve the opened review still awaits a decision`);
             await ev(`document.querySelector('.artifact-review-approve').click(); true`);
             // The fixture has three open threads: Approve asks nothing about them (task #23920, the Operator), and they stay open
             await waitFor(`document.getElementById('artifact-viewer').hidden`, `${w}: Approve closes the window`, 4000);
