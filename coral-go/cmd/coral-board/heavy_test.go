@@ -15,6 +15,7 @@ import (
 // #13750: coral-board heavy run: claim the pool, run on the machine the grant names.
 
 type heavyStub struct {
+	poolKey     string // if set, claiming another pool returns404
 	mu          sync.Mutex
 	reqs        []string
 	grants      []string // the claim answers, in order (the last repeats)
@@ -29,6 +30,10 @@ func (s *heavyStub) handler(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reqs = append(s.reqs, r.Method+" "+r.URL.Path)
+	if s.poolKey != "" && strings.HasSuffix(r.URL.Path, "/claim") && !strings.HasSuffix(r.URL.Path, "/"+s.poolKey+"/claim") {
+		http.Error(w, `{"error":"resourcequeue: no such resource"}`, http.StatusNotFound)
+		return
+	}
 	var body map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	w.Header().Set("Content-Type", "application/json")
@@ -330,5 +335,18 @@ func TestHeavyRunClaimsAndReleasesWithItsOwnRunID(t *testing.T) {
 	ids := s.runIDs
 	if code != 0 || len(ids) != 2 || !strings.HasPrefix(ids[0], "claim=") || !strings.HasPrefix(ids[1], "release=") || ids[0] == "claim=" || ids[0][len("claim="):] != ids[1][len("release="):] {
 		t.Fatalf("claim and release must carry the same non-empty run_id: %v code=%d\n%s", ids, code, out)
+	}
+}
+
+// #27447: this isolated board has go-pool but no legacy heavy resource.
+// The explicit pool in the hook's handoff is accepted by the real CLI parser.
+func TestHeavyRunClaimsExplicitNamedPoolWhenLegacyPoolIsAbsent(t *testing.T) {
+	s := &heavyStub{poolKey: "go-pool", grants: []string{macGrant}}
+	out, code := runHeavy(t, s, "run", "--pool", "go-pool", "--", "printf named-pool-ok")
+	if code != 0 || !strings.Contains(out, "named-pool-ok") {
+		t.Fatalf("named pool handoff: exit=%d output=%s", code, out)
+	}
+	if !s.saw("/go-pool/claim") || !s.saw("/go-pool/release") || s.saw("/heavy/claim") {
+		t.Fatalf("the selected pool must be claimed and released: %v", s.reqs)
 	}
 }
