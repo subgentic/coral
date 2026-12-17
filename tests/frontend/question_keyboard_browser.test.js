@@ -27,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
             document.querySelectorAll('#live-history-messages > .chat-needs-input').forEach(e => e.remove()); window.__posts.length = 0;
             const box = document.getElementById('command-input'); box.value = ${JSON.stringify(draft)}; box.focus();
             NI.pendingToolBySession.clear(); NI.promptOptionsBySession.clear(); NI.loginBySession.clear();
-            NI.syncNeedsInputCard(document.getElementById('live-history-messages'), { ...base, waiting_for_input: false, needs_input: false }); // the agent moved on: what follows is a new question, not the one just answered (#27247)
+            { const calm = { ...base, waiting_for_input: false, needs_input: false }; st.liveSessions = [calm]; NI.syncNeedsInputCard(document.getElementById('live-history-messages'), calm); } // the agent moved on: what follows is a new question, not the one just answered (#27247)
             window.__po = { question: 'Pick a color:', options: [{ n: 1, label: 'Red', action: 'select', selected: true }, { n: 2, label: 'Blue', action: 'select' }] }; NI.setPrompt('o1', window.__po);
             st.liveSessions = [row]; NI.syncNeedsInputCard(document.getElementById('live-history-messages'), row);
             };
