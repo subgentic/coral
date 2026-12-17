@@ -35,6 +35,7 @@ import { _handleTeamFolderImport, _importTeamFromFolder } from './team_folder_im
 import { closeSidebarKebabs, closeTopBarSettings, toggleSidebarKebab, toggleTopBarSettings } from './sidebar_menus.js';
 import { loadHistoryPage } from './history_filters.js';
 import { switchNavTab } from './app_navigation.js';
+import { clearPhonePageName } from './phone_bar.js';
 import { selectWorkflow, selectWorkflowRun, showWorkflowCreateModal, hideWorkflowCreateModal, launchWorkflowAgent, showCostDashboard, _refreshCostDashboard, _costTimeRangeChanged, openTeamPage, exitTeamPage, showTeamWorkingModeWorkspace, showTeamLinkDialog, showDocsTab, selectDoc, showThemeConfigurator, hideThemeConfigurator, showLaunchModal, hideLaunchModal, launchSession, showSettingsModal, hideSettingsModal, toggleFlag, showAddAgentToBoard, launchTerminalToBoard, launchDefaultAgent, showAddStandaloneAgent, launchStandaloneTerminal, exportPersonas, importPersonas, importTeamTemplates, exportTeamTemplate, showResumeModal, hideResumeModal, resumeLaunchNew, syncResumeModeNote, showDefaultPromptsModal, hideDefaultPromptsModal, resetDefaultPrompt, saveDefaultPrompts } from './app_panels.js';
 import { MENU_KEYS, menuMove } from './menu_keys.js';
 
@@ -215,8 +216,8 @@ registerActions({
     'phone-nav': el => { // the phone's bottom bar (#11472, #11535): Agents, Inbox, Automations, Analytics; Tasks and Chats are in the drawer (the ☰ in the top bar opens the menu: m-top-menu)
         const arg = el.dataset.arg;
         const tab = { 'nav-agents': 'agents', 'nav-automations': 'automations', 'nav-analytics': 'tokens' }[arg];
-        if (tab) window.switchNavTab(tab);
-        else { window.switchNavTab('hub-inbox', { folder: 'needs' }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => importOnce('./phone_bar.js')).then(p => p.clearPhonePageName()); } // the Inbox slot is the Inbox's first folder, Needs you, as Gmail's Inbox is its primary tab // the bar's Tasks is the Tasks table: the pill says Tasks, not the Inbox's name that the tab put there (#11401)
+        if (tab) switchNavTab(tab);
+        else { switchNavTab('hub-inbox', { folder: 'needs' }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('needs', true)).then(() => clearPhonePageName()); } // the Inbox slot is the Inbox's first folder, Needs you, as Gmail's Inbox is its primary tab // the bar's Tasks is the Tasks table: the pill says Tasks, not the Inbox's name that the tab put there (#11401)
     },
     'phone-fab': (el, event) => { // the + : New agent, New team (the menu is drawn above it)
         event.stopPropagation();

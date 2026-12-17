@@ -54,7 +54,7 @@ function row(icon, label, count, run, current = false, countContext = {}) {
 }
 
 const slot = name => () => document.querySelector(`.phone-nav-slot[data-phone-nav=${name}]`)?.click(); // the bar's own handler: the same page, the same lit tab
-const inboxPage = (page, words) => () => { window.switchNavTab?.('hub-inbox', { folder: page }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab(page)).then(() => importOnce('./phone_bar.js')).then(p => p.setPhonePageName(words)); }; // Tasks and Chats have no bar slot: the Inbox's page, named in the pill (#11401, #11535)
+const inboxPage = (page, words) => () => { window.switchNavTab?.('hub-inbox', { folder: page }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab(page, true)).then(() => importOnce('./phone_bar.js')).then(p => p.setPhonePageName(words)); }; // Tasks and Chats have no bar slot: the Inbox's page, named in the pill (#11401, #11535)
 
 // The teams: on a hub every team of this computer and of each online computer (GET /api/board/projects, as analytics_spend.js), else this computer's; read when the drawer opens and at most every 30 s; until the read
 // answers the drawer shows the teams of the live agents (#11476).
@@ -112,7 +112,7 @@ export function drawerTop() {
         } else {
             const c = inboxCountsNow();
             out.push(row('email', 'Needs you', c.needs, slot('nav-inbox')), row('checklist', 'Tasks', c.tasks, inboxPage('tasks', 'Tasks')),
-                row('star', 'Saved', c.saved, () => { window.switchNavTab?.('hub-inbox', { folder: 'saved' }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('saved')); }), row('chat_bubble_outline', 'Chats', 0, inboxPage('chats', 'Chats')));
+                row('star', 'Saved', c.saved, () => { window.switchNavTab?.('hub-inbox', { folder: 'saved' }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('saved', true)); }), row('chat_bubble_outline', 'Chats', 0, inboxPage('chats', 'Chats')));
         }
     } else {
         if (ctx === 'agents') out.push(row('smart_toy', 'All agents', (state.liveSessions || []).length, () => window.switchNavTab?.('agents')));

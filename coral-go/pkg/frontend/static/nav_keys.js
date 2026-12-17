@@ -49,7 +49,7 @@ export function wireTabKeys() {
 /** Open Inbox > All chats with its search box under the cursor (Cmd/Ctrl+Shift+F, and the command list's Search all chats). */
 export function searchAllChats() {
     window.switchNavTab('hub-inbox', { folder: 'chats' });
-    importOnce('./inbox_tab.js').then(m => m.selectInboxTab('chats')).then(() => {
+    importOnce('./inbox_tab.js').then(m => m.selectInboxTab('chats', true)).then(() => {
         let tries = 0;
         const find = () => { const box = document.getElementById('gt-search'); if (box && box.getClientRects().length) box.focus(); else if (++tries < 20) setTimeout(find, 50); }; // sleep-ok: the folder draws over frames
         find();
