@@ -82,8 +82,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #27504: Orchestrator approved +47 gz start JS (2026-12-17 15:42Z) for ordering Browse after the lazy Open folder dialog initializes.
 // Against 35ec08be04: 397074 -> 397121 (go1.26.11); start CSS 105523 -> 105523. Remove once main carries it.
 // Task #27434 (page split v2): Orchestrator approved on 2026-12-17 17:21Z raising for the module-to-file map in app.js and the loader that runs a merged module on first use: 395793 (538d5d7738) -> 397978 (+2185, go1.26.11). Start CSS unchanged at 105616; page totals are 1 to 94% smaller.
-// Rebased onto ci/v2150 03d62a94c8 (task #27550): the page split +2185 on top of 397121 (re-measured below).
-export const ACCEPTED_START_APP = 399306;
+// Rebased onto ci/v2150 03d62a94c8 (task #27550): re-measured 397121 -> 399285 (+2164, go1.26.11), inside the approved +2185. Start CSS 105523 -> 105523.
+export const ACCEPTED_START_APP = 399285;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
