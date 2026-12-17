@@ -21,10 +21,10 @@ var pageEntries = map[string]string{"inbox": "inbox_sidebar.js", "team": "team_p
 
 var (
 	// An await of an importOnce, or a Promise.all of them, in a statement that starts at the line's first column: the module waits for it as it is evaluated.
-	topAwait   = regexp.MustCompile(`\bawait (?:importOnce\(|Promise\.all\()`)
+	topAwait = regexp.MustCompile(`\bawait (?:importOnce\(|Promise\.all\()`)
 	// A function written on one line, and an arrow that awaits later, wait for nothing as the module is evaluated.
 	functionLine = regexp.MustCompile(`^(?:export (?:default )?)?(?:async )?function\b|^[^\n]*?=>[^\n]*?\bawait\b`)
-	onceTarget = regexp.MustCompile(`importOnce\(['"]\./([^'"?]+\.js)['"]`)
+	onceTarget   = regexp.MustCompile(`importOnce\(['"]\./([^'"?]+\.js)['"]`)
 	// A module-scope loadStyles('x.css') is a stylesheet the module waits for before it draws (task #26702): the hint starts it with the module's own fetch.
 	styleTarget  = regexp.MustCompile(`loadStyles\(['"]([^'"]+\.css)['"]\)`)
 	staticTarget = regexp.MustCompile(`(?m)^(?:import|export)\b[^'";=()]*?(?:from\s*)?['"]\./([^'"?]+\.js)['"]`)
@@ -260,6 +260,30 @@ func pagePreloads(static fs.FS, p partition) map[string][]string {
 		}
 	}
 	return out
+}
+
+// homeHints are the files the Home page runs on a cold open (the modules labelled "home") and their stylesheets. Home has no entry module of its own to hold them,
+// so app.js asks for them at its first line: otherwise each merged file is found only when the one before it has run, and Home waits for the whole chain (task #27267).
+func homeHints(static fs.FS, p partition) []string {
+	hints := map[string]bool{}
+	for _, m := range sortedKeys(p.label) {
+		if !slices.Contains(p.label[m], "home") {
+			continue
+		}
+		hints["./"+p.fileOf(m)] = true
+		src, err := fs.ReadFile(static, m)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(src), "\n") {
+			if line != "" && line[0] != ' ' && line[0] != '\t' && line[0] != '/' {
+				for _, css := range styleTarget.FindAllStringSubmatch(line, -1) {
+					hints["./css/"+css[1]] = true
+				}
+			}
+		}
+	}
+	return sortedKeys(hints)
 }
 
 func sortedKeys[V any](m map[string]V) []string {
