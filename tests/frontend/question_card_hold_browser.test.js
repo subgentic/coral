@@ -20,7 +20,7 @@ const STUB = `
     const json=(b)=>Promise.resolve(new Response(JSON.stringify(b),{status:200,headers:{'Content-Type':'application/json'}}));
     if (m==='POST' && /\\/answer-prompt$/.test(path)) { window.__answers.push(JSON.parse(opts.body)); return json({ ok: true }); }
     if (path==='/api/sessions/live') return json(window.__sessions);
-    if (/^\\/api\\/sessions\\/live\\/[^/]+\\/chat$/.test(path)) const msgs = [{ type: 'user', content: 'Plan it.' }].concat(Array.from({ length: window.__said || 0 }, (_, i) => ({ type: 'assistant', content: 'Still looking, step ' + i + '.' }))); return json({ messages: msgs, total: msgs.length, has_more: false, pending: window.__pendingTool || null, ...(window.__promptScreen ? { prompt_options: window.__promptScreen } : {}) });
+    if (/^\\/api\\/sessions\\/live\\/[^/]+\\/chat$/.test(path)) { const msgs = [{ type: 'user', content: 'Plan it.' }].concat(Array.from({ length: window.__said || 0 }, (_, i) => ({ type: 'assistant', content: 'Still looking, step ' + i + '.' }))); return json({ messages: msgs, total: msgs.length, has_more: false, pending: window.__pendingTool || null, ...(window.__promptScreen ? { prompt_options: window.__promptScreen } : {}) }); }
     if (m!=='GET') return json({ok:true});
     if (/^\\/api\\/board\\//.test(path)) return json({});
     return window.__origFetch(url, opts); };`;
@@ -58,7 +58,7 @@ const STUB = `
             await waitFor(`document.getElementById('live-history-messages').lastElementChild?.id === 'composer-waiting-notice'`, `${at}: the waiting marker is under the card`, 8000);
             await ev(framesJs(3, 300));
             await ev(`window.__gone = 0; new MutationObserver(list => { for (const m of list) for (const n of m.removedNodes) if (n.classList?.contains('chat-needs-input') || n.classList?.contains('cni-answer') || n.classList?.contains('cni-options')) window.__gone++; }).observe(document.getElementById('live-history-messages'), { childList: true, subtree: true }); true`);
-            for (let n = 2; n < 22; n++) { await update(n); await ev(`new Promise(r => setTimeout(r, 500))`); }
+            for (let n = 2; n < 22; n++) { await update(n); await ev(`new Promise(r => setTimeout(r, 500))`); } // sleep-ok: the updates are spread over 10 s, as a working agent's are
             const gone = await ev(`window.__gone`);
             check(gone === 0, `${at}: the card was taken out of the page ${gone} times in 10 s of updates`);
             check(await ev(`(() => { const c = ${C}, m = document.getElementById('composer-waiting-notice'); return !!(c.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING) && [...document.querySelectorAll('#live-history-messages > .chat-bubble.assistant')].every(b => b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); })()`), `${at}: the card stays below the new output and above the waiting marker`);
