@@ -13,6 +13,7 @@
 // MOCK_AGENT_MODELS=1 (models_reply.go, #13180) answers Coral's model query (stream-json initialize) with a model list, so the New agent dialog shows models; unset, nothing changes.
 // MOCK_AGENT_REPLIES=<file> (replies.go, #13180) scripts the answers: a JSON array of {when, text, tool}, matched by a keyword in the prompt or in order; unset, the answers are the canned ones.
 // MOCK_AGENT_SCRIPT_DIR=<folder> (script.go, #25117) runs <agent name>.sh as the agent: real coral-board commands in order, for the playbook workflow tests; unset, nothing changes.
+// MOCK_AGENT_CONTROL_DIR=<folder> (control.go, #27255) takes commands from files: say, user, tool, busy, idle, ask; unset, nothing changes.
 // MOCK_AGENT_FIRST_TURN=1 (#23976) answers the positional prompt as a first message, as a real CLI does.
 // MOCK_AGENT_READY=1 (ready.go, #10010) is a CLI that is up and waiting: the input box, the first hook event and a canned reply in the transcript for each message.
 // In raw-input mode (so in ready mode) a line typed to it makes it act on demand (#10168): MOCK_ASK_QUESTION, MOCK_ASK_PERMISSION (a Needs you row; Enter answers), MOCK_STUCK_ENTER (the next sends are refused), MOCK_GO_DEAF (no reply ever), MOCK_EXIT, MOCK_DIALOG <name> (a scripted Claude-style dialog, dialogs.go).
@@ -189,6 +190,7 @@ func main() {
 			sayErrf("[mock-agent] writing a transcript: %s\n", tr.path)
 		}
 	}
+	startControl(os.Getenv("MOCK_AGENT_CONTROL_DIR"), sessionID, tr) // a test drives the mock through files (control.go)
 	turn := func(prompt string) {
 		// MOCK_AGENT_EXIT_ON_INPUT=1: a CLI that dies when it is first asked something, before any reply (the person sees the prompt go and nothing come back).
 		if os.Getenv("MOCK_AGENT_EXIT_ON_INPUT") == "1" && prompt != "ready" {

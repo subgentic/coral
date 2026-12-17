@@ -106,10 +106,10 @@ import { suiteTimeoutS } from './suite_timeout.mjs';
 import { shardDirName } from './shard_dir.mjs';
 import { pruneOldRunFolders, stripOldRunFolders, liveRunFolders, KEEP_RUNS, KEEP_HOURS, BINARY_HOURS } from './helpers/run_folders.mjs';
 import { localShardDefault } from './helpers/local_shards.mjs';
-import { sqliteAvailable, sqliteExec } from './helpers/sqlite.js';
 import { redactEvidence as redactEvidenceText } from './helpers/redact_evidence.mjs';
 import { snapshot as serverSnapshot, diff as serverDiff, rowLeaks, restoreSettings, leftovers, cleanup as cleanupLeftovers } from './helpers/server_state.mjs';
-import { profileEnv, profileLeaks, writeStub } from './sandbox_profile.mjs';
+import { profileEnv, profileLeaks } from './sandbox_profile.mjs';
+import { CLI_TYPES, STUB_MARKER_NAME, cleanedEnv, writeStubs, seedCliPaths, serverEnvFor, spawnCoral, waitBound, verifyCliPaths } from './helpers/test_server.mjs';
 import { wsCloseNote } from './helpers/ws_close_note.mjs';
 import { badArgs } from './helpers/cdp_args.mjs';
 { const bad = badArgs(process.argv.slice(2)); if (bad.length) { console.error(bad.join('\n') + '\nusage: node run_cdp_suites.mjs [--only substring[,substring...]] [--retries N] ... (see the top of this file)'); process.exit(2); } } // before the namespace re-exec and before anything starts (#18145)
@@ -361,12 +361,7 @@ ownerOnlyOnWindows(tmp, true);
 // the operator's real CLI. HOME already points into each shard, so transcripts never reach the real
 // ~/.claude; STUB_MARKER and the ~/.claude/projects baseline are checked before exit. Keep in step
 // with tests/lib/mock_sandbox.sh and coral-go/internal/testguard (TestHarnessScriptsUseTheMockAgentSandbox).
-const STUB_MARKER = path.join(tmp, 'REAL_CLI_WAS_CALLED');
-// Every CLI-backed agent type (agenttypes minus 'terminal'), matching tests/lib/mock_sandbox.sh's
-// CORAL_TEST_STUB_CLIS: each test server points cli_path_<type> at the built mock-agent (below), so a
-// suite that opens the Launch dialog, probes a CLI version or lists models uses the mock; the stub only
-// fires on a genuine PATH fallback.
-const CLI_TYPES = ['claude', 'codex', 'gemini', 'agy', 'pi', 'antigravity', 'opencode', 'hermes'];
+const STUB_MARKER = path.join(tmp, STUB_MARKER_NAME); // REAL_CLI_WAS_CALLED (helpers/test_server.mjs)
 const EXE = process.platform === 'win32' ? '.exe' : ''; // go build -o <dir>/ names a program coral.exe on Windows
 const MOCK_AGENT = path.join(tmp, 'mock-agent' + EXE);
 // Each shard gets its OWN stub dir on its server's PATH (writeStubs, in startShard). A stub ALWAYS exits
@@ -376,12 +371,6 @@ const MOCK_AGENT = path.join(tmp, 'mock-agent' + EXE);
 // while cli_path is not set yet and falls to PATH (#4354 race, CI-only) -- is not counted: it is harness
 // setup, not a product leak. A reach once the shard is ready (cli_path set) is a real fallback and fails
 // the run. Per-shard readyPath so one shard's setup never silences another's suites.
-function writeStubs(binDir, readyPath) {
-  fs.mkdirSync(binDir, { recursive: true });
-  for (const cli of CLI_TYPES) {
-    writeStub(binDir, cli, readyPath, STUB_MARKER);
-  }
-}
 const REAL_CLAUDE_PROJECTS = path.join(os.homedir(), '.claude', 'projects');
 const claudeBaseline = (() => { try { return new Set(fs.readdirSync(REAL_CLAUDE_PROJECTS)); } catch { return new Set(); } })();
 const procs = new Set(); // every process group we started, killed on exit
@@ -495,18 +484,8 @@ function ensureRunDir() {
 }
 
 // Same isolation as run.sh: no inherited production pointers, isolated Codex home, no telemetry.
-// An agent shell's identity and production links (Cloud Hub URL, hub mode, tmux socket, workflow
-// context) never reach a test server or suite.
-// Keep in step with tests/lib/agent_env.sh and agentShellVars in coral-go/internal/testguard.
-const AGENT_SHELL_VARS = ['CORAL_SESSION_NAME', 'CORAL_SESSION_ID', 'CORAL_SESSION_TOKEN', 'CORAL_SESSION_AUTH_FILE', 'CORAL_SUBSCRIBER_ID', 'CORAL_CLOUD_URL', 'CORAL_HUB', 'CORAL_SHELL', 'CORAL_TMUX_SOCKET',
-  'CORAL_TMUX_FALLBACK', 'CORAL_AGENT_HELPER', 'CORAL_AGENT_ARGS', 'CORAL_BOARD_HELPER', 'CORAL_BOARD_ARGS'];
-const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => ![
-  'CORAL_PORT', 'CORAL_URL', 'CORAL_HOST', 'CORAL_DATA_DIR', 'CORAL_DIR', 'CORAL_TEST_URL', 'TMUX', 'TMUX_PANE', ...AGENT_SHELL_VARS,
-].includes(k) && !k.startsWith('CORAL_WORKFLOW_') && !k.startsWith('CORAL_PREV') && !k.startsWith('CORAL_STEP_')));
-// Host-data locations the server would otherwise read from this machine (agent transcripts, settings).
-// They are stripped from what the server inherits and its HOME points into the shard, so a test server
-// never indexes the real ~/.claude/projects, ~/.codex, ~/.gemini or ~/.pi.
-const HOST_DATA_VARS = ['CLAUDE_PROJECTS_DIR', 'GEMINI_TMP_DIR', 'ANTIGRAVITY_DATA_DIR', 'PI_CODING_AGENT_DIR'];
+// An agent shell's identity and production links never reach a test server or suite (cleanedEnv, helpers/test_server.mjs).
+const cleanEnv = cleanedEnv();
 
 // throttlePages keeps a browser-level CDP session that applies Emulation.setCPUThrottlingRate to every
 // page target, the ones already open and every one created later, until the shard is stopped.
@@ -542,7 +521,7 @@ async function startShard(n, gen = 0, strict = false, backend = MAIN_BACKEND) {
   // once cli_path has been PUT below. readyPath does not exist yet, so the server-startup window is not counted.
   const stubBin = path.join(dir, 'stub-bin');
   const stubReady = path.join(dir, 'stub-ready');
-  writeStubs(stubBin, stubReady);
+  writeStubs(stubBin, stubReady, STUB_MARKER);
   const tmuxSock = path.join(data, 'tmux.sock');
   tmuxSocks.add(tmuxSock);
   recordPids();
@@ -566,70 +545,28 @@ async function startShard(n, gen = 0, strict = false, backend = MAIN_BACKEND) {
   ownerOnlyOnWindows(pwFile, false);
   // profileEnv (#375): HOME and, on Windows, USERPROFILE, HOMEDRIVE/HOMEPATH, APPDATA and LOCALAPPDATA are the shard's home, so the
   // server, its agents and their PowerShell never read or write the operator's profile (run.sh sets USERPROFILE too).
-  const serverEnv = { ...testEnv, ...(prodTier ? {} : { CORAL_TEST_HOOKS: '1' }), CORAL_DATA_DIR: data, ...profileEnv(hostHome), CORAL_INITIAL_PASSWORD_FILE: pwFile,
-    PATH: stubBin + path.delimiter + (testEnv.PATH || process.env.PATH || '') };  // #4354: this shard's stub CLI first on PATH
-  for (const k of HOST_DATA_VARS) delete serverEnv[k];
+  const serverEnv = serverEnvFor({ ...testEnv, ...(prodTier ? {} : { CORAL_TEST_HOOKS: '1' }), CORAL_DATA_DIR: data, ...profileEnv(hostHome), CORAL_INITIAL_PASSWORD_FILE: pwFile }, stubBin); // #4354: this shard's stub CLI first on PATH
   // CDP_EVIDENCE_DIR (a Windows CI run sets it): at a suite's timeout the runner captures what was stuck before it kills it (captureTimeoutEvidence), including the test
   // Coral's goroutines, which needs its profiler (CORAL_PPROF_ADDR, loopback only, this shard's server alone).
   let pprofPort = 0;
   if (process.env.CDP_EVIDENCE_DIR) { pprofPort = await freePort(); serverEnv.CORAL_PPROF_ADDR = `127.0.0.1:${pprofPort}`; }
-  // #4354: seed cli_path_<type> at the mock-agent BEFORE the server starts, so the server resolves the
-  // mock from its very first request -- no window (not even for an async model-list/version probe that
-  // resolves in the instant before the post-health PUT would land) in which a CLI resolution falls to the
-  // stub on PATH. user_settings is (key TEXT PRIMARY KEY, value TEXT NOT NULL) created IF NOT EXISTS, so
-  // pre-creating it and the rows is safe; the server opens the DB (WAL set on open) and keeps these rows.
-  // The post-health PUT below and the stub stay as backstops.
-  let seedViaApi = false;
-  {
-    const vals = CLI_TYPES.map(t => `('cli_path_${t}','${MOCK_AGENT.replace(/'/g, "''")}')`).join(',');
-    const sql = `CREATE TABLE IF NOT EXISTS user_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);\nINSERT OR REPLACE INTO user_settings (key,value) VALUES ${vals};`;
-    try {
-      // The sqlite3 tool when it is on PATH, else Node's own SQLite (helpers/sqlite.js); with neither, the same values are PUT through the settings API once the server is up (below).
-      if (sqliteAvailable()) sqliteExec(path.join(data, 'sessions.db'), sql);
-      else seedViaApi = true;
-    } catch (e) {
-      throw new Error(`#4354: could not seed cli_path into ${path.join(data, 'sessions.db')}: ${e.stderr || e.message}`);
-    }
-  }
+  // #4354: cli_path_<type> is the mock before the server starts, so no version or model probe falls to the stub on PATH.
+  const seedViaApi = !seedCliPaths(data, MOCK_AGENT);
   // A prod-tier binary asks for the Terms (a dev one skips them): the same bare marker the release smoke writes, in this shard's own home, never a real install's.
   if (prodTier) { fs.mkdirSync(path.join(hostHome, '.coral'), { recursive: true }); fs.writeFileSync(path.join(hostHome, '.coral', '.eula-accepted'), 'accepted\n'); }
-  const coral = spawn(bin, ['--home', data, '--host', '127.0.0.1', '--port', String(port), '--no-browser', '--cloud-url', 'off',
-    ...(strict ? ['--strict-local-auth'] : ['--strict-local-auth=false']), ...(backend && backend !== 'default' ? ['--backend', backend] : [])],
-    { env: serverEnv, stdio: ['ignore', fs.openSync(log, 'w'), fs.openSync(log, 'a')], detached: DETACH });
+  const coral = spawnCoral(bin, { data, port, env: serverEnv, log, detached: DETACH,
+    extra: [...(strict ? ['--strict-local-auth'] : ['--strict-local-auth=false']), ...(backend && backend !== 'default' ? ['--backend', backend] : [])] });
   track(coral);
   allLogs.push(log);
   let coralExit = null;
   coral.on('exit', (code, sig) => { coralExit = `exit code ${code} signal ${sig}`; });
   // A binary that cannot be started (it vanished since the check above) is an 'error' event, which nobody listening kills the runner.
   coral.on('error', e => { coralExit = `could not start ${bin}: ${e.message}`; });
-  // A port that answers is not proof that this shard owns it, so wait for coral's own log to say it
-  // bound the port (it prints the dashboard line only after net.Listen succeeds), or for it to exit.
-  const bound = `Coral dashboard: http://localhost:${port}\n`;
-  for (const end = Date.now() + 30000; !coralExit && !fs.readFileSync(log, 'utf8').includes(bound); await sleep(100)) {
-    if (Date.now() > end) throw new Error(`coral did not bind :${port} within 30s; see ${log}`);
-  }
-  if (coralExit) throw new Error(`coral exited during startup (${coralExit}); see ${log}`);
+  await waitBound(bin, port, log, () => coralExit);
   await waitHttp(`http://127.0.0.1:${port}/api/health`);
-  // #4354: cli_path_<type> was seeded into this shard's DB before the server started (above), so every
-  // launch, version probe and model-list read uses the mock from the first request -- there is no window
-  // in which a resolution falls to the stub on PATH, and no suite's stand-in helper can read an empty
-  // cli_path and 'restore' it to empty. Here we only VERIFY the server read the seed (a read, not a
-  // write): GET the settings and confirm all six paths are the mock, so a seed the server somehow ignored
-  // fails the shard loudly. Then arm the stub's recording (a PATH call after this is a genuine fallback).
-  {
-    const key = fs.readFileSync(path.join(data, 'api_key'), 'utf8').trim();
-    if (seedViaApi) {
-      const put = await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'PUT', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(CLI_TYPES.map(t => ['cli_path_' + t, MOCK_AGENT]))) });
-      if (!put.ok) throw new Error(`#4354: could not PUT the cli_path seed on :${port} (no sqlite3 to seed the database): HTTP ${put.status} ${await put.text()}`);
-    }
-    const r = await fetch(`http://127.0.0.1:${port}/api/settings`, { headers: { authorization: 'Bearer ' + key } });
-    if (!r.ok) throw new Error(`#4354: could not read settings on :${port} to verify the cli_path seed: HTTP ${r.status} ${await r.text()}`);
-    const s = (await r.json()).settings || {}; // GET /api/settings answers { settings: {...} }
-    const bad = CLI_TYPES.filter(t => s['cli_path_' + t] !== MOCK_AGENT);
-    if (bad.length) throw new Error(`#4354: the cli_path seed did not take on :${port} (the server ignored the pre-seeded DB?); wrong for: ${bad.join(', ')}; got ${JSON.stringify(Object.fromEntries(CLI_TYPES.map(t => ['cli_path_' + t, s['cli_path_' + t]])))}`);
-    fs.writeFileSync(stubReady, '');
-  }
+  // Read back before any suite (a seed the server ignored fails the shard loudly), then the stubs start recording: a PATH call after this is a genuine fallback.
+  await verifyCliPaths({ port, data, mockAgent: MOCK_AGENT, seedViaApi });
+  fs.writeFileSync(stubReady, '');
   // On CI runners (Ubuntu 24.04) unprivileged user namespaces are restricted, so Chrome's sandbox cannot start; the runner is a
   // throwaway VM running only our own test pages, so the sandbox is switched off there and only there.
   // Port 0: Chrome picks a free DevTools port itself and writes it to <profile>/DevToolsActivePort, so the

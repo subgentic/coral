@@ -159,7 +159,7 @@ func TestHarnessScriptsUseTheMockAgentSandbox(t *testing.T) {
 func TestMockSandboxStubsEveryAgentCLI(t *testing.T) {
 	root := repoRootForLint(t)
 	stub := readStubCLIs(t, root)   // CORAL_TEST_STUB_CLIS in tests/lib/mock_sandbox.sh
-	cdp := readCDPCLITypes(t, root) // CLI_TYPES in tests/frontend/run_cdp_suites.mjs
+	cdp := readCDPCLITypes(t, root) // CLI_TYPES in tests/frontend/helpers/test_server.mjs
 
 	want := map[string]string{} // name -> where it came from, for the failure message
 	for _, v := range constValues(t, filepath.Join(root, "coral-go/internal/agenttypes/types.go")) {
@@ -179,7 +179,7 @@ func TestMockSandboxStubsEveryAgentCLI(t *testing.T) {
 		set  map[string]bool
 	}{
 		{"CORAL_TEST_STUB_CLIS in tests/lib/mock_sandbox.sh", stub},
-		{"CLI_TYPES in tests/frontend/run_cdp_suites.mjs", cdp},
+		{"CLI_TYPES in tests/frontend/helpers/test_server.mjs", cdp},
 	} {
 		var missing []string
 		for name, from := range want {
@@ -196,7 +196,7 @@ func TestMockSandboxStubsEveryAgentCLI(t *testing.T) {
 	// And the two harness lists must match each other exactly, so one never quietly drifts from the other.
 	if a, b := stubKeys(stub), stubKeys(cdp); a != b {
 		t.Errorf("the two harness CLI lists differ (keep them identical):\n"+
-			"  mock_sandbox.sh CORAL_TEST_STUB_CLIS: %s\n  run_cdp_suites.mjs CLI_TYPES:         %s", a, b)
+			"  mock_sandbox.sh CORAL_TEST_STUB_CLIS: %s\n  test_server.mjs CLI_TYPES:            %s", a, b)
 	}
 }
 
@@ -226,24 +226,24 @@ func readStubCLIs(t *testing.T, root string) map[string]bool {
 	return out
 }
 
-// readCDPCLITypes reads the CLI_TYPES array in tests/frontend/run_cdp_suites.mjs (the agent types each
+// readCDPCLITypes reads the CLI_TYPES array in tests/frontend/helpers/test_server.mjs (the agent types each
 // CDP test server stubs and points cli_path at).
 func readCDPCLITypes(t *testing.T, root string) map[string]bool {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, "tests/frontend/run_cdp_suites.mjs"))
+	b, err := os.ReadFile(filepath.Join(root, "tests/frontend/helpers/test_server.mjs"))
 	if err != nil {
-		t.Fatalf("reading run_cdp_suites.mjs: %v", err)
+		t.Fatalf("reading test_server.mjs: %v", err)
 	}
 	m := reCDPCLIList.FindSubmatch(b)
 	if m == nil {
-		t.Fatalf("could not find the CLI_TYPES array in run_cdp_suites.mjs")
+		t.Fatalf("could not find the CLI_TYPES array in test_server.mjs")
 	}
 	out := map[string]bool{}
 	for _, q := range reCDPName.FindAllSubmatch(m[1], -1) {
 		out[string(q[1])] = true
 	}
 	if len(out) == 0 {
-		t.Fatalf("CLI_TYPES in run_cdp_suites.mjs is empty")
+		t.Fatalf("CLI_TYPES in test_server.mjs is empty")
 	}
 	return out
 }
