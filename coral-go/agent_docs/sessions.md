@@ -516,6 +516,8 @@ are refused with 403 `forbidden_for_agent`, and nothing is created. A new name f
 
 ### POST `/api/sessions/launch-team`
 
+An agent cannot start a new team here. An Orchestrator the Operator allows to start new teams uses `coral-agent team launch` (`POST /api/board/{team}/teams`, see [teams.md](teams.md)).
+
 Launch a team of agents sharing a message board. `board_name` starts a new board for the
 team, `board_id` relaunches onto an existing one, and the same 409 `board_name_exists` choice
 as `/api/sessions/launch` applies (see above).
