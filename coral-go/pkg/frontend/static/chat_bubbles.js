@@ -5,14 +5,17 @@ import { linkCoralSubjectRefsIn } from './coral_subject_refs.js';
  * labelled and copy buttons and file references wired. Pair it with appendContent (chat_content.js) to put the row in the chat. */
 import { labelCodeBlocks } from './utils.js';
 import { currentServer } from './server_base.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 
 export function makeBubble(className, html) {
     const div = document.createElement("div");
     div.className = className;
     div.innerHTML = html;
     labelCodeBlocks(div);
-    if (div.querySelector('.message-text :is(pre,td)')) importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(div)).catch(() => {});
+    if (div.querySelector('.message-text :is(pre,td)')) {
+        const cb = loadedModule('./chat_code_blocks.js'); // loaded: wrapped now, so the block is never drawn without its row of buttons and then grows (task #27235)
+        if (cb) cb.addCodeCopyButtons(div); else importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(div)).catch(() => {});
+    }
     linkifyRefs(div);
     if (/(task|goal)\s+#\d{3}/i.test(div.textContent)) importOnce('./chat_task_refs.js').then(m => m.linkTaskRefs(div)).catch(() => {}); // task and goal numbers become links (#21818)
     return div;

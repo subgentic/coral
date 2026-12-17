@@ -39,7 +39,7 @@ const SIGNED_OUT = `(() => { const R = window.fetch; window.fetch = async functi
         }
         await ev(`document.documentElement.style.fontSize = '16px'; true`); await sleep(300); // sleep-ok: layout settles after the text size changes
         const one = await queue(1);
-        assert.ok(one.items[0] <= 48, `one queued message is one line (${one.items[0]} px)`);
+        assert.ok(one.items[0] > 48, `one queued message keeps its whole box, the size it has in the transcript (task #27235; ${one.items[0]} px)`);
         const two = await queue(1);
         assert.ok(two.items.every(h => h <= 48), `each queued message is one line (${JSON.stringify(two.items)})`);
         assert.ok(two.h <= 140, `two queued messages with their count take little of the screen (${two.h} px)`);

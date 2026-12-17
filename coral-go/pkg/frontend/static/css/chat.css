@@ -766,15 +766,17 @@ body[data-deep~="d-model-menu"]:not(._) .chat-jump-latest-btn { visibility: hidd
 }
 
 /* Sent but not yet in the transcript: dimmed bubble with a "Queued" label */
+/* Task #27235: it is its settled size from its first paint (it painted 22 px taller, then shrank, and moved the chat): the dashed edge is an outline, as the message in the
+   transcript has no border, and the label sits in the row that message keeps under it for its time and Save. */
 .chat-bubble.human.pending {
-    border: 1px dashed var(--border-light); /* not dimmed with opacity: 60% put its text at 3.72:1 and the label at 2.25:1 in light (#10636); the dashed edge and the quieter text say it is not in the transcript yet */
+    outline: 1px dashed var(--border-light); outline-offset: -1px; /* not dimmed with opacity: 60% put its text at 3.72:1 and the label at 2.25:1 in light (#10636); the dashed edge and the quieter text say it is not in the transcript yet */
 }
 .chat-bubble.human.pending .message-text { color: var(--text-secondary); }
 .chat-bubble.human.pending .pending-label {
-    font-size: var(--fs-base);
+    position: absolute; top: 100%; right: calc(var(--chat-ib) - 2px); margin-top: 1px;
+    display: inline-flex; align-items: center; min-height: 22px; white-space: nowrap;
+    font-size: var(--fs-sm);
     color: var(--text-secondary);
-    text-align: right;
-    margin-top: 4px;
     font-family: var(--font-sans);
 }
 .chat-bubble.human.pending .pending-label::before {
