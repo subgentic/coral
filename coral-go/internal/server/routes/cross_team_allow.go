@@ -231,8 +231,9 @@ func validIDOrEmpty(id string) string {
 // door; any refusal is the same bytes.
 func (h *BoardHandler) crossTeamAdmit(ctx context.Context, m *externalMessage, role, target string) (recipients []string, rateTaken bool, refused answer) {
 	sender := doorSender{server: board.LocalServer, operator: role == crossTeamOperatorID}
+	launched := h.bs.LaunchedPair(ctx, m.FromBoard, target) // one team started the other (#27312): the pair needs no switch, and a switch the Operator turned off still wins
 	if !h.allowlistOn(ctx) {
-		recipients, refused = h.crossTeamRecipients(ctx, m.FromBoard, target, m.To)
+		recipients, refused = h.crossTeamRecipients(ctx, m.FromBoard, target, m.To, launched)
 		if refused == nil {
 			sender.crossTeamID, _ = h.senderIDOf(ctx, m.FromBoard)
 			if settings, err := h.bs.GetBoardSettings(ctx, target); err == nil && !sender.listed(settings) {
@@ -243,7 +244,7 @@ func (h *BoardHandler) crossTeamAdmit(ctx context.Context, m *externalMessage, r
 	}
 	if own, err := h.bs.GetBoardSettings(ctx, m.FromBoard); err != nil {
 		return nil, false, func(w http.ResponseWriter) { errInternalServer(w, err.Error()) }
-	} else if !own.ExplicitMessagingOn() {
+	} else if !own.ExplicitMessagingOn() && !(launched && !own.MessagingStored) {
 		return nil, false, func(w http.ResponseWriter) {
 			errForbidden(w, textCrossTeamOff([]string{strconv.Quote(m.FromBoard)}))
 		}
@@ -257,6 +258,10 @@ func (h *BoardHandler) crossTeamAdmit(ctx context.Context, m *externalMessage, r
 	recipients, _, admitted, err := h.crossTeamDoor(ctx, target, sender, m.To)
 	if err != nil {
 		return nil, true, func(w http.ResponseWriter) { errInternalServer(w, err.Error()) }
+	}
+	if admitted && launched {
+		theirs, err := h.bs.GetBoardSettings(ctx, target)
+		admitted = err == nil && !theirs.MessagingTurnedOff()
 	}
 	if !admitted {
 		h.noteDoor(ctx, target, board.LogRefused, sender)

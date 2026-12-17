@@ -37,6 +37,9 @@ type AllowedSender struct {
 	// Files is the link's own files grant (#9893): whether the files that come with this sender's messages are taken. Absent: as before, the board's files switch alone decides; a link
 	// the Operator makes with coral-board link says it, on unless turned off. Only a sender on this Coral is told apart by it.
 	Files *bool `json:"files,omitempty"`
+	// Launched marks an entry Coral wrote when one team started the other (#27312): the two teams on this computer may then message each other without the Operator turning messaging on for either (messages only).
+	// Only LinkLaunchedTeams sets it. It is removed from every request body, a whole-list save keeps it only from the stored entry of the same server and id, and it counts only when BOTH teams' entries carry it.
+	Launched bool `json:"launched,omitempty"`
 }
 
 // MaxAllowedSenders is the longest list a board may have.
@@ -93,6 +96,7 @@ func AllowedProblem(list []AllowedSender, self string) ([]AllowedSender, int, st
 		e.Server = strings.ToLower(strings.TrimSpace(e.Server))
 		e.CrossTeamID = strings.TrimSpace(e.CrossTeamID)
 		e.Label = CleanClaimedLabel(e.Label)
+		e.Launched = false // never taken from a request (#27312)
 		if e.Server != LocalServer && !serverIDShape.MatchString(e.Server) {
 			return nil, i, "server", "must be \"local\" or a Coral Hub server id"
 		}

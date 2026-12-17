@@ -86,6 +86,9 @@ type BoardSettings struct {
 // so the default opens nothing there (the Operator: no communication until explicitly permitted).
 func (b BoardSettings) ExplicitMessagingOn() bool { return b.MessagingStored && b.CrossTeamMessaging }
 
+// MessagingTurnedOff is whether the owner stored messaging OFF, as against never having set it: that wins over a launch link (#27312).
+func (b BoardSettings) MessagingTurnedOff() bool { return b.MessagingStored && !b.CrossTeamMessaging }
+
 // ExplicitFilesOn is ExplicitMessagingOn for the files switch.
 func (b BoardSettings) ExplicitFilesOn() bool { return b.ArtifactsStored && b.CrossTeamArtifacts }
 
@@ -389,6 +392,10 @@ func (s *Store) UpdateBoardSettings(ctx context.Context, project string, u Board
 		}
 	}
 	if u.CrossTeamAllowed != nil {
+		allowed, err = keepLaunchMarks(ctx, tx, project, allowed)
+		if err != nil {
+			return BoardSettings{}, err
+		}
 		if err := upsert(tx, settingCrossTeamAllowed, allowed); err != nil {
 			return BoardSettings{}, err
 		}
@@ -951,4 +958,32 @@ func (s *Store) SetInboundAttachments(ctx context.Context, project string, id in
 
 		return nil
 	})
+}
+
+// keepLaunchMarks is the list being saved (JSON) with each entry's launched mark taken from the stored entry of the same server and id, and from nowhere else (#27312): a save can neither forge the mark nor drop it,
+// and an entry removed and added again has none.
+func keepLaunchMarks(ctx context.Context, q sqlx.QueryerContext, project, next string) (string, error) {
+	var list, stored []AllowedSender
+	if err := json.Unmarshal([]byte(next), &list); err != nil {
+		return "", err
+	}
+	var raw string
+	err := sqlx.GetContext(ctx, q, &raw, `SELECT value FROM board_settings WHERE project = ? AND key = ?`, project, settingCrossTeamAllowed)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	if err == nil {
+		_ = json.Unmarshal([]byte(raw), &stored) // a stored list that cannot be read marks nothing
+	}
+	for i := range list {
+		list[i].Launched = false
+		for _, have := range stored {
+			if have.Server == list[i].Server && have.CrossTeamID == list[i].CrossTeamID {
+				list[i].Launched = have.Launched
+				break
+			}
+		}
+	}
+	out, err := json.Marshal(nonNilList(list))
+	return string(out), err
 }
