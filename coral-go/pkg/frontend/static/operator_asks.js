@@ -23,12 +23,15 @@ const listeners = new Set();
 export const operatorAsks = () => {
     const groups = new Map();
     for (const a of asks.filter(a => gone.get(askKey(a)) !== Infinity && !isHiddenAsk(a))) {
-        const key = duplicateKey(a), existing = groups.get(key);
+        const key = keyOf(a), existing = groups.get(key);
         if (existing) existing.duplicates.push(a);
         else groups.set(key, { ...a, duplicates: [] });
     }
     return [...groups.values()];
 };
+// Each read's questions are new objects that are not changed after it: a question's key is made once, not on every call (a redraw calls operatorAsks several times; 230 questions
+// were 14 ms of keys a new question, task #27563).
+const dupKeys = new WeakMap(), keyOf = a => dupKeys.get(a) ?? dupKeys.set(a, duplicateKey(a)).get(a);
 // Exact whitespace-normalized words only; never infer identity from prose or a shared goal alone.
 const duplicateKey = a => a.kind === 'ask' && Number.isSafeInteger(a.key) && a.key > 0 ? JSON.stringify(['linked', normServer(a.server), a.board, a.key]) : a.kind !== 'ask' || a.cut || !String(a.text || '').trim() ? askKey(a) : JSON.stringify([
     normServer(a.server), a.board, a.goal_id || 0, a.task_id || 0,

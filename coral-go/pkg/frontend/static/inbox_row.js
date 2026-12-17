@@ -46,6 +46,9 @@ const kindWord = m => m.kindLabel || (m.kind === 'item' ? FILE[m.file] || 'Docum
 const DAY = 86400e3, ago = (at, now) => Math.max(0, now - Date.parse(at));
 const dateWords = (t, now) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 /** "now", "14m ago", "3h ago", "2d ago", then "Nov 23" (with the year when not this year); style 'clock': the locale's hour and minute. */
+// One formatter for every row's hover date: toLocaleString with options builds a new one each call, about 0.1 ms a row, 230 rows a redraw (task #27563).
+let longFormat = null;
+const longDate = () => longFormat ||= new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
 export function rowTime(at, style = 'ago', now = Date.now()) {
     const t = Date.parse(at); if (!Number.isFinite(t)) return '';
     if (style === 'clock') return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -97,7 +100,7 @@ export const parts = {
     },
     goalFlag() { const f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); return f; }, // the goal's flag in its colour, the same before every goal link (mock v4)
     labelNode(text) { return make('span', 'ir-time ir-passive', txt(text)); }, // R4 as a literal word ('Local', 'Hub linked'), not a time
-    timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; if (style === 'ago') { t.dataset.ago = ''; t.dataset.said = timeSaid(at); } const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'long' }); return t; }, // the hover names the zone (task #23400)
+    timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; if (style === 'ago') { t.dataset.ago = ''; t.dataset.said = timeSaid(at); } const d = Date.parse(at); if (Number.isFinite(d)) t.title = longDate().format(d); return t; }, // the hover names the zone (task #23400)
     progress(done, total, tone = '') { const w = make('span', `ir-prog${tone ? ` ir-prog-${tone}` : ''}`); w.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(make('b', '', `${done}/${total}`), ' tasks done'); return w; }, // the bar is the strip's ::before; N/M bold, the words muted; tone: the fill's colour
     starButton(star, name) { const b = btn('btn btn-small btn-quiet btn-icon ir-star', '★', 'star'); b.setAttribute('aria-pressed', String(!!star?.on)); b.setAttribute('aria-label', `Star ${name}`); b.title = star?.on ? 'Starred' : 'Star'; return b; },
     hoverBar(actions, more, name, { zone = 186, phone = false } = {}) {
