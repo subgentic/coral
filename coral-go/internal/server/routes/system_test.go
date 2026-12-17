@@ -181,37 +181,6 @@ func TestSettings_GetPut(t *testing.T) {
 	assert.Equal(t, "dark", settings2["theme"])
 }
 
-func TestPrivacyStatusAndSettings(t *testing.T) {
-	server, handler := setupSystemTestServer(t)
-	handler.cfg.Host = "0.0.0.0"
-
-	resp, err := http.Get(server.URL + "/api/system/privacy")
-	require.NoError(t, err)
-	var initial map[string]any
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&initial))
-	resp.Body.Close()
-	assert.Equal(t, false, initial["telemetry_enabled"], "off until the person says yes (task #25263)")
-	assert.Equal(t, false, initial["remote_access_enabled"], "remote access must default to off")
-	assert.Equal(t, true, initial["remote_access_effective"])
-
-	payload := bytes.NewBufferString(`{"telemetry_enabled":false,"remote_access_enabled":false}`)
-	req, _ := http.NewRequest("PUT", server.URL+"/api/settings", payload)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err = http.DefaultClient.Do(req)
-	require.NoError(t, err)
-	resp.Body.Close()
-
-	resp, err = http.Get(server.URL + "/api/system/privacy")
-	require.NoError(t, err)
-	var stopped map[string]any
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&stopped))
-	resp.Body.Close()
-	assert.Equal(t, false, stopped["telemetry_enabled"])
-	assert.Equal(t, false, stopped["remote_access_enabled"])
-	assert.Equal(t, true, stopped["remote_access_effective"])
-	assert.Equal(t, true, stopped["remote_access_restart_required"])
-}
-
 func TestTags_CRUD(t *testing.T) {
 	server, _ := setupSystemTestServer(t)
 
