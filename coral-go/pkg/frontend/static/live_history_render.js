@@ -10,7 +10,7 @@ import { makeBubble } from './chat_bubbles.js';
 import { loginBySession, pendingToolBySession, promptOptionsBySession, setPrompt, syncNeedsInputCard } from './needs_input_card.js';
 import { syncPendingBubbles, syncWorkingIndicator } from './pending_messages.js';
 import { keptPages } from './chat_kept_pages.js';
-import { syncJumpToLatest } from './chat_jump_latest.js';
+import { syncJumpToLatest, pinChat } from './chat_jump_latest.js';
 import { syncEmptyState } from './chat_prompt_empty.js';
 import { notesKept } from './chat_notes_kept.js';
 
@@ -80,9 +80,7 @@ export function _syncAfterHistory(container, session, data) {
     syncNeedsInputCard(container, session);
     syncWorkingIndicator(container, session);
     syncEmptyState(container);
-    if (state.autoScroll) {
-        container.scrollTop = container.scrollHeight;
-    }
+    if (state.autoScroll) pinChat(container);
     syncJumpToLatest();
     if (notesKept(session)) importOnce('./chat_notes.js'); // notes kept for this agent (task #25298): the module draws them, and follows the chat from then on
 }
