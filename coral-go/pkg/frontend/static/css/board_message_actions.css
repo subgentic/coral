@@ -86,4 +86,4 @@
 .mb-messages-wrap:has(> .mb-table):has(.mb-new-pill-btn:not([hidden])) > .mb-earlier-loading { bottom: 3.75rem; } /* the Table's "N new messages" pill is at the bottom centre too: the notice sits above it, both usable (task #23188) */
 /* The Message box's focus ring is on its card, not on the field: the field fills the card's height, so its own ring spilled past the card while typing (UI Accessibility on #27135, task #27167). */
 .mb-post-card .mb-post-input:focus-visible { outline: none; }
-.mb-post-card:has(.mb-post-input:focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mb-post-card:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
