@@ -51,7 +51,7 @@ export async function postBoardMessage() {
     if (blocked) { showToast(blocked, true); return; }
     const project = bs.currentProject;
     const input = document.getElementById('mb-post-input');
-    const content = input.value.trim();
+    const content = input.value.trim(), sentPictures = pictures;
     const hint = document.getElementById('mb-post-hint');
     if (hint) hint.textContent = content ? '' : 'Write a message first.';
     if (!content && !pictures?.hexes().length) { input.focus(); return; }
@@ -60,7 +60,7 @@ export async function postBoardMessage() {
         const resp = await boardFetch(project, `/messages`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content, ...pictures?.payload(), ...(bs._replyTo ? { reply_to: bs._replyTo.id } : {}) }),
+            body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content, ...sentPictures?.payload(), ...(bs._replyTo ? { reply_to: bs._replyTo.id } : {}) }),
         });
         if (!resp.ok) {
             // The draft stays; say why, in the server's words when it gives them (a per-sender rate
@@ -73,15 +73,18 @@ export async function postBoardMessage() {
             showToast(unknown ? OUTCOME_UNKNOWN_LINE : reason ? `Not posted: ${reason}` : `Not posted (HTTP ${resp.status}).`, true);
             return;
         }
-        if (bs.currentProject !== project || !input.isConnected) return;
-        input.value = '';
-        pictures?.clear();
-        bs._replyTo = null; setReplyStrip(input, null);
-        // A recipient that will not read it now (asleep, terminal gone, ended, archived) is said at once, in the server's words (#13189)
+        // A late receipt still clears its unchanged words in the shared composer,
+        // while a newer draft or another team's picture tray stays untouched.
         const sent = await resp.json().catch(() => null);
-        if (bs.currentProject !== project || !input.isConnected) return;
+        if (input.value.trim() === content) {
+            input.value = '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (pictures === sentPictures) sentPictures?.clear();
+        if (bs.currentProject === project) { bs._replyTo = null; setReplyStrip(input, null); }
         const resting = sent && Array.isArray(sent.asleep) ? sent.asleep.map(a => (a && typeof a.note === 'string' ? a.note : '')).filter(Boolean) : [];
         showToast(savedWords(sent, resting.length ? resting.slice(0, 3).join(' ') + (resting.length > 3 ? ` (and ${resting.length - 3} more)` : '') : 'Sent'), !!sent?.pictures_not_saved); // a send is always answered: the server's words for a recipient that will read it later, else 'Sent' (#15287)
+        if (bs.currentProject !== project || !input.isConnected) return;
         // Draw the saved row without waiting for another network round trip.
         if (!showPostedMessage(project, sent)) await _pollNewMessages();
         const list = document.getElementById('mb-messages'); if (list) list.scrollTop = list.classList.contains('mb-table') ? 0 : list.scrollHeight; // the person's own message is the newest, and in view (#10088)
