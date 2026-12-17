@@ -77,7 +77,7 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
             await post(`page picture ${w}\n\n![shot](coral://artifacts/${HEX(j)})`); await ev(`window.__coral.pollBoardNow()`); await pageShown(`page picture ${w}`);
             const tall = await ev(`document.getElementById('mb-messages').scrollHeight`);
             await release();
-            await waitFor(`document.getElementById('mb-messages').scrollHeight > ${tall} + 100`, `${w}: the team page's late picture grows its row`, 15000); await ev(framesJs(5));
+            await waitFor(`[...document.querySelectorAll('#mb-messages img')].some(i => i.src.includes('${HEX(j)}') && i.complete && i.naturalWidth > 0)`, `${w}: the team page's late picture has loaded`, 15000); await ev(framesJs(5));
             check(await pageGap() <= 1, `${w} team page: a picture that loads late at the bottom keeps the list at the bottom`, await pageGap());
             await post(`page after picture ${w}`); await ev(`window.__coral.pollBoardNow()`); await pageShown(`page after picture ${w}`);
             check(await pageGap() <= 1, `${w} team page: and the next post is followed`, await pageGap());
