@@ -289,6 +289,8 @@ Both sockets use Coral's authentication and identity middleware. Localhost alone
 is not a credential with strict local auth on (the default). The dashboard uses
 its sign-in cookie. Machine callers use their own permitted credential; agents
 use their own session token and remain subject to route and session restrictions.
+The terminal stream is the Operator's: an agent token cannot open
+`/ws/terminal/{name}` (403 `forbidden_for_agent`).
 Do not fetch an Operator API key to replace an agent's token. See [Authentication](auth.md).
 
 The server allows at most 512 session-feed sockets and 256 terminal sockets.
