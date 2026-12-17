@@ -6,7 +6,10 @@ import { state } from './state.js';
 export function keepChatPinned(container) {
     let top = 0, row = null, offset = 0, rowHeight = 0;
     const place = readingPlace(container);
-    const size = () => window.__coralTextSize?.get();
+    // Root text can change independently of the Settings control.
+    const size = () => getComputedStyle(document.documentElement).fontSize;
+    const landscape = () => window.innerWidth > window.innerHeight;
+    let wide = landscape(), rotating = false;
     let width = window.innerWidth, textSize = size();
     let restoring = false;
     const changing = () => typeof ResizeObserver !== 'undefined' && (width !== window.innerWidth || textSize !== size());
@@ -36,8 +39,10 @@ export function keepChatPinned(container) {
     function align() {
         if (state.autoScroll) container.scrollTop = container.scrollHeight;
         else if (row?.parentElement === container && row.offsetHeight) {
-            // a row cut by the top keeps the same share of it above the top, not the same px: turned to landscape a message is shorter and would go off the top (task #27252)
-            const r = row.getBoundingClientRect(), off = offset < 0 && rowHeight ? offset * r.height / rowHeight : offset;
+            // Preserve pixels through zoom. Use the fraction for rotation (#27252)
+            // or when shrinking the row would put it entirely above the viewport.
+            const r = row.getBoundingClientRect();
+            const off = offset < 0 && rowHeight && (rotating || -offset >= r.height) ? offset * r.height / rowHeight : offset;
             container.scrollTop += r.top - container.getBoundingClientRect().top - off;
         }
         top = container.scrollTop;
@@ -46,23 +51,28 @@ export function keepChatPinned(container) {
         place.back();
         if (!container.clientHeight) return;
         if (changing() || restoring) {
+            if (!restoring) rotating = wide !== landscape();
+            wide = landscape();
             width = window.innerWidth;
             textSize = size();
             align();
             // Native pageZoom resizes the window directly. WKWebView may defer
             // animation frames and ResizeObserver while the app is occluded.
-            if (window._coralAppZoom) return;
+            if (window._coralAppZoom) { rotating = false; remember(); return; }
             // The browser can still apply its own scroll adjustment after layout.
             if (!restoring) {
                 restoring = true;
                 requestAnimationFrame(() => {
                     restoring = false;
                     align();
+                    rotating = false;
                     remember();
                 });
             }
         } else {
-            if (state.autoScroll) align();
+            // A font or picture above the reader can settle after the resize.
+            // Leave a scroll that has not delivered its event yet alone.
+            if (state.autoScroll || container.scrollTop === top) align();
             remember();
         }
     };
