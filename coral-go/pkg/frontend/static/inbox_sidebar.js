@@ -2204,19 +2204,20 @@ function backToSaved() { if (history.state?.[SAVED_ENTRY]) history.back(); else 
 // The tab is read once nav.js has answered the entry (task #27171): from the board or a chat Open went to, the router draws the Inbox's Saved first, and only then is the message put back.
 let savedPop = 0;
 window.addEventListener('popstate', () => {
-    const seq = ++savedPop, want = history.state?.[SAVED_ENTRY];
+    const seq = ++savedPop, want = history.state?.[SAVED_ENTRY], at = location.pathname + location.search;
+    const moved = () => location.pathname + location.search !== at; // the person went on from this entry (a tab, a link): this Back is done, whatever comes later is theirs
     const settle = () => {
-        if (seq !== savedPop || document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
+        if (seq !== savedPop || moved() || document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
         if (!want) { if (page?.kind === 'saved') showSaved(page.id); return; }
         requestAnimationFrame(() => {
-            if (seq !== savedPop || document.body.getAttribute('data-nav-tab') !== 'hub-inbox' || history.state?.[SAVED_ENTRY] !== want) return;
+            if (seq !== savedPop || moved() || document.body.getAttribute('data-nav-tab') !== 'hub-inbox' || history.state?.[SAVED_ENTRY] !== want) return;
             if ($('group-table-view')?.dataset.group !== 'hub-inbox:saved') { setGroup('saved'); openGroupTable('hub-inbox', 'saved'); } // the folder behind it is Saved again, not the Chats an agent message's Open drew (task #27171)
             if (!(page?.kind === 'saved' && page.id === want)) openSavedPage(want);
         });
     };
     // A turn later nav.js has read the entry: the same place is this module's alone (no route change comes). A new place is drawn before a 'coral:route-changed' (one can come
     // earlier, still on the old tab), and settling again then puts the message back over the folder the router drew (the check above makes a repeat do nothing)
-    const drawn = () => { if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return; document.removeEventListener('coral:route-changed', drawn); settle(); };
+    const drawn = () => { if (seq !== savedPop || moved()) { document.removeEventListener('coral:route-changed', drawn); return; } /* a tab tapped after Back to Agents is not this Back (UI Accessibility on 5340c46d42: it closed the held message) */ if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return; document.removeEventListener('coral:route-changed', drawn); settle(); };
     document.addEventListener('coral:route-changed', drawn); setTimeout(() => document.removeEventListener('coral:route-changed', drawn), 5000);
     setTimeout(settle);
 });
@@ -2349,8 +2350,9 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         const route = routeForFolder(pageGroup());
         if (route && !currentRoute()?.view.startsWith('inbox-')) note({ ...route, id: page.project, ...(page.id ? { item: page.id } : {}) });
         if (page.kind === 'saved') { // a saved message held while another tab was used: Saved's address again, marked as the message's entry, so the first Back goes to that tab, not to an entry that looks the same (task #27171)
+            const held = page.id; // read before noteFolder: its route change is heard at once, and a listener there may close the message
             noteFolder('saved');
-            if (location.pathname === inboxFolderPath('saved') && history.state?.[SAVED_ENTRY] !== page.id) history.replaceState({ ...history.state, [SAVED_ENTRY]: page.id }, '', location.pathname + location.search);
+            if (page?.kind === 'saved' && page.id === held && location.pathname === inboxFolderPath('saved') && history.state?.[SAVED_ENTRY] !== held) history.replaceState({ ...history.state, [SAVED_ENTRY]: held }, '', location.pathname + location.search);
         }
         return;
     } // the tab returns to its open item
