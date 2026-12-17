@@ -30,8 +30,8 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Fetch.enable({ patterns: [{ urlPattern: `*/api/artifacts/cccccccc*`, requestStage: 'Request' }] });
         await api(`/api/board/${B}/subscribe`, { subscriber_id: 'Writer', job_title: 'Writer' });
-        for (let i = 0; i < 40; i++) await api(`/api/board/${B}/messages`, { subscriber_id: 'Writer', content: `Post ${i}: ${'the next slice is ready for the gate. '.repeat(1 + (i % 3))}${i % 4 === 0 ? `\n\n![shot ${i}](coral://artifacts/${HEX(i)})` : ''}` });
-        for (const [w, h, mobile, dock] of [[390, 844, true, 390], [1280, 900, false, 420]]) for (const scenario of ['chat', 'table', 'clipped', 'resize']) {
+        for (let i = 0; i < 40; i++) await api(`/api/board/${B}/messages`, { subscriber_id: 'Writer', content: `Post ${i}: ${'the next slice is ready for the gate. '.repeat(i === 20 ? 7 : 1 + (i % 3))}${i % 4 === 0 ? `\n\n![shot ${i}](coral://artifacts/${HEX(i)})` : ''}${i === 20 ? '\n\nNotes after the picture.' : ''}` });
+        for (const [w, h, mobile, dock] of [[390, 844, true, 390], [1280, 900, false, 420]]) for (const scenario of ['chat', 'table', 'clipped', 'below', 'resize']) {
             const view = scenario === 'table' ? 'table' : 'chat';
             const what = `${w} ${scenario}${view === 'table' ? ', an opened row above' : ''}`;
             hold = true;
@@ -48,19 +48,26 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
                 await ev(framesJs(5));
             }
             await ev(`(() => { const s = document.querySelector('${MSGS}'); s.scrollTop = Math.round((s.scrollHeight - s.clientHeight) * 0.5); return true; })()`); await ev(framesJs(5));
-            if (scenario === 'clipped') {
-                // Leave the start of the post above the viewport, with its unloaded picture still in view.
-                await ev(`(() => {
-                    const s = document.querySelector('${MSGS}'), r = ${PICS}[5].closest('.mb-message');
-                    s.scrollTop += r.getBoundingClientRect().top - s.getBoundingClientRect().top + 32;
-                    return true;
+            // In the same clipped post, read either just past the picture or in the text before it.
+            // In both positions the next post also starts in view (#27113, #27462).
+            let textRow;
+            if (scenario === 'clipped' || scenario === 'below') {
+                const below = scenario === 'below';
+                const id = await ev(`(() => {
+                    const s = document.querySelector('${MSGS}'), img = ${PICS}[5], r = img.closest('.mb-message');
+                    const y = ${below} ? r.querySelector('.mb-message-body').getBoundingClientRect().top + 12 : img.getBoundingClientRect().top + 4;
+                    s.scrollTop += y - s.getBoundingClientRect().top;
+                    return r.dataset.messageId;
                 })()`);
                 await ev(framesJs(5));
                 check(await ev(`(() => {
-                    const top = document.querySelector('${MSGS}').getBoundingClientRect().top, img = ${PICS}[5];
-                    const r = img.closest('.mb-message').getBoundingClientRect();
-                    return r.top < top && r.bottom > top && !img.complete;
-                })()`), `${what}: the clipped post has a pending picture`);
+                    const box = document.querySelector('${MSGS}').getBoundingClientRect(), img = ${PICS}[5];
+                    const row = img.closest('.mb-message'), r = row.getBoundingClientRect();
+                    return r.top < box.top && r.bottom > box.top && !img.complete &&
+                        row.nextElementSibling.getBoundingClientRect().top < box.bottom &&
+                        (${below} ? img.getBoundingClientRect().top > box.top + 30 : img.getBoundingClientRect().top < box.top);
+                })()`), `${what}: the clipped post has a pending picture on the expected side of the reading position`);
+                if (below) textRow = { id, ...await at(id) };
             }
             if (scenario === 'resize') {
                 // Only text rows rewrap. The picture rows alone cannot signal this panel resize.
@@ -75,7 +82,7 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
                 const moved = await at(prior.id);
                 check(Math.abs(moved.y + moved.st - prior.y - prior.st) > 2, `${what}: text rewrapped before the pictures arrived`, { prior, moved });
             }
-            const before = await reading();
+            const before = textRow || await reading();
             const pics = await ev(`(() => { const s = document.querySelector('${MSGS}').getBoundingClientRect().top; const p = ${PICS}; return { all: p.length, above: p.filter(i => i.getClientRects().length && i.getBoundingClientRect().top < s).length, loaded: p.filter(i => i.complete && i.naturalWidth).length, held: ${held.length} }; })()`);
             if (!before || before.st < 200) { problems.push(`${what}: the panel did not scroll ${JSON.stringify(before)}`); continue; }
             await release();
