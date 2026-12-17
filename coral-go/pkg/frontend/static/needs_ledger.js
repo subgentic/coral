@@ -11,6 +11,7 @@ const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const P = await importOnce('./people.js'); // who made the goal and the tasks (task #25389)
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { isPhoneLayout } from './phone_layout.js';
+import { liveAgentOf } from './agent_live.js';
 const [{ groupBody, setFold, swapRows, taskState, rebind, rowTime }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
@@ -22,11 +23,13 @@ let groupBodyId = 0;
  * layout, read again at once by the fold buttons). built: each row's markup when it was made; a goal's group keeps its id, so its head's markup is the same. */
 /* inputs: what each row was made from (task #27239). A row whose model, layout and time words are what its row on the page was made from is that row: it is not made again only to be
  * compared (at 390, 345 rows made for each new question were half of a ~700 ms task under a stress run's x4). Callbacks are not part of it (rebind gives the row this draw's); a node in the model
- * is its markup. A row whose inputs changed is made and compared as before (built). */
+ * is its markup. A row whose inputs changed is made and compared as before (built). Whether the row's agent is running is an input (QA Reviewer 2, task #27239 round 1): the agent circle
+ * opens the running session's chat (markAgent), so a start, a wake or a restart under a new session makes the row again. */
 const inputs = new WeakMap();
 function inputOf(m, more) {
     const doc = document.documentElement, mm = q => !!globalThis.matchMedia?.(q).matches;
-    try { return JSON.stringify([m, more, isPhoneLayout(), mm('(pointer: coarse)'), mm('(hover: none)'), doc.getAttribute('data-row-size'), m.time?.at ? rowTime(m.time.at) : ''], (k, v) => typeof v === 'function' ? undefined : v instanceof Node ? (v.outerHTML ?? v.textContent) : v); } catch { return null; }
+    try { const live = m.agent?.name && !m.agent.run ? liveAgentOf(m.agent.name, { board: m.agent.board, session: m.agent.session })?.session_id || '' : '';
+        return JSON.stringify([m, more, live, isPhoneLayout(), mm('(pointer: coarse)'), mm('(hover: none)'), doc.getAttribute('data-row-size'), m.time?.at ? rowTime(m.time.at) : ''], (k, v) => typeof v === 'function' ? undefined : v instanceof Node ? (v.outerHTML ?? v.textContent) : v); } catch { return null; }
 }
 const built = new WeakMap(), bodyIds = new Map(), glossed = new WeakMap(), stories = new WeakMap(); // stories: a task head's story under it
 const bodyIdOf = key => { let id = bodyIds.get(key); if (!id) { if (bodyIds.size >= 2000) bodyIds.clear(); bodyIds.set(key, id = `needs-goal-body-${++groupBodyId}`); } return id; };
