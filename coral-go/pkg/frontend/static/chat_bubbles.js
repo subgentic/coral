@@ -12,7 +12,7 @@ export function makeBubble(className, html) {
     div.className = className;
     div.innerHTML = html;
     labelCodeBlocks(div);
-    if (div.querySelector('.message-text pre')) importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(div)).catch(() => {});
+    if (div.querySelector('.message-text :is(pre,td)')) importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(div)).catch(() => {});
     linkifyRefs(div);
     if (/(task|goal)\s+#\d{3}/i.test(div.textContent)) importOnce('./chat_task_refs.js').then(m => m.linkTaskRefs(div)).catch(() => {}); // task and goal numbers become links (#21818)
     return div;

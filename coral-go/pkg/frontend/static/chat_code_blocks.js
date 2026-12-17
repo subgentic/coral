@@ -1,4 +1,4 @@
-// Code controls load with the first code block; their behavior is unchanged.
+// Code controls load with the first code block or table of a chat reply; their behavior is unchanged.
 import { copyText, showToast } from './utils.js';
 
 // Swap a copy button's icon to a check for a moment after copying.
@@ -15,6 +15,7 @@ export function flashCopied(btn) {
 
 // A chat reply's code blocks, or another rendered text's (sel: a Markdown file's, task #26900): each gets one wrapper, so a second pass over a redrawn root adds no second set.
 export function addCodeCopyButtons(root, sel = ".message-text pre") {
+    keepWholeInCells(root);
     for (const pre of root.querySelectorAll(sel)) {
         if (pre.parentElement.classList.contains("code-block")) continue;
         const wrap = document.createElement("div");
@@ -24,6 +25,20 @@ export function addCodeCopyButtons(root, sel = ".message-text pre") {
         wrap.insertAdjacentHTML("beforeend", `<span class="code-scroll-hint" hidden>Scrolls sideways</span><button type="button" class="code-wrap-btn" title="Wrap long lines" aria-label="Wrap lines" aria-pressed="false">Wrap</button><button type="button" class="code-copy-btn" title="Copy code" aria-label="Copy code"><span class="material-icons" aria-hidden="true">content_copy</span></button>`);
         wireCodeBlocks();
         requestAnimationFrame(() => syncCodeScroll(wrap)); // the hint is drawn once the block has its width (#10533)
+    }
+}
+
+// A date or a link in a chat table's cell stays on one line (task #27340): the browser may break it at a '-', '/' or '?', so a narrow column cut "2026-" / "01" and a long link into pieces.
+// Its column widens instead and the table scrolls sideways.
+function keepWholeInCells(root) {
+    for (const cell of root.querySelectorAll('.message-text td')) {
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT), texts = [];
+        while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('nobr')) texts.push(walker.currentNode);
+        for (const node of texts) {
+            const parts = node.data.split(/(\d{4}-\d{2}-\d{2}|https?:\/\/\S+)/);
+            if (parts.length < 2) continue;
+            node.replaceWith(...parts.map((part, i) => { if (i % 2 === 0) return part; const whole = document.createElement('nobr'); whole.textContent = part; return whole; }));
+        }
     }
 }
 
