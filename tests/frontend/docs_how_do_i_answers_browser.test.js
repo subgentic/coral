@@ -10,6 +10,7 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install } = await connect();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the Agent reference; Person/default coverage is in docs_audience_browser.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 820, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`localStorage.setItem('coral-sidebar-groups-docs', '[]'); true`); // both groups open: a first-time reader has For developers folded (docs_first_look_browser, #11401)
@@ -33,7 +34,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(async s => { const d = await fetch('/api/settings').then(r => r.json()); s.state.settings = d.settings; return import((window.__coralStatic || '/static/') + 'modals.js'); }).then(m => m.showSettingsModal('agents')).then(() => true)`);
         await waitFor(`(() => { const s = document.getElementById('settings-permission-mode'), r = s && s.closest('.sv-row'); return !!r && r.getClientRects().length > 0; })()`, 'the permission row', 10000); // the row, not the select: once the mode list is laid out it replaces the select with its own rows (the select is display:none then), a race this wait must not depend on (#16178)
         const link = await ev(`(() => { const a = document.getElementById('settings-permission-mode').closest('.sv-row').querySelector('a.sv-learn'); return a && { href: a.getAttribute('href'), label: a.getAttribute('aria-label') }; })()`);
-        assert.deepEqual(link, { href: '/docs/how-do-i', label: 'Learn more about Default permission mode, in Docs' }, 'Learn more is a link into Docs');
+        assert.deepEqual(link, { href: '/docs/how-do-i?audience=agent', label: 'Learn more about Default permission mode, in Docs' }, 'Learn more is a link into Docs');
         await ev(`document.getElementById('settings-permission-mode').closest('.sv-row').querySelector('a.sv-learn').click(); true`);
         await waitFor(`location.pathname === '/docs/how-do-i' && [...document.querySelectorAll('#docs-content h2')].some(h => h.textContent.trim() === 'What the permission modes allow')`, 'the answer opens in Docs', 12000);
         const inView = await ev(`(() => { const h = [...document.querySelectorAll('#docs-content h2')].find(e => e.textContent.trim() === 'What the permission modes allow'), r = h.getBoundingClientRect(), box = document.getElementById('docs-content').getBoundingClientRect(); return r.top >= box.top - 2 && r.top < box.bottom; })()`);

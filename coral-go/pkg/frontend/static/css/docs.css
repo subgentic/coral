@@ -139,7 +139,7 @@
     #docs-view[data-phone-item] #mobile-docs-list { display: none; }
     #docs-view[data-phone-item] .docs-page { display: flex; flex-direction: column; }
     #docs-view[data-phone-item] #docs-content { order: 1; }
-    #docs-view[data-phone-item] :is(.docs-toolbar, .docs-toolbar-hint) { order: 2; padding-inline: 16px; } /* an open topic is a drill-down: its bar is the first thing on the screen, and the "Copy docs line" block is after the text, not above the bar (#11314) */
+    #docs-view[data-phone-item] :is(.docs-toolbar, .docs-toolbar-hint) { order: 0; padding-inline: 16px; } /* Person / Agent and Copy docs stay above every topic, including the phone drill-down (#27328). */
     #docs-view .docs-phone-back { display: inline-flex; align-items: center; min-height: var(--control-touch-height, 44px); }
     #docs-content .phone-title-row > h1 { margin: 0; padding: 0; border: 0; font-size: var(--fs-xl); font-weight: var(--fw-strong); line-height: var(--lh-label); } /* the topic's title is the bar's title, the same size as every detail page's (QA nit on #11312) */
     #docs-content .phone-title-row { position: sticky; top: 0; z-index: 2; background: var(--bg-primary); } /* the way back stays on screen down a long answer (#10908) */
@@ -159,3 +159,16 @@
 .docs-content .doc-hit { background: var(--bg-hover); box-shadow: -4px 0 0 var(--accent); border-radius: 2px; }
 
 .docs-page:has(#docs-content .empty-state) .docs-toolbar-hint { display: none; } /* no hint about agents over the line that says to pick a topic (#10736) */
+
+/* Native radios keep keyboard and screen-reader semantics for the two audiences. */
+.docs-audience { display:flex; gap:2px; padding:3px; margin:0; min-width:0; border:1px solid var(--border); border-radius:var(--radius-md); }
+.docs-audience[hidden] { display:none; }
+.docs-audience label { position:relative; cursor:pointer; }
+.docs-audience span { display:block; border:1px solid transparent; padding:7px 12px; border-radius:var(--radius-xs); color:var(--text-secondary); }
+.docs-audience input:checked + span { border-color:var(--accent-dim); background:var(--accent-dim); color:var(--text-on-accent); font-weight:var(--fw-strong); }
+.docs-audience input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+.docs-audience input:disabled + span { opacity:.5; cursor:default; }
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .docs-audience span { min-height:44px; box-sizing:border-box; display:flex; align-items:center; }
+}

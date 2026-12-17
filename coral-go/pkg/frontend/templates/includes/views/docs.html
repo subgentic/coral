@@ -7,10 +7,16 @@
         <div class="docs-toolbar">
             <button type="button" id="docs-back" class="back-link" data-on-click="sgroup-open" data-kind="docs" data-group="" hidden></button>
             <button type="button" id="docs-phone-back" class="back-link docs-phone-back" data-on-click="docs-phone-back"><span>&larr; Docs</span></button>
+            <fieldset class="docs-audience" id="docs-audience" hidden aria-describedby="docs-audience-note">
+                <legend class="sr-only">Documentation audience</legend>
+                <label><input class="sr-only" type="radio" name="docs-audience" value="person" checked><span>Person</span></label>
+                <label><input class="sr-only" type="radio" name="docs-audience" value="agent"><span>Agent</span></label>
+            </fieldset>
             <button type="button" class="btn btn-small" id="docs-copy-agent-line" data-on-click="docs-copy-agent-line" title="Copies one line you can paste to an agent so it can read these docs">
                 <span class="material-icons" aria-hidden="true">content_copy</span> Copy docs line for agents
             </button>
         </div>
+        <p class="docs-toolbar-hint" id="docs-audience-note" hidden></p>
         <p class="docs-toolbar-hint">Paste it to an agent: it reads these docs with <code>coral-agent docs</code>.</p>
         <p id="docs-status" class="sr-only" role="status" aria-live="polite"></p>
         <article class="docs-content prose prose-doc" id="docs-content"></article>

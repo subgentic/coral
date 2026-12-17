@@ -29,6 +29,7 @@ const BASE = require('./test_base').BASE;
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the Agent reference; Person/default coverage is in docs_audience_browser.
         for (const [w, h, mobile] of [[1280, 820, false], [1024, 768, false], [390, 844, true]]) {
             const at = `${w}px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

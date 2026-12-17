@@ -93,6 +93,7 @@ export function artifactRefHex(url) {
 }
 
 
+const PERSON_IMAGE_SRC = /^\/static\/(?:(?:b|bb)\/[A-Za-z0-9_-]+\/)?agent_docs\/people\/img\/[a-z0-9][a-z0-9_-]*\.(?:svg|webp)$/;
 const DOC_IMAGE_SRC = /^\/static\/(?:(?:b|bb)\/[A-Za-z0-9_-]+\/)?docs-img\/[a-z0-9][a-z0-9-]*\.png$/;
 
 // Images in agent, board and chat content never load from elsewhere (#3515): a remote image
@@ -115,7 +116,7 @@ function installSanitizerHooks() {
                 node.setAttribute('src', ++_imgs > 24 ? 'data:,' : _artifactSrc ? _artifactSrc(hex) : `/api/artifacts/${hex}?v=2`); // past the 24th picture the source is empty: it fails at once and the lazy code turns it into a link
                 node.setAttribute('data-artifact', hex);
                 node.setAttribute('loading', 'lazy'); node.setAttribute('decoding', 'async');
-            } else if (!/^(?:data:image\/|blob:)/i.test(src) && !DOC_IMAGE_SRC.test(src)) {
+            } else if (!/^(?:data:image\/|blob:)/i.test(src) && !DOC_IMAGE_SRC.test(src) && !PERSON_IMAGE_SRC.test(src)) {
                 node.removeAttribute('src');
                 node.setAttribute('data-blocked-src', src);
             }

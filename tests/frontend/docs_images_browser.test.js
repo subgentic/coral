@@ -29,7 +29,12 @@ const { coralReady } = require('./helpers/wait');
         for (const [label, w, h, mobile] of [['2. Desktop', 1280, 900, false], ['3. Phone', 390, 844, true]]) {
             console.log(`${label}: the page shows its screenshots, loaded and inside the page`);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
-            await load('/docs/using-the-dashboard');
+            await load('/docs/using-the-dashboard?audience=agent');
+            const count = await ev(`document.querySelectorAll('#docs-content img').length`);
+            for (let i = 0; i < count; i++) {
+                await ev(`document.querySelectorAll('#docs-content img')[${i}].scrollIntoView()`);
+                await waitFor(`document.querySelectorAll('#docs-content img')[${i}].naturalWidth > 0`, 'lazy screenshot loads when reached', 10000);
+            }
             await ev(`window.__cspSeen = []; document.addEventListener('securitypolicyviolation', e => window.__cspSeen.push(e.violatedDirective + ' ' + e.blockedURI)); true`);
             await waitFor(`document.querySelectorAll('#docs-content img').length >= 4`, 'the page\'s screenshots', 15000);
             await waitFor(`[...document.querySelectorAll('#docs-content img')].every(i => i.complete && i.naturalWidth > 0)`, 'every screenshot loaded', 15000);

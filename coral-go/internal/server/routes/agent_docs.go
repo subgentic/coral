@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"errors"
 	"html"
 	"io"
@@ -43,10 +44,11 @@ func (h *AgentDocsHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type docEntry struct {
-		Name     string `json:"name"`
-		Title    string `json:"title"`
-		Summary  string `json:"summary,omitempty"`
-		Subtitle string `json:"subtitle,omitempty"` // the heading's words after its colon ("a user guide"): what tells two topics of one title apart (#19412)
+		Name      string `json:"name"`
+		Title     string `json:"title"`
+		Summary   string `json:"summary,omitempty"`
+		Subtitle  string `json:"subtitle,omitempty"` // the heading's words after its colon ("a user guide"): what tells two topics of one title apart (#19412)
+		HasPerson bool   `json:"has_person,omitempty"`
 	}
 
 	docs := []docEntry{} // [] when there are none, never null: the Docs tab reads null as a failed load
@@ -55,7 +57,8 @@ func (h *AgentDocsHandler) List(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		name := strings.TrimSuffix(e.Name(), ".md")
-		docs = append(docs, docEntry{Name: name, Title: docTitle(h.docsFS, e.Name(), name), Summary: docSummary(h.docsFS, e.Name()), Subtitle: docSubtitle(h.docsFS, e.Name())})
+		_, personErr := fs.Stat(h.docsFS, "people/"+e.Name())
+		docs = append(docs, docEntry{HasPerson: personErr == nil, Name: name, Title: docTitle(h.docsFS, e.Name(), name), Summary: docSummary(h.docsFS, e.Name()), Subtitle: docSubtitle(h.docsFS, e.Name())})
 	}
 	sort.Slice(docs, func(i, j int) bool {
 		// README first, then alphabetical
@@ -85,13 +88,35 @@ func (h *AgentDocsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filename := name + ".md"
+	audience := r.URL.Query().Get("audience")
+	if audience != "" && audience != "agent" && audience != "person" {
+		errBadRequest(w, "invalid docs audience")
+		return
+	}
+	if audience == "person" {
+		if _, err := fs.Stat(h.docsFS, filename); err != nil {
+			errNotFound(w, "doc not found: "+name)
+			return
+		}
+		filename = "people/" + filename
+	}
 	content, err := fs.ReadFile(h.docsFS, filename)
 	if err != nil {
 		errNotFound(w, "doc not found: "+name)
 		return
 	}
 
+	var images map[string]any
+	imageManifest := "image-sizes.json"
+	if audience == "person" {
+		imageManifest = "people/img/sizes.json"
+	}
+	if raw, err := fs.ReadFile(h.docsFS, imageManifest); err == nil {
+		_ = json.Unmarshal(raw, &images)
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
+		"images":  images,
 		"name":    name,
 		"content": string(content),
 		"path":    filepath.Join("agent_docs", filename),

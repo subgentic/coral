@@ -16,6 +16,7 @@ const { coralReady } = require('./helpers/wait');
     const robotInfo = sel => ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return null; const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), title: b.title, icon: b.querySelector('.material-icons')?.textContent, text: b.textContent.replace(/smart_toy/, '').trim(), w: Math.round(r.width), h: Math.round(r.height), within: r.right <= innerWidth + 1 && r.width > 0 }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the Agent reference; Person/default coverage is in docs_audience_browser.
         await load('/');
         const sub = await ev(`fetch('/api/board/${B}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'orch', job_title: 'Orchestrator', session_name: 'o-' + ${JSON.stringify(B)} }) }).then(r => r.status)`);
         assert.ok(sub < 300);

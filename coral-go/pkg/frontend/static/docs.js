@@ -13,6 +13,8 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 await Promise.all([loadStyles('docs.css'), loadStyles('theme_pictures.css')]); // the page's rules are not in the start's stylesheet: they arrive before it is drawn or shown (#10706)
 import { menuMove } from './menu_keys.js';
+import { browserLocal } from './safe_storage.js';
+import { storeKey } from './local_store.js';
 import { takeDocsAnswer } from './docs_answer.js';
 
 const DT = await importOnce('./data_table.js');
@@ -24,7 +26,13 @@ const docTableStates = new Map();
 export const DOCS_FOR_AGENTS = "Coral's docs for agents: run `coral-agent docs` to list the topics, `coral-agent docs <topic>` to read one (`coral-agent docs all` prints everything).";
 
 let docsList = [], docsLoaded = false; // docsLoaded: the list was read (an empty one is an answer, not a wait)
+const AUDIENCE_KEY = storeKey('docs-audience');
+let audience = browserLocal.get(AUDIENCE_KEY) === 'agent' ? 'agent' : 'person';
+let explicitAudience = null;
+let renderGeneration = 0, searchGeneration = 0;
+const audienceFor = name => (explicitAudience || audience) === 'person' && docsList.find(d => d.name === name)?.has_person ? 'person' : 'agent';
 let selectedDoc = null;
+let wantedAudience = null;
 let wantedDoc = null; // a /docs/<name> page opened before the list loaded (#3532)
 let docsQuery = '';   // the sidebar search's text, lower case
 
@@ -43,9 +51,46 @@ const titleOf = d => d.title || d.name;
 // The search reads the topics' text too (#9965: "add a member" found nothing because only titles were searched): each topic's text is read once, on the first search, and kept lower case.
 const docText = new Map(), docRaw = new Map(); let docTextLoad = null, docTextReady = false; // docRaw: the text as written, for the snippet under a hit (#10093)
 function loadDocText() {
-    if (!docTextLoad) docTextLoad = Promise.all(docsList.filter(d => d.name !== 'coral-guide').map(async d => { const c = await fetchDocContent(d.name); if (c && c.content) { docRaw.set(d.name, String(c.content)); docText.set(d.name, String(c.content).toLowerCase()); } })).then(() => { docTextReady = true; });
+    if (!docTextLoad) {
+        const generation = searchGeneration;
+        docTextLoad = Promise.all(docsList.filter(d => d.name !== 'coral-guide').map(async d => {
+            const c = await fetchDocContent(d.name);
+            if (generation === searchGeneration && c?.content) { docRaw.set(d.name, String(c.content)); docText.set(d.name, String(c.content).toLowerCase()); }
+        })).then(() => { if (generation === searchGeneration) docTextReady = true; });
+    }
     return docTextLoad;
 }
+
+function resetSearch() { searchGeneration++; docText.clear(); docRaw.clear(); docLines.clear(); docTextLoad = null; docTextReady = false; }
+
+/** Keep the preferred audience even while an agent-only topic is open. */
+function syncAudience(name) {
+    const field = document.getElementById('docs-audience');
+    if (!field) return;
+    field.hidden = !name;
+    const available = !!docsList.find(d => d.name === name)?.has_person;
+    for (const input of field.querySelectorAll('input')) {
+        input.disabled = input.value === 'person' && !available;
+        input.checked = input.value === audienceFor(name);
+    }
+    const note = document.getElementById('docs-audience-note');
+    note.hidden = !name || available;
+    note.textContent = available ? '' : 'No Person page for this topic. Showing Agent.';
+    if (!field.dataset.bound) {
+        field.dataset.bound = '1';
+        field.addEventListener('change', async event => {
+            if (!event.target.matches('input[name="docs-audience"]')) return;
+            audience = event.target.value;
+            browserLocal.set(AUDIENCE_KEY, audience);
+            explicitAudience = null;
+            resetSearch();
+            const name = selectedDoc;
+            if (name) await selectDoc(name);
+            if (docsQuery) { await loadDocText(); renderDocNav(); }
+        });
+    }
+}
+
 // The search (#10093, #10484): small words are dropped (how, do, I, to, the, on, my, use ... say nothing about which topic), the words may come in any order, a topic with ANY of the remaining words is a hit, and the
 // topics are ranked: "How do I...?" first, then the topics whose TITLE has all the words, then some of them, then the text-only hits by where a word sits (below); within a rank the topic with more of the words comes first.
 const SMALL_WORDS = new Set(['a', 'an', 'the', 'on', 'my', 'use', 'to', 'of', 'in', 'for', 'do', 'does', 'i', 'is', 'it', 'and', 'or', 'how', 'can', 'with', 'me', 'we', 'you', 'your', 'this', 'that', 'at', 'by', 'be', 'are', 'what', 'where', 'when', 'which', 'from', 'as', 'if', 'so']);
@@ -136,7 +181,7 @@ registerGroupSource('docs', {
             node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'book', kindLabel: 'Topic' },
                 label: `${g.label} topics, ${g.docs.length}`, rows: g.docs,
                 rowKey: d => d.name, rowName: titleOf, state: docTableStates.get(key),
-                open: d => selectDoc(d.name, { focusHeading: true }),
+                open: d => selectDoc(d.name, { focusHeading: true, requestedAudience: docsQuery ? (explicitAudience || audience) : null }),
                 columns: [{ key: 'doc-name', label: 'Topic', primary: true, width: 'grow', line: 1, sort: true, sortValue: titleOf, cell: d => DT.primaryButton(titleOf(d)), subtitle: d => snippetOf(d) || String(d.summary || '').trim() }],
             }).el,
             extra: { action: 'docs-copy-agent-line', label: 'Copy docs line for agents', icon: 'content_copy', title: 'Copies one line you can paste to an agent so it can read these docs' },
@@ -198,9 +243,10 @@ async function loadDocsList() {
     const wanted = wantedDoc && docsList.find(d => d.name === wantedDoc);
     if (wantedDoc && !wanted) docNotFound();
     wantedDoc = null;
-    if (wanted) selectDoc(wanted.name, { noteRoute: false });
+    if (wanted) selectDoc(wanted.name, { noteRoute: false, requestedAudience: wantedAudience });
     else if (!docsList.length) { if (content) content.innerHTML = emptyHtml('No documentation found.'); }
     else if (!isPhoneLayout()) openFirstGroupTable('docs');
+    wantedAudience = null;
     syncPhonePage();
 }
 
@@ -239,10 +285,10 @@ async function fetchDocsList() {
     }
 }
 
-async function fetchDocContent(name) {
+async function fetchDocContent(name, mode = audienceFor(name)) {
     try {
         if (name === 'coral-guide') { const r = await fetch('/static/guide/getting-started.md'); return r.ok ? { content: await r.text() } : null; }
-        return await apiFetch(`/api/agent-docs/${encodeURIComponent(name)}`);
+        return await apiFetch(`/api/agent-docs/${encodeURIComponent(name)}?audience=${mode}`);
     } catch (e) {
         console.error('Failed to fetch doc:', e);
         return null;
@@ -288,17 +334,24 @@ function docNotFound() {
 }
 
 /** Show the doc a /docs[/<name>] page names (the router already wrote the page); /docs alone is the tab's own page. */
-export function openDoc(name) {
-    if (!docsList.length) { wantedDoc = name; return; } // loading (showDocsTab): it opens this one
+export function openDoc(name, requestedAudience = null) {
+    if (!docsList.length) { wantedDoc = name; wantedAudience = requestedAudience; return; } // loading (showDocsTab): it opens this one
     const doc = name && docsList.find(d => d.name === name);
     if (name && !doc) docNotFound();
-    if (doc) { if (doc.name !== selectedDoc) selectDoc(doc.name, { noteRoute: false }); return; }
+    if (doc) { if (doc.name !== selectedDoc || explicitAudience !== requestedAudience) selectDoc(doc.name, { noteRoute: false, requestedAudience }); return; }
     if (!selectedDoc && !isPhoneLayout()) openFirstGroupTable('docs');
 }
 
-export async function selectDoc(name, { noteRoute = true, focusHeading = false } = {}) {
-    const acted = focusHeading || isPhoneLayout() || !!document.activeElement?.closest?.('#docs-content'); // a person chose this page from a link, or on a phone from the list that is gone once it opens: they are told where they landed (#7162); a wide screen's sidebar keeps its focus
+export async function selectDoc(name, { noteRoute = true, focusHeading = false, requestedAudience = null } = {}) {
+    const changingAudience = !!document.activeElement?.closest?.('#docs-audience');
+    const acted = !changingAudience && (focusHeading || isPhoneLayout() || !!document.activeElement?.closest?.('#docs-content')); // a person chose this page from a link, or on a phone from the list that is gone once it opens: they are told where they landed (#7162); a wide screen's sidebar keeps its focus
+    const previousAudience = explicitAudience || audience;
+    explicitAudience = ['agent', 'person'].includes(requestedAudience) ? requestedAudience : null;
+    if (previousAudience !== (explicitAudience || audience)) resetSearch();
     selectedDoc = name;
+    const generation = ++renderGeneration;
+    const mode = audienceFor(name);
+    syncAudience(name);
     const g = groupOfDoc(name); if (g) unfoldGroup('docs', g.key); // a topic of a folded group (an API page from a link or a route) is shown in its group
     const hadFocus = !!document.activeElement?.closest?.('#docs-nav-list'); // the list is drawn again: focus goes back to the topic that was opened
     showView('docs-view'); // a group's table may be on screen: the document is the page now
@@ -306,37 +359,50 @@ export async function selectDoc(name, { noteRoute = true, focusHeading = false }
     if (hadFocus) [...document.querySelectorAll('#docs-nav-list [data-doc]')].find(e => e.dataset.doc === name)?.focus({ preventScroll: true });
     setBackLink('docs-back', 'docs', groupOfDoc(name)); // "← Getting started": the way back to its group's table
     syncPhonePage();
-    if (noteRoute && currentRoute()?.view === 'docs') note({ view: 'docs', id: name });
+    if (noteRoute && currentRoute()?.view === 'docs') note({ view: 'docs', id: name, ...(explicitAudience ? { audience: explicitAudience } : {}) });
 
     const content = document.getElementById('docs-content');
     if (!content) return;
 
+    document.getElementById('docs-view').scrollTop = 0;
     content.innerHTML = emptyHtml('Loading\u2026');
 
-    const doc = await fetchDocContent(name);
+    const doc = await fetchDocContent(name, mode);
+    if (generation !== renderGeneration) return;
     if (!doc || !doc.content) {
-        showDocsError('Could not load this document. Check the connection to Coral, then try again.', () => selectDoc(name));
+        showDocsError('Could not load this document. Check the connection to Coral, then try again.', () => selectDoc(name, { requestedAudience }));
         return;
     }
 
     // Markdown through the dashboard's shared sanitizer and link policy (#3622 F4): a doc link is a
     // router link, a web link opens a new tab, anything else is text.
     const shown = docsList.find(d => d.name === name);
-    sayDocs(`Showing ${shown ? titleOf(shown) : name}`);
+    sayDocs(`Showing ${shown ? titleOf(shown) : name}, ${mode === 'person' ? 'Person' : 'Agent'}`);
     const html = renderDocsMarkdown(doc.content);
     if (html !== null) {
         content.innerHTML = html;
+        for (const link of content.querySelectorAll('a[href^="/docs/"]')) {
+            const url = new URL(link.getAttribute('href'), location.origin);
+            url.searchParams.set('audience', mode);
+            link.setAttribute('href', url.pathname + url.search + url.hash);
+        }
+        for (const image of content.querySelectorAll('img')) {
+            image.loading = 'lazy'; image.decoding = 'async';
+            const size = doc.images?.[image.getAttribute('src')?.split('/').at(-1)];
+            if (size?.width > 0 && size?.height > 0) { image.width = size.width; image.height = size.height; }
+        }
         wrapTables(content);
         focusableCode(content);
         titleRow(content);
-        if (name !== 'coral-guide') importOnce('./docs_agent_copy.js').then(m => m.addDocRobots(content, name)).catch(() => {}); // the robot beside each heading (#15063)
+        if (mode === 'agent' && name !== 'coral-guide') importOnce('./docs_agent_copy.js').then(m => { if (generation === renderGeneration) m.addDocRobots(content, name); }).catch(() => {}); // the robot beside each heading (#15063)
     } else {
         // Fallback: pre-formatted text
         content.innerHTML = '<pre style="white-space:pre-wrap">' + esc(doc.content) + '</pre>';
     }
 
+    if (docsQuery && !docTextReady) { await loadDocText(); if (generation !== renderGeneration) return; renderDocNav(); }
     const h1 = content.querySelector('h1');
-    if (acted && h1) { h1.tabIndex = -1; h1.focus(); } // the new page's heading takes the focus (the link they pressed is gone with the old page)
+    if (acted && h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } // the new page's heading takes the focus (the link they pressed is gone with the old page)
     if (docsQuery) openAtHit(content, name); // a search found this topic: the page opens at the sentence it found (#10484)
     else openAtAnswer(content);
 
@@ -408,7 +474,7 @@ function wrapTables(content) {
 
 // A doc in the Docs list (#3645).
 registerActions({
-    'doc-open': el => { const d = textOf(el.dataset.doc, 200); if (d) window.selectDoc(d); },
+    'doc-open': el => { const d = textOf(el.dataset.doc, 200); if (d) window.selectDoc(d, { requestedAudience: docsQuery ? (explicitAudience || audience) : null }); },
     'doc-open-key': (el, event) => {
         if (event.target === el && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { // between the topics: the one Tab stop goes with the focus (Enter and Space press the button itself)
             const all = [...document.querySelectorAll('#docs-nav-list [data-doc]')], at = all.indexOf(el);
