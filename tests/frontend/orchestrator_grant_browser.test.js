@@ -60,6 +60,12 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
             const au = await auditRegion(ev, [P], { focus: [`${P} input[name=og_enabled]`] });
             check(`${theme}: readable (4.5:1) with a focus ring (${au.checked} checked)`, au.fails.length === 0, JSON.stringify(au.fails.slice(0, 2)));
 
+            // a team another team's seat started says so (#27315); one the Operator made has no such row
+            const byRow = `${q('.sv-row[data-key=og_started_by]')}`;
+            check(`${theme}: a team the Operator made has no Started by row`, await ev(`!${byRow} || ${byRow}.hidden`));
+            await ev(`window.__og.grant.body.started_by = 'Alpha'; true`); await open(); await show();
+            check(`${theme}: a team a seat started says Started by Alpha`, await ev(`!${byRow}.hidden && /Started by/.test(${byRow}.textContent) && /Alpha/.test(${byRow}.textContent)`));
+            await ev(`delete window.__og.grant.body.started_by; true`); await open(); await show();
             // the team's Orchestrator is the seat offered when none was ever saved (#14998); the switch stays off
             check(`${theme}: the seat shows the team's Orchestrator (Boss) with nothing saved, and the switch is off`, (await ev(`${q('select[name=og_seat]')}.value`)) === SEAT && !(await ev(`${q('input[name=og_enabled]')}.checked`)));
             // on, no seat: refused in the form, nothing sent

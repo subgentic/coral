@@ -15,6 +15,7 @@ var inboxSignatureQueries = []struct{ kind, query string }{
 		(SELECT IFNULL(MAX(id), 0) FROM board_waits) || ':' || (SELECT COUNT(*) FROM board_waits WHERE status = 'active')`},
 	// Waiting on an agent: an item leaves when the asker posts anything, so any new post (the message id is the rowid: O(1)).
 	{"waiting", `SELECT IFNULL(MAX(id), 0) FROM board_messages`},
+	{"team_launches", `SELECT COUNT(*) || ':' || IFNULL(MAX(at), '') FROM board_team_child`}, // a seat started a linked team (#27315)
 	{"proposals", `SELECT COUNT(*) || ':' || IFNULL(MAX(id), 0) || ':' || IFNULL(MAX(decided_at), '') || ':' || IFNULL(MAX(claimed_at), '') FROM board_proposals`},
 	{"grants", `SELECT COUNT(*) || ':' || IFNULL(MAX(rowid), 0) || ':' || IFNULL(MAX(revoked_at), '') FROM member_grant`},
 }

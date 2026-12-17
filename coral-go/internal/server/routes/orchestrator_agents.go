@@ -71,7 +71,18 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 			errInternalServer(w, "could not read the grant")
 			return
 		}
-		writeJSON(w, http.StatusOK, g)
+		parent, _, err := h.bs.TeamParent(r.Context(), project)
+		if err != nil {
+			errInternalServer(w, "could not read who started the team")
+			return
+		}
+		if parent != "" {
+			parent = h.bs.BoardLabel(r.Context(), parent)
+		}
+		writeJSON(w, http.StatusOK, struct {
+			board.OrchGrant
+			StartedBy string `json:"started_by,omitempty"` // the team whose Orchestrator started this one (#27315)
+		}{g, parent})
 		return
 	}
 	if !operatorWrites(w, r, "change what a board's orchestrator may do") {

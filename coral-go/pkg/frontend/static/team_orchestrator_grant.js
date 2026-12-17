@@ -35,6 +35,7 @@ export function createOrchestratorGrant(team, members) {
     };
     return {
         fields: () => [
+            { key: 'og_started_by', type: 'custom', label: 'Started by', visibleWhen: v => !!v.og_started_by, render: slot => { let by = ''; return { get: () => by, set: v => { by = v || ''; slot.textContent = by; } }; } },
             { key: 'og_enabled', type: 'toggle', label: 'Let the Orchestrator manage agents', help: 'Off for a team that already exists. A new team you launch starts with it On for its Orchestrator (a team an agent or a Hub user made starts Off). On: the seat below may wake, put to sleep and restart this team\'s agents and start new ones here, within the limits. It cannot send them text, and everything it does is logged and said on the board.' },
             { key: 'og_stop_enabled', type: 'toggle', label: 'Orchestrator may archive agents (Stop)', help: 'Off for a team that already exists; a new team you launch starts with it On. On: the seat may Stop an agent: its session ends and it is archived, still on the team, and Start brings it back. To end only the current turn it uses interrupt. Requires the main switch above.', disabledWhen: v => !v.og_enabled },
             { key: 'og_teams_enabled', type: 'toggle', label: 'Orchestrator may start new teams', help: 'Off until you turn it on, and only the seat below can use it. On: the seat may start a new team in any folder on this computer except system, key and settings folders, and the two Orchestrators can message each other (messages only, no files). Its members get no more permissions than the seat has, and a new team cannot start teams or agents unless you allow it. Requires the main switch above. Turning it off leaves teams and links already made until you remove them.', disabledWhen: v => !v.og_enabled },
@@ -54,7 +55,7 @@ export function createOrchestratorGrant(team, members) {
             log = l && l.ok ? await l.json().catch(() => []) : [];
             drawLog();
             const seat = base.seat_session || defaultSeat(await members().catch(() => [])); // never chosen: the team's Orchestrator is the one offered (#14998); the switch stays the Operator's
-            return { values: { og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_teams_enabled: !!base.teams_enabled, og_max_teams: base.max_teams, og_seat: seat, og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes } };
+            return { values: { og_started_by: base.started_by || '', og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_teams_enabled: !!base.teams_enabled, og_max_teams: base.max_teams, og_seat: seat, og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes } };
         },
         bind(v) { view = v; },
         /** Saves the whole grant (the route takes it whole) and shows what the server kept. */
