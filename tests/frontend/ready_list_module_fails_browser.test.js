@@ -1,6 +1,6 @@
 // window.__coralReady still comes when the list by status cannot load (task #24814): the first draw asks for status_groups.js and ready.js's 'liveList' is marked once the rows are
 // drawn (task #24810). With the module's request failed, no redraw ever came and the page never reported ready. Here the request fails: the page must still become ready.
-// Then the request is let through: a later render must ask again and draw the list (task #27259 cached a failed load; importOnce retries it, #3116).
+// Then the request is let through: a later render must ask again and draw the list (task #27259 cached a failed load; importOnce asks again under a new URL, #3116).
 // The same for phone_cards.js at 390. Drives Chrome over CDP, one terminal agent launched through the API (an empty list never waits for the module).
 'use strict';
 
@@ -30,7 +30,7 @@ const { safePaused } = require('./helpers/paused');
             else Fetch.continueRequest({ requestId: e.requestId }).catch(() => {});
         });
         // A later render (a redraw each poll) must load the module that failed before.
-        const drawsLater = (mod, what) => waitFor(ev, `(async () => { const s = window.__coralStatic || '/static/'; (await import(s + 'list_hooks.js')).redrawLiveList(); return !!(await import(s + 'import_once.js')).loadedModule('./${mod}'); })()`, what, { timeout: 8000, soft: true });
+        const drawsLater = (mod, what) => waitFor(ev, `(async () => { const s = window.__coralStatic || '/static/'; (await import(s + 'list_hooks.js')).redrawLiveList(); return !!(await import(s + 'import_once.js')).loadedModule('./${mod}'); })()`, what, { soft: true });
         await Network.setCacheDisabled({ cacheDisabled: true });
         const loaded0 = Page.loadEventFired();
         await Page.navigate({ url: BASE + '/agents' }); await loaded0;
