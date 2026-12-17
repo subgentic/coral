@@ -23,7 +23,7 @@ All fields are optional. Values apply to every agent unless overridden at the ag
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `agent_type` | string | `"claude"` | CLI to use: `"claude"`, `"codex"`, `"agy"` (Antigravity), or `"pi"`. **In v1.0.8 any other value silently falls back to `"claude"`** — fixed in the repo (unreleased), where an unknown value is rejected. Omitting the field still means `claude`. |
+| `agent_type` | string | `"claude"` | CLI to use: `"claude"`, `"codex"`, `"agy"` (Antigravity), `"pi"`, `"opencode"` or `"hermes"`. `gemini` and `antigravity` are accepted aliases; `terminal` starts a plain terminal. The launch handler rejects an unsupported type with 400. Omitting the field still means `claude`. Hermes is not available on Windows. |
 | `model` | string | CLI default | Model identifier, vendor-specific (e.g. `"opus"`, `"sonnet"`, `"gemini-3.8-flash-high"`). |
 | `capabilities` | object | none | Capabilities (`allow`/`deny`) translated to the agent CLI's own permissions at launch (see [Capabilities](#capabilities)). |
 | `flags` | string[] | `[]` | Extra CLI flags passed to every agent. |

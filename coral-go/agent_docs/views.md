@@ -1,5 +1,7 @@
 # Views API
 
+Agents can prepare view source for the Operator, but cannot use the dashboard-only write API below. Do not substitute an Operator credential to bypass that restriction.
+
 > Create custom dashboard tabs with HTML and system prompts.
 
 Custom views allow users to create additional dashboard tabs with custom HTML content and system prompts. Views are stored in the SQLite database.
