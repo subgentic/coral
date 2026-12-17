@@ -37,12 +37,13 @@ export async function openingReview(team, hex) {
 }
 
 /** The team's row for the artifact and the state of its review: pending, changes, approved or reviewed (the old Mark reviewed); null when it was never for review. */
-export async function reviewStateOf(team, hex, { fresh = false, opening } = {}) {
+export async function reviewStateOf(team, hex, { fresh = false, opening, onPending } = {}) {
     const row = await (opening || openingReview(team, hex));
     if (!row) return null;
     const tags = row.tags || [];
     if (!['approved', 'for review', 'reviewed'].some(t => tags.includes(t))) return null;
     const state = tags.includes('approved') ? 'approved' : tags.includes('for review') ? (tags.includes('changes requested') ? 'changes' : 'pending') : 'reviewed';
+    if (state === 'pending') onPending?.();
     return { row, state, at: row.review?.at || '', newer: standaloneShare(row) ? null : await (await importOnce('./artifact_version_list.js')).newerOf(team, hex, { fresh }) };
 }
 
@@ -592,7 +593,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
             keepWords();
             legacyDecision = null; legacyComment = null;
             const g = ++gen; tray.clear(); clearProgress(); sending = false; text.readOnly = false; syncSend(); show(null); sendCtx = null; syncSendItem(); if (!opts.switched) done = false;
-            const guessed = !!opts.review && !decisionNeedsPerson(opts.server); // a Needs-you row: its status line is there from the first frame (task #26939), and the answer replaces it
+            let guessed = !!opts.review && !decisionNeedsPerson(opts.server); // a Needs-you row: its status line is there from the first frame (task #26939), and the answer replaces it
             if (guessed) { stateEl.textContent = 'Waiting for your review'; stateEl.hidden = false; drawEarlier(typeof opts.review === 'object' ? opts.review : null); } // and its earlier versions, as the row counts them
             const unguess = () => { if (guessed && g === gen && !cur) { stateEl.textContent = ''; stateEl.hidden = true; drawEarlier(null); } };
             const settled = () => d.dispatchEvent(new CustomEvent('av-review')); // the review's state is known: the version picker follows a review that waits on the person (task #23425); not on the quiet clear above, which would hide it on each version switch
@@ -600,7 +601,15 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
             const team = identityKey(opts.server, opts.board);
             let s = null;
             let failed = false;
-            try { s = await withinSeconds(reviewStateOf(team, hex, { opening: opts.opening }), REVIEW_STATE_SECONDS); } catch { s = null; failed = true; } // a read that fails or never answers is not 'not for review': the viewer says so, with Retry (task #26584)
+            // The scoped row confirms a pending review before the version check finishes.
+            // Show only its status here. Actions still need the current version (#27485).
+            const onPending = () => {
+                if (g !== gen || failed || guessed || decisionNeedsPerson(opts.server)) return;
+                guessed = true;
+                stateEl.textContent = 'Waiting for your review';
+                stateEl.hidden = false;
+            };
+            try { s = await withinSeconds(reviewStateOf(team, hex, { opening: opts.opening, onPending }), REVIEW_STATE_SECONDS); } catch { s = null; failed = true; } // a read that fails or never answers is not 'not for review': the viewer says so, with Retry (task #26584)
             if (g !== gen) return;
             if (failed) { unguess(); settled(); return { failed: true }; }
             sendCtx = { team, hex, server: opts.server, filename: opts.filename || '', inReview: !!s && (s.state === 'pending' || s.state === 'changes') }; syncSendItem();
