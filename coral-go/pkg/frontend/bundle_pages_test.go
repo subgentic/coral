@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"io/fs"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,54 @@ import (
 
 // pageModules is a hand list (task #27550): a module a listed module awaits as it is evaluated runs on that page's first visit too, so the page must list it.
 // One left out has no label: it stays a file of its own and is fetched one round trip after the module that asks for it.
+// notOnFirstVisit are awaits at module scope that a page's first visit does not reach, each with its condition.
+var notOnFirstVisit = map[string]string{
+	"automations_cloud.js": "automations.js awaits it only when isCloud(): a page served through a Hub",
+}
+
+func TestPageModulesListEveryLazyModuleTheirModulesAwait(t *testing.T) {
+	b, static := realBundle(t)
+	startup := map[string]bool{"app.js": true}
+	for _, m := range b.Modules {
+		startup[m] = true
+	}
+	isLazy := map[string]bool{}
+	for _, m := range lazyModules(static, startup) {
+		isLazy[m] = true
+	}
+	checked := 0
+	for _, pg := range pageModules {
+		listed := map[string]bool{}
+		for _, m := range pg.modules {
+			listed[m] = true
+		}
+		if entry := pageEntries[pg.page]; entry != "" && !listed[entry] {
+			t.Errorf("the %s page does not list its entry %s", pg.page, entry)
+		}
+		for _, m := range pg.modules {
+			if !isLazy[m] {
+				if !startup[m] {
+					t.Errorf("the %s page lists %s, which is not a module of the tree (renamed or removed?)", pg.page, m)
+				}
+				continue
+			}
+			src, err := fs.ReadFile(static, m)
+			if err != nil {
+				t.Fatalf("read %s: %v", m, err)
+			}
+			for _, d := range awaitedModules(string(src)) {
+				checked++
+				if isLazy[d] && !listed[d] && notOnFirstVisit[d] == "" {
+					t.Errorf("the %s page lists %s, which awaits %s as it is evaluated, but not %s: add it to that page in bundle_pages.go", pg.page, m, d, d)
+				}
+			}
+		}
+	}
+	if checked < 50 {
+		t.Fatalf("only %d awaits read across the page lists: the scan proves little", checked)
+	}
+}
+
 // The cover TestInboxPreload* gave before the split (task #26702, restored on the page map by task #27550): a cold Inbox open asks for the modules it imports
 // from a .then or a call (inboxColdModules) and their module-scope stylesheets as inbox_sidebar.js is asked for, not one request after the module that needs them.
 func TestInboxEntryHintsItsColdModules(t *testing.T) {
