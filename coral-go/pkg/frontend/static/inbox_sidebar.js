@@ -2339,6 +2339,12 @@ export async function openInboxGroup(name) {
 function restoreGoalList() {
     const table = $('group-table-view');
     if (!table || !goalOpener) return;
+    const tracker = table.querySelector('.goal-decision-tracker[aria-busy]');
+    if (tracker) {
+        const active = document.activeElement;
+        tracker.addEventListener('coral:goals-built', () => { if (document.activeElement === active && tracker.isConnected) restoreGoalList(); }, { once: true });
+        return;
+    }
     table.querySelector(`.goal-decision-card[data-goal-key="${CSS.escape(JSON.stringify([goalOpener.team, goalOpener.id]))}"] .goal-decision-toggle`)?.focus({ preventScroll: true });
     table.scrollTop = goalScroll;
 }
