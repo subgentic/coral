@@ -122,7 +122,7 @@ def script(pkgs, suites):
         parts.append("(cd coral-go && SHARD_TIMEOUT=45m sh tools/test_pkg_sharded.sh ./internal/server/routes 2)")
     if suites:
         blob = base64.b64encode(gzip.compress("\n".join(suites).encode())).decode()
-        parts.append(f'L=$(mktemp) && echo {blob} | base64 -d | gunzip > "$L" && (cd tests/frontend && node run_cdp_suites.mjs --shards 4 --retries 0 --only-file "$L"); rm -f "$L"')
+        parts.append(f'L=$(mktemp) && echo {blob} | base64 -d | gunzip > "$L" && (cd tests/frontend && node run_cdp_suites.mjs --shards 4 --retries 0 --only-file "$L"); rc=$?; rm -f "$L"; [ $rc = 0 ] || exit $rc')
     return "; ".join(parts)
 
 
@@ -131,14 +131,15 @@ class RunError(Exception):
 
 
 def ran(rc, log, pkgs, suites):
-    """Did the set actually run? rc 0 yes; otherwise the log must show the runner's own result lines (a red run exits non-zero too)."""
-    if rc == 0:
-        return True
+    """Did the set actually run? Whatever the exit code (a script ending in rm exits 0 even when the runner never started), the log must show
+    the runner's own result: 'N/N suites passed' for browser suites, ok/FAIL/--- lines for Go packages."""
+    if not (suites or pkgs):
+        return rc == 0
     if suites and not re.search(r"\d+/\d+ suites passed", log):
         return False
     if pkgs and not re.search(r"^(ok|FAIL|---|panic)\b|\[build failed\]", log, re.M):
         return False
-    return bool(suites or pkgs)
+    return True
 
 
 def run_once(wt, sha, pkgs, suites, resource):
