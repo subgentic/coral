@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/cloud"
 )
 
@@ -72,6 +74,7 @@ func (h *SessionsHandler) LaunchLinkedTeam(w http.ResponseWriter, r *http.Reques
 	}
 	folder, problem := linkedTeamFolder(req.WorkingDir, h.cfg.CoralDir())
 	if problem != "" {
+		h.sayLinkedTeam(r.Context(), project, h.orchActor(seat), name, false, "the folder was refused: "+problem)
 		orchRefusal(w, http.StatusBadRequest, "folder_refused", problem)
 		return
 	}
@@ -131,6 +134,7 @@ func (h *SessionsHandler) LaunchLinkedTeam(w http.ResponseWriter, r *http.Reques
 	var out map[string]any
 	_ = json.Unmarshal(cw.body.Bytes(), &out)
 	if cw.status != http.StatusOK || out["ok"] != true {
+		h.sayLinkedTeam(context.WithoutCancel(r.Context()), project, actor, name, false, linkedFailure(prepareErr, out))
 		if child != "" { // reserved, and nobody started: the link and the slot go back
 			clean := context.WithoutCancel(r.Context())
 			if parentID != "" && childID != "" {
@@ -160,6 +164,41 @@ func (h *SessionsHandler) LaunchLinkedTeam(w http.ResponseWriter, r *http.Reques
 		_, _ = w.Write(cw.body.Bytes())
 		return
 	}
+	started := 0
+	members, _ := out["agents"].([]any)
+	for _, m := range members {
+		if e, _ := m.(map[string]any); e != nil && e["error"] == nil {
+			started++
+		}
+	}
+	h.sayLinkedTeam(context.WithoutCancel(r.Context()), project, actor, name, true, agentCount(started)+" in "+folder)
 	out["linked"] = true
 	writeJSON(w, http.StatusOK, out)
+}
+
+// linkedFailure is why a linked team did not start, in the words the parent's board and log say (#27315).
+func linkedFailure(prepareErr error, out map[string]any) string {
+	switch {
+	case errors.Is(prepareErr, board.ErrTeamLimit):
+		return "this team already has as many started teams as the Operator allows"
+	case prepareErr != nil:
+		return prepareErr.Error()
+	}
+	if msg, _ := out["error"].(string); msg != "" {
+		return msg
+	}
+	return "nobody started"
+}
+
+// sayLinkedTeam says on the parent's board and in its lifecycle log that its seat started a linked team, or could not (#27315). detail is the count and folder, or the reason.
+func (h *SessionsHandler) sayLinkedTeam(ctx context.Context, project, actor, name string, ok bool, detail string) {
+	name, detail = orchName(name), strings.Join(strings.Fields(clitext.Clean(detail)), " ")
+	status, line := "ok", fmt.Sprintf("%s started the team %s (%s) and linked it with this one.", actor, name, detail)
+	if !ok {
+		status, line = "failed", fmt.Sprintf("%s could not start the team %s: %s", actor, name, detail)
+	}
+	if id, err := h.bs.ReserveLifecycle(ctx, project, "team", actor, name, nil); err == nil {
+		_ = h.bs.FinishLifecycle(ctx, id, status, detail)
+	}
+	h.sayLifecycle(ctx, project, line)
 }

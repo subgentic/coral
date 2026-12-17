@@ -54,9 +54,11 @@
     border-radius:var(--radius-lg);
     line-height:var(--lh-body)}
 .grant-error{color:var(--error-text)}
+.grant-notice[data-team-launch] .btn{margin-top:14px}
 .grant-foot{font-size:.9em;
     line-height:var(--lh-body);
     margin:14px 0 0}
 @media(max-width:600px){.grant-notice{padding:20px 16px}
 .grant-actions .btn{flex:1}
+.grant-notice[data-team-launch] .btn{display:inline-flex;align-items:center;min-height:44px}
 }

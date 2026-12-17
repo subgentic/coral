@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -111,6 +112,34 @@ func TestTheSeatStartsALinkedTeam(t *testing.T) {
 	for _, a := range agents {
 		assert.Nil(t, a.(map[string]any)["error"], "%v", a)
 	}
+
+	// #27315: the parent's board and log say it, Needs you has one notice with the full folder, and the new team says who started it.
+	log, err := l.h.bs.LifecycleLog(ctx, l.parent, 20)
+	require.NoError(t, err)
+	require.NotEmpty(t, log)
+	assert.Equal(t, "team", log[0].Kind)
+	assert.Equal(t, "ok", log[0].Status)
+	assert.Equal(t, "Docs", log[0].Target)
+	msgs, err := l.h.bs.ListMessages(ctx, l.parent, 50, 0, 0)
+	require.NoError(t, err)
+	said := ""
+	for _, m := range msgs {
+		said += m.Content + "\n"
+	}
+	assert.Contains(t, said, "started the team Docs (2 agents in ")
+	items, err := TeamLaunchNoticeItems(l.h.bs, l.h.ss, time.Now)(ctx)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	assert.Equal(t, "team_launch", items[0].Kind)
+	assert.Equal(t, child, items[0].Team)
+	assert.Equal(t, "The Orchestrator on team started the team Docs (2 agents) and linked them", items[0].Line)
+	assert.Contains(t, items[0].Detail, filepath.Base(l.project))
+	assert.NotContains(t, items[0].Detail, "another team", "nothing else works there")
+	later, err := TeamLaunchNoticeItems(l.h.bs, l.h.ss, func() time.Time { return time.Now().Add(25 * time.Hour) })(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, later, "a day later the notice is gone")
+	_, grant := l.do("GET", "/api/board/"+child+"/orchestrator-grant", "", operatorClient, "")
+	assert.Equal(t, "team", grant["started_by"])
 }
 
 func TestOnlyASeatWithTheSwitchStartsATeam(t *testing.T) {
