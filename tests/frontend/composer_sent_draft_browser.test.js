@@ -1,4 +1,4 @@
-// A message that was sent is not a draft any more (#10085 point 2, Desktop tester #10082): the box is emptied at the send, and so is the saved draft, so a reload before the agent answers does not bring the sent text back
+// A message that was sent is not a draft any more (#10085 point 2, Desktop tester #10082): the box is emptied at acceptance, and so is the saved draft, so a reload before the agent answers does not bring the sent text back
 // to be sent twice. A send the server refuses puts the text back in the box and in the saved draft. 1280 px, a mocked agent; the send's answer is held (a message the agent has not taken yet).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -6,7 +6,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
 const STUB = `(() => { const real = window.fetch; window.__sends = [];
-    window.fetch = (u, o = {}) => { if (/\\/api\\/sessions\\/live\\/[^/]+\\/send$/.test(String(u)) && (o.method || 'GET').toUpperCase() === 'POST') { window.__sends.push(JSON.parse(o.body).command); if (window.__refuse) return Promise.resolve(new Response(JSON.stringify({ error: 'refused' }), { status: 409, headers: { 'content-type': 'application/json' } })); return new Promise(() => {}); }
+    window.fetch = (u, o = {}) => { if (/\\/api\\/sessions\\/live\\/[^/]+\\/send$/.test(String(u)) && (o.method || 'GET').toUpperCase() === 'POST') { window.__sends.push(JSON.parse(o.body).command); if (window.__refuse) return Promise.resolve(new Response(JSON.stringify({ error: 'refused' }), { status: 409, headers: { 'content-type': 'application/json' } })); return new Promise(res => { window.__accept = () => res(new Response(JSON.stringify({ok:true}), {status:200,headers:{'content-type':'application/json'}})); }); }
         return real(u, o); };
     return true; })()`;
 
@@ -31,7 +31,11 @@ const STUB = `(() => { const real = window.fetch; window.__sends = [];
         await typeIt('please run the tests');
         assert.deepEqual(await drafts(), ['please run the tests'], 'typing saves a draft');
         await send(); await sleep(400); // sleep-ok: the send runs; its answer is held
-        assert.equal(await box(), '', 'the box is empty after the send');
+        assert.equal(await box(), 'please run the tests', 'draft stays before acceptance');
+        assert.deepEqual(await drafts(), ['please run the tests'], 'saved draft stays before acceptance');
+        await ev('window.__accept(); true');
+        await waitFor(`document.getElementById('command-input').value === ''`, 'accepted send clears the draft');
+        assert.equal(await box(), '', 'the box is empty after acceptance');
         assert.deepEqual(await drafts(), [], 'and so is the saved draft: nothing to come back');
         // a reload before the agent answered
         await open();

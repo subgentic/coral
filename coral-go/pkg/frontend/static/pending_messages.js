@@ -207,9 +207,12 @@ function announceSend(sessionId, words) {
     requestAnimationFrame(() => { el.textContent = words; });
 }
 
+/** Say that the composer has started its one send, before transport acceptance. */
+export const announceSendStarting = sessionId => announceSend(sessionId, "Sending message");
+
 /** Record a message just sent to an agent so the chat can show it right away. sending: it shows "Sending…" until
  *  confirmPendingMessage (the server said it was submitted) or removePendingMessage (it was not). */
-export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sending = false, defer = false } = {}) {
+export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sending = false, defer = false, announce = true } = {}) {
     if (!sessionId || !normalizeMsg(text)) return;
     // Panel retries carry one stable identity even when the first delivery's
     // transcript arrived before the retry began. Never add a second notice.
@@ -235,7 +238,7 @@ export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sendin
         syncWorkingIndicator(container, state.currentSession);
         if (sending && state.autoScroll && container.isConnected) container.scrollTop = container.scrollHeight; // task #26662: only a send from this chat's own box (sending) scrolls, and only a reader pinned to the end (state.autoScroll); one adopted from another screen never moves the chat. keepPinned went with #26640's status line, so its one line is inline here.
     }
-    if (sending) announceSend(sessionId, "Sending message");
+    if (sending && announce) announceSendStarting(sessionId);
 }
 
 // What the agent's live row lists as typed in the last 90 seconds and not yet in its transcript (pending_sends, #10467): a message another screen sent shows here as a pending bubble, settled

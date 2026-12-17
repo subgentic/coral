@@ -151,7 +151,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 setTimeout(() => {
                     if (!xterm.sendTerminalInputWs("\r", enterId)) refuseSocketSends(targetSession.session_id, enterId);
                 }, 300);
-                addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
+                addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held, announce: false });
                 input.value = "";
                 clearSentDraft(targetSession); // the box and its saved draft are empty from now: a reload before the answer must not bring the text back (#10085); a refusal puts it back
                 xterm.focusTerminal();
