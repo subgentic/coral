@@ -49,7 +49,8 @@ const { framesJs, coralReady } = require('./helpers/wait');
                 oneMs.push(time(() => { ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'p-' + i, session_id: 'p-' + i, server: servers[i % 5], summary: 'changed ' + k }] }); render.flushLiveSessionsRender(); }));
                 replaced += morph.morphStats.replaced - b.replaced; full += morph.morphStats.full - b.full;
             }
-            // A burst of feed messages renders once.
+            // A burst of feed messages renders once. A module the draws above asked for first (merged files run each one on its first import, task #27434) lands and redraws before the count starts.
+            await ${framesJs(4)};
             const before = window.__renders;
             for (let k = 0; k < 20; k++) ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'p-3', session_id: 'p-3', server: servers[3], summary: 'burst ' + k }] });
             await ${framesJs(2)};
