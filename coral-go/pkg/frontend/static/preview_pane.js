@@ -105,7 +105,7 @@ function _renderTabs() {
         html += `<div class="preview-tab${active}${preview}" data-tab-id="${escapeAttr(tab.id)}" title="${tab.pinned ? '' : 'Preview — double-click to pin'}">
             <span class="preview-tab-icon">${_fileIcon(tab)}</span>
             <span class="preview-tab-name" title="${escapeAttr(title)}">${escapeHtml(_tabTitle(tab))}${_isDirty(tab) ? ' •' : ''}</span>
-            ${tab.pinned ? '' : `<button class="preview-tab-keep" data-tab-id="${escapeAttr(tab.id)}" aria-label="Pin tab: ${escapeAttr(_tabTitle(tab))}" aria-describedby="preview-keep-note-${escapeAttr(tab.id)}">Pin tab</button><span class="sr-only" id="preview-keep-note-${escapeAttr(tab.id)}">This tab is shown in italics because it is a preview: the next one you open replaces it, unless you pin it.</span>`}
+            ${tab.pinned ? '' : `<button class="preview-tab-keep" data-tab-id="${escapeAttr(tab.id)}" aria-label="Pin tab: ${escapeAttr(_tabTitle(tab))}" aria-describedby="preview-keep-note-${escapeAttr(tab.id)}" title="Pin tab"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 2 4 4-2.5 1.5-1 3-2-2L4 13l-1-1 4.5-4.5-2-2 3-1Z"/></svg></button><span class="sr-only" id="preview-keep-note-${escapeAttr(tab.id)}">This tab is shown in italics because it is a preview: the next one you open replaces it, unless you pin it.</span>`}
             <button class="preview-tab-close ic-close" aria-label="Close ${escapeAttr(_tabTitle(tab))}" data-tab-id="${escapeAttr(tab.id)}" title="Close"></button>
         </div>`;
     }
