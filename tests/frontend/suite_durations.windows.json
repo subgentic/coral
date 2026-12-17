@@ -1250,7 +1250,6 @@
  "restart_modal_model.test.js": 1.5,
  "team_agents_archived_browser.test.js": 1.5,
  "team_messaging_same_coral_browser.test.js": 1.5,
- "team_needs_gutter_browser.test.js": 1.5,
  "team_phone_needs_count_browser.test.js": 1.5,
  "ui_audit_batch5_browser.test.js": 1.5,
  "waiting_sidebar_name_browser.test.js": 1.5,
