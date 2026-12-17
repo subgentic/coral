@@ -20,8 +20,10 @@ const { BASE } = require('./test_base');
                 const entry = __m.entry.bind(__m), original = window.fetch;
                 __m.entry = a => ({...entry(a), working:true});
                 __m.add('busy-${width}', 'B', 30, {sleeping:false});
+                window.posts = 0;
                 window.fetch = (u,o) => String(u).includes('/busy-${width}/send') ? new Promise(resolve => {
                     window.beforePost = { reads: window.paneReads, draft: document.getElementById('command-input').value };
+                    window.posts++;
                     window.respond = ok => resolve(ok ? Response.json({ok:true}) :
                         Response.json({code:'agent_busy',not_sent:true,error:'Try again.'},{status:409}));
                 }) : original(u,o);
@@ -64,14 +66,31 @@ const { BASE } = require('./test_base');
                 await waitFor('!!window.respond', 'send posted');
                 const beforePost = await ev(`(() => { delete document.getElementById('live-history-messages').scrollHeight; return window.beforePost; })()`);
                 if (beforePost.reads || beforePost.draft !== text) failures.push({width, outcome, beforePost});
-                if (outcome === 'newer') await ev("typeDraft('New words'); true");
+                // #27451. A second Enter explains the wait. Repeated attempts
+                // keep a single notice and never queue or send the next draft.
+                const notices = () => ev(`[...document.querySelectorAll('.toast-message')].filter(n =>
+                    n.getClientRects().length && n.textContent.includes('Previous message still sending')).length`);
+                if (outcome === 'newer') {
+                    await ev("typeDraft('New words'); document.getElementById('command-input').focus(); true");
+                    await client.Input.dispatchKeyEvent({ type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 });
+                    await client.Input.dispatchKeyEvent({ type:'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 });
+                    await ev(framesJs(3));
+                    const enter = await notices();
+                    await ev("document.querySelector('#command-pane .btn-send').click(); true");
+                    await ev(framesJs(3));
+                    const click = await notices();
+                    if (enter !== 1 || click !== 1) failures.push({ width, enter, click });
+                    assert.equal(await ev('posts'), 2, 'only the original send reached the agent');
+                    assert.equal(await ev("document.getElementById('command-input').value"), 'New words');
+                }
                 await ev(`respond(${outcome === 'accepted'}); sending.then(() => true)`);
                 await ev(framesJs(3));
+                assert.equal(await notices(), 0, 'wait notice clears when the send settles');
                 assert.equal(await ev("document.getElementById('command-input').value"), outcome === 'newer' ? 'New words' : outcome === 'accepted' ? '' : text);
                 assert.equal(await ev("document.querySelectorAll('#live-history-messages .pending-sending').length"), 0);
                 assert.equal(await ev("document.querySelectorAll('#live-history-messages .pending-messages .chat-bubble').length"), outcome === 'accepted' ? 1 : 0);
             }
         }
-        assert.deepEqual(failures, [], 'Busy sends post before layout, show Sending and clear within 100 ms');
+        assert.deepEqual(failures, [], 'Busy sends post before layout, show Sending, clear within 100 ms and explain a second attempt');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

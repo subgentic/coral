@@ -43,7 +43,7 @@ export { restartSession, restartStage, hideRestartModal, confirmRestart } from '
 /* Quick actions, command sending, mode toggling, and session controls */
 
 
-let _isSending = false;
+let _isSending = false, sendWaitNotice;
 
 /** Send was pressed with nothing to send: focus the box and flash it once (#3770). */
 function nudgeEmptyInput() {
@@ -58,7 +58,12 @@ function nudgeEmptyInput() {
 
 // nudge: the Send button was pressed (Enter on an empty box stays quiet).
 export async function sendCommand({ nudge = false } = {}) {
-    if (_isSending) return;
+    if (_isSending) {
+        if (!sendWaitNotice?.isConnected && (document.getElementById('command-input')?.value.trim() || getPendingAttachments().length)) {
+            sendWaitNotice = showToast('Previous message still sending. Try again when it finishes.');
+        }
+        return;
+    }
     const targetSession = state.currentSession;
     if (!targetSession || targetSession.type !== "live") {
         showToast("No live session selected", true);
@@ -226,6 +231,8 @@ export async function sendCommand({ nudge = false } = {}) {
         }
     } finally {
         _isSending = false;
+        sendWaitNotice?.querySelector('.toast-close')?.click();
+        sendWaitNotice = null;
     }
 }
 
