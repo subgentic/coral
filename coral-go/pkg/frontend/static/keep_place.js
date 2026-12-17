@@ -2,12 +2,12 @@
 // was in view again and holds it where it was, so a chat that comes in above does not move the one being read (a row that went leaves the scrollTop number). A table's rows can
 // mount after the draw, and row modes settle in a microtask, leaving the scroller too short at first (All chats went back to the top): the place is put back as the rows change,
 // until the person scrolls or presses a key, another folder opens, or 3 s pass.
-const KEYED = 'tr[data-key],.ir-row[data-row-key]', STOP_ON = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+const KEYED = 'tr[data-key],.ir-row[data-row-key],[data-place-key]', STOP_ON = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 const topOf = e => (e === document.scrollingElement ? 0 : e.getBoundingClientRect().top);
 let stopLast = null;
 
 function putBack([e, n, top, rows], host) {
-    const shown = [...host.querySelectorAll(KEYED)], keyOf = r => r.dataset.key ?? r.dataset.rowKey;
+    const shown = [...host.querySelectorAll(KEYED)], keyOf = r => r.dataset.key ?? r.dataset.rowKey ?? r.dataset.placeKey;
     // Match a recorded key before measuring visibility, including the next-row fallback.
     const here = key => shown.some(r => keyOf(r) === key && r.getClientRects().length);
     // The first row that was in view; when it is no longer shown (answered or withdrawn while a review window was open), the next recorded row that is, so the list does not
@@ -72,7 +72,7 @@ function placeOf(host) {
     // A touch screen's :hover sticks to the last tap, so it is a mouse's alone.
     const all = [...host.querySelectorAll(KEYED)].filter(r => r.getClientRects().length), under = matchMedia('(hover: hover)').matches ? all.findIndex(r => r.matches(':hover')) : -1;
     // The rows above the pointed one come last, nearest first: they are held only when it and every row below it have left (#27122)
-    const rows = (under > 0 ? [...all.slice(under), ...all.slice(0, under).reverse()] : all).map(r => [r.dataset.key ?? r.dataset.rowKey, r.getBoundingClientRect().top]), out = [];
+    const rows = (under > 0 ? [...all.slice(under), ...all.slice(0, under).reverse()] : all).map(r => [r.dataset.key ?? r.dataset.rowKey ?? r.dataset.placeKey, r.getBoundingClientRect().top]), out = [];
     for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) out.push([e, e.scrollTop, e.getBoundingClientRect().top, rows]);
     const page = document.scrollingElement;
     if (page?.scrollTop > 0 && !out.some(([e]) => e === page)) out.push([page, page.scrollTop, 0, rows]);
