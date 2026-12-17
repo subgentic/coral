@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"path"
@@ -418,6 +419,25 @@ func memberStubNames(stub string) []string {
 	return out
 }
 
+// appGroupNames reads the merged files' module names out of app.js's first line (withGroups): file name without .js -> member names without .js.
+func appGroupNames(t *testing.T, line string) map[string][]string {
+	t.Helper()
+	_, rest, _ := strings.Cut(line, "globalThis.__coralGroups=Object.fromEntries(Object.entries(")
+	object, expand, ok := strings.Cut(rest, ").flatMap(")
+	if !ok || expand != `([f,m])=>m.split(" ").map(n=>["./"+n+".js","./"+f+".js"])));` { // expanded to './module.js' -> './file.js'
+		t.Fatalf("app.js does not open with the merged files' map: %.200q", line)
+	}
+	byFile := map[string]string{}
+	if err := json.Unmarshal([]byte(object), &byFile); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]string{}
+	for f, names := range byFile {
+		out[f] = strings.Fields(names)
+	}
+	return out
+}
+
 // A merged file registers a factory for every member, and each member's own URL is a stub that runs it there and exports what the module exports.
 func TestLazyGroupsAreWholeWithAStubForEachMember(t *testing.T) {
 	b, static := realBundle(t)
@@ -431,6 +451,7 @@ func TestLazyGroupsAreWholeWithAStubForEachMember(t *testing.T) {
 	}
 	seen := map[string]bool{}
 	app, _, _ := strings.Cut(string(b.Files["app.js"]), "\n")
+	named := appGroupNames(t, app)
 	for _, g := range splitOf(t, b, static).groups {
 		if lazy[g.Main] || startup[g.Main] {
 			t.Errorf("the merged file %s has a module's name", g.Main)
@@ -443,7 +464,7 @@ func TestLazyGroupsAreWholeWithAStubForEachMember(t *testing.T) {
 			if !bytes.Contains(b.Files[g.Main], []byte(strconv.Quote(m))) {
 				t.Errorf("group %s: the file does not register %s with importOnce", g.Main, m)
 			}
-			if !strings.Contains(app, `"./`+m+`":"./`+g.Main+`"`) {
+			if !slices.Contains(named[strings.TrimSuffix(g.Main, ".js")], strings.TrimSuffix(m, ".js")) {
 				t.Errorf("app.js does not say that %s is in %s: asking for it would fetch its stub first", m, g.Main)
 			}
 			stub := string(b.Files[m])
