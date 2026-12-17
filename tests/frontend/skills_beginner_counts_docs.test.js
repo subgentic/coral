@@ -25,7 +25,7 @@ const count = { get textContent() { return text; }, set textContent(value) { tex
 const hooks = vm.runInNewContext(artifacts.slice(hookStart, hookEnd) + '\nhooks()', {
     setText: require(path.join(root, 'dom_write.js')).setText,
     pageHost: {querySelector: selector => selector.includes('.session-group-count') ? count : null},
-    document: { querySelector: selector => selector.includes('.session-group-count') ? count : null }, shownCount: null, count: 3, countAt: 0, onCount: () => {}, Date
+    document: { querySelector: selector => selector.includes('.session-group-count') ? count : null }, shownCount: null, count: 3, countAt: 0, onCount: () => {}, listDrawn: false, drawnWaiters: [], Date
 });
 assert.equal(typeof hooks.onShown, 'function', 'the rendered list reports its visible population');
 hooks.onShown(1, 3, false);

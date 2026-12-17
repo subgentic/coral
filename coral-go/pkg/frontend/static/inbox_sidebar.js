@@ -2344,20 +2344,26 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         CH.loadChatCounts(() => renderInboxNav(true));
         liveGoals();
     };
-    IA.refreshArtifactCount(() => renderFolderCounts()); // independent artifact query: start beside attention reads, not after their answers (#21825)
-    const attentionReads = [];
-    if (!nativeInbox()) {
-        refreshTasks(); refreshRuns(true);
-        if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
-        if (!attentionFirst || group === 'saved') saved.loadSaved();
-    }
-    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
-    settleFirstCounts(attentionReads);
-    holdFirstNeedsDraw(attentionReads.filter(Boolean));
-    if (attentionFirst) {
-        // Let attention rows paint before the remaining folder counts take the computer's six request lanes.
-        Promise.allSettled(attentionReads).then(() => requestAnimationFrame(() => setTimeout(secondaryCounts, 0)));
-    } else secondaryCounts();
+    const counts = () => {
+        IA.refreshArtifactCount(() => renderFolderCounts()); // independent artifact query: start beside attention reads, not after their answers (#21825)
+        const attentionReads = [];
+        if (!nativeInbox()) {
+            refreshTasks(); refreshRuns(true);
+            if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
+            if (!attentionFirst || group === 'saved') saved.loadSaved();
+        }
+        if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
+        settleFirstCounts(attentionReads);
+        holdFirstNeedsDraw(attentionReads.filter(Boolean));
+        if (attentionFirst) {
+            // Let attention rows paint before the remaining folder counts take the computer's six request lanes.
+            Promise.allSettled(attentionReads).then(() => requestAnimationFrame(() => setTimeout(secondaryCounts, 0)));
+        } else secondaryCounts();
+    };
+    // Opened on Artifacts (task #27259): its list paints first; the other folders' counts and Needs you's reads wait for its first rows (at most 1.5 s), as they took the main thread
+    // and the request lanes for about a second before the list could draw.
+    if (group === 'artifacts' && !page && !quiet) IA.whenListDrawn(1500).then(() => requestAnimationFrame(() => setTimeout(counts, 0)));
+    else counts();
     if (quiet || (folder && state.currentSession && state.currentSession.type === 'history')) return; // a chat is on screen, or being opened (a saved message, a link to a chat): the Inbox is drawn under it, for the way back
     if (page) {
         if (isPhoneLayout()) $('inbox-view')?.setAttribute('data-phone-item', '');
@@ -2399,7 +2405,8 @@ export async function openInboxGroup(name) {
     name = keyOrNeeds(name);
     if (!groupMeta(name)) name = DEFAULT_GROUP;
     mountInbox(); // a caller that did not show the tab first still gets the live hooks (#14452)
-    if (!firstCountsReady && !firstCountsRead) settleFirstCounts([GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)]);
+    const firstReads = () => { if (!firstCountsReady && !firstCountsRead) settleFirstCounts([GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)]); };
+    if (name === 'artifacts') IA.whenListDrawn(1500).then(() => requestAnimationFrame(() => setTimeout(firstReads, 0))); else firstReads(); // Artifacts paints before Needs you's reads (task #27259)
     $('inbox-local') && ($('inbox-local').hidden = false);
     closePage(false);
     page = null;

@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
 const WORLD = `(() => {
-    const real = window.fetch; window.__hold = true; window.__release = null;
+    const real = window.fetch; window.__hold = true; const held = []; window.__release = () => held.splice(0).forEach(done => done()); /* every read held so far: the list's, and the folder count's that starts beside it once it has waited 1.5 s (task #27259) */
     const at = m => new Date(Date.now() - m * 60000).toISOString();
     const A = [1, 2, 3].map(n => ({ id: String(n).padStart(64, '0'), name: 'file-' + n + '.md', media_type: 'text/markdown', size: 1000 * n, created_at: at(n * 10), task_id: n, task_title: 'Task ' + n, source: 'task', uri: 'coral://artifacts/' + String(n).padStart(64, '0'),
         available: true, inline: false, reference_count: 1, board_id: 'alpha', team: 'alpha', starred: false }));
@@ -17,7 +17,7 @@ const WORLD = `(() => {
         const url = new URL(String(u), location.origin), p = url.pathname;
         if (p === '/api/team-artifacts') {
             const body = { artifacts: A, limit: 100, offset: 0, has_more: false, truncated: false, total: 3, all: 3, teams: [{ board_id: 'alpha', team: 'alpha', all: 3 }] };
-            return window.__hold ? new Promise(res => { window.__release = () => res(json(body)); }) : json(body);
+            return window.__hold ? new Promise(res => { held.push(() => res(json(body))); }) : json(body);
         }
         if (p === '/api/system/artifact-store/kept') return json({ kept: [] });
         return real(u, o);
