@@ -14,7 +14,7 @@ const { framesJs } = require('./helpers/wait');
     const reply = (k, paras) => ({ type: 'assistant', text: `reply ${k}\n\n` + Array.from({ length: paras }, (_, i) => `Paragraph ${i} of reply ${k}: ` + 'the next slice is ready for the gate. '.repeat(6)).join('\n\n') });
     const addReply = (k, paras) => ev(`(async () => { const a = window.__m.agents['tr-id']; a.msgs.push((${reply.toString()})(${k}, ${paras})); await (await import(${S} + 'live_chat.js')).refreshLiveHistory(); await ${frames}; return true; })()`);
     const dist = () => ev(`Math.round(${C}.scrollHeight - ${C}.scrollTop - ${C}.clientHeight)`);
-    const replyTop = k => ev(`(() => { const c = ${C}, b = [...c.querySelectorAll(':scope > .chat-bubble.assistant')].find(e => e.textContent.includes('Paragraph 0 of reply ${k}:')); return b ? Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top) : null; })()`);
+    const replyTop = k => ev(`(() => { const c = ${C}, b = [...c.querySelectorAll(':scope > .chat-bubble.assistant')].find(e => e.textContent.includes('Paragraph 0 of reply ${k}:')); return b ? Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top) + 1000 : null; })()`).then(v => v == null ? null : v - 1000); // +1000: a zero must not read as nothing
     const pinned = () => ev(`T.state.autoScroll`);
     const jumpShown = () => ev(`!document.querySelector('#chat-jump-latest button').hidden`);
     const toBottom = () => ev(`(async () => { const c = ${C}; c.scrollTop = c.scrollHeight; c.dispatchEvent(new Event('scroll')); await ${frames}; return true; })()`);
@@ -37,7 +37,7 @@ const { framesJs } = require('./helpers/wait');
             const h2 = await ev(`[...${C}.querySelectorAll(':scope > .chat-bubble.assistant')].pop().offsetHeight`);
             check(h2 > pane, at + 'the test reply is taller than the pane', { h2, pane });
             const t2 = await replyTop(2);
-            check(t2 !== null && Math.abs(t2) <= 2, at + 'a tall reply stops at its first line, at the top of the pane', { t2, dist: await dist() });
+            check(t2 !== null && Math.abs(t2) <= 2, at + 'a tall reply stops at its first line, at the top of the pane', { t2: String(t2), dist: await dist(), last: await ev(`(() => { const c = ${C}, b = [...c.querySelectorAll(':scope > .chat-bubble.assistant')].pop(); return [b.textContent.slice(0, 40), Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top), c.scrollTop, c.scrollHeight, c.clientHeight].join('|'); })()`) });
             check(!(await pinned()), at + 'and the chat stops following', await pinned());
             check(await jumpShown(), at + 'and the jump-to-latest control shows', await jumpShown());
             const before = await ev(`${C}.scrollTop`);
