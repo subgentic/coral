@@ -6,7 +6,6 @@ import { state, sessionKey, saveSessionDraft } from './state.js';
 import { loadLiveSessions } from './api.js';
 import { sessionServer } from './server_base.js';
 import { confirmPendingMessage } from './live_chat.js';
-import { clearAttachments } from './image_composer.js';
 import { clearComposerError } from './terminal_gone.js';
 
 const PENDING_SENDS_RUNES = 1000; // the row keeps a message's first 1000 characters (pendingSendsRunes in routes/pending_sends.go)
@@ -25,7 +24,7 @@ async function typedAnyway(sessionId, server, text, sentAt) {
 export async function settleTyped(sessionId, sentAt, session, command, toastSent, beforeConfirm) {
     if (!await typedAnyway(sessionId, sessionServer(session), command, sentAt)) return false;
     if (beforeConfirm) beforeConfirm();
-    confirmPendingMessage(sessionId, sentAt); clearAttachments(session); clearComposerError();
+    confirmPendingMessage(sessionId, sentAt); clearComposerError();
     const k = sessionKey(session); if (k && !beforeConfirm) saveSessionDraft(k, "");
     toastSent(command);
     return true;

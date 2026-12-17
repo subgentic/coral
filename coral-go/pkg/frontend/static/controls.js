@@ -35,7 +35,8 @@ import { killLiveSession, dropKilledRows } from './kill_live.js';
 import { MODES, modeFromFooterText, pressesFor } from './mode_cycle.js';
 import { _getXtermModule, sleepingBlocked } from './control_runtime.js';
 import { notesKept } from './chat_notes_kept.js';
-import { hasFailedAttachments, activeUploadPromisesBySession, getPendingAttachments, clearAttachments, openImagePicker, openFilePicker } from './image_composer.js';
+import { hasFailedAttachments, activeUploadPromisesBySession, getPendingAttachments, openImagePicker, openFilePicker } from './image_composer.js';
+import { registerUnsavedWork } from './update_banner.js';
 import { SVGO } from './svg_open.js';
 
 export { getPendingAttachments, initImageDrop, uploadAndInsertImage, renderAttachments, removeAttachment } from './image_composer.js';
@@ -44,6 +45,8 @@ export { restartSession, restartStage, hideRestartModal, confirmRestart } from '
 
 
 let _isSending = false, sendWaitNotice;
+// An update must not reload the page while a refused send could still restore its pictures.
+registerUnsavedWork(() => _isSending);
 
 /** Send was pressed with nothing to send: focus the box and flash it once (#3770). */
 function nudgeEmptyInput() {
@@ -109,7 +112,7 @@ export async function sendCommand({ nudge = false } = {}) {
         const notes = notesKept(targetSession) ? (await importOnce('./chat_notes.js')).takeNotes(targetSession) : null; // notes on the chat (task #25298): go with the words, after them; gone from the page now, back if this is refused
 
         // Build the full command: image paths + text, space-separated
-        const sessionAttachments = getPendingAttachments(targetSession);
+        const sessionAttachments = getPendingAttachments(targetSession).slice();
         const parts = attachmentsLead(sessionAttachments); // each image's artifact link and one hint to fetch them, never the local path (#5481); the path only for an image with no artifact
         const body = [textPart, notes && notes.text].filter(Boolean).join("\n\n");
         if (body) parts.push(body);
@@ -123,7 +126,7 @@ export async function sendCommand({ nudge = false } = {}) {
         const hasAttachments = sessionAttachments.length > 0;
         const socket = !hasAttachments && targetAgentType !== 'terminal' && _getXtermModule().catch(() => null);
         const { createSendAcceptance } = await importOnce('./send_acceptance.js');
-        const { acceptDraft, acceptedPending, dispatched, waitForSocket, restoreDraft } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held);
+        const { acceptDraft, acceptedPending, dispatched, waitForSocket, restoreDraft, finishAttachments } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held, sessionAttachments);
 
         // A message to an agent: one composer_send frame, answered only once the agent's input box has taken and
         // submitted it (#4587: an Enter typed while it started was lost, the text sat in its box, and Chat said Sent).
@@ -163,10 +166,13 @@ export async function sendCommand({ nudge = false } = {}) {
         const notSent = () => {
             if (notes) notes.restore(targetSession);
             removePendingMessage(sentSessionId, sentAt, { announce: false }); // each refusal below shows the error under the composer, which says why, or says it was not sent when there is no box (#352)
-            // The typed text only: the attachments stay attached until a send of them succeeds.
             restoreDraft();
         };
-        const late = () => importOnce('./send_arrived.js').then(m => m.settleTyped(sentSessionId, sentAt, targetSession, command, toastSent, acceptedPending), () => false);
+        const acceptPost = () => {
+            acceptedPending();
+            finishAttachments();
+        };
+        const late = () => importOnce('./send_arrived.js').then(m => m.settleTyped(sentSessionId, sentAt, targetSession, command, toastSent, acceptPost), () => false);
         try {
             const post = (name, type) => serverFetch(sessionServer(targetSession), `/api/sessions/live/${encodeURIComponent(name)}/send`, {
                 method: "POST",
@@ -185,9 +191,8 @@ export async function sendCommand({ nudge = false } = {}) {
                 const body = await resp.clone().json().catch(() => null); // null: not JSON
                 if (body && mayHaveArrived(body.code, body.not_sent)) {
                     // It may well have arrived (#318): the bubble stays with what Coral can't confirm, the box stays empty, and the attachments went with it. Sending it again would type it twice.
-                    acceptedPending();
+                    acceptPost();
                     confirmPendingMessage(sentSessionId, sentAt, true);
-                    clearAttachments(targetSession); // the box and its saved draft were emptied when it was sent
                     const { text, code, exited } = await responseError(resp, sessionServer(targetSession), `The message was not confirmed (HTTP ${resp.status}).`);
                     reportSendError(targetSession, text, code, exited);
                     return;
@@ -206,9 +211,9 @@ export async function sendCommand({ nudge = false } = {}) {
             const result = await resp.json();
             if (result.held) {
                 acceptDraft();
+                finishAttachments();
                 // The agent waits on a question for the person (#6610): the server holds the message and types it once none is left. It shows in the chat then; no "Sent" now.
                 removePendingMessage(sentSessionId, sentAt, { announce: false }); // held, not refused: the toast below says so, and the box stays empty (it was announced as not sent, #352)
-                clearAttachments(targetSession);
                 if (result.held_id !== undefined && result.held_id !== null) noteHeld(sentSessionId, undefined, command, result.held_id); // the line under the box, with Cancel
                 showToast(result.note || "Held until the agent's question is answered.");
             } else if (result.error) {
@@ -217,9 +222,8 @@ export async function sendCommand({ nudge = false } = {}) {
                 console.error("Send error:", result.error);
             } else {
                 clearComposerError();
-                acceptedPending();
+                acceptPost();
                 confirmPendingMessage(sentSessionId, sentAt);
-                clearAttachments(targetSession);
                 toastSent(command);
                 _getXtermModule().then(m => m.focusTerminal());
             }
