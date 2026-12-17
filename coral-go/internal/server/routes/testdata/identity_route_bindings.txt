@@ -300,6 +300,7 @@ POST /api/board/{project}/tasks/{taskID}/submit-review | board-claims +token-ses
 POST /api/board/{project}/tasks/{taskID}/wait-on | board-claims
 POST /api/board/{project}/tasks/{taskID}/waive | board-claims | operator-only
 POST /api/board/{project}/team-templates | board-claims
+POST /api/board/{project}/teams | board-claims +token-session
 POST /api/board/{project}/waits | board-claims
 POST /api/board/{project}/workers | board-claims | operator-only
 POST /api/board/{project}/workers/{name}/launch | board-claims +token-session
