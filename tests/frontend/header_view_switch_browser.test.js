@@ -1,5 +1,5 @@
 // Task #26822, the Operator (15:52Z): "put the toggle back here, but just for the switch, don't show both. So put the terminal icon when I'm in chat and chat icon when I'm in terminal."
-// One icon button in the agent header's icon row, before the pop-out link: in Chat it shows the terminal icon ("Switch to Terminal"), in Terminal the chat icon ("Switch to Chat"); never both,
+// One icon button in the agent header's icon row, the rightmost of its icons and the last Tab reaches (task #27296, the Operator: it is the one clicked most; Search, Pop out, Bell, then it): in Chat it shows the terminal icon ("Switch to Terminal"), in Terminal the chat icon ("Switch to Chat"); never both,
 // no text, the same size as the row's other icons; a click, Enter or Space switches and the focus stays on the button; hidden on a plain terminal (no chat view) and on a phone (that header is one row).
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -18,7 +18,10 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         const find = document.getElementById('chat-find-btn'), fr = find && find.getClientRects().length ? find.getBoundingClientRect() : null, win = document.getElementById('terminal-open-window-link');
         return { shown: b.getClientRects().length > 0, w: Math.round(r.width), h: Math.round(r.height), color: cs.color, svgs, text: b.textContent.trim(), label: b.getAttribute('aria-label'), title: b.title,
             chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), focused: document.activeElement === b, findW: fr && Math.round(fr.width), findH: fr && Math.round(fr.height),
-            findColor: find && getComputedStyle(find).color, beforeWindow: !!win && !!(b.compareDocumentPosition(win) & Node.DOCUMENT_POSITION_FOLLOWING), top: Math.round(r.top) }; })()`);
+            findColor: find && getComputedStyle(find).color, afterWindow: !!win && !!(win.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING),
+            // the other icons of the row that are drawn (not the ⋯ or the More menu's switch): every one ends left of it and comes before it in the page, so Tab meets it last
+            others: [...b.parentElement.children].filter(e => e !== b && !e.matches('.agent-bar-more, .live-view-switch-menu') && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0).map(e => ({ id: e.id || e.className, right: Math.round(e.getBoundingClientRect().right), before: !!(e.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) })),
+            left: Math.round(r.left), top: Math.round(r.top) }; })()`);
     const key = async (k, code, vk, text) => { await Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, text }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
     const open = async (w, h, mobile, type) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -40,7 +43,8 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         if (s.text !== '') problems.push(`chat: the icon carries text ${JSON.stringify(s.text)}`);
         if (s.findW && (s.w !== s.findW || s.h !== s.findH)) problems.push(`chat: the icon is ${s.w}x${s.h}, the Find icon beside it ${s.findW}x${s.findH}`);
         if (s.findColor && s.color !== s.findColor) problems.push(`chat: colour ${s.color}, the Find icon ${s.findColor}`);
-        if (!s.beforeWindow) problems.push('chat: the icon does not come before the pop-out link');
+        if (!s.afterWindow) problems.push('chat: the icon does not come after the pop-out link');
+        if (s.others.length < 2 || !s.others.every(o => o.right <= s.left + 1 && o.before)) problems.push(`chat: the icon is not the rightmost and last of the row (task #27296): it starts at ${s.left}, the others ${JSON.stringify(s.others)}`);
         await shot('header-switch-1280-chat');
 
         // a click goes to the terminal; the icon flips; focus stays on it
