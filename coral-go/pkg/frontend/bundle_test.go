@@ -70,16 +70,16 @@ func TestThePartitionIsDeterministicAndPutsEachModuleInOneFile(t *testing.T) {
 	}
 	seen := map[string]string{}
 	for _, g := range p.groups {
-		if len(g.Members)+1 < minGroupModules {
-			t.Errorf("%s holds %d modules: fewer than %d stay single files", g.Main, len(g.Members)+1, minGroupModules)
+		if len(g.Members) < minGroupModules {
+			t.Errorf("%s holds %d modules: fewer than %d stay single files", g.Main, len(g.Members), minGroupModules)
 		}
-		for _, m := range append(slices.Clone(g.Members), g.Main) {
+		for _, m := range g.Members {
 			if other := seen[m]; other != "" {
 				t.Errorf("%s is in %s and in %s", m, other, g.Main)
 			}
 			seen[m] = g.Main
-			if !slices.Equal(p.label[m], p.label[g.Main]) {
-				t.Errorf("%s (pages %v) is in the file of %s (pages %v)", m, p.label[m], g.Main, p.label[g.Main])
+			if !slices.Equal(p.label[m], p.label[g.Members[0]]) {
+				t.Errorf("%s (pages %v) is in %s with %s (pages %v)", m, p.label[m], g.Main, g.Members[0], p.label[g.Members[0]])
 			}
 		}
 	}
@@ -147,7 +147,7 @@ func TestBundleStubsReExportFromAppJsByRelativePath(t *testing.T) {
 		lazy[m] = true // built against app.js directly, not stubs (TestLazy...)
 	}
 	for m, stub := range b.Files {
-		if m == "app.js" || !strings.HasSuffix(m, ".js") || lazy[m] {
+		if m == "app.js" || !strings.HasSuffix(m, ".js") || lazy[m] || strings.HasPrefix(m, "lazy-") {
 			continue
 		}
 		want := fmt.Sprintf("from '%s'", relativeTo(m, "app.js"))
@@ -354,8 +354,8 @@ func TestImportOnceSpecsAreFoundInAMinifiedTree(t *testing.T) {
 	}
 }
 
-// The lazy modules (#8670) are built against the bundle's instance: a lazy file imports app.js and nothing else (a startup module's stub would be a request), except a
-// group's member, whose URL is a stub of its group file. None failed to build, and every lazy module of the tree is covered.
+// The lazy modules (#8670) are built against the bundle's instance: a lazy file, a merged one included, imports app.js and nothing else (a startup module's stub
+// would be a request), except a group's member, whose URL is a stub of its group file. None failed to build, and every lazy module of the tree is covered.
 func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 	b, static := realBundle(t)
 	if len(b.LazySkipped) > 0 {
@@ -372,14 +372,19 @@ func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 	if strings.Join(b.Lazy, ",") != strings.Join(want, ",") {
 		t.Errorf("the family covers %d lazy modules, the tree has %d: %v", len(b.Lazy), len(want), want)
 	}
-	memberOf, depsOf := map[string]string{}, map[string][]string{}
-	for _, g := range splitOf(t, b, static).groups {
-		depsOf[g.Main] = g.Deps
+	memberOf := map[string]string{}
+	groups := splitOf(t, b, static).groups
+	imp := regexp.MustCompile(`(?:\bfrom|\bimport)\s*["'](\.{1,2}/[^"']+)["']`)
+	for _, g := range groups {
+		for _, x := range imp.FindAllStringSubmatch(string(b.Files[g.Main]), -1) {
+			if x[1] != "./app.js" { // a merged file that imported another would run its modules with it
+				t.Errorf("%s imports %s: a merged file imports only ./app.js", g.Main, x[1])
+			}
+		}
 		for _, m := range g.Members {
 			memberOf[m] = g.Main
 		}
 	}
-	imp := regexp.MustCompile(`(?:\bfrom|\bimport)\s*["'](\.{1,2}/[^"']+)["']`)
 	for _, m := range b.Lazy {
 		data, ok := b.Files[m]
 		if !ok || len(data) == 0 {
@@ -391,7 +396,7 @@ func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 			wantImport = "./" + main
 		}
 		for _, x := range imp.FindAllStringSubmatch(string(data), -1) {
-			if x[1] != wantImport && !slices.Contains(depsOf[m], strings.TrimPrefix(x[1], "./")) {
+			if x[1] != wantImport {
 				t.Errorf("%s imports %s: a lazy file imports only %s", m, x[1], wantImport)
 			}
 		}
@@ -401,87 +406,20 @@ func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 	}
 }
 
-// A group's main file holds the members and the main module in dependency order: every member is registered with importOnce (so the main module's own importOnce of it is
-// answered with no request), comes before the modules that await it, and is awaited by something in the group (else it has no business there).
-// A module the group awaits at its top level (a file of its own) that itself awaits one of the group's members at its top level is a deadlock when that module is imported first:
-// it waits for the group, the group waits for it (task #26710: mailbox_chats.js awaited teams_list.js, so a page that imported mailbox_chats.js first never finished).
-var importOnceSpecOf = regexp.MustCompile(`importOnce\(\s*['"]\./([^'"]+)['"]`)
-
-// topLevelAwaits are the modules a file awaits at its top level: the statements that start in column 0 and hold an await (one importOnce, a destructured one, or several in a Promise.all, on one line or more).
-func topLevelAwaits(data []byte) []string {
-	var out []string
-	lines := strings.Split(string(data), "\n")
-	for i := 0; i < len(lines); i++ {
-		l := lines[i]
-		if l == "" || strings.ContainsAny(l[:1], " \t/}") || !strings.Contains(l, "await ") || strings.Contains(l, "=>") || strings.HasPrefix(l, "function") || strings.HasPrefix(l, "async function") || strings.HasPrefix(l, "export function") || strings.HasPrefix(l, "export async function") {
-			continue
-		}
-		stmt := l
-		for j := i; j < len(lines); j++ {
-			code := lines[j]
-			if k := strings.Index(code, " //"); k >= 0 {
-				code = code[:k]
-			}
-			if j > i {
-				stmt += "\n" + lines[j]
-			}
-			if strings.HasSuffix(strings.TrimSpace(code), ";") || j-i > 12 {
-				i = j
-				break
-			}
-		}
-		for _, m := range importOnceSpecOf.FindAllStringSubmatch(stmt, -1) {
-			out = append(out, m[1])
-		}
+// memberStubNames are the names a member's stub exports.
+func memberStubNames(stub string) []string {
+	_, rest, ok := strings.Cut(stub, "export const { ")
+	if !ok {
+		return nil
 	}
+	names, _, _ := strings.Cut(rest, " }")
+	out := strings.Split(names, ", ")
+	sort.Strings(out)
 	return out
 }
 
-func TestNoFileOfItsOwnThatAGroupAwaitsWaitsForItsMembers(t *testing.T) {
-	b, static := realBundle(t)
-	for _, g := range splitOf(t, b, static).groups {
-		member := map[string]bool{}
-		for _, m := range g.Members {
-			member[m] = true
-		}
-		type step struct{ file, from string }
-		var todo []step
-		for _, who := range append(append([]string{}, g.Members...), g.Main) {
-			data, err := fs.ReadFile(static, who)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, dep := range topLevelAwaits(data) {
-				if !member[dep] && dep != g.Main {
-					todo = append(todo, step{dep, who})
-				}
-			}
-		}
-		seen := map[string]bool{}
-		for len(todo) > 0 {
-			cur := todo[len(todo)-1]
-			todo = todo[:len(todo)-1]
-			if seen[cur.file] {
-				continue
-			}
-			seen[cur.file] = true
-			own, err := fs.ReadFile(static, cur.file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, inner := range topLevelAwaits(own) {
-				switch {
-				case member[inner]:
-					t.Errorf("group %s: %s (awaited at the top level through %s) awaits the member %s at its top level; import it first and the page never finishes", g.Main, cur.file, cur.from, inner)
-				case inner != g.Main:
-					todo = append(todo, step{inner, cur.file})
-				}
-			}
-		}
-	}
-}
-
-func TestLazyGroupsAreWholeAndInOrder(t *testing.T) {
+// A merged file registers a factory for every member, and each member's own URL is a stub that runs it there and exports what the module exports.
+func TestLazyGroupsAreWholeWithAStubForEachMember(t *testing.T) {
 	b, static := realBundle(t)
 	startup := map[string]bool{"app.js": true}
 	for _, m := range b.Modules {
@@ -492,44 +430,28 @@ func TestLazyGroupsAreWholeAndInOrder(t *testing.T) {
 		lazy[m] = true
 	}
 	seen := map[string]bool{}
+	app, _, _ := strings.Cut(string(b.Files["app.js"]), "\n")
 	for _, g := range splitOf(t, b, static).groups {
-		pos := map[string]int{}
-		for i, m := range g.Members {
+		if lazy[g.Main] || startup[g.Main] {
+			t.Errorf("the merged file %s has a module's name", g.Main)
+		}
+		for _, m := range g.Members {
 			if !lazy[m] || seen[m] {
 				t.Errorf("group %s: member %s is not a lazy module, or is in two groups", g.Main, m)
 			}
 			seen[m] = true
-			pos[m] = i
-		}
-		if !lazy[g.Main] || seen[g.Main] {
-			t.Errorf("group main %s is not a lazy module, or is a member", g.Main)
-		}
-		for _, who := range append(append([]string{}, g.Members...), g.Main) {
-			data, err := fs.ReadFile(static, who)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, dep := range topLevelAwaits(data) {
-				if i, member := pos[dep]; member && who != g.Main && i >= pos[who] {
-					t.Errorf("group %s: %s awaits %s, which is listed after it", g.Main, who, dep)
-				}
-			}
-		}
-		for _, m := range g.Members {
 			if !bytes.Contains(b.Files[g.Main], []byte(strconv.Quote(m))) {
 				t.Errorf("group %s: the file does not register %s with importOnce", g.Main, m)
 			}
+			if !strings.Contains(app, `"./`+m+`":"./`+g.Main+`"`) {
+				t.Errorf("app.js does not say that %s is in %s: asking for it would fetch its stub first", m, g.Main)
+			}
 			stub := string(b.Files[m])
-			if len(stub) > 4096 || (stub != "export {};\n" && strings.Contains(stub, "export {") && !strings.Contains(stub, "from './"+g.Main+"'")) {
+			if len(stub) > 4096 || !strings.Contains(stub, "from './"+g.Main+"'") {
 				t.Errorf("%s is not a stub of %s: %q", m, g.Main, stub)
 			}
-			if got, want := stubNames(stub), mustExports(t, static, m); strings.Join(got, ",") != strings.Join(want, ",") {
+			if got, want := memberStubNames(stub), mustExports(t, static, m); strings.Join(got, ",") != strings.Join(want, ",") {
 				t.Errorf("the stub of %s exports %v, the module exports %v", m, got, want)
-			}
-		}
-		for _, name := range mustExports(t, static, g.Main) {
-			if name != "default" && !bytes.Contains(b.Files[g.Main], []byte(name)) {
-				t.Errorf("group %s: the file does not export %s", g.Main, name)
 			}
 		}
 	}

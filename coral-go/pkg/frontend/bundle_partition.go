@@ -84,31 +84,17 @@ func (p partition) fileOf(m string) string {
 	return m
 }
 
-// prototypeModules are the modules merged in step 1 of task #27434: what Settings runs, and the goal views.
-func prototypeModules() map[string]bool {
-	out := map[string]bool{}
-	for _, pg := range pageModules {
-		for _, m := range pg.modules {
-			if pg.page == "settings" || strings.HasPrefix(m, "goal") {
-				out[m] = true
-			}
-		}
-	}
-	return out
-}
-
-// lazyPartition splits the lazy modules by page label. Members are in the order they must be evaluated: what a module waits for comes before it, and a file
-// that waits for a module of another file imports that file first (Deps).
+// lazyPartition splits the lazy modules by page label. A member runs when it is first imported, so their order in a file does not matter and a file imports
+// no other: importOnce loads the file of each module asked for.
 func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 	p := partition{label: map[string][]string{}}
 	isLazy := map[string]bool{}
 	for _, m := range lazy {
 		isLazy[m] = true
 	}
-	merge := prototypeModules()
 	for _, pg := range pageModules {
 		for _, m := range pg.modules {
-			if isLazy[m] && merge[m] {
+			if isLazy[m] {
 				p.label[m] = append(p.label[m], pg.page)
 			}
 		}
@@ -163,93 +149,9 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 	for _, k := range keys {
 		mods := byLabel[k]
 		sort.Strings(mods)
-		in, seen := map[string]bool{}, map[string]bool{}
-		for _, m := range mods {
-			in[m] = true
-		}
-		var order []string
-		var visit func(string)
-		visit = func(m string) {
-			if seen[m] {
-				return
-			}
-			seen[m] = true
-			for _, d := range deps[m] {
-				visit(d)
-			}
-			if in[m] {
-				order = append(order, m)
-			}
-		}
-		for _, m := range mods {
-			visit(m)
-		}
-		p.groups = append(p.groups, LazyGroup{Main: "lazy-" + strings.ReplaceAll(k, "+", "-") + ".js", Members: order})
-	}
-	// The files each file waits for, and a check that no two wait for each other (their top-level awaits would never end).
-	for i, g := range p.groups {
-		for _, m := range append(slices.Clone(g.Members), g.Main) {
-			for _, d := range deps[m] {
-				if f := p.fileOf(d); f != g.Main && p.isMain(f) {
-					if !slices.Contains(p.groups[i].Deps, f) {
-						p.groups[i].Deps = append(p.groups[i].Deps, f)
-					}
-				}
-			}
-		}
-		sort.Strings(p.groups[i].Deps)
-	}
-	why := map[string]string{}
-	next := map[string][]string{} // file -> files it waits for, single files included
-	for m, ds := range deps {
-		for _, d := range ds {
-			if from, to := p.fileOf(m), p.fileOf(d); from != to {
-				next[from] = append(next[from], to)
-				why[from+" "+to] = m + " awaits " + d
-			}
-		}
-	}
-	state := map[string]int{}
-	var path []string
-	var walk func(string) error
-	walk = func(f string) error {
-		if state[f] == 1 {
-			loop := append(path[slices.Index(path, f):], f)
-			var steps []string
-			for i := 0; i+1 < len(loop); i++ {
-				steps = append(steps, loop[i]+" -> "+loop[i+1]+" ("+why[loop[i]+" "+loop[i+1]]+")")
-			}
-			return fmt.Errorf("bundle: the split's files wait for each other: %s", strings.Join(steps, "; "))
-		}
-		if state[f] == 2 {
-			return nil
-		}
-		state[f] = 1
-		path = append(path, f)
-		for _, t := range next[f] {
-			if err := walk(t); err != nil {
-				return err
-			}
-		}
-		state[f] = 2
-		path = path[:len(path)-1]
-		return nil
-	}
-	files := make([]string, 0, len(next))
-	for f := range next {
-		files = append(files, f)
-	}
-	sort.Strings(files)
-	for _, f := range files {
-		if err := walk(f); err != nil {
-			return p, err
-		}
+		p.groups = append(p.groups, LazyGroup{Main: "lazy-" + strings.ReplaceAll(k, "+", "-") + ".js", Members: mods})
 	}
 	return p, nil
-}
-
-func (p partition) isMain(m string) bool {
-	return slices.ContainsFunc(p.groups, func(g LazyGroup) bool { return g.Main == m })
 }
 
 // pagePreloads are, for each file that holds a page's entry, the page's other files and their stylesheets: only those whose label holds the whole of the entry's,
@@ -347,10 +249,14 @@ func withPreloads(name string, js, mapFile []byte, hints map[string][]string) ([
 	return withPrelude(preloadPrelude(h), js, mapFile)
 }
 
-// withGroups tells importOnce, at the head of app.js, which merged file holds each module.
-func withGroups(js, mapFile []byte, p partition) ([]byte, []byte, error) {
+// withGroups tells importOnce, at the head of app.js, which merged file holds each module. A file that did not build is left out: its modules are served
+// as the originals.
+func withGroups(js, mapFile []byte, p partition, built map[string][]byte) ([]byte, []byte, error) {
 	byName := map[string]string{}
 	for _, g := range p.groups {
+		if built[g.Main] == nil {
+			continue
+		}
 		for _, m := range g.Members {
 			byName["./"+m] = "./" + g.Main
 		}
