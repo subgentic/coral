@@ -123,15 +123,15 @@ const { coralReady, framesJs } = require('./helpers/wait');
         stream.push({pinned,initial,measurements});
     }
 
-    // A refusal must not briefly clear a tall draft or paint a transcript row.
+    // A refusal restores a tall draft after the provisional row goes away (#27438).
     input.value=Array.from({length:18},(_,i)=>'Draft line '+i).join(String.fromCharCode(10));input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();await frame();
-    const refusedText=input.value, refusedBefore=read();let refuse;
+    const refusedText=input.value, refusedBefore=input.offsetHeight;let refuse;
     window.fetch=(url,opts)=>String(url).includes('/place/send')?new Promise(r=>{refuse=()=>r(new Response(JSON.stringify({code:'agent_busy',not_sent:true,error:'Other messages to this agent are still being sent: yours was not sent. Try again in a moment.'}),{status:409,headers:{'content-type':'application/json'}}));}):fetch(url,opts);
     const refusing=c.sendCommand();for(let i=0;i<100&&!refuse;i++)await frame();
     if(!refuse)throw Error('refused send did not reach endpoint');await frame();
     const whileRefusing={...read(),text:input.value,bubble:!!pane.querySelector('.pending-sending')};
     refuse();await refusing;await frame();window.fetch=fetch;
-    const afterRefusal={...read(),text:input.value};
+    const afterRefusal={boxHeight:input.offsetHeight,text:input.value,bubble:!!pane.querySelector('.pending-sending')};
     const RealWS=window.WebSocket;
     window.disconnectTerminalWs();
     let socket;
@@ -145,18 +145,18 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const wsChecks=[];
     for(const outcome of ['refused','held','ack']){
         input.value='Socket draft '+outcome;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();await frame();
-        const text=input.value, geometry=read(), start=socket.frames.length;
+        const text=input.value, start=socket.frames.length;
         const promise=c.sendCommand();let sent;
         for(let i=0;i<100&&!sent;i++){await frame();sent=socket.frames.slice(start).find(f=>f.type==='composer_send');}
         if(!sent)throw Error('no composer socket frame');
-        const kept=input.value===text&&!pane.querySelector('.pending-sending')&&read().composer===geometry.composer;
+        const provisional=input.value===''&&!!pane.querySelector('.pending-sending');
         const reply=type=>socket.onmessage({data:JSON.stringify({type,id:sent.id,session_id:'place-id',sessionId:'place-id',held_id:700+sent.id,heldId:700+sent.id,error:'Other messages are still being sent.',code:'agent_busy',not_sent:true})});
         reply(outcome==='refused'?'terminal_input_failed':outcome==='held'?'terminal_input_held':'terminal_input_ack');
         const timely=await Promise.race([promise.then(()=>true),new Promise(r=>setTimeout(()=>r(false),1000))]);
         if(!timely)throw Error('socket '+outcome+' was not settled by its frame');await frame();
         const settled=outcome==='refused'?input.value===text:input.value==='';
         if(outcome==='held')reply('terminal_input_ack');
-        wsChecks.push({outcome,kept,settled});
+        wsChecks.push({outcome,provisional,settled:settled&&!pane.querySelector('.pending-sending')});
     }
     window.disconnectTerminalWs();window.WebSocket=RealWS;
     const phoneCounts=[];
@@ -182,11 +182,12 @@ const { coralReady, framesJs } = require('./helpers/wait');
    assert.deepEqual(result.drainCounts,[3,3,0],`${width}: held batch clears in one step`);
    assert.ok(result.atomicAnswer&&result.atomicNext,`${width}: prompt and acknowledgement replace in the same frame`);
    assert.equal(result.cardAfter.anchor,result.cardBefore.anchor,`${width}: answered card preserves scrolled reader`);
-   assert.equal(result.whileRefusing.text,result.refusedText,`${width}: draft stays while server decides`);
-   assert.equal(result.whileRefusing.composer,result.refusedBefore.composer,`${width}: refused draft never collapses`);
-   assert.equal(result.whileRefusing.bubble,false,`${width}: refused send never paints a bubble`);
+   assert.equal(result.whileRefusing.text,'',`${width}: composer clears while sending`);
+   assert.equal(result.afterRefusal.boxHeight,result.refusedBefore,`${width}: restoring the draft restores composer height`);
+   assert.equal(result.whileRefusing.bubble,true,`${width}: provisional bubble before refusal`);
+   assert.equal(result.afterRefusal.bubble,false,`${width}: refused bubble disappears`);
    assert.equal(result.afterRefusal.text,result.refusedText,`${width}: refused draft remains`);
-   for(const check of result.wsChecks)assert.ok(check.kept&&check.settled,`${width}: socket ${check.outcome} preserves draft until accepted`);
+   for(const check of result.wsChecks)assert.ok(check.provisional&&check.settled,`${width}: socket ${check.outcome} settles provisional bubble and draft`);
    for(const sample of result.phoneCounts){
     assert.ok(sample.inHeader,`${width}: Needs-you count belongs to header row`);
     assert.equal(sample.pane,result.phoneCounts[0].pane,`${width}: count does not shift pane`);

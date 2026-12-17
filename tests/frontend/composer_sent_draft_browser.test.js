@@ -1,4 +1,4 @@
-// A message that was sent is not a draft any more (#10085 point 2, Desktop tester #10082): the box is emptied at acceptance, and so is the saved draft, so a reload before the agent answers does not bring the sent text back
+// A message that was sent is not a draft any more (#10085 point 2, Desktop tester #10082): the box is emptied on Send, and so is the saved draft, so a reload before the agent answers does not bring the sent text back
 // to be sent twice. A send the server refuses puts the text back in the box and in the saved draft. 1280 px, a mocked agent; the send's answer is held (a message the agent has not taken yet).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -31,10 +31,10 @@ const STUB = `(() => { const real = window.fetch; window.__sends = [];
         await typeIt('please run the tests');
         assert.deepEqual(await drafts(), ['please run the tests'], 'typing saves a draft');
         await send(); await sleep(400); // sleep-ok: the send runs; its answer is held
-        assert.equal(await box(), 'please run the tests', 'draft stays before acceptance');
-        assert.deepEqual(await drafts(), ['please run the tests'], 'saved draft stays before acceptance');
+        assert.equal(await box(), '', 'Send clears the composer immediately');
+        assert.deepEqual(await drafts(), [], 'an in-flight send is no longer a draft');
         await ev('window.__accept(); true');
-        await waitFor(`document.getElementById('command-input').value === ''`, 'accepted send clears the draft');
+        await waitFor(`!!document.querySelector('.pending-sent')`, 'the send was accepted');
         assert.equal(await box(), '', 'the box is empty after acceptance');
         assert.deepEqual(await drafts(), [], 'and so is the saved draft: nothing to come back');
         // a reload before the agent answered

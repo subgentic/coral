@@ -1,12 +1,23 @@
-/* A refused send retains its draft; acceptance/hold commits it once (#27230).
+/* An ordinary agent send shows one provisional bubble. A refusal restores the draft (#27438).
  * Loaded on Send, so the startup path does not carry the transport lifecycle. */
 import { state, sessionKey, saveSessionDraft } from './state.js';
-import { addPendingMessage, announceSendStarting } from './pending_messages.js';
+import { addPendingMessage, removePendingMessage, announceSendStarting } from './pending_messages.js';
 
 export function createSendAcceptance(session, input, text, command, at, defer) {
     const sid = session.session_id;
     announceSendStarting(sid);
-    let committed = false;
+    const original = input.value.trim() === text ? input.value : text;
+    let committed = false, pending = false;
+    const restoreDraft = () => {
+        const key = sessionKey(session);
+        const here = sessionKey(state.currentSession) === key;
+        if (!original || (here ? input.value : state.sessionInputText[key])) return;
+        saveSessionDraft(key, original);
+        if (here) {
+            input.value = original;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    };
     const acceptDraft = () => {
         if (committed) return;
         committed = true;
@@ -18,21 +29,31 @@ export function createSendAcceptance(session, input, text, command, at, defer) {
         } else if (k && state.sessionInputText[k]?.trim() === text) saveSessionDraft(k, '');
     };
     const acceptedPending = () => {
+        if (pending) return; // even if a fast transcript already consumed the bubble
+        pending = true;
         acceptDraft();
         addPendingMessage(sid, command, at, { sending: true, defer, announce: false });
     };
+    // A known question queues the send below the box. Shell keystrokes have
+    // their own two-frame acknowledgement in controls.js.
+    if (!defer && session.agent_type !== 'terminal') acceptedPending();
     const waitForSocket = (accepted, id, settle) => new Promise(done => {
         const onHeld = e => {
             if (e.detail?.sessionId !== sid || e.detail?.id !== id) return;
             document.removeEventListener('coral:terminal-input-held', onHeld);
+            if (pending) {
+                removePendingMessage(sid, at, { announce: false });
+                pending = false; // the later delivery ack can create its own row
+            }
             acceptDraft(); done();
         };
         document.addEventListener('coral:terminal-input-held', onHeld);
         accepted.then(ok => {
             document.removeEventListener('coral:terminal-input-held', onHeld);
             if (ok) acceptedPending();
+            else restoreDraft();
             settle(ok); done();
         });
     });
-    return { acceptDraft, acceptedPending, waitForSocket };
+    return { acceptDraft, acceptedPending, waitForSocket, restoreDraft };
 }

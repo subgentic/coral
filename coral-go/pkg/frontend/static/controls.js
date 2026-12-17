@@ -122,17 +122,17 @@ export async function sendCommand({ nudge = false } = {}) {
         const sentAt = Date.now();
         const hasAttachments = sessionAttachments.length > 0;
         const { createSendAcceptance } = await importOnce('./send_acceptance.js');
-        const { acceptDraft, acceptedPending, waitForSocket } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held);
+        const { acceptDraft, acceptedPending, waitForSocket, restoreDraft } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held);
 
         // A message to an agent: one composer_send frame, answered only once the agent's input box has taken and
         // submitted it (#4587: an Enter typed while it started was lost, the text sat in its box, and Chat said Sent).
         if (!hasAttachments && targetAgentType !== 'terminal') {
-            const xterm = await _getXtermModule();
+            // If the socket module fails to load, use the session-addressed HTTP path.
+            const xterm = await _getXtermModule().catch(() => null);
             const id = nextInputId();
-            if (xterm.sendComposerWs(command, id)) {
+            if (state.currentSession?.session_id === sentSessionId && xterm?.sendComposerWs(command, id)) {
                 rememberSend(sentSessionId, id, command);
                 const accepted = awaitSocketAccept(targetSession, [id]);
-                // Until the server accepts or holds this frame, the draft and transcript stay put.
                 await waitForSocket(accepted, id, ok => _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes));
                 return;
             }
@@ -160,13 +160,11 @@ export async function sendCommand({ nudge = false } = {}) {
             }
         }
 
-        // A refused HTTP send never changes the draft or paints an optimistic bubble (#27230).
-        const draft = t => { const k = sessionKey(targetSession); if (k) saveSessionDraft(k, t); };
         const notSent = () => {
             if (notes) notes.restore(targetSession);
             removePendingMessage(sentSessionId, sentAt, { announce: false }); // each refusal below shows the error under the composer, which says why, or says it was not sent when there is no box (#352)
             // The typed text only: the attachments stay attached until a send of them succeeds.
-            if (!input.value && state.currentSession && state.currentSession.session_id === sentSessionId) { input.value = textPart; draft(textPart); }
+            restoreDraft();
         };
         const late = () => importOnce('./send_arrived.js').then(m => m.settleTyped(sentSessionId, sentAt, targetSession, command, toastSent, acceptedPending), () => false);
         try {
@@ -254,13 +252,15 @@ function _settleSocketSend(session, command, sentAt, ok, typed = command, notes 
     if (ok) {
         confirmPendingMessage(session.session_id, sentAt);
         // Text typed since the send is a new draft and stays.
-        if (key && saved.trim() === typed) saveSessionDraft(key, "");
+        if (session.agent_type === "terminal" && key && saved.trim() === typed) saveSessionDraft(key, "");
         toastSent(command);
         return;
     }
     removePendingMessage(session.session_id, sentAt);
-    if (key && !saved.trim()) saveSessionDraft(key, typed);
-    if (onIt && !input.value) input.value = typed;
+    if (session.agent_type === "terminal") {
+        if (key && !saved.trim()) saveSessionDraft(key, typed);
+        if (onIt && !input.value) input.value = typed;
+    }
     if (notes) notes.restore(session);
 }
 
