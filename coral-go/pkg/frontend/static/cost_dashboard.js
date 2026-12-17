@@ -429,6 +429,7 @@ function _ownerOnly(on) {
     if (on && !line) { line = document.createElement('p'); line.id = 'cost-owner-only'; line.className = 'cost-note'; line.setAttribute('role', 'status'); line.textContent = OWNER_ONLY_LINE; document.querySelector('#cost-page .cost-header')?.after(line); }
     if (line) line.hidden = !on;
     if (view) view.hidden = on;
+    if (on) view?.querySelector('.cost-header-actions')?.classList.remove('has-computer-picker');
     if (on) document.getElementById('cost-computer-pick')?.remove();
 }
 
