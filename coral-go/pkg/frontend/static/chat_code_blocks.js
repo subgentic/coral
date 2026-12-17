@@ -28,16 +28,17 @@ export function addCodeCopyButtons(root, sel = ".message-text pre") {
     }
 }
 
-// A date or a link in a chat table's cell stays on one line (task #27340): the browser may break it at a '-', '/' or '?', so a narrow column cut "2026-" / "01" and a long link into pieces.
-// Its column widens instead and the table scrolls sideways.
+// A date in a chat table's cell stays on one line, and on a phone a link does too (task #27340): the browser may break them at a '-', '/' or '?', so a narrow column cut "2026-" / "01" and a long link into pieces.
+// Its column widens instead and the table scrolls sideways. A desktop's link still wraps, so its table keeps to the chat's width.
 function keepWholeInCells(root) {
+    const whole = matchMedia('(max-width: 767px)').matches ? /(\d{4}-\d{2}-\d{2}|https?:\/\/\S+)/ : /(\d{4}-\d{2}-\d{2})/;
     for (const cell of root.querySelectorAll('.message-text td')) {
         const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT), texts = [];
         while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('nobr')) texts.push(walker.currentNode);
         for (const node of texts) {
-            const parts = node.data.split(/(\d{4}-\d{2}-\d{2}|https?:\/\/\S+)/);
+            const parts = node.data.split(whole);
             if (parts.length < 2) continue;
-            node.replaceWith(...parts.map((part, i) => { if (i % 2 === 0) return part; const whole = document.createElement('nobr'); whole.textContent = part; return whole; }));
+            node.replaceWith(...parts.map((part, i) => { if (i % 2 === 0) return part; const kept = document.createElement('nobr'); kept.textContent = part; return kept; }));
         }
     }
 }

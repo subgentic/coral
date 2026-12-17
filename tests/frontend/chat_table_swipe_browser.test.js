@@ -1,6 +1,7 @@
 // Task #27340 (Mobile Beta Tester, the v2.1.50 phone walk, after task #27246): at 390 a left swipe that starts on a chat table opened the next agent instead of scrolling the table sideways, and a
 // long link in a cell was cut into pieces mid-word while dates split at their hyphens ("2026-" / "01"). A horizontal swipe that starts inside something that can still scroll that way scrolls it and
-// does not change agent; at the table's edge (or off the table) the swipe still changes agent. A link and a date stay whole: the column widens and the table scrolls. Real touch events; 1280 unchanged.
+// does not change agent; at the table's edge (or off the table) the swipe still changes agent. Dates stay whole at every width, links at 390: the column widens and the table scrolls. At 1280 a long
+// link still wraps at / and ? and the table does not scroll sideways. Real touch events.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -25,11 +26,15 @@ const TABLE = '| Date | Owner | Link |\n|---|---|---|\n' + [
             await ev(framesJs(3));
             const whole = await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), broken = [];
                 for (const cell of t.querySelectorAll('td')) { const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-                    for (let n = w.nextNode(); n; n = w.nextNode()) for (const m of n.nodeValue.matchAll(/\\d{4}-\\d{2}-\\d{2}|https?:\\/\\/\\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+                    for (let n = w.nextNode(); n; n = w.nextNode()) for (const m of n.nodeValue.matchAll(${mobile} ? /\\d{4}-\\d{2}-\\d{2}|https?:\\/\\/\\S+/g : /\\d{4}-\\d{2}-\\d{2}/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
                         if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) broken.push(m[0].slice(0, 24)); } }
                 return [...new Set(broken)]; })()`);
             if (whole.length) problems.push(`${name}: a link or a date is cut across lines: ${whole.join(', ')}`);
-            if (!mobile) continue;
+            if (!mobile) {
+                const over = await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'); return Math.max(...[t, t.parentElement].map(e => e.scrollWidth - e.clientWidth)); })()`);
+                if (over > 1) problems.push(`${name}: the table scrolls sideways by ${over}px`);
+                continue;
+            }
             const geo = await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), s = [t, t.parentElement].find(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)); s.scrollLeft = 0; const r = s.getBoundingClientRect();
                 return { x: r.left + r.width * 0.8, y: r.top + Math.min(r.height / 2, 40), reach: s.scrollWidth - s.clientWidth }; })()`);
             if (!(geo.reach > 20)) { problems.push(`${name}: the table does not scroll sideways (reach ${geo.reach})`); continue; }
