@@ -76,7 +76,8 @@ export const ACCEPTED_START_CSS = 106343;
 // v2.1.50 gather, #27237 (a51c54acd2, Find speed, Operator must-pick): +15, measured 395793 (go1.26.11); #27062, #27249 and #27263 add 0. Start CSS 105616.
 // v2.1.50 gather, #27254 (f4b25a2697, rewritten transcript keeps place, Operator must-pick): +555, measured 396348 (go1.26.11); #27166, #27284, #27255, #27287, #27288, #27276, #27289 and #27281 add 0. Start CSS 105616.
 // v2.1.50 gather, #27229 (6163a31f1d, artifact preview items 1-3 and 5-7, Operator must-pick): +171, measured 396519 (go1.26.11); #27271 adds 0. Start CSS 105616.
-export const ACCEPTED_START_APP = 396519;
+// v2.1.50 gather, #27230 (4f0d923ad6, waiting bar and chat place, Operator must-pick): +286, measured 396805 (go1.26.11); #27241, #27279, #27278 and #27171 add 0. Start CSS 105525 (-91).
+export const ACCEPTED_START_APP = 396805;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
