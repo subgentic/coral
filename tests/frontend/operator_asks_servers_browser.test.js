@@ -28,13 +28,23 @@ const { coralReady } = require('./helpers/wait');
         const read = () => ev(`(async () => { const m = await import(${S} + 'operator_asks.js'); await m.refreshOperatorAsks(true); return m.operatorAsks().map(a => ({ asker: a.asker, server: a.server || '', key: m.askKey(a) })); })()`);
 
         await read();
-        await ev(`import(${S} + 'inbox_sidebar.js').then(m => m.openInboxGroup('needs')).then(() => true)`);
-        await ev(`(() => { const fetch = window.fetch; window.fetch = (u, o) => String(u) === '/api/remote/box-2/api/operator-asks' ? new Promise(resolve => { window.__answerSlow = () => resolve(new Response('[]', { status: 200 })); }) : fetch(u, o); window.__restoreFetch = () => { window.fetch = fetch; }; return true; })()`);
+        await ev(`import(${S} + 'inbox_sidebar.js').then(async m => { await m.showInbox({folder:'needs',quiet:true}); await m.openInboxGroup('needs'); return true; })`);
+        await waitFor(`document.querySelector('.inbox-needs-tab[data-needs-tab=you] .inbox-needs-tab-count')?.textContent !== 'Loading…'`, 'initial attention reads settle before measuring warm loading', 10000);
+        await ev(`import(${S} + 'state.js').then(({state}) => { state.servers.push({id:'box-4',status:'online'}); return true; })`);
+        await ev(`(() => { const fetch = window.fetch; window.fetch = (u, o) => String(u) === '/api/remote/box-4/api/operator-asks' ? new Promise(resolve => { window.__answerSlow = () => resolve(new Response('[]', { status: 200 })); }) : fetch(u, o); window.__restoreFetch = () => { window.fetch = fetch; }; return true; })()`);
         await ev(`(async () => { const m = await import(${S} + 'operator_asks.js'); m.forgetAsk(m.operatorAsks().find(a => a.asker === 'QA')); window.__reading = m.refreshOperatorAsks(true); return true; })()`);
         await waitFor(`(async () => (await import(${S} + 'operator_asks.js')).operatorAsks().some(a => a.asker === 'QA'))()`, 'the fast computer publishes before the slow computer answers');
-        await waitFor(`document.querySelector('#group-table-view')?.textContent.includes('Loading questions from box-2')`, 'Inbox names the computer still loading');
-        assert.deepEqual(await ev(`(async () => (await import(${S} + 'operator_asks.js')).operatorAskLoading())()`), ['box-2'], 'only the unanswered computer is loading');
+        await waitFor(`document.querySelector('#group-table-view')?.textContent.includes('Loading questions from box-4')`, 'Inbox names the computer still loading');
+        assert.deepEqual(await ev(`(async () => (await import(${S} + 'operator_asks.js')).operatorAskLoading())()`), ['box-4'], 'only the unanswered computer is loading');
         await ev(`window.__answerSlow(); window.__restoreFetch(); window.__reading.then(() => true)`);
+        // A settled source stays usable during background reads, even after a failed response.
+        await ev(`(() => { const fetch = window.fetch; window.fetch = (u,o) => /operator-asks$/.test(String(u)) ? new Promise(resolve => { (window.__warmAnswers ||= []).push(() => resolve(new Response('[]',{status:200}))); }) : fetch(u,o); window.__restoreWarm = () => { window.fetch = fetch; }; return true; })()`);
+        await ev(`(async () => { const m = await import(${S} + 'operator_asks.js'); window.__warmReading = m.refreshOperatorAsks(true); return true; })()`);
+        assert.deepEqual(await ev(`(async () => (await import(${S} + 'operator_asks.js')).operatorAskLoading())()`), [], 'settled computers do not become initially loading on a warm read');
+        assert.equal(await ev(`document.querySelector('#group-table-view')?.textContent.includes('Loading questions from')`), false, 'warm read leaves the loading note absent');
+        assert.equal(await ev(`document.querySelector('#group-table-view')?.textContent.includes('Loading Needs you')`), false, 'warm read does not replace the empty state with loading');
+        assert.equal(await ev(`document.querySelector('.inbox-needs-tab[data-needs-tab=you] .inbox-needs-tab-count')?.textContent === 'Loading…'`), false, 'warm question read does not replace the known count with loading');
+        await ev(`window.__warmAnswers.forEach(answer => answer()); window.__restoreWarm(); window.__warmReading.then(() => true)`);
         let rows = await read();
         assert.deepEqual(rows.map(r => r.asker).sort(), ['Dev', 'QA'], 'the questions of this computer and of box-1 are read; box-2 failed and box-3 is offline: ' + JSON.stringify(rows));
         assert.equal(rows.find(r => r.asker === 'Dev').server, '', 'a question of this computer carries no server');
