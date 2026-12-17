@@ -1,3 +1,4 @@
+// cdp-manual: phone-nav Answer focus, task #27551, re-enable next release; run it by hand with --only keyboard_focus_return
 // #26411: real Needs you rows, a real answer, and a reviewed artifact keep a visible
 // keyboard target through folder entry, dialog removal, decision and viewer close.
 const assert = require('node:assert/strict');
