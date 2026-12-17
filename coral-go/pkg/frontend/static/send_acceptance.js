@@ -2,13 +2,30 @@
  * Loaded on Send, so the startup path does not carry the transport lifecycle. */
 import { state, sessionKey, saveSessionDraft } from './state.js';
 import { addPendingMessage, removePendingMessage, announceSendStarting } from './pending_messages.js';
+import { getPendingAttachments, renderAttachments, clearAttachments } from './image_composer.js';
+import { isPhoneLayout } from './phone_layout.js';
 
-export function createSendAcceptance(session, input, text, command, at, defer) {
+export function createSendAcceptance(session, input, text, command, at, defer, attachments) {
     const sid = session.session_id;
     announceSendStarting(sid);
     const original = input.value.trim() === text ? input.value : text;
     let committed = false, pending = false;
+    // Keep preview URLs alive until POST settles. The next draft can already have pictures.
+    const desktopChat = session.agent_type !== 'terminal' && !isPhoneLayout();
+    const redraw = () => {
+        if (state.currentSession?.session_id === sid) renderAttachments(session);
+    };
+    const finishAttachments = () => {
+        if (!desktopChat) return clearAttachments(session);
+        for (const picture of attachments.splice(0)) {
+            if (picture.previewUrl) URL.revokeObjectURL(picture.previewUrl);
+        }
+    };
     const restoreDraft = () => {
+        if (committed && desktopChat && attachments.length) {
+            getPendingAttachments(session).unshift(...attachments.splice(0));
+            redraw();
+        }
         const key = sessionKey(session);
         const here = sessionKey(state.currentSession) === key;
         if (!original || (here ? input.value : state.sessionInputText[key])) return;
@@ -21,6 +38,14 @@ export function createSendAcceptance(session, input, text, command, at, defer) {
     const acceptDraft = () => {
         if (committed) return;
         committed = true;
+        if (desktopChat && attachments.length) {
+            const list = getPendingAttachments(session);
+            for (const picture of attachments) {
+                const index = list.indexOf(picture);
+                if (index >= 0) list.splice(index, 1);
+            }
+            redraw();
+        }
         const k = sessionKey(session);
         if (state.currentSession?.session_id === sid && input.value.trim() === text) {
             input.value = '';
@@ -55,5 +80,5 @@ export function createSendAcceptance(session, input, text, command, at, defer) {
             settle(ok); done();
         });
     });
-    return { acceptDraft, acceptedPending, waitForSocket, restoreDraft };
+    return { acceptDraft, acceptedPending, waitForSocket, restoreDraft, finishAttachments };
 }
