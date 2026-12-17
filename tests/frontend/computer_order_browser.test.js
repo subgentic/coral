@@ -79,6 +79,12 @@ const fs = require('node:fs');
             check(!await ev(`/Could not save the order/.test(document.body.innerText)`), at + 'a Hub without the setting is no error');
             await show();
             await order(kept, at + 'on an older Hub, after a reload');
+            // 6. a save that fails says so and leaves the keyboard on that computer's menu button
+            await show();
+            await ev(`(() => { const real = window.fetch; window.fetch = (u, o = {}) => (o.method === 'PUT' && String(u).includes('/api/settings')) ? Promise.resolve(new Response('{}', { status: 500 })) : real(u, o); return true; })()`);
+            const third = (await ev(ORDER)).split(',')[2];
+            await move(third, 'up');
+            try { await waitFor(`/Could not save the order/.test(document.body.innerText) && !!document.activeElement?.matches('.server-group-more-btn') && document.activeElement.closest('[data-server-group]')?.dataset.serverGroup === '${third}'`, 'focus after a failed save', 4000); } catch { failures.push(at + 'a failed save keeps focus on the computer\u2019s menu button'); }
             await ev(`localStorage.removeItem('coral-computer-order'); true`);
         }
         await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ computer_order: '[]' }) }).then(r => r.status)`);
