@@ -12,6 +12,26 @@ const { loadBoardSubscribers } = await importOnce('./board_members.js'); // a pa
 let pollTimer = null;
 
 let _pollInFlight = false;
+let postedVersion = 0, refreshPosted = false;
+
+// The saved POST answer is already a board row. A later read reconciles gaps and
+// counts; it must also run when an older poll was already waiting on the network.
+export function showPostedMessage(project, message) {
+    if (bs.currentProject !== project || bs._loadedProject !== project || !Number.isFinite(message?.id)) return false;
+    const had = bs._allMessages.length;
+    bs._allMessages = mergeMessages(bs._allMessages, [message]);
+    const added = bs._allMessages.length - had;
+    bs._totalMessages += added;
+    if (added) {
+        if (bs._allMessages.at(-1).id === message.id) appendNewMessages(added);
+        else renderMessages(bs._allMessages, { keepAnchor: true });
+    }
+    bs._staleRows = true; // a failed reconciliation is retried by the normal poll
+    postedVersion++;
+    refreshPosted = true;
+    _pollNewMessages();
+    return true;
+}
 
 export async function _pollNewMessages() {
     const project = bs.currentProject;
@@ -19,11 +39,23 @@ export async function _pollNewMessages() {
     // page), and never run two polls at once.
     if (!project || bs._loadedProject !== project || _pollInFlight) return;
     _pollInFlight = true;
+    const version = postedVersion, reconcile = refreshPosted;
+    refreshPosted = false;
     try {
+        if (reconcile) {
+            const page = await fetchMessages(project, PAGE_SIZE);
+            if (bs.currentProject !== project || bs._loadedProject !== project || version !== postedVersion) return;
+            bs._allMessages = page.messages;
+            bs._totalMessages = bs._countedTotal = page.total;
+            bs._loadedOffset = page.beforeCount;
+            bs._staleRows = false;
+            renderMessages(bs._allMessages, { keepAnchor: true });
+            return;
+        }
         // What follows the newest message shown.
         const last = bs._allMessages[bs._allMessages.length - 1];
         const result = await fetchMessages(project, PAGE_SIZE, { after_id: last ? last.id : 0 });
-        if (bs.currentProject !== project || bs._loadedProject !== project) return;
+        if (bs.currentProject !== project || bs._loadedProject !== project || version !== postedVersion) return;
         // With after_id every returned row is new, even if deletes kept the total flat.
         const fresh = result.messages.filter(m => !last || m.id > last.id);
         if (fresh.length < PAGE_SIZE) {
@@ -41,7 +73,7 @@ export async function _pollNewMessages() {
             // Rows shown may hold a deleted message: the latest page again. Not while you read higher up, select messages
             // or wait for a search jump; then at a later poll.
             const page = await fetchMessages(project, PAGE_SIZE);
-            if (bs.currentProject !== project || bs._loadedProject !== project) return;
+            if (bs.currentProject !== project || bs._loadedProject !== project || version !== postedVersion) return;
             bs._allMessages = page.messages;
             bs._totalMessages = bs._countedTotal = page.total;
             bs._loadedOffset = page.beforeCount;
@@ -60,6 +92,7 @@ export async function _pollNewMessages() {
         // Silent fail on poll
     } finally {
         _pollInFlight = false;
+        if (refreshPosted) _pollNewMessages();
     }
 }
 

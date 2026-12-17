@@ -23,7 +23,7 @@ export function mountBoardPictures(project) {
     pictures.listen(syncHint); syncHint(); // board composer only: keep the full placeholder, reveal privacy words with the first picture
 }
 const { setReplyStrip } = await importOnce('./board_reply_strip.js'); // a part of the board page's group
-const { _pollNewMessages } = await importOnce('./board_poll.js'); // a part of the board page's group: loaded with it
+const { _pollNewMessages, showPostedMessage } = await importOnce('./board_poll.js'); // a part of the board page's group: loaded with it
 
 export function postEvent(event) {
     if (event.type === 'input') {
@@ -49,6 +49,7 @@ export async function postBoardMessage() {
     if (!bs.currentProject) return;
     const blocked = blockedReason(splitKey(bs.currentProject).server, 'interact');
     if (blocked) { showToast(blocked, true); return; }
+    const project = bs.currentProject;
     const input = document.getElementById('mb-post-input');
     const content = input.value.trim();
     const hint = document.getElementById('mb-post-hint');
@@ -56,7 +57,7 @@ export async function postBoardMessage() {
     if (!content && !pictures?.hexes().length) { input.focus(); return; }
 
     try {
-        const resp = await boardFetch(bs.currentProject, `/messages`, {
+        const resp = await boardFetch(project, `/messages`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content, ...pictures?.payload(), ...(bs._replyTo ? { reply_to: bs._replyTo.id } : {}) }),
@@ -72,15 +73,17 @@ export async function postBoardMessage() {
             showToast(unknown ? OUTCOME_UNKNOWN_LINE : reason ? `Not posted: ${reason}` : `Not posted (HTTP ${resp.status}).`, true);
             return;
         }
+        if (bs.currentProject !== project || !input.isConnected) return;
         input.value = '';
         pictures?.clear();
         bs._replyTo = null; setReplyStrip(input, null);
         // A recipient that will not read it now (asleep, terminal gone, ended, archived) is said at once, in the server's words (#13189)
         const sent = await resp.json().catch(() => null);
+        if (bs.currentProject !== project || !input.isConnected) return;
         const resting = sent && Array.isArray(sent.asleep) ? sent.asleep.map(a => (a && typeof a.note === 'string' ? a.note : '')).filter(Boolean) : [];
         showToast(savedWords(sent, resting.length ? resting.slice(0, 3).join(' ') + (resting.length > 3 ? ` (and ${resting.length - 3} more)` : '') : 'Sent'), !!sent?.pictures_not_saved); // a send is always answered: the server's words for a recipient that will read it later, else 'Sent' (#15287)
-        // Fetch new messages since our last known total
-        await _pollNewMessages();
+        // Draw the saved row without waiting for another network round trip.
+        if (!showPostedMessage(project, sent)) await _pollNewMessages();
         const list = document.getElementById('mb-messages'); if (list) list.scrollTop = list.classList.contains('mb-table') ? 0 : list.scrollHeight; // the person's own message is the newest, and in view (#10088)
     } catch (e) {
         console.error('Failed to post message:', e); showToast(e.message || 'Message not sent. Your draft is still here.', true);
