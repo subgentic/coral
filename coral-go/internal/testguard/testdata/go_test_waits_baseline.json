@@ -855,9 +855,6 @@
   "coral-go/internal/server/routes/restart_live_pty_test.go": {
     "sleep": 1
   },
-  "coral-go/internal/server/routes/resume_oracle_test.go": {
-    "sleep": 1
-  },
   "coral-go/internal/server/routes/review_reopen_wait_test.go": {
     "sleep": 1
   },
@@ -1004,9 +1001,6 @@
   "coral-go/internal/server/routes/ws_slow_client_test.go": {
     "sleep": 1
   },
-  "coral-go/internal/server/routes/ws_terminal_oracle_test.go": {
-    "sleep": 1
-  },
   "coral-go/internal/server/routes/ws_tick_align_test.go": {
     "sleep": 4
   },
@@ -1112,9 +1106,6 @@
   },
   "coral-go/internal/store/sessions_search_agent_name_test.go": {
     "elapsed": 1
-  },
-  "coral-go/internal/store/stopped_at_test.go": {
-    "sleep": 1
   },
   "coral-go/internal/store/token_usage_day_agg_test.go": {
     "elapsed": 2
@@ -1275,9 +1266,6 @@
   },
   "coral-go/pkg/tunnel/redact_json_test.go": {
     "sleep": 1
-  },
-  "coral-go/pkg/tunnel/relay_artifact_oracle_test.go": {
-    "sleep": 4
   },
   "coral-go/pkg/tunnel/relay_artifact_test.go": {
     "sleep": 2,
