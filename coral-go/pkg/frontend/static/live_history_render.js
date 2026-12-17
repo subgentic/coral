@@ -1,5 +1,5 @@
 import { sessionServer } from './server_base.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 /* Live history reply helpers: message indexes, page stitching, prompt state and post-render sync. Moved from live_chat.js (#8353). */
 
 import { syncHooksComposer } from './hooks_review.js';
