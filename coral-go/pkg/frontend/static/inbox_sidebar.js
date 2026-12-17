@@ -2200,12 +2200,25 @@ const SAVED_ENTRY = 'coralSavedItem';
 function showSaved(id) { openInboxGroup('saved'); $('group-table-view')?.querySelector(`.sl-row[data-key="msg:${CSS.escape(id)}"] .ir-name, tr[data-key="msg:${CSS.escape(id)}"] .dt-primary`)?.focus({ preventScroll: true }); }
 function backToSaved() { if (history.state?.[SAVED_ENTRY]) history.back(); else showSaved(page.id); }
 // Back or Forward: only while the Inbox is shown, so a Back among a team's tabs leaves a saved message held behind them as it is (task #27100). Onto Saved's own entry the
-// message closes; onto the message's entry it is shown again, after the router has drawn the folder (a tab round trip or Open had put it away, and that Back seemed to do nothing)
+// message closes; onto the message's entry it is shown again, after the router has drawn the folder (a tab round trip or Open had put it away, and that Back seemed to do nothing).
+// The tab is read once nav.js has answered the entry (task #27171): from the board or a chat Open went to, the router draws the Inbox's Saved first, and only then is the message put back.
+let savedPop = 0;
 window.addEventListener('popstate', () => {
-    if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
-    const want = history.state?.[SAVED_ENTRY];
-    if (!want) { if (page?.kind === 'saved') showSaved(page.id); return; }
-    requestAnimationFrame(() => { if (document.body.getAttribute('data-nav-tab') === 'hub-inbox' && history.state?.[SAVED_ENTRY] === want && !(page?.kind === 'saved' && page.id === want)) openSavedPage(want); });
+    const seq = ++savedPop, want = history.state?.[SAVED_ENTRY];
+    const settle = () => {
+        if (seq !== savedPop || document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
+        if (!want) { if (page?.kind === 'saved') showSaved(page.id); return; }
+        requestAnimationFrame(() => {
+            if (seq !== savedPop || document.body.getAttribute('data-nav-tab') !== 'hub-inbox' || history.state?.[SAVED_ENTRY] !== want) return;
+            if ($('group-table-view')?.dataset.group !== 'hub-inbox:saved') { setGroup('saved'); openGroupTable('hub-inbox', 'saved'); } // the folder behind it is Saved again, not the Chats an agent message's Open drew (task #27171)
+            if (!(page?.kind === 'saved' && page.id === want)) openSavedPage(want);
+        });
+    };
+    // A turn later nav.js has read the entry: the same place is this module's alone (no route change comes). A new place is drawn before a 'coral:route-changed' (one can come
+    // earlier, still on the old tab), and settling again then puts the message back over the folder the router drew (the check above makes a repeat do nothing)
+    const drawn = () => { if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return; document.removeEventListener('coral:route-changed', drawn); settle(); };
+    document.addEventListener('coral:route-changed', drawn); setTimeout(() => document.removeEventListener('coral:route-changed', drawn), 5000);
+    setTimeout(settle);
 });
 function openSavedPage(id) {
     const it = saved.findSavedItem(id);
@@ -2335,6 +2348,10 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         if (isPhoneLayout()) $('inbox-view')?.setAttribute('data-phone-item', '');
         const route = routeForFolder(pageGroup());
         if (route && !currentRoute()?.view.startsWith('inbox-')) note({ ...route, id: page.project, ...(page.id ? { item: page.id } : {}) });
+        if (page.kind === 'saved') { // a saved message held while another tab was used: Saved's address again, marked as the message's entry, so the first Back goes to that tab, not to an entry that looks the same (task #27171)
+            noteFolder('saved');
+            if (location.pathname === inboxFolderPath('saved') && history.state?.[SAVED_ENTRY] !== page.id) history.replaceState({ ...history.state, [SAVED_ENTRY]: page.id }, '', location.pathname + location.search);
+        }
         return;
     } // the tab returns to its open item
     $('inbox-view')?.removeAttribute('data-phone-item');
