@@ -1,4 +1,5 @@
 // #27073: 224 goals, bounded pages, and one shared attention read per load.
+// #27544: desktop only; phone has its own suite to stay under the CI 180 s limit.
 const assert = require('node:assert/strict');
 const {connect} = require('./agent_view_harness');
 const {coralReady,framesJs} = require('./helpers/wait');
@@ -22,7 +23,7 @@ const MOCK = `(() => {
  await Page.enable();await client.Network.enable();await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});
  await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD+MOCK});await Emulation.setCPUThrottlingRate({rate:4});
  await client.Network.emulateNetworkConditions({offline:false,latency:80,downloadThroughput:-1,uploadThroughput:-1});
- for(const width of [1280,390]) {
+ for(const width of [1280]) {
  await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:false});
  await Page.navigate({url:BASE+'/inbox/goals'});await Page.loadEventFired();await install();await coralReady(ev);
  await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-head').length===312&&!document.querySelector('.goal-decision-tracker[aria-busy]')`,'312 complete rows',60000);
