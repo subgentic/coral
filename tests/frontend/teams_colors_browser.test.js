@@ -1,4 +1,3 @@
-// cdp-manual: order-dependent in gate part 1, task #27568, re-enable next release; run it by hand with --only teams_colors
 // Task #26888 (the Operator-approved Teams colors mock, task #26867): the Teams view is flat hairline rows with an 8 px status dot, and colour only says what needs you (amber: the rail,
 // the dot, "N needs you") and what is working (green: the dot and the working count). Everything else is grey: no avatar tile, no rounded card, no pill, no blue. At 390 (the phone Teams home)
 // and 1280 (the desktop Teams view). The Agents view is not touched. Isolated dev server, the harness's stand-in agents.
@@ -70,6 +69,8 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         await ev(`document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); true`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 3 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, '1280: three team rows', 8000);
         await waitFor(`!!document.querySelector('.desktop-team-row.needs-you')`, '1280: a team that needs you', 8000);
+        // the counts come with team_activity.js, a lazy module: until it loads each row says "Loading counts…" and has no working count (task #27568: read before it, under load, "one team is working" saw 0)
+        await waitFor(`[...document.querySelectorAll('.desktop-team-row .desktop-team-pulse')].every(p => p.textContent.trim() && !/Loading/.test(p.textContent))`, '1280: the team counts drawn', 8000);
         const D = await ev(`(() => { const tok = ${tokenJs};
             const one = li => { const cs = getComputedStyle(li), dot = li.querySelector('.desktop-team-dot'), dcs = getComputedStyle(dot), nt = li.querySelector('.pt-needs-inline'), wk = li.querySelector('.pt-working-count');
                 return { name: li.querySelector('strong').textContent, needs: li.classList.contains('needs-you'), rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, radius: cs.borderTopLeftRadius, bg: cs.backgroundColor, dot: [dot.getBoundingClientRect().width, dcs.backgroundColor, dcs.borderTopColor],

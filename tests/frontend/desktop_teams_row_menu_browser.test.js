@@ -32,7 +32,8 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
                 if (!btn) return { missing: true, tools: [...row.querySelectorAll('.desktop-team-line button')].map(b => b.dataset.onClick) };
                 const svg = r(btn.querySelector('svg')), n = r(name), mid = b => (b.top + b.bottom) / 2;
                 return { label: btn.getAttribute('aria-label'), area: (${TOUCH_AREA})(btn), level: Math.round(mid(svg) - mid(n)), visible: getComputedStyle(btn).opacity !== '0' && getComputedStyle(btn).visibility !== 'hidden',
-                    order: [...row.querySelectorAll('.desktop-team-line > button, .desktop-team-tools button.sidebar-kebab-btn, .desktop-team-tools > button')].map(b => b.dataset.onClick), nameRight: Math.round(n.right), toolsLeft: Math.round(r(row.querySelector('.desktop-team-tools')).left) }; })()`);
+                    order: [...row.querySelectorAll('.desktop-team-line > button, .desktop-team-tools button.sidebar-kebab-btn, .desktop-team-tools > button')].map(b => b.dataset.onClick), nameRight: Math.round(n.right), toolsLeft: Math.round(r(row.querySelector('.desktop-team-tools')).left),
+                    why: { opacity: getComputedStyle(btn).opacity, visibility: getComputedStyle(btn).visibility, focused: document.activeElement?.id || document.activeElement?.dataset?.onClick || document.activeElement?.tagName, focusWithin: row.matches(':focus-within'), hover: row.matches(':hover'), pageFocus: document.hasFocus(), rowSame: row.isConnected } }; })()`);
             assert.ok(!p.missing, at + 'the row has the team menu button ' + JSON.stringify(p));
             assert.equal(p.label, 'Team actions for coral-go-team', at + 'its name ' + JSON.stringify(p));
             assert.ok(p.area.w >= 43.5 && p.area.h >= 43.5, at + 'a 44 px target ' + JSON.stringify(p));
