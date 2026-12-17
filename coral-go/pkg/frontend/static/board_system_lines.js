@@ -7,7 +7,7 @@
    each line can still be selected. */
 
 import { escapeHtml, escapeAttr } from './utils.js';
-import { queueRunWords, queueLineWords } from './board_queue_words.js';
+import { queueRunWords, queueLineWords, queueEvent } from './board_queue_words.js';
 import { bs } from './board_state.js';
 import { browserLocal } from './safe_storage.js';
 
@@ -20,9 +20,18 @@ import { browserLocal } from './safe_storage.js';
     return !/^(@\S+\s+)*\[Coral\]\s/.test(String(m.content || '')); // a Coral notice (postNotice posts it as the same sender: 'Coral did not trust the folder ...') is a notice, not 'A task updated' (#12349)
 }
 
+const createdIn = msgs => msgs.filter(isTaskQueueMessage).map(m => queueEvent(m.content)).filter(e => e.kind === 'created').map(e => e.id);
+
+/** True when a task created in the first count messages has another creation notice after them. */
+export function repeatsNotice(messages, count) {
+    const older = createdIn(messages.slice(0, count));
+    return createdIn(messages.slice(count)).some(id => older.includes(id));
+}
+
 /** Splits messages into items: {kind:'msg', m} or {kind:'queue', key, msgs} for each run
- *  of consecutive task-queue lines. collapse=false keeps every message as its own item. */
-export function groupTaskQueueRuns(messages, collapse = true) {
+ *  of consecutive task-queue lines. collapse=false keeps every message as its own item.
+ *  history is all loaded messages: a run's `before` lists tasks an earlier run showed as created (#27226). */
+export function groupTaskQueueRuns(messages, collapse = true, history = messages) {
     const items = [];
     for (const m of messages) {
         if (collapse && isTaskQueueMessage(m)) {
@@ -33,6 +42,7 @@ export function groupTaskQueueRuns(messages, collapse = true) {
         }
         items.push({ kind: 'msg', m });
     }
+    for (const it of items) if (it.kind === 'queue') it.before = createdIn(history.filter(m => Number(m.id) < Number(it.msgs[0].id)));
     return items;
 }
 
@@ -59,8 +69,8 @@ document.addEventListener('click', (e) => {
 
 /** One collapsed row for a run of task-queue lines. formatTime formats created_at. */
 export function renderTaskQueueRun(item, formatTime) {
-    const label = queueRunWords(item.msgs.map(m => m.content)) || summaryOf(item.msgs[0] && item.msgs[0].content); // what happened, in words (#7183): never the lines' command text
-    const created = new Set(); // an idle nudge repeats the original assignment in this run (#27136)
+    const label = queueRunWords(item.msgs.map(m => m.content), item.before) || summaryOf(item.msgs[0] && item.msgs[0].content); // what happened, in words (#7183): never the lines' command text
+    const created = new Set(item.before); // an idle nudge repeats the assignment (#27136, #27226)
     const lines = item.msgs.map(m => {
         const w = queueLineWords(m.content, created), words = `${w.head}${w.rest}`; // the line's own text is an instruction to an agent: the person reads what happened, and the task opens from here (#10722)
         const head = w.id ? `<button type="button" class="cni-link mb-queue-task" data-on-click="mb-task-open" data-task-id="${Number(w.id)}">${escapeHtml(w.head)}</button>` : escapeHtml(w.head);

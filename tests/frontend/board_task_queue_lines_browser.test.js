@@ -33,11 +33,40 @@ const BASE = require('./test_base').BASE;
             document.body.append(box); box.querySelector('details').open = true;
             const rows = [...box.querySelectorAll('.mb-queue-text')].map(el => el.textContent);
             const links = box.querySelectorAll('.mb-queue-task[data-task-id="43"]').length;
-            box.remove(); return { rows, links };
+            // #27226: a human message breaks the run. Draw newest first as the table does.
+            const chat = { id: 13, subscriber_id: 'QA', content: 'Any news?' };
+            const runs = m.groupTaskQueueRuns([msgs[0], chat, { ...msgs[0], id: 14 }, { ...msgs[0], id: 15 }]);
+            box.innerHTML = runs.reverse().map(it => it.kind === 'queue' ? m.renderTaskQueueRun(it, () => 'T') : '<p>Any news?</p>').join('');
+            const labels = [...box.querySelectorAll('.mb-queue-label')].map(el => el.textContent);
+            const later = [...box.querySelectorAll('details:first-child .mb-queue-text')].map(el => el.textContent);
+            const alone = m.renderTaskQueueRun(m.groupTaskQueueRuns([msgs[0]])[0], () => 'T');
+            box.remove(); return { rows, links, labels, later, alone };
         })()`);
         assert.equal(expanded.rows.filter(s => s.includes('created')).length, 1, 'one creation, then reminders');
         assert.equal(expanded.rows.filter(s => /reminder/i.test(s)).length, 11);
         assert.equal(expanded.links, 12);
+        assert.match(expanded.labels[0], /reminder/i, 'later run summarizes reminders');
+        assert.doesNotMatch(expanded.labels[0], /created/);
+        assert.match(expanded.labels[1], /Task #43 created/);
+        assert.equal(expanded.later.length, 2);
+        for (const line of expanded.later) assert.match(line, /Task #43 reminder/);
+        assert.match(expanded.alone, /Task #43 created/, 'a fresh board render starts with no remembered tasks');
+        // #27226: a chat message between the creation and the reminder starts a new run; it still reads as a reminder.
+        const split = await ev(`(async () => {
+            const m = await import(${S}+'board_system_lines.js'), box = document.createElement('div');
+            const notice = (id, task) => ({ id, subscriber_id: 'Coral Task Queue', is_system: true, content: "@Backend Dev [Task #" + task + " (medium)] Review report — assigned to you, run 'coral-board task claim " + task + "' to start" });
+            const chat = id => ({ id, subscriber_id: 'QA', job_title: 'QA', content: 'looking' });
+            const msgs = [notice(1, 43), chat(2), notice(3, 43), chat(4), notice(5, 43), notice(6, 43), chat(7), notice(8, 43), notice(9, 44)];
+            const read = items => items.filter(i => i.kind === 'queue').map(i => {
+                box.innerHTML = m.renderTaskQueueRun(i, () => 'T');
+                return [box.querySelector('.mb-queue-label').textContent, ...[...box.querySelectorAll('.mb-queue-text')].map(el => el.textContent.split(':')[0])];
+            });
+            return { all: read(m.groupTaskQueueRuns(msgs)), slice: read(m.groupTaskQueueRuns(msgs.slice(7), true, msgs)), older: [m.repeatsNotice(msgs, 1), m.repeatsNotice(msgs.slice(7), 1)] };
+        })()`);
+        assert.deepEqual(split.all.map(r => r[0]), ['Task #43 created', 'Task #43 reminder', '1 task reminder', '1 task created, 1 reminder'], 'labels per run');
+        assert.deepEqual(split.all.map(r => r.slice(1).map(s => / reminder/.test(s))), [[false], [true], [true, true], [true, false]], 'every later notice of #43 is a reminder');
+        assert.deepEqual(split.slice, [split.all[3]], 'a run drawn from a slice knows what came before');
+        assert.deepEqual(split.older, [true, false]);
         await Emulation.setDeviceMetricsOverride({ width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
         console.log('The grouping');
         const g = await ev(`(async () => {
