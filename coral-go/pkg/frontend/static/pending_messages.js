@@ -10,7 +10,7 @@ import { CHAT_MARKDOWN } from './markdown.js';
 import { makeBubble } from './chat_bubbles.js';
 import { unwrapPastedContent } from './pasted_content.js';
 import { splitSharedImages } from './shared_images.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { state } from './state.js';
 import { storeKey } from './local_store.js';
 import { browserLocal } from './safe_storage.js';
@@ -404,7 +404,21 @@ function dropStaleSentPending(sessionId, msg) {
     if (list.length !== before) savePendingToStorage();
 }
 
+// A message with a code block is drawn once chat_code_blocks.js is in, so its block has its Copy and Wrap row from the first frame, as the message in the transcript does
+// (task #27235: on a phone it painted 56 px short, then grew). The first such message of a page waits for that one module; the chat is drawn again when it is in.
+const FENCE_RE = /(^|\n)\s*(```|~~~)/;
+let codeWait = null, codeFailed = false;
+function codeReady(p) {
+    if (codeFailed || !FENCE_RE.test(p.text) || loadedModule('./chat_code_blocks.js')) return true;
+    codeWait ||= importOnce('./chat_code_blocks.js').catch(() => { codeFailed = true; }).then(() => { // a load that failed draws it as before
+        codeWait = null;
+        const c = document.getElementById("live-history-messages"), sid = state.currentSession?.session_id;
+        if (c && sid) { syncPendingBubbles(c, sid); syncWorkingIndicator(c, state.currentSession); }
+    });
+    return false;
+}
 function syncPendingGroup(container, cls, items, label) {
+    items = items.filter(codeReady);
     let wrap = container.querySelector(`:scope > .pending-messages.${cls}`);
     if (!items.length) {
         if (wrap) wrap.remove();
@@ -415,6 +429,7 @@ function syncPendingGroup(container, cls, items, label) {
         wrap.className = `pending-messages ${cls}`;
     }
     if (wrap.dataset.count !== String(items.length)) wrap.dataset.count = String(items.length); // a phone says "2 queued" once instead of a label on every bubble (#6737)
+    wrap.classList.toggle("pending-many", items.length > 1); // a phone folds two or more to one line each; one alone keeps its box (task #27235)
     const want = new Set(items.map(p => p.id));
     for (const el of Array.from(wrap.children)) {
         if (!el.classList.contains("pending-count") && !want.has(Number(el.dataset.pendingId))) el.remove();
