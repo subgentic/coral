@@ -133,7 +133,8 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		writeErrorWith(w, http.StatusBadRequest, fmt.Sprintf("a team can have at most %d agents per launch", maxLaunchTeamAgents), map[string]any{"code": "too_many_agents", "max": maxLaunchTeamAgents})
 		return
 	}
-	if refuseAgentNewTeam(w, r, body.BoardID, body.BoardName, body.BoardServer, body.NewBoard, body.RenameOldBoard) { // before anything is made or renamed
+	linked := linkedLaunch(r.Context())
+	if !linked && refuseAgentNewTeam(w, r, body.BoardID, body.BoardName, body.BoardServer, body.NewBoard, body.RenameOldBoard) { // before anything is made or renamed
 		return
 	}
 	if h.refuseAgentLaunchOverLimit(w, r, len(body.Agents)) {
@@ -245,7 +246,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// An agent on a team whose grant is on starts agents in that team's folders, wherever they are placed (#13891, #13903).
-	if h.refuseAgentLaunchOutsideTeam(w, r, body.WorkingDir) {
+	if !linked && h.refuseAgentLaunchOutsideTeam(w, r, body.WorkingDir) { // a linked launch may use any folder that passed linkedTeamFolder (#27313)
 		h.rollBackTeamLaunch(context.WithoutCancel(r.Context()), body, 0, "", false, boardCreated)
 		return
 	}
@@ -366,7 +367,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		if agentDef.AgentType != "" {
 			memberType = agentDef.AgentType
 		}
-		savedMember := fromAgent && inSavedTeamTemplate(userSettings, agentDef, memberType)
+		savedMember := fromAgent && !linked && inSavedTeamTemplate(userSettings, agentDef, memberType) // no saved-template exception on a linked launch (#27313)
 		if fromAgent {
 			// An agent never starts an agent that can do more without asking than itself, and a member that names nothing gets the new default capped by the launching agent (#14336, the one rule that
 			// replaced #4032, #5901, #7576, #11713 and #7552), except that a member exactly an entry of a template the Operator saved keeps its own flags, capabilities, tools and hooks. Refused: not
@@ -408,7 +409,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 				grantStarting.Store(body.BoardName, true)
 				defer grantStarting.Delete(body.BoardName) // also when the start panics: the mark never outlives the member's start (#17662)
 			}
-			return h.launchTeamMember(ctx, body, agentDef, userSettings, workingDir, worktreePath, teamID, !fromAgent && !teamIsRelaunch(body) && autoDefaultAllowed(ctx, r, h.ss), !fromAgent && memberAt == seatAt)
+			return h.launchTeamMember(ctx, body, agentDef, userSettings, workingDir, worktreePath, teamID, !fromAgent && !teamIsRelaunch(body) && autoDefaultAllowed(ctx, r, h.ss), (!fromAgent || linked) && memberAt == seatAt)
 		}()
 		_, memberFailed := entry["error"]
 		sidMade, _ := entry["session_id"].(string)
