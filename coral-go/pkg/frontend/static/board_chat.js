@@ -357,11 +357,13 @@ function _wireBoardChatScroll(msgsEl) {
     msgsEl.addEventListener('scroll', () => { const near = _newestFirst() ? msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80 : msgsEl.scrollTop < 80; if (near && _boardChatOffset > 0) _loadEarlierBoardChat(); _notePlace(msgsEl); }, { passive: true });
     // A picture that arrives after the draw (slow, or the page before loaded on scroll-up) grows its row: with the browser's anchoring off (task #27054) the row the reader is
     // on is held here, in the frame before it is painted (task #27072). A picture that fails turns into a file chip, also a new height. Load and error do not bubble: caught going down.
-    const late = (e) => { if (e.target?.tagName !== 'IMG' || !msgsEl._bcPlace || msgsEl._bcLate) return; msgsEl._bcLate = requestAnimationFrame(() => { msgsEl._bcLate = 0; _holdRow(msgsEl, msgsEl._bcPlace); _notePlace(msgsEl); }); };
+    const late = (e) => { if (e.target?.tagName !== 'IMG' || msgsEl._bcLate || !(msgsEl._bcPlace || _stillFollowing(msgsEl))) return; msgsEl._bcLate = requestAnimationFrame(() => { msgsEl._bcLate = 0; if (msgsEl._bcPlace) _holdRow(msgsEl, msgsEl._bcPlace); else _goLatest(msgsEl); _notePlace(msgsEl); }); };
     msgsEl.addEventListener('load', late, true); msgsEl.addEventListener('error', late, true);
 }
-/** The row the reader is on, kept for a late picture; none at the latest post, which the list follows. */
-function _notePlace(msgsEl) { msgsEl._bcPlace = _atLatest(msgsEl) ? null : _readingRow(msgsEl); }
+/** The row the reader is on, kept for a late picture; none at the latest post, which the list follows: where it was then is kept too. */
+function _notePlace(msgsEl) { msgsEl._bcPlace = _atLatest(msgsEl) ? null : _readingRow(msgsEl); msgsEl._bcTop = msgsEl.scrollTop; }
+/** Following: last seen at the latest post and not moved since. A picture or a card that grew below it left it short of the bottom, which is not the reader scrolling up (task #27242). */
+const _stillFollowing = (el) => el._bcPlace === null && Math.abs(el.scrollTop - el._bcTop) < 1;
 
 async function _loadEarlierBoardChat() {
     if (!_activeBoardChat || _boardChatOffset <= 0 || !_boardChatMessages.length || _boardChatEarlierBusy) return;
@@ -421,7 +423,7 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
         return;
     }
     const flip = _newestFirst();
-    const wasAtBottom = scrollToBottom || _atLatest(msgsEl, flip);
+    const wasAtBottom = scrollToBottom || _atLatest(msgsEl, flip) || _stillFollowing(msgsEl);
     msgsEl.style.overflowAnchor = 'none';
     const reading = !wasAtBottom && _readingRow(msgsEl);
 
@@ -710,6 +712,8 @@ async function _sendBoardChat(boardName) {
     const content = inputEl.value.trim();
     if (!content && !pictures?.hexes().length) return;
     chatSending = true;
+    const list = document.getElementById('board-panel-msgs');
+    if (list) { _goLatest(list); _notePlace(list); } // Send takes you to the latest post, and the list follows from there (task #27242)
     try {
         const payload = pictures?.payload();
         const resp = await boardFetch(boardName, '/messages', {
