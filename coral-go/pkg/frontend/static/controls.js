@@ -112,10 +112,34 @@ export async function sendCommand({ nudge = false } = {}) {
         const command = parts.join(" ");
         if (!command) { if (nudge) nudgeEmptyInput(); return; }
         const held = targetAgentType !== 'terminal' && (targetSession.waiting_for_input || !!document.querySelector('#live-history-messages > .chat-needs-input'));
-        if (targetAgentType !== 'terminal') { state.autoScroll = true; dashboardPromptRequested(); }
+        if (targetAgentType !== 'terminal') dashboardPromptRequested();
         const sentSessionId = targetSessionId;
         const sentAt = Date.now();
         const hasAttachments = sessionAttachments.length > 0;
+        let acceptedDraft = false;
+        const acceptDraft = () => {
+            if (acceptedDraft) return;
+            acceptedDraft = true;
+            const onIt = state.currentSession?.session_id === sentSessionId;
+            if (onIt && input.value.trim() === textPart) {
+                input.value = '';
+                clearSentDraft(targetSession);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            } else {
+                const k = sessionKey(targetSession);
+                if (k && state.sessionInputText[k]?.trim() === textPart) saveSessionDraft(k, '');
+            }
+            if (onIt && targetAgentType !== 'terminal') {
+                state.autoScroll = true;
+                const pane = document.getElementById('live-history-messages');
+                if (pane) pane.scrollTop = pane.scrollHeight;
+            }
+        };
+        const acceptedPending = () => {
+            acceptDraft();
+            addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
+        };
+
 
         // A message to an agent: one composer_send frame, answered only once the agent's input box has taken and
         // submitted it (#4587: an Enter typed while it started was lost, the text sat in its box, and Chat said Sent).
@@ -125,11 +149,21 @@ export async function sendCommand({ nudge = false } = {}) {
             if (xterm.sendComposerWs(command, id)) {
                 rememberSend(sentSessionId, id, command);
                 const accepted = awaitSocketAccept(targetSession, [id]);
-                addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
-                input.value = "";
-                clearSentDraft(targetSession); // the box and its saved draft are empty from now: a reload before the answer must not bring the text back (#10085); a refusal puts it back
-                xterm.focusTerminal();
-                accepted.then(ok => _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes));
+                // Until the server accepts or holds this frame, the draft and transcript stay put.
+                await new Promise(done => {
+                    const onHeld = e => {
+                        if (e.detail?.sessionId !== sentSessionId || e.detail?.id !== id) return;
+                        document.removeEventListener('coral:terminal-input-held', onHeld);
+                        acceptDraft(); done();
+                    };
+                    document.addEventListener('coral:terminal-input-held', onHeld);
+                    accepted.then(ok => {
+                        document.removeEventListener('coral:terminal-input-held', onHeld);
+                        if (ok) acceptedPending();
+                        _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes);
+                        done();
+                    });
+                });
                 return;
             }
         }
@@ -156,12 +190,7 @@ export async function sendCommand({ nudge = false } = {}) {
             }
         }
 
-        // Fall back to POST endpoint. The message shows as Sending until this request's answer: Sent only when it says
-        // the message was submitted (#4587; the server waits for a starting agent and confirms the submit). The box
-        // is emptied meanwhile, so a second click has nothing to send again, and a refusal puts the text back.
-        addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
-        input.value = "";
-        clearSentDraft(targetSession);
+        // A refused HTTP send never changes the draft or paints an optimistic bubble (#27230).
         const draft = t => { const k = sessionKey(targetSession); if (k) saveSessionDraft(k, t); };
         const notSent = () => {
             if (notes) notes.restore(targetSession);
@@ -169,7 +198,7 @@ export async function sendCommand({ nudge = false } = {}) {
             // The typed text only: the attachments stay attached until a send of them succeeds.
             if (!input.value && state.currentSession && state.currentSession.session_id === sentSessionId) { input.value = textPart; draft(textPart); }
         };
-        const late = () => importOnce('./send_arrived.js').then(m => m.settleTyped(sentSessionId, sentAt, targetSession, command, toastSent), () => false);
+        const late = () => importOnce('./send_arrived.js').then(m => m.settleTyped(sentSessionId, sentAt, targetSession, command, toastSent, acceptedPending), () => false);
         try {
             const post = (name, type) => serverFetch(sessionServer(targetSession), `/api/sessions/live/${encodeURIComponent(name)}/send`, {
                 method: "POST",
@@ -186,6 +215,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 const body = await resp.clone().json().catch(() => null); // null: not JSON
                 if (body && mayHaveArrived(body.code, body.not_sent)) {
                     // It may well have arrived (#318): the bubble stays with what Coral can't confirm, the box stays empty, and the attachments went with it. Sending it again would type it twice.
+                    acceptedPending();
                     confirmPendingMessage(sentSessionId, sentAt, true);
                     clearAttachments(targetSession); // the box and its saved draft were emptied when it was sent
                     const { text, code, exited } = await responseError(resp, sessionServer(targetSession), `The message was not confirmed (HTTP ${resp.status}).`);
@@ -205,10 +235,10 @@ export async function sendCommand({ nudge = false } = {}) {
             }
             const result = await resp.json();
             if (result.held) {
+                acceptDraft();
                 // The agent waits on a question for the person (#6610): the server holds the message and types it once none is left. It shows in the chat then; no "Sent" now.
                 removePendingMessage(sentSessionId, sentAt, { announce: false }); // held, not refused: the toast below says so, and the box stays empty (it was announced as not sent, #352)
                 clearAttachments(targetSession);
-                draft("");
                 if (result.held_id !== undefined && result.held_id !== null) noteHeld(sentSessionId, undefined, command, result.held_id); // the line under the box, with Cancel
                 showToast(result.note || "Held until the agent's question is answered.");
             } else if (result.error) {
@@ -217,9 +247,9 @@ export async function sendCommand({ nudge = false } = {}) {
                 console.error("Send error:", result.error);
             } else {
                 clearComposerError();
+                acceptedPending();
                 confirmPendingMessage(sentSessionId, sentAt);
                 clearAttachments(targetSession);
-                draft("");
                 toastSent(command);
                 _getXtermModule().then(m => m.focusTerminal());
             }
