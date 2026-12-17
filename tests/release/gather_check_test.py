@@ -110,6 +110,30 @@ class Whole(unittest.TestCase):
         self.assertEqual(rc, 1); self.assertIn("To file the fix task: coral-board task add", out)
         self.assertFalse(os.path.exists(self.calls) and "task add" in self.read(self.calls))
 
+    def test_a_run_that_did_not_run_stops_with_an_error_and_is_never_green(self):
+        self.script(os.path.join(self.d, "runner"), "#!/bin/sh\necho 'claim refused' >&2\nexit 125\n")
+        self.commit("Pick (task #6666)", "p1")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc, out = self.run_check()
+        self.assertEqual(rc, 2); self.assertIn("did not run", err.getvalue()); self.assertNotIn("red now: 0", out)
+        self.assertFalse(os.path.exists(os.path.join(os.environ["GATHER_CHECK_STATE"], "gather.json")))
+
+    def test_a_red_run_that_exits_non_zero_still_counts_as_ran(self):
+        self.assertTrue(g.ran(1, "FAIL a_browser.test.js\n3/4 suites passed in 9s", [], ["a_browser"]))
+        self.assertTrue(g.ran(1, "--- FAIL: TestX (0.1s)\nFAIL\tpkg\t1s", ["./pkg"], []))
+        self.assertFalse(g.ran(125, "", [], ["a_browser"]))
+        self.assertFalse(g.ran(125, "no output", ["./pkg"], []))
+
+    def test_the_claim_command_stays_under_8kb_for_hundreds_of_suites_and_shards_routes(self):
+        names = ["suite_number_%03d_with_a_long_descriptive_browser_name_browser" % i for i in range(400)]
+        sc = g.script(["./internal/server/routes", "./internal/testguard"], names)
+        self.assertLess(len(sc), 8000); self.assertIn("--only-file", sc); self.assertNotIn("--only ", sc)
+        self.assertIn("test_pkg_sharded.sh ./internal/server/routes 2", sc); self.assertIn("go test -count=1 -timeout 45m ./internal/testguard)", sc)
+        blob = sc.split("echo ")[1].split(" |")[0]
+        import base64, gzip
+        self.assertEqual(gzip.decompress(base64.b64decode(blob)).decode().split("\n"), names)
+
     def test_the_author_cannot_take_it_so_it_falls_back(self):
         self.commit("Break (task #5555)", "bad", "words")
         # fails only the first add (with --assignee Frontend Dev)

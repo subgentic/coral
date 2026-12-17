@@ -14,7 +14,7 @@ Run it from a worktree of the repository (it checks commits out there, detached;
      without it the command to run is printed). Capacity: an assignee that cannot take it falls back to $GATHER_FALLBACK (Orchestrator).
 One heavy run at a time: every run is one claim; nothing here starts a second.
 """
-import argparse, json, os, re, shlex, subprocess, sys
+import argparse, base64, gzip, json, os, re, shlex, subprocess, sys
 
 FAST_SET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gather_fast_set.txt")
 RUNS_PER_STEP = 3
@@ -113,22 +113,46 @@ def plan(prev, head, cwd=None):
 
 # ---- running -----------------------------------------------------------------------------------------------------------------------------------------
 def script(pkgs, suites):
+    """The one command a claim runs. The suite list goes in as a gzip+base64 file (a claim refuses a command over about 8 KB); routes runs as two shards."""
     parts = ['[ -f /ci-pool/coral-tools/env.sh ] && . /ci-pool/coral-tools/env.sh', 'export CORAL_TELEMETRY_DISABLED=1']
-    if pkgs:
-        parts.append("(cd coral-go && go test -count=1 -timeout 45m " + " ".join(pkgs) + ")")
+    other = [p for p in pkgs if p != "./internal/server/routes"]
+    if other:
+        parts.append("(cd coral-go && go test -count=1 -timeout 45m " + " ".join(other) + ")")
+    if "./internal/server/routes" in pkgs:
+        parts.append("(cd coral-go && SHARD_TIMEOUT=45m sh tools/test_pkg_sharded.sh ./internal/server/routes 2)")
     if suites:
-        parts.append("(cd tests/frontend && node run_cdp_suites.mjs --shards 4 --retries 0 --only " + ",".join(suites) + ")")
+        blob = base64.b64encode(gzip.compress("\n".join(suites).encode())).decode()
+        parts.append(f'L=$(mktemp) && echo {blob} | base64 -d | gunzip > "$L" && (cd tests/frontend && node run_cdp_suites.mjs --shards 4 --retries 0 --only-file "$L"); rm -f "$L"')
     return "; ".join(parts)
 
 
+class RunError(Exception):
+    """A run that did not run (refused claim, wrapper error): never counted as green."""
+
+
+def ran(rc, log, pkgs, suites):
+    """Did the set actually run? rc 0 yes; otherwise the log must show the runner's own result lines (a red run exits non-zero too)."""
+    if rc == 0:
+        return True
+    if suites and not re.search(r"\d+/\d+ suites passed", log):
+        return False
+    if pkgs and not re.search(r"^(ok|FAIL|---|panic)\b|\[build failed\]", log, re.M):
+        return False
+    return bool(suites or pkgs)
+
+
 def run_once(wt, sha, pkgs, suites, resource):
-    """Check sha out in the worktree and run the set in ONE claim; returns the whole log. $GATHER_CHECK_RUNNER (a test) replaces the claim."""
+    """Check sha out in the worktree and run the set in ONE claim; returns the whole log. $GATHER_CHECK_RUNNER (a test) replaces the claim. Raises RunError when the set did not run."""
     git("checkout", "-q", "--detach", sha, cwd=wt)
     runner = os.environ.get("GATHER_CHECK_RUNNER")
     if runner:
-        return subprocess.run([*shlex.split(runner), wt, sha, ",".join(pkgs), ",".join(suites)], capture_output=True, text=True).stdout
-    r = subprocess.run(["coral-board", "resource", "claim", resource, "--wait", "--run", "--", script(pkgs, suites)], cwd=wt, capture_output=True, text=True)
-    return r.stdout + r.stderr
+        r = subprocess.run([*shlex.split(runner), wt, sha, ",".join(pkgs), ",".join(suites)], capture_output=True, text=True)
+    else:
+        r = subprocess.run(["coral-board", "resource", "claim", resource, "--wait", "--run", "--", script(pkgs, suites)], cwd=wt, capture_output=True, text=True)
+    log = r.stdout + r.stderr
+    if not ran(r.returncode, log, pkgs, suites):
+        raise RunError(f"the run at {sha[:10]} did not run (exit {r.returncode}): {log.strip()[-400:]}")
+    return log
 
 
 def bad_at(wt, sha, key, text, pkgs, suites, resource, say):
@@ -202,6 +226,14 @@ def report(release_task, branch, key, text, c, file_tasks, say):
 
 # ---- main ----------------------------------------------------------------------------------------------------------------------------------------
 def main(argv=None):
+    try:
+        return run_main(argv)
+    except RunError as e:
+        print(f"gather_check: STOPPED, not green: {e}", file=sys.stderr)
+        return 2
+
+
+def run_main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--branch", required=True)
     ap.add_argument("--task", required=True, help="the release task the result is posted on")
