@@ -386,7 +386,7 @@ function _setSessionEndedOverlay(visible) {
         const forSession = state.currentSession && state.currentSession.session_id;
         const server = sessionServer(state.currentSession);
         const stillHere = () => !!state.currentSession && state.currentSession.session_id === forSession && sessionServer(state.currentSession) === server; // the answer of a switched-away agent shows nothing
-        serverFetch(server, "/api/sessions", { method: "GET", signal: AbortSignal.timeout(3000) })
+        serverFetch(server, "/api/health", { method: "GET", signal: AbortSignal.timeout(3000) }) // GET /api/sessions has no route: its 404 showed Lost connection on every ended session (task #27586); /api/health answers here and through the Hub
             .then(response => {
                 if (!response.ok) throw new Error('Computer unavailable');
                 if (!stillHere()) return;
