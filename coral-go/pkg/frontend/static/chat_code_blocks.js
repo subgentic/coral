@@ -1,5 +1,6 @@
 // Code controls load with the first code block or table of a chat reply; their behavior is unchanged.
 import { copyText, showToast } from './utils.js';
+import { isPhoneLayout } from './phone_layout.js';
 
 // Swap a copy button's icon to a check for a moment after copying.
 export function flashCopied(btn) {
@@ -31,7 +32,7 @@ export function addCodeCopyButtons(root, sel = ".message-text pre") {
 // A date in a chat table's cell, header cells too (task #27417), stays on one line, and on a phone a link does too (task #27340): the browser may break them at a '-', '/' or '?', so a narrow column cut "2026-" / "01" and a long link into pieces.
 // Its column widens instead and the table scrolls sideways. A desktop's link still wraps, so its table keeps to the chat's width.
 function keepWholeInCells(root) {
-    const whole = matchMedia('(max-width: 767px)').matches ? /(\d{4}-\d{2}-\d{2}|https?:\/\/\S+)/ : /(\d{4}-\d{2}-\d{2})/;
+    const whole = isPhoneLayout() ? /(\d{4}-\d{2}-\d{2}|https?:\/\/\S+)/ : /(\d{4}-\d{2}-\d{2})/;
     for (const cell of root.querySelectorAll('.message-text :is(td, th)')) {
         const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT), texts = [];
         while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('nobr')) texts.push(walker.currentNode);
