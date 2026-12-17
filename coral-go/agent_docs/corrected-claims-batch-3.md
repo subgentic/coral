@@ -1,0 +1,10 @@
+# Corrected claims — docs agent pages batch 3
+
+Source baseline: origin/main `3d27b8886495a1d2744ee663ae9fadbfa16acb13`.
+
+- `jobs.md`: removed the obsolete v1.0.8 statement that unknown `agent_type` values silently fell back to Claude; the current task handler validates agent types. Removed the claim that the default `main` branch makes every run fail: the scheduler creates a unique `coral/job-run-<id>` branch with `git worktree add -b` from the resolved base. Removed duplicate v1.0.8 failure note and the false statement that changing `base_branch` is required to use a worktree. Sources: `internal/server/routes/tasks.go`; `internal/background/scheduler_worktree.go`.
+- `scheduled-jobs.md`: corrected the `base_branch` default from `main` to empty/current repository branch and clarified that an explicit value must exist. The create handler stores the empty value and the run resolves it to the repository current branch. Source: `internal/server/routes/schedule.go`; `internal/background/scheduler_worktree.go`.
+- `workflows.md`: corrected `base_branch` default to empty; the create handler stores the supplied value without substituting `main`. Non-empty values are validated as Git refs. Source: `internal/server/routes/workflow.go`.
+- `coordination-reporting.md`: corrected `--server` default from a fixed localhost URL to the shared Coral client URL lookup. Source: `cmd/coral-coordination-report/main.go`.
+- `token-usage.md`: clarified agent scope: all-session list, by-branch and all-agent turns are refused; team summary and timeseries are agent-accessible under route scope, with cross-board `by_agent` rows omitted. Sources: `internal/server/routes/analyticsroutes/token_usage.go`; `internal/server/testdata/agent_routes.txt`; `internal/server/routes/testdata/identity_route_bindings.txt`.
+- `workflow-builder.md`: replaced unsupported instructions to call owner-only APIs with agent-safe drafting guidance and confirmed refusal behavior from `internal/server/routes/agent_automation_reads_test.go` and `cmd/coral-board/workflow.go`.
