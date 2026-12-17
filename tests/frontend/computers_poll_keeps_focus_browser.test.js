@@ -4,8 +4,8 @@
 // On a Hub (the list from the hub's /api/servers, cloud mode) and on a local Coral (its registered computers). 1280 and 390.
 // A poll with new data is still drawn while focus is on a button or a computer's page, and focus stays on that control (QA Reviewer 2's MUST on d304e4a6d8: one click on Add a
 // computer stopped every update); only an open dropdown waits, and the list is drawn when the dropdown is left.
-// Task #27169 (QA Engineer's SHOULDs on 1e42b21a75): a dropdown closed on the choice it already had sends no change, so the polls waited until the keyboard left it: picked with Enter,
-// the next poll draws; picked with the mouse (the page is told nothing), the poll draws once the hold's 15 s are up. And a local Coral's computer page asks for its trusted-device
+// Task #27169 (QA Engineer's SHOULDs on 1e42b21a75): a dropdown closed on the choice it already had sends no change, so the polls waited until the keyboard left it: the page cannot
+// tell a press that closes it from one that opens it again, so a press or Enter again holds it (QA Reviewer 2 on 5345ba914e), and the poll draws once the hold's 15 s are up. And a local Coral's computer page asks for its trusted-device
 // switch on every draw, as a row does: with nothing else new, On after Off is drawn (asked after the comparison, it was never asked again). The page's clock is moved on, not waited for.
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
@@ -115,18 +115,18 @@ const PRELOAD_FETCH = `(() => {
                 }
                 if (cloud && !mobile) { // the dropdown closes on the choice it had: no change event (task #27169)
                     const box = n => `window.__rows.push({ id: 'm${n}', label: 'Box ${n}', online: true, access_mode: 'follow', local_mode: 'launch', last_seen: new Date().toISOString() })`;
-                    await ev(`(() => { const s = ${ACCESS}; s.focus(); s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); ${box(10)}; return true; })()`);
-                    await polls(2, `${tag} Enter on the open dropdown`);
-                    const enter = await ev(`({ shown: document.querySelector('${VIEW}').textContent.includes('Box 10'), focus: !!document.activeElement?.matches('.cs-col-access select') })`);
-                    check(enter.shown && enter.focus, `${tag} the dropdown picked from with Enter, on the same choice: the next poll draws, and focus stays on the dropdown`, enter);
-                    await ev(`(() => { const s = ${ACCESS}; s.focus(); s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); ${box(11)}; return true; })()`);
-                    await polls(2, `${tag} the open dropdown`);
-                    const waits = await ev(`document.querySelector('${VIEW}').textContent.includes('Box 11')`);
-                    check(!waits, `${tag} the open dropdown: the polls wait while it may still be open`, { shown: waits });
+                    const press = "s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))", enter = "s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))";
+                    const held = async (what, n) => { await polls(2, `${tag} ${what}`); const r = await ev(`({ shown: document.querySelector('${VIEW}').textContent.includes('Box ${n}'), focus: !!document.activeElement?.matches('.cs-col-access select') })`); check(!r.shown && r.focus, `${tag} ${what}: the polls wait, the list is not redrawn under the choice`, r); };
+                    // pressed, closed by a mouse pick of the same choice (the page hears nothing), pressed again: open again (QA Reviewer 2 on 5345ba914e)
+                    await ev(`(() => { const s = ${ACCESS}; s.focus(); ${press}; ${press}; ${box(10)}; return true; })()`);
+                    await held('the dropdown pressed again after a pick of the same choice', 10);
+                    // opened with Enter, the picking Enter taken by the native list, Enter again: open again
+                    await ev(`(() => { const s = ${ACCESS}; ${enter}; ${enter}; return true; })()`);
+                    await held('the dropdown opened again with Enter', 10);
                     await later(16000); await polls(2, `${tag} 16 s later`);
-                    const mouse = await ev(`({ shown: document.querySelector('${VIEW}').textContent.includes('Box 11'), focus: !!document.activeElement?.matches('.cs-col-access select') })`);
+                    const mouse = await ev(`({ shown: document.querySelector('${VIEW}').textContent.includes('Box 10'), focus: !!document.activeElement?.matches('.cs-col-access select') })`);
                     await ev(`Date.now = window.__realNow; true`);
-                    check(mouse.shown && mouse.focus, `${tag} the dropdown closed by a mouse pick of the same choice (no event): the polls draw again once the 15 s are up, and focus stays on it`, mouse);
+                    check(mouse.shown && mouse.focus, `${tag} the dropdown closed by a pick of the same choice (no event): the polls draw again once the 15 s are up, and focus stays on it`, mouse);
                     await ev(`document.activeElement?.blur(); true`);
                 }
                 if (!cloud) { // a computer's page, nothing else new: its trusted-device switch turns on (task #27169)
