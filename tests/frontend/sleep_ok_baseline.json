@@ -355,6 +355,7 @@
   "inbox_fixes_browser.test.js": 1,
   "inbox_goal_done_browser.test.js": 1,
   "inbox_goals_busy_browser.test.js": 1,
+  "inbox_goals_busy_phone_browser.test.js": 1,
   "inbox_goals_css_first_browser.test.js": 1,
   "inbox_goals_read_rules_browser.test.js": 6,
   "inbox_keyboard_pass_browser.test.js": 4,
