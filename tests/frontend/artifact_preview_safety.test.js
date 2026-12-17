@@ -23,21 +23,23 @@ const BASE = require('./test_base').BASE;
       window.__until=(cond,ms=3000)=>new Promise(res=>{const end=Date.now()+ms;(function f(){let ok=false;try{ok=!!cond()}catch{}ok||Date.now()>end?res(ok):setTimeout(f,10)})()});})()`);
     const uri = 'coral://artifacts/a7cfde2b2f1a96d3a9086c715ff5c04afbcb3823daa611dd642fb377e2b23f44';
     const result = await ev(`(async()=>{
-      const real=window.fetch; window.__artifactReads=0; window.__artifactOpened=0;
+      const real=window.fetch; window.__artifactReads=0; window.__artifactOpened=0; window.__artifactUrls=[];
       window.fetch=async (url,opts)=>{
         if(!String(url).includes('/api/artifacts/')) return real(url,opts);
         if(String(url).endsWith('/meta')) return new Response('{}',{status:200});
         if(String(url).endsWith('/reveal')) return new Response(JSON.stringify({local_operator:false}),{status:200,headers:{'Content-Type':'application/json'}}); // capability metadata is not a read of the file bytes
         if(String(url).endsWith('/opened')) { window.__artifactOpened++; return new Response('{}',{status:200}); } // the opened-version record (#20190) is not a read of the file
+        window.__artifactUrls.push(String(url));
+        if(!/^[0-9a-f]{64}$/.test(String(url).split('?')[0].split('/api/artifacts/')[1]||'')) return new Response(String(url).split('?')[0].endsWith('/comments')?'{"comments":[]}':'{}',{status:200,headers:{'Content-Type':'application/json'}}); // count reads of the file itself only (/api/artifacts/<hex>, any query), as the manifest check below does: its comments, which the chat preview loads since task #27320, and their review drafts are not reads of the file bytes (task #27557)
         return new Response(new ReadableStream({start(){window.__artifactReads++}}),{status:200,headers:{'Content-Type':'application/zip','Content-Length':'6096917','Content-Disposition':'inline; filename="final-ember-accord-acceptance.zip"'}});
       };
       window.openFilePreview(${JSON.stringify(uri)}); await window.__until(()=>/not previewed here/.test(document.querySelector('#preview-body')?.textContent||''));
       await window.__until(()=>window.__artifactOpened>=1,5000); // the opened-version record is posted after the render, off importOnce: wait for it, then count (a slower runner posts later)
-      return {text:document.querySelector('#preview-body')?.textContent||'',link:document.querySelector('#preview-body a')?.getAttribute('download')||'',reads:window.__artifactReads,opened:window.__artifactOpened};
+      return {text:document.querySelector('#preview-body')?.textContent||'',link:document.querySelector('#preview-body a')?.getAttribute('download')||'',reads:window.__artifactReads,urls:window.__artifactUrls,opened:window.__artifactOpened};
     })()`);
     assert.match(result.text, /This file is not previewed here\. Download it to open it\./);
     assert.equal(result.link, '');
-    assert.equal(result.reads, 1);
+    assert.equal(result.reads, 1, 'the file is read once: ' + JSON.stringify(result.urls));
     assert.equal(result.opened, 1, 'opening the file records its opened version once');
     await ev(`window.__closePreview()`);
     const markdown = await ev(`(async()=>{
