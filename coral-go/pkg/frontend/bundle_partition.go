@@ -99,12 +99,6 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 			}
 		}
 	}
-	byLabel := map[string][]string{}
-	for m, pages := range p.label {
-		sort.Strings(pages)
-		key := strings.Join(pages, "+")
-		byLabel[key] = append(byLabel[key], m)
-	}
 	deps := map[string][]string{} // every lazy module's: a module no page lists can stand between two that are
 	for _, m := range lazy {
 		src, err := fs.ReadFile(static, m)
@@ -117,6 +111,33 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 			}
 		}
 		sort.Strings(deps[m])
+	}
+	// Home draws its first paint from homeFirstPaint and what those modules await; the rest of what Home imports comes after it is ready (the Inbox's
+	// modules, the goal views). Those must not sit in a file Home waits for: they take Home's label off and go with the pages that need them (task #27297).
+	keep := map[string]bool{}
+	var keepDeps func(string)
+	keepDeps = func(m string) {
+		if keep[m] {
+			return
+		}
+		keep[m] = true
+		for _, d := range deps[m] {
+			keepDeps(d)
+		}
+	}
+	for _, m := range homeFirstPaint {
+		keepDeps(m)
+	}
+	for m, pages := range p.label {
+		if len(pages) > 1 && slices.Contains(pages, "home") && !keep[m] {
+			p.label[m] = slices.DeleteFunc(slices.Clone(pages), func(x string) bool { return x == "home" })
+		}
+	}
+	byLabel := map[string][]string{}
+	for m, pages := range p.label {
+		sort.Strings(pages)
+		key := strings.Join(pages, "+")
+		byLabel[key] = append(byLabel[key], m)
 	}
 	var keys []string
 	for k, mods := range byLabel {
