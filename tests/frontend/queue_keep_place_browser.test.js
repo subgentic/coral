@@ -1,7 +1,7 @@
 // #27134: a claim arriving above the Queue row being read keeps that row in place.
 const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness');
-const {coralReady,framesJs}=require('./helpers/wait');
+const {coralReady,framesJs,waitStable}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
@@ -13,7 +13,9 @@ const BASE=require('./test_base').BASE;
    await Page.navigate({url:BASE+'/queue'});await Page.loadEventFired();await install();await coralReady(ev);
    const row=`[...document.querySelectorAll('#queue-tab-body .ir-row,#queue-tab-body tr[data-key]')].find(r=>(r.dataset.rowKey||r.dataset.key)==='place-probe-20')`;
    await waitFor(`!!(${row})`,width+' queue target');
+   await waitStable(ev, `(()=>{const r=(${row});return [r?.className,r?.getBoundingClientRect().height,document.querySelector('#queue-tab-body').scrollHeight]})()`, width+' Queue initial row layout');
    await ev(`(${row}).scrollIntoView({block:'center'});true`);await ev(framesJs(3));
+   await waitFor(`(()=>{const b=(${row}).getBoundingClientRect();return b.top>=0&&b.bottom<innerHeight})()`,width+' target is on screen before update');
    const before=await ev(`(()=>{const b=(${row}).getBoundingClientRect();return {y:b.top,x:Math.round(b.left+Math.min(80,b.width/2)),mouseY:Math.round(b.top+b.height/2)}})()`);
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:before.x,y:before.mouseY});
    await ev(`(async()=>{window.__queueRows.unshift(...Array.from({length:5},(_,i)=>({id:100+i,agent:'New worker '+i,note:'New claim',enqueued_at:new Date().toISOString()})));await(await import((window.__coralStatic||'/static/')+'automations_queue.js')).refreshQueue();return true})()`);
