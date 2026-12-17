@@ -48,7 +48,7 @@ class Whole(unittest.TestCase):
         self.bindir = os.path.join(self.d, "bin"); os.mkdir(self.bindir)
         self.calls = os.path.join(self.d, "calls.txt")
         self.script(os.path.join(self.bindir, "coral-board"), f'#!/bin/sh\necho "$@" >> {self.calls}\ncat >/dev/null\nif [ "$1 $2" = "task detail" ]; then echo \'worked_by: "Frontend Dev"\'; fi\nexit ${{BOARD_RC:-0}}\n')
-        self.script(os.path.join(self.d, "runner"), '#!/bin/sh\n# red when the checked-out tree has the file "bad"; the text says what the file holds\nif [ -f "$1/bad" ]; then printf "FAIL    a_browser.test.js  (1.0s, 1 attempts)  [shard 1]  exit=1\\n      [FAIL] %s\\n" "$(cat $1/bad)"; fi\n')
+        self.script(os.path.join(self.d, "runner"), '#!/bin/sh\n# red when the checked-out tree has the file "bad"; the text says what the file holds\nprintf "ok  \\tpkg\\t1s\\n"\nif [ -f "$1/bad" ]; then printf "FAIL    a_browser.test.js  (1.0s, 1 attempts)  [shard 1]  exit=1\\n      [FAIL] %s\\n0/1 suites passed in 1s, 1 FAILED\\n" "$(cat $1/bad)"; else echo "1/1 suites passed in 1s"; fi\n')
         os.environ["GATHER_CHECK_RUNNER"] = os.path.join(self.d, "runner")
         os.environ["PATH"] = self.bindir + os.pathsep + os.environ["PATH"]
         os.environ["GATHER_CHECK_STATE"] = os.path.join(self.d, "state")
@@ -119,11 +119,23 @@ class Whole(unittest.TestCase):
         self.assertEqual(rc, 2); self.assertIn("did not run", err.getvalue()); self.assertNotIn("red now: 0", out)
         self.assertFalse(os.path.exists(os.path.join(os.environ["GATHER_CHECK_STATE"], "gather.json")))
 
+    def test_a_runner_that_exits_0_with_a_usage_error_stops_and_writes_no_state(self):
+        self.script(os.path.join(self.d, "runner"), "#!/bin/sh\necho 'usage error' >&2\nexit 0\n")
+        self.commit("Pick (task #7777)", "p1")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc, out = self.run_check()
+        self.assertEqual(rc, 2); self.assertIn("did not run", err.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(os.environ["GATHER_CHECK_STATE"], "gather.json")))
+
     def test_a_red_run_that_exits_non_zero_still_counts_as_ran(self):
         self.assertTrue(g.ran(1, "FAIL a_browser.test.js\n3/4 suites passed in 9s", [], ["a_browser"]))
         self.assertTrue(g.ran(1, "--- FAIL: TestX (0.1s)\nFAIL\tpkg\t1s", ["./pkg"], []))
         self.assertFalse(g.ran(125, "", [], ["a_browser"]))
         self.assertFalse(g.ran(125, "no output", ["./pkg"], []))
+        self.assertFalse(g.ran(0, "", [], ["a_browser"]))
+        self.assertFalse(g.ran(0, "usage error", ["./pkg"], []))
+        self.assertTrue(g.ran(0, "ok  \tpkg\t1s", ["./pkg"], []))
 
     def test_the_claim_command_stays_under_8kb_for_hundreds_of_suites_and_shards_routes(self):
         names = ["suite_number_%03d_with_a_long_descriptive_browser_name_browser" % i for i in range(400)]
