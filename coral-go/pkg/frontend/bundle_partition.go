@@ -16,7 +16,7 @@ import (
 
 const minGroupModules = 4
 
-// pageEntries are the module each page opens with: the file that holds it asks for the page's other files as it arrives, not one by one as they are awaited.
+// pageEntries are the module each page opens with: asking for it asks for the page's other files too, not one by one as they are awaited.
 var pageEntries = map[string]string{"inbox": "inbox_sidebar.js", "team": "team_page.js", "settings": "settings_modal.js", "automations": "automations.js", "analytics": "cost_dashboard.js", "docs": "docs.js"}
 
 var (
@@ -154,35 +154,38 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 	return p, nil
 }
 
-// pagePreloads are, for each file that holds a page's entry, the page's other files and their stylesheets: only those whose label holds the whole of the entry's,
-// so no page that loads the entry's file is made to fetch a module it does not run.
+// inboxColdModules are the modules a cold Inbox open imports from a .then, a call inside a row or a parenthesised await: the await graph does not hold them,
+// so each was found one request after the module that asks for it (17 files, 330 to 980 ms after the click on loopback).
+var inboxColdModules = []string{"team_tasks_rows.js", "selection_bar.js", "backlog_word.js", "review_pool.js", "inbox_row_tasks.js", "inbox_row_keys.js", "live_needs.js", "inbox_waiting_rows.js", "owner_refusal.js", "goal_done_listed.js", "query_skew_read.js", "inbox_task_pages.js", "inbox_kind_menu.js", "menu_button.js", "inbox_away.js", "live_links.js", "menu_above_bar.js"}
+
+// pagePreloads are, for each page's entry module (and the Artifacts page, a folder of the Inbox and a tab of a team, task #27143), the files and module-scope
+// stylesheets of what it waits for while it is evaluated. A module imported later, on a use, is left out: the page that never uses it must not fetch it. They
+// are asked for when the entry is (bundle_lazy.go), not when the file that holds it arrives: a merged file also holds other pages' entries.
 func pagePreloads(static fs.FS, p partition) map[string][]string {
+	roots := map[string][]string{"team_artifacts_page.js": nil}
+	for _, entry := range pageEntries {
+		roots[entry] = nil
+	}
+	roots["inbox_sidebar.js"] = inboxColdModules
 	out := map[string][]string{}
-	for _, page := range sortedKeys(pageEntries) {
-		entry := pageEntries[page]
-		if p.label[entry] == nil {
+	for root, cold := range roots {
+		if p.label[root] == nil {
 			continue
 		}
-		holder := p.fileOf(entry)
-		within := func(m string) bool {
-			for _, pg := range p.label[entry] {
-				if !slices.Contains(p.label[m], pg) {
-					return false
-				}
+		holder := p.fileOf(root)
+		hints, seen := map[string]bool{}, map[string]bool{}
+		var visit func(string)
+		visit = func(m string) {
+			if seen[m] || p.label[m] == nil { // a startup module is in app.js: nothing to ask for
+				return
 			}
-			return true
-		}
-		hints := map[string]bool{}
-		for _, m := range sortedKeys(p.label) {
-			if !within(m) {
-				continue
-			}
+			seen[m] = true
 			if f := p.fileOf(m); f != holder {
 				hints["./"+f] = true
 			}
 			src, err := fs.ReadFile(static, m)
 			if err != nil {
-				continue
+				return
 			}
 			for _, line := range strings.Split(string(src), "\n") {
 				if line != "" && line[0] != ' ' && line[0] != '\t' && line[0] != '/' {
@@ -191,9 +194,16 @@ func pagePreloads(static fs.FS, p partition) map[string][]string {
 					}
 				}
 			}
+			for _, dep := range awaitedModules(string(src)) {
+				visit(dep)
+			}
+		}
+		visit(root)
+		for _, m := range cold {
+			visit(m)
 		}
 		if len(hints) > 0 {
-			out[holder] = sortedKeys(hints)
+			out[root] = sortedKeys(hints)
 		}
 	}
 	return out

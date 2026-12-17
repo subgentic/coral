@@ -206,7 +206,11 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 		var e, reg strings.Builder
 		e.WriteString("import { registerLazy } from './import_once.js';\n")
 		for i, m := range g.Members {
-			fmt.Fprintf(&e, "export const r%d = () => import('./%s');\n", i, m)
+			if h := hints[m]; len(h) > 0 { // a page's entry asks for the page's other files and stylesheets as it is asked for
+				fmt.Fprintf(&e, "export const r%d = () => {\n%sreturn import('./%s');\n};\n", i, preloadPrelude(h), m)
+			} else {
+				fmt.Fprintf(&e, "export const r%d = () => import('./%s');\n", i, m)
+			}
 			fmt.Fprintf(&reg, "%q: r%d, ", m, i)
 		}
 		fmt.Fprintf(&e, "registerLazy({ %s});\n", reg.String())
