@@ -86,7 +86,7 @@ const TB = await importOnce('./task_bulk.js'); // what the selection bar does to
 const Toolbar = await importOnce('./team_toolbar.js'); // the selection bar takes the page's toolbar line (mountSelection)
 const { mountGoal } = await importOnce('./goal_view.js');
 const { arrangeReviewRows, reviewGroupLookup } = await importOnce('./inbox_review_groups.js');
-const { needsLedger, needsGroupButton, needsTasksButton, forgetNeedsFocus, needsFilterChip } = await importOnce('./needs_ledger.js');
+const { needsLedger, needsGroupButton, needsTasksButton, forgetNeedsFocus, needsFilterChip, phoneCountText } = await importOnce('./needs_ledger.js');
 const { questionWasRead, markQuestionRead, isQuestionItem } = await importOnce('./needs_question_read.js');
 const GoalDecisions = await importOnce('./goal_decisions.js'); // Goals ledger; Inbox itself is lazy (#21846)
 const { waitingOnAgent, needsReviewAttention, reviewChangeLabels, hasNewVersion, decidedWithNews, decidedWord, sentBackSince, sentBackChip, sentBackExcerpt, producerArchived } = await importOnce('./inbox_review_state.js');
@@ -550,7 +550,7 @@ function inboxNeedsToolbar() {
     if (!activeNeedsTeam && !rows.length) {
         // The phone header outlives the ledger when the empty state replaces it.
         const count = document.querySelector('#top-phone-bar .nl-phone-count');
-        if (count) count.textContent = loading ? 'Loading…' : waitingOnYouPhoneCount();
+        if (count) count.textContent = phoneCountText({ ...needsHeadCfg(), loading }, []); // the ledger's own wording and numbers, '0 of N' while filters match nothing (task #27166)
     }
     const inactive = all.some(s => isAgentRow(s) && ['asleep', 'archived'].includes(AW.agentWaitState(refOf(s)).state));
     const controls = JSON.stringify([needsTab, mine, theirs, loading, moreReviews, agentState, agentGroup, agentGoal, groupMode, needsShowTasks, needsFilters, isPhoneLayout(), inactive]);
@@ -1862,6 +1862,13 @@ function agentHeads(rows) {
 /** Each active filter of Needs you (not the search: its box shows it) with what takes it off: a phone draws them as chips (task #23413). */
 let needsBanner = null; // the banner over Needs you's list drawn last
 const needsFilterChips = () => NF.chips(needsFilters).filter(c => c.key !== 'q').map(c => ({ label: c.label, clear: () => { needsFilters = NF.clean(NF.without(needsFilters, c.key)); persistNeedsFilters(); renderInboxNav(true); } }));
+/** The numbers Needs you's header says: the ledger draws them, and the phone header that outlives the ledger (an empty state in its place) is written from the same (task #27166). */
+function needsHeadCfg() {
+    // a filter narrows the rows, never the count (task #23413): the header's new count is the Inbox badge's own number (countOf, needsCount: the menu and the bottom badge read it too); each filter on has a chip that removes it
+    const agentTab = needsTab === 'agent', filterChips = needsFilterChips(), everyRow = filterChips.length ? [...allNeeds().filter(inTab), ...(activeNeedsTeam || needsTab !== 'you' ? [] : welcomeRows())] : null; // a search keeps its own count: the header says what it found (#16619)
+    return { notices: agentTab ? 0 : needsRows().filter(s => s.grantNotice).length + (joinCardsAllowed() ? HJ.joinCount(needsFilters.q) : 0), loading: needsCountLoading(), more: !agentTab && moreReviewsToCome(), filterChips, counts: everyRow ? { all: Math.max(everyRow.length, countOf('needs')), unread: countOf('needs') } : null,
+        phoneCount: agentTab ? waitingOnYouPhoneCount : undefined }; // Needs you counts Waiting on you only, as the badges do (#19904): the agent tab's count is on its tab
+}
 function waitingOnYouPhoneCount() {
     const yours = allNeeds().filter(x => !isAgentRow(x));
     return `${yours.length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount())}${moreReviewsToCome() ? '+' : ''} · ${yours.filter(needsUnread).length} unread`;
@@ -1871,15 +1878,12 @@ function newNeedsList(rows) {
     const link = (label, route) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; return a; };
     const hid = v => markHidden(String(v || ''), { strict: true });
     const agentTab = needsTab === 'agent', grouped = agentTab ? agentGroup || agentGoal : groupReviews;
-    // a filter narrows the rows, never the count (task #23413): the header's new count is the Inbox badge's own number (countOf, needsCount: the menu and the bottom badge read it too); each filter on has a chip that removes it
-    const filterChips = needsFilterChips(), everyRow = filterChips.length ? [...allNeeds().filter(inTab), ...(activeNeedsTeam || needsTab !== 'you' ? [] : welcomeRows())] : null; // a search keeps its own count: the header says what it found (#16619)
-    return needsLedger({ notices: needsTab === 'agent' ? 0 : needsRows().filter(s => s.grantNotice).length + (joinCardsAllowed() ? HJ.joinCount(needsFilters.q) : 0), rows, state: needsState, loading: needsCountLoading(), more: !agentTab && moreReviewsToCome(), filterChips, counts: everyRow ? { all: Math.max(everyRow.length, countOf('needs')), unread: countOf('needs') } : null, grouped, oldestFirst: agentTab, showTasks: grouped && !groupedAgents() && needsShowTasks, groupLabel: agentTab ? (agentGroup ? 'Agent' : agentGoal ? 'Goal' : 'None') : '', groupHeads: groupedAgents() ? agentHeads : undefined, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
+    return needsLedger({ ...needsHeadCfg(), rows, state: needsState, grouped, oldestFirst: agentTab, showTasks: grouped && !groupedAgents() && needsShowTasks, groupLabel: agentTab ? (agentGroup ? 'Agent' : agentGoal ? 'Goal' : 'None') : '', groupHeads: groupedAgents() ? agentHeads : undefined, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
         agentRef: s => { const who = needsAgentName(s); return who ? { name: hid(who), board: needsAbout(s).team, session: s.operatorAsk ? s.operatorAsk.session_id || '' : s.review ? s.review.session_id || '' : s.session_id } : null; }, // R2: the asker, sender or uploader
         teamRef: s => { if (activeNeedsTeam) return null; /* a team's page says its team once, in its header */ const team = needsAbout(s).team; return splitKey(team).name ? { key: team, full: teamLabel(team, s.board_label || ''), name: s.board_label || '' } : (t => t ? { text: t } : null)(multipleServers() ? pagingServerLabel(serverOf(s)) : teamOf(s)); }, // R1: the row's own team name, not its board id (#11895)
         goalFacts: a => goals.find(g => g.board_id === a.team && Number(g.id) === a.goalId) || null, openTask: a => go({ view: 'inbox-tasks', sub: 'tasks', id: a.team, item: a.taskId }), searching: !!queries.needs.trim() || NF.isFiltered(needsFilters), decidedFile: s => !!s.review && decidedWithNews(s.review), keyOf: s => `${sessionServer(s)}:${s.session_id}`, about: needsAbout, unread: needsUnread, name: s => s.skillReview ? skillLine(s.skillReview) : s.goalDone?.title || needsName(s), 
         words: s => s.operatorAsk ? askOpened(s.operatorAsk) : askOf(s) || s.waiting_summary || '', quoteFileQuestion: s => !!s.review && !decidedWithNews(s.review), linkQuestion, fileQuestion: s => s.review && decidedWithNews(s.review) ? `${decidedWord(s.review)} · ${Number(s.review.new_comments)} new comments` : [questionOf(s), Number(s.review?.new_comments) > 0 ? `${Number(s.review.new_comments)} new comments` : ''].filter(Boolean).join(' · '), contextNote: s => s.operatorAsk ? questionContextNote(s.operatorAsk) : s.goalDone?.new_comments > 0 ? 'New comments' : s.proposal && carriesInstructions(s.proposal) ? 'Carries instructions' : '', // a row's Approve makes the task as proposed, so the row says when it carries instructions (#11389)
         fileCommented: s => { const line = s.review && commentedNode(s.review); return line ? [commentedQuote(s.review), line].filter(Boolean) : null; }, // the For review table's You commented line and quote (#20735), on the ledger's file row (#22262)
-        phoneCount: needsTab !== 'agent' ? undefined : waitingOnYouPhoneCount, // Needs you counts Waiting on you only, as the badges do (#19904): the agent tab's count is on its tab
         agentWait: agentWaitOf, blocks: s => NF.kindOf(s) === 'permission' || !BL ? '' : BL.phraseOf(waitsOf(s), markTitle), /* the whole phrase: the goal is named here once, the ledger has no Last task of goal callout (task #23262) */ agentWaitKind: s => !isAgentRow(s) ? '' : s.waitItem ? s.waitItem.kind : 'review', questionExtra: s => s.welcome?.id === 'first' ? firstTeamPart('body') : agentAskExtra(s), questionBox: (box, s, text) => { const raw = s.operatorAsk ? askOpened(s.operatorAsk, { code: true }) : text; NF.openQuestion(box, /^```/.test(raw) ? raw : raw.split('\n').slice(1).join('\n'), text); if (s.operatorAsk && askIsLong(s.operatorAsk) && askWholeInRow(s.operatorAsk)) { box.classList.add('nl-question-capped'); box.tabIndex = 0; box.setAttribute('aria-label', 'The whole question'); } }, // a long one Approve and Deny sit under: all its words, about 12 lines high, scrolled in place, so one ask cannot fill the list (task #25872)
         
         eligible: s => !!(s.waitItem || s.review || s.operatorAsk || s.welcome || s.autorun || s.proposal || s.goalDone || promptCanSelect(s)),

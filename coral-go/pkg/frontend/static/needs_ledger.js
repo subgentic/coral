@@ -73,10 +73,20 @@ export function needsFilterChip(f) { const label = safe(f.label), b = button('',
 const OPEN = '[data-ir-ctl=open]'; let held = null; // a ledger row's Open: its agent's name, or its file (#22291, QA2's SHOULD on task #22238: never the row's first button, which may be Select)
 /** Needs you was left for another folder: its next drawing is a fresh open, and no row it had the keyboard on takes it back (#12319, needs_opener_spent; task #22535). */
 export function forgetNeedsFocus() { held = null; }
+/** The phone header's count. The ledger writes it, and Needs you writes it again while an empty state stands in for the ledger (filters that match nothing): both from this, so
+ *  the header keeps one wording and one number (task #27166). cfg.phoneCount: a tab whose rows wait on others says what waits on the Operator (task #23162); filtered: the
+ *  counts of every item. */
+export function phoneCountText(cfg, rows, unread = () => false) {
+    const notices = Math.max(0, Number(cfg.notices) || 0);
+    return cfg.loading ? 'Loading…' : cfg.phoneCount?.() ?? (cfg.counts ? `${(cfg.filterChips || []).length && rows.length < cfg.counts.all ? `${rows.length} of ` : ''}${cfg.counts.all}${cfg.more ? '+' : ''} · ${cfg.counts.unread} unread` : `${rows.length + notices}${cfg.more ? '+' : ''} · ${rows.filter(unread).length + notices} unread`);
+}
 export function needsLedger(cfg) {
     const { rows, state, keyOf, about, unread, name, actions, open, agentLink, goalLink, taskLink, bulkActions, eligible } = cfg;
     const root = el('section', 'needs-ledger'); root.setAttribute('aria-label', 'Needs you'); root.classList.toggle('nl-tools-open', !!state.toolsOpen);
     const summary = el('div', 'nl-summary'), lists = el('div', 'nl-lists'); root.append(summary, phoneChips(), lists);
+    // a control of the header found again after it is drawn anew: the select-all box, the Select/Cancel toggle (one button), or a bar button by its words (task #27166)
+    const headKey = t => (t.matches('input') ? { sel: 'input.nl-check' } : t.classList.contains('nl-selection-mode') ? { sel: '.nl-selection-mode' } : { text: t.textContent });
+    const headFind = k => (k.sel ? summary.querySelector(k.sel) : [...summary.querySelectorAll('button')].find(x => x.textContent === k.text));
     function phoneChips() { // a phone's Group by and Show tasks, said under its header as mock v4 draws them (task #22459): read-only, a tap opens the toolbar at that control
         const box = el('div', 'nl-phone-chips'), chip = (word, value, sel) => { const b = button('', 'btn btn-small nl-phone-chip', () => { if (!root.classList.contains('nl-tools-open')) document.getElementById('top-phone-bar')?.querySelector('.nl-phone-summary')?._toggleTools?.(); requestAnimationFrame(() => document.querySelector(`${sel} button`)?.focus()); }); b.append(el('span', 'nl-phone-chip-key', `${word}: `), value); b.setAttribute('aria-label', `${word}: ${value}. Show the search and filters`); return b; };
         box.append(chip('Group', cfg.groupLabel || (cfg.grouped ? 'Goal' : 'None'), '.nl-visible-group:not(.nl-show-tasks)')); if (cfg.grouped && !cfg.groupHeads) box.append(chip('Tasks', cfg.showTasks ? 'On' : 'Off', '.nl-show-tasks'));
@@ -85,8 +95,8 @@ export function needsLedger(cfg) {
     }
     new ResizeObserver(() => { for (const sep of root.querySelectorAll('.nl-sep')) { const next = sep.nextElementSibling; sep.classList.toggle('nl-sep-end', !!next && next.getBoundingClientRect().top >= sep.getBoundingClientRect().bottom - 1); } }).observe(root); // a part that drops to the next line (a 44 px task link at 390) leaves no dot at the end of the line above (task #22344, 'Pilot Lead ·'); hidden, not removed, so the line never reflows
     { const was = held; // the keyboard was on a row when the list is drawn again (an agent stopped waiting, a question changed): if the redraw left it on the page, it goes back to that control of the row, its Open, or the row that took its place (#10560, the table's rule, kept on the ledger: #22291)
-        if (was) queueMicrotask(() => { const a = document.activeElement; if (!root.isConnected || was.el.isConnected || (a && a !== document.body && a.isConnected)) return; const rows = [...root.querySelectorAll('.nl-row')], same = rows.find(n => n.dataset.needsKey === was.key), r = same || rows[Math.min(was.at, rows.length - 1)]; ((same && [...same.querySelectorAll(`.${CSS.escape(was.el.classList[0] || 'x')}`)].find(n => JSON.stringify(n.dataset) === was.data)) || r?.querySelector(OPEN) || r)?.focus({ preventScroll: true }); }); }
-    root.addEventListener('focusin', e => { const r = e.target.closest('.nl-row'); held = r && { el: e.target, key: r.dataset.needsKey, data: JSON.stringify(e.target.dataset), at: [...root.querySelectorAll('.nl-row')].indexOf(r) }; });
+        if (was) queueMicrotask(() => { const a = document.activeElement; if (!root.isConnected || was.el.isConnected || (a && a !== document.body && a.isConnected)) return; if (was.head) { headFind(was.head)?.focus({ preventScroll: true }); return; } /* the header's own control: the counts settling draws the list again (task #27166) */ const rows = [...root.querySelectorAll('.nl-row')], same = rows.find(n => n.dataset.needsKey === was.key), r = same || rows[Math.min(was.at, rows.length - 1)]; ((same && [...same.querySelectorAll(`.${CSS.escape(was.el.classList[0] || 'x')}`)].find(n => JSON.stringify(n.dataset) === was.data)) || r?.querySelector(OPEN) || r)?.focus({ preventScroll: true }); }); }
+    root.addEventListener('focusin', e => { const r = e.target.closest('.nl-row'); held = r ? { el: e.target, key: r.dataset.needsKey, data: JSON.stringify(e.target.dataset), at: [...root.querySelectorAll('.nl-row')].indexOf(r) } : summary.contains(e.target) && e.target !== summary ? { el: e.target, head: headKey(e.target) } : null; });
     root.addEventListener('focusout', e => { if (e.relatedTarget) { if (!root.contains(e.relatedTarget)) held = null; } else queueMicrotask(() => { if (e.target.isConnected && !e.target.disabled && held?.el === e.target) held = null; }); }); // moved away, or clicked away; a control taken out (its blur comes before it goes) or disabled by its own press keeps the record
     const phoneHeader = document.getElementById('top-phone-bar'), phoneSummary = phoneHeader?.querySelector('.nl-phone-summary') || el('span', 'nl-phone-summary'); if (phoneSummary.parentElement !== phoneHeader) phoneHeader?.append(phoneSummary);
     let selecting = state.select || state.selected.size > 0;
@@ -124,7 +134,7 @@ export function needsLedger(cfg) {
         const notices = Math.max(0, Number(cfg.notices) || 0); // access and device notices: drawn as cards above the list, counted by the badge
         const phoneCount = phoneSummary.querySelector('.nl-phone-count') || button('', 'btn btn-quiet nl-phone-count', () => phoneSummary._toggleTools());
         const phoneSelect = phoneSummary.querySelector('.nl-phone-select') || button('', 'btn btn-quiet nl-phone-select', () => phoneSummary._select());
-        phoneCount.textContent = cfg.loading ? 'Loading…' : cfg.phoneCount?.() ?? (cfg.counts ? `${(cfg.filterChips || []).length && rows.length < cfg.counts.all ? `${rows.length} of ` : ''}${cfg.counts.all}${cfg.more ? '+' : ''} · ${cfg.counts.unread} unread` : `${rows.length + notices}${cfg.more ? '+' : ''} · ${rows.filter(unread).length + notices} unread`); // cfg.phoneCount: a tab whose rows wait on others says what waits on the Operator (task #23162); filtered: the counts of every item, as the badge says (task #23413), and how many of them the filters list, '1 of 2' (task #23496) // '+' while files for review are still to read: a lower bound (#16619)
+        phoneCount.textContent = phoneCountText(cfg, rows, unread); // cfg.phoneCount: a tab whose rows wait on others says what waits on the Operator (task #23162); filtered: the counts of every item, as the badge says (task #23413), and how many of them the filters list, '1 of 2' (task #23496) // '+' while files for review are still to read: a lower bound (#16619)
         phoneSelect.textContent = selecting || selected.length ? 'Cancel' : 'Select';
         phoneSelect.hidden = !(selecting || selected.length); // the bar says Cancel while a selection is open; at rest Select is in the ⋯ menu (task #26221, the approved phone report's proposal #3)
         if (!phoneTitle.isConnected || !phoneCount.isConnected || !phoneSelect.isConnected) phoneSummary.replaceChildren(phoneTitle, phoneCount, phoneSelect);
@@ -140,12 +150,15 @@ export function needsLedger(cfg) {
         }
         phoneSummary.querySelector('.nl-phone-count')?.setAttribute('aria-label', 'Show Needs you search and filters');
         if (phoneFocus) (phoneHeader || phoneSummary).querySelector(phoneFocus)?.focus({ preventScroll: true }); // Cancel ended the selection: the keyboard goes to the ⋯ that holds Select again
+        // the keyboard on the header's select-all box or one of its buttons stays there when the header is drawn again (the counts settling: task #27166)
+        const had = document.activeElement, fromHead = summary.contains(had) && had !== summary ? headKey(had) : null;
         summary.replaceChildren(checkboxTop, el('strong', '', selected.length ? `${selected.length} selected` : cfg.loading && !cfg.phoneCount ? 'Loading…' : `${rows.length + notices}${cfg.more ? '+' : ''} ${rows.length + notices === 1 && !cfg.more ? 'item' : 'items'}`)); // the notice cards above the list (cfg.notices) are items waiting on the person too: the head says the number the badge says (task #26981)
         if (!selected.length) { if (!cfg.loading || cfg.phoneCount) summary.append(el('span', 'nl-summary-new', `· ${rows.filter(unread).length + notices} unread`)); const select = button(selecting ? 'Cancel' : 'Select', 'btn btn-small btn-quiet nl-selection-mode', () => { if (selecting) api.clear(); else { selecting = true; sync(); } }); summary.append(select); }
         else {
             for (const label of ['Dismiss', 'Mark read', ...(selected.every(s => s.review || s.goalDone) ? ['Mark unread'] : []), ...(selected.every(s => s.goalDone) ? ['Mark done', 'Not yet'] : [])]) { const action = bulkActions.find(a => a.label === label); if (!action) continue; const b = button(label === 'Mark read' ? 'Mark as read' : label, 'btn btn-small', () => keepPlace(() => action.run(chosen()))); b.disabled = !!action.disabled?.(selected) || !!action.hidden?.(selected); if (b.disabled) b.title = action.why?.(selected) || 'Not available for these items'; summary.append(b); }
             summary.append(button('Clear', 'btn btn-small btn-quiet', api.clear));
         }
+        if (fromHead && document.activeElement !== had) (had.isConnected ? had : headFind(fromHead))?.focus({ preventScroll: true });
     }
     const checkboxTop = checkbox(rows, 'Select all items');
     const phoneSelecting = () => isPhoneLayout() && (selecting || state.selected.size > 0);
