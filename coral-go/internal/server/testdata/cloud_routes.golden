@@ -581,6 +581,7 @@ POST /api/dropbox/remove/{digest} never
 POST /api/dropbox/resend/{digest} never
 POST /api/dropbox/share-chat/{project} never
 POST /api/dropbox/share-chat/{project}/preview never
+POST /api/dropbox/share-remote never
 POST /api/dropbox/share/stop/{id} never
 POST /api/dropbox/share/{digest} never
 POST /api/dropbox/shared interact

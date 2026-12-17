@@ -269,6 +269,9 @@ type DropboxAudit struct {
 	Bytes   int64  `db:"bytes" json:"bytes"`
 	Held    int    `db:"held" json:"held"`
 	Reason  string `db:"reason" json:"reason"`
+	// RemoteServer and RemoteRef name the computer and the file of a share from another computer (task #27545, Security's MUST 8); empty otherwise.
+	RemoteServer string `db:"remote_server" json:"remote_server,omitempty"`
+	RemoteRef    string `db:"remote_ref" json:"remote_ref,omitempty"`
 }
 
 // Audit kinds.
@@ -291,8 +294,8 @@ func (s *DropboxStore) AddAudit(ctx context.Context, a DropboxAudit) error {
 	if a.At == "" {
 		a.At = nowUTC()
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO dropbox_audit (at, kind, who, old_days, new_days, count, bytes, held, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.At, a.Kind, a.Who, a.OldDays, a.NewDays, a.Count, a.Bytes, a.Held, a.Reason); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO dropbox_audit (at, kind, who, old_days, new_days, count, bytes, held, reason, remote_server, remote_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.At, a.Kind, a.Who, a.OldDays, a.NewDays, a.Count, a.Bytes, a.Held, a.Reason, a.RemoteServer, a.RemoteRef); err != nil {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx, "DELETE FROM dropbox_audit WHERE id <= (SELECT MAX(id) FROM dropbox_audit) - ?", dropboxAuditKeep)
@@ -302,7 +305,7 @@ func (s *DropboxStore) AddAudit(ctx context.Context, a DropboxAudit) error {
 // Audits returns the newest audit rows first, at most limit.
 func (s *DropboxStore) Audits(ctx context.Context, limit int) ([]DropboxAudit, error) {
 	var out []DropboxAudit
-	err := s.db.SelectContext(ctx, &out, "SELECT at, kind, who, old_days, new_days, count, bytes, held, reason FROM dropbox_audit ORDER BY id DESC LIMIT ?", limit)
+	err := s.db.SelectContext(ctx, &out, "SELECT at, kind, who, old_days, new_days, count, bytes, held, reason, remote_server, remote_ref FROM dropbox_audit ORDER BY id DESC LIMIT ?", limit)
 	return out, err
 }
 

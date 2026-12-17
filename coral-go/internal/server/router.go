@@ -668,6 +668,8 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Post("/api/dropbox/shares/stop-all", s.cloudHandler.DropboxStopAllShares)                 // #14944: Stop all
 	r.Post("/api/dropbox/share-chat/{project}/preview", s.cloudHandler.DropboxShareChatPreview) // #14944: a chat page, built here, before anything leaves
 	r.Post("/api/dropbox/share-chat/{project}", s.cloudHandler.DropboxShareChat)                // #14944: share that page exactly as previewed
+	r.Post("/api/dropbox/share-remote", s.cloudHandler.DropboxShareRemote)                      // task #27545: another computer's file, pulled through the Hub proxy and shared from here (local only)
+	routes.CleanRemoteShareStaging(s.cfg.CoralDir())                                            // a pull's staged copy does not outlive its process (MUST 2)
 	// The Dropbox backup worker (#14655): one background loop; a pass every five minutes or soon after an upload, only while connected.
 	dbxBackup := s.cloudHandler.NewDropboxBackup(store.NewDropboxOutbox(s.db))
 	if s.boardStore != nil {
@@ -1083,7 +1085,8 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 			slog.Warn("[hub owner stamp] this hub's link id could not be read or made: stamps go without it", "error", err.Error())
 		}
 		proxyHandler := routes.MountRemoteProxy(r, remoteResolver)
-		s.hubNeedsRemotes = &routes.NeedsYouRemotes{List: rsHandler.Store().List, Proxy: proxyHandler} // the board's Needs you reads the computers through this same proxy (#15380)
+		s.hubNeedsRemotes = &routes.NeedsYouRemotes{List: rsHandler.Store().List, Proxy: proxyHandler}      // the board's Needs you reads the computers through this same proxy (#15380)
+		s.cloudHandler.SetRemotePull(&routes.RemotePull{List: rsHandler.Store().List, Proxy: proxyHandler}) // Share via Dropbox of a computer's file reads it through this proxy too (task #27545)
 		s.remoteAgents = background.NewRemoteAgentHub(rsHandler.Store(), remoteResolver, remoteAgentHubConfig)
 		rsHandler.SetStatusListener(s.remoteAgents.Refresh) // an edited key shows at once (#3649)
 		rsHandler.SetOnDelete(func(id string) { remoteResolver.Forget(id); s.hubNeedsRemotes.Forget() })
