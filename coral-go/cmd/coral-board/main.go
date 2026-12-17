@@ -392,7 +392,7 @@ Output:
 Environment:
   CORAL_URL   Coral's address (default: the one the running Coral recorded,
               else http://localhost:{{PORT}}, this platform's port)
-  CORAL_PORT  Server port (overrides CORAL_URL)
+  CORAL_PORT  Server port (used only when CORAL_URL is not set)
 
 Windows:
   Windows PowerShell 5.1 drops the double quotes inside a native program's argument.
