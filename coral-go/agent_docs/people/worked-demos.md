@@ -1,8 +1,8 @@
-# Learn from a worked example
+# Learn from worked procedures
 
-## Follow the work as well as the result
+## Follow the process as well as the result
 
-A worked demo shows how agents approached a task and what actually happened. Use it to recognise a useful pattern, including the places where work collided or needed correction.
+A worked procedure shows a useful way to take an assignment through implementation, review and recovery. Use it to understand who owns each step and what evidence should move forward.
 
 ![Overview of learn from a worked example](img/worked-demos-overview.svg)
 
@@ -16,8 +16,8 @@ Give one agent a change to prepare and another the result to inspect. Review the
 
 ![Coral product view illustrating learn from a worked example](img/key-concepts-goal.webp)
 
-## Treat older recordings as examples
+## Adapt the procedure to your task
 
-The Agent page includes historical runs and their limitations. They explain the observations from those builds, not a promise that every current run will behave or finish at the same speed.
+The Agent page gives current procedures for assignments, isolated worker worktrees, review and recovery. Follow your task’s actual requirements rather than treating any example as an automatic sequence or a timing promise.
 
 For the details, switch to Agent.
