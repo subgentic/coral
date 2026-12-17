@@ -323,20 +323,6 @@ func TestGoalShowFollowsTheTaskCursor(t *testing.T) {
 	assert.Equal(t, 2, paged, "each read asked for the second page with the cursor and the goal")
 }
 
-// #7300: a goal does not wait on a person, so the decision flags are not options of goal update any more: refused by name, and nothing is sent.
-func TestGoalUpdateRefusesTheRemovedDecisionFlags(t *testing.T) {
-	gs := newGoalServer(t)
-	for _, flag := range []string{"--decision", "--recommendation", "--if-silent", "--answer"} {
-		res := goalRun(t, gs, "goal", "update", "3", flag, "x")
-		assert.NotEqual(t, 0, res.code, flag)
-		assert.Contains(t, res.stdout+res.stderr, strings.TrimPrefix(flag, "--"), flag)
-	}
-	assert.Empty(t, gs.requests(), "nothing was sent")
-	res := goalRun(t, gs, "goal", "--help")
-	assert.NotContains(t, res.stdout, "--decision")
-	assert.NotContains(t, res.stdout, "--if-silent")
-}
-
 // #11247: task add --self --goal N makes a task for the caller alone. It needs a goal and no other assignee; the title may come before or after the switch; a repeat of an open title says nothing was created.
 func TestTaskAddSelfNeedsAGoalAndSendsSelf(t *testing.T) {
 	gs := newGoalServer(t)

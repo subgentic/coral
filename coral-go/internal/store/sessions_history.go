@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/clitext"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/jmoiron/sqlx"
@@ -510,62 +509,6 @@ func (x sessionListExtras) item(r sessionPageRow) SessionListItem {
 		BoardName:        boardName,
 		Snippet:          oneLine(r.Snippet, 200),
 	}
-}
-
-// getSessionDuration returns the duration of a session in seconds.
-// For active sessions, duration is calculated from created_at to now.
-// For stopped sessions, duration is calculated from created_at to stopped_at.
-func (s *SessionStore) getSessionDuration(ctx context.Context, sessionID string) (float64, error) {
-	var result struct {
-		CreatedAt string  `db:"created_at"`
-		StoppedAt *string `db:"stopped_at"`
-		Status    string  `db:"status"`
-	}
-	err := s.reader().GetContext(ctx, &result,
-		"SELECT created_at, stopped_at, status FROM live_sessions WHERE session_id = ?", sessionID)
-	if err != nil {
-		return 0, err
-	}
-
-	start, err := time.Parse(time.RFC3339Nano, result.CreatedAt)
-	if err != nil {
-		start, err = time.Parse("2006-01-02T15:04:05Z", result.CreatedAt)
-		if err != nil {
-			return 0, fmt.Errorf("parse created_at: %w", err)
-		}
-	}
-
-	var end time.Time
-	if result.StoppedAt != nil && *result.StoppedAt != "" {
-		end, err = time.Parse(time.RFC3339Nano, *result.StoppedAt)
-		if err != nil {
-			end, err = time.Parse("2006-01-02T15:04:05Z", *result.StoppedAt)
-			if err != nil {
-				return 0, fmt.Errorf("parse stopped_at: %w", err)
-			}
-		}
-	} else {
-		end = time.Now().UTC()
-	}
-
-	return end.Sub(start).Seconds(), nil
-}
-
-// getRecentStoppedSessions returns recently stopped sessions for timeline display.
-func (s *SessionStore) getRecentStoppedSessions(ctx context.Context, since string, limit int) ([]LiveSession, error) {
-	var sessions []LiveSession
-	query := `SELECT session_id, agent_type, agent_name, working_dir, display_name,
-		 board_name, icon, created_at, stopped_at
-		 FROM live_sessions WHERE status = 'inactive' AND stopped_at IS NOT NULL`
-	args := []interface{}{}
-	if since != "" {
-		query += " AND stopped_at >= ?"
-		args = append(args, since)
-	}
-	query += " ORDER BY stopped_at DESC, rowid DESC LIMIT ?"
-	args = append(args, limit)
-	err := s.reader().SelectContext(ctx, &sessions, query, args...)
-	return sessions, err
 }
 
 // SessionLineageItem represents an authenticated session or ancestor in a resume chain.

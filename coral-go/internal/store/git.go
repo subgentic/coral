@@ -259,37 +259,6 @@ func (s *GitStore) GetLatestGitStateBySession(ctx context.Context, sessionID str
 	return snap.sanitize(), err
 }
 
-// getAllLatestGitState returns the latest snapshot per agent/session, keyed by session_id and agent_name.
-func (s *GitStore) getAllLatestGitState(ctx context.Context) (map[string]*GitSnapshot, error) {
-	var snaps []GitSnapshot
-	err := s.db.SelectContext(ctx, &snaps,
-		`SELECT g.id, g.agent_name, g.agent_type, g.working_directory, g.branch,
-		        g.commit_hash, g.commit_subject, g.commit_timestamp,
-		        g.session_id, g.remote_url, g.recorded_at, COALESCE(g.pr_number, 0) as pr_number,
-		        COALESCE(g.is_worktree, 0) as is_worktree, COALESCE(g.base_branch, '') as base_branch,
-		        COALESCE(g.ahead, 0) as ahead, COALESCE(g.behind, 0) as behind, COALESCE(g.dirty_count, 0) as dirty_count
-		 FROM git_snapshots g
-		 INNER JOIN (
-		     SELECT COALESCE(session_id, agent_name) AS grp_key,
-		            MAX(recorded_at) as max_ts
-		     FROM git_snapshots GROUP BY grp_key
-		 ) latest ON COALESCE(g.session_id, g.agent_name) = latest.grp_key
-		            AND g.recorded_at = latest.max_ts`)
-	if err != nil {
-		return nil, err
-	}
-
-	result := make(map[string]*GitSnapshot, len(snaps))
-	for i := range snaps {
-		snap := snaps[i].sanitize()
-		if snap.SessionID != nil {
-			result[*snap.SessionID] = snap
-		}
-		result[snap.AgentName] = snap
-	}
-	return result, nil
-}
-
 // GetGitSnapshotsForSession returns commits linked to a session (with time-range fallback).
 func (s *GitStore) GetGitSnapshotsForSession(ctx context.Context, sessionID string, limit int) ([]GitSnapshot, error) {
 	var snaps []GitSnapshot

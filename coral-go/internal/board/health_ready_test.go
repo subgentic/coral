@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Two lines of the orchestrator's check (#8975): a goal whose every task is done, and open tasks with no goal or no assignee.
+// A line of the orchestrator's check (#8975): open tasks with no goal or no assignee. (The goal-ready line was removed in #20128.)
 
 func readyStore(t *testing.T) *Store {
 	t.Helper()
@@ -45,75 +45,6 @@ func goalTask(t *testing.T, s *Store, goal int64, done bool) int64 {
 		require.NoError(t, err)
 	}
 	return task.ID
-}
-
-func readyIDs(g []GoalReady) []int64 {
-	out := []int64{}
-	for _, r := range g {
-		out = append(out, r.ID)
-	}
-	return out
-}
-
-func TestAGoalWhoseEveryTaskIsDoneIsReadyToClose(t *testing.T) {
-	s, ctx := readyStore(t), context.Background()
-	future, past := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
-	allDone := readyGoal(t, s, "all done")
-	goalTask(t, s, allDone, true)
-	goalTask(t, s, allDone, true)
-	open := readyGoal(t, s, "one still open")
-	goalTask(t, s, open, true)
-	goalTask(t, s, open, false)
-	empty := readyGoal(t, s, "no tasks")
-
-	got, err := s.GoalsReadyToClose(ctx, "team", future)
-	require.NoError(t, err)
-	assert.Equal(t, []int64{allDone}, readyIDs(got), "a goal with an open task, and a goal with no task, are not ready")
-	assert.Equal(t, 2, got[0].Tasks)
-	assert.WithinDuration(t, time.Now(), got[0].Done, time.Minute, "the last task's completion time")
-	_ = empty
-
-	none, err := s.GoalsReadyToClose(ctx, "team", past)
-	require.NoError(t, err)
-	assert.Empty(t, none, "done after the cut-off: the wait has not passed")
-}
-
-func TestACancelledTaskDoesNotHoldAGoalOpenButOnlyCancelledTasksAreNotReady(t *testing.T) {
-	s, ctx := readyStore(t), context.Background()
-	future := time.Now().Add(time.Hour)
-	mixed := readyGoal(t, s, "one done one cancelled")
-	goalTask(t, s, mixed, true)
-	cancelled := goalTask(t, s, mixed, false)
-	_, err := s.CancelTask(ctx, "team", cancelled, "Lead", nil)
-	require.NoError(t, err)
-	onlyCancelled := readyGoal(t, s, "only cancelled")
-	c2 := goalTask(t, s, onlyCancelled, false)
-	_, err = s.CancelTask(ctx, "team", c2, "Lead", nil)
-	require.NoError(t, err)
-
-	got, err := s.GoalsReadyToClose(ctx, "team", future)
-	require.NoError(t, err)
-	assert.Equal(t, []int64{mixed}, readyIDs(got))
-	assert.Equal(t, 2, got[0].Tasks, "the cancelled task counts as one of its tasks")
-}
-
-func TestAClosedGoalAndAnotherBoardsGoalAreNotReady(t *testing.T) {
-	s, ctx := readyStore(t), context.Background()
-	future := time.Now().Add(time.Hour)
-	closed := readyGoal(t, s, "closed")
-	goalTask(t, s, closed, true)
-	_, _, err := s.CloseGoal(ctx, "team", closed, "met", GoalDone)
-	require.NoError(t, err)
-	dropped := readyGoal(t, s, "dropped")
-	goalTask(t, s, dropped, true)
-	_, _, err = s.CloseGoal(ctx, "team", dropped, "no", GoalDropped)
-	require.NoError(t, err)
-	got, err := s.GoalsReadyToClose(ctx, "team", future)
-	require.NoError(t, err)
-	assert.Empty(t, got, "done and dropped goals are closed already")
-	other, err := s.GoalsReadyToClose(ctx, "other-board", future)
-	require.NoError(t, err)
-	assert.Empty(t, other)
 }
 
 func TestOpenTasksWithNoGoalOrNoAssigneeAreListedByNumber(t *testing.T) {
@@ -221,27 +152,6 @@ func TestReviewTasksAreNotUnownedWork(t *testing.T) {
 	got, err := s.UnownedOpenTasks(ctx, "team", time.Now().Add(time.Hour))
 	require.NoError(t, err)
 	assert.Empty(t, got, "a review task is not work to give a goal: %v", got)
-	ready, err := s.GoalsReadyToClose(ctx, "team", time.Now().Add(time.Hour))
-	require.NoError(t, err)
-	assert.Empty(t, ready)
-}
-
-// A review task is not work: if one carries the goal (the review of a task of this goal), the goal is still ready to close when its work is done, review pending or not (#8975, review pin).
-func TestAGoalWithAReviewTaskIsStillReadyToClose(t *testing.T) {
-	s, ctx := readyStore(t), context.Background()
-	goal := readyGoal(t, s, "g")
-	work := goalTask(t, s, goal, true)
-	review, err := s.CreateTaskWithOpts(ctx, "team", "Review #1: work", "", "medium", "Coral Task Queue",
-		&CreateTaskOpts{GoalID: &goal, Workflow: TaskWorkflow{ReviewOf: work, ReviewRound: 1}, reviewTask: true}, "Dev")
-	require.NoError(t, err)
-	got, err := s.GetTask(ctx, "team", review.ID)
-	require.NoError(t, err)
-	require.Equal(t, "pending", got.Status, "the review is open")
-	require.NotNil(t, got.GoalID, "the review carries the goal, or this pins nothing")
-	ready, err := s.GoalsReadyToClose(ctx, "team", time.Now().Add(time.Hour))
-	require.NoError(t, err)
-	assert.Equal(t, []int64{goal}, readyIDs(ready), "an open review does not hold the goal open")
-	assert.Equal(t, 1, ready[0].Tasks, "and a review is not counted as one of its tasks")
 }
 
 // A draft is not yet anyone's to own: with no goal and no assignee it is still not listed (#8975, review pin).

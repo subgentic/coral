@@ -69,55 +69,6 @@ func TestTokenUsageStore_GetSessionUsage_NotFound(t *testing.T) {
 	assert.Nil(t, got)
 }
 
-func TestTokenUsageStore_GetTeamUsage(t *testing.T) {
-	db := openTestDB(t)
-	s := NewTokenUsageStore(db)
-	ctx := context.Background()
-
-	teamID := int64(1)
-	// Two sessions in the same team, each with 2 snapshots
-	err := s.RecordUsage(ctx, &TokenUsage{
-		SessionID: "s1", AgentName: "a1", TeamID: &teamID, InputTokens: 100, TotalTokens: 150, CostUSD: 0.01,
-	})
-	require.NoError(t, err)
-	err = s.RecordUsage(ctx, &TokenUsage{
-		SessionID: "s1", AgentName: "a1", TeamID: &teamID, InputTokens: 200, TotalTokens: 300, CostUSD: 0.02,
-	})
-	require.NoError(t, err)
-	err = s.RecordUsage(ctx, &TokenUsage{
-		SessionID: "s2", AgentName: "a2", TeamID: &teamID, InputTokens: 500, TotalTokens: 800, CostUSD: 0.05,
-	})
-	require.NoError(t, err)
-
-	summary, err := s.getTeamUsage(ctx, teamID)
-	require.NoError(t, err)
-	// Should sum all per-turn records: s1(150+300) + s2(800) = 1250
-	assert.Equal(t, int64(1250), summary.TotalTokens)
-	assert.InDelta(t, 0.08, summary.CostUSD, 0.001)
-	assert.Equal(t, 2, summary.NumSessions)
-}
-
-func TestTokenUsageStore_GetBoardUsage(t *testing.T) {
-	db := openTestDB(t)
-	s := NewTokenUsageStore(db)
-	ctx := context.Background()
-
-	board := "my-board"
-	err := s.RecordUsage(ctx, &TokenUsage{
-		SessionID: "s1", AgentName: "a1", BoardName: &board, TotalTokens: 500, CostUSD: 0.03,
-	})
-	require.NoError(t, err)
-	err = s.RecordUsage(ctx, &TokenUsage{
-		SessionID: "s2", AgentName: "a2", BoardName: &board, TotalTokens: 300, CostUSD: 0.02,
-	})
-	require.NoError(t, err)
-
-	summary, err := s.getBoardUsage(ctx, "my-board")
-	require.NoError(t, err)
-	assert.Equal(t, int64(800), summary.TotalTokens)
-	assert.InDelta(t, 0.05, summary.CostUSD, 0.001)
-}
-
 func TestTokenUsageStore_GetUsageSummary(t *testing.T) {
 	db := openTestDB(t)
 	s := NewTokenUsageStore(db)
@@ -323,40 +274,6 @@ func TestTokenUsageStore_RecordDefaultsRecordedAt(t *testing.T) {
 	u := &TokenUsage{SessionID: "s1", AgentName: "a1", TotalTokens: 100}
 	require.NoError(t, s.RecordUsage(ctx, u))
 	assert.NotEmpty(t, u.RecordedAt)
-}
-
-func TestTokenUsageStore_GetTeamUsage_CacheTokens(t *testing.T) {
-	db := openTestDB(t)
-	s := NewTokenUsageStore(db)
-	ctx := context.Background()
-
-	teamID := int64(1)
-	require.NoError(t, s.RecordUsage(ctx, &TokenUsage{
-		SessionID: "s1", AgentName: "a1", TeamID: &teamID,
-		InputTokens: 100, CacheReadTokens: 50, CacheWriteTokens: 20,
-		TotalTokens: 170, CostUSD: 0.01,
-	}))
-	require.NoError(t, s.RecordUsage(ctx, &TokenUsage{
-		SessionID: "s2", AgentName: "a2", TeamID: &teamID,
-		InputTokens: 200, CacheReadTokens: 30, CacheWriteTokens: 10,
-		TotalTokens: 240, CostUSD: 0.02,
-	}))
-
-	summary, err := s.getTeamUsage(ctx, teamID)
-	require.NoError(t, err)
-	assert.Equal(t, int64(80), summary.CacheReadTokens)
-	assert.Equal(t, int64(30), summary.CacheWriteTokens)
-}
-
-func TestTokenUsageStore_GetBoardUsage_NoMatch(t *testing.T) {
-	db := openTestDB(t)
-	s := NewTokenUsageStore(db)
-	ctx := context.Background()
-
-	summary, err := s.getBoardUsage(ctx, "nonexistent")
-	require.NoError(t, err)
-	assert.Equal(t, int64(0), summary.TotalTokens)
-	assert.Equal(t, 0, summary.NumSessions)
 }
 
 func TestTokenUsageStore_ListUsage_MultipleFilters(t *testing.T) {
