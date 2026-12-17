@@ -1,5 +1,5 @@
 import { sessionServer } from './server_base.js';
-import { importOnce, loadedModule } from './import_once.js';
+import { importOnce } from './import_once.js';
 /* Live history reply helpers: message indexes, page stitching, prompt state and post-render sync. Moved from live_chat.js (#8353). */
 
 import { syncHooksComposer } from './hooks_review.js';
@@ -80,7 +80,9 @@ export function _syncAfterHistory(container, session, data) {
     syncNeedsInputCard(container, session);
     syncWorkingIndicator(container, session);
     syncEmptyState(container);
-    if (state.autoScroll) { const tall = loadedModule('./chat_tall_reply.js'); if (tall) tall.pinChat(container); else container.scrollTop = container.scrollHeight; } // a new reply taller than the pane stops at its start (task #27265)
+    if (state.autoScroll) {
+        container.scrollTop = container.scrollHeight;
+    }
     syncJumpToLatest();
     if (notesKept(session)) importOnce('./chat_notes.js'); // notes kept for this agent (task #25298): the module draws them, and follows the chat from then on
 }

@@ -84,7 +84,6 @@ async function _showKeptPage(session, container, kept) {
         _updateLoadMoreButton(container);
         initialLoadDone = true;
         shownFor = session.session_id;
-        for (const r of container.children) r._tallDone = true; // what is on screen as the chat opens is not a new reply (task #27265)
         if (state.autoScroll) container.scrollTop = container.scrollHeight;
     }
     return false;
@@ -117,7 +116,6 @@ function _renderHistoryReply(container, session, data) {
             for (const msg of data.messages) {
                 renderMessage(msg, container, session.agent_type);
             }
-            for (const r of container.children) r._tallDone = true; // the chat as it opens is the reader's: only a reply that comes later can stop it at its start (task #27265)
             historyHasMore = data.has_more || false;
             historyStart = data.start;
             _updateLoadMoreButton(container);
