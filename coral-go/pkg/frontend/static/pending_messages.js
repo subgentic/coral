@@ -28,7 +28,7 @@ const PENDING_TTL_MS = 15 * 60 * 1000;
 const UNANSWERED_TTL_MS = 24 * 60 * 60 * 1000; // a message the agent never answered because its CLI ended stays, marked, for a day (#10439)
 const pendingAlive = (p, now) => now - (p.at || 0) < (p.unanswered ? UNANSWERED_TTL_MS : PENDING_TTL_MS);
 const STORAGE_KEY_PENDING = "coral-pending-messages";
-const pendingBySession = new Map(); // session_id -> [{ id, text, at, queued, sending, unconfirmed }]
+export const pendingBySession = new Map(); // session_id -> [{ id, text, at, queued, sending, unconfirmed }]
 let pendingSeq = 0;
 const recentUserEntriesBySession = new Map();
 
