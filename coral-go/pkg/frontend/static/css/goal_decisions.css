@@ -42,9 +42,14 @@
  .goal-artifacts-list .list-bar-search-row:not(.ta-search-open)[data-kids~="k-artifact-table-controls"] { flex-wrap: wrap; gap: 8px; } /* Sort, Group, More, Upload are one line when they fit (mock v4), 8 px apart, each 44 px high; when the labels are too wide for the phone Upload wraps to a second line, no label is ever cut (task #27173) */
  .goal-artifacts-list .list-bar-search-row:not(.ta-search-open) > .list-bar-more { min-width: 44px; }
  .goal-artifacts-list .list-bar-search-row > .artifact-table-controls .btn { padding-inline: 4px; flex: none; min-width: 0; white-space: nowrap; } /* the labels keep their whole width: the row wraps instead (task #27173) */
- .goal-artifacts-list .list-bar-search-row .share-drop-add { order: 3; flex: none; min-height: 44px; margin-left: auto; }
- .goal-artifacts-list .list-bar-search-row > .artifact-table-controls { order: 1; flex: none; min-width: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
+ .goal-artifacts-list .list-bar-search-row .share-drop-add { order: 3; flex: none; min-height: 44px; margin-inline: auto 0; } /* not .btn-small's 20 px at the end: it pushed Upload to a second line even at 430 (task #27475); its 8 px above and below stay (the table's 19 px, mock v4) */
+ .goal-artifacts-list .list-bar-search-row > .artifact-table-controls { order: 1; flex: 1 1 0; min-width: min-content; max-width: max-content; padding: 0; gap: 8px; flex-wrap: nowrap; }
  .goal-artifacts-list .list-bar-search-row > .share-drop-add { order: 3; flex: none; min-height: 44px; }
- .goal-artifacts-list .share-drop-add > :is(.material-icons, .share-drop-tail) { display: none; }
+ .goal-artifacts-list .share-drop-add { width: 44px; min-width: 44px; padding: 0; justify-content: center; } /* a phone's Upload is its + (the shared phone form's compact +, task #27475); its name stays "Upload file" (aria-label) */
+ .goal-artifacts-list .share-drop-add > :is(.share-drop-label, .share-drop-tail) { display: none; }
+ .goal-artifacts-list .list-bar-search-row > .artifact-table-controls .btn.atc-keyed { flex: 1 1 0; min-width: min-content; max-width: max-content; } /* Sort and Group start at their value and grow to their whole label when the line has room (task #27475) */
+ .goal-artifacts-list .artifact-table-controls .atc-in { display: flex; flex-flow: row-reverse wrap; justify-content: center; max-height: 1lh; overflow: hidden; } /* "Sort: " and "Group: " show when they fit; else the key wraps to the clipped second line and the value stays whole: never a cut word (task #27475) */
+ .goal-artifacts-list .artifact-table-controls .atc-in > span { white-space: pre; }
+ .goal-artifacts-list .artifact-table-controls .atc-val { order: -1; }
  .goal-artifacts-list .list-bar-search-row > .list-bar-toggle { display: none; } /* mock v4's phone row is Sort, Group, Upload; the filters stay on a wider screen */
 }
