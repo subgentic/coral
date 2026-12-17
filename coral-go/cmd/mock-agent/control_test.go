@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -87,5 +88,37 @@ func TestControlBusyAndAskTypeTheControlLines(t *testing.T) {
 	}
 	if want := "MOCK_BUSY 5,MOCK_ASK_QUESTION,MOCK_ASK_PERMISSION"; strings.Join(typed, ",") != want {
 		t.Fatalf("typed %q, want %q", typed, want)
+	}
+}
+
+func TestControlUploadRunsTheAgentsOwnToolAndReturnsTheLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in tool is a shell script")
+	}
+	dir := t.TempDir()
+	link := "coral://artifacts/" + strings.Repeat("ab", 32)
+	script := "#!/bin/sh\necho \"uploaded $3: " + link + "\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "coral-agent"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	file := filepath.Join(dir, "x.png")
+	if err := os.WriteFile(file, []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := runControl(controlCommand{Verb: "upload", File: file}, nil)
+	if err != nil || got != link {
+		t.Fatalf("upload = %q, %v; want %q", got, err, link)
+	}
+	for _, bad := range []string{"", "relative.png", filepath.Join(dir, "missing.png"), dir} {
+		if _, err := runControl(controlCommand{Verb: "upload", File: bad}, nil); err == nil {
+			t.Errorf("upload of %q was accepted", bad)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "coral-agent"), []byte("#!/bin/sh\necho nothing useful\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runControl(controlCommand{Verb: "upload", File: file}, nil); err == nil || !strings.Contains(err.Error(), "upload failed") {
+		t.Errorf("a tool that prints no link must fail the upload, got %v", err)
 	}
 }
