@@ -160,6 +160,12 @@ function folderHead(node, t) {
     if (count != null) { const c = document.createElement('span'); c.className = 'session-group-count'; c.textContent = String(count); head.append(c); }
 }
 
+// The page around the rows (its toolbar's markup, the folder head, a phone's strip) the host was last drawn with: rows are patched in place only under the same frame (task #27105). Kept here,
+// not in an attribute: the host carries only its drawn mark, which a page clearing the host removes.
+const frames = new WeakMap();
+// A list drawn again clears a selection across its rows (#11584: a desktop web view takes a click on a selection for a drag of it, and the row never opens). Drawing the rows anew dropped it with
+// the old nodes; rows patched in place keep their nodes, so it is dropped here, before the rows change: reading the selection after would lay the whole page out inside the same task. A selection in the bar (its search field) stays.
+const dropSelection = (host, bar) => { const s = globalThis.getSelection?.(); const at = s?.anchorNode; if (!at || (at === s.focusNode && s.anchorOffset === s.focusOffset)) return; const el = at.nodeType === 1 ? at : at.parentElement; if (el && host.contains(el) && !bar?.contains(el) && !el.closest('input, textarea, [contenteditable]')) s.removeAllRanges(); };
 function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what is written in place (counts, status) and answer 'changed' when the rows would be drawn again
     const host = document.getElementById('group-table-view');
     const src = open && sources.get(open.kind);
@@ -190,13 +196,15 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     // The count in a toolbar page's head (folderHead) and the status line under it are written in place (below), not part of what decides a redraw (#14877): a count that lands late (the review pages' total from null to 0, a completeness flag) changes only those words,
     // and drawing the table again for it replaced a link the person might be clicking.
     const compare = html.replace(/(class="item-meta group-table-status" role="status">)[^<]*/g, '$1');
-    const drawn = compare + (src.signature?.() || '') + (folderPage ? `|head:${folderPage.title}` : '') + (bar?.signature || '') + tables.map(x => (x.node ? `|${x.signature || ''}` : '')).join('') + (lead ? `|${lead.signature}` : ''); // a table with its own rows says what they are (signature): the same rows are not drawn again
+    const frame = compare + (src.signature?.() || '') + (folderPage ? `|head:${folderPage.title}` : '') + (lead ? `|${lead.signature}` : ''), drawn = frame + (bar?.signature || '') + tables.map(x => (x.node ? `|${x.signature || ''}` : '')).join(''); // a table with its own rows says what they are (signature): the same rows are not drawn again
     // A row the keyboard is on keeps it across a redraw (the Inbox's "waiting 4 min" moves on every 30 seconds while the table is the only list, #7004): it is found again by its class and data attributes
     const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, .inbox-ask-subject-link, .nl-row, .nl-meta a'; // (#22262) a Needs you row's meta link (its task, goal or team) too
     const held = host.contains(a) && a.matches(focusTargets) ? { cls: a.className, data: JSON.stringify(a.dataset), href: a.getAttribute('href'), row: [...(a.closest('tbody')?.rows || [])].indexOf(a.closest('tr')) } : null;
     if (onlyIfSame && host.dataset.drawn !== drawn) return 'changed';
-    if (host.dataset.drawn !== drawn) {
-        delete host.dataset.drawn; // kept only once every row is built: a builder that throws leaves no signature, so the next refresh draws again (task #25658)
+    // only the rows of a table that draws its own changed (a new question on a long Needs you): it puts them in place, patch(), and the page around them stays (task #27105); a toolbar on the page keeps its own counts, so its signature is not part of the frame; no signature (a failed build, a forced redraw) draws it all
+    if (host.dataset.drawn && host.dataset.drawn !== drawn && frames.get(host) === frame && (!bar?.node || host.contains(bar.node)) && tables.some(x => x.patch) && (dropSelection(host, bar?.node), tables.every(x => !x.node || x.patch?.()))) host.dataset.drawn = drawn;
+    else if (host.dataset.drawn !== drawn) {
+        delete host.dataset.drawn; frames.delete(host); // kept only once every row is built: a builder that throws leaves no signature, so the next refresh draws again (task #25658)
         hooks.wipe(host, html);
         if (bar?.node) host.prepend(bar.node);
         if (folderPage) folderHead(bar.node, folderPage);
@@ -211,7 +219,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
         for (const x of tables) { const supplement = x.supplement?.(); if (supplement) (host.querySelector('.vl-panel') || host).append(supplement); }
         for (const x of tables) { const b = x.banner?.(); if (b) host.querySelector('.gt-toolbar')?.after(b); }
         for (const x of tables) { const f = x.foot?.(); if (f) (host.querySelector('.vl-panel') || host).append(f); } // a line under the page that is not part of the table (Needs you's alerts offer, #11837); a phone's panel holds the page
-        host.dataset.drawn = drawn;
+        host.dataset.drawn = drawn; frames.set(host, frame);
     }
     // The draw above established the signature; update counts and status in place.
     if (folderPage && bar?.node && host.contains(bar.node)) { // the head's count span only: drawing the head again would replace the h2 the keyboard may be on
