@@ -112,23 +112,18 @@ export async function sendCommand({ nudge = false } = {}) {
         const command = parts.join(" ");
         if (!command) { if (nudge) nudgeEmptyInput(); return; }
         const held = targetAgentType !== 'terminal' && (targetSession.waiting_for_input || !!document.querySelector('#live-history-messages > .chat-needs-input'));
-        if (targetAgentType !== 'terminal') {
-            state.autoScroll = true;
-            const pane = document.getElementById('live-history-messages');
-            if (pane) pane.scrollTop = pane.scrollHeight;
-            dashboardPromptRequested();
-        }
+        if (targetAgentType !== 'terminal') dashboardPromptRequested();
         const sentSessionId = targetSessionId;
         const sentAt = Date.now();
         const hasAttachments = sessionAttachments.length > 0;
+        const socket = !hasAttachments && targetAgentType !== 'terminal' && _getXtermModule().catch(() => null);
         const { createSendAcceptance } = await importOnce('./send_acceptance.js');
-        const { acceptDraft, acceptedPending, waitForSocket, restoreDraft } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held);
+        const { acceptDraft, acceptedPending, dispatched, waitForSocket, restoreDraft } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held);
 
         // A message to an agent: one composer_send frame, answered only once the agent's input box has taken and
         // submitted it (#4587: an Enter typed while it started was lost, the text sat in its box, and Chat said Sent).
-        if (!hasAttachments && targetAgentType !== 'terminal') {
-            // If the socket module fails to load, use the session-addressed HTTP path.
-            const xterm = await _getXtermModule().catch(() => null);
+        if (socket) {
+            const xterm = await socket;
             const id = nextInputId();
             if (state.currentSession?.session_id === sentSessionId && xterm?.sendComposerWs(command, id)) {
                 rememberSend(sentSessionId, id, command);
@@ -173,7 +168,9 @@ export async function sendCommand({ nudge = false } = {}) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ command, agent_type: type, session_id: sentSessionId }),
             });
-            let resp = await post(targetSessionName, targetAgentType);
+            const request = post(targetSessionName, targetAgentType);
+            dispatched();
+            let resp = await request;
             // The name or type this page holds is no longer the stored one (the agent was restarted or renamed since the list was read): read the list again and send once more with what it now says (#10813).
             if (!resp.ok && resp.status === 400) {
                 const fresh = await (await importOnce('./send_arrived.js')).changedTarget(resp, sentSessionId, sessionServer(targetSession), targetSessionName, targetAgentType);

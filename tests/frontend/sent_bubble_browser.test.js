@@ -21,6 +21,7 @@ const { BASE } = require('./test_base');
                 __m.entry = a => ({...entry(a), working:true});
                 __m.add('busy-${width}', 'B', 30, {sleeping:false});
                 window.fetch = (u,o) => String(u).includes('/busy-${width}/send') ? new Promise(resolve => {
+                    window.beforePost = { reads: window.paneReads, draft: document.getElementById('command-input').value };
                     window.respond = ok => resolve(ok ? Response.json({ok:true}) :
                         Response.json({code:'agent_busy',not_sent:true,error:'Try again.'},{status:409}));
                 }) : original(u,o);
@@ -37,6 +38,13 @@ const { BASE } = require('./test_base');
                     window.typeDraft = value => { input.value = value; input.dispatchEvent(new Event('input',{bubbles:true})); };
                     typeDraft('${text}');
                     window.respond = null;
+                    // Dispatch before the input setter resizes the box or the send pins the transcript (#27470).
+                    window.paneReads = 0;
+                    const height = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight').get;
+                    Object.defineProperty(pane, 'scrollHeight', { configurable: true, get() {
+                        if (!window.respond) window.paneReads++;
+                        return height.call(this);
+                    }});
                     const start = performance.now();
                     window.sending = window.sendCommand();
                     await new Promise(resolve => {
@@ -54,6 +62,8 @@ const { BASE } = require('./test_base');
                 if (process.env.CORAL_SCREENSHOT_DIR) require('node:fs').appendFileSync(process.env.CORAL_SCREENSHOT_DIR + '/send-times.txt', width + ' ' + outcome + ' ' + first.ms + ' ms\n');
                 if (!first.visible || first.ms > 100 || first.draft || !first.text?.includes(text) || first.status !== 'Sending message') failures.push({width,outcome,first});
                 await waitFor('!!window.respond', 'send posted');
+                const beforePost = await ev(`(() => { delete document.getElementById('live-history-messages').scrollHeight; return window.beforePost; })()`);
+                if (beforePost.reads || beforePost.draft !== text) failures.push({width, outcome, beforePost});
                 if (outcome === 'newer') await ev("typeDraft('New words'); true");
                 await ev(`respond(${outcome === 'accepted'}); sending.then(() => true)`);
                 await ev(framesJs(3));
@@ -62,6 +72,6 @@ const { BASE } = require('./test_base');
                 assert.equal(await ev("document.querySelectorAll('#live-history-messages .pending-messages .chat-bubble').length"), outcome === 'accepted' ? 1 : 0);
             }
         }
-        assert.deepEqual(failures, [], 'Busy sends show Sending and clear within 100 ms');
+        assert.deepEqual(failures, [], 'Busy sends post before layout, show Sending and clear within 100 ms');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
