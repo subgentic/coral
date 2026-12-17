@@ -361,7 +361,7 @@ function _wireBoardChatScroll(msgsEl) {
     msgsEl.addEventListener('load', late, true); msgsEl.addEventListener('error', late, true);
 }
 /** The row the reader is on, kept for a late picture; none at the latest post, which the list follows: where it was then is kept too. */
-function _notePlace(msgsEl) { msgsEl._bcPlace = _atLatest(msgsEl) ? null : _readingRow(msgsEl); msgsEl._bcTop = msgsEl.scrollTop; }
+function _notePlace(msgsEl) { msgsEl._bcPlace = _atLatest(msgsEl) ? null : _readingRow(msgsEl); msgsEl._bcTop = msgsEl.clientHeight ? msgsEl.scrollTop : -1; }
 /** Following: last seen at the latest post and not moved since. A picture or a card that grew below it left it short of the bottom, which is not the reader scrolling up (task #27242). */
 const _stillFollowing = (el) => el._bcPlace === null && Math.abs(el.scrollTop - el._bcTop) < 1;
 
@@ -726,6 +726,7 @@ async function _sendBoardChat(boardName) {
             if (inputEl.value.trim() === content) inputEl.value = '';
             pictures?.clear(); _boardChatReplyTo = null; setReplyStrip(inputEl, null);
             inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+            if (list && _stillFollowing(list)) { _goLatest(list); _notePlace(list); } // the emptied box can be taller than the draft was (a phone's wrapped placeholder)
             _loadBoardPanelChat(boardName);
         }
         if (out.pictures_not_saved) showToast(savedWords(out, ''), true); else announceNotice('Message sent');
