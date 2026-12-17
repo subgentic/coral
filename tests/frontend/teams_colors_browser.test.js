@@ -7,8 +7,9 @@ const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
 // The colour a token resolves to, as the page paints it
 const tokenJs = `(n => { const e = document.createElement('i'); e.style.color = 'var(' + n + ')'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })`;
-// coral-go-team has one item waiting for review: the Needs you count (the phone's and the desktop's rows both ask for it)
-const needsMock = `(() => { const f = window.fetch; window.fetch = (input, init) => { const u = String(input?.url || input); if (u.includes('/api/team-artifacts?') && u.includes('team=coral-go-team')) return Promise.resolve(new Response(JSON.stringify({ total: 1, artifacts: [{ name: 'proposal.md' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })); return f(input, init); }; return true; })()`;
+// coral-go-team's Lead Dev has a question open to the person: a team's row is amber only while an agent is blocked on them (task #27118), so a file in review would not light it
+const needsMock = `(() => { const f = window.fetch; window.fetch = (input, init) => { const u = String(input?.url || input); if (u.includes('/api/operator-asks')) return Promise.resolve(new Response(JSON.stringify([{ board: 'coral-go-team', board_label: '', kind: 'ask', id: 7, asker: 'Lead Dev', text: 'Ship it?', at: new Date().toISOString(), buttons: [] }]), { status: 200, headers: { 'Content-Type': 'application/json' } })); return f(input, init); }; return true; })()`;
+const readAsks = `(async () => { const base = window.__coralStatic || '/static/'; await (await import(base + 'operator_asks.js')).refreshOperatorAsks(true); T.render.renderLiveSessions(T.state.liveSessions); if (innerWidth < 640) await (await import(base + 'mobile.js')).syncMobileAgentList(); return true; })()`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect({ phoneView: 'teams' });
     try {
@@ -25,6 +26,7 @@ const needsMock = `(() => { const f = window.fetch; window.fetch = (input, init)
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
         await ev(needsMock);
         await ev(seed);
+        await ev(readAsks);
         await waitFor(`document.querySelectorAll('.phone-team-row').length === 3 && !document.querySelector('.phone-team-pulse').textContent.includes('Loading')`, '390: three team rows with counts', 8000);
         await waitFor(`!!document.querySelector('.phone-team-row.needs-you')`, '390: a team that needs you', 8000);
         const P = await ev(`(() => { const tok = ${tokenJs}, vw = innerWidth, rows = [...document.querySelectorAll('.phone-team-row, .phone-solo-row')];
@@ -63,7 +65,7 @@ const needsMock = `(() => { const f = window.fetch; window.fetch = (input, init)
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); localStorage.setItem('coral-group-team', 'true'); return true; })()`);
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
-        await ev(needsMock); await ev(seed);
+        await ev(needsMock); await ev(seed); await ev(readAsks);
         await ev(`document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); true`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 3 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, '1280: three team rows', 8000);
         await waitFor(`!!document.querySelector('.desktop-team-row.needs-you')`, '1280: a team that needs you', 8000);
