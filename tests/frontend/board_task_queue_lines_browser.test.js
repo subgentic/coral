@@ -23,6 +23,22 @@ const BASE = require('./test_base').BASE;
         await Page.navigate({ url: BASE }); await Page.loadEventFired();
         await coralReady();
 
+        // #27136: idle nudges repeat the exact assignment notice. Keep their links and timestamps.
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        const expanded = await ev(`(async () => {
+            const m = await import(${S}+'board_system_lines.js'), box = document.createElement('div');
+            const msgs = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, subscriber_id: 'Coral Task Queue', is_system: true,
+                content: "@Backend Dev [Task #43 (medium)] Review report — assigned to you, run 'coral-board task claim 43' to start" }));
+            box.innerHTML = m.renderTaskQueueRun(m.groupTaskQueueRuns(msgs)[0], () => 'T');
+            document.body.append(box); box.querySelector('details').open = true;
+            const rows = [...box.querySelectorAll('.mb-queue-text')].map(el => el.textContent);
+            const links = box.querySelectorAll('.mb-queue-task[data-task-id="43"]').length;
+            box.remove(); return { rows, links };
+        })()`);
+        assert.equal(expanded.rows.filter(s => s.includes('created')).length, 1, 'one creation, then reminders');
+        assert.equal(expanded.rows.filter(s => /reminder/i.test(s)).length, 11);
+        assert.equal(expanded.links, 12);
+        await Emulation.setDeviceMetricsOverride({ width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
         console.log('The grouping');
         const g = await ev(`(async () => {
             const m = await import(${S}+'board_system_lines.js');

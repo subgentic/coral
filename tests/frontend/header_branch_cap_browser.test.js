@@ -48,6 +48,20 @@ const SHORT = 'fix/header';
         for (const [dev, w, mobile] of [['desktop', 1280, false], ['narrow desktop', 1024, false], ['phone', 390, true], ['small phone', 320, true]]) {
             console.log(dev);
             await open(w, mobile);
+            if (w === 390) {
+                // #27136: the touch minimum let even "master" spill out of the branch into Find.
+                const master = await ev(`(() => {
+                    // Use the full header. The compact phone menu hides both controls.
+                    document.body.classList.add('popout-mode');
+                    T.render.updateSessionBranch('master', '', {});
+                    const branch = document.getElementById('terminal-header-branch'), text = branch.querySelector('.terminal-branch-text');
+                    const find = document.getElementById('chat-find-btn').getBoundingClientRect(), box = text.getBoundingClientRect();
+                    return { name: text.textContent, width: box.width, gap: find.left - box.right, find: find.width,
+                        clipped: text.scrollWidth > text.clientWidth && getComputedStyle(text).textOverflow === 'ellipsis' };
+                })()`);
+                check('390: master is ellipsized before Find', master.name === 'master' && master.width >= 44 && master.find >= 44 && master.gap >= 2 && master.clipped, JSON.stringify(master));
+                await ev(`document.body.classList.remove('popout-mode'); T.render.updateSessionBranch(${JSON.stringify(LONG)}, '', {}); true`);
+            }
             let g = await geo();
             check(`${dev}: the agent header has no model line and no folder (they are in Details and the name's tip, #9837)`, !g.model && !/Opus|\/tmp\/hb-agent/.test(g.headerText), JSON.stringify([g.model, g.headerText.slice(0, 120)]));
             check(`${dev}: the 70-character branch pushes nothing off screen (no sideways scroll, every header button inside the window)`, g.over <= 0 && g.btnOut === 0 && g.btns > 0, JSON.stringify([g.over, g.btnOut, g.btns]));

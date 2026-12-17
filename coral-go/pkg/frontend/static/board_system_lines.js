@@ -60,8 +60,9 @@ document.addEventListener('click', (e) => {
 /** One collapsed row for a run of task-queue lines. formatTime formats created_at. */
 export function renderTaskQueueRun(item, formatTime) {
     const label = queueRunWords(item.msgs.map(m => m.content)) || summaryOf(item.msgs[0] && item.msgs[0].content); // what happened, in words (#7183): never the lines' command text
+    const created = new Set(); // an idle nudge repeats the original assignment in this run (#27136)
     const lines = item.msgs.map(m => {
-        const w = queueLineWords(m.content), words = `${w.head}${w.rest}`; // the line's own text is an instruction to an agent: the person reads what happened, and the task opens from here (#10722)
+        const w = queueLineWords(m.content, created), words = `${w.head}${w.rest}`; // the line's own text is an instruction to an agent: the person reads what happened, and the task opens from here (#10722)
         const head = w.id ? `<button type="button" class="cni-link mb-queue-task" data-on-click="mb-task-open" data-task-id="${Number(w.id)}">${escapeHtml(w.head)}</button>` : escapeHtml(w.head);
         return `
             <div class="mb-queue-line" data-message-id="${escapeAttr(String(m.id))}">

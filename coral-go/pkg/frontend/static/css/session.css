@@ -1109,10 +1109,11 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
     /* #4327: at 200% text the buttons go to a second row instead of squeezing the name out (it was "al…", and gone with a branch beside it): the
        header grows to its rows, the name keeps about 6 characters of room (em: it grows with the text), the branch stays at normal text and goes where the header is narrow for its text (below). */
     body .terminal-header { padding: 0 6px; } /* body: output.css sets height: 36px and loads after this file */
-    .terminal-header-left { flex: 1 1 0; min-width: 3.5em; } /* basis 0: the row wraps only when even 5em of name cannot fit beside the buttons */
     .terminal-header-left .terminal-session-label,
     .terminal-header-left .terminal-identity { min-width: 0; }
     .terminal-header-actions { flex: 0 0 auto; margin-left: auto; }
+    /* Include the 12 px icon and 6 px gap in the branch's touch target, so the label can ellipsize before Find (#27136). */
+    .terminal-branch-text { margin-left: -18px; padding-left: 18px; }
     .terminal-header-actions > .terminal-branch { max-width: 4.5em; } /* kept on a phone at normal text, cut short: it is a hint, the name is what the header is for */
 }
 /* (A header narrow for its text keeps the branch as squeezed as before, a few pixels: branch_expand.js then takes it out of the Tab order, data-narrow, #5142.) */
@@ -1122,9 +1123,7 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
 @container agent-header (max-width: 22.25rem) { .terminal-header-actions > .terminal-branch { display: none; } #agent-reminders-open { padding: 0; line-height: 1; } } /* the header's padding is 6 px each side again (#6790): its content box is 12 px under the viewport, and the branch shows from 370 px as before */
 /* 200 percent zoom on a phone is a page under 260 px wide: the header's buttons wrap to a second row instead of leaving the screen. */
 @media (max-width: 260px) {
-    .terminal-header { flex-wrap: wrap; height: auto; }
     .terminal-header-left { flex-basis: 100%; }
-    .terminal-header-actions > .terminal-branch { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ── Sidebar colour (#3507, the operator's variant A): one palette that varies only in
@@ -1326,9 +1325,6 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
 .terminal-branch[hidden] { display: none; }
 .terminal-branch svg { flex-shrink: 0; color: var(--accent); }
 .terminal-branch-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     position: relative; /* above the 44 px hit areas of the header's dense buttons beside it (#9332): a tap on the name opens the name, not the neighbouring button */
     z-index: 1;
 }
@@ -1698,13 +1694,13 @@ button.group-chevron:is(:hover, :focus-visible, :active) { color: var(--text-pri
 @media (pointer: coarse) { .composer-queued-text[role=button] { min-height: 44px; display: inline-flex; align-items: center; } }
 @media (pointer: coarse) { .composer-queued-cancel { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; } }
 
-/* A small phone (up to 400 px): the header's 44 px targets (the view toggle, Find, Open agent tab, the side panel) left the agent name 46 px at 320 and 35 px at 370 beside the branch (#6756). The header's side padding is 2 px and the branch is cut to 3 em
+/* A small phone (up to 400 px): the header's 44 px targets (the view toggle, Find, Open agent tab, the side panel) left the agent name 46 px at 320 and 35 px at 370 beside the branch (#6756). The header's side padding is 2 px and the branch is cut to 44 px
    (a hint; the name is what the header is for): the name has 54 px at 320 and more where the branch shows, and the buttons keep their gaps. The targets stay 44 px. */
 @media (max-width: 400px) {
     html body .terminal-header { padding-left: 6px; padding-right: 6px; } /* both ends 6 px from the screen edge, where an OS edge swipe (the side panel's on the right, iOS back on the left) wins at 0 to 2 px (#6777, #6790) */
     html body .terminal-header-left { gap: 8px; }
     html body .terminal-header-actions { gap: 2px; } /* the toggle's 6 px and 2 px a gap give the name its 100 px at 320 (header_text200) */
-    html body .terminal-header-actions > .terminal-branch { max-width: 3em; }
+    html body .terminal-header-actions > .terminal-branch { max-width: 44px; }
 }
 
 /* A phone has little use for a pop-out browser tab, and the link took 44 px the agent name needs (#6756): Open agent tab is not in the phone layout's header (the phone query of phone_layout.js); Find and the side panel stay. */
