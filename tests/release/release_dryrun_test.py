@@ -21,7 +21,8 @@ CHECK = re.compile(r"^\s*(?:bash|python3(?: -I)?) (tests/release/[\w.]+)")
 
 
 def resolve_checks(text):
-    """The tests/release scripts of release.yml's `resolve` job, except resolve_release.sh itself (it needs a tag: the dry run has none)."""
+    """The tests/release scripts of release.yml's `resolve` and `self-tests` jobs (the jobs before build-linux; the self-tests moved out of resolve in task #27579), except resolve_release.sh
+    itself (it needs a tag: the dry run has none)."""
     start = text.index("\n  resolve:")
     end = text.index("\n  build-linux:")
     found = []

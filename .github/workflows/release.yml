@@ -32,12 +32,38 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # The release provenance record (#5550): who pushed the tag, which commit, whether it is on main, and whether go-tests, go-race and
+      # cdp-gate passed on that exact code (the tagged notes commit is gated by its parent). A release is not built from code whose gates failed.
+      - name: Record the release provenance
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          python3 tests/release/release_provenance.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ACTOR" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Resolve the tier, version and program lists
+        id: r
+        run: |
+          set -euo pipefail
+          bash tests/release/resolve_release.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+  # The release scripts' self-tests (task #27579): the same list release-dryrun.yml runs before the tag (release_dryrun_test.py keeps the two identical). They ran inside resolve, which every
+  # build job needs, so they held every build for about 1.5 minutes (67-103 s on v2.1.45 to v2.1.50). Here they run beside the builds, and the release job needs them: a red self-test
+  # still stops the release before anything is published.
+  self-tests:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       # The Go toolchain the module asks for: the linker-flag check below builds ./cmd/coral (#5539).
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version-file: coral-go/go.mod
           cache: false
-      # A cold module cache downloads about 40 modules, and proxy.golang.org dropped several on v2.0.4's first attempt (stream INTERNAL_ERROR), failing resolve
+      # A cold module cache downloads about 40 modules, and proxy.golang.org dropped several on v2.0.4's first attempt (stream INTERNAL_ERROR), failing the release
       # before anything was built (#11047). Fetch them here, up to four times with a wait between, so a dropped download is retried instead of failing the release (each try is cut at five minutes);
       # go checks every module it downloads against go.sum, a mismatch is never retried, and no proxy setting changes.
       - name: Download the Go modules, retrying a dropped download
@@ -56,17 +82,7 @@ jobs:
           done
           echo "::error::go mod download failed four times"
           exit 1
-      # The release provenance record (#5550): who pushed the tag, which commit, whether it is on main, and whether go-tests, go-race and
-      # cdp-gate passed on that exact code (the tagged notes commit is gated by its parent). A release is not built from code whose gates failed.
-      - name: Record the release provenance
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          set -euo pipefail
-          python3 tests/release/release_provenance.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ACTOR" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Resolve the tier, version and program lists
-        id: r
+      - name: Run the release scripts' self-tests
         run: |
           set -euo pipefail
           python3 -I tests/release/release_provenance_test.py
@@ -96,7 +112,6 @@ jobs:
           bash tests/release/signature_required_check_test.sh   # the N4 check: a required Windows signature never meets an unsigned build
           bash tests/release/ldflags_build_test.sh      # every build script's -X flags take effect: version and PostHog key land in the binary (#5539)
           bash tests/release/go_mod_download_retry_test.sh   # the module-download step retries a dropped stream, never a checksum mismatch, and both workflows carry it (#11047); stand-in go
-          bash tests/release/resolve_release.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
 
   # ── Linux ──────────────────────────────────────────────────────
   # linux-runner-dryrun.yml mirrors these steps; keep the two in step.
@@ -933,7 +948,7 @@ jobs:
       contents: write
       id-token: write      # Sigstore keyless signing: this job's GitHub OIDC identity
       attestations: write  # GitHub artifact attestations (build provenance)
-    needs: [resolve, build-linux, build-windows, build-macos, smoke-macos-server]
+    needs: [resolve, self-tests, build-linux, build-windows, build-macos, smoke-macos-server]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
