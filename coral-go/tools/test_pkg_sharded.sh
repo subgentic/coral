@@ -3,7 +3,7 @@
 # round-robin, and each shard runs its share in its own process (its own globals, its own private temp folder). internal/server/routes
 # takes 25 to 33 minutes run as one process, mostly one test after another on a machine that is a quarter used.
 #   tools/test_pkg_sharded.sh "<package ...>" <shards> [go test build flags, e.g. -tags fts5]
-# Run from coral-go. -test.paniconexit0 is what go test passes and what makes testtemp give each process its private temp, home and data folder: without it the shards share the real ones. Exit 0 only when every shard passed. SHARD_TIMEOUT (default 40m) is each shard's own test timeout. SHARD_ONLY=<n> runs only shard n (not the alone phase), to look at one failing shard again.
+# Run from coral-go. -test.paniconexit0 is what go test passes and what makes testtemp give each process its private temp, home and data folder: without it the shards share the real ones. Exit 0 only when every shard passed. SHARD_TIMEOUT (default 40m) is each shard's own test timeout. SHARD_ONLY=<n> runs only shard n (not the alone phase), to look at one failing shard again. SHARD_SHORT=1 runs the tests with -test.short.
 set -u
 if [ "$#" -lt 2 ]; then
  echo 'usage: test_pkg_sharded.sh "<package ...>" <shards> [go test build flags]' >&2
@@ -52,14 +52,14 @@ awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[
 i=0
 while [ "$i" -lt "$n" ]; do
 	if [ -s "$dir/shard$i" ] && { [ -z "${SHARD_ONLY:-}" ] || [ "$SHARD_ONLY" = "$i" ]; }; then
-		( t0=$(date +%s); "$dir/t.test" -test.paniconexit0 ${SHARD_TIMES:+-test.v} -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
+		( t0=$(date +%s); "$dir/t.test" -test.paniconexit0 ${SHARD_TIMES:+-test.v} ${SHARD_SHORT:+-test.short} -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
 	fi
 	i=$((i + 1))
 done
 wait
 if [ -s "$dir/alone.txt" ] && [ -z "${SHARD_ONLY:-}" ]; then
 	t0=$(date +%s)
-	"$dir/t.test" -test.paniconexit0 ${SHARD_TIMES:+-test.v} -test.run "^($(paste -s -d'|' "$dir/alone.txt"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/outA.txt" 2>&1
+	"$dir/t.test" -test.paniconexit0 ${SHARD_TIMES:+-test.v} ${SHARD_SHORT:+-test.short} -test.run "^($(paste -s -d'|' "$dir/alone.txt"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/outA.txt" 2>&1
 	ca=$?
 	echo "alone ($(wc -l < "$dir/alone.txt") tests): exit $ca after $(( $(date +%s) - t0 )) s: $(tail -n 3 "$dir/outA.txt" | tr '\n' ' ')"
 	if [ "$ca" != 0 ]; then grep -B30 -E '^--- FAIL' "$dir/outA.txt" | cut -c1-300 | head -100; fi
