@@ -572,11 +572,11 @@ export function dataTable(cfg) {
             } else for (const c of columns) tr.append(cellOf(c, rec));
             if (sel && sel.longPress && eligible(r)) { // a touch screen: pressing a row and holding it selects it, and a tap adds more (#11671); the tap that ends the press is not a tap on the row
                 let timer = 0, from = null;
-                const stop = () => { clearTimeout(timer); timer = 0; from = null; };
-                tr.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || e.target.closest('.dt-check')) return; from = { x: e.clientX, y: e.clientY };
-                    timer = setTimeout(() => { timer = 0; const cb = tr.querySelector('.dt-check input'); if (!cb) return;
+                const stop = e => { const t = timer; clearTimeout(t); timer = 0; if (t && e?.type === 'pointerup' && e.timeStamp - from.at >= 450) hold(); from = null; }; // a finger held 450 ms is a long press even when the timer is late: a loaded phone can run it after the lift (task #27505)
+                const hold = () => { timer = 0; const cb = tr.querySelector('.dt-check input'); if (!cb) return;
                         if (!st.select) { st.select = true; st.mailSelect = true; syncSelectMode(); } cb.dispatchEvent(new MouseEvent('click', { bubbles: true })); navigator.vibrate?.(8);
-                        const mute = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', mute, true); }; document.addEventListener('click', mute, true); setTimeout(() => document.removeEventListener('click', mute, true), 800); }, 450); }); // after the selecting click, and on the document: the rows move when the checks appear, so the lift of the finger can land on another row
+                        const mute = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', mute, true); }; document.addEventListener('click', mute, true); setTimeout(() => document.removeEventListener('click', mute, true), 800); }; // after the selecting click, and on the document: the rows move when the checks appear, so the lift of the finger can land on another row
+                tr.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || e.target.closest('.dt-check')) return; from = { x: e.clientX, y: e.clientY, at: e.timeStamp }; timer = setTimeout(hold, 450); });
                 tr.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) stop(); });
                 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) tr.addEventListener(type, stop);
                 tr.addEventListener('contextmenu', e => { if (timer || st.select) e.preventDefault(); }); // the long press is ours, not the browser's menu
