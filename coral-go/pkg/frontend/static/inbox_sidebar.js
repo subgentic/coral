@@ -580,7 +580,8 @@ function inboxNeedsToolbar() {
     { // the two tabs: what waits on the Operator, and what waits on an agent (the Operator's sent-back files); only the first counts toward the badges
         const bar = DT.el('div', 'inbox-needs-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Needs you');
         for (const [key, label, n] of [['you', 'Waiting on you', mine], ['agent', 'Waiting on an agent', theirs]]) {
-            const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && loading ? 'Loading…' : key === 'you' && moreReviews ? `${n}+` : String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); b.append(label + ' ', count);
+            const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && loading ? 'Loading…' : key === 'you' && moreReviews ? `${n}+` : String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); // Keep the label exact and separate the count in plain text as well as in the flex layout.
+            b.append(DT.el('span', 'inbox-needs-tab-label', label), ' ', count);
             b.addEventListener('click', () => setNeedsTab(key)); bar.append(b);
         }
         (node.querySelector(':scope > .list-bar-search-row') || node).prepend(bar); // on the heading's line, as the mock draws it; the heading itself stays for a screen reader
