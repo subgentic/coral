@@ -121,26 +121,8 @@ export async function sendCommand({ nudge = false } = {}) {
         const sentSessionId = targetSessionId;
         const sentAt = Date.now();
         const hasAttachments = sessionAttachments.length > 0;
-        let acceptedDraft = false;
-        const acceptDraft = () => {
-            if (acceptedDraft) return;
-            acceptedDraft = true;
-            const onIt = state.currentSession?.session_id === sentSessionId;
-            if (onIt && input.value.trim() === textPart) {
-                input.value = '';
-                clearSentDraft(targetSession);
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-            } else {
-                const k = sessionKey(targetSession);
-                if (k && state.sessionInputText[k]?.trim() === textPart) saveSessionDraft(k, '');
-            }
-
-        };
-        const acceptedPending = () => {
-            acceptDraft();
-            addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
-        };
-
+        const { createSendAcceptance } = await importOnce('./send_acceptance.js');
+        const { acceptDraft, acceptedPending, waitForSocket } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held);
 
         // A message to an agent: one composer_send frame, answered only once the agent's input box has taken and
         // submitted it (#4587: an Enter typed while it started was lost, the text sat in its box, and Chat said Sent).
@@ -151,20 +133,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 rememberSend(sentSessionId, id, command);
                 const accepted = awaitSocketAccept(targetSession, [id]);
                 // Until the server accepts or holds this frame, the draft and transcript stay put.
-                await new Promise(done => {
-                    const onHeld = e => {
-                        if (e.detail?.sessionId !== sentSessionId || e.detail?.id !== id) return;
-                        document.removeEventListener('coral:terminal-input-held', onHeld);
-                        acceptDraft(); done();
-                    };
-                    document.addEventListener('coral:terminal-input-held', onHeld);
-                    accepted.then(ok => {
-                        document.removeEventListener('coral:terminal-input-held', onHeld);
-                        if (ok) acceptedPending();
-                        _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes);
-                        done();
-                    });
-                });
+                await waitForSocket(accepted, id, ok => _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes));
                 return;
             }
         }
