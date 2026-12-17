@@ -24,7 +24,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(look[k].border, 'solid 1px', `${w}: a table in a ${k} has its cell border at start: ${JSON.stringify(look)}`);
                 assert.notEqual(look[k].padding, '1px', `${w}: and not the browser's own cell padding: ${JSON.stringify(look)}`);
             }
-            assert.equal(look.bubble.token, 'table', `${w}: the chat bubble sets its table display token: ${JSON.stringify(look)}`);
+            assert.equal(look.bubble.token, 'block', `${w}: the chat bubble's table is a block (the default), so a wide table scrolls in itself (#27246): ${JSON.stringify(look)}`);
         }
         console.log('\nPASS a Markdown table is styled at start, before Docs is visited');
     } finally { await client.close(); }
