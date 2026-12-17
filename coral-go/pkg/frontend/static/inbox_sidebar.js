@@ -2352,13 +2352,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         if (!attentionFirst || group === 'saved') saved.loadSaved();
     }
     if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
-    if (!firstCountsReady) Promise.allSettled(attentionReads).then(() => {
-        if (firstCountsReady) return;
-        firstCountsReady = true;
-        updateInboxTab(); // publish the badge even when the last read returned no rows
-        if (group === 'needs') renderInboxNav();
-        else renderFolderCounts();
-    });
+    settleFirstCounts(attentionReads);
     holdFirstNeedsDraw(attentionReads.filter(Boolean));
     if (attentionFirst) {
         // Let attention rows paint before the remaining folder counts take the computer's six request lanes.
@@ -2389,11 +2383,23 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
 /** The group the Inbox opens on the next time it is shown, with nothing drawn (the Saved button names it before it switches to the tab, so the last group is not on screen first). */
 export function rememberGroup(name) { if (groupMeta(name)) { group = name; _asked = true; browserLocal.set(GROUP_KEY, name); } } // a folder asked for by name (Saved, Back to Saved) is the one the next show opens on, with something waiting or not
 
-/** A group wanted on screen from elsewhere (the Saved button of the top bar): its table opens. */
+// Direct folder opens on a legacy Hub bypass showInbox; share its initial-count barrier.
+let firstCountsRead = null;
+function settleFirstCounts(reads) {
+    if (firstCountsReady || firstCountsRead) return;
+    firstCountsRead = Promise.allSettled(reads).then(() => {
+        firstCountsReady = true;
+        updateInboxTab();
+        if (group === 'needs') renderInboxNav();
+        else renderFolderCounts();
+    });
+}
+/** Open a named folder, including callers that bypass showInbox. */
 export async function openInboxGroup(name) {
     name = keyOrNeeds(name);
     if (!groupMeta(name)) name = DEFAULT_GROUP;
     mountInbox(); // a caller that did not show the tab first still gets the live hooks (#14452)
+    if (!firstCountsReady && !firstCountsRead) settleFirstCounts([GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)]);
     $('inbox-local') && ($('inbox-local').hidden = false);
     closePage(false);
     page = null;
