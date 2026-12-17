@@ -95,6 +95,13 @@ func TestAnAuthorCanSubmitAgainWhenTheLastSubmitWasNeverHandedOn(t *testing.T) {
 	require.NoError(t, submit("Dev", "bbbbbbbbbbbb"))
 	// the same retried: it is the same candidate, not a second one
 	require.NoError(t, submit("Dev", "bbbbbbbbbbbb"), "a retry of the submit that was never handed on")
+	// release and delegate say the same thing of this state
+	_, err = e.s.ReleaseTask(e.ctx, "team", task.ID, true)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "so it is not in review")
+	_, _, err = e.s.DelegateReview(e.ctx, "team", task.ID, "Lead", []string{"RevA"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "so it is not in review")
 	// the commit the round rejected is still refused, as is naming none
 	err = submit("Dev", "3922878e7c1f")
 	require.Error(t, err)
@@ -113,4 +120,22 @@ func TestAnAuthorCanSubmitAgainWhenTheLastSubmitWasNeverHandedOn(t *testing.T) {
 	// once handed on the evidence is immutable again
 	err = submit("Dev", "eeeeeeeeeeee")
 	require.Error(t, err)
+}
+
+// #27363: without a commit named, only the very same submission is a retry; other words stay refused, so of concurrent submits one records the candidate.
+func TestAHeadlessSubmitAgainIsOnlyTheSameSubmission(t *testing.T) {
+	e := newPoolEnv(t, map[string][]string{"RevA": {}})
+	task, err := e.s.CreateTask(e.ctx, "team", "Headless", "", "medium", "Lead", "Dev")
+	require.NoError(t, err)
+	_, err = e.s.ClaimTask(e.ctx, "team", "Dev", task.ID)
+	require.NoError(t, err)
+	submit := func(message string) error {
+		_, err := e.s.SubmitCompletionReview(e.ctx, "team", task.ID, "Dev", message, "success", "ready", []TaskArtifact{{Name: "out", Content: "x", Revision: "r1"}})
+		return err
+	}
+	require.NoError(t, submit("done"))
+	require.NoError(t, submit("done"), "the same submission retried")
+	err = submit("done differently")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "immutable")
 }

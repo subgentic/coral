@@ -1,7 +1,9 @@
 package board
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -108,7 +110,8 @@ func (s *Store) SubmitCompletionReviewAtHead(ctx context.Context, project string
 		if (row.AssignedTo == nil || *row.AssignedTo != actor) && reviewerErr != nil {
 			return TaskWorkflow{}, reviewerErr
 		}
-		retry := unhandedOwnSubmission(w, actor)
+		// Submitting again over the author's own un-handed evidence (#27363): it names a commit, or it is the very same submission. Anything else stays immutable, so of concurrent submits one records the candidate.
+		retry := unhandedOwnSubmission(w, actor) && (head != "" || sameSubmission(w.CompletionReview, message, outcome, reason, candidateRevision, artifacts))
 		if w.CompletionReview != nil && !retry {
 			return w, fmt.Errorf("completion review evidence is already recorded and immutable")
 		}
@@ -176,6 +179,24 @@ func (s *Store) SubmitCompletionReviewAtHead(ctx context.Context, project string
 func unhandedOwnSubmission(w TaskWorkflow, actor string) bool {
 	cr := w.CompletionReview
 	return cr != nil && cr.ReleasedAt == "" && cr.SubmittedBy != "" && SameIdentity(cr.SubmittedBy, actor)
+}
+
+// sameSubmission: the recorded evidence says exactly what this submit says.
+func sameSubmission(cr *CompletionReview, message, outcome, reason, candidateRevision string, artifacts []TaskArtifact) bool {
+	if cr.Message != message || cr.ProposedOutcome != outcome || cr.Reason != reason || cr.CandidateRevision != candidateRevision || len(cr.Artifacts) != len(artifacts) {
+		return false
+	}
+	a, aerr := json.Marshal(cr.Artifacts)
+	b, berr := json.Marshal(artifacts)
+	return aerr == nil && berr == nil && bytes.Equal(a, b)
+}
+
+// notHandedOnHint says, for a task whose evidence was recorded and never handed on, the one thing that release and delegate also say of it: it is not in review, and submitting again finishes it (#27363).
+const notHandedOnHint = "its review submission was recorded but never reached the orchestrator, so it is not in review: the author runs submit-review again, naming the commit with --head"
+
+func (s *Store) submissionNotHandedOn(ctx context.Context, id int64) bool {
+	w, err := loadWorkflow(ctx, s.db, id)
+	return err == nil && w.CompletionReview != nil && w.CompletionReview.ReleasedAt == ""
 }
 
 // ReleaseCompletionReview releases capacity without accepting the candidate,
