@@ -120,6 +120,8 @@ jobs:
           run_check "approve_release_test" bash tests/release/approve_release_test.sh
           run_check "update_tap_test" bash tests/release/update_tap_test.sh
           run_check "land_main_test" bash tests/release/land_main_test.sh
+          run_check "pin_check_test" bash tests/release/pin_check_test.sh
+          run_check "pre_tag_steps_pin_test" bash tests/release/pre_tag_steps_pin_test.sh
           run_check "cask_test" bash tests/release/cask_test.sh
           run_check "release_cadence_test" bash tests/release/release_cadence_test.sh
           run_check "release_notes_edits_test" bash tests/release/release_notes_edits_test.sh
