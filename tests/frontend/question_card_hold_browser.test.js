@@ -13,13 +13,13 @@ const { coralReady, framesJs } = require('./helpers/wait');
 const SID = crypto.randomUUID();
 const SESSIONS = [{ name: 'coral-go', display_name: 'Lead Dev', agent_type: 'claude', session_id: SID, summary: 'Working', working_directory: '/repo/coral-go' }];
 const STUB = `
-  (function(){ const Real = window.WebSocket; function Dead(u){ this.url=String(u); this.readyState=0; } Dead.prototype.send=function(){}; Dead.prototype.close=function(){}; Dead.prototype.addEventListener=function(){}; Dead.prototype.removeEventListener=function(){};
+  (function(){ const Real = window.WebSocket; function Dead(u){ this.url=String(u); this.readyState=0; this.__testDead=true; } Dead.prototype.send=function(){}; Dead.prototype.close=function(){}; Dead.prototype.addEventListener=function(){}; Dead.prototype.removeEventListener=function(){};
     function W(u,p){ if (/\\/ws\\//.test(String(u))) return new Dead(u); return p===undefined? new Real(u): new Real(u,p); } W.prototype=Real.prototype; W.CONNECTING=0; W.OPEN=1; W.CLOSING=2; W.CLOSED=3; window.WebSocket=W; })();
   window.__origFetch = window.fetch.bind(window); window.__answers = []; window.__sessions = []; // the live list the app reads before the test sets its agent is an empty one, never an empty body (JSON.stringify(undefined) answered 'Unexpected end of JSON input' on a slow start, #18937)
   window.fetch = (url, opts) => { const u=String(url); const rel=u.replace(/^https?:\\/\\/[^/]+/,''); const path=rel.split('?')[0]; const m=((opts&&opts.method)||'GET').toUpperCase();
     const json=(b)=>Promise.resolve(new Response(JSON.stringify(b),{status:200,headers:{'Content-Type':'application/json'}}));
     if (m==='POST' && /\\/answer-prompt$/.test(path)) { window.__answers.push(JSON.parse(opts.body)); return json({ ok: true }); }
-    if (path==='/api/sessions/live') return json(window.__sessions);
+    if (path==='/api/sessions/live') { window.__liveListServed=(window.__liveListServed||0)+1; return json(window.__sessions); }
     if (/^\\/api\\/sessions\\/live\\/[^/]+\\/chat$/.test(path)) { const msgs = [{ type: 'user', content: 'Plan it.' }].concat(Array.from({ length: window.__said || 0 }, (_, i) => ({ type: 'assistant', content: 'Still looking, step ' + i + '.' }))); return json({ messages: msgs, total: msgs.length, has_more: false, pending: window.__pendingTool || null, ...(window.__promptScreen ? { prompt_options: window.__promptScreen } : {}) }); }
     if (m!=='GET') return json({ok:true});
     if (/^\\/api\\/board\\//.test(path)) return json({});

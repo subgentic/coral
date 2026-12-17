@@ -48,7 +48,7 @@ module.exports.run = ({ pages: only, team: withTeam }) => (async () => { // only
                     const odd = m.ctl.filter(c => c.kind === 'pills' || c.kind === 'select' || c.kind === 'segments');
                     check(odd.length === 0, `${tag}: its filters are the Needs you menu button and toggles, no pill strip, select or segments`, odd);
                 }
-                for (const t of ['light', 'dark']) { await theme(t); await shot(`page-controls-${name}-${width}-${t}`); }
+                if (process.env.CORAL_SCREENSHOT_DIR) for (const t of ['light', 'dark']) { await theme(t); await shot(`page-controls-${name}-${width}-${t}`); } // the theme pair is for the pictures only (no check reads it; each page loads again): skipped without CORAL_SCREENSHOT_DIR (task #27570)
             }
         }
         // The menu itself: one press opens the choices with their counts, the one on is ticked, a pick filters the list and the button says it (team Goals, 1280 and 390).
@@ -61,7 +61,7 @@ module.exports.run = ({ pages: only, team: withTeam }) => (async () => { // only
             await ev(framesJs(4));
             const menu = await ev(`(() => { const m = document.querySelector('#team-panel-goals .team-tb-filter [role=menu]'); return m && { open: !m.hidden, items: [...m.querySelectorAll('[role=menuitemcheckbox]')].map(i => ({ text: i.textContent.replace(/\\s+/g, ' ').trim(), on: i.getAttribute('aria-checked') })) }; })()`);
             check(!!before && before.popup === 'menu' && /: Active$/.test(before.label) && !!menu && menu.open && menu.items.some(i => /^All/.test(i.text)) && menu.items.filter(i => i.on === 'true').length === 1 && menu.items.find(i => i.on === 'true').text.startsWith('Active'), `team Goals ${width}: the State menu opens with every state, Active ticked`, { before, menu });
-            for (const t of ['light', 'dark']) { await theme(t); await shot(`page-controls-menu-open-${width}-${t}`); }
+            if (process.env.CORAL_SCREENSHOT_DIR) for (const t of ['light', 'dark']) { await theme(t); await shot(`page-controls-menu-open-${width}-${t}`); } // the theme pair is for the pictures only (no check reads it; each page loads again): skipped without CORAL_SCREENSHOT_DIR (task #27570)
             await ev(`[...document.querySelectorAll('#team-panel-goals .team-tb-filter [role=menuitemcheckbox]')].find(i => /^All/.test(i.textContent.trim()))?.click(); true`);
             await waitFor(`/: All$/.test(document.querySelector('#team-panel-goals .team-tb-filter > button')?.getAttribute('aria-label') || '')`, 'the button says All after the pick', 8000).catch(() => {});
             check(await ev(`/: All$/.test(document.querySelector('#team-panel-goals .team-tb-filter > button')?.getAttribute('aria-label') || '')`), `team Goals ${width}: picking All filters the list and the button says it`);

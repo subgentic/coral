@@ -19,11 +19,11 @@ const SESSIONS = [
 ];
 const STUB = `
   window.__fixture = ${JSON.stringify(SESSIONS)};
-  (function(){ const Real = window.WebSocket; function Dead(u){ this.url=String(u); this.readyState=0; } Dead.prototype.send=function(){}; Dead.prototype.close=function(){}; Dead.prototype.addEventListener=function(){}; Dead.prototype.removeEventListener=function(){};
+  (function(){ const Real = window.WebSocket; function Dead(u){ this.url=String(u); this.readyState=0; this.__testDead=true; } Dead.prototype.send=function(){}; Dead.prototype.close=function(){}; Dead.prototype.addEventListener=function(){}; Dead.prototype.removeEventListener=function(){};
     function W(u,p){ if (/\\/ws\\/coral(\\?|$)/.test(String(u))) return new Dead(u); return p===undefined? new Real(u): new Real(u,p); } W.prototype=Real.prototype; W.CONNECTING=0; W.OPEN=1; W.CLOSING=2; W.CLOSED=3; window.WebSocket=W; })();
   window.__origFetch = window.fetch.bind(window);
   window.fetch = (url, opts) => { const u=String(url); const path=u.replace(/^https?:\\/\\/[^/]+/,'').split('?')[0]; const m=((opts&&opts.method)||'GET').toUpperCase();
-    if (path==='/api/sessions/live' && m==='GET') return Promise.resolve(new Response(JSON.stringify(window.__fixture),{status:200,headers:{'Content-Type':'application/json'}}));
+    if (path==='/api/sessions/live' && m==='GET') { window.__liveListServed=(window.__liveListServed||0)+1; return Promise.resolve(new Response(JSON.stringify(window.__fixture),{status:200,headers:{'Content-Type':'application/json'}})); }
     return window.__origFetch(url, opts); };`;
 async function run() {
   const client = await CDP({ port: CDP_PORT }); const { Page, Runtime, Emulation } = client;
@@ -43,7 +43,7 @@ async function run() {
     await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
     await until(`typeof window._coralSetLiveSessions === 'function'`, 'the app hooks', 10000);
     await ev(`(async () => { await (await import((window.__coralStatic||'/static/')+'modals.js')).loadSettings(); localStorage.setItem('coral-group-team','true'); localStorage.setItem('coral-group-task','true'); localStorage.setItem('coral-sleeping-expanded:${TEAM}','true'); window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); return true; })()`);
-    await until(`document.querySelectorAll('#${mobile ? 'mobile' : 'live'}-session-list .session-group-item').length >= 5`, 'the five rows', 8000);
+    await until(`document.querySelectorAll('${LIST(mobile)} .session-group-item').length >= 5`, 'the five rows', 8000); // LIST: the desktop list is #live-sessions-list; the old #live-session-list matched nothing, so each desktop boot waited out the 8 s (task #27570)
   };
   const LIST = (mobile) => mobile ? '#mobile-session-list' : '#live-sessions-list';
   // The rows of the team in order, with the group heads between them: [sid or 'head:On a task']
