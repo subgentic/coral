@@ -17,6 +17,27 @@ class SlowTests(unittest.TestCase):
         source = 'func TestA(t *testing.T) {\n\tn := 100\n\tif testing.Short() {\n\t\tn = 1\n\t}\n}\n'
         self.assertEqual(slow_tests({'internal/a/a_test.go': source}), ({'internal/a': ['TestA']}, []))
 
+    def test_a_go_list_guard_is_a_guard_not_a_slow_test(self):
+        guard = SKIP.replace('"slow"', '"runs go list over every program"')
+        files = {'internal/a/a_test.go': guard, 'internal/b/b_test.go': SKIP}
+        self.assertEqual(slow_tests(files), ({'internal/b': ['TestA']}, []))
+        self.assertEqual(slow_tests(files, guards=True), ({'internal/a': ['TestA']}, []))
+
+    def test_the_release_safety_guards_are_all_found(self):
+        found, _ = slow_tests(test_files(), guards=True)
+        self.assertEqual({p: sorted(n) for p, n in found.items()}, {
+            'internal/linktest': ['TestNoProgramImportsTheTestHelpers'],
+            'internal/testguard': ['TestEveryTestPackageThatCanNameACoralAddressLinksTestguard', 'TestNoLibraryCoralUpdateLinksLoadsADLLByABareName', 'TestNoProductionFileImportsHttptest', 'TestShippedBinariesDoNotLinkTesting'],
+            'internal/updater/testrig': ['TestNoReleasedProgramLinksTheRehearsalOrAFakeSigstore']})
+
+    def test_the_gate_runs_the_guards_without_short_on_both_tag_sets(self):
+        gate = (ROOT / '.github/workflows/go-tests.yml').read_text()
+        self.assertEqual(gate.count('tests/release/slow_tests.py --guards'), 1)
+        loop = gate.split('for TAGS in "" relaunchfixture')[1].split('tests/release/slow_tests.py --guards')[0]
+        self.assertIn('${TAGS:+-tags "$TAGS"}', loop)
+        self.assertNotIn('-short', loop.split('while read')[1])
+        self.assertIn('for TAGS in "" relaunchfixture', gate)
+
     def test_a_use_outside_a_test_is_refused(self):
         source = SKIP.replace('TestA', 'helper')
         found, problems = slow_tests({'internal/a/a_test.go': source})

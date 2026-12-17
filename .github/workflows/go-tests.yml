@@ -152,7 +152,15 @@ jobs:
           set -euo pipefail
           export TMPDIR=/tmp/gt
           mkdir -p "$TMPDIR"
-          go test -count=1 -short -p 4 -timeout 25m -tags relaunchfixture ./internal/config ./internal/testguard ./internal/safefs ./cmd/coral
+          go test -count=1 -short -p 4 -timeout 25m -tags relaunchfixture ./internal/config ./internal/safefs ./cmd/coral
+          # The release-safety guards (a fake Sigstore or a test helper linked into a shipped program) skip under -short, but they only run
+          # go list and are not slow: they run in the gate without it, on the default tags and under the fixture tag (#27572).
+          for TAGS in "" relaunchfixture; do
+            while read -r pkg run; do
+              echo "== guards ${TAGS:-default tags}: $pkg $run"
+              go test -count=1 -timeout 10m ${TAGS:+-tags "$TAGS"} -run "$run" "$pkg"
+            done < <(python3 -I ../tests/release/slow_tests.py --guards)
+          done
           # The tests of internal/server/routes that exist only under the tag, by name from the files built only with it.
           files=$(grep -lE '^//go:build relaunchfixture' internal/server/routes/*_test.go)
           names=$(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' $files | paste -s -d'|' -)
