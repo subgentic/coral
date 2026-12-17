@@ -31,8 +31,9 @@ export const OWNER_ONLY_LINE = 'Analytics is visible to the owner of this comput
 /** One read of a computer through the Hub by id. token-usage reads are searches to the tunnel (two at once for one person): they wait their turn in that computer's gate and a connector 429 is waited out once (task #25528); every Analytics read of /api/token-usage goes through here so they share the gate (task #25536). */
 export const readFrom = (id, path, init) => gatedPath(path) ? gateRead(id, () => serverFetch(id, path, init)) : serverFetch(id, path, init);
 export const readNow = (path, init) => {
-    if (!isCloud()) return fetch(path, init);
+    if (!isCloud() && machineNow() === 'local') return fetch(path, init);
     if (noComputerInCloud()) return Promise.reject(new Error(LINK_A_COMPUTER));
+    if (!machineOnline(machineNow())) return Promise.reject(new Error(machineLabel(machineNow()) + ' is offline.'));
     return readFrom(machineNow(), path, init);
 };
 

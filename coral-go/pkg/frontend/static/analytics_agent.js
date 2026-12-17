@@ -25,6 +25,13 @@ const host = () => document.getElementById('cost-agent-detail');
 const agentKey = row => row.agent_name || '(unknown)';
 const agentName = row => row.display_name || row.agent_name || 'Agent';
 
+// A session belongs to its computer. Do not replay its id on another.
+export function clearAgent() {
+    st.seq++;
+    st.row = null;
+    host()?.replaceChildren();
+}
+
 /** Opens the drill-down for a By agent row. */
 export async function openAgent(row, period) {
     st.row = row; st.r = rangeNow(); st.buckets = []; st.turns = []; st.calls = null; st.picked = -1; st.biggest = null; st.error = {}; st.loaded = false; st.untilMs = st.r.untilMs;

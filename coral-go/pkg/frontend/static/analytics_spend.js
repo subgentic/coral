@@ -5,7 +5,7 @@
  * One read feeds both: GET /api/board/<team>/spend?range=24h|7d (or from and to, task #24395) sends counts and seconds, not ratios; the page divides. Everything is built with the DOM and textContent: agent names are written by agents. Lazy: cost_dashboard.js imports it. */
 import { state } from './state.js';
 import { compactFigure, compactDuration } from './format.js';
-import { boardFetch, identityKey, isCloud, noteBoardLabels, serverFetch, spendTeamKeys } from './server_base.js';
+import { boardFetch, boardTeamKey, identityKey, isCloud, noteBoardLabels, serverFetch, splitKey, normServer, spendTeamKeys } from './server_base.js';
 import { teamLabel } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
@@ -29,8 +29,12 @@ const tokensOf = (t) => (typeof t === 'number' ? t : t && typeof t.tokens === 'n
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** The teams the person can look at, on this computer or through a hub: those with an agent on the list and every team with a board (#8811), then the one chosen last. */
+const { machineNow, machineIsAll, machineOnline } = await importOnce('./analytics_machine.js');
 function teams() {
-    return spendTeamKeys(state.liveSessions, isCloud(), boards.keys).sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));
+    // Before a specific pick the two spend views can combine all computers.
+    const server = machineNow(), combine = machineIsAll() || !state.hub;
+    return spendTeamKeys(state.liveSessions, isCloud(), boards.keys)
+        .filter(k => combine || normServer(splitKey(k).server) === server).sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));
 }
 
 // Every team with a board, on this computer and on each online computer of a hub (GET /api/board/projects), read when the section opens and again after half a minute: a team with spend and no agent running is
@@ -337,6 +341,7 @@ function allTeamsNote(d) {
 
 const SPEND_FRESH_MS = 10000; // a read of this team and range is reused for ten seconds: switching Analytics views redrew from the same numbers and asked again each time (#9250); the 15 s poll and the Refresh button read again
 async function loadSpend(force = false) {
+    if (!machineOnline(machineNow())) { model.error = 'This computer is offline.'; draw(); return; }
     if (!model.team && model.choices.length) return loadAll(force);
     if (!model.team) { draw(); return; }
     const key = `${model.team}|${model.sig}`;
@@ -349,7 +354,7 @@ async function loadSpend(force = false) {
         if (seq !== model.seq) return;
         if (r.status === 404) { model.data = null; model.error = 'No spend data for this team yet.'; }
         else if (!r.ok) throw new Error(String(r.status));
-        else { model.data = await r.json(); model.key = key; model.at = Date.now(); }
+        else { const data = await r.json(); if (seq !== model.seq) return; model.data = data; model.key = key; model.at = Date.now(); }
     } catch { if (seq !== model.seq) return; model.error = 'Spend could not be read.'; }
     model.loading = false;
     draw();
@@ -367,11 +372,11 @@ export function showSpend(host, period, timeHost, force = false) {
     const sr = spendRange(period);
     const list = teams();
     const saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
-    const barSel = document.getElementById('cost-team'), bar = barSel?.value || ''; // the page bar's Team select (#21111) picks the team here when it is one of these
+    const barSel = document.getElementById('cost-team'), bar = barSel?.value ? boardTeamKey(machineNow(), barSel.value) : ''; // the page bar's Team select (#21111) picks the team here when it is one of these
     const pick = !!barSel && !bar && list.length > 1; // "All teams" and several: the card asks which, with the page bar's own Team (task #24760); never a second Team select that contradicts it
     const team = pick ? '' : bar || (list.includes(model.team) ? model.team : null) || (list.includes(saved) ? saved : (list[0] || '')); // a team in the page bar is the team, even before its board is in the list (else the card showed another)
     model.choices = pick ? list : [];
-    const changed = team !== model.team || period !== model.sig;
+    const changed = machineNow() !== model.computer || team !== model.team || period !== model.sig;
     model.team = team; model.sig = period; Object.assign(model, sr);
     if (!host.dataset.built) {
         host.dataset.built = '1';
@@ -389,7 +394,8 @@ export function showSpend(host, period, timeHost, force = false) {
     sel.replaceChildren(...list.map(t => new Option(teamLabel(t), t)));
     sel.value = team;
     host.querySelector('.spend-head').hidden = list.length < 2 || !!barSel; // the page bar's Team is the one team filter (tasks #24410, #24760): this select is for a page without it
-    if (changed) model.data = null;
+    model.computer = machineNow();
+    if (changed) { model.seq++; model.data = null; model.loading = false; model.error = ''; }
     readBoards().then(more => { if (more && host.isConnected) showSpend(host, period, timeHost); }); // the boards' teams came in: the picker is drawn again with them
     return loadSpend(force);
 }

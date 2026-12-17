@@ -591,3 +591,26 @@
 #cost-outside-section .lw-sec { display: none; } /* the External API calls tab's own title and Info button say it already (task #25552) */
 /* The page bar on a wider screen has no phone header controls (task #26251) */
 .cost-phone-tools, #cost-group-pick { display: none; }
+
+/* One Computer control immediately before Team in every Analytics view.
+   Leave the menu outside a scrolling strip so its options remain reachable. */
+#cost-computer-pick .computer-bar-label { display: none; }
+#cost-computer-pick .computer-bar-button { width: 100%; min-width: 0; height: 100%; }
+.cost-header-actions:has(#cost-computer-pick) .team-picker-trigger { min-width: 0; width: 100%; }
+@media (min-width: 768px) {
+    .cost-header-actions:has(#cost-computer-pick) { grid-template-columns: auto minmax(6rem, 10rem) minmax(6rem, 10rem) auto auto; }
+    #cost-computer-pick { grid-area: 1 / 2; }
+    .cost-header-actions:has(#cost-computer-pick) > :is(#cost-team, .team-picker-trigger) { grid-area: 1 / 3; }
+    .cost-header-actions:has(#cost-computer-pick) > [data-on-click="cost-refresh"] { grid-area: 1 / 4; }
+    .cost-header-actions:has(#cost-computer-pick) > #cost-export { grid-area: 1 / 5; }
+}
+@media (max-width: 767px) {
+    #cost-dashboard-view .cost-header-actions:has(#cost-computer-pick) {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px;
+        overflow: visible; height: auto; margin-inline: 12px;
+    }
+    #cost-computer-pick { grid-area: 1 / 1; }
+    #cost-computer-pick + #cost-team, #cost-computer-pick + #cost-team + .team-picker-trigger { grid-area: 1 / 2; }
+    #cost-dashboard-view .cost-header-actions:has(#cost-computer-pick) > select:not([hidden]) { width: 100%; }
+    #cost-dashboard-view .cost-header-actions:has(#cost-computer-pick) .cost-custom-range { grid-column: 1 / -1; grid-row: 3; }
+}

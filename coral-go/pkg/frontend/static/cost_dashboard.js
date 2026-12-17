@@ -17,12 +17,12 @@ import { debounce } from './debounce.js';
 await loadStyles('cost_dashboard.css'); // the page's rules are not in the start's stylesheet: they arrive before the page is drawn or shown (#10706)
 const { dataTable, tableState, link: dtLink, chip, tag, avatar } = await importOnce('./data_table.js'); // the shared table (#7743)
 await importOnce('./data_table_text_size.js').catch(() => {}); // the tables' text-size watcher (task #25626) is in this tab's group, so the first visit asks for no file of its own (task #25650)
-const { showViews, syncRangeLine, phoneOneLine } = await importOnce('./analytics_views.js'); // the sidebar's list of views and the page's title (#7473)
+const { selectView, showViews, syncRangeLine, phoneOneLine } = await importOnce('./analytics_views.js'); // the sidebar's list of views and the page's title (#7473)
 const agentDetail = await importOnce('./analytics_agent.js'); // one agent over the range, opened from By agent (#7930)
 const series = await importOnce('./analytics_series.js'); // the lines over time above By provider, By model, By team and By agent (#7857)
 const { syncEfficiency } = await importOnce('./analytics_efficiency.js'); // the Group by switch and the comparison of Tokens per commit and Task time (Goal #77)
 const { readTaskCosts, readAllTaskCosts, PAGE: TASK_PAGE } = await importOnce('./analytics_cost_tasks.js'); // By task and By goal read one page of the range's tasks (#24405)
-const { readNow, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, machineChoices, machineLabel, machineOnline, machineNow, pickMachine, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // in cloud every read goes to the chosen computer, none with no computer linked (#19569)
+const { readNow, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, machineIsAll, machineChoices, machineLabel, machineOnline, machineNow, pickMachine, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // in cloud every read goes to the chosen computer, none with no computer linked (#19569)
 const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team, kept in this browser (task #24395)
 const V = await importOnce('./analytics_viz.js'); // the tiles and cards of the tabs: Tool and API calls uses them too (task #24410)
 const { showSpend } = await importOnce('./analytics_spend.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
@@ -394,9 +394,10 @@ async function _refreshCalendarCost() {
     const el = document.getElementById('cost-calendar-cost');
     if (!el) return;
     const { calendarSince } = await importOnce('./cost_data.js');
-    const since = calendarSince(Date.now());
+    const since = calendarSince(Date.now()), computer = machineNow();
     try {
         const [day, month] = await Promise.all([since.today, since.month].map(s => _readTeam(`/api/token-usage/summary?since=${encodeURIComponent(s)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))));
+        if (computer !== machineNow()) return;
         const cost = d => formatCost((d && d.totals && d.totals.cost_usd) || 0, { zeroAsTwo: true });
         el.replaceChildren(...(day && month ? [['Today', cost(day)], ['This month', cost(month)]] : []).map(([w, f]) => { const sp = document.createElement('span'), b = document.createElement('b'); b.textContent = f; sp.append(`${w} `, b); return sp; })); // the figure bold, as the mock has it (task #24410); the text is still "Today $1.00"
     } catch { el.replaceChildren(); }
@@ -434,11 +435,27 @@ function _ownerOnly(on) {
 /** Coral Hub's own page (cloud, #19569): every number is one computer's, so the header has the Computer picker, and with no computer linked the page says so and reads nothing. True when there is nothing to read. */
 let waitingInventory = false;
 document.addEventListener('coral:servers-updated', () => { if (waitingInventory && !machineInventoryPending()) { waitingInventory = false; if (document.getElementById('cost-dashboard-view')?.getClientRects().length) _refreshCostDashboard(); } });
+document.addEventListener('cost-eff-group-change', _syncComputerBar);
 function _syncComputerBar() {
-    const cloud = isCloud(), choices = cloud ? machineChoices() : [];
+    const choices = machineChoices();
     let line = document.getElementById('cost-no-computer');
     // The bar loads when first needed, never at the top of this module: its own import of analytics_machine.js (a member of this group) would wait on the group file that is waiting on it (#20207).
-    if (cloud && choices.length > 1) importOnce('./computer_bar.js').then(({ computerBar }) => { document.getElementById('cost-computer-pick')?.remove(); document.querySelector('#cost-page .cost-header')?.after(computerBar({ id: 'cost-computer-pick', choices: machineChoices(), current: machineNow(), onPick: pickMachine })); }).catch(e => console.error('[cost-dashboard] computer bar:', e));
+    if (choices.length > 1) importOnce('./computer_bar.js').then(({ computerBar }) => {
+        const team = document.getElementById('cost-team'), old = document.getElementById('cost-computer-pick');
+        const ids = machineChoices();
+        const all = !isCloud() && ['per-commit', 'task-time'].includes(state.analyticsView) &&
+            document.getElementById('cost-eff-' + state.analyticsView)?.hidden !== false;
+        const current = all && machineIsAll() ? 'all' : machineNow();
+        if (!team || ids.length < 2) return;
+        const key = JSON.stringify([current, all, ids.map(id => [id, machineLabel(id), machineOnline(id)])]);
+        if (old?.dataset.key === key) return; // keep an open menu through a refresh
+        const bar = computerBar({ id: 'cost-computer-pick', choices: ids, current, all, onPick: pickMachine });
+        bar.dataset.key = key;
+        const focused = old?.contains(document.activeElement);
+        old?.remove();
+        team.before(bar);
+        if (focused) bar.querySelector('button').focus({ preventScroll: true });
+    }).catch(e => console.error('[cost-dashboard] computer bar:', e));
     else document.getElementById('cost-computer-pick')?.remove();
     const none = noComputerInCloud();
     if (none && !line) { line = document.createElement('p'); line.id = 'cost-no-computer'; line.className = 'cost-note'; line.setAttribute('role', 'status'); line.textContent = LINK_A_COMPUTER; document.querySelector('#cost-page .cost-header')?.after(line); }
@@ -448,7 +465,19 @@ function _syncComputerBar() {
     if (waitingInventory) document.querySelectorAll('#cost-page .cost-card-value').forEach(n => { n.textContent = '—'; });
     return none;
 }
-document.addEventListener(MACHINE_EVENT, () => { if (isCloud() && document.getElementById('cost-dashboard-view')?.getClientRects().length) _refreshCostDashboard(); }); // another computer picked: the page reads that one
+document.addEventListener(MACHINE_EVENT, () => {
+    const team = document.getElementById('cost-team');
+    if (team) { team.options.length = 1; team.value = ''; P.saveTeam(''); }
+    _taskData = null;
+    TOTAL_FIGURES.forEach(id => _setText(id, '—'));
+    for (const [key, d] of Object.entries(_drawn)) { d.container.replaceChildren(); delete _drawn[key]; }
+    for (const id of ['cost-spend-chart', 'cost-calendar-cost', 'cost-outside']) document.getElementById(id)?.replaceChildren();
+    _lastTotals = null;
+    agentDetail.clearAgent();
+    if (!document.getElementById('cost-dashboard-view')?.getClientRects().length) return;
+    if (state.analyticsView === 'agent-detail') selectView('agent');
+    _refreshCostDashboard();
+});
 
 async function _readCostDashboard({ force = false } = {}) {
     _lastFullRead = Date.now(); _moved = false; // the idle check counts from here (task #24605)
@@ -470,8 +499,8 @@ async function _readCostDashboard({ force = false } = {}) {
     _refreshCalendarCost(); // Today and This month beside Total cost (#10521)
     _refreshCallMetrics(w, hoursAgo); // the calls view follows the range too, with the page's own refresh (#7719)
     syncEfficiency(sig); // Tokens per commit and Task time: the comparison on Coral Hub's page too (coral-hub #261001)
-    importOnce('./analytics_limit_waits.js').then(m => m.showLimitWaits(document.getElementById('cost-limit-waits'), sig)).catch(e => console.error('[cost-dashboard] limit waits:', e)); // the Limit waits card (#21020)
-    importOnce('./analytics_waste.js').then(m => m.showWaste(document.getElementById('cost-waste'), sig)).catch(e => console.error('[cost-dashboard] waste:', e)); // the Waste card (#21127)
+    importOnce('./analytics_limit_waits.js').then(m => m.showLimitWaits(document.getElementById('cost-limit-waits'), sig, machineNow())).catch(e => console.error('[cost-dashboard] limit waits:', e)); // the Limit waits card (#21020)
+    importOnce('./analytics_waste.js').then(m => m.showWaste(document.getElementById('cost-waste'), sig, machineNow())).catch(e => console.error('[cost-dashboard] waste:', e)); // the Waste card (#21127)
     if (state.analyticsView === 'outside-calls') showOutside(sig); // the External API calls tab follows the range; no other view reads it (task #25552)
     importOnce('./analytics_servers.js').then(m => m.showByComputer(document.getElementById('cost-by-computer'), sinceParam + (_team() ? `${sinceParam ? '&' : '?'}team=${encodeURIComponent(_team())}` : ''), sig)).catch(e => console.error('[cost-dashboard] by computer:', e)); // this computer and each linked one (#16017): its own read, its own errors
     if (!isCloud()) showSpend(document.getElementById('cost-spend'), sig, document.getElementById('cost-task-time'), force); // tokens per commit and task time, one team (#7526, #7530): its own read, its own errors; Coral Hub's page has the comparison only (the spend route is not the Hub's)
@@ -487,6 +516,7 @@ async function _readCostDashboard({ force = false } = {}) {
             _readTeam(`/api/token-usage/by-branch${sinceParam}`).catch(() => null),
         ]);
 
+        if (readServer !== machineNow()) return;
         if (isCloud()) { const grantee = !!summaryResp && summaryResp.status === 403; _ownerOnly(grantee); if (grantee) return; }
         const updateErrors = (await Promise.all([summaryResp, tsResp, teamResp, branchResp].filter(Boolean).map(r => responseUpdateError(r, readServer)))).filter(Boolean);
         if (readServer !== machineNow()) return;
@@ -498,6 +528,7 @@ async function _readCostDashboard({ force = false } = {}) {
         }
         if (summaryResp && summaryResp.ok) {
             const data = await summaryResp.json();
+            if (readServer !== machineNow()) return;
             const t = data.totals || {};
             _lastTotals = JSON.stringify(data.totals || null); // what the idle check compares against (task #24605)
             _paintTotals(t);
@@ -526,6 +557,7 @@ async function _readCostDashboard({ force = false } = {}) {
         // Render time-series chart and sparklines
         if (tsResp && tsResp.ok) {
             const data = await tsResp.json();
+            if (readServer !== machineNow()) return;
             const buckets = data.buckets || [];
             _renderSpendChart(buckets);
             _renderSparklines(buckets);
@@ -535,6 +567,7 @@ async function _readCostDashboard({ force = false } = {}) {
         // Render team breakdown
         if (teamResp && teamResp.ok) {
             const data = await teamResp.json();
+            if (readServer !== machineNow()) return;
             noteBoardLabels(data.teams, 'board_name'); // the team's current name from the answer itself: a board this page has not met by another route shows its name, not its id (#10936)
             _renderTeamTable(_teamRows(data.teams));
             importOnce('./analytics_limit_waits.js').then(m => m.addTeams((data.teams || []).map(r => r.board_name))).catch(() => {}); // the Team select lists every team with spend, not only those with a limit wait
@@ -543,6 +576,7 @@ async function _readCostDashboard({ force = false } = {}) {
         // Render branch breakdown
         if (branchResp && branchResp.ok) {
             const data = await branchResp.json();
+            if (readServer !== machineNow()) return;
             _renderBranchTable(data.branches || []);
         }
 
@@ -791,7 +825,7 @@ async function _refreshOverview() {
     series.drawOverviewPanel(host, { phone: isPhoneLayout() });
 }
 
-const showOutside = sig => importOnce('./analytics_outside_calls.js').then(m => m.showOutsideCalls(document.getElementById('cost-outside'), sig)).catch(e => console.error('[cost-dashboard] external API calls:', e)); // loaded when its tab opens (task #25552)
+const showOutside = sig => importOnce('./analytics_outside_calls.js').then(m => m.showOutsideCalls(document.getElementById('cost-outside'), sig, machineNow())).catch(e => console.error('[cost-dashboard] external API calls:', e)); // loaded when its tab opens (task #25552)
 const TAB_VIEWS = new Set(['usage', 'tasks', 'operator', 'inbox-' + 'chat', 'comm', 'resource-queue']);
 async function openTab(key, force = false) {
     const host = document.getElementById(`cost-${key}`);
@@ -800,6 +834,7 @@ async function openTab(key, force = false) {
 }
 document.addEventListener('cost-view-change', e => {
     _syncExport(e.detail);
+    _syncComputerBar();
     if (e.detail === 'outside-calls') { _setCompare(''); showOutside(_win().sig); return; }
     if (TAB_VIEWS.has(e.detail)) { openTab(e.detail); return; } // Usage, Operator interaction, Team communication: their own module and reads (#11222)
     if (e.detail !== 'overview') _setCompare(''); // the comparison is the Overview's: no other view says it

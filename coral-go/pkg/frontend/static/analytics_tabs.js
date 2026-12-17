@@ -8,7 +8,7 @@ import { responseUpdateError } from './server_base.js';
 import { plural } from './format.js';
 import { state } from './state.js';
 import { isPhoneLayout } from './phone_layout.js';
-import { isCloud, serverFetch, spendTeamKeys, normServer, sessionTeamKey, splitKey, noteBoardLabels, identityKey } from './server_base.js';
+import { isCloud, serverFetch, normServer, sessionTeamKey, splitKey, noteBoardLabels, identityKey } from './server_base.js';
 import { teamLabel } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
@@ -18,7 +18,7 @@ const V = await importOnce('./analytics_viz.js'); // a lazy module loads the oth
 const D = await importOnce('./analytics_tabs_data.js');
 const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team (task #24395): no tab has its own
 const I = await importOnce('./analytics_info.js'); // the info icons and their one modal (task #24410)
-const { machineChoices, machineLabel, machineNow, machineOnline, pickMachine, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, MACHINE_EVENT, readFrom } = await importOnce('./analytics_machine.js'); // which computer these tabs read (#15730)
+const { machineLabel, machineNow, machineOnline, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, MACHINE_EVENT, readFrom } = await importOnce('./analytics_machine.js'); // which computer these tabs read (#15730)
 const T = await importOnce('./analytics_tasks.js'); // the Tasks view (#17206)
 const Q = await importOnce('./analytics_queue.js'); // the Resource queue view (#13671) // not in the start's stylesheet: it arrives before the page is drawn (#10706)
 const { el } = V;
@@ -40,7 +40,6 @@ const RANGE_WORD = { day: '24h', week: '7d', fortnight: '14d', month: '30d', qua
 const rangeParam = (noDay = false) => P.rangeQuery((d, k) => (RANGE_WORD[k] && !(noDay && k === 'day') ? `range=${RANGE_WORD[k]}` : null));
 const daysParam = () => P.rangeQuery(d => `days=${d}`);
 const hosts = {};
-const MACHINE_TABS = new Set(['usage', IVC, RQ]); // the tabs that read one computer's numbers; Operator interaction and Team communication follow the team, which names its computer
 let boards = { keys: [], at: 0 };
 
 /** The teams the person can look at on this computer (and, through a Hub, on its computers): the agents' teams and every team with a board. */
@@ -62,7 +61,7 @@ function teamKeysOnServer(sessions, boardKeys, server) {
     for (const key of boardKeys || []) if (on(key)) keys.add(String(key));
     return [...keys];
 }
-const teams = () => (isCloud() ? teamKeysOnServer(state.liveSessions, boards.keys, machineNow()) : spendTeamKeys(state.liveSessions, false, boards.keys)).sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));
+const teams = () => teamKeysOnServer(state.liveSessions, boards.keys, machineNow()).sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));
 const pageTeam = () => document.getElementById('cost-team')?.value || ''; // the page bar's Team select (#21111): "" is every team
 /** The team an All-teams Operator interaction or Team communication shows (task #26177; the Operator's v2.1.43 photo: All teams showed an empty team that sorts first): the team the Operator
  *  stepped into most in the period (GET /api/analytics/inbox-vs-chat, the Operator's own counts), else the team with the most agents on the list, else the old pick. The tab never waits for that read
@@ -98,10 +97,11 @@ export async function showTab(key, host, force = false) {
     hosts[key] = host;
     const m = tabs[key];
     if (key === IVC) await readBoards(); // every team unless one is chosen
-    else if (key !== 'usage' && key !== RQ) {
+    else if (key === 'operator' || key === 'comm') {
         await readBoards();
         const list = teams(), saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
-        if (pageTeam() && list.includes(pageTeam())) { m.team = pageTeam(); m.why = ''; } // a tab of one team: the page bar's team
+        const chosen = list.find(k => splitKey(k).name === pageTeam());
+        if (chosen) { m.team = chosen; m.why = ''; } // a tab of one team: the page bar's team
         else { // All teams (task #26177): the team the Operator touched most in the period, else the one with the most agents; never the first by name when it is empty and another is not
             const busy = busiestNow(list);
             m.team = busy ? busy.key : list.includes(m.team) ? m.team : (list.includes(saved) ? saved : (list[0] || '')); m.why = busy ? busy.why : '';
@@ -129,21 +129,21 @@ async function load(key) {
             const r = await readFrom(server, `/api/token-usage/timeseries?since=${encodeURIComponent(since)}${u.custom ? `&until=${encodeURIComponent(until)}` : ''}&interval=${u.step === 7 ? '1w' : '1d'}&group_by=${encodeURIComponent(m.group)}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`); // the range's days and as many before (the change), a row a day or, past 92 days, a week
             if (seq !== m.seq) return;
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
-            m.data = (await r.json()).buckets || []; m.span = u; m.status = 'ok'; m.day = -1; m.turns = null;
+            const data = await r.json(); if (seq !== m.seq) return; m.data = data.buckets || []; m.span = u; m.status = 'ok'; m.day = -1; m.turns = null;
         } else if (key === 'tasks') {
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
             const r = await serverFetch(server, `/api/analytics/tasks?${rangeParam()}&group_by=${encodeURIComponent(m.group)}${m.reviews ? '&reviews=1' : ''}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`);
             if (seq !== m.seq) return;
             if (r.status === 401 || r.status === 403 || r.status === 404) { m.status = 'guest'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
-            m.data = await r.json(); m.status = 'ok';
+            const data = await r.json(); if (seq !== m.seq) return; m.data = data; m.status = 'ok';
         } else if (key === RQ) {
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
             const r = await serverFetch(server, `/api/analytics/resource-queue?${daysParam()}`);
             if (seq !== m.seq) return;
             if (r.status === 401 || r.status === 403 || r.status === 404) { m.status = server === 'local' ? 'guest' : 'refused'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
-            m.data = await r.json(); m.status = 'ok';
+            const data = await r.json(); if (seq !== m.seq) return; m.data = data; m.status = 'ok';
         } else if (key === IVC) {
             const team = pageTeam() ? splitKey(pageTeam()).name : ''; // the page bar's team, or every team
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
@@ -151,21 +151,22 @@ async function load(key) {
             if (seq !== m.seq) return;
             if (r.status === 401 || r.status === 403 || (r.status === 404 && server !== 'local')) { m.status = server === 'local' ? 'guest' : 'refused'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
-            m.data = await r.json(); m.status = 'ok';
+            const data = await r.json(); if (seq !== m.seq) return; m.data = data; m.status = 'ok';
             // Activity-only teams must remain selectable after the tab's Team
             // control moved into the shared page bar (they may have no spend).
             const { addTeams } = await importOnce('./analytics_limit_waits.js');
             if (seq !== m.seq) return;
             addTeams((m.data.counts?.teams || []).map(t => t.team));
         } else {
+            if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
             if (!m.team) { m.status = 'noteam'; m.data = null; draw(key); return; }
-            const { server, name } = splitKey(m.team);
+            const { name } = splitKey(m.team);
             const r = await serverFetch(server, `/api/analytics/activity?team=${encodeURIComponent(name)}&${rangeParam(true)}`);
             if (seq !== m.seq) return;
             if (r.status === 404 && isCloud()) { m.status = 'hubclosed'; m.data = null; draw(key); return; } // the Hub has no route for it yet: the owner is not a guest (coral-hub #258866)
             if (r.status === 401 || r.status === 403) { m.status = 'guest'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
-            m.data = (await r.json()).activity || {}; m.status = 'ok';
+            const data = await r.json(); if (seq !== m.seq) return; m.data = data.activity || {}; m.status = 'ok';
         }
     } catch (e) { if (seq !== m.seq) return; m.update = e.code === 'coral_too_old' ? e.message : ''; m.status = 'error'; }
     draw(key);
@@ -176,7 +177,6 @@ const reload = (key) => { const m = tabs[key]; m.data = null; m.status = 'loadin
 
 function filterBar(key) {
     const m = tabs[key], bar = el('div', 'atab-filters');
-    if (MACHINE_TABS.has(key) && !isCloud() && machineChoices().length > 1) bar.append(V.selectField('Computer', machineChoices().map(id => [id, machineLabel(id) + (machineOnline(id) ? '' : ' (offline)')]), machineNow(), v => pickMachine(v)));
     // no Period and no Team here: the page bar's are every tab's (task #24395)
     if (key === 'tasks') {
         const by = el('div', 'atab-field'); by.append(el('span', null, 'Group by'), V.segment('Group by', T.GROUPS, m.group, v => { m.group = v; reload(key); })); // a row of buttons, as in the mock (task #24410)
@@ -403,6 +403,12 @@ document.addEventListener('cost-view-change', () => { for (const k of Object.key
 document.addEventListener('cost-period-change', () => { for (const k of Object.keys(tabs)) tabs[k].stale = true; }); // the page bar's Period or Team: the open tab reads again when the page opens it (one read), what it shows stays meanwhile
 window.addEventListener('resize', () => { for (const k of Object.keys(tabs)) if (hosts[k] && hosts[k].isConnected && hosts[k].offsetParent) draw(k); });
 
-// A different computer was picked: what the three tabs hold belongs to the other one, so it is dropped and the open tabs read again (#15730).
-document.addEventListener(MACHINE_EVENT, () => { if (isCloud()) for (const key of ['operator', 'comm', IVC]) { const m = tabs[key], list = teams(); if (key === IVC ? (!m.team || list.includes(m.team)) : (m.team && list.includes(m.team))) continue; m.team = key === IVC ? '' : list[0] || ''; m.data = null; m.status = 'loading'; if (hosts[key]?.isConnected) { draw(key); load(key); } } // on Coral Hub's page the team tabs follow the picked computer's teams (#20000)
-    for (const key of MACHINE_TABS) { const m = tabs[key]; m.data = null; m.status = 'loading'; m.day = -1; m.turns = null; if (hosts[key]?.isConnected) { draw(key); load(key); } } });
+// A tab can still be connected while hidden. Invalidate all reads, including
+// Tasks and any late JSON bodies, and only reload the visible tab.
+document.addEventListener(MACHINE_EVENT, () => {
+    for (const [key, m] of Object.entries(tabs)) {
+        m.seq++;
+        Object.assign(m, { data: null, status: 'loading', day: -1, turns: null, team: '', why: '' });
+        if (hosts[key]?.getClientRects().length) showTab(key, hosts[key], true);
+    }
+});

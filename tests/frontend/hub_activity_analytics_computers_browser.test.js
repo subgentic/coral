@@ -92,11 +92,16 @@ const SERVERS = [{ id: 'srv1', label: 'Alpha', status: 'online' }, { id: 'srv2',
         await ev(`window.switchNavTab('tokens'); true`);
         await waitFor(`document.querySelectorAll('#cost-nav-list .row-btn').length >= 4`, 'the Analytics views', 10000);
         const open = key => ev(`import(${S} + 'analytics_views.js').then(m => { m.selectView(${JSON.stringify(key)}); return true; })`);
-        const pick = async id => { await ev(`(() => { const s = [...document.querySelectorAll('.atab select[aria-label="Computer"]')].find(e => e.offsetParent); s.value = ${JSON.stringify(id)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); };
+        const pick = id => ev(`(() => {
+            const bar = document.getElementById('cost-computer-pick');
+            bar.querySelector('.computer-bar-button').click();
+            bar.querySelector('[data-computer="' + ${JSON.stringify(id)} + '"]').click();
+            return true;
+        })()`);
         const spend = () => ev(`(document.querySelector('.atab-kpi') || {}).innerText || ''`);
         await open('usage');
         await waitFor(`document.querySelectorAll('.atab-kpi').length >= 6`, 'Usage drawn', 10000);
-        const choices = await ev(`[...document.querySelectorAll('.atab select[aria-label="Computer"] option')].map(o => o.textContent)`);
+        const choices = await ev(`[...document.querySelectorAll('#cost-computer-pick .computer-bar-option')].map(o => o.querySelector('.computer-bar-title').textContent + (o.querySelector('.computer-chip') ? ' (offline)' : ''))`);
         check('Usage Computer picker keeps online computers first in stable Hub order, then the marked offline computer', JSON.stringify(choices) === JSON.stringify(['This computer', 'Alpha', 'Beta', 'Delta', 'Gamma (offline)']), JSON.stringify(choices));
         const first = await spend();
         await shot('analytics-usage-this-computer');
@@ -112,7 +117,7 @@ const SERVERS = [{ id: 'srv1', label: 'Alpha', status: 'online' }, { id: 'srv2',
         await shot('analytics-offline-computer');
         // a computer that refuses the person-only reads (Inbox vs chat): said plainly, with why
         await open('inbox-chat');
-        await waitFor(`[...document.querySelectorAll('.atab select[aria-label="Computer"]')].some(e => e.offsetParent)`, 'Inbox vs chat drawn', 8000);
+        await waitFor(`[...document.querySelectorAll('#cost-computer-pick .computer-bar-button')].some(e => e.offsetParent)`, 'Inbox vs chat drawn', 8000);
         await pick('srv4');
         const here = `([...document.querySelectorAll('.atab')].find(e => e.offsetParent) || {}).innerText || ''`;
         await waitFor(`/would not give these numbers/.test(${here})`, 'the refusal line', 8000);

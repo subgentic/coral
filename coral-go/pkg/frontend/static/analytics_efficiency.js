@@ -61,6 +61,7 @@ function choose(key, group) {
     s.group = group; s.data = null; s.error = '';
     try { browserLocal.set(cfg.key, group); } catch { /* the choice lasts until the page closes */ }
     sync(key); refresh(key);
+    document.dispatchEvent(new Event('cost-eff-group-change'));
 }
 
 /** The switch shows the group; All is the section's own content, any other is the comparison. */

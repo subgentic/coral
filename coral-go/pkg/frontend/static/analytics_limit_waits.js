@@ -88,14 +88,14 @@ export function addTeams(teams) {
 }
 
 /** Reads the range's waits and draws the card into host. A later call supersedes an earlier one that has not answered. */
-export async function showLimitWaits(host, period) {
+export async function showLimitWaits(host, period, computer = 'local') {
     const section = host && host.closest('.cost-section');
     if (!host) return;
-    if (isCloud()) { if (section) section.hidden = true; return; } // this computer's own record: not through Coral Hub
+    const mine = ++state.seq;
+    if (isCloud() || computer !== 'local') { if (section) section.hidden = true; return; } // this computer's own record: not through Coral Hub
     if (section) section.hidden = false;
     const sel = teamSelect(); // the page re-reads everything when it changes (cost_dashboard.js), this card with it
     const team = sel ? sel.value : '';
-    const mine = ++state.seq;
     let data = null;
     try {
         const resp = await fetch(`/api/analytics/limit-waits?${await rangeFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
