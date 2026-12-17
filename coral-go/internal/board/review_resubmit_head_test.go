@@ -71,7 +71,7 @@ func TestASubmitHeadMustBeACommitId(t *testing.T) {
 }
 
 // #27363: a submit whose request ended after the evidence was recorded and before the task was handed on (a client timeout) left the task unable to be submitted again: "evidence is already recorded and immutable".
-// The author's own un-handed-on evidence is retried or replaced; the commit the last round rejected is still refused; a stranger's submit and evidence that was handed on stay immutable.
+// The author's own un-handed-on evidence can be sent again or replaced; the commit the last round rejected is still refused; a stranger's submit and evidence that was handed on stay immutable.
 func TestAnAuthorCanSubmitAgainWhenTheLastSubmitWasNeverHandedOn(t *testing.T) {
 	e := newPoolEnv(t, map[string][]string{"RevA": {}})
 	task, err := e.s.CreateTask(e.ctx, "team", "Timed out", "", "medium", "Lead", "Dev")
@@ -93,8 +93,8 @@ func TestAnAuthorCanSubmitAgainWhenTheLastSubmitWasNeverHandedOn(t *testing.T) {
 
 	// the resubmit's request ends after the evidence is recorded: no hand-over
 	require.NoError(t, submit("Dev", "bbbbbbbbbbbb"))
-	// the same retried: it is the same candidate, not a second one
-	require.NoError(t, submit("Dev", "bbbbbbbbbbbb"), "a retry of the submit that was never handed on")
+	// the same sent again: it is the same candidate, not a second one
+	require.NoError(t, submit("Dev", "bbbbbbbbbbbb"), "the same submit again, never handed on")
 	// release and delegate say the same thing of this state
 	_, err = e.s.ReleaseTask(e.ctx, "team", task.ID, true)
 	require.Error(t, err)
@@ -122,7 +122,7 @@ func TestAnAuthorCanSubmitAgainWhenTheLastSubmitWasNeverHandedOn(t *testing.T) {
 	require.Error(t, err)
 }
 
-// #27363: without a commit named, only the very same submission is a retry; other words stay refused, so of concurrent submits one records the candidate.
+// #27363: without a commit named, only the very same submission goes through again; other words stay refused, so of concurrent submits one records the candidate.
 func TestAHeadlessSubmitAgainIsOnlyTheSameSubmission(t *testing.T) {
 	e := newPoolEnv(t, map[string][]string{"RevA": {}})
 	task, err := e.s.CreateTask(e.ctx, "team", "Headless", "", "medium", "Lead", "Dev")
@@ -134,7 +134,7 @@ func TestAHeadlessSubmitAgainIsOnlyTheSameSubmission(t *testing.T) {
 		return err
 	}
 	require.NoError(t, submit("done"))
-	require.NoError(t, submit("done"), "the same submission retried")
+	require.NoError(t, submit("done"), "the same submission again")
 	err = submit("done differently")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "immutable")
