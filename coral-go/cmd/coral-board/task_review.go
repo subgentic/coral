@@ -110,8 +110,13 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 		if h != "" {
 			body["head"] = h
 			text := func() string { title, tbody, _ := taskTextOf(st.Project, id); return title + "\n" + tbody }
-			if line := refuseTestProblems("submit-review", submitTestProblems("", h, strings.TrimSpace(*base), *message+"\n"+*reason, text, manifestNames(*manifest)), *skipRules); line != "" {
-				body["message"] = *message + "\n" + line
+			problems, deferred := submitTestChecks("", h, strings.TrimSpace(*base), *message+"\n"+*reason, text, manifestNames(*manifest))
+			body["message"] = *message
+			if line := refuseTestProblems("submit-review", problems, *skipRules); line != "" {
+				body["message"] = body["message"].(string) + "\n" + line
+			}
+			if deferred != "" {
+				body["message"] = body["message"].(string) + "\n" + deferred // on the task, where DevOps Release Prep reads it (task #27278)
 			}
 		}
 	} else if *head != "" {
