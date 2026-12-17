@@ -67,8 +67,9 @@
 // results.json (path printed at the end) has every suite with its status and every attempt (with the
 // log of the Coral server it ran against); a failed attempt keeps its complete output, untruncated.
 //
-// --part K/N runs one Nth of the default-mode suites (1 <= K <= N): the N parts have about equal recorded time in
-// suite_durations.json (partsByDuration in suite_order.mjs), so N runs with K = 1..N cover each suite exactly once (CI's matrix, cdp-gate.yml). A part runs no sequences and no
+// --part K/N runs one Nth of the default-mode suites (1 <= K <= N): each suite's part is stored in gate_parts.json (fixedParts in suite_order.mjs,
+// task #27573; a suite it does not list goes to the part its name hashes to), or, with no manifest for N parts, the N parts have about equal recorded
+// time in suite_durations.json (partsByDuration), so N runs with K = 1..N cover each suite exactly once (CI's matrix, cdp-gate.yml). A part runs no sequences and no
 // strict phase: those run as their own parts (--sequences, --strict). --results-out FILE also writes results.json
 // there (the run's folder is removed when everything passes), for CI to upload and summarize.
 //
@@ -100,7 +101,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onlyFromFile } from './helpers/cdp_args.mjs';
 import { classifySuites, problems } from './suites.mjs';
-import { durationsFile, loadDurations, orderLongestFirst, partsByDuration } from './suite_order.mjs';
+import { durationsFile, fixedParts, loadDurations, loadGateParts, orderLongestFirst } from './suite_order.mjs';
 import { failingOutput } from './failing_output.mjs';
 import { suiteTimeoutS } from './suite_timeout.mjs';
 import { shardDirName } from './shard_dir.mjs';
@@ -648,7 +649,15 @@ if (process.platform === 'win32') {
   tests = tests.filter(f => !(f in windowsReds));
 }
 // --part K/N: the parts have about equal recorded time, not every Nth name (#4605: by name, the six CI parts ran 152 to 272 s of suites).
-if (part) tests = partsByDuration(tests, suiteDurations, part.n)[part.k - 1];
+// Fixed parts (task #27573): gate_parts.json stores each suite's part, so adding or removing a suite moves no other suite (an unlisted suite goes
+// to the part its name hashes to). Without a manifest for N parts (Windows' 8) the split is by recorded time, as before.
+if (part) {
+  const gateParts = loadGateParts(path.join(here, 'gate_parts.json'));
+  const fixed = gateParts && gateParts.parts === part.n;
+  tests = fixedParts(tests, suiteDurations, part.n, gateParts)[part.k - 1];
+  console.log(fixed ? `parts: fixed (gate_parts.json); in this part ${tests.filter(t => Object.hasOwn(gateParts.suites, t)).length} listed, ${tests.filter(t => !Object.hasOwn(gateParts.suites, t)).length} new by name hash`
+    : `parts: by recorded time (no gate_parts.json for ${part.n} parts)`);
+}
 tests = orderLongestFirst(tests, suiteDurations);
 if (shuffleSeed) { // mulberry32: the same seed gives the same order, so a failure that shows up in one order can be run again
   let a = Number(shuffleSeed) >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
