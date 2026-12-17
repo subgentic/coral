@@ -15,7 +15,8 @@ const path = require('node:path');
 const { connect } = require('./agent_view_harness');
 
 const BASE = require('./test_base').BASE;
-const { framesJs } = require('./helpers/wait');
+const { framesJs, nextFrame } = require('./helpers/wait');
+const { setTheme } = require('./helpers/contrast');
 
 const SERVERS = [
     { id: 'm1', label: 'Box One', online: true, access_mode: 'view', local_mode: 'launch', last_seen: '2026-10-13T00:00:00Z' },
@@ -92,9 +93,27 @@ const CLOUD_PRELOAD = `(() => {
         await install();
         await ev(`(() => { T.state.servers = ${JSON.stringify(LIVE)}; T.state.liveSessions = ${JSON.stringify(SESSIONS)}; return true; })()`);
     };
-    const problems = [];
+    const problems = [], measurements = [];
+    const shotDir = process.env.CORAL_SCREENSHOT_DIR;
+    const readyUpdate = async width => {
+        await waitFor(`document.querySelector('#servers-view .cs-facts button.server-update-badge')?.checkVisibility() && document.querySelector('#servers-view .cs-facts')?.textContent.includes('1.4.10')`, `${width}: live version and Update button`, 8000);
+        const box = await ev(`(() => { const e=document.querySelector('#servers-view .cs-facts button.server-update-badge'), r=e.getBoundingClientRect(); return { width:innerWidth, label:e.textContent, x:r.x, y:r.y, w:r.width, h:r.height }; })()`);
+        measurements.push(box);
+        return box;
+    };
+    const capture = async width => {
+        if (!shotDir) return;
+        fs.mkdirSync(shotDir, { recursive:true });
+        for (const theme of ['dark', 'light']) {
+            await setTheme(ev, theme); await ev(`document.fonts.ready`); await nextFrame(ev);
+            const clip = await ev(`(() => { const b=document.querySelector('.local-auth-banner'), y=b?.checkVisibility()?b.getBoundingClientRect().bottom:0; return {x:0,y,width:innerWidth,height:innerHeight-y,scale:1}; })()`);
+            fs.writeFileSync(path.join(shotDir, width+'-'+theme+'.png'), Buffer.from((await Page.captureScreenshot({format:'png',clip})).data,'base64'));
+        }
+        fs.writeFileSync(path.join(shotDir,'measurements.json'), JSON.stringify(measurements,null,2));
+    };
     try {
         await Promise.all([Page.enable(), Network.enable()]);
+        await Emulation.setTimezoneOverride({ timezoneId: 'UTC' });
         await Network.setBypassServiceWorker({ bypass: true });
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: CLOUD_PRELOAD });
@@ -111,11 +130,18 @@ const CLOUD_PRELOAD = `(() => {
             await ev(`document.querySelector('#servers-view tr.cs-row .cs-name, #servers-view tr.cs-row').click(); true`).catch(() => {});
             await open('servers/m1');
             await waitFor(`!!document.querySelector('#servers-view section.cs-page')`, `${w}: the machine's page`, 8000);
+            const update = await readyUpdate(w); // measuring the empty first draw hid this target (#27473)
+            if (update.h < 44 || update.w < 44) problems.push(`${w}: Update target is ${update.w}×${update.h} px (44×44 minimum)`);
+            if (w === 390) await capture(w);
             const page = await ev(`(() => { const hs = sel => [...document.querySelectorAll(sel)].filter(b => b.getClientRects().length).map(b => Math.round(b.getBoundingClientRect().height)); const s = document.querySelector('#servers-view section.cs-page'), r = s.getBoundingClientRect(); return { selects: hs('#servers-view section.cs-page select'), buttons: hs('#servers-view section.cs-page button'), left: Math.round(r.left), right: Math.round(innerWidth - r.right) }; })()`);
             if (page.selects.some(x => x < 44)) problems.push(`${w}: the machine page's access selector is ${Math.min(...page.selects)} px tall`);
             if (page.buttons.some(x => x < 44)) problems.push(`${w}: a button of the machine page is ${Math.min(...page.buttons)} px tall`);
             if (page.left !== 16 || page.right < 16 || page.right > 20) problems.push(`${w}: the machine page's gutters are ${page.left} and ${page.right} px (16)`);
         }
+        await Emulation.setDeviceMetricsOverride({ width:1280,height:900,deviceScaleFactor:1,mobile:false });
+        await Emulation.setTouchEmulationEnabled({ enabled:false });
+        await open('servers/m1'); await readyUpdate(1280); await capture(1280);
+        console.log('Measured Update targets:', JSON.stringify(measurements));
     } finally { await cloudMode(false).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'the Servers page on a phone:\n  ' + problems.join('\n  '));
     console.log('PASS the Servers page has 44 px targets and 16 px gutters on a phone');
