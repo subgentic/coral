@@ -202,10 +202,12 @@ func TestHumanSendIsSubmittedOrSaysSo(t *testing.T) {
 		term := h.term
 		term.show("")
 		term.onType = func(text string) { h.submit() } // submitted at once: the box never shows it
-		time.AfterFunc(60*time.Millisecond, func() { term.show(codexReady(t, "")) })
 		rec := h.send("first prompt")
 		assert.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String()) // held for the starting agent (#25116), typed once its box is up
-		require.Eventually(t, func() bool { typed, _ := term.counts(); return len(typed) == 1 }, 10*time.Second, 5*time.Millisecond)
+		typed, _ := term.counts()
+		require.Empty(t, typed, "nothing is typed before the box is up")
+		term.show(codexReady(t, "")) // only now: a box that came up on a timer could be there before the send had looked (#27461)
+		require.Eventually(t, func() bool { return !h.h.holds.waiting(personKey("", h.sid)) }, 10*time.Second, 5*time.Millisecond, "the held message is delivered")
 		typed, enters := term.counts()
 		assert.Equal(t, []string{"first prompt"}, typed)
 		assert.Zero(t, enters)
