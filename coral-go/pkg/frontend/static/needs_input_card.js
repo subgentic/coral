@@ -67,8 +67,9 @@ function agentMovedOn(row, pt, screen) {
     return raised.length > 0 && said > Math.max(...raised) + MOVED_ON_MS;
 }
 
+const HOLD = './card_hold.js'; // lazy: the card's place in the chat and its answered state (task #27247)
 function needsInputInfo(session) {
-    const info = needsInputInfoOf(session);
+    const raw = needsInputInfoOf(session), hold = loadedModule(HOLD), info = hold ? hold.read(session.session_id, raw) : raw;
     if (info && session.hubReadOnly) info.readOnly = (session.hubReadOnly.chip || "View only"); // part of the card's key: a change of access draws it again
     return info;
 }
@@ -215,6 +216,7 @@ function canDismissWait(session, kind) {
 const REFUSAL_WORDS = /^(no|reject|deny|denied|decline|disallow|cancel|not now|don['\u2019]?t allow|do not allow)\b/i;
 
 function needsInputHtml(info, session) {
+    if (info.sentHtml) return info.sentHtml;
     const inp = (info.tool && info.tool.input) || {};
     // A request the server says can only be rejected here (too long to show whole, or holding characters that hide what it does, #11395) offers Reject alone, whatever the answers list: the person cannot allow what they cannot read.
     // A request the server says can only be rejected here (longer than a card shows, or holding characters that hide what it does) offers the refusing answers alone, for every agent: the pending tool the hook
@@ -514,12 +516,9 @@ export function syncNeedsInputCard(container, session) {
         else importOnce('./card_attach.js').then(m => { cardAttach = m; if (el.isConnected) m.drawCardImages(el, session.session_id); }).catch(() => {});
     }
     // Same slot as the Working row: below Sent messages, above Queued ones
-    const queued = container.querySelector(":scope > .pending-messages.pending-queued");
-    if (queued) {
-        if (el.nextElementSibling !== queued) container.insertBefore(el, queued);
-    } else if (!el.contains(document.activeElement) && container.lastElementChild !== el) { // a card the person is typing in is not moved: moving it drops the keyboard (task #24202)
-        container.appendChild(el);
-    }
+    const hold = loadedModule(HOLD);
+    if (hold) hold.place(container, el);
+    else { if (!el.parentNode) container.appendChild(el); importOnce(HOLD).then(refreshNeedsInputCard, () => {}); }
     watchCardInView(el);
     if (el._wantsKeyboard) importOnce('./needs_input_focus.js').then(m => { if (m.takeKeyboard(el)) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
 }

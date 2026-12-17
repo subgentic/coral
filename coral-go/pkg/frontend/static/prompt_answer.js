@@ -18,6 +18,7 @@ export async function sendPromptAnswer(card, n, label, action, text) {
     if (action === "select" && promptOptionsBySession.get(session.session_id)?.options.find(o => o.n === n)?.role === "credits" // Claude's usage-limit menu: switching to usage credits spends money, so it asks first (task #26131)
         && !await new Promise(done => showConfirmModal("Use paid credits?", "This uses paid credits. Claude switches to usage credits and carries on.", () => done(true), () => done(false), { label: "Use credits", danger: true }))) return false;
     const answeredCardKey = card?.dataset.key;
+    const holdModule = importOnce('./card_hold.js').catch(() => null); // the answered question's card (#27247)
     const answeredPrompt = promptOptionsBySession.get(session.session_id);
     const controls = card ? Array.from(card.querySelectorAll(".cni-answer, .cni-text-form button, .cni-text-form input:not(.cni-attach-input)")) : [];
     // A disabled control loses focus: remember which one had it, and put it back (a toggle keeps it) or, when the card goes with the answer, move it to the message box (#5252).
@@ -64,7 +65,11 @@ export async function sendPromptAnswer(card, n, label, action, text) {
         // waiting for another hook/history tick (#26405). A different question may
         // already have redrawn the same element while the request was in flight.
         if (promptOptionsBySession.get(session.session_id) === answeredPrompt) promptOptionsBySession.delete(session.session_id);
-        if (card && card.dataset.key === answeredCardKey) {
+        // An answered question says what was answered until the agent moves on (#27247); every other card is replaced by its receipt at once.
+        const held = action !== "chat" && (await holdModule)?.sent(session.session_id, action === "text" ? text : label); // loaded while the answer was on its way: no frame passes before the card is drawn again
+        const chat = document.getElementById("live-history-messages");
+        if (held && chat && state.currentSession === session) syncNeedsInputCard(chat, session);
+        else if (card && card.dataset.key === answeredCardKey) {
             // Replace the prompt and draw its acknowledgement in one frame (#27230).
             const receipt = document.createElement('div');
             receipt.className = 'chat-note chat-answer-receipt';
