@@ -12,17 +12,20 @@ import (
 // CompletionReview preserves an unaccepted candidate independently of the final
 // workflow result. Recording or releasing it never resolves dependencies.
 type CompletionReview struct {
-	SubmittedBy       string                 `json:"submitted_by"`
-	SubmittedAt       string                 `json:"submitted_at"`
-	Message           string                 `json:"message"`
-	ProposedOutcome   string                 `json:"proposed_outcome"`
-	Artifacts         []TaskArtifact         `json:"artifacts,omitempty"`
-	Reason            string                 `json:"reason"`
-	CandidateRevision string                 `json:"candidate_revision,omitempty"`
-	GateResults       []CompletionGateResult `json:"gate_results,omitempty"`
-	ReleasedBy        string                 `json:"released_by,omitempty"`
-	ReleasedAt        string                 `json:"released_at,omitempty"`
-	ReleaseReason     string                 `json:"release_reason,omitempty"`
+	SubmittedBy       string         `json:"submitted_by"`
+	SubmittedAt       string         `json:"submitted_at"`
+	Message           string         `json:"message"`
+	ProposedOutcome   string         `json:"proposed_outcome"`
+	Artifacts         []TaskArtifact `json:"artifacts,omitempty"`
+	Reason            string         `json:"reason"`
+	CandidateRevision string         `json:"candidate_revision,omitempty"`
+	// PriorHead is the commit the task had when this evidence was recorded: the one the last round rejected, when this is a resubmit. A retry of a submit that was never handed on (#27363) is checked against it,
+	// not against its own head, so the retry of the same new commit passes and the rejected one is still refused.
+	PriorHead     string                 `json:"prior_head,omitempty"`
+	GateResults   []CompletionGateResult `json:"gate_results,omitempty"`
+	ReleasedBy    string                 `json:"released_by,omitempty"`
+	ReleasedAt    string                 `json:"released_at,omitempty"`
+	ReleaseReason string                 `json:"release_reason,omitempty"`
 }
 
 // RequireTaskReviewer uses the board's registered privilege, never an arbitrary
@@ -105,11 +108,16 @@ func (s *Store) SubmitCompletionReviewAtHead(ctx context.Context, project string
 		if (row.AssignedTo == nil || *row.AssignedTo != actor) && reviewerErr != nil {
 			return TaskWorkflow{}, reviewerErr
 		}
-		if w.CompletionReview != nil {
+		retry := unhandedOwnSubmission(w, actor)
+		if w.CompletionReview != nil && !retry {
 			return w, fmt.Errorf("completion review evidence is already recorded and immutable")
 		}
 		if resubmit {
-			if err := checkResubmitHead(w.SubmittedHead, head); err != nil {
+			rejected := w.SubmittedHead
+			if retry {
+				rejected = w.CompletionReview.PriorHead // the commit the last round rejected, kept by the submit that is being retried
+			}
+			if err := checkResubmitHead(rejected, head); err != nil {
 				return w, err
 			}
 		}
@@ -145,10 +153,14 @@ func (s *Store) SubmitCompletionReviewAtHead(ctx context.Context, project string
 	if err := requireUnchanged(ctx, tx, project, id, snapshot); err != nil {
 		return nil, err
 	}
+	priorHead := w.SubmittedHead
+	if unhandedOwnSubmission(w, actor) {
+		priorHead = w.CompletionReview.PriorHead
+	}
 	if head != "" {
 		w.SubmittedHead = head
 	}
-	w.CompletionReview = &CompletionReview{SubmittedBy: actor, SubmittedAt: nowUTC(), Message: message, ProposedOutcome: outcome, Reason: reason, Artifacts: artifacts, CandidateRevision: candidateRevision, GateResults: gateResults}
+	w.CompletionReview = &CompletionReview{SubmittedBy: actor, SubmittedAt: nowUTC(), Message: message, ProposedOutcome: outcome, Reason: reason, Artifacts: artifacts, CandidateRevision: candidateRevision, PriorHead: priorHead, GateResults: gateResults}
 	if err := saveWorkflow(ctx, tx, id, w); err != nil {
 		return nil, err
 	}
@@ -157,6 +169,13 @@ func (s *Store) SubmitCompletionReviewAtHead(ctx context.Context, project string
 	}
 	s.NoteArtifactsChanged(project) // what the team's artifact list shows of this task changed (#13522: the kept list is built again when the revision moves)
 	return s.GetTask(ctx, project, id)
+}
+
+// unhandedOwnSubmission: the evidence on the task is actor's own and was never handed to the orchestrator (no release is recorded). That is the state a submit leaves when the request ended between recording the
+// evidence and handing the task on (#27363: a client timeout). The author may submit again: the same commit is a retry and a new one replaces it. Evidence a reviewer recorded, or any that was handed on, stays immutable.
+func unhandedOwnSubmission(w TaskWorkflow, actor string) bool {
+	cr := w.CompletionReview
+	return cr != nil && cr.ReleasedAt == "" && cr.SubmittedBy != "" && SameIdentity(cr.SubmittedBy, actor)
 }
 
 // ReleaseCompletionReview releases capacity without accepting the candidate,
