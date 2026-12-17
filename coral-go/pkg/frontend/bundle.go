@@ -256,6 +256,9 @@ func BuildBundle(static fs.FS, indexHTML []byte) (*Bundle, error) {
 	if split, err := lazyPartition(static, lazy); err == nil {
 		hints := homeHints(static, split)
 		js, mp, err := withPreloads("app.js", b.Files["app.js"], b.Files["app.js.map"], map[string][]string{"app.js": hints})
+		if err == nil {
+			js, mp, err = withGroups(js, mp, split)
+		}
 		if err != nil {
 			return nil, err
 		}
