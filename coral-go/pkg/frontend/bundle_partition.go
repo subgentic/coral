@@ -262,20 +262,24 @@ func withPreloads(name string, js, mapFile []byte, hints map[string][]string) ([
 // withGroups tells importOnce, at the head of app.js, which merged file holds each module. A file that did not build is left out: its modules are served
 // as the originals.
 func withGroups(js, mapFile []byte, p partition, built map[string][]byte) ([]byte, []byte, error) {
-	byName := map[string]string{}
+	// One entry a file, its module names in one string: a "module": "file" pair for each of them cost 430 gzip bytes more of app.js.
+	byFile := map[string]string{}
 	for _, g := range p.groups {
 		if built[g.Main] == nil {
 			continue
 		}
-		for _, m := range g.Members {
-			byName["./"+m] = "./" + g.Main
+		names := make([]string, len(g.Members))
+		for i, m := range g.Members {
+			names[i] = strings.TrimSuffix(m, ".js")
 		}
+		byFile[strings.TrimSuffix(g.Main, ".js")] = strings.Join(names, " ")
 	}
-	data, err := json.Marshal(byName)
+	data, err := json.Marshal(byFile)
 	if err != nil {
 		return nil, nil, err
 	}
-	return withPrelude([]byte("globalThis.__coralGroups="+string(data)+";\n"), js, mapFile)
+	line := `globalThis.__coralGroups=Object.fromEntries(Object.entries(` + string(data) + `).flatMap(([f,m])=>m.split(" ").map(n=>["./"+n+".js","./"+f+".js"])));` + "\n"
+	return withPrelude([]byte(line), js, mapFile)
 }
 
 // withPrelude puts one line at the head of a built file; its source map moves down the same line.
