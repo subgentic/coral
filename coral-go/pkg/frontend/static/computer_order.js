@@ -59,8 +59,10 @@ async function moveTo(id, to) {
     ids.splice(at, 1);
     ids.splice(to, 0, id);
     _openServerDetails.delete(id); // the menu closes, as a team's does
-    if (!await save(ids)) return;
+    const ok = await save(ids);
+    // the menu button takes the focus back either way: after a failed save too, a keyboard user stays on the computer
     requestAnimationFrame(() => liveListEl()?.querySelector(`[data-server-group="${CSS.escape(id)}"] .server-group-more-btn`)?.focus({ preventScroll: true }));
+    if (!ok) return;
     const words = `Moved ${serverLabel(id)} to ${to + 1} of ${ids.length}`;
     importOnce('./kbd_actions.js').then(m => m.announce(words)).catch(() => {});
 }
