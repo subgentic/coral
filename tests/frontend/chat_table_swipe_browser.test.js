@@ -1,13 +1,13 @@
 // Task #27340 (Mobile Beta Tester, the v2.1.50 phone walk, after task #27246): at 390 a left swipe that starts on a chat table opened the next agent instead of scrolling the table sideways, and a
 // long link in a cell was cut into pieces mid-word while dates split at their hyphens ("2026-" / "01"). A horizontal swipe that starts inside something that can still scroll that way scrolls it and
-// does not change agent; at the table's edge (or off the table) the swipe still changes agent. Dates stay whole at every width, links at 390: the column widens and the table scrolls. At 1280 a long
+// does not change agent; at the table's edge (or off the table) the swipe still changes agent. Dates stay whole at every width, in header cells too (task #27417), links at 390: the column widens and the table scrolls. At 1280 a long
 // link still wraps at / and ? and the table does not scroll sideways. Real touch events.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
 
 const URL = 'https://example.com/reports/2026/01/quarterly-summary/details?region=emea&segment=enterprise&utm_source=newsletter&utm_campaign=winter';
-const TABLE = '| Date | Owner | Link |\n|---|---|---|\n' + [
+const TABLE = '| Date | 2026-03-31 | Link |\n|---|---|---|\n' + [
     ['2026-01-05', 'Dana', URL], ['2026-01-12', 'Lee', URL + '&v=2'], ['2026-02-01', 'Sam', URL + '&v=3'],
 ].map(r => '| ' + r.join(' | ') + ' |').join('\n');
 
@@ -25,7 +25,7 @@ const TABLE = '| Date | Owner | Link |\n|---|---|---|\n' + [
             await waitFor(`!!document.querySelector('#live-history-messages .message-text table')`, `${name}: the table`, 15000);
             await ev(framesJs(3));
             const whole = await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), broken = [];
-                for (const cell of t.querySelectorAll('td')) { const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+                for (const cell of t.querySelectorAll('td, th')) { const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
                     for (let n = w.nextNode(); n; n = w.nextNode()) for (const m of n.nodeValue.matchAll(${mobile} ? /\\d{4}-\\d{2}-\\d{2}|https?:\\/\\/\\S+/g : /\\d{4}-\\d{2}-\\d{2}/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
                         if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) broken.push(m[0].slice(0, 24)); } }
                 return [...new Set(broken)]; })()`);
