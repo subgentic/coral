@@ -26,6 +26,11 @@ if (process.platform === 'win32') { console.log('SKIPPED: coral_mock starts POSI
         const scrollUp = async () => { await ev(`(() => { const c = ${pane}; c.scrollTop = Math.round((c.scrollHeight - c.clientHeight) * 0.4); c.dispatchEvent(new Event('scroll')); return true; })()`); await ev(`new Promise(r => setTimeout(r, 100))`); }; // sleep-ok: the scroll handlers run
         const toBottom = () => ev(`(() => { const c = ${pane}; c.scrollTop = c.scrollHeight; c.dispatchEvent(new Event('scroll')); return true; })()`);
         const shows = text => waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`, `"${text}" is in the chat`, { timeout: 15000 });
+        // "Did not move" means nothing unless the thing arrived: each step waits for its text, or for its new rows, before the recorder is stopped.
+        const inChat = text => waitFor(`${pane}.textContent.includes(${JSON.stringify(text)})`, `"${text}" is in the chat pane`, { timeout: 15000 });
+        const keys = () => ev(`[...${pane}.querySelectorAll('[data-msg-key]')].map(e => e.getAttribute('data-msg-key'))`);
+        const rows = async (inject, what) => { const before = await keys(), sent = await inject(), n = Array.isArray(sent?.ids) ? sent.ids.length : sent;
+            await waitFor(`[...${pane}.querySelectorAll('[data-msg-key]')].filter(e => !new Set(${JSON.stringify(before)}).has(e.getAttribute('data-msg-key'))).length >= ${n}`, `${what}: ${n} new rows are in the chat`, { timeout: 15000 }); };
         const record = async (follow, inject) => { const rec = mock.jumpRecorder(ev); await rec.start({ follow }); await inject(); await ev(`new Promise(r => setTimeout(r, 600))`); return rec.stop(); }; // sleep-ok: late layout (images, tables) settles after its text is in the page
         const calm = (r, what) => { assert.ok(r.frames >= 10, `${what}: the recorder sampled only ${r.frames} times`);
         assert.equal(r.anchorLost, false, `${what}: the row being read was removed`); assert.ok(r.maxShift <= 1, `${what}: moved ${r.maxShift}px ${JSON.stringify(r.worstFrame)}`); };
@@ -45,16 +50,26 @@ if (process.platform === 'win32') { console.log('SKIPPED: coral_mock starts POSI
             const shove = await record(false, () => ev(`(() => { const c = ${pane}, d = document.createElement('div'); d.style.height = '50px'; d.id = 'jump-control'; c.style.overflowAnchor = 'none'; c.insertBefore(d, c.querySelector('.chat-bubble[data-msg-key]')); return true; })()`));
             assert.ok(shove.maxShift >= 40, `${width}px: the recorder missed a 50px shove (${shove.maxShift})`);
             await ev(`document.getElementById('jump-control').remove(); ${pane}.style.overflowAnchor = ''; true`); await scrollUp();
-            calm(await record(false, async () => { await mock.burst(R, 'a1', { count: 20, over: '2s', text: `${at} burst` }); }), `${at} reading, a burst of 20 in 2 s`);
-            calm(await record(false, async () => { await mock.say(R, 'a1', { sample: 'code' }); await mock.say(R, 'a1', { sample: 'wide-code' }); await mock.say(R, 'a1', { sample: 'table' }); await mock.say(R, 'a1', { sample: 'mermaid' }); await mock.say(R, 'a1', { sample: 'long' }); }), `${at} reading, code, wide code, a table, mermaid and long text`);
+            calm(await record(false, async () => { await mock.burst(R, 'a1', { count: 20, over: '2s', text: `${at} burst` }); await inChat(`${at} burst 20`); }), `${at} reading, a burst of 20 in 2 s`);
+            calm(await record(false, () => rows(async () => { for (const sample of ['code', 'wide-code', 'table', 'mermaid', 'long']) await mock.say(R, 'a1', { sample }); return 5; }, `${at} the five samples`)), `${at} reading, code, wide code, a table, mermaid and long text`);
             calm(await record(false, async () => { await mock.say(R, 'a1', { sample: 'image' }); await waitFor(`[...document.querySelectorAll('img')].some(i => i.alt === 'a sample picture')`, `${at}: the picture is in the chat`, { timeout: 15000 }); }), `${at} reading, an image that loads late`);
-            calm(await record(false, async () => { await mock.stream(R, 'a1', { sample: 'long', chunk: 1200, every: '100ms' }); }), `${at} reading, a long reply streaming in`);
-            calm(await record(false, async () => { await mock.push(R, 'a1', { verb: 'tool', command: 'echo jump', output: 'x\n'.repeat(60), delay_ms: 300 }); }), `${at} reading, a tool call and its result`);
+            calm(await record(false, () => rows(() => mock.stream(R, 'a1', { sample: 'long', chunk: 1200, every: '100ms' }), `${at} the streamed reply`)), `${at} reading, a long reply streaming in`);
+            calm(await record(false, async () => { await mock.push(R, 'a1', { verb: 'tool', command: `echo jump-${at}`, output: 'x\n'.repeat(60), delay_ms: 300 }); await inChat(`echo jump-${at}`); }), `${at} reading, a tool call and its result`);
+            // Board items land in the Board panel, which reads new posts only while it is open.
+            await ev(`document.getElementById('agentic-tab-board').click(); true`);
+            const board = `(document.getElementById('board-panel-msgs')?.textContent || '')`, reminders = () => ev(`${board}.split('A task is waiting').length - 1`);
+            await waitFor(`${board}.includes('online')`, `${at}: the board panel has loaded`, { timeout: 15000 });
             calm(await record(false, async () => {
-                const post = await mock.board(R, 'post', { text: `${at} a board post while reading` });
-                const task = await mock.board(R, 'task', { title: `${at} a task`, assignee: 'a1' });
+                const text = `${at} a board post while reading`, title = `${at} a task`;
+                const post = await mock.board(R, 'post', { text: `@a1 ${text}` }); // addressed: an agent's board panel shows only what that agent reads
+                await waitFor(`${board}.includes(${JSON.stringify(text)})`, `${at}: the post is on the board panel`, { timeout: 15000 });
+                const task = await mock.board(R, 'task', { title, assignee: 'a1' });
+                await waitFor(`${board}.includes(${JSON.stringify(title)})`, `${at}: the task is on the board panel`, { timeout: 15000 });
+                const had = await reminders();
+                // The reminder is a row written straight into the board database, which tells no page; the delete after it makes the panel read the board again.
                 await mock.board(R, 'reminder', { id: task.id, agent: 'a1' });
                 await mock.board(R, 'delete', { id: post.id });
+                await waitFor(`${board}.split('A task is waiting').length - 1 > ${had} && !${board}.includes(${JSON.stringify(text)})`, `${at}: the reminder is on the board panel and the deleted post is gone`, { timeout: 15000 });
             }), `${at} reading, a board post, a task, a reminder and a delete`);
 
             // At the bottom: the pane and the composer keep their places while a burst follows.
@@ -65,8 +80,8 @@ if (process.platform === 'win32') { console.log('SKIPPED: coral_mock starts POSI
 
             // Typing in the composer while things arrive: focus and caret stay.
             await ev(`(() => { const t = document.getElementById('command-input'); t.focus(); t.value = 'half a sentence'; t.setSelectionRange(5, 5); return true; })()`);
-            const focus = mock.focusCheck(ev); await focus.begin();
-            await mock.stream(R, 'a1', { sample: 'long', chunk: 1500, every: '60ms' }); await mock.say(R, 'a1', { sample: 'table' });
+            const focus = mock.focusCheck(ev); assert.equal((await focus.begin()).id, 'command-input', `${at}: the composer holds the focus before anything arrives`);
+            await rows(() => mock.stream(R, 'a1', { sample: 'long', chunk: 1500, every: '60ms' }), `${at} typing, the streamed reply`); await rows(async () => { await mock.say(R, 'a1', { sample: 'table' }); return 1; }, `${at} typing, the table`);
             await ev(`new Promise(r => setTimeout(r, 400))`); // sleep-ok: layout after the last entry
             const f = await focus.check();
             assert.equal(f.changed, false, `${at}: focus or caret moved while typing: ${JSON.stringify(f)}`);
