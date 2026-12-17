@@ -29,7 +29,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const fetch=window.fetch;
     let release;
     window.fetch=(url,opts)=>String(url).includes('/place/send')?new Promise(r=>{release=()=>r(new Response(JSON.stringify({held:true,held_id:999}),{headers:{'content-type':'application/json'}}));}):fetch(url,opts);
-    input.value='held through real composer';
+    input.value=Array.from({length:6},(_,i)=>'Held draft line '+i).join(String.fromCharCode(10));input.dispatchEvent(new Event('input',{bubbles:true}));
+    const heldDraft=input.value;
     const sending=c.sendCommand();
     for(let i=0;i<100&&!release;i++)await frame();
     if(!release)throw Error('composer did not reach held-send endpoint');
@@ -64,6 +65,27 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const next=document.createElement('div');next.className='chat-bubble assistant';next.textContent='The action is running.';content.appendContent(pane,next);
     const atomicNext=!pane.querySelector('.chat-answer-receipt')&&next.isConnected;
     await frame();window.fetch=fetch;
+    const clickCards=[];
+    const header=await import(S+'session_header_updates.js');
+    for(const pinned of [false,true]){
+        Object.assign(row,{waiting_for_input:true,waiting_kind:'permission',waiting_summary:'Allow the test action?'});
+        Object.assign(window.__qaState.currentSession,{waiting_for_input:true,waiting_kind:'permission'});
+        cardModule.setPrompt('place-id',{question:'Allow this operation?',options:[{n:1,label:'Yes',action:'select'},{n:2,label:'No',action:'select'}]});
+        cardModule.syncNeedsInputCard(pane,window.__qaState.currentSession);header.updateWaitingIndicator(row);await frame();
+        const permission=pane.querySelector('.chat-needs-input'), yes=permission?.querySelector('.cni-answer[data-n="1"]');
+        if(!yes)throw Error('actual Yes permission control missing');permission._wantsKeyboard=false;
+        yes.focus({preventScroll:true});window.__qaState.autoScroll=pinned;pane.scrollTop=pinned?pane.scrollHeight:900;await frame();
+        anchor=[...pane.children].find(r=>r.getBoundingClientRect().bottom>pane.getBoundingClientRect().top+40);
+        const initial=read(), timeline=[];let answered=false;
+        window.fetch=(url,opts)=>String(url).includes('/answer-prompt')?new Promise(resolve=>setTimeout(()=>{
+            row.waiting_for_input=false;window.__qaState.currentSession.waiting_for_input=false;answered=true;
+            setTimeout(()=>header.updateWaitingIndicator(row),40);
+            resolve(new Response('{}',{headers:{'content-type':'application/json'}}));
+        },30)):fetch(url,opts);
+        yes.click();
+        for(let i=0;i<24;i++){await frame();timeline.push({...read(),gap:pane.scrollHeight-pane.clientHeight-pane.scrollTop});}
+        clickCards.push({pinned,initial,timeline,answered,removed:!permission.isConnected});window.fetch=fetch;
+    }
     const stream=[];
     const {renderMarkdown}=await import(S+'utils.js'), {CHAT_MARKDOWN}=await import(S+'markdown.js');
     for(const pinned of [false,true]){
@@ -98,7 +120,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         send(raw){this.frames.push(JSON.parse(raw));}
         close(){this.readyState=3;}
     }
-    window.WebSocket=FakeWS;xterm.connectTerminalWs('place','claude','place-id','local');
+    window.WebSocket=FakeWS;window.connectTerminalWs('place','claude','place-id','local');
     const wsChecks=[];
     for(const outcome of ['refused','held','ack']){
         input.value='Socket draft '+outcome;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();await frame();
@@ -129,11 +151,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
         }
         window.fetch=fetch;
     }
-    return {before,samples,slowSamples,flashed,movedOnSend,drainCounts,atomicAnswer,atomicNext,cardBefore,cardAfter,stream,phoneCounts,refusedText,refusedBefore,whileRefusing,afterRefusal,wsChecks,overflow:pane.scrollHeight-pane.clientHeight};
+    return {before,samples,heldDraft,slowSamples,flashed,movedOnSend,drainCounts,atomicAnswer,atomicNext,cardBefore,cardAfter,clickCards,stream,phoneCounts,refusedText,refusedBefore,whileRefusing,afterRefusal,wsChecks,overflow:pane.scrollHeight-pane.clientHeight};
    })()`);
    console.log(JSON.stringify({width,before:result.before,samples:result.samples,drainCounts:result.drainCounts,atomicAnswer:result.atomicAnswer,atomicNext:result.atomicNext,slowStart:result.slowSamples.slice(0,3)}));
    assert.ok(result.before.scroll>0 && result.overflow>900,`${width}: fixture must scroll`);
-   for(const sample of result.slowSamples)assert.ok(Math.abs(sample.gap)<=1&&sample.following&&sample.draft==='held through real composer',`${width}: Send pins immediately throughout slow acceptance without clearing draft`);
+   for(const sample of result.slowSamples)assert.ok(Math.abs(sample.gap)<=1&&sample.following&&sample.draft===result.heldDraft,`${width}: Send pins immediately throughout slow acceptance without clearing draft`);
    assert.equal(result.flashed,false,`${width}: held send never paints a transcript bubble`);
    assert.equal(result.movedOnSend,true,`${width}: own held send takes the reader to bottom`);
    assert.deepEqual(result.drainCounts,[3,3,0],`${width}: held batch clears in one step`);
@@ -149,6 +171,15 @@ const { coralReady, framesJs } = require('./helpers/wait');
     assert.equal(sample.pane,result.phoneCounts[0].pane,`${width}: count does not shift pane`);
     assert.equal(sample.composer,result.phoneCounts[0].composer,`${width}: count does not shift composer`);
     assert.equal(sample.header,result.phoneCounts[0].header,`${width}: count does not grow header`);
+   }
+   for(const run of result.clickCards){
+    assert.ok(run.answered&&run.removed,`${width}: Yes action completed`);
+    for(const sample of run.timeline){
+     assert.equal(sample.composer,run.initial.composer,`${width}: no transient composer jump after Yes`);
+     assert.equal(sample.pane,run.initial.pane,`${width}: Yes keeps pane top`);
+     if(!run.pinned)assert.equal(sample.anchor,run.initial.anchor,`${width}: Yes keeps scrolled-up anchor`);
+     else assert.ok(Math.abs(sample.gap)<=1,`${width}: Yes keeps bottom pinned`);
+    }
    }
    for(const run of result.stream)for(const sample of run.measurements){
     assert.equal(sample.pane,run.initial.pane,`${width}: streaming pane top`);

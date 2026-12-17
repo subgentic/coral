@@ -13,9 +13,12 @@ state.currentSession = { type: 'live', session_id: 's1', name: 'a' };
 const lines = () => document.querySelectorAll('#composer-queued .composer-queued-item').length;
 
 held.syncQueuedFromRow({ session_id: 's1', held_messages: [{ id: 1, text: 'one' }] });
+await held.paint();
 assert.equal(lines(), 1, 'a held message is drawn');
 held.syncQueuedFromRow({ session_id: 's1' }); // the key is missing: nothing is said, so nothing changes
+await held.paint();
 assert.equal(lines(), 1, 'a row with no held_messages key keeps the list (unknown)');
 held.syncQueuedFromRow({ session_id: 's1', held_messages: null }); // what the server says, and what a compact row keeps, when the list was emptied
+await held.paint();
 assert.equal(lines(), 0, 'held_messages null clears the list (none held)');
 console.log('held_row_compact: ok');
