@@ -47,7 +47,7 @@ For teams on **other computers**, link the source and target teams in Coral Hub.
 
 ## A team an Orchestrator started
 
-A team started with `coral-agent team launch` (see [teams.md](teams.md)) is linked to the team that started it, with no click: the link is written before its first member starts, shows in **Team settings → Messaging** on both teams, and lets their Orchestrators message each other both ways without turning either team's messaging switch on for anyone else. It carries messages only; files still need both teams' file switches. An explicit "off" of messaging on either team wins, and removing the link ends it: a link added again by hand is an ordinary one.
+A team started with `coral-agent team launch` (see [teams.md](teams.md)) is linked to the team that started it, with no click: the link is written before its first member starts, shows in **Team settings → Messaging** on both teams, and lets their Orchestrators message each other both ways without turning either team's messaging switch on for anyone else. It carries messages only; files also need both teams' file switches and files turned on for the link itself, which a launch leaves off: a send with a file is refused (`link_files_off`) until the Operator runs `coral-board link <team> <other>`. An explicit "off" of messaging on either team wins, and removing the link ends it: a link added again by hand is an ordinary one.
 
 ## Messages from another Coral (through Coral Hub)
 
