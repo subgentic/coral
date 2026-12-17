@@ -66,8 +66,18 @@ NM=$N/coralgo-cache/frontend
 # The two go test tag sets and test:cloud at the same time (36 cores; GOMAXPROCS=8 and -p=8 each).
 # Each writes its own whole log and its own exit status; nothing is read until all three end.
 rm -f ../gotest.rc ../gotestdev.rc ../cloud.rc
-( nice -n 10 ionice -c3 env -u CORAL_TELEMETRY_DISABLED go test -count=1 -timeout 45m ./... > ../gotest.log 2>&1; echo $? > ../gotest.rc ) &
-( nice -n 10 ionice -c3 env -u CORAL_TELEMETRY_DISABLED go test -count=1 -timeout 45m -tags 'dev fts5' ./... > ../gotestdev.log 2>&1; echo $? > ../gotestdev.rc ) &
+# internal/server/routes is the slow package (about 20 minutes as one process): it runs beside the others as two halves dealt out by
+# test name, each its own process (tools/test_pkg_sharded.sh, which the Makefile and go-tests use too; task #27209).
+go_set(){ # go_set [build flags]: every package's tests once; non-zero when either part fails
+  local rc=0 rest routes
+  nice -n 10 ionice -c3 go test -count=1 -timeout 45m "$@" $(go list "$@" ./... | grep -v '/internal/server/routes$') & rest=$!
+  SHARD_TIMEOUT=45m nice -n 10 ionice -c3 sh tools/test_pkg_sharded.sh ./internal/server/routes 2 "$@" & routes=$!
+  wait $rest || rc=1
+  wait $routes || rc=1
+  return $rc
+}
+( unset CORAL_TELEMETRY_DISABLED; go_set > ../gotest.log 2>&1; echo $? > ../gotest.rc ) &
+( unset CORAL_TELEMETRY_DISABLED; go_set -tags 'dev fts5' > ../gotestdev.log 2>&1; echo $? > ../gotestdev.rc ) &
 [ -z "${GO_ONLY:-}" ] && ( cd ../tests/frontend && nice -n 10 ionice -c3 npm run -s test:cloud > ../../cloud.log 2>&1; echo $? > ../../cloud.rc ) &
 wait
 ts go test, go test dev fts5 and test:cloud done
