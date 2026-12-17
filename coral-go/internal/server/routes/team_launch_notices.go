@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,16 @@ func agentCount(n int) string {
 		return "1 agent"
 	}
 	return strconv.Itoa(n) + " agents"
+}
+
+// sameWorkDir reports whether two working directories are one folder, however each was spelled (a symlink, another letter case). When either cannot be read, only the same words are.
+func sameWorkDir(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ai, aerr := os.Stat(a)
+	bi, berr := os.Stat(b)
+	return aerr == nil && berr == nil && os.SameFile(ai, bi)
 }
 
 // TeamLaunchNoticeItems lists one notice for each linked team a seat started lately (#27315): who started it, how many agents it has, its folder, and whether another team already works there.
@@ -52,8 +63,9 @@ func TeamLaunchNoticeItems(bs *board.Store, ss *store.SessionStore, now func() t
 			}
 			shared := false
 			for _, s := range sessions {
-				if b := ptr.Value(s.BoardName); b != "" && b != c.Child && s.IsArchived != 1 && s.WorkingDir == folder {
+				if b := ptr.Value(s.BoardName); b != "" && b != c.Child && s.IsArchived != 1 && sameWorkDir(s.WorkingDir, folder) {
 					shared = true
+					break
 				}
 			}
 			detail := "Folder: " + strings.Join(strings.Fields(clitext.Clean(folder)), " ")
