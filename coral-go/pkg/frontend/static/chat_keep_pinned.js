@@ -5,6 +5,7 @@ import { state } from './state.js';
  *  for a reader higher up, keep the first visible row at the same offset through zoom and text-size reflows. Only moving up unpins: growth's scroll event comes before the pin (#24120); any move up does (#26640). */
 export function keepChatPinned(container) {
     let top = 0, row = null, offset = 0, rowHeight = 0;
+    const place = readingPlace(container);
     const size = () => window.__coralTextSize?.get();
     let width = window.innerWidth, textSize = size();
     let restoring = false;
@@ -22,7 +23,6 @@ export function keepChatPinned(container) {
     container.addEventListener("scroll", () => {
         // Zoom can dispatch scroll before ResizeObserver. Do not mistake it for a reader gesture.
         if (restoring || changing()) return;
-        place.note();
         const { scrollTop, scrollHeight, clientHeight } = container, dist = scrollHeight - scrollTop - clientHeight;
         // Any move up unpins at once, however small (a trackpad's few pixels, an arrow key): within 50 px of the bottom it stayed pinned and the next row snapped the
         // reader back down (task #26640). A move up that ends on the bottom is the browser pulling the view back as the chat got shorter: still pinned.
@@ -31,6 +31,7 @@ export function keepChatPinned(container) {
         else if (dist <= 1 || scrollTop > top + 1 && dist < 50) state.autoScroll = true;
         top = scrollTop;
         remember();
+        place.note();
     });
     function align() {
         if (state.autoScroll) container.scrollTop = container.scrollHeight;
@@ -92,10 +93,13 @@ function readingPlace(container) {
     const visible = () => container.clientHeight > 0;
     const anchor = () => { const top = container.getBoundingClientRect().top; for (const el of container.children) { if (el.matches(".work-group, .work-rollup, .load-more-btn")) continue; const r = el.getBoundingClientRect(); if (r.height && r.bottom > top) return { key: keyOf(el), off: r.top - top }; } return null; };
     const arm = id => { if (id && seen.has(id)) { pending = id; until = Date.now() + WAIT_MS; } };
+    for (const type of ['keydown', 'wheel', 'pointerdown', 'touchstart']) document.addEventListener(type, () => { pending = ''; }, { capture: true, passive: true }); // the reader's own move wins over a place not yet put back
     return {
         note() {
             const id = sid();
-            if (!id || !visible() || pending === id && Date.now() < until || frame) return;
+            if (!id || !visible() || pending === id && Date.now() < until) return;
+            if (state.autoScroll) { seen.delete(id); return; } // back at the end: the chat opens there
+            if (frame) return;
             frame = requestAnimationFrame(() => { frame = 0; if (sid() !== id || !visible()) return; const a = state.autoScroll ? null : anchor(); if (a) seen.set(id, a); else seen.delete(id); });
         },
         back() { // the chat was hidden or drawn again: for the agent it shows, the reader's message goes back where it was
