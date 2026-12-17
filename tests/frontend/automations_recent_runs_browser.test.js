@@ -69,6 +69,8 @@ const STUB = `(() => {
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady('startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`try { for (const k of Object.keys(localStorage)) if (k.startsWith('coral-automations-')) localStorage.removeItem(k); } catch {} true`);
+            await ev(`window.openAutomationsFolder('jobs'); true`);
+            await waitFor(`document.getElementById('group-table-title')?.textContent === 'Jobs'`, `${at}Jobs before Recent runs`, 10000);
             await ev(`window.openAutomationsFolder('recent'); true`);
             await waitFor(`document.querySelectorAll('#group-table-view tbody tr[data-key]').length === 5`, `${at}the five runs in Recent runs`, 10000);
             assert.equal(await pathname(), '/automations/recent', `${at}the address is the folder's`);

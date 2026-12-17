@@ -166,7 +166,11 @@ const frames = new WeakMap();
 // A list drawn again clears a selection across its rows (#11584: a desktop web view takes a click on a selection for a drag of it, and the row never opens). Drawing the rows anew dropped it with
 // the old nodes; rows patched in place keep their nodes, so it is dropped here, before the rows change: reading the selection after would lay the whole page out inside the same task. A selection in the bar (its search field) stays.
 const dropSelection = (host, bar) => { const s = globalThis.getSelection?.(); const at = s?.anchorNode; if (!at || (at === s.focusNode && s.anchorOffset === s.focusOffset)) return; const el = at.nodeType === 1 ? at : at.parentElement; if (el && host.contains(el) && !bar?.contains(el) && !el.closest('input, textarea, [contenteditable]')) s.removeAllRanges(); };
+let drawingTable = false;
+const afterDrawRefresh = new Set();
 function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what is written in place (counts, status) and answer 'changed' when the rows would be drawn again
+    drawingTable = true;
+    try {
     const host = document.getElementById('group-table-view');
     const src = open && sources.get(open.kind);
     // Capture before source builders mutate the live toolbar and force layout (#22355).
@@ -245,6 +249,13 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     if (held && !host.contains(document.activeElement)) { const rows = [...host.querySelectorAll('tbody tr')]; rows[Math.min(held.row, rows.length - 1)]?.querySelector('.dt-primary')?.focus({ preventScroll: true }); }
     if (typing) { const again = document.getElementById('gt-search'); if (again && again !== a) { again.focus({ preventScroll: true }); try { again.setSelectionRange(typing.start, typing.end); } catch { /* a search field has a caret */ } } } // the person is typing in the page's search: the redraw keeps their caret
     return true;
+    } finally {
+        drawingTable = false;
+        // A source builder can start a read and synchronously announce loading.
+        // Refresh after the caller has made this table visible, preserving its group.
+        for (const kind of afterDrawRefresh) queueMicrotask(() => refreshGroupTable(kind));
+        afterDrawRefresh.clear();
+    }
 }
 
 let placeGen = 0;
@@ -306,6 +317,7 @@ if (typeof document !== 'undefined') {
 }
 
 export function refreshGroupTable(kind) {
+    if (drawingTable) { afterDrawRefresh.add(kind); return; }
     const src = sources.get(kind);
     if (open?.kind === kind) {
         if (src?.holdRedraw && holding()) { deferredKind = kind; if (actedRefresh) actedDeferred = true; flushLater(); return; } // the person's own result keeps being theirs while the press hold lets go of it (#14483)
