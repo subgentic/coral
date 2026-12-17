@@ -12,7 +12,8 @@ const { coralReady } = require('./helpers/wait');
     const at = () => ev(`(() => { const a = document.activeElement; return a && a.closest('#docs-nav-list') ? [...document.querySelectorAll('#docs-nav-list [data-doc]')].indexOf(a) : -1; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the Agent reference; Person/default coverage is in docs_audience_browser. await Emulation.setFocusEmulationEnabled({ enabled: true });
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the Agent reference; Person/default coverage is in docs_audience_browser.
+        await Emulation.setFocusEmulationEnabled({ enabled: true });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`localStorage.setItem('coral-sidebar-groups-docs', '[]'); true`); // both groups open: a first-time reader has For developers folded (docs_first_look_browser, #11401)
@@ -43,7 +44,7 @@ const { coralReady } = require('./helpers/wait');
         const f = await ev(`(() => { const a = document.activeElement; return { doc: a && a.dataset && a.dataset.doc, inList: !!(a && a.closest && a.closest('#docs-nav-list')) }; })()`);
         assert.ok(f.inList && f.doc === want, 'after Enter focus is still on the topic that was opened (' + JSON.stringify(f) + ')');
         const st = await ev(`(() => { const e = document.getElementById('docs-status'); return e ? { role: e.getAttribute('role'), live: e.getAttribute('aria-live'), text: e.textContent.trim() } : null; })()`);
-        assert.ok(st && st.role === 'status' && st.live === 'polite' && st.text === 'Showing ' + title, 'a polite status says which topic is showing (' + JSON.stringify(st) + ')');
+        assert.ok(st && st.role === 'status' && st.live === 'polite' && st.text === 'Showing ' + title + ', Agent', 'a polite status says which topic and audience are showing (' + JSON.stringify(st) + ')');
         console.log('PASS Docs: one Tab stop for the topics with arrows, focus stays on the opened topic, a status says which is showing');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
