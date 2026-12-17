@@ -11,7 +11,10 @@ export function keepGap(scroller, box) {
         if (isPhoneLayout()) {
             const bottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 2;
             if (scroller.clientHeight === h || bottom) { top = scroller.scrollTop + (bottom ? scroller.clientHeight - h : 0); pinned = bottom; }
-        } else top = scroller.scrollTop + scroller.clientHeight - h;
+        } else {
+            if (scroller.clientHeight === h) pinned = scroller.scrollHeight - scroller.scrollTop - h < 2;
+            top = scroller.scrollTop + scroller.clientHeight - h;
+        }
     }, { passive: true });
     // A jump made in code (Send goes to the latest post, #27242) is taken as the reader's place now: its scroll event can come after the box changed height and, not at the bottom, be ignored, so the old place came back.
     scroller._keepGapJumped = () => { h = scroller.clientHeight; hb = box.offsetHeight; top = scroller.scrollTop; pinned = scroller.scrollHeight - top - h < 2; };
@@ -22,7 +25,9 @@ export function keepGap(scroller, box) {
         if (nb && hb && nb !== hb && n !== h) {
             // Send may have pinned the pane before this pending resize is delivered (#27230).
             const phone = isPhoneLayout(), atBottom = scroller.scrollHeight - scroller.scrollTop - n < 2;
-            scroller.scrollTop = atBottom ? scroller.scrollHeight : phone && !pinned ? top : top + h - n;
+            // A shorter draft can enlarge the pane past the reader's old bottom gap,
+            // clamping scrollTop to the end before this callback. That is not a new pin.
+            scroller.scrollTop = atBottom && (nb > hb || pinned) ? scroller.scrollHeight : phone && !pinned ? top : top + h - n;
         } // the box changed (not shown or hidden) and the messages got shorter or taller with it
         else top = scroller.scrollTop; // not moved: where it is now, in the new height
         h = n; hb = nb;
