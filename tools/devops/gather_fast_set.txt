@@ -1,0 +1,5 @@
+static_versioning_browser
+bundle_startup_requests_browser
+bundle_lazy_requests_browser
+lazy_styles_pages_browser
+modals_lazy_browser

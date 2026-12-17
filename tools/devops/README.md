@@ -270,3 +270,8 @@ Only the release owner dispatches `promote.yml` (Actions > Promote release), aft
 If the run fails after it created the release (the step "Publish the promotion as its own release" says where), a **draft** named `promote-<tag>-<sequence>` is left under Releases. A draft is not published and the client never reads it: delete the draft (Releases, the draft, Delete), then dispatch the promotion again. A published promotion is never deleted or edited.
 
 A rehearsal is a promotion of a release that is still a pre-release: the manifest says `prerelease: true`, the whole publish path runs, and every client refuses it. **Rehearse a tag only BEFORE its real promotion, never after:** the client takes the highest sequence among a tag's promotions, so a rehearsal made after a real promotion would carry the higher sequence and be refused, which withholds the update until a higher real promotion is made.
+
+## Checking a gather after every pick (task #27279)
+
+`python3 tools/devops/gather_check.py --branch drp-NNNN-gather --task <release task> [--base <head>] [--file-tasks]` runs the suites and Go packages the new picks touch plus `gather_fast_set.txt` on one resource, compares the failing text with the previous head, bisects only the new picks (retries 0, 3 runs per step) and names the first bad commit, its task and author. How it works and what it files: `coral-go/agent_docs/resource-queue.md`, "Checking a release gather after every pick". Test: `python3 -I tests/release/gather_check_test.py`.
+
