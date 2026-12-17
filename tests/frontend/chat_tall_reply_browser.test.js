@@ -14,7 +14,7 @@ const { framesJs } = require('./helpers/wait');
     const reply = (k, paras) => ({ type: 'assistant', text: `reply ${k}\n\n` + Array.from({ length: paras }, (_, i) => `Paragraph ${i} of reply ${k}: ` + 'the next slice is ready for the gate. '.repeat(6)).join('\n\n') });
     const addReply = (k, paras) => ev(`(async () => { const a = window.__m.agents['tr-id']; a.msgs.push((${reply.toString()})(${k}, ${paras})); await (await import(${S} + 'live_chat.js')).refreshLiveHistory(); await ${frames}; return true; })()`);
     const dist = () => ev(`Math.round(${C}.scrollHeight - ${C}.scrollTop - ${C}.clientHeight)`);
-    const replyTop = k => ev(`(() => { const c = ${C}, b = [...c.querySelectorAll(':scope > .chat-bubble.assistant')].find(e => e.textContent.includes('reply ${k}\\n') || e.textContent.trim().startsWith('reply ${k}')); return b ? Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top) : null; })()`);
+    const replyTop = k => ev(`(() => { const c = ${C}, b = [...c.querySelectorAll(':scope > .chat-bubble.assistant')].find(e => e.textContent.includes('Paragraph 0 of reply ${k}:')); return b ? Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top) : null; })()`);
     const pinned = () => ev(`T.state.autoScroll`);
     const jumpShown = () => ev(`!document.querySelector('#chat-jump-latest button').hidden`);
     const toBottom = () => ev(`(async () => { const c = ${C}; c.scrollTop = c.scrollHeight; c.dispatchEvent(new Event('scroll')); await ${frames}; return true; })()`);

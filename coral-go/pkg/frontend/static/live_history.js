@@ -117,6 +117,7 @@ function _renderHistoryReply(container, session, data) {
             for (const msg of data.messages) {
                 renderMessage(msg, container, session.agent_type);
             }
+            markRepliesRead(container); // the chat as it opens is the reader's: only a reply that comes later can stop it at its start (task #27265)
             historyHasMore = data.has_more || false;
             historyStart = data.start;
             _updateLoadMoreButton(container);
