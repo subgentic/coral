@@ -178,9 +178,18 @@ function markdownPieces(content) {
     const tokens = marked.lexer(content), pieces = [];
     const defs = Object.entries(tokens.links || {}).map(([name, l]) => `[${name}]: <${String(l.href).replace(/[<>]/g, encodeURIComponent)}>${l.title ? ` "${String(l.title).replace(/["\\]/g, '\\$&')}"` : ''}\n`).join(''); // the lexer keeps link definitions apart from the blocks, so each piece is given them
     let text = '';
-    for (const t of tokens) { text += t.raw; if (text.length >= 12000) { pieces.push(text + '\n\n' + defs); text = ''; } }
-    if (text) pieces.push(text + '\n\n' + defs);
+    const piece = () => defs ? defs + '\n' + text : text; // the definitions first: after an unclosed code fence they would be code
+    for (const t of tokens) { text += t.raw; if (text.length >= 12000) { pieces.push(piece()); text = ''; } }
+    if (text) pieces.push(piece());
     return pieces;
+}
+
+/** Draw an artifact's text and, once all of it is there, anchor the comments to it (#27083). The promise settles then. */
+function drawText(el, content, path, server) {
+    const drawn = renderArtifactText(el, content, path, server), marks = () => Promise.resolve(_comments.docRendered(content, true)).catch(() => {});
+    if (drawn) return drawn.then(all => { if (all) marks(); });
+    marks();
+    return Promise.resolve();
 }
 
 /** Render an artifact's text: Markdown through the strict renderer, anything else as plain text. A long Markdown file returns a promise: true once all of it is drawn. */
@@ -449,7 +458,7 @@ async function startMarkdownEdit(d) {
         const module = await importOnce('./artifact_markdown_editor.js');
         if (gen !== _gen || d.hidden) return;
         const commentsWereOpen = _comments.sheetOpen(); _comments.setSheet(false);
-        const restore = (base = granted.context.hex) => { stopMarkdownEdit(); if (gen === _gen && !d.hidden) { if (base !== granted.context.hex) openArtifactViewer(base, { ..._lastOpts, createdAt: '', switched: false }); else { const preview = source.replace(/^\ufeff/, ''); renderArtifactText(d.querySelector('.artifact-viewer-body'), preview, 'artifact.md', granted.context.server); _comments.docRendered(preview, true); } _comments.setSheet(commentsWereOpen); } };
+        const restore = (base = granted.context.hex) => { stopMarkdownEdit(); if (gen === _gen && !d.hidden) { if (base !== granted.context.hex) openArtifactViewer(base, { ..._lastOpts, createdAt: '', switched: false }); else { const preview = source.replace(/^\ufeff/, ''); drawText(d.querySelector('.artifact-viewer-body'), preview, 'artifact.md', granted.context.server); } _comments.setSheet(commentsWereOpen); } };
         _editor = module.createMarkdownEditor({ body: d.querySelector('.artifact-viewer-body'), footer: d.querySelector('.artifact-viewer-foot'), dialog: d, context: granted.context, source,
             onExit: restore,
             onSaved: saved => { if (gen !== _gen) return; importOnce('./artifacts_feed.js').then(m => m.invalidateArtifacts(granted.context.key, { previous: granted.context.hex, digest: saved.digest })).catch(() => {}); openArtifactViewer(saved.digest, { ..._lastOpts, filename: saved.name || _lastOpts.filename, createdAt: saved.created_at || saved.at || '', switched: false, editSaved: true }); },
@@ -679,6 +688,7 @@ export function openArtifactViewer(hex, opts = {}) {
     // Focus moves once the prepared document and toolbar are visible.
 
     const scrollBack = _restore; _restore = null; // the scroll of the document we came Back to
+    let textDrawn = null; // settles when a long file's last piece is drawn
     let textShown = false; // the strict text view drew it: comments can point into it. Anything else (a frame, a picture, a PDF, a table, a video, a download) takes whole-document comments (#11444).
     const contentReady = Promise.resolve(renderArtifact(body, `coral://artifacts/${hex}`, { server: opts.server, board: opts.board, sourceNamed: opts.sourceNamed, filename: opts.filename, mediaType: opts.mediaType, scripts: true, quietLoading: true }, {
         signal: _abort.signal, opening, standalone,
@@ -692,8 +702,7 @@ export function openArtifactViewer(hex, opts = {}) {
         },
         renderContent: (el, content, path, server) => {
             textShown = true;
-            const drawn = renderArtifactText(el, content, path, server), marks = () => Promise.resolve(_comments.docRendered(content, true)).catch(() => {});
-            if (drawn) drawn.then(all => all && marks()); else marks();
+            textDrawn = drawText(el, content, path, server);
             if (!/\.(?:md|markdown|mdown)$/i.test(path || '')) return;
             Promise.resolve(opening).catch(() => null).then(row => {
                 if (gen !== _gen || d.hidden) return;
@@ -725,7 +734,7 @@ export function openArtifactViewer(hex, opts = {}) {
             dl.href = target.url; dl.setAttribute('download', target.name);
             dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(target.url, sanitizeDownloadName(target.name)).catch(err => { title.textContent = err.message; }); } : null;
         },
-    })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.layoutMark('is-image', !!body.querySelector('.image-panes')); d.layoutMark('is-markdown', !!body.querySelector('.artifact-viewer-markdown')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
+    })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.layoutMark('is-image', !!body.querySelector('.image-panes')); d.layoutMark('is-markdown', !!body.querySelector('.artifact-viewer-markdown')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack == null) return; const scroller = bodyScroller(d), was = scroller.scrollTop; await textDrawn; if (gen === _gen && scroller.scrollTop === was) scroller.scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
     // Fast opens still paint the complete toolbar together. A stalled input gets
     // three seconds, then a disabled slot; its late result replaces that slot.
     const slots = [
