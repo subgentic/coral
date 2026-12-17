@@ -92,7 +92,10 @@ const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.
 /* The reader's place (task #27054, phone walk N2): the first row whose bottom is in view, and how far from the list's top. After the list is drawn again the list
  * scrolls by however far that row moved, so posts arriving above it (the Table, newest first) or a row redrawn above it (a reply count, a queue run) do not push the
  * text. The browser's own anchoring is off here: Safari has none, Chrome's loses its row when the list is rebuilt, and two would move it twice. */
-const _readingRow = (el) => { const top = el.getBoundingClientRect().top; for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) { const b = r.getBoundingClientRect(); if (b.bottom > top + 1) return { id: r.dataset.messageId, y: b.top - top }; } return null; };
+// The row under a resting mouse or a finger is the one read (task #27101, as the Board page): at the Table's top it is held while posts come in above, instead of following the newest.
+const _bcRest = { mouse: false, finger: false, key: null, heldTop: false };
+const _resting = () => _newestFirst() && (_bcRest.mouse || _bcRest.finger);
+const _readingRow = (el) => { const top = el.getBoundingClientRect().top; const held = _bcRest.key && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(_bcRest.key)}"]`); if (_resting() && held?.getClientRects().length) return { id: _bcRest.key, y: held.getBoundingClientRect().top - top }; for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) { const b = r.getBoundingClientRect(); if (b.bottom > top + 1) return { id: r.dataset.messageId, y: b.top - top }; } return null; };
 const _holdRow = (el, at) => { const r = at && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(at.id)}"]`); if (!r) return; const d = r.getBoundingClientRect().top - el.getBoundingClientRect().top - at.y; if (Math.abs(d) >= 1) el.scrollTop += d; };
 function _inDrawOrder(items, flip) { // top-level blocks (a message with the replies drawn under it), newest first in the Table
     if (!flip) return items;
@@ -359,6 +362,17 @@ function _wireBoardChatScroll(msgsEl) {
     // on is held here, in the frame before it is painted (task #27072). A picture that fails turns into a file chip, also a new height. Load and error do not bubble: caught going down.
     const late = (e) => { if (e.target?.tagName !== 'IMG' || msgsEl._bcLate || !(msgsEl._bcPlace || _stillFollowing(msgsEl))) return; msgsEl._bcLate = requestAnimationFrame(() => { msgsEl._bcLate = 0; if (msgsEl._bcPlace) _holdRow(msgsEl, msgsEl._bcPlace); else _goLatest(msgsEl); _notePlace(msgsEl); }); };
     msgsEl.addEventListener('load', late, true); msgsEl.addEventListener('error', late, true);
+    const keyOf = t => t?.closest?.('.mb-message[data-message-id]')?.dataset.messageId ?? null;
+    msgsEl.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; _bcRest.mouse = true; _bcRest.key = keyOf(e.target) ?? _bcRest.key; }, { passive: true });
+    msgsEl.addEventListener('pointerleave', e => { // a mouse that came to rest at the top and leaves untouched: the list goes back to its top with the new posts
+        if (e.pointerType === 'touch') return;
+        const back = _bcRest.heldTop && _bcRest.mouse;
+        _bcRest.mouse = false; _bcRest.key = null; _bcRest.heldTop = false;
+        if (back && _newestFirst()) { _goLatest(msgsEl, true); _notePlace(msgsEl); }
+    }, { passive: true });
+    msgsEl.addEventListener('touchstart', e => { _bcRest.finger = true; _bcRest.key = keyOf(e.target); }, { passive: true });
+    for (const k of ['touchend', 'touchcancel']) msgsEl.addEventListener(k, () => { _bcRest.finger = false; _bcRest.heldTop = false; if (!_bcRest.mouse) _bcRest.key = null; }, { passive: true });
+    for (const k of ['wheel', 'keydown', 'pointerdown']) msgsEl.addEventListener(k, () => { _bcRest.heldTop = false; }, { passive: true });
 }
 /** The row the reader is on, kept for a late picture; none at the latest post, which the list follows: where it was then is kept too. */
 function _notePlace(msgsEl) { msgsEl._bcPlace = _atLatest(msgsEl) ? null : _readingRow(msgsEl); msgsEl._bcTop = msgsEl.clientHeight ? msgsEl.scrollTop : -1; }
@@ -423,7 +437,9 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
         return;
     }
     const flip = _newestFirst();
-    const wasAtBottom = scrollToBottom || _atLatest(msgsEl, flip) || _stillFollowing(msgsEl);
+    const held = !scrollToBottom && flip && _resting() && _atLatest(msgsEl, flip);
+    if (held) _bcRest.heldTop = true;
+    const wasAtBottom = !held && (scrollToBottom || _atLatest(msgsEl, flip) || _stillFollowing(msgsEl));
     msgsEl.style.overflowAnchor = 'none';
     const reading = !wasAtBottom && _readingRow(msgsEl);
 
