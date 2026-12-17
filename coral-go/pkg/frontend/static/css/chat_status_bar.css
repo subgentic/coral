@@ -91,3 +91,7 @@
 .chat-status-pop-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chat-status-pop-link { min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--link-text); font: inherit; font-size: var(--fs-base); cursor: pointer; }
 @media (pointer: coarse), (max-width: 767px) { .chat-status-pop-link, .chat-status-pop-actions .btn { min-height: 44px; } .chat-status-pop { right: 4px; } }
+
+/* "Stopping…" takes the square's place and most of Stop's padding: the longer word dropped a button to a second line (#27521). Here, not in chat.css: the status line's sheet is in by the time an agent can be stopped. */
+#command-pane.chat-mode[data-stopping="true"] .btn-esc { padding-inline: 4px; }
+#command-pane.chat-mode[data-stopping="true"] .btn-esc .material-icons { display: none; }
