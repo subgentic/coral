@@ -4,7 +4,7 @@ import { state } from './state.js';
 /** A chat pinned to the bottom stays there when a row of it changes height after it was drawn (#10851): an image that loads late, a block that is restyled, the needs-input card, a pending row. Every row is watched, and the pane itself;
  *  for a reader higher up, keep the first visible row at the same offset through zoom and text-size reflows. Only moving up unpins: growth's scroll event comes before the pin (#24120); any move up does (#26640). */
 export function keepChatPinned(container) {
-    let top = 0, row = null, offset = 0;
+    let top = 0, row = null, offset = 0, rowHeight = 0;
     const size = () => window.__coralTextSize?.get();
     let width = window.innerWidth, textSize = size();
     let restoring = false;
@@ -17,7 +17,7 @@ export function keepChatPinned(container) {
         while (el?.previousElementSibling && (!el.offsetHeight || el.getBoundingClientRect().top > edge)) el = el.previousElementSibling;
         while (el && (!el.offsetHeight || el.getBoundingClientRect().bottom <= edge)) el = el.nextElementSibling;
         row = el;
-        if (row) offset = row.getBoundingClientRect().top - edge;
+        if (row) { const r = row.getBoundingClientRect(); offset = r.top - edge; rowHeight = r.height; }
     }
     container.addEventListener("scroll", () => {
         // Zoom can dispatch scroll before ResizeObserver. Do not mistake it for a reader gesture.
@@ -34,7 +34,9 @@ export function keepChatPinned(container) {
     function align() {
         if (state.autoScroll) container.scrollTop = container.scrollHeight;
         else if (row?.parentElement === container && row.offsetHeight) {
-            container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
+            // a row cut by the top keeps the same share of it above the top, not the same px: turned to landscape a message is shorter and would go off the top (task #27252)
+            const r = row.getBoundingClientRect(), off = offset < 0 && rowHeight ? offset * r.height / rowHeight : offset;
+            container.scrollTop += r.top - container.getBoundingClientRect().top - off;
         }
         top = container.scrollTop;
     }
