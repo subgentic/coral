@@ -18,14 +18,14 @@ const HEX = crypto.randomBytes(32).toString('hex');
 const SESSIONS = [{ name: 'coral-go', display_name: 'Lead Dev', agent_type: 'claude', session_id: SID, summary: 'Working', working_directory: '/repo/coral-go' }];
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const STUB = `
-  (function(){ const Real = window.WebSocket; function Dead(u){ this.url=String(u); this.readyState=0; } Dead.prototype.send=function(){}; Dead.prototype.close=function(){}; Dead.prototype.addEventListener=function(){}; Dead.prototype.removeEventListener=function(){};
+  (function(){ const Real = window.WebSocket; function Dead(u){ this.url=String(u); this.readyState=3; /* CLOSED: a stand-in that never opens; at 0 the harness waited 10 s per load for it to open, task #27570 */ } Dead.prototype.send=function(){}; Dead.prototype.close=function(){}; Dead.prototype.addEventListener=function(){}; Dead.prototype.removeEventListener=function(){};
     function W(u,p){ if (/\\/ws\\//.test(String(u))) return new Dead(u); return p===undefined? new Real(u): new Real(u,p); } W.prototype=Real.prototype; W.CONNECTING=0; W.OPEN=1; W.CLOSING=2; W.CLOSED=3; window.WebSocket=W; })();
   window.__origFetch = window.fetch.bind(window); window.__answers = []; window.__uploads = 0; window.__sessions = []; // the live list the app reads before the test sets its agent is an empty one, never an empty body (JSON.stringify(undefined) answered 'Unexpected end of JSON input' on a slow start, #18937)
   window.fetch = (url, opts) => { const u=String(url); const rel=u.replace(/^https?:\\/\\/[^/]+/,''); const path=rel.split('?')[0]; const m=((opts&&opts.method)||'GET').toUpperCase();
     const json=(b)=>Promise.resolve(new Response(JSON.stringify(b),{status:200,headers:{'Content-Type':'application/json'}}));
     if (m==='POST' && /\\/answer-prompt$/.test(path)) { window.__answers.push(JSON.parse(opts.body)); return json({ ok: true }); }
     if (path === '/api/upload') { window.__uploads++; return new Promise(r => setTimeout(r, window.__uploadDelay || 30)).then(() => json({ path: '/home/me/.coral/uploads/shot.png', filename: 'shot.png', artifact: { uri: 'coral://artifacts/${HEX}' } })); }
-    if (path==='/api/sessions/live') return json(window.__sessions);
+    if (path==='/api/sessions/live') { window.__liveListServed=(window.__liveListServed||0)+1; return json(window.__sessions); }
     if (/^\\/api\\/sessions\\/live\\/[^/]+\\/chat$/.test(path)) return json({ messages: [{ type: 'user', content: 'Plan it.' }], total: 1, has_more: false, pending: window.__pendingTool || null, ...(window.__promptScreen ? { prompt_options: window.__promptScreen } : {}) });
     if (m!=='GET') return json({ok:true});
     if (/^\\/api\\/board\\//.test(path)) return json({});
