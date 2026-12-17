@@ -102,6 +102,23 @@ func TestAnAuthorCanSubmitAgainWhenTheLastSubmitWasNeverHandedOn(t *testing.T) {
 	_, _, err = e.s.DelegateReview(e.ctx, "team", task.ID, "Lead", []string{"RevA"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "so it is not in review")
+	// a task that is neither in progress nor pending is not told to submit again
+	setStatus := func(status string) {
+		_, err := e.s.db.ExecContext(e.ctx, "UPDATE board_tasks SET status = ? WHERE id = ?", status, task.ID)
+		require.NoError(t, err)
+	}
+	var was string
+	require.NoError(t, e.s.db.GetContext(e.ctx, &was, "SELECT status FROM board_tasks WHERE id = ?", task.ID))
+	for _, status := range []string{"blocked", "completed"} {
+		setStatus(status)
+		_, err = e.s.ReleaseTask(e.ctx, "team", task.ID, true)
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "so it is not in review", status)
+		_, _, err = e.s.DelegateReview(e.ctx, "team", task.ID, "Lead", []string{"RevA"})
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "so it is not in review", status)
+	}
+	setStatus(was)
 	// the commit the round rejected is still refused, as is naming none
 	err = submit("Dev", "3922878e7c1f")
 	require.Error(t, err)

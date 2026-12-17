@@ -195,6 +195,10 @@ func sameSubmission(cr *CompletionReview, message, outcome, reason, candidateRev
 const notHandedOnHint = "its review submission was recorded but never reached the orchestrator, so it is not in review: the author runs submit-review again, naming the commit with --head"
 
 func (s *Store) submissionNotHandedOn(ctx context.Context, id int64) bool {
+	var status string
+	if s.db.GetContext(ctx, &status, "SELECT status FROM board_tasks WHERE id = ?", id) != nil || (status != "in_progress" && status != "pending") {
+		return false // a finished or blocked task is not waiting on a submit
+	}
 	w, err := loadWorkflow(ctx, s.db, id)
 	return err == nil && w.CompletionReview != nil && w.CompletionReview.ReleasedAt == ""
 }
