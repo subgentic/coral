@@ -90,10 +90,10 @@ async function _showKeptPage(session, container, kept) {
 }
 
 /** What to ask for: the first page, or only what came after the last message held. */
-function _historyParams(session) {
+function _historyParams(session, first = !initialLoadDone) {
     const params = chatParams(session);
 
-    if (!initialLoadDone) {
+    if (first) {
         // First load: fetch most recent messages with pagination
         params.set("after", "0");
         params.set("limit", String(FIRST_PAGE));
@@ -156,6 +156,65 @@ function _showHistoryError(container, update) {
             refreshInFlight = -1;
             refreshLiveHistory();
         };
+    }
+}
+
+// Rewind in the same session. Leave the current DOM (and the poll cursor) intact on
+// fetch failure. Rebuild only the window the reader had loaded, in bounded pages.
+async function rebuildHistory(container, session, server, ctrl, generation) {
+    const wanted = () => generation === historyGeneration && !ctrl.signal.aborted && state.currentSession?.session_id === session.session_id;
+    const params = _historyParams(session, true);
+    const pages = [];
+    let latest, start, more;
+    do {
+        const resp = await _fetchHistoryPage(session, params, server, ctrl, true);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const page = await resp.json();
+        if (!wanted()) return;
+        if (!latest) latest = page;
+        else if (page.start >= start || page.total < latest.total) return; // another rewind; retry on the next poll
+        pages.push(page.messages || []);
+        start = page.start || 0;
+        more = page.has_more && start > 0;
+        params.delete('after');
+        params.delete('offset');
+        params.set('before', String(start));
+        params.set('limit', String(OLDER_PAGE));
+    } while (more && !state.autoScroll && latest.total - start < historyMessageCount - historyStart);
+
+    const messages = pages.reverse().flat();
+    noteIndexes(messages, start);
+    const built = document.createElement('div');
+    if (!await renderMessagesChunked(messages, built, session.agent_type, wanted) || !wanted()) return;
+
+    // Read the position at swap time, so scrolling during the request wins. If
+    // the anchor itself was removed, prefer the next row over an equally near previous one.
+    const old = [...container.querySelectorAll(':scope > .chat-bubble[data-msg-key]')];
+    const top = container.getBoundingClientRect().top;
+    const index = state.autoScroll ? -1 : old.findIndex(el => el.offsetHeight && el.getBoundingClientRect().bottom > top);
+    const off = index < 0 ? 0 : old[index].getBoundingClientRect().top - top;
+    const gap = container.scrollHeight - container.scrollTop;
+    const rows = new Map([...built.querySelectorAll(':scope > .chat-bubble[data-msg-key]')].map(el => [el.dataset.msgKey, el]));
+    let el;
+    for (let n = 0; index >= 0 && !el && n < old.length; n++) {
+        el = rows.get(old[index + n]?.dataset.msgKey) || rows.get(old[index - n]?.dataset.msgKey);
+    }
+
+    activeLoadMoreAbortController?.abort();
+    _noteReplyState(session, latest);
+    sentinelObserver?.disconnect();
+    clearMessages(container);
+    while (built.firstChild) container.appendChild(built.firstChild);
+    historyStart = start;
+    historyHasMore = more;
+    historyMessageCount = latest.total;
+    _updateLoadMoreButton(container);
+    keepFirstPage(session.session_id, latest.messages || [], latest.total, latest.start || 0);
+    noteHistoryReceipts(session.session_id, latest.messages || []);
+    _syncAfterHistory(container, session, latest);
+    if (!state.autoScroll) {
+        keepAnchor(container, el && { el, off }, () => container.scrollHeight - gap);
+        syncJumpToLatest();
     }
 }
 
@@ -238,18 +297,22 @@ export async function refreshLiveHistory() {
         }
         if (generation !== historyGeneration) return;
 
-        // The transcript is shorter than what this client holds (it was cut or replaced while the agent was away, or a kept
-        // page outlived it): forget what is shown and load it again from its start.
-        const replaced = initialLoadDone && shownFor && shownFor !== session.session_id; // the agent was restarted: this is another session's transcript
-        if (initialLoadDone && (data.total < historyMessageCount || replaced)) {
+        if (initialLoadDone && shownFor && shownFor !== session.session_id) {
+            // A restart belongs to another transcript. Keep the previous conversation above it.
             keptPages.delete(session.session_id);
-            if (replaced) { freezeEarlier(container); frozenFor = session.session_id; } else clearMessages(container);
+            freezeEarlier(container);
+            frozenFor = session.session_id;
             shownFor = '';
             historyMessageCount = 0;
             historyStart = 0;
             historyHasMore = false;
             initialLoadDone = false;
             setTimeout(refreshLiveHistory, 0); // after this refresh has ended
+            return;
+        }
+
+        if (initialLoadDone && data.total < historyMessageCount) {
+            await rebuildHistory(container, session, server, abortCtrl, generation);
             return;
         }
 
@@ -405,7 +468,8 @@ async function _loadMoreHistory(generation) {
         if (data.messages && data.messages.length > 0) {
             const temp = document.createElement("div");
             noteIndexes(data.messages, data.start);
-            if (!await renderMessagesChunked(data.messages, temp, session.agent_type, () => generation === historyGeneration)) return;
+            const wanted = () => generation === historyGeneration && !abortCtrl.signal.aborted;
+            if (!await renderMessagesChunked(data.messages, temp, session.agent_type, wanted) || !wanted()) return;
 
             // Preserve scroll position: measure just before inserting
             const prevScrollHeight = container.scrollHeight;
