@@ -78,6 +78,7 @@ export function syncAgentListBars(sessions, matched) {
     // A filter whose board or machine has no agents now is still shown (and can be removed).
     if (f.board && !boards.includes(f.board)) boards.push(f.board);
     if (f.machine && !machines.includes(f.machine)) machines.push(f.machine);
+    machines.splice(0, Infinity, ...(state.computerOrder?.sort(machines, m => m) ?? machines));
     const sig = JSON.stringify([f.state, f.board, f.machine, getAgentFilter()]);
     if (lastFilterSig === null) lastFilterSig = sig; // the first draw is not a change
     else if (sig !== lastFilterSig) { lastFilterSig = sig; clearTimeout(liveTimer); liveTimer = setTimeout(announceCount, LIVE_SETTLE_MS); }

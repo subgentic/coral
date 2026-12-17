@@ -171,6 +171,8 @@
 1	commits.js	shortHash
 1	commits.js	subject
 1	commits.js	ts
+1	computer_order.js	button('down', 'Move down', at === ids.length - 1)
+1	computer_order.js	button('up', 'Move up', at === 0)
 3	controls.js	SVGO.o0
 4	controls.js	SVGO.o3
 1	controls.js	macroButtons
@@ -410,6 +412,7 @@
 1	server_status.js	rows.map(r => `<dt>${escapeHtml(r[0])}</dt>${dd(r)}`).join('')
 1	server_status.js	serverDetailsHtml(e)
 1	server_status.js	serverLaunchActionsHtml(e)
+1	server_status.js	state.computerOrder?.menuItems(e.id) ?? ''
 1	server_status.js	updateBadgeHtml(e)
 1	session_header_updates.js	_whereBack
 2	session_rows.js	!instructionsOffered(s, isCloud()) ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-i

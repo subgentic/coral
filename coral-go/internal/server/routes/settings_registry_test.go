@@ -96,6 +96,7 @@ var settingRows = map[string]struct{ good, bad string }{
 	"saved_personas":              {`"[]"`, `"{}"`},
 	"saved_team_templates":        {`"[]"`, `"{}"`},
 	"session_order":               {`"[\"a\",\"b\"]"`, `"a,b"`},
+	"computer_order":              {`"[]"`, `"x"`},
 	"group_order":                 {`"[]"`, `"x"`},
 	"pinned_agents":               {`"[{\"team\":\"t\",\"id\":\"a\"}]"`, `"{}"`},
 }

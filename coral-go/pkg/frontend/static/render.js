@@ -367,6 +367,7 @@ function _renderLiveSessions(sessions) {
     usage?.scheduleUsageLimitRefresh(sessions, redrawLiveList);
     let html = usage?.usageLimitSummary(sessions, escapeHtml) || ''; // a limited agent stays in its team (task #22879)
     if (!SG) return 1; // the list by status (#21466) draws once its module is in (asked for above)
+    if (!state.computerOrder && serversShown().length) importOnce('./computer_order.js'); // two or more computers: their own order, Move up / down and dragging (#27126)
     const wrap = (agents, draw) => { // the Computer box (#21685): a header per computer, the list's view inside it
         if (!isGroupedByServer()) return draw(agents);
         let h = '';

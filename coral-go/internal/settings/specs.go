@@ -269,6 +269,7 @@ func init() {
 	list(SavedTeamTemplates, "Saved team templates.")
 	list("session_order", "Order of the session list.")
 	list("group_order", "Order of the groups.")
+	list("computer_order", "Order of the computers.")
 	list("pinned_agents", "Agents pinned under their team's orchestrator: a JSON list of {team, id} in the order pinned (the session id).")
 
 	// Set only with their own routes.

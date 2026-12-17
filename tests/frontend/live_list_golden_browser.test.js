@@ -63,6 +63,8 @@ const SESSIONS = [
         // A team's menu carries "Needs you" only once inbox_sidebar.js has arrived (team_row_needs.js asks for it after the first team is drawn), so each page draws once and waits for it before any list is kept (#27158).
         const settle = async () => {
             await render({}, '');
+            await render({ __hub: true }, ''); // two or more computers ask for computer_order.js (#27126), which adds Move up / down to their menus
+            await waitFor(`import((window.__coralStatic || '/static/') + 'state.js').then(m => !!m.state.computerOrder)`, 'the computers\' own order', 10000);
             await waitFor(`import((window.__coralStatic || '/static/') + 'import_once.js').then(m => !!m.loadedModule('./team_row_needs.js') && !!m.loadedModule('./inbox_sidebar.js'))`, 'the team menu\'s Needs you count', 10000);
         };
         const SCEN = [

@@ -445,7 +445,7 @@ function render(opts) {
     // the order the table's sort keeps for equal values: the name, then the id
     const shown = servers.filter(serverVisible).sort((a, b) => String(a.label || '').toLowerCase().localeCompare(String(b.label || '').toLowerCase()) || String(a.id).localeCompare(String(b.id)));
     const table = shown.length
-        ? serversTable(shown)
+        ? serversTable(state.computerOrder?.sort(shown) ?? shown) // the person's own order of the computers (#27126)
         : h('p', { className: 'empty-state empty-state-tight', text: loadError ? '' : serversFiltered() ? 'No computers match this search.' : 'No computers connected yet.' });
     // replaceChildren() would render a null as the text "null": leave it out.
     const kids = [
