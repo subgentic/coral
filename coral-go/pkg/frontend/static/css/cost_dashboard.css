@@ -618,6 +618,7 @@
     #cost-dashboard-view .cost-header-actions.has-computer-picker {
         display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px;
         overflow: visible; height: auto; margin-inline: 12px;
+        padding-block-start: 4px; --cost-bar-rows: team-first; /* the focus ring (2 px outside a 1 px gap) of a first-row control is drawn whole, not under the sticky header above; cost_dashboard.js puts Period after Team when --cost-bar-rows is set, so Tab goes row by row (task #27392) */
     }
     #cost-computer-pick { grid-area: 1 / 1; align-self: stretch; }
     #cost-computer-pick + #cost-team, #cost-computer-pick + #cost-team + .team-picker-trigger { grid-area: 1 / 2; }
