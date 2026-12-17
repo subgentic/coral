@@ -598,18 +598,28 @@
 #cost-computer-pick .computer-bar-button { width: 100%; min-width: 0; height: 100%; }
 .cost-header-actions.has-computer-picker .team-picker-trigger { min-width: 0; width: 100%; }
 @media (min-width: 768px) {
+    .cost-header { container-type: inline-size; }
     .cost-header-actions.has-computer-picker { grid-template-columns: auto minmax(6rem, 10rem) minmax(6rem, 10rem) auto auto; }
     #cost-computer-pick { grid-area: 1 / 2; }
     .cost-header-actions.has-computer-picker > :is(#cost-team, .team-picker-trigger) { grid-area: 1 / 3; }
     .cost-header-actions.has-computer-picker > [data-on-click="cost-refresh"] { grid-area: 1 / 4; }
     .cost-header-actions.has-computer-picker > #cost-export { grid-area: 1 / 5; }
+    /* The sidebar and larger text can leave too little room for five controls.
+       Give Period a full row and keep Computer and Team together below it. */
+    @container (max-width: 40rem) {
+        .cost-header-actions.has-computer-picker { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #cost-dashboard-view .cost-header-actions.has-computer-picker > * { grid-area: auto; }
+        .cost-header-actions.has-computer-picker > #cost-time-range { grid-column: 1 / -1; }
+        .cost-header-actions.has-computer-picker > #cost-custom-range { grid-area: 4 / 1 / auto / -1; justify-self: stretch; }
+        .cost-header-actions.has-computer-picker .cost-date { min-width: 0; }
+    }
 }
 @media (max-width: 767px) {
     #cost-dashboard-view .cost-header-actions.has-computer-picker {
         display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px;
         overflow: visible; height: auto; margin-inline: 12px;
     }
-    #cost-computer-pick { grid-area: 1 / 1; }
+    #cost-computer-pick { grid-area: 1 / 1; align-self: stretch; }
     #cost-computer-pick + #cost-team, #cost-computer-pick + #cost-team + .team-picker-trigger { grid-area: 1 / 2; }
     #cost-dashboard-view .cost-header-actions.has-computer-picker > select:not([hidden]) { width: 100%; }
     #cost-dashboard-view .cost-header-actions.has-computer-picker .cost-custom-range { grid-column: 1 / -1; grid-row: 3; }
