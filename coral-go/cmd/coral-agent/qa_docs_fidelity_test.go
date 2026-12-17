@@ -93,15 +93,17 @@ func TestDocsCommandPrintsEveryRealDocExactly(t *testing.T) {
 		assert.Contains(t, out, d.Name, "the list names %s", d.Name)
 	}
 
-	for _, d := range list {
+	for i, d := range list {
 		var doc struct{ Content string }
 		require.NoError(t, json.Unmarshal(serverGet(t, srv, "/api/agent-docs/"+d.Name), &doc), d.Name)
 		code, out, errOut := runAgentWithToken(t, srv.URL, "docs", d.Name)
 		require.Equal(t, 0, code, d.Name+": "+errOut)
 		assert.Equal(t, lf(doc.Content), lf(out), "%s comes out as the server holds it (line endings read as one)", d.Name)
-		code, out2, _ := runAgentWithToken(t, srv.URL, "docs", d.Name+".md")
-		require.Equal(t, 0, code)
-		assert.Equal(t, lf(out), lf(out2), "the .md name reads the same doc")
+		if i == 0 { // the .md name is a name rule (TestDocsCommand): one real doc is enough, not a second process per doc (#27571)
+			code, out2, _ := runAgentWithToken(t, srv.URL, "docs", d.Name+".md")
+			require.Equal(t, 0, code)
+			assert.Equal(t, lf(out), lf(out2), "the .md name reads the same doc")
+		}
 		assert.NotContains(t, out, "\x1b", "%s: no terminal control reaches the agent's screen", d.Name)
 	}
 
