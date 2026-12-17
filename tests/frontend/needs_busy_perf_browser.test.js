@@ -1,6 +1,7 @@
 // Needs you on a busy board (task #27105, from Beta Tester 1's walk, task #27014 M1): 230 questions with glossary words, 40 files, agents asking every 2 s (helpers/needs_busy_fixture.js).
-// The page must answer: no long task over 200 ms while new questions arrive at 1280. The load, the scroll (top, middle, end and back) and new questions at 390 are measured and printed, and get
-// the same limit in part 2 (task #27239: the first draw of 230 rows is one long task, and at 390 a new question's patch and layout are one task); the Orchestrator's ruling on task #27105.
+// The page must answer: no long task over 200 ms while new questions arrive, at 1280 and at 390 (task #27239: at 390 a new question's patch and the page's layout were one task of about
+// 800 ms under a stress run's x4; unchanged rows are no longer made again, and the phone's Collapse all no longer reads the layout inside the patch). The load and the scroll (top, middle,
+// end and back) are measured and printed (the first draw of 230 rows is one long task); the Orchestrator's ruling on task #27105.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -36,10 +37,10 @@ const LIMIT_MS = 200 * (Number(process.env.CDP_CPU_THROTTLE) || 1); // a stress 
             }
             check(await busy.longTasks(ev), `${width} scroll`, false);
             console.log(`MEASURE ${width} after scrolling ${JSON.stringify(await busy.shape(ev))}`);
-            // The 1280 window is measured up to three times and passes if one is within the limit (task #27323): another process on a shared machine (the mini, frontier) adds a long task of its own to a
+            // The window is measured up to three times at each width (1280: task #27323; 390: task #27239) and passes if one is within the limit: another process on a shared machine (the mini, frontier) adds a long task of its own to a
             // window now and then (163-1122 ms on a loaded mini where mac-heavy reads 88-147), while code that is slow is slow in every window (v2.1.49's, on the mini: 2.2-3.2 s, three runs of three).
             let asked = 0;
-            for (let attempt = 1; attempt <= (width === 1280 ? 3 : 1); attempt++) {
+            for (let attempt = 1; attempt <= 3; attempt++) {
                 await busy.longTasks(ev); // drain what the pause since the last window recorded
                 await busy.startAsking(ev);
                 const r0 = await ev('window.__needsBusy.reads');
@@ -47,7 +48,7 @@ const LIMIT_MS = 200 * (Number(process.env.CDP_CPU_THROTTLE) || 1); // a stress 
                 asked += 3;
                 await ev(framesJs(6)); await busy.stopAsking(ev);
                 const ms = await busy.longTasks(ev), clean = Math.max(0, ...ms) <= LIMIT_MS;
-                if (width !== 1280 || clean || attempt === 3) { check(ms, `${width} new questions`, width === 1280); break; } // at 390 the patch and the page's layout run in one task (about 800 ms under a stress run's x4): printed, and limited in part 2 (task #27239)
+                if (clean || attempt === 3) { check(ms, `${width} new questions`); break; } // both widths limited, with the same tries (task #27239)
                 console.log(`MEASURE ${width} new questions, window ${attempt} over the limit (${Math.max(0, ...ms)} ms): measured again`);
             }
             if (!offered) { // after every window: still one strip, and no write of the root style
