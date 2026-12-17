@@ -1,7 +1,7 @@
 /* Hub join controls share the native card and type tokens. */
 .hub-join { max-width: 40rem; min-width: 0; padding: var(--card-pad); margin-block: 16px; border: var(--card-border); border-radius: var(--card-radius); background: var(--card-fill); overflow-wrap: anywhere; }
-.hub-join h3 { font-size: var(--fs-2xl); margin: 0 0 12px; }
-.hub-join h4 { margin: 12px 0 4px; }
+.hub-join :is(h3, h5) { font-size: var(--fs-2xl); margin: 0 0 12px; }
+.hub-join :is(h4, h6) { margin: 12px 0 4px; }
 .hub-join p { color: var(--text-secondary); margin: 8px 0 12px; }
 .hub-join label { display: block; margin-block: 12px; }
 .hub-join input, .hub-join select { display: block; max-width: 100%; margin-top: 6px; }
@@ -34,14 +34,15 @@
 @media (max-width: 767px) { body.phone-nav-on:not(.keyboard-open) .hub-join-requests .btn { scroll-margin-bottom: calc(var(--phone-bar-h) + 8px + env(safe-area-inset-bottom, 0px)); } }
 .hub-join ol { padding-inline-start: var(--space-xl); color: var(--text-secondary); font-size: var(--fs-lg); }
 /* #21000: join keys use the existing Settings section/body scale. */
-#hub-join-keys h3 { font-size: var(--fs-xl); }
+#hub-join-keys h6 { font-size: inherit; }
+#hub-join-keys h5 { font-size: var(--fs-xl); }
 #hub-join-keys p { font-size: var(--fs-md); }
 
 /* #21171: a distinct Settings section, with the action beside each key. */
 #hub-join-keys { max-width: 56rem; }
 #hub-join-keys .hub-join-key { display: flex; align-items: center; gap: 12px; padding-block: 16px; }
 #hub-join-keys .hub-join-key > div { flex: 1; min-width: 0; }
-#hub-join-keys .hub-join-key h4 { margin: 0; }
+#hub-join-keys .hub-join-key h6 { margin: 0; }
 #hub-join-keys .hub-key-toolbar { align-items: center; gap: 12px; margin-block: 16px; }
 #hub-join-keys .hub-key-toolbar small { margin-right: auto; }
 #hub-join-keys details { border-top: var(--card-border); padding-top: 16px; }
