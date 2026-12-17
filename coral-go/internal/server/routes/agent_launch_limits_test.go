@@ -50,7 +50,7 @@ func TestAgentCannotLaunchALessRestrictedAgent(t *testing.T) {
 			body := map[string]any{"working_dir": work, "agent_type": "claude", "flags": bypassFlags}
 			path, handle := "/api/sessions/launch", h.Launch
 			if team {
-				body = map[string]any{"board_name": "t", "working_dir": work,
+				body = map[string]any{"board_name": "t", "board_id": "t", "working_dir": work,
 					"agents": []map[string]any{{"name": "Dev", "agent_type": "claude", "flags": bypassFlags}}}
 				path, handle = "/api/sessions/launch-team", h.LaunchTeam
 			}
@@ -160,7 +160,7 @@ func TestAgentLaunchOfASavedTemplateKeepsItsChoices(t *testing.T) {
 		work := t.TempDir()                                              // an agent starts agents in its team's folder (#13891)
 		callerCaps := `{"allow":["Bash(make *)"],"deny":["Bash(rm *)"]}` // the launching agent holds the saved entry's allow rule: a member's allow list is a subset of its own (#14336)
 		require.NoError(t, store.NewSessionStore(db).RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: "sid-a", AgentType: "claude", AgentName: "a", WorkingDir: work, Capabilities: &callerCaps}))
-		b, _ := json.Marshal(map[string]any{"board_name": "t", "working_dir": work, "agents": []map[string]any{tc.member}})
+		b, _ := json.Marshal(map[string]any{"board_name": "t", "board_id": "t", "working_dir": work, "agents": []map[string]any{tc.member}})
 		req := httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))
 		req = req.WithContext(context.WithValue(req.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "sid-a", SessionName: "claude-a"}))
 		rec := httptest.NewRecorder()

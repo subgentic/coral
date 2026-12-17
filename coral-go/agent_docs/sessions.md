@@ -497,9 +497,11 @@ and agents; `coral-agent launch --board <id>` sends it). `board_name` starts a *
 with that name; if a board with that id or name already exists, the answer is 409
 `board_name_exists` with `candidates` (`board_id`, `board_label`, `created_at`, `members`).
 Retry with `board_id` to join one, or add `"new_board": true` to start another with the same
-name, or `"rename_old_board": true` to relabel the one old team `<name>-YYYY-MM-DD` and start the new one (#19724; 409 `board_has_running_agents` while the old team has an agent running; the 409 carries `rename_to`). Starting another board with a name that's taken, or renaming the old one, is the Operator's choice (it makes that
-name ambiguous for anyone using it): with strict local auth an agent's token gets 403
-`forbidden_for_agent`, and otherwise the call is listed in the identity report. A new name follows the board name rule (400 `invalid_board_name`); an unknown
+name, or `"rename_old_board": true` to relabel the one old team `<name>-YYYY-MM-DD` and start the new one (#19724; 409 `board_has_running_agents` while the old team has an agent running; the 409 carries `rename_to`). Only the Operator
+starts or renames a team by launching. An agent's launch (its token), on either route, puts agents
+only on its own team's board (`board_id`) or on none: `board_name` without a `board_id`,
+`new_board`, `rename_old_board`, a `board_server` other than `local` and another team's `board_id`
+are refused with 403 `forbidden_for_agent`, and nothing is created. A new name follows the board name rule (400 `invalid_board_name`); an unknown
 `board_id` is 404 `board_not_found`. The answer includes `board_id` and `board_label`.
 
 **Response:**

@@ -75,6 +75,12 @@ func (d *discRig) launch(mod func(*http.Request) *http.Request, extra map[string
 func (d *discRig) team(mod func(*http.Request) *http.Request, member map[string]any) (int, map[string]any) {
 	d.n++
 	body := map[string]any{"board_name": "disc" + string(rune('a'+d.n)), "new_board": true, "working_dir": d.rig.workdir, "agent_type": at.Claude, "agents": []any{member}}
+	if mod != nil {
+		if _, isAgent := agentSessionOf(mod(httptest.NewRequest(http.MethodPost, "/x", nil))); isAgent {
+			body["board_id"] = "disc-own" // the rig has no board store, so the id stands for the caller's own team (#27222)
+			delete(body, "new_board")
+		}
+	}
 	return d.call(d.rig.h.LaunchTeam, http.MethodPost, "/api/sessions/launch-team", body, mod)
 }
 

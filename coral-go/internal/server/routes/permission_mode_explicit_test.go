@@ -52,8 +52,12 @@ func TestEveryClaudeLaunchThatMeansAskCarriesAnExplicitDefaultMode(t *testing.T)
 	}
 	team := func(name string, req func(*http.Request) *http.Request) {
 		t.Helper()
-		b, _ := json.Marshal(map[string]any{"board_name": "ask-" + name, "new_board": true, "working_dir": parentDir, "agent_type": at.Claude,
-			"agents": []map[string]any{{"name": "A", "agent_type": "claude"}}})
+		body := map[string]any{"board_name": "ask-" + name, "new_board": true, "working_dir": parentDir, "agent_type": at.Claude,
+			"agents": []map[string]any{{"name": "A", "agent_type": "claude"}}}
+		if _, isAgent := agentSessionOf(req(httptest.NewRequest(http.MethodPost, "/x", nil))); isAgent {
+			onOwnTeam(t, ss, h.bs, parent, body)
+		}
+		b, _ := json.Marshal(body)
 		rec := httptest.NewRecorder()
 		h.LaunchTeam(rec, req(httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))))
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())

@@ -66,7 +66,7 @@ func TestAnAgentsCodexLaunchOnABoardNeedsAMode(t *testing.T) {
 		return rec, cmd
 	}
 	onBoard := func(extra map[string]any) map[string]any {
-		m := map[string]any{"agent_type": at.Codex, "board_name": "needs-mode", "new_board": true}
+		m := map[string]any{"agent_type": at.Codex, "board_id": "needs-mode"}
 		for k, v := range extra {
 			m[k] = v
 		}
@@ -110,7 +110,7 @@ func TestAnAgentsCodexLaunchOnABoardNeedsAMode(t *testing.T) {
 
 	// another type with no mode is not refused (Claude's agent launch asks, and reaches Coral through hooks)
 	require.NoError(t, rig.ss.SetSetting(ctx, agent.CLIPathSettingKey(at.Claude), fake))
-	rec, _ = launch(true, map[string]any{"agent_type": at.Claude, "board_name": "needs-mode", "new_board": false})
+	rec, _ = launch(true, map[string]any{"agent_type": at.Claude, "board_id": "needs-mode"})
 	assert.NotEqual(t, http.StatusForbidden, rec.Code, rec.Body.String())
 }
 
@@ -173,7 +173,7 @@ func TestAnAgentDoesNotStartInASavedDefaultThatSkipsThePrompts(t *testing.T) {
 		before := sent()
 		body := map[string]any{"agent_type": c.agentType}
 		if c.agentType == at.Codex {
-			body["board_name"], body["new_board"] = "inherit-"+c.mode, true
+			body["board_id"] = "inherit-" + c.mode
 		}
 		rec := launch(true, body)
 		if c.refused {
@@ -198,7 +198,7 @@ func TestAnAgentDoesNotStartInASavedDefaultThatSkipsThePrompts(t *testing.T) {
 
 	// as a team member: not started, the member says why
 	require.NoError(t, rig.ss.SetSetting(ctx, "default_permission_mode", "auto"))
-	b, _ := json.Marshal(map[string]any{"board_name": "inherit-default", "new_board": true, "working_dir": rig.workdir, "agent_type": at.Codex, "agents": []map[string]any{{"name": "W"}}})
+	b, _ := json.Marshal(map[string]any{"board_name": "inherit-default", "board_id": "inherit-default", "working_dir": rig.workdir, "agent_type": at.Codex, "agents": []map[string]any{{"name": "W"}}})
 	before := sent()
 	rec := httptest.NewRecorder()
 	rig.h.LaunchTeam(rec, asAgent(httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))))
@@ -311,8 +311,8 @@ func TestAnOrchestratorsLaunchStartsAskFirstWhereAnotherAgentIsRefused(t *testin
 	}
 	// As a team member: the Orchestrator's and another agent's member alike start capped to the caller.
 	require.NoError(t, rig.ss.SetSetting(ctx, "default_permission_mode", "auto"))
-	team := func(from func(*http.Request) *http.Request, board string) []map[string]any {
-		b, _ := json.Marshal(map[string]any{"board_name": board, "new_board": true, "working_dir": rig.workdir, "agent_type": at.Claude, "agents": []map[string]any{{"name": "Member"}}})
+	team := func(from func(*http.Request) *http.Request, caller, board string) []map[string]any {
+		b, _ := json.Marshal(map[string]any{"board_name": board, "board_id": ownTeam(t, rig.ss, bs, caller, board), "working_dir": rig.workdir, "agent_type": at.Claude, "agents": []map[string]any{{"name": "Member"}}})
 		rec := httptest.NewRecorder()
 		rig.h.LaunchTeam(rec, from(httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))))
 		var out struct {
@@ -322,7 +322,7 @@ func TestAnOrchestratorsLaunchStartsAskFirstWhereAnotherAgentIsRefused(t *testin
 		return out.Agents
 	}
 	for i, who := range []string{orch, worker} {
-		got := team(as(who), "team-"+strconv.Itoa(i))
+		got := team(as(who), who, "team-"+strconv.Itoa(i))
 		require.Len(t, got, 1)
 		assert.Empty(t, got[0]["error"], "the member starts: %v", got[0])
 		sid, _ := got[0]["session_id"].(string)

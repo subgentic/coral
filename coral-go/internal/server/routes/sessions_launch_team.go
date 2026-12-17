@@ -133,6 +133,9 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		writeErrorWith(w, http.StatusBadRequest, fmt.Sprintf("a team can have at most %d agents per launch", maxLaunchTeamAgents), map[string]any{"code": "too_many_agents", "max": maxLaunchTeamAgents})
 		return
 	}
+	if refuseAgentNewTeam(w, r, body.BoardID, body.BoardName, body.BoardServer, body.NewBoard, body.RenameOldBoard) { // before anything is made or renamed
+		return
+	}
 	if h.refuseAgentLaunchOverLimit(w, r, len(body.Agents)) {
 		return
 	}

@@ -110,6 +110,9 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, hermesResumeRefusal)
 		return
 	}
+	if refuseAgentNewTeam(w, r, body.BoardID, body.BoardName, body.BoardServer, body.NewBoard, body.RenameOldBoard) {
+		return
+	}
 	if h.refuseAgentLaunchOverLimit(w, r, 1) {
 		return
 	}

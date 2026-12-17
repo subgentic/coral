@@ -323,7 +323,7 @@ func TestLaunchTeamChecksTheMembersReviewSettings(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rec.Code, "more than eight areas")
 
 	// An agent may start agents on its own team, so one it started reviews-only could take and approve its own pooled review: only the Operator sets the setting.
-	b, _ := json.Marshal(map[string]any{"board_name": "poolteam", "working_dir": t.TempDir(), "agents": []map[string]any{{"name": "Orchestrator", "prompt": "lead"}, {"name": "Helper", "prompt": "review", "reviews_only": true}}})
+	b, _ := json.Marshal(map[string]any{"board_name": "poolteam", "board_id": "poolteam", "working_dir": t.TempDir(), "agents": []map[string]any{{"name": "Orchestrator", "prompt": "lead"}, {"name": "Helper", "prompt": "review", "reviews_only": true}}})
 	areq := httptest.NewRequest(http.MethodPost, "/x", bytes.NewReader(b))
 	areq = areq.WithContext(context.WithValue(areq.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "sid-author", SessionName: "claude-sid-author"}))
 	arec := httptest.NewRecorder()
