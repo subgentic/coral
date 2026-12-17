@@ -551,7 +551,7 @@ function inboxNeedsToolbar() {
     if (!activeNeedsTeam && !rows.length) {
         // The phone header outlives the ledger when the empty state replaces it.
         const count = document.querySelector('#top-phone-bar .nl-phone-count');
-        if (count) count.textContent = phoneCountText({ ...needsHeadCfg(), loading }, []); // the ledger's own wording and numbers, '0 of N' while filters match nothing (task #27166)
+        if (count) count.textContent = phoneCountText({ ...needsHeadCfg(), loading }, needsRows().filter(s => !s.grantNotice), needsUnread); // the ledger's own rows, wording and numbers: '0 of N' while filters match nothing, and Getting started's rows (Launch your first team) counted as the list draws them (task #27166)
     }
     const inactive = all.some(s => isAgentRow(s) && ['asleep', 'archived'].includes(AW.agentWaitState(refOf(s)).state));
     const controls = JSON.stringify([needsTab, mine, theirs, loading, moreReviews, agentState, agentGroup, agentGoal, groupMode, needsShowTasks, needsFilters, isPhoneLayout(), inactive]);

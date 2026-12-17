@@ -69,6 +69,22 @@ const { BASE } = require('./test_base');
                 if (!on.ok) failures.push(`${width} ${which}: focus left the header's ${which} when the counts settled (now on ${JSON.stringify(on)})`);
             }
         }
+        // 3. a new user at 390 (no agents, no teams, nothing for review): the list holds Coral's own "Launch your first team" row, and the phone header counts it as the list does, '1 · 0 unread', not '0' (QA Reviewer 2 on c0df4ffc1d)
+        {
+            await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await ev(`(() => { const orig = window.fetch; window.fetch = async (u, o) => { const url = new URL(String(u), location.href); if (url.pathname === '/api/operator-asks') return Response.json([]); const page = window.__reviewFixturePage(url, location.href, {}); return page ? Response.json(page) : orig(u, o); }; return true; })()`);
+            await ev(`import(${S} + 'state.js').then(m => { m.state.settings = { ...m.state.settings, inbox_first_team: 'on' }; m.state.liveSessions = []; return import(${S} + 'welcome_items.js'); }).then(m => { m.holdFirstTeam(true); return import(${S} + 'needs_filters.js'); }).then(m => { m.saveFilters({ ...m.EMPTY }); return import(${S} + 'operator_asks.js'); }).then(m => m.refreshOperatorAsks(true)).then(() => { window.switchNavTab('hub-inbox'); return true; })`);
+            const phone = `document.querySelector('#top-phone-bar .nl-phone-count')?.textContent || ''`, first = `[...document.querySelectorAll('#group-table-view .nl-row')].some(r => /welcome:first/.test(r.dataset.needsKey || ''))`;
+            await waitFor(first, 'the Launch your first team row listed', 15000, `[...document.querySelectorAll('#group-table-view .nl-row')].map(r => r.dataset.needsKey)`);
+            await waitFor(`!/Loading/.test(${phone}) && /\\d/.test(${phone})`, 'the phone count settled', 15000, phone);
+            await ev(`import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return true; })`);
+            await ev(framesJs(10));
+            const said = await ev(phone), rows = await ev(`document.querySelectorAll('#group-table-view .nl-row').length`);
+            console.log(`390 first team: ${rows} rows listed, phone count ${JSON.stringify(said)}`);
+            if (!(await ev(first))) failures.push('390 first team: the Launch your first team row went away');
+            if (!new RegExp(`^${rows} · \\d+ unread$`).test(said)) failures.push(`390 first team: the phone header says ${JSON.stringify(said)} while the list holds ${rows} row(s) (Launch your first team)`);
+        }
         if (failures.length) { console.error('FAIL\n' + failures.join('\n')); process.exitCode = 1; } else console.log('PASS needs_header_settle');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
