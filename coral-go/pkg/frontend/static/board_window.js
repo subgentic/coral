@@ -131,9 +131,12 @@ function inDrawOrder(items, c) {
     return blocks.reverse().flat();
 }
 
-/** The row at the top edge of the view and how far it sits below it: rows that go in above it (a new post at the Table's top) must not move it. */
+/** The row at the top edge of the view and how far it sits below it: rows that go in above it (a new post at the Table's top) must not move it. The row under a resting
+ * pointer or a finger, when there is one: that is the row being read, and the one a click lands on (task #27101). */
 function anchorOf(c) {
     const box = c.getBoundingClientRect();
+    const held = rest.key && c.querySelector(`:scope > [data-message-id="${CSS.escape(rest.key)}"], :scope > [data-queue-run="${CSS.escape(rest.key)}"]`);
+    if (held?.getClientRects().length) return { id: rest.key, top: held.getBoundingClientRect().top - box.top };
     for (const r of c.querySelectorAll(ROW)) { const b = r.getBoundingClientRect(); if (b.bottom > box.top + 1) return { id: r.dataset.messageId || r.dataset.queueRun, top: b.top - box.top }; }
     return null;
 }
@@ -151,9 +154,38 @@ function fillTop() {
     if (c && c.clientHeight > 0 && bs._loadedOffset > 0 && !_earlierInFlight && !earlierFailed() && c.scrollHeight <= c.clientHeight + 80) loadEarlierMessages();
 }
 
+// Task #27101 (Beta Tester 1's walk 3): the Table at its top follows each new post, so with a mouse resting on a post (or a finger down on a phone) rows went in above and
+// another post slid under the pointer every ~10 s, and a click opened the wrong one. While a pointer rests on the Table the row under it is held and the pill counts what came
+// in; a mouse that leaves, unless the reader scrolled, pressed or used a key meanwhile, puts the list back at its top with the new posts. A lifted finger leaves the place: the
+// pill goes to the top.
+const rest = { mouse: false, finger: false, key: null, heldTop: false };
+const resting = c => flipped(c) && (rest.mouse || rest.finger);
+const rowKey = t => { const r = t?.closest?.('.mb-message[data-message-id], .mb-queue-run[data-queue-run]'); return r ? (r.dataset.messageId || r.dataset.queueRun) : null; };
+/** At the top with nothing resting the list follows the newest post; with a pointer resting it is held, and noted as held from the top. */
+function followsTop(c) {
+    if (!atLatest(c)) return false;
+    if (!resting(c)) return true;
+    rest.heldTop = true;
+    return false;
+}
+function wireRest(container) {
+    container.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; rest.mouse = true; rest.key = rowKey(e.target) ?? rest.key; }, { passive: true });
+    container.addEventListener('pointerleave', e => {
+        if (e.pointerType === 'touch') return;
+        const back = rest.heldTop && rest.mouse;
+        rest.mouse = false; rest.key = null; rest.heldTop = false;
+        if (back && flipped(container)) { goLatest(container); clearNewPill(); }
+    }, { passive: true });
+    container.addEventListener('touchstart', e => { rest.finger = true; rest.key = rowKey(e.target); }, { passive: true });
+    for (const k of ['touchend', 'touchcancel']) container.addEventListener(k, () => { rest.finger = false; rest.heldTop = false; if (!rest.mouse) rest.key = null; }, { passive: true });
+    // the place becomes the reader's own: leaving does not send it back to the top
+    for (const k of ['wheel', 'keydown', 'pointerdown']) container.addEventListener(k, () => { rest.heldTop = false; }, { passive: true });
+}
+
 function wireBoardScroll(container) {
     if (container._mbScrollWired) return;
     container._mbScrollWired = true;
+    wireRest(container);
     let focusScrollUntil = 0;
     container.addEventListener('focusin', (e) => {
         if (e.target.closest?.('.mb-load-earlier')) focusScrollUntil = performance.now() + 300;
@@ -453,7 +485,7 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
     // Save scroll position before replacing content
     const prevScrollTop = container.scrollTop;
     const prevScrollHeight = container.scrollHeight;
-    const wasAtBottom = atLatest(container);
+    const wasAtBottom = followsTop(container) || (!flipped(container) && atLatest(container));
     const anchor = flipped(container) && !wasAtBottom ? anchorOf(container) : null;
     // "Load earlier" pressed from the keyboard is drawn again with the list: focus goes to the new one (UX on #4492).
     const earlierFocused = !!document.activeElement?.closest?.('#mb-messages > .mb-load-earlier');
@@ -524,7 +556,7 @@ export function appendNewMessages(count) {
         renderMessages(bs._allMessages);
         return;
     }
-    const wasAtBottom = atLatest(container);
+    const wasAtBottom = up ? followsTop(container) : atLatest(container);
     const anchor = up && !wasAtBottom ? anchorOf(container) : null; // rows go in above what is being read: found again by position (the browser's own scroll anchoring may already have kept it)
     const collapse = !isSelectMode();
     let start, prev, replace = null;
