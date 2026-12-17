@@ -49,7 +49,7 @@ function openPop(button, title, build) {
     document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', onKey, true);
     pop.focus({ preventScroll: true });
 }
-const infoLink = () => { const b = el('button', 'chat-status-pop-link', 'Open Info →'); b.type = 'button'; b.addEventListener('click', () => { closePop(); window.switchAgenticTab?.('info', 'top'); }); return b; };
+const infoLink = () => { const b = el('button', 'chat-status-pop-link', 'Open Info →'); b.type = 'button'; b.addEventListener('click', () => { closePop(); window.toggleAgenticPanel?.(true); window.switchAgenticTab?.('info', 'top'); }); return b; }; // the side panel opens first: a phone's is a closed sheet, a desktop's dock may be shut (task #27442)
 
 function ctxPop(bar) {
     const s = state.currentSession || {}, pct = Number(s.context_pct), win = Number(s.context_window) || 0;
