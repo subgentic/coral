@@ -79,7 +79,7 @@ const compareBase = file => `${file.status || 'changed'} +${file.additions || 0}
 export async function showFileDiff(slot, file, force = false, context = null) {
     if (!slot || !file) return;
     slot.hidden = false;
-    if (slot.dataset.shown === `${file.filepath}|${file.status}|${file.additions || 0}|${file.deletions || 0}|${force ? 1 : 0}` && (views.has(slot) || slot.querySelector('.file-diff-note'))) return; // drawn already, and the file has not moved
+    if (slot.dataset.shown === `${file.filepath}|${file.status}|${file.additions || 0}|${file.deletions || 0}|${force ? 1 : 0}` && (slot.contains(views.get(slot)?.dom ?? null) || slot.querySelector('.file-diff-note'))) return; // drawn already, and the file has not moved: its editor still in the slot (a list redraw that emptied the slot keeps the slot's own data-shown since task #27039: drawn again, task #27345)
     drop(slot);
     if (isImagePath(file.filepath) || isMediaPath(file.filepath) || /\.pdf$/i.test(file.filepath)) { note(slot, 'A binary file has no text diff. Open it to see it before and after.'); slot.dataset.shown = `${file.filepath}|${file.status}|${file.additions || 0}|${file.deletions || 0}|${force ? 1 : 0}`; return; }
     note(slot, 'Loading the changes…');
