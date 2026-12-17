@@ -89,13 +89,29 @@ let _boardChatBoardTotal = 0;  // the whole board's count, beside the reader's o
 const _newestFirst = () => boardView() === 'table';
 const _atLatest = (el, flip = _newestFirst()) => flip ? el.scrollTop < 20 : el.scrollTop >= el.scrollHeight - el.clientHeight - 20;
 const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.scrollHeight; el._keepGapJumped?.(); };
-/* The reader's place (task #27054, phone walk N2): the first row whose bottom is in view, and how far from the list's top. After the list is drawn again the list
+/* The reader's place (task #27054, phone walk N2): the first row that starts in view, and how far from the list's top. After the list is drawn again the list
  * scrolls by however far that row moved, so posts arriving above it (the Table, newest first) or a row redrawn above it (a reply count, a queue run) do not push the
  * text. The browser's own anchoring is off here: Safari has none, Chrome's loses its row when the list is rebuilt, and two would move it twice. */
 // The row under a resting mouse or a finger is the one read (task #27101, as the Board page): at the Table's top it is held while posts come in above, instead of following the newest.
 const _bcRest = { mouse: false, finger: false, key: null, heldTop: false };
 const _resting = () => _newestFirst() && (_bcRest.mouse || _bcRest.finger);
-const _readingRow = (el) => { const top = el.getBoundingClientRect().top; const held = _bcRest.key && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(_bcRest.key)}"]`); if (_resting() && held?.getClientRects().length) return { id: _bcRest.key, y: held.getBoundingClientRect().top - top }; for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) { const b = r.getBoundingClientRect(); if (b.bottom > top + 1) return { id: r.dataset.messageId, y: b.top - top }; } return null; };
+function _readingRow(el) {
+    const { top, bottom } = el.getBoundingClientRect();
+    const held = _bcRest.key && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(_bcRest.key)}"]`);
+    if (_resting() && held?.getClientRects().length) return { id: _bcRest.key, y: held.getBoundingClientRect().top - top };
+    // A late picture in the clipped post moves the next post, but leaves its own top unchanged.
+    // Keep the clipped post only when no other post starts in view.
+    let clipped = null;
+    for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) {
+        const b = r.getBoundingClientRect();
+        if (b.top >= bottom) break;
+        if (!b.height || b.bottom <= top) continue;
+        const place = { id: r.dataset.messageId, y: b.top - top };
+        if (b.top >= top) return place;
+        clipped = place;
+    }
+    return clipped;
+}
 const _holdRow = (el, at) => { const r = at && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(at.id)}"]`); if (!r) return; const d = r.getBoundingClientRect().top - el.getBoundingClientRect().top - at.y; if (Math.abs(d) >= 1) el.scrollTop += d; };
 function _inDrawOrder(items, flip) { // top-level blocks (a message with the replies drawn under it), newest first in the Table
     if (!flip) return items;
@@ -518,6 +534,8 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     else _holdRow(msgsEl, reading); // the row the reader is on stays where it is (task #27054)
     if (msgsEl._bcPictures) {
         msgsEl._bcPictures.disconnect();
+        // Resizing the panel can rewrap text above the reader without resizing any picture row.
+        msgsEl._bcPictures.observe(msgsEl);
         for (const img of msgsEl.querySelectorAll('.mb-message img')) {
             const row = img.closest('.mb-message');
             msgsEl._bcPictures.observe(row);
