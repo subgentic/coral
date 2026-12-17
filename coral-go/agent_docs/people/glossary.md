@@ -14,7 +14,7 @@ Coral marks glossary words where they appear in supported team text. Point to a 
 
 Ask your team to explain an unclear term or open Settings → Glossary to manage it. Check that the meaning fits your team rather than assuming a familiar word means the same thing everywhere.
 
-![Coral product view illustrating give team words a shared meaning](img/glossary-screen.webp)
+![Settings, Glossary: team words and their definitions](img/glossary-screen.webp)
 
 ## Keep the explanation small
 

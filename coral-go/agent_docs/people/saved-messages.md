@@ -14,7 +14,7 @@ Open Saved from the Inbox, or the agent’s Saved panel when available. Choose a
 
 Mark an item done when you have dealt with it, or remove the bookmark when it is no longer useful. Saving a message does not assign new work to an agent.
 
-![Coral product view illustrating keep a message for later](img/saved-screen.webp)
+![Inbox, Saved: a bookmarked message about a heading draft](img/saved-screen.webp)
 
 ## Keep decisions in their own place
 

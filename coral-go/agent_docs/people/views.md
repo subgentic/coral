@@ -14,7 +14,7 @@ A view contains page content and may read permitted Coral data. Review its sourc
 
 Creating and editing these views is a dashboard action on the computer running Coral. Ask an agent to help prepare the design or content, then inspect it in the supported editor.
 
-![Coral product view illustrating add a focused view of the work](img/views-screen.webp)
+![A custom view’s source and Run this view control before it is allowed to run](img/views-screen.webp)
 
 ## Treat it as another lens
 

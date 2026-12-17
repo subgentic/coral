@@ -14,7 +14,7 @@ Chief relays the request. Your development team does the work. A message from th
 
 Chief can bring you questions and results. It cannot grant a permission or approve a result on your behalf. Read the actual question and answer it yourself.
 
-![Coral product view illustrating talk to your team through chief](img/chief-screen.webp)
+![Chief’s phone chat: a relayed request and the message waiting for the team’s answer](img/chief-screen.webp)
 
 ## Ask what is still waiting
 

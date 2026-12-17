@@ -14,7 +14,7 @@ Open the authentication and remote-access settings on the computer running Coral
 
 Do not paste passwords or access keys into an agent’s chat, screenshots, or a shared report. Use the connection or sign-in controls provided for that purpose.
 
-![Coral product view illustrating control who can reach your coral](img/auth-screen.webp)
+![Settings, Security and privacy: sign-in controls and a hidden API key](img/auth-screen.webp)
 
 ## Resolve access problems in context
 

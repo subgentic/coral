@@ -14,7 +14,7 @@ Write a concrete note, such as checking a report or asking whether a test finish
 
 Open the agent’s reminders control and check which agent will receive it. Review the time zone and repeat setting when timing matters.
 
-![Coral product view illustrating bring an agent back to a check](img/reminders-screen.webp)
+![A reminder card with its check, recipient, waiting state and next time](img/reminders-screen.webp)
 
 ## Keep completion visible
 

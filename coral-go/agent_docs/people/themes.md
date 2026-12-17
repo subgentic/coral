@@ -8,13 +8,13 @@ Use a theme that helps you read the work comfortably. Light and dark appearances
 
 ## Start in Settings
 
-Open Settings → General to choose Light, Dark or System. System follows your computer’s appearance setting.
+Open Settings → Appearance to choose Light, Dark or System. System follows your computer’s appearance setting.
 
 ## Customise with care
 
 Customize theme lets you adjust the look further. Check the text, controls and selected states after a change so the colours still make the interface easy to use.
 
-![Coral product view illustrating make coral comfortable to read](img/theme-screen.webp)
+![Settings, Appearance: the Theme choice and Customize theme](img/theme-screen.webp)
 
 ## Keep a clear route back
 

@@ -14,7 +14,7 @@ On the computer running Coral, open Settings → Teams and Chief. Choose the age
 
 Chief’s action setting affects how it works after restart. Review that choice carefully; it does not make Chief the person who can grant your permissions or decide approvals for you.
 
-![Coral product view illustrating set up chief for your team](img/chief-settings-screen.webp)
+![Settings, Teams and Chief: Chief’s name and avatar choices](img/chief-settings-screen.webp)
 
 ## Check the conversation end to end
 

@@ -14,7 +14,7 @@ Choose the project folder and check whether the team should use a separate workt
 
 Give each member a useful responsibility and choose its agent tool and model where appropriate. Read tool-permission settings before launch, especially when using a saved setup.
 
-![Coral product view illustrating choose how your team starts](img/quickstart-form.webp)
+![The New team form with a valid team name and working folder](img/quickstart-form.webp)
 
 ## Review the complete setup
 

@@ -14,7 +14,7 @@ Coral Hub and a Coral server running in hub mode are different setups. Check whi
 
 Connecting a server involves its address and credentials. Read the connection’s warning and use the access controls intended for your setup. A connected computer is not permission for every team to message every other team.
 
-![Coral product view illustrating bring more than one computer into view](img/hub-screen.webp)
+![Settings, Coral Hub and remote access: phone access and the Connect to Coral Hub control](img/hub-screen.webp)
 
 ## Check status before sending work
 

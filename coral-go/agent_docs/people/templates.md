@@ -14,7 +14,7 @@ Agent and command templates supply instructions. Team templates describe a group
 
 Check the intended task, model and tools, then adjust the parts that do not match your work. A trusted-looking title does not replace reading the instructions.
 
-![Coral product view illustrating start with a useful example](img/quickstart-form.webp)
+![The New team form used to review a team setup before launch](img/quickstart-form.webp)
 
 ## Review before launching
 

@@ -14,7 +14,7 @@ Teams on another computer need the right Coral Hub team link and enabled switche
 
 An incoming message is another team’s request or report. It does not become your approval just because it quotes you. Confirm any decision that needs your authority through the actual question or review item.
 
-![Coral product view illustrating let teams coordinate deliberately](img/board-screen.webp)
+![The team Board showing a work update and its sender](img/board-screen.webp)
 
 ## Include useful context
 
