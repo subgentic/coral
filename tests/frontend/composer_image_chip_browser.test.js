@@ -1,7 +1,7 @@
-// (stubs as in question_card_image_browser)
-// An image into the question card's answer box (#11386, the operator: "a user should be able to paste an image to this screen to direct the agent"): "Or type your own answer" takes a pasted image (or Add image) through the
-// message box's own uploader, shows it as a chip with a remove button inside the card, and sends it WITH the typed words as the answer: the artifact link and the one hint to fetch it, then the text. One upload, one answer, the
-// message box's strip untouched; a picture that is too big or is not one is refused in words. The fetches and the feed are stubbed. 1280 and 390 px.
+// Two checks on one stubbed agent page (an agent with a chat, the feed and the fetches stubbed), at 390 and 1280 px:
+//   1. The folder tip in the agent's header (the ::after on .terminal-header) shows for the keyboard and the mouse, never after the page's own focus, an Enter, typing or a touch.
+//      (Was header_folder_tip_browser; merged here because the two suites booted the same page, task #27570.)
+//   2. The composer's image strip is the chip and nothing painted around it: no band behind it, no rule under it, no taller than its chip.
 const { viewModeJs } = require('./helpers/live_view_mode');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,6 +42,24 @@ const STUB = `
             await ev(`window.__sessions = ${JSON.stringify(SESSIONS)}; window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); true`);
             await ev(`Promise.resolve(window.selectLiveSession('coral-go', 'claude', ${JSON.stringify(SID)})).then(() => ${viewModeJs('chat')})`);
             await coralReady(ev, 'agentSelected', SID);
+            // The folder tip in the agent's header is the keyboard's and the mouse's, not a touch screen's (was header_folder_tip_browser, merged here: the same boot, task #27570).
+            await waitFor(`!!document.querySelector('#live-session-view .terminal-header[data-folder]')`, `${at}: the header knows the folder`, 8000);
+            // the name takes the focus from the page's own script, as when an agent opens or after a send: no tip over the chat, on a phone or a computer
+            await ev(`document.getElementById('terminal-header-identity').focus(); true`);
+            const tip = () => ev(`getComputedStyle(document.querySelector('#live-session-view .terminal-header'), '::after').content`);
+            const shown = c => c && c !== 'none' && c !== 'normal';
+            if (shown(await tip())) problems.push(`${at}: the folder tip shows after the page's own script put the focus on the name: ${await tip()}`);
+            // a key puts the focus there (a key goes first, then the focus): the keyboard's tip is shown, as before
+            await ev(`document.getElementById('terminal-header-identity').blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); document.getElementById('terminal-header-identity').focus(); true`);
+            if (!shown(await tip())) problems.push(`${at}: the keyboard's folder tip is gone: ${await tip()}`);
+            // an Enter that sends (or typing), then the page's focus on the name: no tip
+            await ev(`document.getElementById('terminal-header-identity').blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); document.getElementById('terminal-header-identity').focus(); true`);
+            if (shown(await tip())) problems.push(`${at}: the folder tip shows after an Enter (a send) and the page's focus on the name: ${await tip()}`);
+            await ev(`document.getElementById('terminal-header-identity').blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true })); document.getElementById('terminal-header-identity').focus(); true`);
+            if (shown(await tip())) problems.push(`${at}: the folder tip shows after typing a letter and the page's focus on the name: ${await tip()}`);
+            // a tap takes the keyboard's state away: the next script focus shows nothing
+            await ev(`document.getElementById('terminal-header-identity').blur(); document.dispatchEvent(new Event('touchstart', { bubbles: true })); document.getElementById('terminal-header-identity').focus(); true`);
+            if (shown(await tip())) problems.push(`${at}: the folder tip shows on a script focus after a touch: ${await tip()}`);
             await ev(`import((window.__coralStatic || '/static/') + 'image_composer.js').then(async m => { const s = await import((window.__coralStatic || '/static/') + 'state.js'); const f = new File([Uint8Array.from(atob(${JSON.stringify(PNG)}), c => c.charCodeAt(0))], 'shot.png', { type: 'image/png' }); await m.uploadAndInsertImage(f, s.state.currentSession); return true; })`);
             await waitFor(`!!document.querySelector('#image-attachments .image-attachment')`, `${at}: the composer's chip`, 8000);
             const m = await ev(`(() => { const bar = document.getElementById('image-attachments'), chip = bar.querySelector('.image-attachment'), cs = getComputedStyle(bar); const r = e => e.getBoundingClientRect(); return { bg: cs.backgroundColor, border: cs.borderBottomWidth, barH: Math.round(r(bar).height), chipH: Math.round(r(chip).height) }; })()`);
@@ -52,6 +70,6 @@ const STUB = `
             if (m.barH > m.chipH + 12) problems.push(`${at}: the strip is much taller than its chip: ${JSON.stringify(m)}`);
         }
         assert.deepEqual(problems, [], problems.join('\n'));
-        console.log('PASS the composer image chip has no band behind it, on a phone or a desktop');
+        console.log('PASS the folder tip is the keyboard\'s and the mouse\'s, not a touch screen\'s; the composer image chip has no band behind it, on a phone or a desktop');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

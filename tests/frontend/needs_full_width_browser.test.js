@@ -1,4 +1,5 @@
 // The toolbar fills the content area; the ledger has no max width (Operator 2026-11-28 17:08Z: Needs you takes the full width; the 880px cap of v19 is gone, #22177). Derived from inbox_group_mode_browser (its goal/task fixture).
+// Nothing moves on hover (Operator 2026-11-28 17:11Z, #22178): on a file, question and permission row (and a goal group head) the hover controls' room is kept at rest, so the row has the same text width, line count and height at rest and under the pointer at 1024, 1280 and 1920. Derived from needs_full_width_browser (its fixture). (was needs_no_jump_on_hover_browser; at 1024, 1280 and 1920, task #27570)
 // The list is the Needs you ledger (#22094: section.needs-ledger in .inbox-needs-results, its folded goal groups opened). CORAL_SCREENSHOT_DIR also saves a screenshot at each width.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +9,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 
 (async () => {
-    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect(); const { Input } = client;
     const team = 'task-threads-' + Date.now().toString(36);
     const failures = [];
     const check = require('./helpers/browser_check')(failures);
@@ -40,6 +41,25 @@ const BASE = require('./test_base').BASE;
             check(Math.abs(m.box - m.list) <= 2, `${at}the ledger fills the list (no 880 px cap): ${JSON.stringify(m)}`);
             check(!m.over, `${at}no sideways scroll: ${JSON.stringify(m)}`);
             await snap('needs');
+            if ([1024, 1280, 1920].includes(w)) { // nothing moves on hover (was needs_no_jump_on_hover_browser at these three widths, merged here: the same fixture, task #27570)
+                const measure = idx => ev(`(() => { const row = [...document.querySelectorAll('#group-table-view .needs-ledger .nl-row, #group-table-view .needs-ledger .nl-group-head')].filter(n => n.getClientRects().length)[${idx}]; if (!row) return null; const t = row.querySelector('.nl-title, .nl-body > *') || row, body = row.querySelector('.nl-body') || row, lh = parseFloat(getComputedStyle(t).lineHeight) || 20; return { cls: row.className.replace(/\\bnl-is-selected\\b/, '').trim(), h: Math.round(row.getBoundingClientRect().height), bodyW: Math.round(body.getBoundingClientRect().width), bodyH: Math.round(body.getBoundingClientRect().height), titleLines: Math.round(t.getBoundingClientRect().height / lh) }; })()`);
+                const count = await ev(`[...document.querySelectorAll('#group-table-view .needs-ledger .nl-row, #group-table-view .needs-ledger .nl-group-head')].filter(n => n.getClientRects().length).length`);
+                check(count >= 10, `${at}the ten items are drawn: ${count}`);
+                const seen = new Set();
+                for (let idx = 0; idx < count; idx++) {
+                    await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 5 }); await waitFor(`!document.querySelector('#group-table-view .needs-ledger :is(.nl-row, .nl-group-head):hover')`, `${at}the pointer left the rows`, 5000);
+                    await ev(`[...document.querySelectorAll('#group-table-view .needs-ledger .nl-row, #group-table-view .needs-ledger .nl-group-head')].filter(n => n.getClientRects().length)[${idx}].scrollIntoView({ block: 'center' }); true`);
+                    const rest = await measure(idx);
+                    const pt = await ev(`(() => { const r = [...document.querySelectorAll('#group-table-view .needs-ledger .nl-row, #group-table-view .needs-ledger .nl-group-head')].filter(n => n.getClientRects().length)[${idx}].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 20) }; })()`);
+                    await Input.dispatchMouseEvent({ type: 'mouseMoved', x: pt.x, y: pt.y });
+                    await waitFor(`!!document.querySelectorAll('#group-table-view .needs-ledger :is(.nl-row, .nl-group-head)')[0] && [...document.querySelectorAll('#group-table-view .needs-ledger :is(.nl-row, .nl-group-head)')].some(n => n.matches(':hover'))`, `${at}row ${idx} is hovered`, 5000);
+                    const hov = await measure(idx);
+                    seen.add(rest.cls);
+                    check(JSON.stringify(rest) === JSON.stringify(hov), `${at}row ${idx} (${rest.cls}) moves on hover: rest ${JSON.stringify(rest)} hover ${JSON.stringify(hov)}`);
+                    if (/nl-file/.test(rest.cls) && !seen.has('shot')) { seen.add('shot'); await snap('no-jump-hover-file'); }
+                }
+                check([...seen].some(c => /nl-file/.test(c)) && [...seen].some(c => /nl-question/.test(c)) && [...seen].some(c => /nl-permission/.test(c)), `${at}file, question and permission rows were all measured: ${[...seen].join(' | ')}`);
+            }
         }
     } catch (e) { failures.push(e && e.stack || String(e)); }
     await removeBoards(ev, [team]).catch(() => {});

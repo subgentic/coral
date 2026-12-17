@@ -1,4 +1,6 @@
-// A wholly added or removed file in the diff viewer has the plain line band and no word marks (#16171, the Operator: "what happened to our diff viewer?" and "the text shouldn't be highlighted like that"): the stronger
+// Two checks on the Files panel's inline diffs, 1440 and 390 px, dark and light (the panel's reads are answered in the page):
+// 1. The Files panel's diff gutter follows the theme (#16366, the Beta Tester's chat walk #16341 on v2.0.68: on an added file in the dark theme the line-number gutter stayed a bright light-grey column beside dark rows). Added, removed and modified files, 1440 and 390 px, dark and light: the gutter is the editor's own colour, not a lighter or darker band, and its numbers read on it (3:1). The panel's reads are answered in the page. (was diff_gutter_theme_browser, task #27570)
+// 2. A wholly added or removed file in the diff viewer has the plain line band and no word marks (#16171, the Operator: "what happened to our diff viewer?" and "the text shouldn't be highlighted like that"): the stronger
 // word mark belongs to the words that changed inside a line, and a new file has every word changed, so the library drew a solid box behind every line's text (and per wrapped run) on top of the band. A modified line still
 // marks only its changed words, and the text keeps its weight. Files panel inline diffs, 1440 and 390 px, dark and light. The panel's reads are answered in the page.
 const assert = require('node:assert/strict');
@@ -48,6 +50,19 @@ const FILES = {
             await ev(`document.querySelector('#changed-files-list .files-expand-all').click(); true`);
             await waitFor(`['new.md', 'gone.txt', 'mod.go'].every(f => !!document.querySelector('#changed-files-list .file-diff[data-filepath="' + f + '"] .cm-line'))`, `${tag}: every diff is drawn`, 12000);
             await ev(`new Promise(r => setTimeout(r, 500)).then(() => true)`); // sleep-ok: the editors settle before they are read
+            // the gutter follows the theme (was diff_gutter_theme_browser, merged here: the same Files fixture, widths and themes, task #27570)
+            const gm = await ev(`(() => { const rgb = c => c.match(/[\\d.]+/g).map(Number); const lum = c => { const [r, g, b] = rgb(c).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+                const eff = el => { for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (rgb(c).length < 4 || rgb(c)[3] > 0.5) return c; } return 'rgb(255,255,255)'; };
+                const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+                const out = {}; for (const f of ['new.md', 'gone.txt', 'mod.go']) { const d = document.querySelector('#changed-files-list .file-diff[data-filepath="' + f + '"]'), gut = d.querySelector('.cm-gutters'), num = d.querySelector('.cm-lineNumbers .cm-gutterElement:not([style*="height: 0"])') || gut, ed = d.querySelector('.cm-scroller');
+                    const gutBg = eff(gut), edBg = eff(d.querySelector('.cm-content')); out[f] = { gutBg, edBg, gutLum: lum(gutBg), edLum: lum(edBg), numContrast: ratio(getComputedStyle(num).color, gutBg) }; } return out; })()`);
+            await shot(`gutter-${label.replace(/ /g, '-')}`);
+            console.log(tag, JSON.stringify(gm));
+            for (const [f, g] of Object.entries(gm)) {
+                check(`${tag}: ${f}: the gutter is the editor's own colour, not a lighter or darker band`, Math.abs(g.gutLum - g.edLum) < 0.05, JSON.stringify(g));
+                check(`${tag}: ${f}: the line numbers read on the gutter (3:1)`, g.numContrast >= 3, JSON.stringify(g));
+            }
+            // a wholly added or removed file: the plain band, no word marks
             const m = await ev(`(() => { const d = f => document.querySelector('#changed-files-list .file-diff[data-filepath="' + f + '"]'), marks = (f, s) => [...d(f).querySelectorAll(s)].filter(e => { const b = getComputedStyle(e).backgroundColor; return b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent'; }).map(e => e.textContent); // a mark that draws a box
                 const wt = f => [...d(f).querySelectorAll('.cm-changedLine span, .cm-deletedChunk span')].map(e => getComputedStyle(e).fontWeight);
                 return { addMarks: marks('new.md', '.cm-changedText'), delMarks: marks('gone.txt', '.cm-deletedText, .cm-changedText'), modMarks: marks('mod.go', '.cm-changedText'), modDel: marks('mod.go', '.cm-deletedText'),
@@ -66,5 +81,5 @@ const FILES = {
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'The diff viewer:\n  ' + problems.join('\n  '));
-    console.log('PASS the diff viewer: a new or removed file has the plain band, a modified line marks only its changed words');
+    console.log('PASS the diff viewer: the gutter follows the theme; a new or removed file has the plain band, a modified line marks only its changed words');
 })().catch(e => { console.error(e); process.exit(1); });
