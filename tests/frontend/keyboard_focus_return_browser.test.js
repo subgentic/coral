@@ -39,6 +39,33 @@ const BASE = require('./test_base').BASE;
         await ev(`const d=document.querySelector('dialog.inbox-ask-dialog[open]');d.querySelector('textarea').value='Keep the keyboard in the list.';d.querySelector('.inbox-ask-send').focus();d.querySelector('.inbox-ask-send').click();true`);
         await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')&&!(${question})`,'answer sent and question removed');
         await check(`!!document.activeElement.closest('#group-table-view .ir-row')&&${visibleFocus}`,'answer returns to a surviving row');
+        // #27558: the row's Answer button captures its return before opening feedback redraws it.
+        for (const action of ['send', 'close']) {
+            const title = `Button focus ${action}?`;
+            const created = await http('POST',`/api/board/${board}/messages`,{subscriber_id:'Focus Writer',content:'@Operator '+title,ask:true},{'X-Coral-Session-Token':stand.token});
+            assert.equal(created.status,200,JSON.stringify(created));
+            // Keep other rows ahead of this question: a fallback to the first row is not a neighbour return.
+            for (let i=0;i<2;i++) assert.equal((await http('POST',`/api/board/${board}/messages`,{subscriber_id:'Focus Writer',content:`@Operator Focus anchor ${action} ${i}?`,ask:true},{'X-Coral-Session-Token':stand.token})).status,200);
+            await ev(`import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>true)`);
+            const row = `[...document.querySelectorAll('#group-table-view .ir-row')].find(r=>r.textContent.includes(${JSON.stringify(title)}))`;
+            await waitFor(`!!(${row})?.querySelector('button[aria-label^="Answer the question"]')`,action+' Answer button');
+            const returnKeys = await ev(`(()=>{const rows=[...document.querySelectorAll('#group-table-view .ir-row')],r=(${row}),at=rows.indexOf(r);return {same:r.dataset.rowKey,near:[rows[at-1]?.dataset.rowKey,rows[at+1]?.dataset.rowKey].filter(Boolean)};})()`);
+            // Deliver the read-mark repaint while Answer is awaiting its opening paint.
+            // This pins the CI ordering: the pressed row is detached and browser focus
+            // falls to body before the old capture, rather than a renderer-selected fallback.
+            assert.ok(await ev(`(()=>{const r=(${row}),b=r.querySelector('button[aria-label^="Answer the question"]');b.focus();b.click();document.dispatchEvent(new Event('coral:question-read'));document.activeElement.blur();return !r.isConnected;})()`),'read-mark repaint replaces the pressed row before the dialog opens');
+            await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`,action+' dialog from Answer button');
+            if (action === 'send') {
+                await ev(`(()=>{const d=document.querySelector('dialog.inbox-ask-dialog[open]');d.querySelector('textarea').value='Answer button focus proof.';const b=d.querySelector('.inbox-ask-send');b.focus();b.click();return true;})()`);
+                await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')&&!(${row})`,'button answer sent and row removed');
+            } else {
+                await ev(`(()=>{const d=document.querySelector('dialog.inbox-ask-dialog[open]'),b=[...d.querySelectorAll('button')].find(b=>b.textContent==='Close');b.focus();b.click();return true;})()`);
+                await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')`,'Close without sending');
+                assert.ok(await ev(`!!(${row})`),'Close leaves the unanswered question in Needs you');
+            }
+            const allowed = action === 'close' ? [returnKeys.same] : [returnKeys.same,...returnKeys.near];
+            await check(`${JSON.stringify(allowed)}.includes(document.activeElement.closest('#group-table-view .ir-row')?.dataset.rowKey)&&${visibleFocus}`,'Answer button '+action+' returns to its row or neighbour');
+        }
         await ev(`(${file}).querySelector('.ir-name').focus();(${file}).querySelector('.ir-name').click();true`);
         await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden]):not(:disabled)')`,'review enabled');
         await ev(`const b=document.querySelector('#artifact-viewer .artifact-review-approve');b.focus();b.click();true`);
