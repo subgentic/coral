@@ -13,7 +13,10 @@ function putBack([e, n, top, rows], host) {
     // The first row that was in view; when it is no longer shown (answered or withdrawn while a review window was open), the next recorded row that is, so the list does not
     // keep the old scrollTop number and take the long jump (task #27114)
     let at = rows.findIndex(([, t]) => t >= top - 0.5);
+    const first = at;
     if (at >= 0) while (at < rows.length && !here(rows[at][0])) at++;
+    // All of those left at once (a bulk cancel at the list's end, with no pointed row): the nearest row above (#27249)
+    if (first > 0 && at === rows.length) for (at = first - 1; at > 0 && !here(rows[at][0]);) at--;
     const read = rows[at];
     // A key can show twice (a task in two goals' groups, which rebuild lazily): the copy that keeps the page nearest where it was, never one more than a screen away, so a
     // rebuild that mounts or drops a far copy cannot send the reader 25,000 px off (task #26775); with no near copy the scrollTop number stays
