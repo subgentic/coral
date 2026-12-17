@@ -1,6 +1,6 @@
 # Quickstart
 
-Start a Coral server, launch an installed agent CLI, and verify its result. Use the current session's tools and credentials when acting as an agent. Examples marked for the Operator are not agent commands.
+Start a Coral server, launch an installed agent CLI, and verify its result. Use the current session's tools and credentials when acting as an agent.
 
 ## Prerequisites
 
