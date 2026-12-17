@@ -1,0 +1,46 @@
+// Chat reflows for browser zoom, the native app's page zoom and Settings > Text size (#27268).
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { BASE } = require('./test_base');
+const { coralReady, framesJs } = require('./helpers/wait');
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select } = await connect();
+    const failures = [];
+    try {
+        await Page.enable();
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const width of [1280, 390]) {
+            // Geometry measured at Chrome's 100% and 110% zoom. Avoid changing a shared browser preference.
+            const zoom = scale => Emulation.setDeviceMetricsOverride({
+                width: Math.round(width / scale), height: Math.round(900 / scale), deviceScaleFactor: scale, mobile: false,
+            });
+            await zoom(1);
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+            await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+            await ev("window.__m.add('zoom','Z',30,{sleeping:false}); true");
+            await select('zoom');
+            await waitFor("window.__rendered().length === 30", 'chat');
+            await ev(`window.chat = document.getElementById('live-history-messages');
+                window.y = el => el.getBoundingClientRect().top - chat.getBoundingClientRect().top;
+                window.gap = () => chat.scrollHeight - chat.clientHeight - chat.scrollTop;
+                true`);
+            await ev(framesJs(18));
+            for (const bottom of [true, false]) {
+                await ev(`chat.scrollTop = chat.scrollHeight - chat.clientHeight - ${bottom ? 0 : 900}; true`);
+                await waitFor(`T.state.autoScroll === ${bottom}`, 'pin state');
+                await ev(framesJs(4));
+                await ev(`window.anchor = [...chat.querySelectorAll('.chat-bubble')].find(el => y(el) + el.offsetHeight > 0);
+                    window.before = y(anchor); true`);
+                for (const step of ['zoom in', 'zoom out', 'bigger', 'smaller']) {
+                    if (step.startsWith('zoom')) await zoom(step === 'zoom in' ? 1.1 : 1);
+                    else await ev(`window.__coralTextSize.step(${step === 'bigger' ? 1 : -1}); true`);
+                    await ev(framesJs(20));
+                    const delta = await ev(bottom ? 'gap()' : 'y(anchor) - before');
+                    if (Math.abs(delta) > 2 || !await ev(`T.state.autoScroll === ${bottom}`)) failures.push({ width, bottom, step, delta });
+                }
+            }
+        }
+        assert.deepEqual(failures, [], 'zoom drift in px ' + JSON.stringify(failures));
+    } finally { await client.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
