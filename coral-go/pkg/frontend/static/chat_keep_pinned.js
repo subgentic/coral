@@ -1,5 +1,34 @@
 /* The chat's pin to the bottom and its autoScroll (moved out of app_wiring.js and off the start path, task #24120). */
 import { state } from './state.js';
+import { noteUnseenChat, syncJumpToLatest } from './chat_jump_latest.js';
+
+/* A new reply taller than the pane stops at its first line (task #27265): the chat that follows the bottom jumped up to 3000 px in one frame to the end of it. The reader scrolls
+ * down to read on, and the jump control shows with its dot. A shorter reply is followed as before; one that grows past the pane while it is written stops the same way, for the
+ * first seconds after it arrived. The replies on screen when this agent's chat is first pinned are the reader's, not new. */
+const NEW_REPLY_MS = 10000;
+/* Every chat change notes the rows that arrived since the last one, whether or not the chat follows the bottom: a reply that came in while the reader read higher up is theirs, not new, when they come back. */
+function noteRows(c) {
+    const sid = state.currentSession?.session_id;
+    if (c._tallFor !== sid) { c._tallFor = sid; for (const x of c.children) x._tallDone = x._tallSeen = true; return; }
+    const fresh = [...c.children].filter(x => !x._tallSeen);
+    const away = !state.autoScroll || fresh.length > 5; // read higher up, or a whole chat drawn at once: not a new reply
+    for (const x of fresh) { x._tallSeen = true; if (away) x._tallDone = true; }
+}
+function pinChat(c) {
+    const rows = c.querySelectorAll(':scope > .chat-bubble.assistant:not(.commentary)'), r = rows[rows.length - 1];
+    if (r && !r._tallDone) {
+        r._tallAt ??= performance.now();
+        if (performance.now() - r._tallAt > NEW_REPLY_MS) r._tallDone = true;
+        else if (r.offsetHeight > c.clientHeight) {
+            r._tallDone = true; state.autoScroll = false;
+            c.scrollTop += r.getBoundingClientRect().top - c.getBoundingClientRect().top;
+            noteUnseenChat([{ type: 'assistant' }]); // the end of the reply is unread: the button shows, with its dot
+            syncJumpToLatest();
+            return;
+        }
+    }
+    c.scrollTop = c.scrollHeight;
+}
 
 /** A chat pinned to the bottom stays there when a row of it changes height after it was drawn (#10851): an image that loads late, a block that is restyled, the needs-input card, a pending row. Every row is watched, and the pane itself;
  *  for a reader higher up, keep the first visible row at the same offset through zoom and text-size reflows. Only moving up unpins: growth's scroll event comes before the pin (#24120); any move up does (#26640). */
@@ -48,6 +77,7 @@ export function keepChatPinned(container) {
         top = container.scrollTop;
     }
     const pin = () => {
+        noteRows(container);
         place.back();
         if (!container.clientHeight) return;
         if (changing() || restoring) {
@@ -72,7 +102,8 @@ export function keepChatPinned(container) {
         } else {
             // A font or picture above the reader can settle after the resize.
             // Leave a scroll that has not delivered its event yet alone.
-            if (state.autoScroll || container.scrollTop === top) align();
+            if (state.autoScroll) { pinChat(container); top = container.scrollTop; }
+            else if (container.scrollTop === top) align();
             remember();
         }
     };
