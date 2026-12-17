@@ -26,6 +26,23 @@ const loads = new Map(); // resolved URL -> { pending, attempt }
  * startup tasks for terminal_backend.js and its five stubs, #4326). Empty when the page is not bundled (the pop-out, CORAL_NO_BUNDLE=1). */
 const bundled = new Map(); // './render.js' -> module namespace
 
+/* The merged lazy files (task #27434). A merged file holds several modules and runs none of them: it registers a factory for each, and a
+ * module runs on its first import, once, as a native module would. __coralGroups (set by app.js) names the file that holds each module, so
+ * importOnce loads that file and runs only the module asked for. */
+const groups = globalThis.__coralGroups || {}; // './name.js' -> './lazy-….js'
+const factories = new Map(); // './name.js' -> () => Promise<namespace>
+const running = new Map(); // './name.js' -> the one promise of its run
+
+export function registerLazy(byName) {
+    for (const [name, factory] of Object.entries(byName)) factories.set('./' + name, factory);
+}
+
+function runLazy(spec) {
+    let p = running.get(spec);
+    if (!p) running.set(spec, p = factories.get(spec)().then(ns => { bundled.set(spec, ns); return ns; }));
+    return p;
+}
+
 export function registerBundled(namespaces) {
     for (const [name, ns] of Object.entries(namespaces)) bundled.set('./' + name, ns);
 }
@@ -43,6 +60,8 @@ export function loadedModule(spec) {
  *  callers omit it. */
 export function importOnce(spec, label) {
     if (bundled.has(spec)) return Promise.resolve(bundled.get(spec));
+    if (factories.has(spec)) return runLazy(spec);
+    if (Object.hasOwn(groups, spec)) return importOnce(groups[spec], label).then(() => runLazy(spec));
     const url = new URL(spec, import.meta.url).href;
     let entry = loads.get(url);
     if (!entry) loads.set(url, entry = { pending: null, attempt: 0 });

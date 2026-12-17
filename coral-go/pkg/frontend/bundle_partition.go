@@ -84,6 +84,19 @@ func (p partition) fileOf(m string) string {
 	return m
 }
 
+// prototypeModules are the modules merged in step 1 of task #27434: what Settings runs, and the goal views.
+func prototypeModules() map[string]bool {
+	out := map[string]bool{}
+	for _, pg := range pageModules {
+		for _, m := range pg.modules {
+			if pg.page == "settings" || strings.HasPrefix(m, "goal") {
+				out[m] = true
+			}
+		}
+	}
+	return out
+}
+
 // lazyPartition splits the lazy modules by page label. Members are in the order they must be evaluated: what a module waits for comes before it, and a file
 // that waits for a module of another file imports that file first (Deps).
 func lazyPartition(static fs.FS, lazy []string) (partition, error) {
@@ -92,9 +105,10 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 	for _, m := range lazy {
 		isLazy[m] = true
 	}
+	merge := prototypeModules()
 	for _, pg := range pageModules {
 		for _, m := range pg.modules {
-			if isLazy[m] {
+			if isLazy[m] && merge[m] {
 				p.label[m] = append(p.label[m], pg.page)
 			}
 		}
@@ -170,7 +184,7 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 		for _, m := range mods {
 			visit(m)
 		}
-		p.groups = append(p.groups, LazyGroup{Main: order[len(order)-1], Members: order[:len(order)-1]})
+		p.groups = append(p.groups, LazyGroup{Main: "lazy-" + strings.ReplaceAll(k, "+", "-") + ".js", Members: order})
 	}
 	// The files each file waits for, and a check that no two wait for each other (their top-level awaits would never end).
 	for i, g := range p.groups {
@@ -324,13 +338,33 @@ func preloadPrelude(names []string) []byte {
 	return []byte(`for(const p of ` + string(data) + `){const l=document.createElement('link');if(p.endsWith('.css')){l.rel='preload';l.as='style'}else l.rel='modulepreload';l.href=new URL(p,import.meta.url);document.head.append(l);}` + "\n")
 }
 
-// withPreloads puts the hints at the head of the file named name; the source map moves down the same line.
+// withPreloads puts the hints at the head of the file named name.
 func withPreloads(name string, js, mapFile []byte, hints map[string][]string) ([]byte, []byte, error) {
 	h := hints[name]
 	if len(h) == 0 {
 		return js, mapFile, nil
 	}
-	js = append(preloadPrelude(h), js...)
+	return withPrelude(preloadPrelude(h), js, mapFile)
+}
+
+// withGroups tells importOnce, at the head of app.js, which merged file holds each module.
+func withGroups(js, mapFile []byte, p partition) ([]byte, []byte, error) {
+	byName := map[string]string{}
+	for _, g := range p.groups {
+		for _, m := range g.Members {
+			byName["./"+m] = "./" + g.Main
+		}
+	}
+	data, err := json.Marshal(byName)
+	if err != nil {
+		return nil, nil, err
+	}
+	return withPrelude([]byte("globalThis.__coralGroups="+string(data)+";\n"), js, mapFile)
+}
+
+// withPrelude puts one line at the head of a built file; its source map moves down the same line.
+func withPrelude(line, js, mapFile []byte) ([]byte, []byte, error) {
+	js = append(line, js...)
 	if len(mapFile) == 0 {
 		return js, mapFile, nil
 	}

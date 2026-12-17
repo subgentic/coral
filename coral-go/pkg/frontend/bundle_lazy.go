@@ -83,8 +83,8 @@ func startupStub(names []string, alias string, appURL string) string {
 const fileImport = "file:"
 
 // lazyPlugin resolves the imports of a lazy build: a startup module is the bundle's instance (its stub's source, with ./app.js left external),
-// anything else is read from the static tree as in embeddedFiles. registered names the modules that register their namespace with importOnce.
-func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, exports map[string][]string, registered map[string]bool) api.Plugin {
+// anything else is read from the static tree as in embeddedFiles.
+func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, exports map[string][]string) api.Plugin {
 	const ns, startupNS = "static", "startup"
 	return api.Plugin{Name: "lazy-static", Setup: func(b api.PluginBuild) {
 		b.OnResolve(api.OnResolveOptions{Filter: `.*`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
@@ -125,9 +125,6 @@ func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, ex
 				return api.OnLoadResult{}, err
 			}
 			src := string(data)
-			if registered[a.Path] {
-				src += fmt.Sprintf("\nimport * as __bundledSelf from './%s';\nimport { registerBundled as __registerBundled } from './import_once.js';\n__registerBundled({ %q: __bundledSelf });\n", path.Base(a.Path), a.Path)
-			}
 			return api.OnLoadResult{Contents: &src, Loader: api.LoaderJS}, nil
 		})
 	}}
@@ -196,48 +193,29 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 	}
 	groups := split.groups
 	inGroup := map[string]bool{}
-	registered := map[string]bool{}
 	for _, g := range groups {
-		inGroup[g.Main] = true
 		for _, m := range g.Members {
 			inGroup[m] = true
-			registered[m] = true
 		}
 	}
-	plugin := lazyPlugin(static, startup, alias, exports, registered)
+	plugin := lazyPlugin(static, startup, alias, exports)
 	hints := pagePreloads(static, split)
 
 	type job struct {
-		name   string   // the file's own name
-		entry  string   // its entry text
-		stubs  []string // the group's members, whose own URLs become stubs
-		prefix string   // the alias prefix of the group's members
+		name  string // the file's own name
+		entry string // its entry text
 	}
 	var jobs []job
-	for gi, g := range groups {
-		var e strings.Builder
-		for _, f := range g.Deps {
-			fmt.Fprintf(&e, "import '%s%s';\n", fileImport, f)
+	for _, g := range groups {
+		// Each member is only imported dynamically, so esbuild wraps it to run on the first call, not when the file is evaluated.
+		var e, reg strings.Builder
+		e.WriteString("import { registerLazy } from './import_once.js';\n")
+		for i, m := range g.Members {
+			fmt.Fprintf(&e, "export const r%d = () => import('./%s');\n", i, m)
+			fmt.Fprintf(&reg, "%q: r%d, ", m, i)
 		}
-		for _, m := range g.Members {
-			fmt.Fprintf(&e, "import './%s';\n", m)
-		}
-		fmt.Fprintf(&e, "import './%s';\n", g.Main)
-		e.WriteString(reexport(g.Main, lazyExports[g.Main]))
-		for mi, m := range g.Members {
-			if len(lazyExports[m]) == 0 {
-				continue
-			}
-			e.WriteString("export { ")
-			for j, n := range lazyExports[m] {
-				if j > 0 {
-					e.WriteString(", ")
-				}
-				fmt.Fprintf(&e, "%s as l%d_%d$%s", n, gi, mi, n)
-			}
-			fmt.Fprintf(&e, " } from './%s';\n", m)
-		}
-		jobs = append(jobs, job{name: g.Main, entry: e.String(), stubs: g.Members, prefix: fmt.Sprintf("l%d_", gi)})
+		fmt.Fprintf(&e, "registerLazy({ %s});\n", reg.String())
+		jobs = append(jobs, job{name: g.Main, entry: e.String()})
 	}
 	for _, m := range lazy {
 		if !inGroup[m] {
@@ -282,26 +260,20 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 			skipped[j.name] = fmt.Errorf("bundle: the build of %s panicked", j.name)
 		}
 	}
-	// A member's URL is a stub that re-exports the group file's instance.
-	for gi, g := range groups {
+	// A member's own URL is a stub that runs it in its group's file, so a member asked for by URL is the same instance.
+	for _, g := range groups {
 		if _, bad := skipped[g.Main]; bad {
 			continue
 		}
-		for mi, m := range g.Members {
-			var s strings.Builder
+		for i, m := range g.Members {
+			var out strings.Builder
+			fmt.Fprintf(&out, "import { r%d as run } from './%s';\n", i, g.Main)
 			if len(lazyExports[m]) == 0 {
-				s.WriteString("export {};\n")
+				out.WriteString("await run();\nexport {};\n")
 			} else {
-				s.WriteString("export { ")
-				for j, n := range lazyExports[m] {
-					if j > 0 {
-						s.WriteString(", ")
-					}
-					fmt.Fprintf(&s, "l%d_%d$%s as %s", gi, mi, n, n)
-				}
-				fmt.Fprintf(&s, " } from './%s';\n", g.Main)
+				out.WriteString("const ns = await run();\nexport const { " + strings.Join(lazyExports[m], ", ") + " } = ns;\n")
 			}
-			files[m] = []byte(s.String())
+			files[m] = []byte(out.String())
 			covered = append(covered, m)
 		}
 	}
