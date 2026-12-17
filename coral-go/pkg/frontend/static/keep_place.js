@@ -47,7 +47,7 @@ export function follow(host, scrolls) {
     stopLast?.();
     // a mouse resting on the list (inbox_sidebar.js marks it): the row under it is the one held, so a row that arrives or moves above it cannot slide another under it (task #27056)
     const k = host.dataset.pointerRests && host.dataset.pointerKey;
-    if (k) scrolls = scrolls.map(([e, n, top, rows, sel]) => { const at = rows.filter(([x]) => x === k); return [e, n, top, at.length ? at : rows, sel]; });
+    if (k) scrolls = scrolls.map(([e, n, top, rows, sel]) => { const at = rows.findIndex(([x]) => x === k); return [e, n, top, at > 0 ? [...rows.slice(at), ...rows.slice(0, at).reverse()] : rows, sel]; }); // when it leaves, the next row, then the nearest above, as in placeOf (task #27214)
     for (const [e] of scrolls) set.delete(e); // the place a last follower left is not this one's: the redraw itself may move the scroller
     const group = host.dataset.group, again = () => { if (host.dataset.group !== group || foreign()) stop(); else for (const p of scrolls) putBack(p, host); };
     const mo = new MutationObserver(again), t = setTimeout(() => stop(), 3000); // interval-ok: one bounded wait for the rows a table mounts after its draw, not a poll
