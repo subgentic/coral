@@ -137,12 +137,11 @@
     #docs-view:not([data-phone-item]) .docs-page { display: none; }
     #docs-view[data-phone-item] #mobile-docs-list { display: none; }
     #docs-view[data-phone-item] .docs-page { position: relative; display: flex; flex-direction: column; }
-    #docs-view[data-phone-item] #docs-content { order: 1; }
+    #docs-view[data-phone-item] #docs-content { order: 1; padding: 16px; }
     #docs-view[data-phone-item] .docs-toolbar { display: contents; }
     #docs-view[data-phone-item] .docs-toolbar-hint { order: 2; padding-inline: 16px; } /* The topic bar stays first; agent copy help follows the article (#11314). */
     #docs-view[data-phone-item] #docs-copy-agent-line { order: 2; align-self: flex-end; margin: 12px 16px 0; }
     #docs-view[data-phone-item] #docs-audience { position: absolute; top: 16px; right: 16px; z-index: 3; }
-    #docs-view[data-phone-item] #docs-content { padding: 16px; }
     #docs-view .docs-phone-back { display: inline-flex; align-items: center; min-height: var(--control-touch-height, 44px); }
     #docs-content .phone-title-row > h1 { margin: 0; padding: 0; border: 0; font-size: var(--fs-xl); font-weight: var(--fw-strong); line-height: var(--lh-label); } /* the topic's title is the bar's title, the same size as every detail page's (QA nit on #11312) */
     #docs-content .phone-title-row { --docs-phone-switch-size: max(var(--control-touch-height), calc(var(--icon-size) + 6px)); padding-inline-end: calc(var(--docs-phone-switch-size) + var(--docs-phone-switch-size) + 22px); position: sticky; top: 0; z-index: 2; background: var(--bg-primary); } /* the way back stays on screen down a long answer (#10908) */
