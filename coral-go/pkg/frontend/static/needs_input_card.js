@@ -69,11 +69,6 @@ function agentMovedOn(row, pt, screen) {
 
 const HOLD = './card_hold.js'; // lazy: the card's place in the chat and its answered state (task #27247)
 function needsInputInfo(session) {
-    const raw = needsInputInfoOf(session), hold = loadedModule(HOLD), info = hold ? hold.read(session.session_id, raw) : raw;
-    if (info && session.hubReadOnly) info.readOnly = (session.hubReadOnly.chip || "View only"); // part of the card's key: a change of access draws it again
-    return info;
-}
-function needsInputInfoOf(session) {
     const row = (state.liveSessions || []).find(s => s.session_id === session.session_id) || session;
     const key = deriveSessionState(row);
     if (key === "sleeping") return null;
@@ -467,7 +462,8 @@ function focusAfterCard(card, key) {
 
 export function syncNeedsInputCard(container, session) {
     _lastCard = { container, session };
-    const info = needsInputInfo(session);
+    const raw = needsInputInfo(session), info = loadedModule(HOLD)?.read(session.session_id, raw) ?? raw;
+    if (info && session.hubReadOnly) info.readOnly = (session.hubReadOnly.chip || "View only"); // part of the card's key: a change of access draws it again
     let el = container.querySelector(":scope > .chat-needs-input");
     if (!info) {
         if (el) { const key = cardFocusKey(el); el.remove(); if (key !== null) focusAfterCard(el, null); }
@@ -516,9 +512,8 @@ export function syncNeedsInputCard(container, session) {
         else importOnce('./card_attach.js').then(m => { cardAttach = m; if (el.isConnected) m.drawCardImages(el, session.session_id); }).catch(() => {});
     }
     // Same slot as the Working row: below Sent messages, above Queued ones
-    const hold = loadedModule(HOLD);
-    if (hold) hold.place(container, el);
-    else { if (!el.parentNode) container.appendChild(el); importOnce(HOLD).then(refreshNeedsInputCard, () => {}); }
+    if (loadedModule(HOLD)) loadedModule(HOLD).place(container, el);
+    else { container.append(el); importOnce(HOLD); }
     watchCardInView(el);
     if (el._wantsKeyboard) importOnce('./needs_input_focus.js').then(m => { if (m.takeKeyboard(el)) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
 }
