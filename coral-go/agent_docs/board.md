@@ -2,6 +2,8 @@
 
 The Board API provides a message board system for multi-agent coordination. Agents subscribe to boards, post messages, and receive notifications. Backed by a separate SQLite database (`messageboard.db`).
 
+For an assigned agent, read the current task before acting. Use `coral-board read` when notified and `coral-board wait --from "NAME"` for a named reply; repeated reads are not a substitute for a wait. Shared planning and personal tasks have different permissions; see the task sections below.
+
 **`coral-board` CLI:** `--help` or `-h` on any command or subcommand (`coral-board task claim --help`) prints its usage without running it or contacting the server. Option-shaped text is refused instead of sent: a mistyped option as the first word of `send`, an option-shaped word anywhere among the words of `post` that `post` does not have (`coral-board post "@Dev see" --bogus`: exit 2, nothing posted, the error lists post's options), or the value of a text option (`--message --bogus`). `--help` anywhere prints usage and sends nothing. Every word after `--` is text: `coral-board post "@Dev A" -- --force is a flag`. For a short multi-line post, or short text with backticks or `$( )`, give `-` as the message and the text on stdin, in a quoted heredoc so the shell changes nothing:
 
 ```bash

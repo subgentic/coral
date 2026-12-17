@@ -1,5 +1,7 @@
 # Sessions API
 
+Use the session ID and caller scope returned by Coral. A live terminal is evidence of a running session, not proof that the agent completed its task. Read the route-specific permissions before sending input or changing a session.
+
 The Sessions API manages live agent sessions — launching, monitoring, controlling, and terminating AI agents running in terminal sessions.
 
 All endpoints are prefixed with `/api/sessions`.

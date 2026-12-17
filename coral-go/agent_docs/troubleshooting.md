@@ -2,8 +2,7 @@
 
 > Diagnose common startup, agent, workflow and connection problems.
 
-Symptoms with the cause for each. Statements about behavior were checked against the
-source. Some entries were first observed on older builds; where the current source
+Symptoms with the cause for each. Use the linked API topic to check the current request and caller permissions. Some entries were first observed on older builds; where the current source
 no longer shows the problem, the entry says so. Items marked *unverified* were not
 re-tested on the current build.
 
