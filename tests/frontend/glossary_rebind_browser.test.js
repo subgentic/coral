@@ -34,6 +34,11 @@ const BASE=require('./test_base').BASE;
   await ev(`document.querySelector('.glossary-card button').focus();window.dispatchEvent(new Event('resize'));true`);
   assert.equal(await ev(`!!document.querySelector('.glossary-card')`),false,'resize closes meaning');
   assert.equal(await ev(`document.activeElement?.matches('#rebind-probe .glossary-word')`),true,'resize returns keyboard focus to word');
+  await ev(`(()=>{document.activeElement?.blur();const r=document.getElementById('rebind-probe');r.style.height='';r.style.overflowY='';r.querySelector('.body').style.marginTop='';const word=r.querySelector('.body .glossary-word');word.dispatchEvent(new PointerEvent('pointerenter'));return true})()`);
+  await waitFor(`!!document.querySelector('.glossary-card')`,'hover opens meaning');
+  await ev(`(()=>{const r=document.getElementById('rebind-probe');window.__leavingWord=r.querySelector('.body .glossary-word');window.__leavingWord.dispatchEvent(new PointerEvent('pointerleave'));r.querySelector('.body').append(document.createTextNode(' hover update'));return true})()`);
+  await waitFor(`document.querySelector('#rebind-probe .body .glossary-word')!==window.__leavingWord`,'hover redraw replaces word within close delay');
+  await waitFor(`!document.querySelector('.glossary-card')`,'pointer-leave close survives redraw',2000);
   await ev(`document.getElementById('rebind-probe').remove();true`);
  }finally{await removeBoards(ev,[board]);await client.close()}
  console.log('PASS Escape/rebind, redraw focus, stable open card, resize focus and closed details');
