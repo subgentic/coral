@@ -14,8 +14,8 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; const fs = require('node:fs'); fs.mkdirSync(d, { recursive: true }); await settle(350); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-    const stub = () => ev(`(() => { const R = window.fetch.bind(window);
-        const ALL = [
+    const stub = empty => ev(`(() => { const R = window.fetch.bind(window);
+        const ALL = ${!!empty} ? [] : [
           { id: '${A}', name: 'cost-analysis.md', media_type: 'text/markdown', size: 4200, task_id: 12, task_title: 'Audit settings', created_at: '2026-10-25T06:00:00Z', uri: 'coral://artifacts/${A}', available: true, produced_by: 'Orchestrator', source: 'task', tags: ['for review'], board_id: ${JSON.stringify(TEAM)}, team: ${JSON.stringify(TEAM)} },
           { id: '${B}', name: 'enrichment-plan.md', media_type: 'text/markdown', size: 900, task_id: 13, task_title: 'Plan', created_at: '2026-10-24T06:00:00Z', uri: 'coral://artifacts/${B}', available: true, produced_by: 'Orchestrator', source: 'task', tags: ['approved'], board_id: ${JSON.stringify(TEAM)}, team: ${JSON.stringify(TEAM)} },
           { id: '${C}', name: 'review-notes.md', media_type: 'text/markdown', size: 1500, task_id: 13, task_title: 'Plan', created_at: '2026-10-23T06:00:00Z', uri: 'coral://artifacts/${C}', available: true, produced_by: 'Reviewer', source: 'task', tags: ['changes requested'], board_id: ${JSON.stringify(TEAM)}, team: ${JSON.stringify(TEAM)} }];
@@ -26,12 +26,28 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
             return R(u, o); }; return true; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [label, w, h, size] of [['390', 390, 844, ''], ['390 150% text', 390, 844, '150'], ['360', 360, 740, ''], ['320', 320, 700, ''], ['1280', 1280, 800, '']]) {
+        for (const [label, w, h, size, empty] of [['empty 390', 390, 844, '', true], ['empty 360', 360, 740, '', true], ['empty 320', 320, 700, '', true], ['390', 390, 844, ''], ['390 150% text', 390, 844, '150'], ['360', 360, 740, ''], ['320', 320, 700, ''], ['1280', 1280, 800, '']]) {
             const desk = w > 767;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: !desk }); await Emulation.setTouchEmulationEnabled({ enabled: !desk });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
             if (size) await ev(`document.documentElement.setAttribute('data-text-size', ${JSON.stringify(size)}); true`);
-            await seed(ev, TEAM); await stub(); await openTeam(ev, waitFor, TEAM); await goTab(ev, settle, 'Artifacts');
+            await seed(ev, TEAM); await stub(empty); await openTeam(ev, waitFor, TEAM); await goTab(ev, settle, 'Artifacts');
+            if (empty) {
+                await waitFor(`document.querySelector('#team-panel-artifacts .empty-state-hint') && document.querySelector('#team-panel-artifacts .share-drop-add')`, `${label}: empty tab and Upload`);
+                const upload = await ev(`(() => {
+                    const b = document.querySelector('#team-panel-artifacts .share-drop-add'), r = b.getBoundingClientRect();
+                    const word = b.querySelector('.share-drop-label'), wr = word.getBoundingClientRect();
+                    const row = b.closest('.list-bar-search-row');
+                    return { name: b.getAttribute('aria-label'), text: word.innerText.trim(), visible: wr.width > 0 && wr.left >= r.left && wr.right <= r.right,
+                        left: r.left, right: r.right, height: r.height, overflow: row.scrollWidth - row.clientWidth, oneLine: [...row.children].every(el => {
+                            const other = el.getBoundingClientRect();
+                            return !other.width || !other.height || el === b || (other.top < r.bottom && other.bottom > r.top && (other.right <= r.left || other.left >= r.right));
+                        }) };
+                })()`);
+                check(`${label}: Upload is visible, named and fits the phone`, upload.name === 'Upload file' && upload.text === 'Upload' && upload.visible &&
+                    upload.height >= 44 && upload.left >= 0 && upload.right <= w && upload.overflow <= 1 && upload.oneLine, JSON.stringify(upload));
+                continue;
+            }
             await waitFor(`document.querySelectorAll('#team-panel-artifacts .ia-table .ir-row[data-key]').length >= 3`, `${label}: the three artifacts`, 10000);
             await settle(300);
             const m = await ev(`(() => { const bar = document.querySelector('#team-panel-artifacts .artifact-table-controls'), row = bar && bar.parentElement, vw = document.documentElement.clientWidth;

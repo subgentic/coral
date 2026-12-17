@@ -552,8 +552,9 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         if (cal && CB.rangeOf(model.filters) && !model.error && !model.loading && model.loaded && !model.items.length) { status.className = 'sr-only team-count-line'; body.append(cal.emptyNote()); } // the Calendar's empty day: one quiet line with Clear the date
         cal?.sync(); // the month stays right under the bar, beside the list
         if (inbox && !model.error && (model.partial || (model.versionless && model.versionless.length))) body.append(partialLine());
-        if (!model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope) status.append(el('span', 'empty-state-hint', 'An agent shares a file when it finishes a task with one; you can ask an agent to share a file as an artifact.')); // inside the line's own element: one block, the family's gap
-        if (!model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope) hooks.emptyExtra?.(status); // a goal's empty list says where the team's other files are (#15244)
+        const emptyTeam = !model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope;
+        if (emptyTeam) status.append(el('span', 'empty-state-hint', 'An agent shares a file when it finishes a task with one; you can ask an agent to share a file as an artifact.')); // inside the line's own element: one block, the family's gap
+        if (emptyTeam) hooks.emptyExtra?.(status); // a goal's empty list says where the team's other files are (#15244)
         if (model.error && !model.notFound) body.append(btn('btn btn-small team-artifacts-retry', 'Retry', () => {
             // A label timeout needs another board-list read, not only the same artifact answer. Do not await a possibly offline list: the fresh artifact read has its own bounded label wait.
             if (retryLabels) importOnce('./board_fetch.js').then(m => m.fetchProjects()).catch(() => {});
@@ -567,6 +568,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             Toolbar.adopt(toolbarRow, pills ? { pills } : {});
         }
         toolbarRow?.querySelector(':scope > .cal-sort')?.remove();
+        toolbarRow?.classList.toggle('ta-empty', emptyTeam && !inbox && !goalId && !CR);
         toolbarRow?.classList.toggle('ta-cal-mode', !!CR); // the phone row hides the search as it does beside the table's controls (calendar_filter.css), unless words are in it (Fable on 07f6aae004)
         toolbarRow?.classList.toggle('ta-cal-q', !!CR && !!toolbarRow.querySelector('.list-bar-search-wrap input')?.value);
         if (CR) { // the day list has no column heads to sort by: the mock's "Sort: Newest" pill in the bar, and not the table's own controls (task #25870)

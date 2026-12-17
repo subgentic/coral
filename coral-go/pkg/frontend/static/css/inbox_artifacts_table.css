@@ -128,6 +128,9 @@
  #team-panel-artifacts .list-bar-search-row > .share-drop-add { order: 3; flex: none; min-height: 44px; }
  #team-panel-artifacts .share-drop-add { width: 44px; min-width: 44px; padding: 0; justify-content: center; } /* a phone's Upload is its + (the shared phone form's compact +, task #27475); its name stays "Upload file" (aria-label) */
  #team-panel-artifacts .share-drop-add > :is(.share-drop-label, .share-drop-tail) { display: none; }
+ /* With no team files yet, Upload is the main action and has room for its label (#27533). */
+ #team-panel-artifacts .ta-empty > .share-drop-add { width: auto; padding-inline: 8px; }
+ #team-panel-artifacts .ta-empty > .share-drop-add > .share-drop-label { display: inline; }
  #team-panel-artifacts .list-bar-search-row > .artifact-table-controls .btn.atc-keyed { flex: 1 1 0; min-width: min-content; max-width: max-content; } /* Sort and Group start at their value and grow to their whole label when the line has room (task #27475) */
  #team-panel-artifacts .artifact-table-controls .atc-in { display: flex; flex-flow: row-reverse wrap; justify-content: center; max-height: 1lh; overflow: hidden; } /* "Sort: " and "Group: " show when they fit; else the key wraps to the clipped second line and the value stays whole: never a cut word (task #27475) */
  #team-panel-artifacts .artifact-table-controls .atc-in > span { white-space: pre; }
