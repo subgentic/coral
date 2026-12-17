@@ -1209,6 +1209,7 @@ body.panel-dragging .agentic-state {
 .inline-preview-mode-btn .material-icons {
     font-size: var(--fs-xl);
 }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .inline-preview-actions .preview-copy-text { min-width: 44px; min-height: 44px; padding: 0; border: 9px solid transparent; background-clip: padding-box; } } /* Copy text (task #27554): a 44 px touch target that looks like its neighbours, quiet as Share */
 
 .inline-preview-mode-btn:hover {
     color: var(--text-primary);

@@ -1,4 +1,4 @@
-// The file preview's Share menu (task #24297, the mock the Operator approved on task #24295): the toolbar is star, Preview, Edit and Share (Download and the link icon
+// The file preview's Share menu (task #24297, the mock the Operator approved on task #24295): the toolbar is star, Preview, Edit, Copy text (task #27554) and Share (Download and the link icon
 // moved into the menu). Share opens Share via Dropbox…, Open in Finder, Copy path, Copy artifact URL and Download, in that order, Download under a line; each does its job.
 // Finder is desktop-only (#26423); a phone never offers or sends a file-manager reveal.
 // Escape closes the menu and the focus goes back to Share. An agent on another computer has no Dropbox or Finder item. 1280 px and 390 px (rows 36 px, 44 px on a phone). Stubbed routes.
@@ -50,7 +50,7 @@ const HEX = 'd'.repeat(64);
 
             // the toolbar: star, Preview, Edit, Share; no Download or link icon of its own
             const bar = await ev(`[...document.querySelectorAll('#preview-toolbar .inline-preview-actions > button, #preview-toolbar .inline-preview-actions > span > button')].map(b => b.getAttribute('aria-label') || b.title)`);
-            assert.deepEqual(bar, ['Star', 'Preview', 'Edit', 'Share'], `${w}: the toolbar is star, Preview, Edit and Share`);
+            assert.deepEqual(bar, ['Star', 'Preview', 'Edit', 'Copy text', 'Share'], `${w}: the toolbar is star, Preview, Edit, Copy text (task #27554) and Share`);
             assert.equal(await ev(`!!document.querySelector('#preview-toolbar [data-action="download-file"], #preview-toolbar [data-action="share-file"]')`), false, `${w}: Download and the link icon are in the menu now`);
 
             // The approved order, with Finder only on desktop (#26423); Download under a line, rows 36 px (44 px on a phone), the first item focused

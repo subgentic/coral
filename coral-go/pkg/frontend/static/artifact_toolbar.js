@@ -3,12 +3,14 @@ import { resolveArtifactSource } from './artifact_address.js';
 import { serverUrl, splitKey } from './server_base.js';
 import { state } from './state.js';
 import { visibleName } from './artifact_names.js';
-import { escapeHtml, escapeAttr } from './utils.js';
-import { importOnce } from './import_once.js';
+import { escapeHtml, escapeAttr, copyText } from './utils.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 const { closeEscapeLayer } = await importOnce('./escape_layer.js');
 const { artifactSharing } = await importOnce('./artifact_sharing.js');
 
+/** Copy text's copy (task #27554): a text already held goes on the clipboard in the press itself (Safari keeps the click only until the first wait); a promised one when it comes. */
+const pressCopy = get => { try { const t = get(); return typeof t === 'string' ? copyText(t) : Promise.resolve(t).then(copyText); } catch (e) { return Promise.reject(e); } };
 const wiredEscape = new WeakSet();
 let _previewReviewSeq = 0;
 
@@ -130,9 +132,14 @@ export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
         : '';
     const kept = [...bar.children].filter(n => (n.classList.contains('ac-toggle') || n.classList.contains('artifact-review-line') || n.classList.contains('artifact-tags')) && n.dataset.tabId === String(tab.id)); // the Comments toggle, the review line and the tag editor of THIS tab, appended after the first draw (_render): a redraw (the kind became known, #9941) must not drop them, and another tab's are not carried over (two tabs showed both tabs' tag editors)
     const shownName = visibleName(tab.options.filename);
+    // Copy text (task #27554): a text file's whole raw text, once the renderer has said it is one (typeKnown, after the text, draws this toolbar again)
+    // whether the file is text is kept apart from its text, so an empty text file ('') still offers Copy text (UI Reviewer)
+    const body = document.getElementById('preview-body'), texts = body && loadedModule('./artifact_preview.js')?.rawTextOf, text = () => texts.get(body);
+    const copy = texts?.has(body) ? '<button type="button" class="btn btn-icon artifact-copy-text" aria-label="Copy text" title="Copy text"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 012-2h8"/></svg></button>' : '';
     bar._artifactSharing?.reset();
     bar.innerHTML = `<span class="preview-toolbar-path" title="${escapeAttr(shownName || tab.filepath)}">${escapeHtml(shownName || 'Artifact preview')}</span>
-        <div class="inline-preview-actions">${link}</div>`;
+        <div class="inline-preview-actions">${copy}${link}</div>`;
+    bar.querySelector('.artifact-copy-text')?.addEventListener('click', e => { const btn = e.currentTarget, copy = pressCopy(() => text()()); importOnce('./copied_note.js').then(m => m.showCopied(btn, copy)); });
     bar.append(...kept);
     wireDownloads(bar);
     const hex = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(tab.filepath || '')?.[1];

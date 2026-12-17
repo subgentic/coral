@@ -73,6 +73,9 @@ let _versions = null;    // the version bar of the viewer (#6472)
 let _fileNavigation = null;
 let _meta = null, _from = null, _lineEl = null; // the description and the version line live in Details with the file keys help (#19771): the header is one row
 let _vchg = null;        // the version picker and the changes view under the header (task #23425)
+let _rawText = null;     // the shown file's whole raw text, as the renderer gives it (task #27554): Copy text
+/** Copy text's copy (task #27554): a text already held goes on the clipboard in the press itself (Safari keeps the click only until the first wait); a promised one when it comes. */
+const pressCopy = get => { try { const t = get(); return typeof t === 'string' ? copyText(t) : Promise.resolve(t).then(copyText); } catch (e) { return Promise.reject(e); } };
 let _review = null;      // Approve and Request changes of a for-review artifact (#136584)
 let _hex = '';           // the artifact on show and what it was opened with, for a version chosen from the bar
 let _lastOpts = {};
@@ -244,6 +247,7 @@ function _build() {
             <div class="artifact-viewer-titlewrap"><h2 id="artifact-viewer-title" class="artifact-viewer-title"></h2></div>
             <span class="artifact-viewer-chips"></span>
             <span class="artifact-viewer-actions"><button type="button" class="btn artifact-viewer-markup" hidden>Mark up</button></span><button type="button" class="btn btn-icon artifact-viewer-edit" aria-label="Edit" title="Edit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button>
+            <button type="button" class="btn btn-icon artifact-viewer-copytext" aria-label="Copy text" title="Copy text" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 012-2h8"/></svg></button>
             <button type="button" class="btn btn-icon artifact-viewer-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
             <span class="artifact-viewer-morewrap">
                 <button type="button" class="btn btn-icon artifact-viewer-more" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-viewer-menu" aria-label="More actions" title="More actions">\u22ef</button>
@@ -252,6 +256,7 @@ function _build() {
                     <button type="button" class="menu-item artifact-viewer-share-item" role="menuitem" hidden>Share</button>
                     <button type="button" class="menu-item artifact-viewer-edit-item" role="menuitem" hidden>Edit</button>
                     <button type="button" class="menu-item artifact-viewer-markup-item" role="menuitem" hidden>Mark up</button>
+                    <button type="button" class="menu-item artifact-viewer-copytext-item" role="menuitem" hidden>Copy text</button>
                     <button type="button" class="menu-item artifact-viewer-copyid-item" role="menuitem" title="The id that stays the same across versions" hidden>Copy file ID</button>
                     <button type="button" class="menu-item artifact-viewer-copy-id" role="menuitem" title="The id of this version only">Copy version ID</button>
                     <button type="button" class="menu-item artifact-viewer-agent-item" role="menuitem" title="Copies a line to paste to an agent: this file and where in the docs to read">Copy for an agent</button>
@@ -291,6 +296,10 @@ function _build() {
     _meta = document.createElement('div'); _meta.className = 'artifact-viewer-meta'; _from = document.createElement('span'); _from.className = 'artifact-viewer-from'; _from.hidden = true; _lineEl = document.createElement('p'); _lineEl.className = 'artifact-viewer-versionline'; _lineEl.hidden = true; _meta.append(_from, _lineEl, _fileNavigation.helpWrap);
      // Details is a button in the header row, beside ⋯: where a person looks to close it (#12725) header row (#12223)
     // the HTML preview's banner is said once; after that a "Sandboxed" chip in the header says it, and a tap shows or hides the banner (#12224)
+    for (const sel of ['.artifact-viewer-copytext', '.artifact-viewer-copytext-item']) d.querySelector(sel).addEventListener('click', e => { // Copy text (task #27554): the file's whole raw text; a text already read is copied in the press itself
+        const btn = e.currentTarget, copy = pressCopy(_rawText);
+        importOnce('./copied_note.js').then(m => m.showCopied(btn, copy));
+    });
     d.querySelector('.artifact-viewer-copyid-item').addEventListener('click', e => { const id = e.currentTarget.dataset.fileId; copyFileId({ file_id: id }, showToast); }); // the menu closes itself on a choice // Copy file ID: the id alone; a failed copy says so (#14178)
     const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'menu-item artifact-viewer-sandbox'; chip.hidden = true; chip.setAttribute('role', 'menuitem'); chip.setAttribute('aria-expanded', 'false');
     chip.textContent = 'Sandboxed'; // words only: the icon font is a subset and has no shield
@@ -601,6 +610,7 @@ export function openArtifactViewer(hex, opts = {}) {
     _fileNavigation(opts);
     _barLine = null; // before the bar is opened below: it may draw at once and tell the version it shows, and that line must survive the rest of this open
     _sendCapability = null; const sendButton = d.querySelector('.artifact-edit-send-action'); sendButton.hidden = true; sendButton.disabled = false; const sendNote = d.querySelector('.artifact-edit-send-note'); sendNote.hidden = !opts.editSaved; sendNote.textContent = opts.editSaved ? 'Saved as a new version. Nothing was sent to an agent automatically.' : '';
+    _rawText = null; d.querySelector('.artifact-viewer-copytext').hidden = d.querySelector('.artifact-viewer-copytext-item').hidden = true; // until the renderer says the file is text
     _editCapability = null; const editButton = d.querySelector('.artifact-viewer-edit'); editButton.hidden = true; d.querySelector('.artifact-viewer-edit-item').hidden = true; d.querySelector('.artifact-viewer-edit-item').disabled = false; editButton.disabled = false; editName(editButton, 'Edit');
     _layoutType = null;
     holdLayout(d, opts); // before the readers below clear what the last file had
@@ -729,6 +739,7 @@ export function openArtifactViewer(hex, opts = {}) {
             if (gen !== _gen) return;
             if (t || filename) title.textContent = t || filename;
         },
+        textKnown: get => { if (gen !== _gen) return; _rawText = get; d.querySelector('.artifact-viewer-copytext').hidden = d.querySelector('.artifact-viewer-copytext-item').hidden = false; }, // a text file: Copy text (task #27554)
         typeKnown: (entries) => { // the kind is known: Download gets its address (#9941)
             if (gen !== _gen) return;
             dl.removeAttribute('aria-disabled');
