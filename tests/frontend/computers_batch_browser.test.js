@@ -34,9 +34,16 @@ function fixture() {
         if (op==='run') {
             calls.push('run '+plan.server_id);
             if (plan.server_id==='mac-studio') {
+                Object.assign(plan,{phase:'running',steps:[{state:'running',title:'Checking package'}]});
+                window.reads=0;
+            } else plan.phase='done';
+        }
+        if (op==='token' && o.method==='GET' && plan.phase==='running') {
+            if (++window.reads===1) plan.steps[0].title='Installing package';
+            else if (window.reads===3) {
                 await new Promise(resolve=>window.resumeJob=resolve);
                 Object.assign(plan,{phase:'failed',error:'Signature check failed'});
-            } else plan.phase='done';
+            }
         }
         return reply(plan);
     };
@@ -82,10 +89,22 @@ function fixture() {
             await click('.batch-upgrade');
             const prompt=await ev("document.querySelector('dialog[open]').innerText");
             for(const word of ['3 computers','build-box','mac-studio','lab-linux','win-desk','gpu-server','office-mini','2.1.48 → 2.1.50']) assert.ok(prompt.includes(word),word);
+            assert.ok(prompt.includes('Coral is not running; it will be started'), prompt);
             assert.deepEqual(await ev('calls'),[]);
             await shot(width+'-confirm');
             await click('.batch-confirm');
-            await waitFor('!!window.resumeJob','second upgrade');
+            await waitFor("document.querySelector('.batch-live')?.textContent.includes('Checking package')",'first step');
+            assert.ok(await ev(`(() => {
+                const bar = document.querySelector('.batch-bar'), live = document.querySelector('.batch-live');
+                window.changes = [];
+                window.stopButton = bar.querySelector('.batch-stop');
+                new MutationObserver(() => changes.push(live.textContent)).observe(live,{childList:true,subtree:true,characterData:true});
+                return !bar.hasAttribute('role') && !bar.contains(live) && live.getAttribute('aria-live')==='polite';
+            })()`));
+            await waitFor('!!window.resumeJob','second upgrade',8000);
+            assert.deepEqual(await ev('changes'),['mac-studio · Installing package']);
+            assert.ok(await ev('stopButton.isConnected'));
+            assert.match(await bar(),/Reloading.*waiting computers/i);
             assert.match(await bar(),/1 done.*1 running.*1 waiting.*3 skipped/);
             if (width===390) await ev("document.querySelector('.batch-bar').scrollIntoView();true");
             await shot(width+'-running');
@@ -94,6 +113,7 @@ function fixture() {
             await finished();
             assert.match(await bar(),/2 upgraded.*1 failed.*3 skipped/);
             assert.match(await ev("document.querySelector('#server-row-mac-studio').innerText"),/Signature check failed/);
+            assert.match(await ev("document.querySelector('.batch-live').textContent"),/Upgrade finished.*2 upgraded.*1 failed/);
             await shot(width+'-finished');
             await click('#server-row-mac-studio .batch-link');
             await waitFor("!!document.querySelector('#servers-back')",'computer details');

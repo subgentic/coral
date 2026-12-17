@@ -53,7 +53,7 @@ function confirmBatch(action, items, skipped, run) {
         }
         d.append(ul);
     }
-    list(items, s => s.version + (upgrade ? ' → ' + target + (s.down ? ' · Coral is not running and will be started' : '') : ''));
+    list(items, s => s.version + (upgrade ? ' → ' + target + (s.down ? ' · Coral is not running; it will be started' : '') : ''));
     if (skipped.length) {
         d.append(el('h4', '', 'Left as they are (' + skipped.length + ')'));
         const groups = new Map();
@@ -74,7 +74,10 @@ function confirmBatch(action, items, skipped, run) {
 // The job belongs to the view module, not its table nodes. A sort, a poll or
 // a trip to an individual computer rebuilds the rows without restarting it.
 export function computerBatch(execute) {
-    let rows = new Map(), table, bar, job;
+    let rows = new Map(), table, bar, live, job;
+    function announce(message) {
+        if (live?.isConnected && live.textContent !== message) live.textContent = message;
+    }
     const selected = new Set();
     const picked = () => [...rows.values()].filter(s => selected.has(s.id));
     function check(s) {
@@ -155,13 +158,17 @@ export function computerBatch(execute) {
             if (!finished) {
                 const stop = button('stop', job.stop ? 'Stopping…' : 'Stop after this one', () => { job.stop = true; paint(); });
                 stop.disabled = !!job.stop;
-                bar.append(stop);
+                bar.append(stop, el('span', '', 'Reloading clears this list and stops waiting computers from starting. Work already running on the hub continues.'));
+                const active = states('running')[0];
+                if (active) announce(job.stop ? 'Stopping after ' + active.name : active.name + ' · ' + active.note);
             } else {
+                announce(name + ' finished. ' + summary.join(' · '));
                 const retry = failed.map(r => rows.get(r.id)).filter(Boolean);
                 if (retry.some(s => !skip(s, action))) bar.append(button('retry', 'Retry failed (' + retry.length + ')', () => begin(action, retry)));
                 bar.append(button('dismiss', 'Dismiss', clear));
             }
         } else if (group.length) {
+            announce(group.length + ' selected');
             bar.classList.add('batch-active');
             const actions = el('div', 'batch-actions');
             for (const [action, [name]] of Object.entries(words)) {
@@ -175,6 +182,7 @@ export function computerBatch(execute) {
             }
             bar.append(el('strong', '', group.length + ' selected'), actions, button('link', 'Clear', clear));
         } else {
+            announce('');
             bar.classList.add('batch-idle');
             bar.textContent = 'Select computers to reconnect, upgrade or start several at once.';
         }
@@ -206,8 +214,17 @@ export function computerBatch(execute) {
                 continue;
             }
             r.state = 'running';
-            const progress = note => { r.note = note; paint(); };
-            progress('Connecting…');
+            r.note = 'Connecting…';
+            paint();
+            const progress = note => {
+                if (r.note === note) return;
+                r.note = note;
+                // A step changes one row. Keep the focused Stop button in place.
+                if (!table?.isConnected) return;
+                const tr = [...table.querySelectorAll('.dt-row')].find(row => row.dataset.key === r.id);
+                if (tr) result(tr);
+                announce(r.name + ' · ' + note);
+            };
             try {
                 await execute(action, r, progress);
                 r.state = 'done';
@@ -232,8 +249,10 @@ export function computerBatch(execute) {
             if (!rows.size && !job) return;
             bar = el('div', 'batch-bar');
             bar.tabIndex = -1;
-            bar.setAttribute('role', 'status');
-            table.before(bar);
+            live = el('div', 'batch-live sr-only');
+            live.setAttribute('role', 'status');
+            live.setAttribute('aria-live', 'polite');
+            table.before(live, bar);
             table.classList.add('batch-table');
             table.prepend(check());
             paint();
