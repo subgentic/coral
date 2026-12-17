@@ -82,6 +82,15 @@ A wait never goes on forever (#26607): when the server no longer knows your clai
 
 A `go test` in a `--run` command (or `coral-board heavy run`) with no `-timeout` gets `-timeout 60m`, the Makefile's `TEST_TIMEOUT`, and one line on stderr says so (#25358): Go stops a package at 10 minutes by default, and `internal/server/routes` needs 25 to 32. A `-timeout` you give is kept as it is. The same is done for a plain `go test` the hook holds a slot for, in Claude (its hook changes the command it runs, adding only the flag, and tells the agent so); Codex and other CLIs cannot be rewritten, so give your own `-timeout` there.
 
+**Run `internal/server/routes` as two halves.** As one process it takes about 20 minutes and can run past a 45 to 60 minute limit on a loaded box. Split it by test name; the two commands together run every test exactly once:
+
+```bash
+coral-board resource claim <first> --wait --run -- 'cd coral-go && go test -count=1 -run "^Test[A-O]" ./internal/server/routes'
+coral-board resource claim <second> --wait --run -- 'cd coral-go && go test -count=1 -skip "^Test[A-O]" ./internal/server/routes'
+```
+
+Add the same `-tags` to both when you need them. To run them at the same time, use two different resources (for example `go-pool` and `epoch-go`), each command in its own background tool call: a second claim of the same resource shares your one slot. Report both results; one half passing says nothing about the other.
+
 Before a remote command starts, three minutes without progress stops the run and releases its slot (#23727). `resource claim --run` exits **123** and prints that the command never started, followed by the stalled step: connecting, sending files, or waiting for the command to start. A command can also return 123 itself. Read the printed reason to tell a startup stall from the command's own exit code.
 
 Two things to know about `--run` (#21790). (1) You hold one slot per resource, so a second `--run` of yours on the same resource shares the slot of the first; each run has an id of its own and gives back only its share, so the slot goes back when the LAST of them ends (before, the second run's end gave back the first run's slot while its job still ran). A run and a claim you made by hand share it the same way: a hand claim stands until you release it. (2) Stopping the command stops only what runs on this computer: for a `--remote` resource that is the local `ssh`, and the job on the other machine may run on to its end. Coral cannot stop it for you, so start a job that must stop with its slot under `timeout`, or give it a stop of its own (a trap in the script); a run that is still going keeps its slot (it is renewed while the run lasts, up to the cap), and one you stopped by hand gives it back at once.
