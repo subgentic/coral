@@ -18,7 +18,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
-            for (const how of ['team', 'roundtrip', 'open', 'openchat']) {
+            for (const how of ['team', 'roundtrip', 'tapback', 'open', 'openchat']) {
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
                 await ev(`(() => { const original = window.fetch, now = Date.now(), json = b => new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } });
@@ -42,14 +42,18 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     await ev(`window.switchNavTab('agents'); true`); await ev(framesJs(10)); steps.push(['agents', await look()]);
                     await ev(`window.openTeamPage('back-team', { tab: 'tasks' }); true`); await ev(framesJs(20)); steps.push(['tasks', await look()]);
                     await ev(`window.openTeamPage('back-team', { tab: 'goals' }); true`); await ev(framesJs(20)); steps.push(['goals', await look()]);
-                } else if (how === 'roundtrip') {
+                } else if (how === 'roundtrip' || how === 'tapback') {
                     await ev(`window.switchNavTab('agents'); true`); await ev(framesJs(10)); steps.push(['agents', await look()]);
                     await ev(`window.switchNavTab('hub-inbox'); true`); await ev(framesJs(20)); steps.push(['inbox', await look()]);
                 } else { // task #27171: Open on the message's page, to the team's board (a board message) or to the chat (an agent message)
                     await ev(`document.querySelector('#inbox-page .inbox-saved-actions .btn-primary').click(); true`);
                     await waitFor(`location.pathname !== '/inbox/saved' && !(document.querySelector('#inbox-page:not([hidden]) .wf-item-title') && document.body.getAttribute('data-nav-tab') === 'hub-inbox')`, 'Open leaves Saved (a chat is the Inbox\'s Chats)', 8000); await ev(framesJs(20)); steps.push(['opened', await look()]);
                 }
-                for (let i = 0; i < (how === 'team' ? 4 : how === 'open' ? 2 : 3); i++) steps.push(['back' + (i + 1), await back()]);
+                for (let i = 0; i < (how === 'team' ? 4 : how === 'open' ? 2 : how === 'tapback' ? 1 : 3); i++) steps.push(['back' + (i + 1), await back()]);
+                if (how === 'tapback') { // UI Accessibility on 5340c46d42: Back to Agents, then the Inbox tab tapped at once (within the 5 s a Back's listener waited): the held message is still open
+                    await ev(`window.__tapErrors = []; window.addEventListener('error', e => window.__tapErrors.push(String(e.message))); window.addEventListener('unhandledrejection', e => window.__tapErrors.push(String(e.reason))); window.switchNavTab('hub-inbox'); true`);
+                    await ev(framesJs(30)); steps.push(['tap', { ...(await look()), errors: await ev(`window.__tapErrors`) }]);
+                }
                 if (process.env.CDP_VERBOSE) console.log(`${w} ${how}:\n  ` + steps.map(([k, v]) => k + ' ' + JSON.stringify(v)).join('\n  '));
                 const got = Object.fromEntries(steps), want = (k, ok, what) => { if (!ok) failures.push(`${w} ${how} ${k}: ${what}: ${JSON.stringify(got[k])}`); };
                 if (how === 'team') {
@@ -68,6 +72,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     await ev(`history.back(); true`); await ev(framesJs(8)); await ev(`document.activeElement?.blur(); true`); await ev(framesJs(16));
                     const f = await ev(`(() => { const a = document.activeElement; return { name: !!a?.matches('.ir-name'), row: !!a?.matches('.sl-row'), body: a === document.body, text: a?.textContent.trim().slice(0, 40) }; })()`);
                     if (!(f.name && f.text === PICK)) failures.push(`${w} ${how} refocus: a redraw that drops the keyboard after Back gives it to the row's own button (.ir-name): ${JSON.stringify(f)}`);
+                } else if (how === 'tapback') {
+                    want('back1', got.back1.tab === 'agents' && got.back1.held, 'Back goes to Agents and leaves the saved message held');
+                    want('tap', got.tap.shown && got.tap.mark && got.tap.path === '/inbox/saved' && !got.tap.errors.length, 'the Inbox tab tapped right after Back shows the held message, with no page error (the Back\'s listener closed it: UI Accessibility on 5340c46d42)');
                 } else if (how === 'openchat') { // an agent message's Open draws the Inbox's Chats, then the chat: two entries
                     want('opened', got.opened.path !== '/inbox/saved' && !got.opened.shown, 'Open leaves Saved');
                     want('back1', !got.back1.held && got.back1.group === 'hub-inbox:chats', 'the first Back goes to Chats');
@@ -81,6 +88,6 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 checked++;
             }
         }
-        if (failures.length) { console.error('FAIL\n' + failures.join('\n')); process.exitCode = 1; } else if (checked !== 8) { console.error(`FAIL only ${checked} of 8 cases ran`); process.exitCode = 1; } else console.log('PASS saved_back_elsewhere');
+        if (failures.length) { console.error('FAIL\n' + failures.join('\n')); process.exitCode = 1; } else if (checked !== 10) { console.error(`FAIL only ${checked} of 10 cases ran`); process.exitCode = 1; } else console.log('PASS saved_back_elsewhere');
     } finally { await removeBoards(ev, ['back-board']).catch(() => {}); await client.close(); } // Open on the board message subscribes the page to it
 })().catch(e => { console.error(e); process.exit(1); });
