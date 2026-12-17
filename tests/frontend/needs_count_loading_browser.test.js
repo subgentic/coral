@@ -56,7 +56,11 @@ const { BASE } = require('./test_base');
             const settled = await ev(nav);
             assert.ok(settled.label !== startup.label && settled.phone === '99+', 'publish the settled accessible count: ' + JSON.stringify(settled));
             console.log('MEASURE', JSON.stringify({pending,ready}));
-            if (width === 1280) assert.ok(pending.folder?.includes('Needs you'));
+            if (width === 1280) {
+                assert.ok(pending.folder?.includes('Needs you'));
+                assert.match(pending.title, /question.*review.*Loading/i, 'the folder tip still explains Needs you while the count loads');
+                assert.match(pending.label, /^Needs you, Loading/i, 'the accessible name stays concise');
+            }
             assert.ok(!pending.count && !/200/.test(JSON.stringify(pending)), 'no provisional folder count: ' + JSON.stringify(pending));
             assert.ok((width === 390 || /^\d/.test(ready.count)) && ready.badge === '99+', 'the real counts return: ' + JSON.stringify(ready));
             assert.ok(before.every(s => /loading/i.test(s)), 'unfinished counts are neutral: ' + JSON.stringify(before));
