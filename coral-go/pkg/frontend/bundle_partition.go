@@ -17,6 +17,9 @@ import (
 const minGroupModules = 4
 
 // pageEntries are the module each page opens with: the file that holds it asks for the page's other files as it arrives, not one by one as they are awaited.
+// maxGroupModules is the most modules one merged file holds (a bigger label group is cut in pieces of this many; the last piece holds up to twice as many).
+const maxGroupModules = 35
+
 var pageEntries = map[string]string{"inbox": "inbox_sidebar.js", "team": "team_page.js", "settings": "settings_modal.js", "automations": "automations.js", "analytics": "cost_dashboard.js", "docs": "docs.js"}
 
 var (
@@ -149,7 +152,16 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 		for _, m := range mods {
 			visit(m)
 		}
-		p.groups = append(p.groups, LazyGroup{Main: order[len(order)-1], Members: order[:len(order)-1]})
+		// A page's files are fetched at once, so one huge file is slower than a few: cut the order (dependencies first) into pieces of about maxGroupModules.
+		for len(order) > 0 {
+			n := len(order)
+			if n >= 2*maxGroupModules {
+				n = maxGroupModules
+			}
+			piece := order[:n]
+			order = order[n:]
+			p.groups = append(p.groups, LazyGroup{Main: piece[len(piece)-1], Members: piece[:len(piece)-1]})
+		}
 	}
 	// The files each file waits for, and a check that no two wait for each other (their top-level awaits would never end).
 	for i, g := range p.groups {
