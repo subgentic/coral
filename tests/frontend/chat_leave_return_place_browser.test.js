@@ -47,6 +47,17 @@ const { framesJs } = require('./helpers/wait');
                 const end = await dist();
                 if (end > 2) problems.push(`${at}at the end, left to ${name} and back: ${end} px short of the end`);
             }
+            // Messages that start alike ("yes", a repeated status): the place is found by the message's id, not by its first words (task #27365).
+            await ev(`(() => { const a = window.__m.add('jd', 'jd', 60, { sleeping: false }); a.msgs.forEach((m, i) => { const words = 'Status: still working on the same thing, no news to report yet, will say when there is some. ' + i; if (m.type === 'user') m.content = words; else m.text = words; m.key = 'k' + i; }); return true; })()`);
+            await ev(`window.selectLiveSession('jd', 'claude', 'jd-id', 'local'); true`);
+            await chatBack('jd-id');
+            await scrollToDist(1200);
+            const top = () => ev(`(() => { const c = ${C}, cr = c.getBoundingClientRect(); const el = [...c.querySelectorAll('.chat-bubble[data-msg-key]')].find(e => e.getBoundingClientRect().bottom > cr.top + 40); return { key: el.dataset.msgKey, off: Math.round(el.getBoundingClientRect().top - cr.top) }; })()`);
+            const d0 = await top();
+            await ev(`window.selectLiveSession('jl2', 'claude', 'jl2-id', 'local'); true`); await ev(framesJs(3, 300));
+            await ev(`window.selectLiveSession('jd', 'claude', 'jd-id', 'local'); true`); await chatBack('jd-id'); await ev(frames);
+            const d1 = await ev(`(() => { const c = ${C}, el = c.querySelector('.chat-bubble[data-msg-key="${d0.key}"]'); return el ? Math.round(el.getBoundingClientRect().top - c.getBoundingClientRect().top) : null; })()`);
+            if (d1 === null || Math.abs(d1 - d0.off) > 2) problems.push(`${at}messages that start alike: message ${d0.key} is ${d1 === null ? '(gone)' : 'at ' + d1}, was at ${d0.off}`);
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'the chat lost its place:\n  ' + problems.join('\n  '));
