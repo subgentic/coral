@@ -23,11 +23,12 @@ if (process.platform === 'win32') { console.log('SKIPPED: coral_mock starts POSI
         const seedHistory = async () => { await mock.stream(R, 'a1', { sample: 'long', chunk: 1500, every: '20ms' }); await mock.say(R, 'a1', { sample: 'table' }); await mock.say(R, 'a1', { sample: 'code' }); await mock.burst(R, 'a1', { count: 10, over: '200ms' }); };
         await seedHistory();
         const pane = `document.getElementById('live-history-messages')`;
-        const scrollUp = async () => { await ev(`(() => { const c = ${pane}; c.scrollTop = Math.round((c.scrollHeight - c.clientHeight) * 0.4); c.dispatchEvent(new Event('scroll')); return true; })()`); await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`); };
+        const scrollUp = async () => { await ev(`(() => { const c = ${pane}; c.scrollTop = Math.round((c.scrollHeight - c.clientHeight) * 0.4); c.dispatchEvent(new Event('scroll')); return true; })()`); await ev(`new Promise(r => setTimeout(r, 100))`); }; // sleep-ok: the scroll handlers run
         const toBottom = () => ev(`(() => { const c = ${pane}; c.scrollTop = c.scrollHeight; c.dispatchEvent(new Event('scroll')); return true; })()`);
         const shows = text => waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`, `"${text}" is in the chat`, { timeout: 15000 });
         const record = async (follow, inject) => { const rec = mock.jumpRecorder(ev); await rec.start({ follow }); await inject(); await ev(`new Promise(r => setTimeout(r, 600))`); return rec.stop(); }; // sleep-ok: late layout (images, tables) settles after its text is in the page
-        const calm = (r, what) => { assert.equal(r.anchorLost, false, `${what}: the row being read was removed`); assert.ok(r.maxShift <= 1, `${what}: moved ${r.maxShift}px ${JSON.stringify(r.worstFrame)}`); };
+        const calm = (r, what) => { assert.ok(r.frames >= 10, `${what}: the recorder sampled only ${r.frames} times`);
+        assert.equal(r.anchorLost, false, `${what}: the row being read was removed`); assert.ok(r.maxShift <= 1, `${what}: moved ${r.maxShift}px ${JSON.stringify(r.worstFrame)}`); };
 
         for (const [width, height] of [[1280, 800], [390, 844]]) {
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile: width < 500 });

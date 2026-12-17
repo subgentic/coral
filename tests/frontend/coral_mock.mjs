@@ -283,7 +283,7 @@ const PANE = '#live-history-messages', COMPOSER = '#command-input', ROW = '.chat
 /**
  * Watches the chat while something is pushed. ev(expression) evaluates in the page (awaiting a promise, throwing on an exception).
  * start({follow}): follow true = the person is reading at the bottom (new messages are meant to move the view there), so only the pane's and the composer's own places are checked;
- * follow false = scrolled up: the first visible row is the anchor and it must stay where it was in the pane. Samples every animation frame.
+ * follow false = scrolled up: the first visible row is the anchor and it must stay where it was in the pane. Samples every 16 ms.
  * stop() -> {maxShift, worstFrame, anchorLost, frames}: maxShift in px over the pane top, the composer top and (when not following) the anchor's offset in the pane.
  */
 export function jumpRecorder(ev, { pane = PANE, composer = COMPOSER, row = ROW } = {}) {
@@ -301,9 +301,9 @@ export function jumpRecorder(ev, { pane = PANE, composer = COMPOSER, row = ROW }
           let cur = { pane: top(pane), comp: top(comp), anchor: null };
           if (key) { const a = pane.querySelector('[data-msg-key="' + CSS.escape(key) + '"]'); if (a) cur.anchor = top(a) - top(pane); else rec.lost = true; }
           for (const k of ['pane', 'comp', 'anchor']) if (cur[k] !== null && rec.base[k] !== null) { const d = Math.abs(cur[k] - rec.base[k]); if (d > rec.max) { rec.max = d; rec.worst = { frame: rec.frames, what: k, from: rec.base[k], to: cur[k] }; } }
-          if (!rec.stop) requestAnimationFrame(tick);
+          if (!rec.stop) setTimeout(tick, 16); // a timer, not animation frames: a hidden page (the Mac) runs none
         };
-        requestAnimationFrame(tick);
+        setTimeout(tick, 0);
         return true; })()`);
     },
     async stop() {
@@ -327,7 +327,7 @@ export function focusCheck(ev) {
 export async function shot(client, width, name, { height = 844 } = {}) {
   const { Emulation, Page, Runtime } = client;
   await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile: width < 500 });
-  await Runtime.evaluate({ expression: 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))', awaitPromise: true });
+  await Runtime.evaluate({ expression: 'new Promise(r => setTimeout(r, 100))', awaitPromise: true }); // two frames' worth: frames are not waited on (raf_hygiene)
   const dir = process.env.CORAL_SCREENSHOT_DIR;
   if (!dir) return null;
   fs.mkdirSync(dir, { recursive: true });
