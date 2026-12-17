@@ -507,3 +507,67 @@ func TestSubmitStackedOnTheGatherBranchIsComparedWithTheGatherBranch(t *testing.
 		t.Fatalf("named: %v", p)
 	}
 }
+
+// Task #27278: a head stacked on a gather branch (origin/drp-*) does not owe the Go source-reader tests of the slow packages: they run in the release's final gather run, and the submit says so for the task. The quick
+// package's reader, the browser suites and the stress run stay owed, and a head on main is widened for nothing. Scratch repo, no board.
+func TestSubmitDefersTheSlowReaderPackagesOnlyOnAGatherBranch(t *testing.T) {
+	dir := t.TempDir()
+	g := func(args ...string) string { return gitRule(t, dir, args...) }
+	g("init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "tests/frontend"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/pkg/frontend/static"), 0o755)
+	readers := `{"go":{"coral-go/internal/server/routes/a_test.go":["coral-go/pkg/frontend/static/nav.js"],"coral-go/internal/server/b_test.go":["coral-go/pkg/frontend/static/nav.js"],"coral-go/internal/agent/c_test.go":["coral-go/pkg/frontend/static/nav.js"]},"node":{}}`
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_readers.json"), []byte(readers), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("a\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/other.js"), []byte("a\n"), 0o644)
+	g("add", "-A")
+	g("commit", "-qm", "base")
+	g("update-ref", "refs/remotes/origin/main", "HEAD")
+	none := func() string { return "" }
+	change := func(file, content, msg string) string {
+		os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/"+file), []byte(content), 0o644)
+		g("add", "-A")
+		g("commit", "-qm", msg)
+		return g("rev-parse", "HEAD")
+	}
+
+	// on main: every reader is the author's, and nothing is deferred
+	g("checkout", "-qb", "onmain")
+	head := change("nav.js", "b\n", "task on main")
+	p, deferred := submitTestChecks(dir, head, "", "go test ok", none, nil)
+	if len(p) != 3 || deferred != "" {
+		t.Fatalf("a head on main owes all three readers and defers none: %v / %q", p, deferred)
+	}
+
+	// stacked on a gather branch (the batch's own approved work is on it): the two slow packages are deferred
+	g("checkout", "-q", "main")
+	g("checkout", "-qb", "gather")
+	change("other.js", "b\n", "an approved change")
+	g("update-ref", "refs/remotes/origin/drp-9999-gather", "HEAD")
+	head = change("nav.js", "c\n", "task on the gather branch")
+	p, deferred = submitTestChecks(dir, head, "", "go test ok", none, nil)
+	if len(p) != 1 || !strings.Contains(p[0], "coral-go/internal/agent/c_test.go") {
+		t.Fatalf("only the quick package's reader is still owed: %v", p)
+	}
+	for _, want := range []string{"final gather run of drp-9999-gather", "internal/server (1 source-reader", "internal/server/routes (1 source-reader", "Release Prep"} {
+		if !strings.Contains(deferred, want) {
+			t.Fatalf("the line for the task lacks %q: %s", want, deferred)
+		}
+	}
+	if strings.Contains(deferred, "agent") {
+		t.Fatalf("the quick package is not deferred: %s", deferred)
+	}
+	// the same with --base naming the gather tip
+	tip := g("rev-parse", "origin/drp-9999-gather")
+	if p, deferred = submitTestChecks(dir, head, tip, "go test ok", none, nil); len(p) != 1 || deferred == "" {
+		t.Fatalf("--base on the gather tip defers the same: %v / %q", p, deferred)
+	}
+	// a reader the author ran and named is not deferred or owed
+	if p, deferred = submitTestChecks(dir, head, "", "ok coral-go/internal/agent/c_test.go coral-go/internal/server/b_test.go", none, nil); len(p) != 0 || !strings.Contains(deferred, "internal/server/routes") || strings.Contains(deferred, "internal/server (") {
+		t.Fatalf("a named reader is not deferred: %v / %q", p, deferred)
+	}
+	// --base on main with a gather branch present: not stacked, nothing widened
+	if p, deferred = submitTestChecks(dir, head, g("rev-parse", "origin/main"), "go test ok", none, nil); len(p) != 3 || deferred != "" {
+		t.Fatalf("a base on main defers nothing: %v / %q", p, deferred)
+	}
+}

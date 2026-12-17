@@ -187,11 +187,57 @@ func closeFlakeProblems(title, body, message string, artifactNames []string) []s
 	return p
 }
 
-// submitTestProblems is what a submit still owes: the listed affected suites recorded, a stress run of 10 or more (--stress --runs 10) for a new or changed browser suite, and a flake task for a raised timeout or added retry.
-// dir is the folder the git and node commands run in; taskText reads the task's title and body, and is only called when a raised timeout needs it.
+// slowReaderPackageSeconds is how long a full `go test` of a package takes, for the Go packages that hold source-reader tests (source_readers.json), measured on this team's machines (task #27278): internal/server
+// 210 s, pkg/tunnel 210 s, internal/server/routes 47 min. A package missing here is quick, and its readers stay the author's.
+var slowReaderPackageSeconds = map[string]int{
+	"coral-go/internal/server":        210,
+	"coral-go/pkg/tunnel":             210,
+	"coral-go/internal/server/routes": 2800,
+}
+
+// slowReaderThreshold is the time over which a package's source-reader tests are left to the release's final gather run, when the head is stacked on a gather branch.
+const slowReaderThreshold = 180 * time.Second
+
+// slowReader is whether a source-reader test (a repo-relative path of a Go test file) belongs to a package that takes longer than slowReaderThreshold.
+func slowReader(test string) bool {
+	if !strings.HasPrefix(test, "coral-go/") || !strings.HasSuffix(test, ".go") {
+		return false
+	}
+	secs, ok := slowReaderPackageSeconds[filepath.ToSlash(filepath.Dir(test))]
+	return ok && time.Duration(secs)*time.Second > slowReaderThreshold
+}
+
+// stackedOnGather is whether base is on a gather branch (origin/drp-*) and not on main: the head is built on approved work that has not landed, so the release's final gather run covers the whole batch (task #27278).
+// It returns the name of the gather branch. A head built on main, release or devops is never stacked.
+func stackedOnGather(git func(args ...string) (string, bool), base string) string {
+	out, ok := git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/drp-*")
+	if !ok {
+		return ""
+	}
+	for _, ref := range strings.Fields(out) {
+		if _, onMain := git("merge-base", "--is-ancestor", base, "origin/main"); onMain {
+			return ""
+		}
+		if _, ok := git("merge-base", "--is-ancestor", base, ref); ok {
+			return ref
+		}
+	}
+	return ""
+}
+
+// submitTestProblems is submitTestChecks without the deferred list.
 func submitTestProblems(dir, head, baseFlag, note string, taskText func() string, artifactNames []string) []string {
+	p, _ := submitTestChecks(dir, head, baseFlag, note, taskText, artifactNames)
+	return p
+}
+
+// submitTestChecks is what a submit still owes, and the checks it does not owe yet because they run in the release's final gather run (task #27278): the Go source-reader tests of a slow package, for a head stacked on a
+// gather branch. The browser suites, the stress run and the other source readers stay owed. The deferred checks come back as one line to put on the task, naming the run; "" when none.
+// What it owes: the listed affected suites recorded, a stress run of 10 or more (--stress --runs 10) for a new or changed browser suite, and a flake task for a raised timeout or added retry.
+// dir is the folder the git and node commands run in; taskText reads the task's title and body, and is only called when a raised timeout needs it.
+func submitTestChecks(dir, head, baseFlag, note string, taskText func() string, artifactNames []string) ([]string, string) {
 	if head == "" {
-		return nil
+		return nil, ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -201,7 +247,7 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 	}
 	top, ok := git("rev-parse", "--show-toplevel")
 	if !ok {
-		return nil
+		return nil, ""
 	}
 	top = strings.TrimSpace(top)
 	var base string
@@ -209,7 +255,7 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 		// resolved first, and the branch scan skipped: origin holds thousands of ci/* branches, and the scan used the whole 60 s of the context, so every git after it failed (task #25587)
 		b, problem := explicitBase(git, head, baseFlag)
 		if problem != "" {
-			return []string{problem}
+			return []string{problem}, ""
 		}
 		base = b
 		fmt.Fprintf(os.Stderr, "test rules: comparing with %s (your --base %s)\n", short(base), baseFlag)
@@ -221,9 +267,10 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 		}
 	}
 	if base == "" {
-		return nil // no base to compare with: nothing to read
+		return nil, "" // no base to compare with: nothing to read
 	}
 	var problems []string
+	var line string
 	if _, err := os.Stat(top + "/tests/frontend/affected_suites.mjs"); err == nil {
 		if node := node(); node != "" {
 			cmd := exec.CommandContext(ctx, node, top+"/tests/frontend/affected_suites.mjs", base, head)
@@ -263,13 +310,39 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 	}
 	if names, ok := git("diff", "--name-only", base, head); ok {
 		changed := strings.Fields(names)
+		gather := stackedOnGather(git, base) // "" for a head on main, release or devops: nothing is widened for it
+		var deferred []string
 		for _, t := range sourceReaderTests(top, node(), changed) {
-			if !suiteRecorded(note, t) {
-				problems = append(problems, "a test that reads the page source you changed (source_readers.json) is not named in the note: "+t)
+			if suiteRecorded(note, t) {
+				continue
 			}
+			if gather != "" && slowReader(t) {
+				deferred = append(deferred, t)
+				continue
+			}
+			problems = append(problems, "a test that reads the page source you changed (source_readers.json) is not named in the note: "+t)
+		}
+		if len(deferred) > 0 {
+			line = deferredLine(gather, deferred)
+			fmt.Fprintln(os.Stderr, "test rules: "+line)
 		}
 	}
-	return problems
+	return problems, line
+}
+
+// deferredLine is the line a submit puts on the task for the checks it left to the release's final gather run, so DevOps Release Prep sees what the run must cover. The packages are named once, the tests not listed one by
+// one (a list of suites went past the message limit on task #25329).
+func deferredLine(gather string, tests []string) string {
+	pkgs := map[string]int{}
+	for _, t := range tests {
+		pkgs[filepath.ToSlash(filepath.Dir(t))]++
+	}
+	var names []string
+	for p, n := range pkgs {
+		names = append(names, fmt.Sprintf("%s (%d source-reader test files)", strings.TrimPrefix(p, "coral-go/"), n))
+	}
+	sort.Strings(names)
+	return "Source-reader tests deferred to the final gather run of " + strings.TrimPrefix(gather, "origin/") + " (slow packages, not run by the author): " + strings.Join(names, ", ") + ". Release Prep: the run must include these packages."
 }
 
 // guardResult is what a run of the test guards came to: they passed, they failed (the change is at fault), or they could not run (the machine is: no go on PATH, a timeout).
