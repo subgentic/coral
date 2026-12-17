@@ -43,8 +43,11 @@ export async function reviewStateOf(team, hex, { fresh = false, opening, onPendi
     const tags = row.tags || [];
     if (!['approved', 'for review', 'reviewed'].some(t => tags.includes(t))) return null;
     const state = tags.includes('approved') ? 'approved' : tags.includes('for review') ? (tags.includes('changes requested') ? 'changes' : 'pending') : 'reviewed';
-    if (state === 'pending') onPending?.();
-    return { row, state, at: row.review?.at || '', newer: standaloneShare(row) ? null : await (await importOnce('./artifact_version_list.js')).newerOf(team, hex, { fresh }) };
+    // The shared row can gain a read tag while versions load. Keep the opening
+    // wording for this view and use the new marker on the next open (#27498).
+    const pendingText = tags.includes('read') ? 'Read, waiting for your decision' : 'Waiting for your review';
+    if (state === 'pending') onPending?.(pendingText);
+    return { row, state, pendingText, at: row.review?.at || '', newer: standaloneShare(row) ? null : await (await importOnce('./artifact_version_list.js')).newerOf(team, hex, { fresh }) };
 }
 
 /** Ask the uploader to put an older version back as the newest (#15285): the words go to them as a change request on the newest version; the series keeps one entry per set of bytes, so the agent does the upload. */
@@ -403,9 +406,8 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         if (!pending) form.hidden = true;
         d.toggleAttribute('data-review-form-open', !form.hidden);
         bar.hidden = !s || (slotted && form.hidden); // on the header row the strip under it is the change-request form: there only while it is open
-        const rw = (s?.row?.tags || []).includes('read') ? 'Read, waiting for your decision' : 'Waiting for your review'; // an opened plan is read: the badge dropped, so the words say it is read and still waiting (#16670)
         if (!d.hidden && (document.activeElement === document.body || (hadFocus && (!focused.isConnected || focused.closest('[hidden]'))))) d.querySelector('.artifact-viewer-close')?.focus({ preventScroll: true });
-        stateEl.textContent = !s ? '' : s.newer && s.state !== 'approved' ? (s.state === 'changes' ? 'Changes were asked for on this one.' : '') : s.state === 'approved' && s.newer ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}.` : s.state === 'approved' ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}` : s.state === 'reviewed' ? 'Reviewed' : s.state === 'denied' ? 'Refused' : s.state === 'changes' ? `Changes requested${s.row.produced_by ? `: waiting for a new version from ${shown(s.row.produced_by)}` : ''}. Approving now approves this version as it is.` : rw;
+        stateEl.textContent = !s ? '' : s.newer && s.state !== 'approved' ? (s.state === 'changes' ? 'Changes were asked for on this one.' : '') : s.state === 'approved' && s.newer ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}.` : s.state === 'approved' ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}` : s.state === 'reviewed' ? 'Reviewed' : s.state === 'denied' ? 'Refused' : s.state === 'changes' ? `Changes requested${s.row.produced_by ? `: waiting for a new version from ${shown(s.row.produced_by)}` : ''}. Approving now approves this version as it is.` : s.pendingText;
         paintEarlier(s);
         paintBy(s);
         stateEl.hidden = !stateEl.textContent; stateEl.title = waiting && !pending ? 'Approve through this hub is not set up for this computer yet: open it in Settings > Computers.' : stateEl.textContent; // no status, no chip; the whole words when the row cuts it
@@ -603,10 +605,10 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
             let failed = false;
             // The scoped row confirms a pending review before the version check finishes.
             // Show only its status here. Actions still need the current version (#27485).
-            const onPending = () => {
-                if (g !== gen || failed || guessed || decisionNeedsPerson(opts.server)) return;
+            const onPending = pendingText => {
+                if (g !== gen || failed || decisionNeedsPerson(opts.server)) return;
                 guessed = true;
-                stateEl.textContent = 'Waiting for your review';
+                stateEl.textContent = pendingText;
                 stateEl.hidden = false;
             };
             try { s = await withinSeconds(reviewStateOf(team, hex, { opening: opts.opening, onPending }), REVIEW_STATE_SECONDS); } catch { s = null; failed = true; } // a read that fails or never answers is not 'not for review': the viewer says so, with Retry (task #26584)

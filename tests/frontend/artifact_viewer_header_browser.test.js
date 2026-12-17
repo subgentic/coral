@@ -21,7 +21,7 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(STUB);
             await ev(`(() => { const orig = window.fetch.bind(window); window.fetch = (u, o) => { const url = String(u);
-                if (/\\/api\\/team-artifacts/.test(url)) return Promise.resolve(new Response(JSON.stringify(window.__reviewFixturePage(u, location.origin, { 'team-a': [{ id: '${H3}', name: 'release-plan.md', available:true,tags: ['for review'], produced_by: 'Writer A', media_type: 'text/markdown', size: 12000, created_at: new Date().toISOString() }] })), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+                if (/\\/api\\/team-artifacts/.test(url)) return Promise.resolve(new Response(JSON.stringify(window.__reviewFixturePage(u, location.origin, { 'team-a': [{ id: '${H3}', name: 'release-plan.md', available:true,tags: ['for review', 'read'], produced_by: 'Writer A', media_type: 'text/markdown', size: 12000, created_at: new Date().toISOString() }] })), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (/\\/api\\/board\\/team-a\\/artifacts\\?tag=(approved|reviewed)/.test(url)) return Promise.resolve(new Response(JSON.stringify({ artifacts: [], has_more: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (/\\/api\\/board\\/team-a\\/artifacts\\/[0-9a-f]{64}\\/review/.test(url) && o && o.method === 'POST') return Promise.resolve(new Response(JSON.stringify({ state: 'approved', changed: true, tags: ['approved'], review: { state: 'approved', at: new Date().toISOString() }, delivered: true, to: 'Writer A' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (/\\/api\\/board\\/team-a\\/artifacts\\/[0-9a-f]{64}\\/tags/.test(url) && o && o.method === 'PUT') return Promise.resolve(new Response(JSON.stringify({ tags: ['for review', 'read'] }), { status: 200, headers: { 'Content-Type': 'application/json' } })); // opening a for-review file marks it read (#9277)
@@ -92,7 +92,7 @@ const { coralReady } = require('./helpers/wait');
             else { assert.ok(await ev(`!!document.querySelector('.av-compare') && document.querySelector('.av-compare').getClientRects().length > 0 && document.querySelector('.av-compare').textContent.includes('Compare with v2')`), `${w}: Compare with v2 is in the version list`);
             await ev(`document.querySelector('.av-current').click(); true`); }
             // Approve closes the window (task #26937); an approval made elsewhere while it is open turns its status to Approved at once, and the two buttons go (#12112's leftover: it kept saying "Waiting for your review")
-            // The successful tags PUT marks the shared opening row read (#27075). The decision is still pending (#16670).
+            // The viewer is reopening a file already marked read (#27498). The decision is still pending (#16670).
             assert.equal(await ev(`document.querySelector('.artifact-review-state').textContent`), 'Read, waiting for your decision', `${w}: before Approve the opened review still awaits a decision`);
             await ev(`document.querySelector('.artifact-review-approve').click(); true`);
             // The fixture has three open threads: Approve asks nothing about them (task #23920, the Operator), and they stay open
@@ -101,6 +101,7 @@ const { coralReady } = require('./helpers/wait');
             for (const how of ['note', 'row']) {
                 await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer('${H3}', { filename: 'release-plan.md', board: 'team-a' })).then(() => true)`);
                 await waitFor(`!!document.querySelector('.artifact-review-approve:not([hidden])')`, `${w}: reopened, waiting for the review (${how})`, 8000);
+                assert.equal(await ev(`document.querySelector('.artifact-review-state').textContent`), 'Read, waiting for your decision', `${w}: reopened review (${how})`);
                 if (how === 'note') {
                     await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
                     // the More menu draws its items after the click: wait for the visible item instead of clicking it in the same tick (a flake on H too, task #26399)
