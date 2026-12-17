@@ -72,7 +72,8 @@ export const ACCEPTED_START_CSS = 106343;
 // v2.1.50 gather, second round (#27058 rev 2, #27057, #27098, #27079, #26994, #27080, #27089): +37, measured 395610 (go1.26.11): +39 #27079, -2 #27057; the others add 0. Start CSS 105594.
 // v2.1.50 gather, #27135 (aaff148aef): +26, measured 395635 (go1.26.11); #27131 was -1 (395609). Start CSS 105594.
 // v2.1.50 gather, #27096 (c554487129): +7, measured 395642 (go1.26.11); #27152, #27075, #27060, #27099, #27170 and #26959's test fix add 0. Start CSS 105594.
-export const ACCEPTED_START_APP = 395642;
+// v2.1.50 gather, third round: #27150 moved code to a lazy module (395243 after it); then +37 #27207/#27162, +35 #27136, +42 #27102, +138 #27126, +42 #27143, +241 #27226 (54100672e1; Orchestrator OK'd its growth 2026-12-17 02:56Z); #27073, #27122, #27222 and the test-only picks add 0. Measured 395778 (go1.26.11). Start CSS 105616, under its cap.
+export const ACCEPTED_START_APP = 395778;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
