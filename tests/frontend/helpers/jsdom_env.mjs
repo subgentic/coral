@@ -1,5 +1,6 @@
 // A jsdom-backed global environment that lets the REAL UI modules (render.js, tags.js, ...)
 // be imported and run in node, with the real app-shell HTML as the document.
+import './app_timers.mjs'; // the page's long timers do not keep node alive after the test (task #27576)
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
