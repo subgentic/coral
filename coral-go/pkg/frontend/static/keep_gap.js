@@ -14,7 +14,11 @@ export function keepGap(scroller, box) {
     }, { passive: true });
     scroller._keepGap = new ResizeObserver(() => {
         const n = scroller.clientHeight, nb = box.offsetHeight;
-        if (nb && hb && nb !== hb && n !== h) scroller.scrollTop = isPhoneLayout() && !pinned ? top : top + h - n; // the box changed (not shown or hidden) and the messages got shorter or taller with it
+        if (nb && hb && nb !== hb && n !== h) {
+            // Send may have pinned the pane before this pending resize is delivered (#27230).
+            const phone = isPhoneLayout(), atBottom = scroller.scrollHeight - scroller.scrollTop - n < 2;
+            scroller.scrollTop = phone && atBottom ? scroller.scrollHeight : phone && !pinned ? top : top + h - n;
+        } // the box changed (not shown or hidden) and the messages got shorter or taller with it
         else top = scroller.scrollTop; // not moved: where it is now, in the new height
         h = n; hb = nb;
         if (isPhoneLayout()) top = scroller.scrollTop;
