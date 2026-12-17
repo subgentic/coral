@@ -1,5 +1,85 @@
 # Release Notes
 
+## v2.1.50 — Lists that keep your place, steadier chat and Board, Sleep team progress, Open folder on remote computers, faster large previews, phone fixes
+
+Task numbers in brackets. Built on v2.1.49. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Lists keep your place
+
+- **The row you are reading stays put** when rows arrive, leave or redraw above it: Needs you, Inbox Goals, Saved, Artifacts, All chats, the Agents list, the Board and the team tabs (Tasks, Goals, Needs you, Artifacts) hold the row being read, wait for a resting pointer or a held finger, and fall back to the nearest row still shown (#26990, #26993, #27053, #27056, #27058, #27070, #27081, #27098, #27105, #27114, #27122, #27214, #27019, #27064).
+- **Back keeps your place**: Back from a task, goal, saved message or file returns to the row you left, and Saved's Open then Back reopens the message (#27058, #27100, #27171).
+- **Needs you** puts unread rows first, keeps a just-read goal or file in place, counts notice cards and Hub join requests in its head as the badge does, and keeps a focused question when counts change (#26981, #27009, #27060, #27119, #27166, #27289). A question to the Operator is one compact row with Answer in the hover or the row's pill. Team rows mark Needs you only while an agent is blocked on you (#27118).
+- **The badge's tooltip says the counts**, and the folder explanation shows only while a count loads (#27185, #27281, #27499).
+
+#### Chat and the Board
+
+- **Chat holds the reader's place** through page zoom, a phone turned to landscape and back, a visit to the Inbox, Docs or another agent, transcript rewinds, late pictures and composer resizes (#27252, #27254, #27260, #27268, #27341). A new reply taller than the pane stops at its first line (#27265).
+- **Sending is steadier**: a draft stays until the server accepts it, a refused draft comes back, a sent message keeps one size from Send to the transcript, and queued messages on a phone are labelled again (#27235, #27438).
+- **Chat tables** keep whole words, scroll inside the bubble, and on a phone a swipe scrolls a wide table while links and dates stay whole (#27246, #27340, #27417).
+- **The question card holds still** and says what was answered (#27247). Opening a tool row or the rolled-up bar at the end keeps the tapped row in place (#27253).
+- **Team chat follows the latest post** after Send and through late pictures (#27242). The Board keeps its place across tab switches, late pictures and a folding phone keyboard, and a flick's coast stops on Send (#27137, #27155, #27356, #27101, #27054, #27072).
+- **Chat artifact tabs stay open** with their file and comment controls, and a chat file preview of an HTML file offers Allow scripts and Comments (#27229, #27320). The agent header's Chat/Terminal switch is the rightmost icon (#27296).
+
+#### Teams and agents
+
+- **Sleep team says at once that it is putting the team to sleep**, ends the team's terminals together, shows the team row as pending on this computer and another, and names anything that did not stop (#27079, #27433).
+- **A working agent says Working** even when an earlier team status said its task was idle (#26976). Message held is keyboard accessible and wraps on narrow rows (#27011). The Teams sleeping toggle keeps focus and is touch sized (#27001).
+- **The Agents list keeps the order given** for four teams or fewer, and the open team keeps its slot (#26966, #27059). The selected Agents/Teams view button is filled (#27115).
+
+#### Review window, previews and search
+
+- **The review window opens in its final size and layout**, and the pending review chip shows while versions are checked (#26939, #27032, #27075, #27227, #27485, #27498).
+- **Large Markdown previews draw in pieces**, so a big file no longer freezes the page (#27083, #27273). Find focuses at once, loads its highlight styles only when opened and stops at the match limit (#27095, #27172, #27202, #27237).
+- **Artifact previews** take keyboard scrolling after a click and stay in the Tab order (#26980). Cmd+K jumps to an artifact keep it visible (#27207). Search results are clear and reachable on phones.
+- **Review comments**: the words of a deleted comment's edit or reply become a new comment (#26985).
+
+#### Computers, Hub and the app
+
+- **Open folder works on a remote computer through a Hub** (#27150, #27504).
+- **The Computers page** keeps your own order in the left panel and keeps focus through its 5 s refresh (#27091, #27126).
+- **Analytics stays on the computer picked beside Team** across views, and its pickers wrap under enlarged text (#27324, #27408, #27503).
+- **The update notice appears only when the update is ready**, with Update now, which keeps the keyboard in its dialog and says when it cannot start (#27131, #27163).
+- **Agents never pick up coral-board from a Coral on a disk image** (#27089). Agents may not create teams through launch (#27222). An unexpanded `~` path at launch is refused as typed.
+
+#### Phone
+
+- **Back closes the Answer box and the preview first**, keeping a typed reply, its pictures and the note draft (#26992, #27031).
+- **"Getting Coral ready…" shows before the app loads**, not a blank screen (#27162). No bottom-bar flash on the first conversation (#27065).
+- **The Artifacts toolbar is one line with whole labels**: Upload is a 44 px +, and Sort and Group drop their key when the line has no room (#27173, #27475). Team rows preview their newest message (#27173).
+- **The Board composer's picture button** sits inside the field's outline at 44 px (#27276). Terminal touch scrolling has cancellable momentum.
+
+### Under the hood
+
+- Start JS 397121 bytes gzip (+1624 on v2.1.49); the accepted cap is 397121, raised in steps with the Orchestrator's OK for this batch. Start CSS is 105523 (-73) and stays under its cap.
+- The static tree budget is raised to 9,985,024 bytes.
+- Fewer idle redraws: a new post patches the Board, and rows and menus are written only when they change (#26982, #27039). Needs you reads are coalesced and team glossaries cached; glossary marks are drawn lazily and keep focus (#27041, #27050, #27096, #27130, #27152).
+- The uploads folder is read and written under a lock (#27170). The resource queue tells a waiting claim about a free box (#27099, #27179). Needs you `?kind=device_key` reads only device keys (#27046).
+
+### Test and gate fixes in this release
+
+- The routes package runs as two halves in the gate (#27209); the gather check names the first bad commit after each pick (#27279, #27300); slow source readers run in the final gather run (#27278).
+- The release dry run lists its two DevOps tool tests as dry-run-only (#27494).
+- The busy Inbox Goals suite is split into one suite per width, each well under the gate's 180 s limit (#27544).
+- The preview safety suite counts only reads of the file's own bytes, not the comments the chat preview now loads (#27557).
+- Three suites run by hand only in this release, each with a task to turn it back on: keyboard_focus_return (#27551), needs_busy_perf (#27563) and teams_colors (#27568).
+- Census reviews: the safefs joins of mock-agent (#27432), the Hub shell census for Analytics and the Computers order (#27420, #27126), the disk-image join (#27089).
+- Flakes fixed: the codex HumanSend routes test (#27461), transcript_tools (#27444), goal events, kill_team_stopping and the routes fixed waits (#27216, #27125, #27208). Suites updated for this release's screens.
+
+### Held back
+
+- Pinning v2.1.49's Linux digests for remote launch comes with a pin-check gate in the next release (#27534).
+
+### Known issues
+
+- In the Inbox phone layout, after you answer a question with the keyboard, focus can land on the page instead of the next row. Its test runs by hand only in this release; the fix comes in the next release (#27551).
+- The Needs you busy-board timing suite runs by hand only in this release: it misses its 200 ms limit only when the full gate shares the machine (#27563).
+- Open folder on a remote computer can miss its first menu click under heavy load (#27517). A long-press on a phone list can fail under a slowed CPU (#27505).
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.50 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
 ## v2.1.49 — Start at boot for SSH computers, Cmd+K opens what you pick, review window polish, Teams colours and asleep folds, keyboard focus fixes, phone fixes
 
 Task numbers in brackets. Built on v2.1.48. A prerelease until the Operator approves it.
