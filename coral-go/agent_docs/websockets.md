@@ -270,8 +270,8 @@ Sent in answer to a `terminal_input` (or `terminal_resize`) for a terminal that 
 
 Both backends implement the same `Attach`/`Replay` interface:
 
-- **PTY backend** (Windows): In-process fan-out from PTY read loop. 256 KiB ring buffer for replay.
-- **Tmux backend** (macOS/Linux): Tails the pipe-pane log file via fsnotify. Replay reads the last N bytes of the log file.
+- **PTY backend** (all supported operating systems): In-process fan-out from PTY read loop. 256 KiB ring buffer for replay.
+- **Tmux backend** (macOS/Linux, when selected): Tails the pipe-pane log file via fsnotify. Replay reads the last N bytes of the log file.
 
 Multiple WebSocket clients can attach to the same session simultaneously. Input from any client is serialized to the terminal. Resize is last-writer-wins.
 
@@ -279,17 +279,20 @@ Multiple WebSocket clients can attach to the same session simultaneously. Input 
 
 ## Origin Validation
 
-Both WebSocket endpoints validate the `Origin` header:
+Both endpoints check the browser's `Origin` against the request's `Host`, including
+its port. A page on another localhost port is not automatically allowed. Behind a
+reverse proxy, pass the public Host header. This check is separate from authentication.
 
-- **Localhost** connections are always allowed (`localhost`, `127.0.0.1`, `[::1]`).
-- **Same-origin** requests (where Origin host matches the request Host) are allowed for remote access.
-- The request's `Host` header is added as an allowed origin pattern for remote access scenarios.
+## Authentication and bounds
 
----
+Both sockets use Coral's authentication and identity middleware. Localhost alone
+is not a credential with strict local auth on (the default). The dashboard uses
+its sign-in cookie. Machine callers use their own permitted credential; agents
+use their own session token and remain subject to route and session restrictions.
+Do not fetch an Operator API key to replace an agent's token. See [Authentication](auth.md).
 
-## Authentication
-
-WebSocket connections go through the same auth middleware as REST endpoints:
-
-- **Localhost**: Auth bypassed.
-- **Remote**: Requires API key (passed as a cookie or query parameter by the frontend).
+The server allows at most 512 session-feed sockets and 256 terminal sockets.
+Exceeding a connection cap returns 429 `ws_limit` with a five-second retry hint.
+Terminal client frames are limited to 32 KiB; a larger frame closes the socket
+with status 1009. Split larger input into frames that
+fit and preserve its ordering.

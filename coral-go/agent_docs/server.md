@@ -13,13 +13,9 @@ This page covers a headless Linux server (such as an Ubuntu VPS) where no deskto
 
 ## Server sizing
 
-As a rough sizing guide, Coral itself idles at roughly **115 MB** of RAM, while each active Claude Code session is a Node.js process that uses roughly **200–500 MB** of RAM (and is kept alive across restarts when you use `tmux`, or until idle sleep parks it):
-
-| Server RAM | Concurrent active agents | Notes |
-|---|---|---|
-| **2 GB** | **2–3 agents** | Good for a solo pair (for example `Orchestrator` + `Builder` + `Checker`), especially with automatic idle sleep enabled. |
-| **4 GB** | **~6 agents** | Comfortable for a mid-size team or a 3-role template plus review and build tools. |
-| **8 GB+** | **10+ agents** | Recommended for a full 7-role Coding Team running tests and builds in parallel worktrees. |
+Size the server for the agent CLIs, builds and test processes you will run.
+Coral has no fixed RAM-to-agent ratio. Measure the workload on the target
+computer before increasing concurrency.
 
 ## 1. Create a service user (do not run as root)
 
@@ -383,7 +379,7 @@ Typical `200` response:
 New agents default to **Auto** permission mode (they run commands and edit files without stopping at every prompt, using each CLI's own safety checks). Coral includes a one-time first-launch notice (`GET /api/launch-disclosure`, acknowledged via `POST /api/launch-disclosure/ack {"id": "<id>"}`):
 
 - **API-key and CLI launches never block on this notice:** A `POST /api/sessions/launch` authenticated with `Authorization: Bearer $(coral api-key)` (or a command-line signature, or an explicit `"permission_mode": "default"`) **succeeds immediately** without needing `POST /api/launch-disclosure/ack`; Coral includes the `launch_disclosure` object in the `200` JSON response so the caller can read it. Only a browser launch from the dashboard's own dialog (authenticated by a dashboard session cookie before the person has clicked **I've read this** / **Dismiss** / **Continue launch**) returns `409` `launch_disclosure_required`.
-- **An installing or deploying agent must NEVER call `POST /api/launch-disclosure/ack` on the user's behalf:** Like the Terms of Service, the permission disclosure is a notice for the human Operator. If you are an agent setting up Coral or launching a test session, either launch with the API key (which does not require acknowledging the disclosure) or pass `"permission_mode": "default"`, and show the `launch_disclosure.text` notice to the person so they can read and acknowledge it themselves in the dashboard.
+- **An installing or deploying agent must NEVER call `POST /api/launch-disclosure/ack` on the user's behalf:** Like the Terms of Service, the permission disclosure is a notice for the human Operator. If you are an agent setting up Coral or launching a test session, use your own session token and an authorized launch path, and show the `launch_disclosure.text` notice to the person so they can read and acknowledge it themselves in the dashboard.
 
 For full request fields, permission modes, team launches (`POST /api/sessions/launch-team`), terminal control (`POST /api/sessions/live/{name}/send` and `/keys`), and WebSocket streams:
 
@@ -411,20 +407,20 @@ Keep Coral bound to `--host 127.0.0.1` and allow only the ports you use in your 
   sudo ufw enable
   ```
 
-### Require credentials on loopback (`require_auth_on_loopback`) and turn off usage analytics (`telemetry_enabled`)
+### Require credentials on loopback and control usage analytics
 
 You can set Coral's settings from the command line as the `coral` service user with **`coral-board settings set <key> <value>`** (which signs `PUT /api/settings` with `/home/coral/.coral/cli-token`), or with `curl` and the API key (`PUT /api/settings`):
 
 | Setting | Key in `PUT /api/settings` | Default | Values | Effect |
 |---|---|---|---|---|
 | **Require credentials on loopback** | `require_auth_on_loopback` | `"false"` | `"true"` / `"false"` (or JSON `true` / `false`) | Applies immediately. Even direct loopback requests without forwarding headers must present a valid credential. |
-| **Usage analytics** | `telemetry_enabled` | `"true"` | `"false"` / `"true"` (or JSON `false` / `true`) | Applies immediately. Turns off anonymous usage telemetry (same as **Settings > Security and privacy > Usage analytics**). You can also set `Environment=CORAL_TELEMETRY_DISABLED=1` in `coral.service` to disable telemetry at startup regardless of the database setting ([telemetry.md](telemetry.md)). |
+| **Usage analytics** | `telemetry_consent` | unset (sends nothing) | `"yes"` / `"no"` | Applies immediately. Only `yes` enables usage telemetry; `no` disables it. The legacy `telemetry_enabled` off saves `no`; writing it on is not consent. You can also set `Environment=CORAL_TELEMETRY_DISABLED=1` in `coral.service` to disable telemetry at startup regardless of the database setting ([telemetry.md](telemetry.md)). |
 
 Set both from a shell on the server with `coral-board settings set`:
 
 ```bash
 sudo -u coral -i coral-board settings set require_auth_on_loopback true
-sudo -u coral -i coral-board settings set telemetry_enabled false
+sudo -u coral -i coral-board settings set telemetry_consent no
 ```
 
 Or in one `PUT /api/settings` call with the API key:
@@ -434,7 +430,7 @@ sudo -u coral -i bash -c '
   curl -s -X PUT http://127.0.0.1:8420/api/settings \
     -H "Authorization: Bearer $(coral api-key)" \
     -H "Content-Type: application/json" \
-    -d "{\"require_auth_on_loopback\":true,\"telemetry_enabled\":false}"
+    -d "{\"require_auth_on_loopback\":true,\"telemetry_consent\":\"no\"}"
 '
 # {"ok":true}
 ```

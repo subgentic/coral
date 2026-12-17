@@ -132,7 +132,8 @@ Add a `hooks` field to any step definition. The runner routes events based on st
 
 ### Environment Variables
 
-All hooks have access to these environment variables:
+Workflow step hooks receive these variables. Team agent hooks are not workflow
+steps and do not receive this workflow context:
 
 | Variable | Description |
 |----------|-------------|
@@ -235,11 +236,16 @@ The hook programs come from the folder Coral puts first on the agent's PATH: `CO
 | `coral-hook-agentic-state` | Claude, Antigravity (`agy`), Codex | Claude: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Elicitation`, `ElicitationResult`, `Stop`, `StopFailure`, `Notification`, `SessionEnd`<br>Antigravity (`--agy <event>` in `<tmp>/coral_agyhooks_<session>_*/.agents/hooks.json` via `--add-dir`, `internal/agent/agy.go`): `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop`<br>Codex (`-c hooks.<Event>=...`, `internal/agent/codex.go`): `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` | Updates agent state, pending tools, model (`modelName` on `agy`), and activity timeline in Coral UI (`cmd/coral-hook-agentic-state/main.go`) |
 | `coral-hook-message-check` | Claude | `PostToolUse` | Checks for new board messages |
 
+Coral also installs Codex's `PermissionRequest` hook for version 0.163.0 or
+later. A production version probe that cannot read the version assumes the newer
+feature; a version read as older does not get this hook. This system event is
+not an accepted user-defined workflow hook event.
+
 ### Codex: trusting Coral's hooks
 
 Codex gets `coral-hook-agentic-state` for SessionStart, UserPromptSubmit, PreToolUse, PostToolUse and Stop on its command line (`-c hooks.<Event>=...`). Codex 0.161 and later runs a hook only after the person trusts it: until then a new agent opens on **Hooks need review** (1. Review hooks / 2. Trust all and continue / 3. Continue without trusting), and Coral gets no hook events from it.
 
-With the setting **Skip Codex's review of Coral's hooks** on (the default), Coral gives that trust itself, for each Codex it launches. It passes `-c hooks.state={...}` with a `trusted_hash` for exactly the five hook entries it passes, computed the way Codex computes it, so Codex starts without the dialog. It never writes the person's `CODEX_HOME`, and it never uses Codex's `--dangerously-bypass-hook-trust`. Every other hook Codex loads (your own, a repository's `.codex` hooks, a plugin's) still asks.
+With the setting **Skip Codex's review of Coral's hooks** on (the default), Coral gives that trust itself, for each Codex it launches. It passes `-c hooks.state={...}` with a `trusted_hash` for exactly the hook entries it passes, computed the way Codex computes it, so Codex starts without the dialog. It never writes the person's `CODEX_HOME`, and it never uses Codex's `--dangerously-bypass-hook-trust`. Every other hook Codex loads (your own, a repository's `.codex` hooks, a plugin's) still asks.
 
 It does that on every OS (the Operator's decision, #16008). The app folder is owned by its user, so something running as you, another agent included, could replace a hook program that Codex then runs outside its sandbox: that is the cost of trusting by default, and it is why the switch stays and why only Coral's exact hook commands are trusted. Turn the setting off and Codex asks again. A Codex version that hashes hooks differently makes the trust not match, and Codex asks again.
 
@@ -269,5 +275,5 @@ Configuring Claude-only events (`PreToolUse`, `PostToolUse`, `Notification`, `Su
 
 - **Timeout**: Each hook command has a 60-second execution timeout (matches Claude Code's default)
 - **Best-effort**: Hook failures are logged but do not fail the step
-- **Hook commands** run in a `sh -c` subshell with the step's environment variables
+- **Hook commands** run through the workflow shell (a script file on Windows), with the step's environment. Their working directory is the workflow repository, or the step directory when no repository is set.
 - **Order**: Hooks within a group fire sequentially; multiple groups fire in array order

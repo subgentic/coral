@@ -36,7 +36,7 @@ Returns all user settings as key-value pairs. Sensitive keys are filtered out.
 PUT /api/settings
 ```
 
-Upserts arbitrary key-value settings.
+Upserts registered key-value settings. Unknown keys return 400.
 
 **Access:** Operator only — an agent's token gets 403 `forbidden_for_agent`, and the route is not reachable through Coral Hub. A value is a string, `true`/`false` or a whole number (`null` clears it); an array, an object or a fraction is refused with 400 and nothing is saved. Keys that have their own route (terminal backend, the Hub link's trust switches, Sign in with Coral Hub, the identity mode, Run as a hub) are refused here and named in the error.
 
@@ -127,7 +127,7 @@ The GET answers at once from a cache and never runs a CLI itself:
 
 The refresh fetches now (202). It is the Operator's (not an agent token, not Coral Hub), and a second refresh of the same CLI within 30 seconds answers 429 `models_refresh_limit` (`X-Coral-Limit: action`). Lists are cached per CLI build (path, modification time, size), so updating a CLI refreshes its list.
 
-A launch's `model` must be a model id: letters, digits and `. _ : / @ [ ] + -`, at most 128 characters, not starting with `-`. Anything else is answered 400.
+A launch's `model` must be a model id: letters, digits and `. _ : / @ [ ] + -`, at most 128 characters, starting with an ASCII letter or digit. Anything else is answered 400.
 
 ### Custom models (Settings > Providers > Custom models, #5480)
 
@@ -136,7 +136,7 @@ GET /api/custom-models
 PUT /api/custom-models   {"models": [{"family", "value", "display_name"?, "efforts"?}]}
 ```
 
-Model ids the Operator adds per provider (`family`: `claude`, `codex`, `agy` (also antigravity and gemini), `pi` or `opencode` (#11727: no thinking levels, an id like `provider/model`)), with the thinking levels each takes. Both routes are the Operator's (an agent token and Coral Hub are refused). The PUT replaces the whole set: it is checked as a whole, stored in one transaction, and an error (400) names the `row`, `family` and `field` and changes nothing. The GET answers `{models, limits}` (the PUT answers the same): `limits` holds the caps (50 per provider, 200 in all, 128 characters for an id, 80 for a name) and `efforts`, the levels each provider's CLI takes: Claude and agy `low`, `medium`, `high`, `xhigh`, `max` (`--effort`); Codex `minimal`, `low`, `medium`, `high`, `xhigh` (`-c model_reasoning_effort=...`); Pi none (its CLI is not checked yet), and a provider with no levels takes none. Gemini has none.
+Model ids the Operator adds per provider (`family`: `claude`, `codex`, `agy` (also antigravity and gemini), `pi`, `opencode` (an id like `provider/model`) or `hermes`), with the thinking levels each takes. Both routes refuse agent tokens. Through Coral Hub they are restricted to the verified linked owner (GET at View, PUT at Launch); other viewers get 403 `owner_only`. The PUT takes at most 64 KiB, with `models` as the required and only top-level key (an empty list clears it). It replaces the whole set: it is checked as a whole, stored in one transaction, and an error (400) names the `row`, `family` and `field` and changes nothing. The GET answers `{models, limits}` (the PUT answers the same): `limits` holds the caps (50 per provider, 200 in all, 128 characters for an id, 80 for a name) and `efforts`, the levels each provider's CLI takes: Claude and agy `low`, `medium`, `high`, `xhigh`, `max` (`--effort`); Codex `minimal`, `low`, `medium`, `high`, `xhigh` (`-c model_reasoning_effort=...`); Pi `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`--thinking`); Hermes `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra` (`--reasoning`). OpenCode has no thinking levels. The Gemini compatibility type has none.
 
 An id is a model id as above (never flag-shaped), is checked again whenever it is read, and reaches a CLI only through one function that checks it (a test holds that no code builds `--model <value>` itself). The customs are added at read time, after the CLI's own models, to both catalogs the pickers read: `GET /api/agent-models` (ids) and `GET /api/agents/models?type=` (each with `custom: true` and the levels the Operator set as `efforts`). A custom id that the CLI lists too keeps its place and takes the Operator's name and levels.
 
@@ -163,9 +163,9 @@ An agent reads them with `coral-agent docs [topic|all]`, which sends its session
 GET /api/health
 ```
 
-Simple liveness check. Bypasses all middleware (no auth required). Polled by the native app every 5 seconds.
+Public liveness check; it requires no authentication. Polled by the native app every 5 seconds.
 
-**Response:** `{"status": "ok"}`
+**Response:** includes `{"status":"ok","version":"...","hub":false,"instance_id":"..."}` and additional Hub capability fields.
 
 ### System Status
 
@@ -274,7 +274,11 @@ One of `type` or `binary` must be provided.
 GET /api/filesystem/list?path=~
 ```
 
-Lists visible (non-hidden) directories within a path. Restricted to the home directory.
+Lists visible (non-hidden) directories within a path. Tunnel and other bounded
+callers are restricted to the home directory or configured project roots after
+resolving links. The local dashboard is not restricted to the home directory.
+With `check=1`, a missing or refused folder returns 200 with
+`{"missing":true,"entries":[]}`; otherwise it returns 403.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -290,7 +294,7 @@ Lists visible (non-hidden) directories within a path. Restricted to the home dir
 
 **Through Coral Hub** the home directory is shown as `~` and a folder under it as `~/Projects`, never as an absolute path (it would name the computer's account), and Browse asks for `~/Projects` when a folder is clicked: the connector accepts exactly `~` and `~/<relative path>` for `path` on this route and on `is-git` (the relative part is checked like any file reference: no `..`, no absolute path, no `~user`), and nowhere else. The folder must still lie inside the home directory or a project root after links are resolved and must not be a credential folder; anything else answers like a missing folder (#4527).
 
-**What Browse and file reads refuse (#4531).** Whoever asks (the local dashboard too), a path is refused when any component matches the sensitive list in `internal/server/routes/file_bounds.go` (`sensitivePath`; case-insensitive, so `NTUSER.DAT` and `Library/Keychains` match on any OS). A refused folder is not listed, `is-git` answers `false` for it, and a refused file reads as missing. The list covers:
+**What bounded Browse and file reads refuse (#4531).** For callers subject to `strictBounds` (including tunnel requests), a path is refused when any component matches the sensitive list in `internal/server/routes/file_bounds.go` (`sensitivePath`; case-insensitive, so `NTUSER.DAT` and `Library/Keychains` match on any OS). A refused folder is not listed, `is-git` answers `false` for it, and a refused file reads as missing. The list covers:
 
 - **Credential folders:** `.ssh`, `.gnupg`, `.aws`, `.azure`, `.azure-devops`, `.gcloud`, `.config` (gh, gcloud and the rest), `.kube`, `.minikube`, `.helm`, `.docker`, `.oci`, `.ibmcloud`, `.bluemix`, `.aliyun`, `.vault`, `.pulumi`, `.cloudflared`, `.wrangler`, `.heroku`, `.stripe`, `.ngrok`, `.subversion`, `.nuget`, `.composer`, `.kaggle`, `.huggingface`, `.npm`, `.cargo`, `.m2`, `.gradle`, `.terraform`, and similar platform CLIs' folders.
 - **Password managers, mail and keyrings:** `.password-store`, `.1password`, `.op`, `.bitwarden`, `.lastpass`, `.thunderbird`, `.mutt`, `.local/share/keyrings`, `.local/share/gnome-keyring`, `.local/share/kwalletd`, `.local/share/python_keyring`, and files `.kdbx`, `.kdb`, `.keychain`, `.keychain-db`.
@@ -492,7 +496,7 @@ GET /api/system/qr?url={url}
 Returns a 256x256 PNG QR code image encoding the given URL.
 
 - **Content-Type:** `image/png`
-- **Cache-Control:** `public, max-age=3600`
+- **Cache-Control:** `private, no-store`
 - **Error correction:** Medium
 
 ---
@@ -505,7 +509,7 @@ Returns a 256x256 PNG QR code image encoding the given URL.
 GET /auth
 ```
 
-Returns the HTML page for API key entry.
+Returns the sign-in or password-setup page selected by the server's current state. Agents must not sign in on the Operator's behalf.
 
 ### Validate API Key
 
@@ -528,7 +532,10 @@ POST /auth/key
 GET /api/system/api-key
 ```
 
-Returns the current API key. **Localhost only** (returns `403` for remote requests).
+Returns the current API key to a verified Operator on this computer. A remote
+request returns 403; a local caller without verified Operator identity returns
+401 `operator_only`. Locality alone does not grant access. Agents must use their
+own session token.
 
 **Response:** `{"key": "coral_sk_abc123..."}`
 
@@ -538,7 +545,9 @@ Returns the current API key. **Localhost only** (returns `403` for remote reques
 POST /api/system/api-key/regenerate
 ```
 
-Generates a new random API key and saves to disk; every session ends (browsers sign in again). **Localhost only.**
+Generates a new random API key and saves it to disk; browser sign-ins are
+invalidated. The same local verified-Operator checks as the read route apply.
+This does not stop running agent processes.
 
 **Response:** `{"key": "coral_sk_newkey..."}`
 
@@ -627,8 +636,8 @@ Uses Claude CLI to generate a team definition from a directive.
 
 | Field | Type | Required | Max Length | Description |
 |-------|------|----------|-----------|-------------|
-| `directive` | string | Yes | 4000 | What the team should do |
-| `composition` | string | No | 4000 | Team structure hints |
+| `directive` | string | Yes | 4000 bytes | What the team should do |
+| `composition` | string | No | 4000 bytes | Team structure hints |
 
 **Response:** `202 Accepted`
 ```json
@@ -688,9 +697,10 @@ Coral Hub's relaunch (`POST /api/system/update/relaunch`, and the status when a 
 
 ### API Key Middleware
 
-- Localhost connections bypass authentication
-- Remote connections require a valid API key (header) or session cookie
-- Ungated paths: `/static/*`
+- Strict local auth is on by default: localhost alone is not a credential.
+- The dashboard uses its sign-in cookie; signed CLI requests and agent session tokens have their own identity and route permissions.
+- Remote callers need a permitted credential. API-key auth does not replace an agent's session identity.
+- See [Authentication](auth.md) for public paths, Hub-only mode and proxy handling.
 
 ## Settings row help
 
@@ -744,7 +754,7 @@ The folder a new agent starts in.
 
 ### Default thinking
 
-How hard Claude thinks before it answers, when a launch does not say. How much Claude thinks before it answers, for agents launched with no choice of their own. A model that does not take a level uses the nearest one it does.
+How much Claude thinks before it answers, for agents launched with no choice of their own. A model that does not take a level uses the nearest one it does.
 
 ### Resume after API errors
 

@@ -65,8 +65,8 @@ Expanding a panel currently reloads it; save important responses before expandin
 A session has at most **20 panels** and **32 MiB of HTML** in all (the HTML of the
 panel you replace is not counted twice). A publish past either is refused with
 `409` and a `code` of `panel_limit` or `panel_html_limit` and a `message` that
-says why (`coral-agent ui publish` prints it); remove a panel first. Updating a
-panel that exists always works.
+says why (`coral-agent ui publish` prints it); remove a panel first. Updating an existing panel does not count toward the 20-panel limit, but it
+still has to fit the per-panel and total HTML limits.
 
 Interactive HTML can return structured user input:
 
@@ -111,6 +111,10 @@ Example: `examples/agent-ui/workflow.html` in the repository demonstrates a diag
 and two choices. Publish it, click a choice in Coral, then read its events.
 
 ## HTTP API
+
+Panel IDs use 1–64 ASCII letters, digits, underscores or hyphens. A publish
+requires a title of 1–160 bytes after trimming, HTML of 1 byte–2 MiB, and a JSON
+request no larger than 3 MiB. Invalid IDs, titles, HTML or JSON return 400.
 
 All routes take `?session_id=YOUR_SESSION_ID`. Writing a panel (PUT) needs the
 agent's own session token; with a token, a `session_id` naming another session
