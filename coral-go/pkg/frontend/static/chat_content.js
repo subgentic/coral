@@ -52,7 +52,7 @@ export function updateWorkGroupSummary(group) {
 // live chat but are not part of the transcript. Rendering reads and appends
 // transcript content as if they were not there, so a new tool call still
 // joins the turn's group while one is showing.
-export const TRAILING_CHROME = ".chat-needs-input, .chat-empty, .pending-messages, .first-team-ideas";
+export const TRAILING_CHROME = ".chat-needs-input, .chat-answer-receipt, .chat-empty, .pending-messages, .first-team-ideas";
 
 export function lastContent(container) {
     let el = container.lastElementChild;
@@ -63,6 +63,7 @@ export function lastContent(container) {
 export function appendContent(container, el) {
     const last = lastContent(container); // from the end: a scan from the top was O(turns) per insert (task #25535)
     container.insertBefore(el, last ? last.nextElementSibling : container.firstElementChild);
+    container._answerReceipt?.remove(); container._answerReceipt = null;
 }
 
 // newGroup starts a group of its own even when the last element is one (a caller that wants its step apart from the run before it).

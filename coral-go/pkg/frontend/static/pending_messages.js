@@ -209,7 +209,7 @@ function announceSend(sessionId, words) {
 
 /** Record a message just sent to an agent so the chat can show it right away. sending: it shows "Sending…" until
  *  confirmPendingMessage (the server said it was submitted) or removePendingMessage (it was not). */
-export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sending = false } = {}) {
+export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sending = false, defer = false } = {}) {
     if (!sessionId || !normalizeMsg(text)) return;
     // Panel retries carry one stable identity even when the first delivery's
     // transcript arrived before the retry began. Never add a second notice.
@@ -220,7 +220,7 @@ export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sendin
         || (state.currentSession && state.currentSession.session_id === sessionId ? state.currentSession : { session_id: sessionId });
     const queued = agentIsBusy(session);
     const list = pendingBySession.get(sessionId) || [];
-    list.push({ id: ++pendingSeq, text, at: sentAt, queued, sending });
+    list.push({ id: ++pendingSeq, text, at: sentAt, queued, sending, defer });
     pendingBySession.set(sessionId, list);
     // A fast transcript poll may beat the send response. Reconcile against
     // unconsumed recent receipts instead of waiting for another transcript entry.
@@ -466,7 +466,7 @@ export function syncPendingBubbles(container, sessionId) {
     const sent = syncPendingGroup(container, "pending-sent", plain.filter(p => !p.queued && !p.sending && !p.unanswered), "Sent");
     const unconfirmed = syncPendingGroup(container, "pending-unconfirmed", list.filter(p => p.unconfirmed && !p.unanswered), "Sent, not confirmed");
     const queued = syncPendingGroup(container, "pending-queued", plain.filter(p => p.queued && !p.sending && !p.unanswered), "Waiting for the agent to finish");
-    const sending = syncPendingGroup(container, "pending-sending", list.filter(p => p.sending && !p.unanswered), "Sending…");
+    const sending = syncPendingGroup(container, "pending-sending", list.filter(p => p.sending && !p.defer && !p.unanswered), "Sending…");
     const unanswered = syncPendingGroup(container, "pending-unanswered", list.filter(p => p.unanswered), "Not answered");
     // Always last, below any newly rendered messages: not answered (the agent ended), sent, the unconfirmed, then queued, then the ones still sending
     for (const wrap of [unanswered, sent, unconfirmed, queued, sending]) {

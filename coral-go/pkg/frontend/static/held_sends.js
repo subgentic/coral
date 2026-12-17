@@ -3,6 +3,7 @@
  * ack), refused (its reason shows as the composer's error) or cancelled (its text comes back into the box). The list is this window's own sends that the server answered "held" and, when the live row
  * carries `held_messages` (the server's list, so a reload or a second window shows the same), that list. Nothing here types or sends: Cancel asks the server to drop the message. */
 import { state } from './state.js';
+import { loadStyles } from './lazy_styles.js';
 import { sessionServer, serverFetch } from './server_base.js';
 import { showToast } from './utils.js';
 import { browserLocal } from './safe_storage.js';
@@ -10,6 +11,7 @@ import { storeKey } from './local_store.js';
 
 const sent = new Map();     // `${sid}|${id}` -> text, a send over the socket that has not been answered yet
 const queued = new Map();   // sid -> Map(held id -> { id: held id, text, composerId, sending }): the server's id for the message is what Cancel names
+const delivered = new Map(); // acknowledged rows stay until the whole held batch drains (#27230)
 const byComposer = new Map(); // `${sid}|${composer frame id}` -> held id: the ack and the refusal come by the composer's own frame id
 const cancelling = new Set(); // `${sid}|${id}` whose cancel is under way: its refusal is the person's own doing, not an error
 const key = (sid, id) => `${sid}|${id}`;
@@ -65,8 +67,13 @@ export function noteDone(sid, id, how) {
     byComposer.delete(k);
     const m = queued.get(sid);
     open.delete(key(sid, heldId));
+    const item = m?.get(heldId);
     if (m && m.delete(heldId)) {
-        if (!m.size) queued.delete(sid);
+        if (how === 'sent' && m.size) {
+            if (!delivered.has(sid)) delivered.set(sid, new Map());
+            delivered.get(sid).set(heldId, { ...item, sending: true, delivered: true });
+        }
+        if (!m.size) { queued.delete(sid); delivered.delete(sid); }
         if (how === 'sent') say('Sent.'); // the message that waited was typed: the line going is not left unsaid
         else paint();
     }
@@ -123,7 +130,7 @@ export function syncQueuedFromRow(row) {
     for (const h of held) if (h && typeof h.text === 'string' && h.text) next.set(h.id, { id: h.id, composerId: had && had.get(h.id) ? had.get(h.id).composerId : undefined, text: h.text, sending: !!h.sending, mine: !!(had && had.get(h.id) && had.get(h.id).mine) || isMine(h.id) });
     const same = had && had.size === next.size && [...next].every(([id, v]) => had.get(id) && had.get(id).text === v.text && had.get(id).sending === v.sending && had.get(id).mine === v.mine);
     if (same || (!had && !next.size)) return;
-    if (next.size) queued.set(row.session_id, next); else queued.delete(row.session_id);
+    if (next.size) queued.set(row.session_id, next); else { queued.delete(row.session_id); delivered.delete(row.session_id); }
     paint();
 }
 
@@ -176,12 +183,13 @@ let lastShown = '';
 /** Draw the open agent's queued lines in the region that is always in the page (#6611): one head line, a line per message, and what was last said. The region is never hidden (a region that
  *  appears with its words in the same moment is often not read): it is empty and zero-sized when nothing is queued. Lines are added and taken away one by one, not redrawn, so a reader hears
  *  what is new. Written only on a change (#5010's budget). */
-export function paint() {
+export async function paint() {
+    if (queued.size || delivered.size || said) await loadStyles('held_sends.css');
     const box = document.getElementById('composer-queued');
     if (!box) return;
     const sid = state.currentSession && state.currentSession.session_id;
-    const items = sid && queued.get(sid) ? [...queued.get(sid).values()] : [];
-    const sig = sid + '|' + said + '|' + items.map(i => `${i.id}:${i.sending ? 1 : 0}:${i.mine ? 1 : 0}:${open.has(key(sid, i.id)) ? 1 : 0}:${i.text}`).join('\u0001');
+    const items = [...(delivered.get(sid)?.values() || []), ...(queued.get(sid)?.values() || [])].sort((a,b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+    const sig = sid + '|' + said + '|' + items.map(i => `${i.id}:${i.delivered ? 1 : 0}:${i.sending ? 1 : 0}:${i.mine ? 1 : 0}:${open.has(key(sid, i.id)) ? 1 : 0}:${i.text}`).join('\u0001');
     if (sig === lastShown) return;
     lastShown = sig;
     const kids = [...box.children];
@@ -197,7 +205,7 @@ export function paint() {
     for (const i of items) {
         let el = rows.get(String(i.id));
         const clipped = [...wholeText(i.text)].length > WORDS, isOpen = clipped && open.has(key(sid, i.id));
-        const text = `${i.sending ? 'Sending: ' : ''}${i.mine ? '' : 'Queued from another device: '}“${isOpen ? wholeText(i.text) : firstWords(i.text)}”`;
+        const text = `${i.delivered ? 'Sent: ' : i.sending ? 'Sending: ' : ''}${i.mine ? '' : 'Queued from another device: '}“${isOpen ? wholeText(i.text) : firstWords(i.text)}”`;
         if (!el) {
             el = document.createElement('div'); el.className = 'composer-queued-item'; el.dataset.key = String(i.id);
             const t = document.createElement('span'); t.className = 'composer-queued-text'; el.append(t);

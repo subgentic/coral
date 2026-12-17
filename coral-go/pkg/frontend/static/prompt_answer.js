@@ -64,7 +64,14 @@ export async function sendPromptAnswer(card, n, label, action, text) {
         // waiting for another hook/history tick (#26405). A different question may
         // already have redrawn the same element while the request was in flight.
         if (promptOptionsBySession.get(session.session_id) === answeredPrompt) promptOptionsBySession.delete(session.session_id);
-        if (card && card.dataset.key === answeredCardKey) card.remove();
+        if (card && card.dataset.key === answeredCardKey) {
+            // Replace the prompt and draw its acknowledgement in one frame (#27230).
+            const receipt = document.createElement('div');
+            receipt.className = 'chat-note chat-answer-receipt';
+            receipt.textContent = action === 'chat' ? 'Reply in the message box below.' : 'Answer sent.';
+            if (card.parentElement) card.parentElement._answerReceipt = receipt;
+            card.replaceWith(receipt);
+        }
         if (state.currentSession === session) importOnce('./live_history.js').then(m => m.refreshLiveHistory()).catch(() => {});
         noteHooksAnswered();
         if (action === "submit") announcePrompt("Answer sent");

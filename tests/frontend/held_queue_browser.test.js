@@ -12,7 +12,7 @@ const { coralReady } = require('./helpers/wait');
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     const line = () => ev(`(() => { const b = document.getElementById('composer-queued'); const items = [...b.querySelectorAll('.composer-queued-item')];
-        return { hiddenAttr: b.hasAttribute('hidden'), shown: items.length > 0 && b.getClientRects().length > 0, head: (b.querySelector('.composer-queued-head') || {}).textContent || '', note: (b.querySelector('.composer-queued-note') || {}).textContent || '', zero: b.getBoundingClientRect().height <= 1 && getComputedStyle(b).position === 'absolute', texts: items.map(i => i.querySelector('.composer-queued-text').textContent), cancels: items.map(i => i.querySelector('button').getAttribute('aria-label')), box: document.getElementById('command-input').value,
+        return { hiddenAttr: b.hasAttribute('hidden'), shown: items.length > 0 && b.getClientRects().length > 0, head: (b.querySelector('.composer-queued-head') || {}).textContent || '', note: (b.querySelector('.composer-queued-note') || {}).textContent || '', zero: b.getBoundingClientRect().height <= 1 && getComputedStyle(b).position === 'absolute', texts: items.map(i => i.querySelector('.composer-queued-text').textContent), cancels: items.map(i => i.querySelector('button')?.getAttribute('aria-label') || ''), box: document.getElementById('command-input').value,
             usable: !document.getElementById('command-input').disabled, err: (() => { const e = document.getElementById('composer-error'); return e && !e.hidden ? e.querySelector('.composer-error-text').textContent : ''; })() }; })()`);
     const emit = (type, detail) => ev(`document.dispatchEvent(new CustomEvent(${JSON.stringify(type)}, { detail: ${JSON.stringify(detail)} })); true`);
     try {
@@ -49,7 +49,7 @@ const { coralReady } = require('./helpers/wait');
             console.log(`${tag}: typed, refused, cancelled`);
             await emit('coral:terminal-input-ack', { sessionId: 'hq-id', id: 8 });
             l = await line();
-            check(`${tag}: the message that is typed (ack) leaves the list and the region says "Sent."; the other stays`, l.texts.length === 1 && /Run the tests/.test(l.texts[0]) && l.note === 'Sent.' && !l.hiddenAttr, JSON.stringify(l));
+            check(`${tag}: the acknowledged row says Sent until the rest of its batch drains`, l.texts.length === 2 && l.texts.some(t => /Run the tests/.test(t)) && l.texts.some(t => /^Sent:/.test(t)) && l.note === 'Sent.' && !l.hiddenAttr, JSON.stringify(l));
             await emit('coral:terminal-input-refused', { sessionId: 'hq-id', id: 7, error: 'The agent session ended, so your message was not sent.' });
             l = await line();
             check(`${tag}: a refusal takes the line away and its reason shows under the box`, !l.shown && /session ended/.test(l.err), JSON.stringify(l));
