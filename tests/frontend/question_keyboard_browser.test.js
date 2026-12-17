@@ -38,12 +38,12 @@ const { coralReady } = require('./helpers/wait');
         let f = await draw('');
         check(/cni-answer/.test(f.cls) && f.n === '1', `a new question's card takes the keyboard on its first answer: ${JSON.stringify(f)}`);
         // (2) Enter answers
-        await press('Enter', 'Enter', 13, '\r'); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the answer is sent
+        await press('Enter', 'Enter', 13, '\r'); await waitFor(`window.__posts.length >= 1`, 'Enter sends', 8000).catch(() => {}); // the sender's code loads with the first answer
         const enter = await ev(`window.__posts.slice()`);
         check(enter.length === 1 && enter[0].n === 1, `Enter on the first answer answers it: ${JSON.stringify(enter)}`);
         // (3) the number keys pick the answer
         f = await draw('');
-        await press('2', 'Digit2', 50, '2'); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the answer is sent
+        await press('2', 'Digit2', 50, '2'); await waitFor(`window.__posts.length >= 1`, 'the key sends', 8000).catch(() => {});
         const two = await ev(`window.__posts.slice()`);
         check(two.length === 1 && two[0].n === 2, `the key 2 picks the second answer: ${JSON.stringify(two)}`);
         // typed words keep the keyboard

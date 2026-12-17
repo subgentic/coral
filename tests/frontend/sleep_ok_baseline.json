@@ -553,7 +553,7 @@
   "question_announced_once_browser.test.js": 3,
   "question_card_hold_browser.test.js": 1,
   "question_card_moved_on_browser.test.js": 7,
-  "question_keyboard_browser.test.js": 3,
+  "question_keyboard_browser.test.js": 1,
   "question_toast_clear_browser.test.js": 2,
   "queue_group_line_browser.test.js": 2,
   "queue_hidden_poll_browser.test.js": 5,

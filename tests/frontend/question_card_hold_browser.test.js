@@ -57,7 +57,7 @@ const STUB = `
             await update(1);
             await waitFor(`document.getElementById('live-history-messages').lastElementChild?.id === 'composer-waiting-notice'`, `${at}: the waiting marker is under the card`, 8000);
             await ev(framesJs(3, 300));
-            await ev(`window.__gone = 0; new MutationObserver(list => { for (const m of list) for (const n of m.removedNodes) if (n.classList?.contains('chat-needs-input') || n.classList?.contains('cni-answer') || n.classList?.contains('cni-options')) window.__gone++; }).observe(document.getElementById('live-history-messages'), { childList: true, subtree: true }); true`);
+            await ev(`document.activeElement?.blur(); window.__gone = 0; new MutationObserver(list => { for (const m of list) for (const n of m.removedNodes) if (n.classList?.contains('chat-needs-input') || n.classList?.contains('cni-answer') || n.classList?.contains('cni-options')) window.__gone++; }).observe(document.getElementById('live-history-messages'), { childList: true, subtree: true }); true`);
             for (let n = 2; n < 22; n++) { await update(n); await ev(`new Promise(r => setTimeout(r, 500))`); } // sleep-ok: the updates are spread over 10 s, as a working agent's are
             const gone = await ev(`window.__gone`);
             check(gone === 0, `${at}: the card was taken out of the page ${gone} times in 10 s of updates`);
