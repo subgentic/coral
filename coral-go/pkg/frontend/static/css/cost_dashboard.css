@@ -603,11 +603,21 @@
     .cost-header-actions.has-computer-picker > :is(#cost-team, .team-picker-trigger) { grid-area: 1 / 3; }
     .cost-header-actions.has-computer-picker > [data-on-click="cost-refresh"] { grid-area: 1 / 4; }
     .cost-header-actions.has-computer-picker > #cost-export { grid-area: 1 / 5; }
+    /* At 768-1000 px with large text the five controls do not fit one line, and the grid pushed Period off the screen's left (task #27392): when the header is under 34rem
+       (rem grows with the text), Refresh and Export CSV take a second line under Computer and Team, and a Custom range's days a third. */
+    #cost-page > .cost-header { container: cost-head / inline-size; }
+    @container cost-head (max-width: 34rem) {
+        .cost-header-actions.has-computer-picker { grid-template-columns: auto minmax(6rem, 10rem) minmax(6rem, 10rem); } /* two rows as before: control height, 44 px on a touch screen */
+        .cost-header-actions.has-computer-picker > [data-on-click="cost-refresh"] { grid-area: 2 / 2; }
+        .cost-header-actions.has-computer-picker > #cost-export { grid-area: 2 / 3; }
+        .cost-header-actions.has-computer-picker > .cost-custom-range { grid-area: 3 / 1 / 4 / -1; }
+    }
 }
 @media (max-width: 767px) {
     #cost-dashboard-view .cost-header-actions.has-computer-picker {
         display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px;
         overflow: visible; height: auto; margin-inline: 12px;
+        padding-block-start: 4px; --cost-bar-rows: team-first; /* the focus ring (2 px outside a 1 px gap) of a first-row control is drawn whole, not under the sticky header above; cost_dashboard.js puts Period after Team when --cost-bar-rows is set, so Tab goes row by row (task #27392) */
     }
     #cost-computer-pick { grid-area: 1 / 1; }
     #cost-computer-pick + #cost-team, #cost-computer-pick + #cost-team + .team-picker-trigger { grid-area: 1 / 2; }
