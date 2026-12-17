@@ -7,6 +7,7 @@ import { whenText } from './when_text.js';
 import { note } from './nav.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
+const { keepPlace } = await importOnce('./keep_place.js');
 import { formatLastSeen } from './server_status.js';
 import { loadStyles } from './lazy_styles.js';
 import { isCloud } from './server_base.js';
@@ -321,12 +322,15 @@ export function drawQueueTab() {
     // a table drawn again under a Kick waiting for its second press would take the press away: keep the one on screen
     if (drawnAs === drawnView && document.querySelector('#queue-tab-body .queue-sure')) return;
     const keep = document.activeElement?.closest?.('.queue-res-tabs') ? document.activeElement.id : '';
-    const box = scroller(host), top = box.scrollTop;
-    drawn = sig; drawnView = drawnAs;
-    host.replaceChildren(...parts);
-    box.scrollTop = top;
-    if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
-    drawNav();
+    const replace = () => {
+        drawn = sig; drawnView = drawnAs;
+        host.replaceChildren(...parts);
+        if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
+        drawNav();
+    };
+    // Polls retain the row being read; choosing another resource starts its own view.
+    if (drawnAs === drawnView) keepPlace(host, replace);
+    else replace();
 }
 
 export function showQueueTab() {

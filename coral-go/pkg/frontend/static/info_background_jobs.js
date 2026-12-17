@@ -4,6 +4,8 @@ import { state } from './state.js';
 import { serverFetch, currentServer, isCloud, isLocalServer } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { copyText } from './utils.js';
+import { importOnce } from './import_once.js';
+const { keepPlace } = await importOnce('./keep_place.js');
 
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, ...(text === undefined ? {} : { textContent: text }) });
 const running = j => ['running', 'starting'].includes(j.status);
@@ -57,7 +59,7 @@ function draw() {
     drawn = signature;
     body.replaceChildren();
     for (const j of (all ? jobs : jobs.slice(0, 10))) {
-        const active = opened === j.id, row = el('div', 'info-bg-job'); row.dataset.job = String(j.id);
+        const active = opened === j.id, row = el('div', 'info-bg-job'); row.dataset.job = String(j.id); row.dataset.placeKey = String(j.id);
         const button = el('button', 'list-row info-bg-row'); button.id = `info-bg-row-${j.id}`; button.type = 'button'; button.title = j.command || j.description;
         button.setAttribute('aria-expanded', String(active)); button.setAttribute('aria-controls', `info-bg-detail-${j.id}`);
         const top = el('span', 'info-bg-top'), chev = document.querySelector('#info-sec-reminders-toggle .info-chev').cloneNode(true);
@@ -116,7 +118,7 @@ async function refresh() {
         if (!answer || !Array.isArray(answer.jobs)) { drawn = ''; section.hidden = false; body.replaceChildren(el('p', 'info-bg-note', 'Background jobs could not be read.')); count.textContent = ''; return; }
         view.quality = answer.quality;
         jobs = answer.jobs.filter(j => Number.isSafeInteger(j.id) && j.id > 0).map(j => ({ ...j, _tail: jobs.find(old => old.id === j.id)?._tail }));
-        draw(); await readTail();
+        keepPlace(body, draw); await readTail();
     } catch { if (gen === generation && visible()) { drawn = ''; section.hidden = false; body.replaceChildren(el('p', 'info-bg-note', 'Background jobs could not be read.')); } }
     finally { if (gen === generation) busy = false; }
 }
