@@ -1,6 +1,7 @@
 /* Live view mode: persisted Chat/Terminal choice, application and terminal prefetch. Moved from live_chat.js (#8353). */
 
 import { state } from './state.js';
+import { setTerminalToggleHint } from './terminal_leave_key.js';
 import { fitTerminal, refreshTerminal } from './xterm_renderer.js';
 import { loadXterm, xtermReady } from './vendor_loader.js';
 import { fireAgentView } from './agent_view.js';
@@ -64,7 +65,7 @@ export function applyLiveViewMode(override) {
     if (sw) {
         const to = mode === 'chat' ? 'terminal' : 'chat', word = 'Show ' + to;
         sw.hidden = !canChat;
-        sw.title = word;
+        setTerminalToggleHint(sw, word);
         sw.setAttribute('aria-label', word);
         const ic = sw.querySelector('.material-icons'); if (ic && ic.textContent !== to) ic.textContent = to;
         const tx = sw.querySelector('.live-view-switch-text'); if (tx && tx.textContent !== word) tx.textContent = word;
@@ -72,9 +73,10 @@ export function applyLiveViewMode(override) {
     // The header's one switch icon (task #26822): the view it goes to, hidden where the switch is not offered (a plain terminal).
     const swi = document.getElementById('live-view-switch-icon');
     if (swi) {
-        const to = mode === 'chat' ? 'Terminal' : 'Chat', word = `Switch to ${to}`, title = `${word} (Ctrl+\`)`;
+        const to = mode === 'chat' ? 'Terminal' : 'Chat', word = `Switch to ${to}`;
         swi.hidden = !canChat;
-        if (swi.title !== title) { swi.title = title; swi.setAttribute('aria-label', word); }
+        setTerminalToggleHint(swi, word);
+        if (swi.getAttribute('aria-label') !== word) swi.setAttribute('aria-label', word);
         swi.querySelector('.lvs-to-terminal').toggleAttribute('hidden', mode !== 'chat'); // an SVG element has no .hidden property
         swi.querySelector('.lvs-to-chat').toggleAttribute('hidden', mode === 'chat');
     }
