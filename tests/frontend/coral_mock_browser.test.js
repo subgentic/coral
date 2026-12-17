@@ -21,9 +21,9 @@ if (process.platform === 'win32') { console.log('SKIPPED: coral_mock starts POSI
         await Page.enable(); await Runtime.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-live-view-mode', 'chat')` });
         await Page.navigate({ url: run.base_url + '/' }); await Page.loadEventFired(); await coralReady();
-        await waitFor(row('!!r && !r.starting'), 'the mock agent is in the live list', { timeout: 40000 });
+        await waitFor(row('!!r && !r.starting'), 'the mock agent is in the live list');
         await ev(`window.selectLiveSession(${JSON.stringify(a.session_name)}, 'claude', ${id}, 'local'); true`);
-        const shows = (text, what) => waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`, what, { timeout: 20000 });
+        const shows = (text, what) => waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`, what);
 
         const said = await mock.push(run.run, 'a1', { verb: 'say', text: 'control says **bold words** here' });
         assert.match(said.id, /^[0-9a-f-]{36}$/, 'say answers with the entry id');
@@ -31,12 +31,12 @@ if (process.platform === 'win32') { console.log('SKIPPED: coral_mock starts POSI
         await mock.push(run.run, 'a1', { verb: 'user', text: 'and a person says hello' });
         await shows('and a person says hello', 'the pushed turn of a person');
         const tool = await mock.push(run.run, 'a1', { verb: 'tool', command: 'echo from-control', output: 'tool-output-marker', delay_ms: 100 });
-        await waitFor(`!!document.querySelector('[data-tool-use-id="${tool.id}"]')`, 'the tool call row with the returned id', { timeout: 20000 });
+        await waitFor(`!!document.querySelector('[data-tool-use-id="${tool.id}"]')`, 'the tool call row with the returned id');
 
         await mock.push(run.run, 'a1', { verb: 'ask', kind: 'question' });
-        await waitFor(row('!!r?.waiting_for_input'), 'the question makes the agent wait for the person', { timeout: 20000 });
+        await waitFor(row('!!r?.waiting_for_input'), 'the question makes the agent wait for the person');
         await mock.push(run.run, 'a1', { verb: 'idle' });
-        await waitFor(row('!!r && !r.waiting_for_input'), 'idle dismisses the menu', { timeout: 20000 });
+        await waitFor(row('!!r && !r.waiting_for_input'), 'idle dismisses the menu');
 
         await assert.rejects(mock.push(run.run, 'nobody', { verb: 'idle' }), /no agent nobody/);
         const folder = run.run;
