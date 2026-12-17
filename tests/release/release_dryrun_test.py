@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
 """The pre-tag dry run (#8642) runs exactly the checks release.yml's resolve step runs: every self-test line of that step must be in release-dryrun.yml,
-and the dry run may add only the provenance record and the workflow lint. Run from anywhere: python3 tests/release/release_dryrun_test.py"""
+and the dry run may add only the provenance record, the workflow lint and the DevOps tool tests in DRYRUN_ONLY. Run from anywhere: python3 tests/release/release_dryrun_test.py"""
 import os
 import re
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 WF = os.path.join(ROOT, ".github", "workflows")
+# Checks the dry run may run that release.yml's resolve step does not. Any other extra check is a difference.
+DRYRUN_ONLY = {
+    "tests/release/release_provenance.py": "the provenance record has its own step in release.yml",
+    "tests/release/workflows_lint.py": "lints the workflow files before a tag",
+    "tests/release/release_dryrun_test.py": "this test",
+    # land-main.sh and cask.sh are DevOps tools run before and after a tag (#27008): their tests read
+    # origin/main, which a tag build does not check out, so they belong in the dry run only (#27494).
+    "tests/release/land_main_test.sh": "tests tools/devops/land-main.sh, which reads origin/main",
+    "tests/release/cask_test.sh": "tests tools/devops/cask.sh, which reads origin/main",
+}
 CHECK = re.compile(r"^\s*(?:bash|python3(?: -I)?) (tests/release/[\w.]+)")
 
 
@@ -41,7 +51,7 @@ def main():
         if r not in dry:
             bad.append(f"release.yml's resolve step runs {r}, the dry run does not")
     for d in dry:
-        if d not in rel and d not in ("tests/release/release_provenance.py", "tests/release/workflows_lint.py", "tests/release/release_dryrun_test.py"):
+        if d not in rel and d not in DRYRUN_ONLY:
             bad.append(f"the dry run runs {d}, which release.yml's resolve step does not")
     if len(rel) < 15:
         bad.append(f"only {len(rel)} checks found in release.yml's resolve step: the parser is stale")
