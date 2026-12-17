@@ -77,6 +77,21 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const shown = (await order()).filter(k => before.includes(k));
                 assert.deepEqual(shown, before.filter(k => shown.includes(k)), w + 'the chats keep the order the reader sees');
             }
+            // 3. the chat under the resting pointer leaves (archived elsewhere): the next row stays where it was (task #27214: the pointed row was the only one kept, so with it gone the list kept its old scroll number and shifted)
+            if (!mobile) {
+                const w = at + 'the pointed chat leaves: ';
+                const p = await ev(`(() => { const s = ${SC}, top = (s === document.scrollingElement ? 0 : s.getBoundingClientRect().top) + 250, i = ${ROWS}.findIndex(x => x.getBoundingClientRect().top > top && /:c\\d\\d$/.test(${KEY('x')})), r = ${ROWS}[i], b = r.getBoundingClientRect(); return { key: ${KEY('r')}, next: ${KEY(`${ROWS}[i + 1]`)}, x: Math.round(b.left + 40), y: Math.round(b.top + b.height / 2) }; })()`);
+                await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y });
+                assert.equal((await rowAt(p.x, p.y))?.key, p.key, w + 'the pointer rests on it');
+                const was = await topOf(p.next);
+                // it leaves and nothing comes in its place (a new chat would take its slot in the order kept under the pointer): the list is read again, as after a post
+                await ev(`(() => { window.__chats = window.__chats.filter(c => c.session_id !== ${JSON.stringify(p.key.split(':').pop())}); window.__clock += 21000; return import(${MOD} + 'sidebar_groups.js').then(g => { g.refreshGroupTable('hub-inbox'); return true; }); })()`);
+                await waitFor(`!${ROWS}.some(r => ${KEY('r')} === ${JSON.stringify(p.key)})`, w + 'the list is drawn without it', 15000);
+                await ev(framesJs(6));
+                assert.equal(await topOf(p.key), null, w + 'it is off the list');
+                const now = await topOf(p.next);
+                assert.ok(now != null && Math.abs(now - was) <= SLACK, w + 'the next chat stays where it was: ' + JSON.stringify({ next: p.next, was, now }));
+            }
         }
         console.log('PASS All chats does not re-sort under a resting pointer or a scrolled reader');
     } finally { await client.close(); }
