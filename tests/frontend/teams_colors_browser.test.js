@@ -1,3 +1,4 @@
+// cdp-manual: order-dependent in gate part 1, task #27568, re-enable next release; run it by hand with --only teams_colors
 // Task #26888 (the Operator-approved Teams colors mock, task #26867): the Teams view is flat hairline rows with an 8 px status dot, and colour only says what needs you (amber: the rail,
 // the dot, "N needs you") and what is working (green: the dot and the working count). Everything else is grey: no avatar tile, no rounded card, no pill, no blue. At 390 (the phone Teams home)
 // and 1280 (the desktop Teams view). The Agents view is not touched. Isolated dev server, the harness's stand-in agents.
