@@ -194,9 +194,8 @@ func TestBoardIDsStrictAgentChecks(t *testing.T) {
 	assert.Len(t, ids, 2, "the Operator's launch started a second 'team'")
 }
 
-// Default mode: an agent's new_board for a taken name goes through and is recorded in the
-// identity report's agent_operator_calls.
-func TestAgentNewBoardRecordedInDefaultMode(t *testing.T) {
+// Default mode too: an agent's launch starts no team (#27222), a taken name with new_board included.
+func TestAgentNewBoardRefusedInDefaultMode(t *testing.T) {
 	srv, ts, dir := strictServer(t, false)
 	ctx := context.Background()
 	b, err := srv.boardStore.CreateBoard(ctx, "team", "Operator")
@@ -214,7 +213,8 @@ func TestAgentNewBoardRecordedInDefaultMode(t *testing.T) {
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	resp.Body.Close()
-	assert.Equal(t, http.StatusOK, resp.StatusCode)
-	calls := srv.identity.Report()["agent_operator_calls"].(map[string]int64)
-	assert.EqualValues(t, 1, calls["claude-"+sid+" POST /api/sessions/launch new_board"], calls)
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	named, err := srv.boardStore.BoardsLabelled(ctx, "team")
+	require.NoError(t, err)
+	assert.Len(t, named, 1, "no second board")
 }

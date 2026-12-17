@@ -294,8 +294,12 @@ func TestAnAgentsLaunchIsNotStartedInAutoByDefault(t *testing.T) {
 	}
 	team := func(agentCaller bool, member map[string]any) string {
 		t.Helper()
-		b, _ := json.Marshal(map[string]any{"board_name": "ag" + strings.ReplaceAll(t.Name(), "/", "") + fmt.Sprint(len(member)), "new_board": true, "working_dir": parentDir, "agent_type": at.Claude,
-			"agents": []map[string]any{member}})
+		body := map[string]any{"board_name": "ag" + strings.ReplaceAll(t.Name(), "/", "") + fmt.Sprint(len(member)), "new_board": true, "working_dir": parentDir, "agent_type": at.Claude,
+			"agents": []map[string]any{member}}
+		if agentCaller {
+			onOwnTeam(t, ss, h.bs, parent, body)
+		}
+		b, _ := json.Marshal(body)
 		req := httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))
 		if agentCaller {
 			req = asAgent(req)

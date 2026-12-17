@@ -72,11 +72,11 @@ func TestLaunchTeamSavesTheTeamsWorkers(t *testing.T) {
 		r := newOrchRig(t)
 		r.usualBoard()
 		before := len(r.term.sentCommands())
-		status, out := launch(r, "wk-agent", map[string]any{"workers": workers(r)}, r.tok["Orchestrator"])
+		status, out := launch(r, "wk-agent", map[string]any{"workers": workers(r), "board_id": orchBoard}, r.tok["Orchestrator"])
 		assert.Equal(t, http.StatusForbidden, status, "%v", out)
 		assert.Equal(t, "operator_only", out["code"])
 		assert.Len(t, r.term.sentCommands(), before, "nothing started")
-		got, _ := r.h.bs.ListWorkers(ctx, "wk-agent")
+		got, _ := r.h.bs.ListWorkers(ctx, orchBoard)
 		assert.Empty(t, got)
 	})
 	t.Run("a bad worker refuses the launch before anything is written", func(t *testing.T) {
