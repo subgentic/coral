@@ -1,6 +1,6 @@
 package main
 
-// Raw-input mode for input-fidelity tests (tests/stress/run_input_fidelity.sh).
+// Raw-input mode for input-fidelity tests (tests/stress/run_send_after_restart.sh).
 //
 // With MOCK_AGENT_RAW_DIR set, the mock reads its terminal the way an agent TUI does: stdin in
 // raw mode (no line editing, no echo, Ctrl-C is a byte, not a signal), and bracketed paste

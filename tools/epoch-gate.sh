@@ -45,20 +45,7 @@ ts(){ echo "[$(date -u +%H:%M:%S)] $*"; }
 ts start
 nice -n 10 ionice -c3 go vet ./... && echo vet-ok
 ts vet done
-# The person at a terminal: coral-board join, post and read as the signed Operator against a fresh prod server
-# (tests/release/operator_cli_smoke.sh; v1.4.72's refusal of the Operator's own command line was caught only by
-# the release smoke). A random high port, as epoch is shared.
-if [ -z "${GO_ONLY:-}" ] && [ -f ../tests/release/operator_cli_smoke.sh ]; then
-  OB=$(mktemp -d "$N/coralgo-tmp/opbin.XXXXXX")
-  if nice -n 10 ionice -c3 go build -tags fts5 -o "$OB/" ./cmd/coral ./cmd/coral-board > ../opsmoke.log 2>&1 && \
-     TMPDIR=$N/coralgo-tmp nice -n 10 ionice -c3 bash ../tests/release/operator_cli_smoke.sh "$OB" $((20000 + RANDOM % 20000)) >> ../opsmoke.log 2>&1; then
-    tail -1 ../opsmoke.log
-  else
-    echo "operator_cli_smoke FAILED:"; tail -8 ../opsmoke.log
-  fi
-  rm -rf -- "$OB"
-  ts operator cli smoke done
-fi
+# The Operator-CLI smoke (coral-board join, post and read as the signed Operator, no agent variables) is tests/release/smoke_standard_linux.py, which every release runs (task #27579).
 # One shared node_modules for the team's checks, refreshed when package.json changes.
 NM=$N/coralgo-cache/frontend
 [ -z "${GO_ONLY:-}" ] && mkdir -p $NM && if ! cmp -s ../tests/frontend/package.json $NM/package.json; then cp ../tests/frontend/package.json $NM/ && (cd $NM && npm install --no-audit --no-fund --no-package-lock >/dev/null 2>&1); fi

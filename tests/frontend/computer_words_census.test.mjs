@@ -36,7 +36,7 @@ const KEEP = [
     ['editions.js', 'multi-server-hub'],                              // the address of a docs page, not a word on screen
     ['analytics_info.js', 'an SSH host or an MCP server'],            // an MCP server is a tool server an agent calls, not a linked computer (task #25490's External API calls card, task #25531)
 ];
-const KEEP_TEMPLATE = ['MCP servers', 'Board Server', 'Lost connection to server', 'build server, test runner'];
+const KEEP_TEMPLATE = ['MCP servers', 'Lost connection to server', 'build server, test runner'];
 
 const bad = [];
 const attrless = s => s.replace(/\b(?:class|id|for|name|value|href|data-[\w-]+|aria-controls|aria-labelledby|type|role)=\\?["'][^"']*\\?["']/g, '');

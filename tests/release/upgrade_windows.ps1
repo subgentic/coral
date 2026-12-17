@@ -5,7 +5,7 @@
   rollback is exercised for real.
 
 .DESCRIPTION
-  Like tests/release/upgrade_linux.sh and upgrade_macos.sh it runs the Go tests in coral-go/internal/updater/apply (windows_real_test.go) with the two
+  It runs the Go tests in coral-go/internal/updater/apply (windows_real_test.go) with the two
   releases' packages. What it checks:
 
     - old MSI -> new MSI: a major upgrade by Windows Installer; the old product replaced, the new coral.exe in place (--version), the high-water

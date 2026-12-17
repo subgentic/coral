@@ -38,7 +38,7 @@ Nothing here needs the tag; do not promote to test the updater (it would approve
 
 1. `tests/release/update_real.sh --from v2.0.0 --to v2.0.1 --check-only` on any Mac: finding, verification, staging, the refusals.
 2. The whole script on a GitHub-hosted macOS runner (or a spare Mac with `--throwaway-machine`): the install and the restart with the tmux agent through it.
-3. Linux (tarball): `tests/release/update_rehearsal.sh` runs the chain against a fake GitHub and Sigstore with the real server and the real apply (update, tampered, wrong version, unhealthy, crash, and the person's start), and `tests/release/upgrade_linux.sh OLD.tar.gz NEW.tar.gz VERSION` runs the apply's real steps on the two released tarballs. There is no real-GitHub Linux script yet: the same flow as `update_real.sh` with the tarball unpacked to a folder of its own and `coral` started directly would be the next piece (the updater restarts a Linux Coral from its run record, which a script's own start provides), run on epoch or a Linux runner, never on the operator's machine.
+3. Linux (tarball): `tests/release/update_rehearsal.sh` runs the chain against a fake GitHub and Sigstore with the real server and the real apply (update, tampered, wrong version, unhealthy, crash, and the person's start), and `tests/release/update_real_linux.sh` runs the chain with real releases on a Linux runner (the hand-run `upgrade_linux.sh` was removed by task #27579).
 4. Windows is covered by `tests/release/upgrade_windows.ps1` on a runner (MSI; the apply needs the person's UAC).
 
 ## Known limits

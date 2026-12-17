@@ -477,14 +477,6 @@
       "coral-go/pkg/frontend/static/css/fonts.css",
       "coral-go/pkg/frontend/static/platform/native.js"
     ],
-    "font_size_units.test.mjs": [
-      "), f).replace(/^coral-go\\/pkg\\/frontend\\//, /**",
-      "coral-go/internal/auth/**",
-      "coral-go/pkg/frontend/**"
-    ],
-    "forced_colors_census.test.mjs": [
-      "coral-go/pkg/frontend/static/css/forced-colors.css"
-    ],
     "form_row_census.test.mjs": [
       "coral-go/pkg/frontend/static/css/components.css"
     ],
@@ -519,7 +511,7 @@
     ],
     "hub_pages_theme_browser.test.js": [
       "coral-go/pkg/frontend/static/theme_init.js",
-      "coral-go/pkg/frontend/templates/cloud/${page}.html"
+      "coral-go/pkg/frontend/templates/cloud/**"
     ],
     "hub_user_ui_browser.test.js": [
       "coral-go/agent_docs/hub.md",
@@ -563,7 +555,7 @@
       "coral-go/pkg/frontend/static/sidebar_groups.js"
     ],
     "inbox_goals_done_read.test.mjs": [
-      "coral-go/pkg/frontend/static/${name}.js"
+      "coral-go/pkg/frontend/static/**"
     ],
     "inbox_last_seen.test.mjs": [
       "coral-go/pkg/frontend/static/inbox_last_seen.js",

@@ -82,13 +82,13 @@ func TestMacBuildAndSwapWithTheRealTools(t *testing.T) {
 	assert.Equal(t, "1.4.125", back)
 }
 
-// The real upgrade from the previous release, in CI (tests/release/upgrade_macos.sh sets these from the two signed releases): the previous
+// The real upgrade from the previous release, by hand (set these from the two signed releases; update_real.sh is the chain CI runs): the previous
 // release's app is installed in a temp folder, the new release's image goes through Build and the REAL signature, signer, Gatekeeper and
 // notarization checks, then the swap and the rollback. Skipped without them. The app is not started (a CI runner has no session for it).
 func TestRealUpgradeFromThePreviousRelease(t *testing.T) {
 	oldApp, newDMG, team, version := os.Getenv("CORAL_APPLY_OLD_APP"), os.Getenv("CORAL_APPLY_NEW_DMG"), os.Getenv("CORAL_APPLY_TEAM_ID"), os.Getenv("CORAL_APPLY_NEW_VERSION")
 	if oldApp == "" || newDMG == "" || team == "" || version == "" {
-		t.Skip("set CORAL_APPLY_OLD_APP, CORAL_APPLY_NEW_DMG, CORAL_APPLY_TEAM_ID and CORAL_APPLY_NEW_VERSION (tests/release/upgrade_macos.sh)")
+		t.Skip("set CORAL_APPLY_OLD_APP, CORAL_APPLY_NEW_DMG, CORAL_APPLY_TEAM_ID and CORAL_APPLY_NEW_VERSION from the two signed releases")
 	}
 	apps := t.TempDir()
 	install := filepath.Join(apps, "Coral.app")

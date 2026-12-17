@@ -20,7 +20,6 @@ export const CARDS = {
     'coral-live-card': 'regular', // local Live controls and persistent attention (#21030)
     'alp-card': 'regular', // one agent's Live state on its Live page: live since, Stop and Pause (task #25884)
     'computer-card': 'regular',       // why a computer cannot be read, with the next step (#20207)
-    'inbox-saved-card': 'none',       // the Saved folder's files and messages (#19833)
     'launch-computer-card': 'regular', // a computer to launch on, in the Hub's Which computer? step (#15014)
     'chief-check-card': 'regular',    // Chief's sources, checks and trigger summaries
     'goal-card': 'regular',           // the New goal screen's Guide and examples (#12724)
@@ -29,10 +28,8 @@ export const CARDS = {
     'tool-card': 'dense',             // a tool call in the chat
     'machine-health-card': 'dense',   // a machine's health row in About
     'start-card': 'regular',          // a first-visit choice in an empty state (Automations)
-    'cost-card': 'regular',           // an Analytics figure
     'lw-card': 'regular',             // the Analytics Limit waits card (#21020)
     'an-card': 'regular',             // a card of the Analytics tabs and the Overview (task #24410's layout)
-    'atab-card': 'regular',           // a chart or table of the Usage, Operator interaction and Team communication tabs
     'eff-card': 'regular',            // an efficiency figure
     'prompt-inspection-card': 'regular',
     'team-link-card': 'regular',      // the Link team dialog's form

@@ -94,5 +94,21 @@ for (const [file, kinds] of Object.entries(allow)) {
     }
 }
 assert.deepEqual(problems, [], '\n' + problems.join('\n'));
+
+// No font size in px anywhere, not even in the list or the exempt files (#4344, merged here from font_size_units.test.mjs by task #27579): a px size does not follow the browser's text size, so on a
+// phone with a larger text size the app's own text stayed small. This also reads the sign-in and create-password page, a Go template with its own inline CSS in internal/auth (#4360). xterm and the
+// canvas take their size from the terminal font setting in script, so a line that names xterm or fontSize is not read.
+const PX = /font-size:\s*[0-9.]+px|font:\s*(?:[0-9]+\s+)?[0-9.]+px/;
+const auth = path.join(root, 'coral-go/internal/auth');
+const pxFiles = [...walk(path.join(fe, 'static')), ...walk(path.join(fe, 'templates'))].filter(f => /\.(css|js|html)$/.test(f))
+    .concat(fs.readdirSync(auth).filter(n => n.endsWith('.go') && !n.endsWith('_test.go')).map(n => path.join(auth, n)));
+const px = [];
+for (const f of pxFiles) {
+    const rel = path.relative(root, f).split(path.sep).join('/');
+    fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        if (PX.test(line) && !/xterm|fontSize/.test(line)) px.push(`${rel}:${i + 1}: ${line.trim().slice(0, 110)}`);
+    });
+}
+assert.deepEqual(px, [], `text sized in px (use rem: px / 16, or a var(--fs-*) token):\n${px.slice(0, 30).join('\n')}`);
 const total = Object.values(found).reduce((a, k) => a + Object.values(k).reduce((x, y) => x + y, 0), 0);
 console.log(`font_literal_census: ok (${total} literal font sizes and families left in the list, in ${Object.keys(found).length} files)`);

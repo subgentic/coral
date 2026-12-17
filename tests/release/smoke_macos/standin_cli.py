@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""A stand-in agent CLI for tests/release/smoke_macos.sh (set as cli_path_claude).
+"""A stand-in agent CLI for the release smokes (smoke_linux.sh, update_real.sh, update_real_linux.sh; set as cli_path_claude).
 
 It does what Claude Code does for a multi-select question, and nothing else: it fires the Coral hooks named in
 its --settings file (PreToolUse, PermissionRequest for AskUserQuestion), draws the question on its terminal

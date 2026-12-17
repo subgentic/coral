@@ -203,7 +203,7 @@ func TestExtractRefusesWhatIsNotARightLicensesTree(t *testing.T) {
 	assert.Error(t, err, "more files than allowed")
 }
 
-// The release tarball as published (tests/release/upgrade_linux.sh and CORAL_APPLY_NEW_TARBALL give its path; a developer can point it at any
+// The release tarball as published (CORAL_APPLY_NEW_TARBALL gives its path; a developer can point it at any
 // coral-linux-<arch>-<version>.tar.gz): it unpacks under the real limits and the folder it makes passes the folder checks.
 func TestTheRealReleaseTarballUnpacksAndIsCorals(t *testing.T) {
 	pkg := os.Getenv("CORAL_APPLY_REAL_TARBALL")

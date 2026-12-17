@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The dashboard suites that pin a model picker (settings_html_pin, dialog_requests_golden) name the built-in models from tests/frontend/fixtures/builtin_model_names.json when
+// The dashboard suites that pin a model picker (dialog_requests_golden) name the built-in models from tests/frontend/fixtures/builtin_model_names.json when
 // they replace a CLI's leftover list (helpers/known_models.js). That table must be the server's own: a built-in model renamed here and not there would otherwise pass those pins.
 func TestBuiltinNamesMatchTheTestFixture(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "frontend", "fixtures", "builtin_model_names.json"))

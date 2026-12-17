@@ -177,16 +177,8 @@ jobs:
           bash installers/third-party-notices.sh dist/linux/licenses "${bins[@]}"
           bash tests/release/verify_notices.sh dist/linux/licenses "${bins[@]}"
 
-      - name: Smoke test package on Ubuntu 22.04
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          set -euo pipefail
-          package="$PWD/dist/linux"
-          docker run --rm --network none --platform "linux/$ARCH" -v "$package:/pkg:ro" ubuntu:22.04 /pkg/coral -h
-          docker run --rm --network none --platform "linux/$ARCH" -v "$package:/pkg:ro" ubuntu:22.04 /pkg/launch-coral -h
-          docker run --rm --network none --platform "linux/$ARCH" -v "$package:/pkg:ro" ubuntu:22.04 /pkg/coral-board workflow --help
-
+      # The programs are static: the scratch container (no libc at all) starts the server, runs coral-board join/post/read as the Operator, launch-coral -h and
+      # coral-board workflow --help. (An Ubuntu 22.04 step that ran the same three -h was a weaker copy of this; removed by task #27579.)
       - name: Verify server and board commands without shared libraries
         run: python3 tests/release/smoke_standard_linux.py dist/linux ${{ matrix.arch }}
 
@@ -682,21 +674,14 @@ jobs:
           cp -R dist/macos/tmux-licenses "$APP/Contents/Resources/tmux-licenses"
           # In the bundle before it is signed and notarized, never after (that would break the seal).
           cp -R dist/macos/licenses "$APP/Contents/Resources/licenses"
-          bins=(); for b in $COMMANDS $GUI_COMMANDS; do bins+=("$APP/Contents/MacOS/$b"); done
-          bash tests/release/verify_notices.sh "$APP/Contents/Resources/licenses" "${bins[@]}"
+          # The notices were checked per architecture and compared (diff -qr) in "Merge and verify universal binaries"; this is a copy of those files (task #27579).
           sed "s/VERSION_PLACEHOLDER/${VERSION}/g" tools/Info.plist > "$APP/Contents/Info.plist"
           [ -f Coral.icns ] && cp Coral.icns "$APP/Contents/Resources/AppIcon.icns"
           cp installers/install-cli.sh "$APP/Contents/MacOS/install-cli.sh"
           chmod +x "$APP/Contents/MacOS/install-cli.sh"
-          tests/release/verify_standard_bundle.sh "$APP/Contents/MacOS"
-          tests/release/verify_no_fake_identity.sh "$APP/Contents/MacOS"
-
-      - name: Smoke test Coral.app
-        env:
-          SMOKE_EXPECT_DROPBOX_KEY: "1" # the build's Dropbox app key must reach /api/dropbox/status (#15065, #15071)
-        run: |
+          # The payload checks (verify_standard_bundle, verify_no_fake_identity) ran on dist/macos, which this is a copy of, and run again on the signed app below; the
+          # unsigned app's smoke is the signed app's smoke without the webview, and signing is required (task #27579 removed both copies).
           chmod +x tools/test-macos-app.sh
-          CI=true tools/test-macos-app.sh dist/Coral.app
 
       - name: Import signing certificate
         env:
