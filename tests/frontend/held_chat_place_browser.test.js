@@ -118,7 +118,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             words+='Long assistant text with **markdown** and detail. '.repeat(80)+'\\n\\n';
             bubble.innerHTML=renderMarkdown(words,CHAT_MARKDOWN,'chat');
             await new Promise(r=>setTimeout(r,50));
-            measurements.push({...read(),gap:pane.scrollHeight-pane.clientHeight-pane.scrollTop});
+            measurements.push({...read(),gap:pane.scrollHeight-pane.clientHeight-pane.scrollTop,tall:bubble.offsetHeight>pane.clientHeight,top:bubble.getBoundingClientRect().top-pane.getBoundingClientRect().top});
         }
         stream.push({pinned,initial,measurements});
     }
@@ -205,7 +205,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
    for(const run of result.stream)for(const sample of run.measurements){
     assert.equal(sample.pane,run.initial.pane,`${width}: streaming pane top`);
     assert.equal(sample.composer,run.initial.composer,`${width}: streaming composer top`);
-    if(run.pinned)assert.ok(Math.abs(sample.gap)<=1,`${width}: streaming follows at bottom`);
+    if(run.pinned&&sample.tall)assert.ok(Math.abs(sample.top)<=1,`${width}: a streaming reply taller than the pane stops at its first line (task #27265)`);
+    else if(run.pinned)assert.ok(Math.abs(sample.gap)<=1,`${width}: streaming follows at bottom`);
     else assert.equal(sample.anchor,run.initial.anchor,`${width}: streaming leaves scrolled-up anchor`);
     assert.ok(sample.focus,`${width}: streaming keeps composer focus`);
    }
