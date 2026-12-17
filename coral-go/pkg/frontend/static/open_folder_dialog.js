@@ -83,6 +83,8 @@ async function showFolderActions(path, server) {
 }
 
 export async function submit() {
+    // The button is off while this computer cannot take a folder (offline, no launch permission) or while one is being sent: Enter in the box is the same press and does nothing then (task #27190).
+    if (document.getElementById('open-folder-submit')?.disabled) return;
     const input = document.getElementById('open-folder-dir');
     const err = document.getElementById('open-folder-error');
     const path = (input?.value || '').trim();

@@ -38,6 +38,8 @@ const fs = require('node:fs');
             check(menu.has && !menu.off, at + `the remote computer's menu offers Open folder: ${JSON.stringify(menu)}`);
             await shot(`open-folder-remote-menu-${w}`);
             if (menu.has) {
+                // the list can redraw (and close the menu) as the computers' folders load: open it again until the item is drawn
+                await waitFor(`(() => { const row = [...document.querySelectorAll('[data-server-group="7"]')].find(e => e.getClientRects().length); const d = row && row.querySelector('details'); if (d && !d.open) row.querySelector('summary').click(); return !![...document.querySelectorAll('[data-server-group="7"] [data-server-launch="folder"]')].find(e => e.getClientRects().length); })()`, at + "the menu's Open folder is drawn", 8000);
                 await ev(`[...document.querySelectorAll('[data-server-group="7"] [data-server-launch="folder"]')].find(e => e.getClientRects().length).click(); true`);
                 await waitFor(shown('open-folder-modal'), at + 'the Open folder dialog', 6000);
                 await ev(`document.getElementById('open-folder-browse').click(); true`);
@@ -59,6 +61,15 @@ const fs = require('node:fs');
                 await ev(`document.getElementById('open-folder-browse').click(); true`);
                 await waitFor(`/proj-8/.test(document.getElementById('open-folder-browser-list').textContent)`, at + "Browse follows the chosen computer", 6000);
                 await shot(`open-folder-remote-pick-${w}`);
+                // Enter in the box is the Open button's press: while the computer cannot take a folder (offline) the button is off and Enter does nothing (#27190)
+                const setOnline = on => ev(`(async () => { const { state } = await import(${S} + 'state.js'); state.servers = state.servers.map(x => x.id === '8' ? { ...x, status: ${on ? "'online'" : "'offline'"}, online: ${on} } : x); const s = document.getElementById('open-folder-server'); s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+                await setOnline(false);
+                await waitFor(`document.getElementById('open-folder-submit').disabled`, at + 'the Open button is off while the computer is offline', 6000);
+                await ev(`window.__calls.length = 0; (async () => { const i = document.getElementById('open-folder-dir'); i.value = '~/proj-8'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
+                await ev(`new Promise(r => setTimeout(r, 80))`); // sleep-ok: waiting for a send that must NOT happen
+                check(!(await ev(`window.__calls.some(c => c.startsWith('POST'))`)), at + 'Enter does not send while the computer is offline');
+                await setOnline(true);
+                await waitFor(`!document.getElementById('open-folder-submit').disabled`, at + 'the Open button is back with the computer', 6000);
                 await ev(`(() => { document.getElementById('open-folder-dir').value = '~/proj-8'; document.getElementById('open-folder-submit').click(); return true; })()`);
                 await waitFor(`window.__calls.includes('POST 8 ~/proj-8')`, at + 'the folder is opened on the chosen computer', 6000);
                 const fits = await ev(`document.documentElement.scrollWidth <= innerWidth + 1`);
