@@ -175,6 +175,12 @@ func (s *Store) LinkLaunchedTeams(ctx context.Context, parent, child, actor stri
 	if parent == "" || child == "" || parent == child {
 		return errors.New("a launch link needs two different teams")
 	}
+	// Only a team that parent's launch reserved (ReserveTeamChild) is linked this way: never two teams that already existed (#27313, Security's note on #27312).
+	if recorded, ok, err := s.TeamParent(ctx, child); err != nil {
+		return err
+	} else if !ok || recorded != parent {
+		return fmt.Errorf("%w: %q was not started by %q", ErrNotLaunchedTeam, child, parent)
+	}
 	parentID, ok, err := s.CrossTeamID(ctx, parent)
 	if err != nil || !ok {
 		return fmt.Errorf("team %q has no cross-team id to link: %w", parent, errors.Join(err, errNoCrossTeamID))
@@ -202,6 +208,28 @@ func (s *Store) LinkLaunchedTeams(ctx context.Context, parent, child, actor stri
 }
 
 var errNoCrossTeamID = errors.New("no such team")
+
+// ErrNotLaunchedTeam is a launch link asked for between teams whose launch record does not say one started the other.
+var ErrNotLaunchedTeam = errors.New("not a team this team started")
+
+// UnlinkLaunchedTeams takes back LinkLaunchedTeams for a launch that started nobody: both entries go, and each changed list is logged. It takes the ids the link was written with, since the child's board may be gone.
+func (s *Store) UnlinkLaunchedTeams(ctx context.Context, parent, parentID, child, childID, actor string) error {
+	changes, err := s.ApplyLocalLinks(ctx, []LocalLinkEdit{
+		{Target: child, Sender: AllowedSender{CrossTeamID: parentID}, Remove: true},
+		{Target: parent, Sender: AllowedSender{CrossTeamID: childID}, Remove: true},
+	}, map[string]string{parent: parentID, child: childID})
+	if err != nil {
+		return err
+	}
+	for _, c := range changes {
+		before, _ := json.Marshal(nonNilList(c.Before))
+		after, _ := json.Marshal(nonNilList(c.After))
+		if err := s.AppendEditLog(ctx, c.Target, actor, settingCrossTeamAllowed, string(before), string(after)); err != nil {
+			log.Printf("board: could not log the removal of the launch link of %q: %v", c.Target, err)
+		}
+	}
+	return nil
+}
 
 // LaunchedPair reports whether from and target are linked by a team launch: EACH board's list holds the other's entry marked launched, so removing either entry (the Messaging tab, coral-board unlink) ends it.
 // It says nothing about the teams' switches; a caller still refuses a team the Operator turned off. Anything that cannot be read is not a pair.

@@ -33,6 +33,9 @@ func launchedEnv(t *testing.T) *attachEnv {
 
 func (e *attachEnv) link() {
 	e.t.Helper()
+	if _, ok, err := e.h.bs.TeamParent(context.Background(), "child"); err == nil && !ok { // only a team the parent's launch reserved is linked (#27313)
+		require.NoError(e.t, e.h.bs.ReserveTeamChild(context.Background(), "parent", "child", "seat", 5))
+	}
 	require.NoError(e.t, e.h.bs.LinkLaunchedTeams(context.Background(), "parent", "child", "Operator"))
 }
 
@@ -186,4 +189,19 @@ func TestALaunchLinkOpensNoGoalRequestAndIsLogged(t *testing.T) {
 	}
 	assert.Error(t, e.h.bs.LinkLaunchedTeams(context.Background(), "parent", "no-such-team", "Operator"))
 	assert.Error(t, e.h.bs.LinkLaunchedTeams(context.Background(), "parent", "parent", "Operator"))
+}
+
+// #27313 (Security's note on #27312): a launch link is written only between a team and one its own launch reserved, never between two teams that already existed.
+func TestALaunchLinkNeedsTheLaunchRecord(t *testing.T) {
+	e := launchedEnv(t)
+	ctx := context.Background()
+	err := e.h.bs.LinkLaunchedTeams(ctx, "parent", "child", "Operator")
+	assert.ErrorIs(t, err, board.ErrNotLaunchedTeam, "no record")
+	require.NoError(t, e.h.bs.ReserveTeamChild(ctx, "child", "parent", "seat", 5))
+	err = e.h.bs.LinkLaunchedTeams(ctx, "parent", "child", "Operator")
+	assert.ErrorIs(t, err, board.ErrNotLaunchedTeam, "the record is the other way round")
+	for _, b := range []string{"parent", "child"} {
+		_, total := e.marks(b)
+		assert.Zero(t, total, "nothing was written on %s", b)
+	}
 }

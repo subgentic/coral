@@ -179,6 +179,7 @@ POST /api/board/{project}/tasks/{taskID}/submit-review | (*BoardHandler).SubmitC
 POST /api/board/{project}/tasks/{taskID}/wait-on | (*BoardHandler).SetTaskWaitOn-fm
 POST /api/board/{project}/tasks/{taskID}/waive | (*BoardHandler).WaiveTaskRule-fm
 POST /api/board/{project}/team-templates | (*IntakeHandler).CreateAgentTemplate-fm
+POST /api/board/{project}/teams | (*SessionsHandler).LaunchLinkedTeam-fm
 POST /api/board/{project}/waits | (*BoardHandler).RegisterWait-fm
 POST /api/board/{project}/workers | (*BoardHandler).Workers-fm
 POST /api/board/{project}/workers/{name}/launch | (*SessionsHandler).LaunchWorker-fm
