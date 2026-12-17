@@ -12,6 +12,8 @@ export function keepGap(scroller, box) {
             if (scroller.clientHeight === h || bottom) { top = scroller.scrollTop + (bottom ? scroller.clientHeight - h : 0); pinned = bottom; }
         } else top = scroller.scrollTop + scroller.clientHeight - h;
     }, { passive: true });
+    // A jump made in code (Send goes to the latest post, #27242) is taken as the reader's place now: its scroll event can come after the box changed height and, not at the bottom, be ignored, so the old place came back.
+    scroller._keepGapJumped = () => { h = scroller.clientHeight; hb = box.offsetHeight; top = scroller.scrollTop; pinned = scroller.scrollHeight - top - h < 2; };
     scroller._keepGap = new ResizeObserver(() => {
         const n = scroller.clientHeight, nb = box.offsetHeight;
         if (nb && hb && nb !== hb && n !== h) {

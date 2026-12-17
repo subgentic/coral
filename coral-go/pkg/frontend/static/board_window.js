@@ -169,6 +169,9 @@ function wireBoardScroll(container) {
         else if (isPhoneLayout()) container.scrollTop += nextTop - screenTop; // folded keyboard chrome moves the list's top; keep the same message at its screen coordinate
         gone = false; screenTop = nextTop;
     }).observe(container);
+    // A picture that loads (or fails) late grows its post without resizing the box: a list that was at the latest post goes back to it (task #27242).
+    const late = e => { if (e.target?.tagName === 'IMG' && pinned && container.clientHeight) goLatest(container); };
+    container.addEventListener('load', late, true); container.addEventListener('error', late, true);
     container.addEventListener('scroll', () => {
         if (!container.clientHeight) return;
         pinned = atLatest(container); readTop = container.scrollTop;

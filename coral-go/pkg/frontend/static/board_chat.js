@@ -88,7 +88,7 @@ let _boardChatBoardTotal = 0;  // the whole board's count, beside the reader's o
 // The panel's Table lists the newest post first, as the Board page's does (task #22599, #22544): rows drawn newest to oldest, earlier ones load at the bottom, a new post goes in at the top and the pin follows the top. The Chat view stays oldest first.
 const _newestFirst = () => boardView() === 'table';
 const _atLatest = (el, flip = _newestFirst()) => flip ? el.scrollTop < 20 : el.scrollTop >= el.scrollHeight - el.clientHeight - 20;
-const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.scrollHeight; };
+const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.scrollHeight; el._keepGapJumped?.(); };
 /* The reader's place (task #27054, phone walk N2): the first row whose bottom is in view, and how far from the list's top. After the list is drawn again the list
  * scrolls by however far that row moved, so posts arriving above it (the Table, newest first) or a row redrawn above it (a reply count, a queue run) do not push the
  * text. The browser's own anchoring is off here: Safari has none, Chrome's loses its row when the list is rebuilt, and two would move it twice. */
@@ -726,7 +726,6 @@ async function _sendBoardChat(boardName) {
             if (inputEl.value.trim() === content) inputEl.value = '';
             pictures?.clear(); _boardChatReplyTo = null; setReplyStrip(inputEl, null);
             inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-            if (list && _stillFollowing(list)) { _goLatest(list); _notePlace(list); } // the emptied box can be taller than the draft was (a phone's wrapped placeholder)
             _loadBoardPanelChat(boardName);
         }
         if (out.pictures_not_saved) showToast(savedWords(out, ''), true); else announceNotice('Message sent');
