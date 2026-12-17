@@ -10,6 +10,16 @@ import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { inView } from './session_rows.js';
 import { quickPick } from './group_cards.js';
+
+// A team row's second line (task #27173): the newest message any of its agents sent or was sent (last_message of the live rows, which a computer reached through the Hub carries too), else the lead's goal.
+function teamPreview(lead, agents) {
+    let best = null;
+    for (const s of agents || []) {
+        const m = s.last_message, text = m && typeof m.text === 'string' ? m.text.replace(/\s+/g, ' ').trim() : '', at = Date.parse(m?.at) || 0;
+        if (text && (!best || at > best.at)) best = { at, role: m.role, text };
+    }
+    return best ? (best.role === 'user' ? `You: ${best.text}` : best.text) : sessionGoalText(lead);
+}
 let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
 function activityReady() {
     const activity = loadedModule('./team_activity.js');
@@ -86,7 +96,7 @@ function row(t) {
     const busy = awake.find(a => ['working', 'compacting'].includes(sessionStateInfo(a).key));
     const st = agentState(asking || busy || (awake.includes(s) ? s : awake[0]) || s);
     const lead = st.working || st.text === 'Ready' ? '' : esc(st.text) + ' · ';
-    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}><span class="phone-team-dot ${escapeAttr(dotClass(t.needs, st))}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(t.name)}</strong>${t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''}</span><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse">${lead}${pulseHtml(t)}</span></span></button>`;
+    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}><span class="phone-team-dot ${escapeAttr(dotClass(t.needs, st))}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(t.name)}</strong>${t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''}</span><span class="phone-team-summary">${esc(teamPreview(s, t.agents) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse">${lead}${pulseHtml(t)}</span></span></button>`;
 }
 // An agent's state on the phone's cards says what the desktop row says (session_state.js), not only Working or Ready: an agent asking a question says Needs input (task #26782), a failed last turn says so (task #26727).
 // Ready stays the word for a turn that ended and an idle agent; a state that needs you wears '!', a calm one '○'. text is the card's words; short is the team sheet's pill word.

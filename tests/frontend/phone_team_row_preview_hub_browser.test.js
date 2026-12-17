@@ -1,0 +1,32 @@
+// Task #27173 (Beta Tester 2 #27144): the Hub home's row for a team on a computer reached through the Hub said "No messages yet" although the team had posts. The row's second line was the lead agent's
+// goal only; a lead with no summary or first prompt (which is what a computer's live row carries when its agent has just started) left it empty. The line is now the team's newest message (the live rows'
+// last_message, "You: ..." for the person's words), then the lead's goal, then "No messages yet". The page is the Hub's (cloud mode, fake computers); 390 px.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { setupHubWorld, BASE } = require('./helpers/hub_world');
+const { coralReady } = require('./helpers/wait');
+
+const PATCH = `(() => {
+    const at = m => new Date(Date.now() - m * 60000).toISOString();
+    window.__hubSessionPatch = s => s.server !== 'm2' ? s : { ...s, board_project: 'remote-team', board_job_title: 'Orchestrator', board_is_orchestrator: true, summary: '', first_prompt: '',
+        last_message: { role: 'assistant', text: 'Merged the checkout fix and queued the release', at: at(3) } };
+})()`;
+
+(async () => {
+    for (const [label, w, h, mobile] of [['390', 390, 844, true]]) {
+        const { client, Page, Emulation, ev, waitFor } = await connect();
+        try {
+            await setupHubWorld({ client, Page, Emulation, width: w, height: h, mobile, hubFeed: true });
+            await Page.addScriptToEvaluateOnNewDocument({ source: PATCH });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
+            await waitFor(`typeof window.switchNavTab === 'function' && !!window.__coralReady`, `${label}: the dashboard`);
+            await coralReady(ev, 'startup', 'liveList', 'settings');
+            const sel = mobile ? '.phone-team-row .phone-team-summary' : '.desktop-team-row .desktop-team-head ~ small';
+            await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].some(e => /remote-team|Merged/.test(e.closest('button, li')?.textContent || ''))`, `${label}: the remote team's row`, 10000)
+                .catch(async e => { throw new Error(e.message + ' | rows: ' + await ev(`JSON.stringify([...document.querySelectorAll('.phone-team-row, .desktop-team-row')].map(r => r.textContent.trim().slice(0, 120)))`)); });
+            const text = await ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => /remote-team|Merged/.test(e.closest('button, li')?.textContent || ''))?.textContent.trim()`);
+            assert.equal(text, 'Merged the checkout fix and queued the release', `${label}: the team row says the team's newest message, not "No messages yet"`);
+        } finally { try { client.close(); } catch {} }
+    }
+    console.log('PASS phone_team_row_preview_hub: a remote team row shows its newest message (390)');
+})().catch(e => { console.error(e); process.exit(1); });
