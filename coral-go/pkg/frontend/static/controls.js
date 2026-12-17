@@ -112,7 +112,12 @@ export async function sendCommand({ nudge = false } = {}) {
         const command = parts.join(" ");
         if (!command) { if (nudge) nudgeEmptyInput(); return; }
         const held = targetAgentType !== 'terminal' && (targetSession.waiting_for_input || !!document.querySelector('#live-history-messages > .chat-needs-input'));
-        if (targetAgentType !== 'terminal') dashboardPromptRequested();
+        if (targetAgentType !== 'terminal') {
+            state.autoScroll = true;
+            const pane = document.getElementById('live-history-messages');
+            if (pane) pane.scrollTop = pane.scrollHeight;
+            dashboardPromptRequested();
+        }
         const sentSessionId = targetSessionId;
         const sentAt = Date.now();
         const hasAttachments = sessionAttachments.length > 0;
@@ -129,11 +134,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 const k = sessionKey(targetSession);
                 if (k && state.sessionInputText[k]?.trim() === textPart) saveSessionDraft(k, '');
             }
-            if (onIt && targetAgentType !== 'terminal') {
-                state.autoScroll = true;
-                const pane = document.getElementById('live-history-messages');
-                if (pane) pane.scrollTop = pane.scrollHeight;
-            }
+
         };
         const acceptedPending = () => {
             acceptDraft();

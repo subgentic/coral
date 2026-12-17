@@ -34,6 +34,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
     for(let i=0;i<100&&!release;i++)await frame();
     if(!release)throw Error('composer did not reach held-send endpoint');
     await frame();
+    const slowSamples=[];
+    for(let i=0;i<40;i++){
+        slowSamples.push({gap:pane.scrollHeight-pane.clientHeight-pane.scrollTop,following:window.__qaState.autoScroll,draft:input.value});
+        await new Promise(r=>setTimeout(r,50));
+    }
     const flashed=!!pane.querySelector('.pending-sending'); let movedOnSend=false;
     release();await sending;await frame();movedOnSend=Math.abs(pane.scrollHeight-pane.clientHeight-pane.scrollTop)<=1&&window.__qaState.autoScroll;
     h.syncQueuedFromRow({session_id:'place-id',held_messages:null});
@@ -124,10 +129,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
         }
         window.fetch=fetch;
     }
-    return {before,samples,flashed,movedOnSend,drainCounts,atomicAnswer,atomicNext,cardBefore,cardAfter,stream,phoneCounts,refusedText,refusedBefore,whileRefusing,afterRefusal,wsChecks,overflow:pane.scrollHeight-pane.clientHeight};
+    return {before,samples,slowSamples,flashed,movedOnSend,drainCounts,atomicAnswer,atomicNext,cardBefore,cardAfter,stream,phoneCounts,refusedText,refusedBefore,whileRefusing,afterRefusal,wsChecks,overflow:pane.scrollHeight-pane.clientHeight};
    })()`);
-   console.log(JSON.stringify({width,before:result.before,samples:result.samples,drainCounts:result.drainCounts,atomicAnswer:result.atomicAnswer,atomicNext:result.atomicNext}));
+   console.log(JSON.stringify({width,before:result.before,samples:result.samples,drainCounts:result.drainCounts,atomicAnswer:result.atomicAnswer,atomicNext:result.atomicNext,slowStart:result.slowSamples.slice(0,3)}));
    assert.ok(result.before.scroll>0 && result.overflow>900,`${width}: fixture must scroll`);
+   for(const sample of result.slowSamples)assert.ok(Math.abs(sample.gap)<=1&&sample.following&&sample.draft==='held through real composer',`${width}: Send pins immediately throughout slow acceptance without clearing draft`);
    assert.equal(result.flashed,false,`${width}: held send never paints a transcript bubble`);
    assert.equal(result.movedOnSend,true,`${width}: own held send takes the reader to bottom`);
    assert.deepEqual(result.drainCounts,[3,3,0],`${width}: held batch clears in one step`);
