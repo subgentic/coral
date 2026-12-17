@@ -571,3 +571,51 @@ func TestSubmitDefersTheSlowReaderPackagesOnlyOnAGatherBranch(t *testing.T) {
 		t.Fatalf("a base on main defers nothing: %v / %q", p, deferred)
 	}
 }
+
+// Task #27579 (audit R1, R3, R4): a node reader inside test:cloud is covered by a note that records the test:cloud run; a browser reader and a Go reader are still named one by one, and the Go
+// reader's refusal names the command that runs only its own tests, not the whole (47-minute) package. A .test.mjs suite can be named by its short name. Scratch repo, no board.
+func TestSubmitTestCloudCoversItsReadersAndGoReadersGetATargetedRun(t *testing.T) {
+	if node() == "" {
+		t.Skip("no node")
+	}
+	if !suiteRecorded("ran css_unused: ok", "tests/frontend/css_unused.test.mjs") {
+		t.Fatal("a .test.mjs suite is recorded by its short name")
+	}
+	dir := t.TempDir()
+	g := func(args ...string) string { return gitRule(t, dir, args...) }
+	g("init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "tests/frontend"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/pkg/frontend/static"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/internal/server/routes"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_readers.json"), []byte(`{"go":{"coral-go/internal/server/routes/reg_test.go":["coral-go/pkg/frontend/static/**"]},"node":{}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_reads_lint.test.mjs"), []byte("if (process.argv.includes('--affected')) console.log('css_unused.test.mjs\\nnav_browser.test.js');\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/cloud_checks.txt"), []byte("# the checks\nnode css_unused.test.mjs\nnpm run lint:undef\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/internal/server/routes/reg_test.go"), []byte("package routes\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {}\nfunc TestOne(t *testing.T) {}\nfunc TestTwo(t *testing.T) {}\nfunc helper() {}\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("export const a = 0;\n"), 0o644)
+	g("add", "-A")
+	g("commit", "-qm", "base")
+	g("update-ref", "refs/remotes/origin/main", "HEAD")
+	g("checkout", "-qb", "work")
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("export const a = 1;\n"), 0o644)
+	g("commit", "-qam", "work")
+	head := g("rev-parse", "HEAD")
+	none := func() string { return "" }
+
+	p := submitTestProblems(dir, head, "", "go test ok", none, nil)
+	if len(p) != 3 {
+		t.Fatalf("without test:cloud the three readers are owed: %v", p)
+	}
+	joined := strings.Join(p, "\n")
+	for _, want := range []string{"cd coral-go && go test -count=1 -run '^(TestOne|TestTwo)$' ./internal/server/routes", "css_unused.test.mjs (it is in test:cloud"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("the refusal lacks %q:\n%s", want, joined)
+		}
+	}
+	p = submitTestProblems(dir, head, "", "npm run test:cloud: 503 passed", none, nil)
+	if len(p) != 2 || strings.Contains(strings.Join(p, "\n"), "css_unused") {
+		t.Fatalf("test:cloud covers css_unused, not the browser suite or the Go reader: %v", p)
+	}
+	if p = submitTestProblems(dir, head, "", "test:cloud green; nav_browser 1/1; reg_test.go ok", none, nil); len(p) != 0 {
+		t.Fatalf("all covered: %v", p)
+	}
+}

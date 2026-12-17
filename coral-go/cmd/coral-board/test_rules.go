@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/url"
 	"os"
 	"os/exec"
@@ -36,11 +39,54 @@ func parseListedSuites(out string) []string {
 	return suites
 }
 
-// suiteRecorded is whether the note names the suite as run: by file name or by the short name without ".test.js".
+// suiteRecorded is whether the note names the suite as run: by file name or by the short name without ".test.js" or ".test.mjs".
 func suiteRecorded(note, suite string) bool {
 	base := suite[strings.LastIndex(suite, "/")+1:]
-	short := strings.TrimSuffix(strings.TrimSuffix(base, ".js"), ".test")
+	short := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(base, ".js"), ".mjs"), ".test")
 	return strings.Contains(note, base) || strings.Contains(note, short)
+}
+
+var testCloudRun = regexp.MustCompile(`(?i)\btest:cloud\b`)
+
+// cloudChecks is the node suites `npm run test:cloud` runs (tests/frontend/cloud_checks.txt, its "node <file>" lines), as tests/frontend paths. A note that records a test:cloud run covers each
+// of them (task #27579, audit R3): 158 of the 189 node source readers are inside test:cloud, and naming 51 of them one by one for a CSS change was paperwork for a run the author made anyway.
+func cloudChecks(top string) map[string]bool {
+	data, err := os.ReadFile(filepath.Join(top, "tests", "frontend", "cloud_checks.txt"))
+	if err != nil {
+		return nil
+	}
+	set := map[string]bool{}
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "node" {
+			set["tests/frontend/"+f[1]] = true
+		}
+	}
+	return set
+}
+
+// goTestFuncs is the Test functions a Go test file declares, read from the file at top; nil when it cannot be read.
+func goTestFuncs(top, file string) []string {
+	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(top, file), nil, parser.SkipObjectResolution)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, d := range f.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain" {
+			names = append(names, fn.Name.Name)
+		}
+	}
+	return names
+}
+
+// goReaderRun is the command that runs only a Go source reader's own tests (task #27579, audit R1): a whole `go test` of internal/server/routes takes 47 minutes, its reader settings_registry_test.go two tests
+// and no server, so a one-line CSS change owed the 47 minutes. "" when the file has no Test function to name.
+func goReaderRun(top, file string) string {
+	names := goTestFuncs(top, file)
+	if len(names) == 0 || !strings.HasPrefix(file, "coral-go/") {
+		return ""
+	}
+	return fmt.Sprintf("cd coral-go && go test -count=1 -run '^(%s)$' ./%s", strings.Join(names, "|"), strings.TrimPrefix(filepath.ToSlash(filepath.Dir(file)), "coral-go/"))
 }
 
 var stressRun = regexp.MustCompile(`(?i)--stress[ =]+(\d+)`)
@@ -311,16 +357,24 @@ func submitTestChecks(dir, head, baseFlag, note string, taskText func() string, 
 	if names, ok := git("diff", "--name-only", base, head); ok {
 		changed := strings.Fields(names)
 		gather := stackedOnGather(git, base) // "" for a head on main, release or devops: nothing is widened for it
+		inCloud := cloudChecks(top)
+		ranCloud := testCloudRun.MatchString(note)
 		var deferred []string
 		for _, t := range sourceReaderTests(top, node(), changed) {
-			if suiteRecorded(note, t) {
+			if suiteRecorded(note, t) || (ranCloud && inCloud[t]) {
 				continue
 			}
 			if gather != "" && slowReader(t) {
 				deferred = append(deferred, t)
 				continue
 			}
-			problems = append(problems, "a test that reads the page source you changed (source_readers.json) is not named in the note: "+t)
+			msg := "a test that reads the page source you changed (source_readers.json) is not named in the note: " + t
+			if run := goReaderRun(top, t); run != "" {
+				msg += " (run just its tests, not the whole package: " + run + ")"
+			} else if inCloud[t] {
+				msg += " (it is in test:cloud: a note that records your test:cloud run covers it)"
+			}
+			problems = append(problems, msg)
 		}
 		if len(deferred) > 0 {
 			line = deferredLine(gather, deferred)

@@ -1,8 +1,5 @@
 {
   "go": {
-    "coral-go/cmd/coral-board/test_rules_test.go": [
-      "coral-go/pkg/frontend/static/**"
-    ],
     "coral-go/internal/agent/agent_test.go": [
       "coral-go/pkg/frontend/static/docs.js"
     ],
