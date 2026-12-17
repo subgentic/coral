@@ -2399,7 +2399,7 @@ export async function openInboxGroup(name) {
     name = keyOrNeeds(name);
     if (!groupMeta(name)) name = DEFAULT_GROUP;
     mountInbox(); // a caller that did not show the tab first still gets the live hooks (#14452)
-    if (!firstCountsReady && !firstCountsRead) settleFirstCounts([GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)]);
+    if (!firstCountsReady && !firstCountsRead) settleFirstCounts(!nativeInbox() || nativeNeeds() ? [GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)] : []);
     $('inbox-local') && ($('inbox-local').hidden = false);
     closePage(false);
     page = null;
