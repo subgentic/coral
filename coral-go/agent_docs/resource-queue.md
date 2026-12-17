@@ -140,3 +140,20 @@ A resource defined with `--match` claims itself when a Claude agent's Bash comma
 `GET /api/resources`, `GET /api/resources/{name}`, `POST /api/resources/{name}/claim|release|renew` (body `{"subscriber_id": "...", "note": "..."}`; `claim` answers 200 when granted and 202 with the place in line when not), `PUT` and `DELETE /api/resources/{name}`, `POST /api/resources/entries/{id}/move` (`{"how": "first|up|down"}`), `DELETE /api/resources/entries/{id}`. One server's resources; not reachable through Coral Hub yet.
 
 **Steps a move needs, holds and the Operator's OK.** A Deploys stage may say what a move into it waits on: `needs: [ { gate: batch }, { ok: operator } ]`. `gate: batch` means the change is in a batch whose test record says passed; `ok: operator` means the Operator said yes for that batch at that stage. A step moves nothing: the view shows it under "Waiting on" and you read it before you act; a stage is still reached only when its own check says so, so an OK followed by no deploy stays "OK given, not there yet". A mover asks with `coral-board queues ask "Shop web" production --batch 12`: one yes or no appears in the Operator's Needs you (Approve and Deny, answered by the Operator's own click, never by an agent). Asking is refused when the stage needs no OK, or needs a gate run the batch has not passed. The OK is for the batch as it was asked about: add or remove a change and it is pending again. A mover stops one item with `coral-board queues hold "Shop web" 5004 --reason "wait for the legal note"` (the item is a task number) and lifts it with `coral-board queues release "Shop web" 5004`; the row then reads "On hold" with the reason and who held it. The same people may mark, ask, hold and release as may record a batch. None of this goes through Coral Hub. A queue stored without `needs` reads as before; a stage list file takes `needs` and `marker` like any other check.
+
+## Checking a release gather after every pick (task #27279)
+
+A `drp-*` gather gets many picks a day, and a break one pick brings can sit under another red for hours. `tools/devops/gather_check.py` checks the branch after each pick and names the commit that broke something, so nobody bisects by hand. DevOps Release Prep runs it (or a scheduled automation does), from its own worktree, never the shared checkout:
+
+```bash
+python3 tools/devops/gather_check.py --branch drp-2150-gather --task <release task> --base <head already known good or red> [--file-tasks]
+```
+
+1. It finds the picks that are new since the last head it checked (it keeps that head and the failing checks in `~/.coral-gather-check/<branch>.json`; the first time, `--base` is that head and the set also runs there once).
+2. It runs, in ONE `coral-board resource claim epoch-go --wait --run` (one claim, one heavy run), the Go packages and browser suites the picks touch (`tests/frontend/fail_fast_suites.mjs`, plus a Go package for each changed `.go` file and for each Go test that names a changed page file) and the fixed fast set `tools/devops/gather_fast_set.txt`.
+3. It compares the failing check TEXT with the previous head's: a suite that was red and now says something else is a new break, so an inherited red cannot hide it. A red with the same text is not blamed on the new picks.
+4. For each new failure it bisects only the new picks: retries 0, 3 runs per step (it stops once two agree), and a step is bad when 2 of 3 show the failure. A failure that does not come back on a re-run is reported as not a pick's fault (a one-off that will not reproduce is closed).
+5. With `--file-tasks` it posts the first bad commit, its task and author on the release task and files a critical `Fix:` task (`--follow-up` the pick's task, to its owner; if the owner cannot take it, `$GATHER_FALLBACK`, default Orchestrator). Without it, it prints the `coral-board task add` command.
+
+`--dry-run` prints the suites and packages and runs nothing. A first run far behind the head lists many suites: pass the head after the last gate as `--base`.
+
