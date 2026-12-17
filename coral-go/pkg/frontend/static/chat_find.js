@@ -105,13 +105,24 @@ function collectRanges(query) {
     return out;
 }
 
+// Chat and Markdown Find use the same two colors. Installing another pair of
+// ::highlight rules when Find opens restyles the entire report (#27237).
+// Keep each search independent, including when both panes are open.
+let previewRanges = [], previewCurrent = -1;
+export function paintPreviewMatches(matches, index) {
+    previewRanges = matches;
+    previewCurrent = index;
+    paint();
+}
+
 function paint() {
     if (typeof CSS === 'undefined' || !CSS.highlights || typeof Highlight === 'undefined') return;
     CSS.highlights.delete('chat-find');
     CSS.highlights.delete('chat-find-current');
-    if (!ranges.length) return;
-    CSS.highlights.set('chat-find', new Highlight(...ranges));
-    if (current >= 0) CSS.highlights.set('chat-find-current', new Highlight(ranges[current]));
+    if (!ranges.length && !previewRanges.length) return;
+    CSS.highlights.set('chat-find', new Highlight(...ranges, ...previewRanges));
+    const active = [ranges[current], previewRanges[previewCurrent]].filter(Boolean);
+    if (active.length) CSS.highlights.set('chat-find-current', new Highlight(...active));
 }
 
 function updateCount(query) {
@@ -199,10 +210,7 @@ async function loadAllOlder() {
     ranges = [];
     current = -1;
     if (observer) observer.disconnect();
-    if (typeof CSS !== 'undefined' && CSS.highlights) {
-        CSS.highlights.delete('chat-find');
-        CSS.highlights.delete('chat-find-current');
-    }
+    paint();
 }
 
 export function toggleChatFind() {

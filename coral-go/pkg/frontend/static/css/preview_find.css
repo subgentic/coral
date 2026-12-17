@@ -1,8 +1,6 @@
 /* In-page find bar for markdown previews (#26878): lazy-loaded so start CSS stays unchanged.
    Sits in normal flow directly above the scrollable preview body so it never covers the first line.
    Right-justified on desktop (typical Cmd/Ctrl+F placement) with evenly spaced Material Icons. */
-::highlight(preview-find) { background-color: rgba(var(--warning-rgb, 210, 153, 34), 0.35); color: inherit; }
-::highlight(preview-find-current) { background-color: rgba(var(--accent-rgb), 0.6); color: inherit; }
 
 .preview-find-bar {
     display: flex;

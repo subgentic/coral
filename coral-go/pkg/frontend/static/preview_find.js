@@ -2,6 +2,7 @@
 // Lazy-loaded on first use; uses CSS Custom Highlight API so markdown DOM and
 // comment highlights are never mutated. Mounts in normal flex flow above the
 // preview body so the first line is never covered (at 1280 or 390).
+import { paintPreviewMatches } from './chat_find.js';
 import { debounce } from './debounce.js';
 import { platform } from './platform/detect.js';
 
@@ -141,22 +142,7 @@ function collectRanges(md, query) {
     });
     // Group text nodes by nearest block container so inline formatting (**bold** word) matches
     // without merging text across separate paragraphs, list items, or table cells.
-    const groups = [];
-    let curBlock = null;
-    let curGroup = null;
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const blk = nearestBlock(n, md);
-        if (blk !== curBlock) {
-            curBlock = blk;
-            curGroup = { nodes: [], offsets: [], text: '' };
-            groups.push(curGroup);
-        }
-        curGroup.offsets.push(curGroup.text.length);
-        curGroup.nodes.push(n);
-        curGroup.text += n.nodeValue;
-    }
-    for (const g of groups) {
-        if (out.length >= MAX_MATCHES) break;
+    const match = g => {
         const hay = g.text.toLowerCase();
         for (let idx = hay.indexOf(needle); idx !== -1 && out.length < MAX_MATCHES; idx = hay.indexOf(needle, idx + needle.length)) {
             const end = idx + needle.length;
@@ -169,17 +155,24 @@ function collectRanges(md, query) {
             r.setEnd(g.nodes[eIdx], end - g.offsets[eIdx]);
             out.push(r);
         }
+    };
+    // Flush each block as we leave it. A common letter can reach the cap
+    // near the start of a report, so the remaining text need never be walked.
+    let block, group;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const next = nearestBlock(n, md);
+        if (next !== block) {
+            if (group) match(group);
+            if (out.length >= MAX_MATCHES) return out;
+            block = next;
+            group = { nodes: [], offsets: [], text: '' };
+        }
+        group.offsets.push(group.text.length);
+        group.nodes.push(n);
+        group.text += n.nodeValue;
     }
+    if (group) match(group);
     return out;
-}
-
-function paint() {
-    if (typeof CSS === 'undefined' || !CSS.highlights || typeof Highlight === 'undefined') return;
-    CSS.highlights.delete('preview-find');
-    CSS.highlights.delete('preview-find-current');
-    if (!ranges.length) return;
-    CSS.highlights.set('preview-find', new Highlight(...ranges));
-    if (current >= 0) CSS.highlights.set('preview-find-current', new Highlight(ranges[current]));
 }
 
 function updateCount(query) {
@@ -229,7 +222,7 @@ function runSearch(jump) {
         const idx = ranges.findIndex(r => r.startContainer === prev.startContainer && r.startOffset === prev.startOffset);
         current = idx >= 0 ? idx : Math.min(current, ranges.length - 1);
     }
-    paint();
+    paintPreviewMatches(ranges, current);
     updateCount(query);
     if (jump && current >= 0) reveal(ranges[current]);
 }
@@ -237,7 +230,7 @@ function runSearch(jump) {
 function step(dir) {
     if (!bar || bar.hidden || !ranges.length) return false;
     current = (current + dir + ranges.length) % ranges.length;
-    paint();
+    paintPreviewMatches(ranges, current);
     updateCount(bar.querySelector('.preview-find-input').value);
     reveal(ranges[current]);
     return true;
@@ -274,8 +267,7 @@ function activeMarkdownPreview() {
 function openPreviewFind(mdEl) {
     const t = resolveTarget(mdEl);
     if (!t || !t.content) return false;
-    // Re-enable the loaded sheet synchronously on repeat searches. Global
-    // highlights slow later reviews, so disable them while Find is closed.
+    // Re-enable the bar's layout synchronously on repeat searches.
     if (!findStyles) {
         findStyles = document.createElement('link');
         findStyles.rel = 'stylesheet';
@@ -351,10 +343,7 @@ function closePreviewFind(restoreFocus = false) {
     current = -1;
     lastQuery = '';
     if (observer) observer.disconnect();
-    if (typeof CSS !== 'undefined' && CSS.highlights) {
-        CSS.highlights.delete('preview-find');
-        CSS.highlights.delete('preview-find-current');
-    }
+    if (wasOpen) paintPreviewMatches(ranges, current);
     target = null;
     if (wasOpen && restoreFocus && prevHost && !prevHost.hidden) {
         const back = prevHost.querySelector('.artifact-viewer-close') || prevHost.querySelector('.preview-tab.active');

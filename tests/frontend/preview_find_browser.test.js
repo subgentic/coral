@@ -157,7 +157,7 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]):not(.av-opening) .preview-pane-markdown h1')`, `${w}: artifact viewer markdown opens`, 8000);
 
             // A review can sit above hundreds of Inbox rows. Until Find is invoked,
-            // its highlight styles should not participate in the page's layout (#27095).
+            // its Find controls should not participate in the page's layout (#27095).
             const findSheets = () => ev(`[...document.querySelectorAll('link[rel="stylesheet"][href*="preview_find.css"]')].filter(link => !link.disabled).length`);
             assert.equal(await findSheets(), 0, 'opening a document does not load Find styles');
 
@@ -181,6 +181,11 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             await waitFor(`!!document.querySelector('#artifact-viewer .preview-find-bar:not([hidden]) .preview-find-input')`, `${w}: preview find bar opens`, 4000);
 
             assert.equal(await findSheets(), 1, 'the first Find loads its styles');
+
+            // #27237: installing global highlight rules at Ctrl+F restyles every node of a large report.
+            // Guard the cause instead of placing a machine-dependent wall clock limit on this test.
+            assert.equal(await ev(`[...document.querySelector('link[href*="preview_find.css"]').sheet.cssRules].some(r => r.cssText.includes('::highlight('))`),
+                false, 'opening Find should not add highlight selectors to the document');
 
             // Geometry: one row, above preview, does not hide first line (and 44px touch targets at 390)
             await checkBarGeometry(ev, '#artifact-viewer', '.artifact-viewer-body .preview-pane-markdown h1', w);
@@ -226,7 +231,7 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             })()`);
             await waitFor(`document.querySelector('#artifact-viewer .preview-find-count')?.textContent === '1 of 5'`, `${w}: count shows 1 of 5`, 4000);
 
-            const hlCount = await ev(`({ all: CSS.highlights.get('preview-find')?.size || 0, cur: CSS.highlights.get('preview-find-current')?.size || 0 })`);
+            const hlCount = await ev(`({ all: CSS.highlights.get('chat-find')?.size || 0, cur: CSS.highlights.get('chat-find-current')?.size || 0 })`);
             assert.deepEqual(hlCount, { all: 5, cur: 1 }, `${w}: CSS Custom Highlights should mark all 5 and 1 current`);
 
             // Enter -> 2 of 5, Enter -> 3 of 5, Enter -> 4 of 5 (reveals <details>), Shift+Enter -> 3 of 5
@@ -274,7 +279,7 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             await sendInputKey('Escape', false);
             await waitFor(`!document.querySelector('#artifact-viewer .preview-find-bar:not([hidden])')`, `${w}: first Esc closes find bar`, 4000);
             assert.equal(await ev(`!document.getElementById('artifact-viewer').hidden`), true, `${w}: artifact viewer stays open after first Esc`);
-            assert.equal(await ev(`CSS.highlights.has('preview-find') || CSS.highlights.has('preview-find-current')`), false, `${w}: highlights cleared on close`);
+            assert.equal(await ev(`CSS.highlights.has('chat-find') || CSS.highlights.has('chat-find-current')`), false, `${w}: highlights cleared on close`);
             assert.deepEqual({ typed, sheets: await findSheets() }, { typed: 'fast', sheets: 0 }, 'slow Find keeps early typing and disables its stylesheet on close');
 
             // Native menu hook window.__coralFind.open() re-opens it
@@ -297,6 +302,7 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
 
             // 3. Preview Pane markdown (#preview-pane) via real openArtifactTab on an active agent view with __CORAL_APP__ = true
             await ev(`window.switchNavTab('live'); true`);
+            await ev(`window.__m.add('awake', 'SearchExample', 3, { sleeping: false }); true`);
             await select('awake');
             await waitFor(`!!document.querySelector('#live-history-messages')`, `${w}: agent view active`, 6000);
             await ev(`(async () => {
@@ -332,11 +338,26 @@ async function checkBarGeometry(ev, containerSel, firstSel, width) {
             })()`);
             await waitFor(`!document.querySelector('#preview-pane .preview-find-bar:not([hidden])')`, `${w}: Esc closes preview pane find`, 4000);
             await dispatchFind(ev);
-            await waitFor(`document.querySelector('#preview-pane .preview-find-bar:not([hidden])') && CSS.highlights.has('preview-find')`, 'side pane Find reopened with matches');
+            await waitFor(`document.querySelector('#preview-pane .preview-find-bar:not([hidden])') && CSS.highlights.has('chat-find')`, 'side pane Find reopened with matches');
+            // Both searches can be open in adjacent panes. Closing one must preserve the other's marks.
+            if (!mobile) {
+                await ev(`(() => {
+                    window.toggleChatFind();
+                    const input = document.querySelector('.chat-find-input');
+                    input.value = 'SearchExample';
+                    input.dispatchEvent(new Event('input'));
+                    return true;
+                })()`);
+                await waitFor(`CSS.highlights.get('chat-find-current')?.size === 2`, 'chat and preview each mark their active match', 5000);
+            }
             await ev(`import(${S} + 'preview_pane.js').then(m => { m.closeAllTabs(); return true; })`);
+            if (!mobile) {
+                assert.equal(await ev(`[...CSS.highlights.get('chat-find-current')].map(r => r.toString()).join('')`), 'SearchExample', 'chat keeps its current match');
+                await ev(`window.closeChatFind(); true`);
+            }
             assert.deepEqual(await ev(`({
                 open: !!document.querySelector('#preview-pane .preview-find-bar:not([hidden])'),
-                matches: CSS.highlights.has('preview-find') || CSS.highlights.has('preview-find-current'),
+                matches: CSS.highlights.has('chat-find') || CSS.highlights.has('chat-find-current'),
                 active: [...document.querySelectorAll('link[href*="preview_find.css"]')].some(link => !link.disabled && link.rel === 'stylesheet')
             })`), { open:false, matches:false, active:false }, `${w}: closing the side pane closes Find`);
         }
