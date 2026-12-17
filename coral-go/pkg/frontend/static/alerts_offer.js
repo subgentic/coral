@@ -9,8 +9,12 @@ export const ALERTS_OFFERED_KEY = 'coral-alerts-offered';
 export const ALERTS_REOFFERED_KEY = 'coral-alerts-reoffered'; // the one second offer (#11893): never a third
 export const REOFFER_AFTER_MS = 5 * 60 * 1000;
 
+let offerPending = false;
+const offerBusy = () => offerPending || !!document.getElementById('alerts-offer-banner');
+
 /** Offer desktop alerts after an agent started. Does nothing when this browser has no alerts, already has them, blocks them, or was already asked. */
 export function offerAlertsAfterLaunch() {
+    if (offerBusy()) return false;
     if (firstRunDialogOpen()) { document.addEventListener('coral:password-prompt-closed', () => offerAlertsAfterLaunch(), { once: true }); return false; } // not behind a first-run dialog, and the once-per-browser offer is not spent on it (#15851)
     if (!desktopNotifySupported() || desktopNotifyEnabled() || desktopNotifyBlocked()) return false;
     if (typeof Notification !== 'undefined' && Notification.permission !== 'default') return false;
@@ -24,6 +28,7 @@ export function offerAlertsAfterLaunch() {
 /** The offer once more, after the person dismissed it and the first thing that needs them has waited 5 minutes (#11893, Beta #11837: two questions waited 14 and 29 minutes with alerts off). `oldestMs` is when the oldest waiting item
  * began to wait. Only for a browser that was offered, dismissed, and could still turn alerts on; only while the tab is on screen (a banner in a hidden tab is not seen and would spend the one offer); never more than once. */
 export function offerAlertsAgain(oldestMs, now = Date.now()) {
+    if (offerBusy()) return false;
     if (firstRunDialogOpen() || !Number.isFinite(oldestMs) || now - oldestMs < REOFFER_AFTER_MS || document.hidden || document.getElementById('usage-offer-banner')) return false;
     if (!desktopNotifySupported() || desktopNotifyEnabled() || desktopNotifyBlocked()) return false;
     if (typeof Notification !== 'undefined' && Notification.permission !== 'default') return false;
@@ -41,6 +46,7 @@ const firstRunDialogOpen = () => !!document.getElementById('set-password-modal')
 /** Wait for a still pointer before showing the offer, so it cannot appear over a control while the person is aiming. */
 export const STILL_MS = 1000;
 function showWhenStill(spentKey) {
+    offerPending = true;
     loadStyles('alerts_offer.css'); // the strip's rules load while it waits (they are in by the time it shows), not at start (page_weight)
     let last = Date.now(); const mark = () => { last = Date.now(); };
     const ev = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
@@ -61,7 +67,7 @@ const OFFER_SHORT = 'Get an alert when an agent needs you?'; // a phone's one li
 async function showOfferBanner(spentKey) {
     // The usage question came up while this offer waited for a still pointer (task #25263): one strip at a time, the one showing keeps the place, and this offer is
     // given back (its key un-spent) so a later agent start offers it again. Checked again after the sheet loads: the question can arrive during that wait too.
-    const usageUp = () => { if (!document.getElementById('usage-offer-banner')) return false; if (spentKey) browserLocal.remove(spentKey); return true; };
+    const usageUp = () => { if (!document.getElementById('usage-offer-banner')) return false; if (spentKey) browserLocal.remove(spentKey); offerPending = false; return true; };
     if (usageUp()) return;
     await loadStyles('alerts_offer.css'); // drawn only once its rules apply: a strip drawn before them showed about 61 px tall and then shrank to 45, moving the page twice (task #23993); a sheet that never answers gives up after 3 s
     if (usageUp()) return;
@@ -83,10 +89,14 @@ async function showOfferBanner(spentKey) {
     // Reserve the strip's actual height, including wrapped text. The page's top
     // stays put, while bottom controls and floating actions remain reachable.
     const root = document.documentElement;
-    const fit = () => root.style.setProperty('--alerts-offer-height', `${banner.getBoundingClientRect().height}px`);
+    const fit = () => {
+        const height = `${banner.getBoundingClientRect().height}px`;
+        if (root.style.getPropertyValue('--alerts-offer-height') !== height) root.style.setProperty('--alerts-offer-height', height);
+    };
     const observer = new ResizeObserver(fit);
     closeOffer = () => { observer.disconnect(); banner.remove(); root.style.removeProperty('--alerts-offer-height'); };
     document.body.append(banner);
+    offerPending = false;
     fit(); observer.observe(banner);
     announceNotice(OFFER); // a strip drawn with its words is not reliably read out: the notices' own live region says the sentence once
 }

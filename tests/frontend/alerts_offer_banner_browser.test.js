@@ -24,9 +24,18 @@ const BASE = require('./test_base').BASE;
             await shot(w+'-before');
             // the strip's height when it is added, before the page paints it (a MutationObserver runs before the frame): drawn only once its rules apply, it lands at its final height and does not shrink after (task #23993: it was drawn before alerts_offer.css and showed about 61 px, then 45)
             await ev(`window.__firstH = null; new MutationObserver((ms, mo) => { const b = document.getElementById('alerts-offer-banner'); if (b) { window.__firstH = Math.round(b.getBoundingClientRect().height); mo.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); true`);
-            await ev(`import(${MOD} + 'alerts_offer.js').then(m => m.offerAlertsAfterLaunch())`);
+            await ev(`window.__offerDraws=0; new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.id==='alerts-offer-banner')window.__offerDraws++;}).observe(document.body,{childList:true}); true`);
+            const offered = await ev(`import(${MOD} + 'alerts_offer.js').then(m => { const first=m.offerAlertsAfterLaunch(); const again=m.offerAlertsAgain(Date.now()-10*60000); return {first,again}; })`);
+            assert.equal(offered.again,false,`${w}: an old question does not schedule a second strip while the first offer waits`);
             await waitFor(`[...document.querySelectorAll('#alerts-offer-banner, .toast')].some(e => /Get an alert when an agent/.test(e.textContent))`, 'the offer', { timeout: 8000 });
             await settle(800); // the offer may slide in; its place is read once it has stopped
+            assert.equal(await ev('window.__offerDraws'),1,`${w}: one offer is drawn`);
+            await ev(`window.__offerRootWrites=0; window.__offerRootObserver=new MutationObserver(ms=>window.__offerRootWrites+=ms.length); window.__offerRootObserver.observe(document.documentElement,{attributes:true,attributeFilter:['style']}); true`);
+            await ev(`import(${MOD}+'attention.js').then(m=>{for(let i=0;i<5;i++)m.setAttentionTotal(3,Date.now()-10*60000);return true;})`);
+            await settle(1500);
+            assert.equal(await ev('window.__offerDraws'),1,`${w}: Needs you updates keep the same offer`);
+            assert.equal(await ev('window.__offerRootWrites'),0,`${w}: Needs you updates do not invalidate root styles for the offer`);
+            await ev('window.__offerRootObserver.disconnect(); true');
             const r = await ev(`(() => {
                 const offer = [...document.querySelectorAll('#alerts-offer-banner, .toast')].find(e => /Get an alert when an agent/.test(e.textContent));
                 const box = offer.getBoundingClientRect(), text = [...offer.querySelectorAll('*')].find(e => e.children.length === 0 && /Get an alert when an agent/.test(e.textContent));

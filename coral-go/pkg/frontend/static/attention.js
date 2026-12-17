@@ -47,7 +47,7 @@ export function setAttentionTotal(n, oldestMs) {
     }
     total = n;
     paint();
-    if (n > (state.welcomeN || 0) && !document.hidden && !heldForGuide(n)) importOnce('./alerts_offer.js').then(m => m.offerAlertsAfterLaunch()).catch(() => {}); // the first question is the other moment alerts make sense (#15297): offered once per browser, nothing if already asked, on or blocked
+    if (n > (state.welcomeN || 0) && !document.hidden && !heldForGuide(n)) importOnce('./alerts_offer.js').then(m => { if (!m.offerAlertsAfterLaunch()) m.offerAlertsAgain(oldestMs); }).catch(() => {}); // the first question is the other moment alerts make sense (#15297): offered once per browser, nothing if already asked, on or blocked
 }
 
 /** Right after Launch your first team, the guide is the one item and the alerts strip would push it down (task #24509, beta walk #24473): the offer waits until the guide is handled
