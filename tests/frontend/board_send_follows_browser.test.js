@@ -66,6 +66,22 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
             await post(`after picture ${w}`); await shown(`after picture ${w}`);
             check(await gap() <= 1, `${w} chat: and the next post is followed`, await gap());
 
+            // the team page's Chat view (Beta's item 3): at the latest post, a picture loading late keeps it there
+            await ev(`(async () => { document.getElementById('agentic-panel-board')?.remove(); try { localStorage.setItem('coral.board.view', 'chat'); } catch {} await window.selectBoardProject('${B}'); return true; })()`);
+            await waitFor(`document.querySelectorAll('#mb-messages > .mb-message').length >= 20`, `${w}: the team page's rows`, 20000);
+            const pageGap = () => ev(`(() => { const s = document.getElementById('mb-messages'); return Math.round(s.scrollHeight - s.scrollTop - s.clientHeight); })()`);
+            const pageShown = async text => { await waitFor(`document.getElementById('mb-messages').textContent.includes(${JSON.stringify(text)})`, `the team page draws "${text}"`, 15000); await ev(framesJs(5)); };
+            await ev(`(() => { const s = document.getElementById('mb-messages'); s.scrollTop = s.scrollHeight; return true; })()`); await ev(framesJs(5));
+            hold = true;
+            const j = ++n;
+            await post(`page picture ${w}\n\n![shot](coral://artifacts/${HEX(j)})`); await ev(`window.__coral.pollBoardNow()`); await pageShown(`page picture ${w}`);
+            const tall = await ev(`document.getElementById('mb-messages').scrollHeight`);
+            await release();
+            await waitFor(`document.getElementById('mb-messages').scrollHeight > ${tall} + 100`, `${w}: the team page's late picture grows its row`, 15000); await ev(framesJs(5));
+            check(await pageGap() <= 1, `${w} team page: a picture that loads late at the bottom keeps the list at the bottom`, await pageGap());
+            await post(`page after picture ${w}`); await ev(`window.__coral.pollBoardNow()`); await pageShown(`page after picture ${w}`);
+            check(await pageGap() <= 1, `${w} team page: and the next post is followed`, await pageGap());
+
             await open('table', w, h, mobile, dock); // newest first: the latest post is at the top
             await ev(`document.querySelector('${MSGS}').scrollTop = 300; true`); await ev(framesJs(5));
             await send(`table send ${w}`);
