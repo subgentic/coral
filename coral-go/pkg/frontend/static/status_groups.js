@@ -17,8 +17,8 @@ import { state } from './state.js';
 import { isPhoneLayout } from './phone_layout.js';
 const { taskLabel } = await importOnce('./task_label.js');
 // Pinned agents (task #23895): pins.js is fetched only when there is a pin to draw (the pinned_agents setting is not empty), or when a row menu opens (kebab_keys.js) or Pin is chosen: a fresh install never requests it (task #23991).
-let pinsLoad = null; // one redraw when pins.js arrives, not one per row asked (task #27259)
-const pinsMod = () => { const v = state.settings.pinned_agents; if (!v || v === '[]') return null; const m = loadedModule('./pins.js'); if (!m) pinsLoad ||= importOnce('./pins.js').then(redrawLiveList); return m; };
+let pinsLoad = null; // one redraw when pins.js arrives, not one per row asked (task #27259); cleared on a failed load so a later render asks again
+const pinsMod = () => { const v = state.settings.pinned_agents; if (!v || v === '[]') return null; const m = loadedModule('./pins.js'); if (!m) pinsLoad ||= importOnce('./pins.js').then(redrawLiveList, () => { pinsLoad = null; }); return m; };
 const pinnedIds = team => pinsMod()?.pinnedIds(team) || [];
 const isPinned = s => !!pinsMod()?.isPinned(s);
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)

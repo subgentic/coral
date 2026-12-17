@@ -394,8 +394,8 @@ export function setRowLineShown(part, on) {
     try { browserLocal.set(ROW_LINE_KEY(part), on ? 'true' : 'false'); } catch { /* per-viewer only */ }
 }
 /** A phone's cards (task #24652): at 600 px and narrower a row's info starts with an avatar and a preview from phone_cards.js, loaded the first time (the list is drawn again then); wider rows carry none. */
-let phoneCardsLoad = null; // one redraw when the cards arrive, not one per row: a phone's first open queued a full redraw for each of 143 rows, one 1.6 to 3.6 s task (task #27259)
-const phoneCards = () => matchMedia('(max-width: 600px)').matches ? loadedModule('./phone_cards.js') || void (phoneCardsLoad ||= importOnce('./phone_cards.js').then(redrawLiveList)) : null; // null (not false) off a phone: the caller's ?. stops only on null or undefined
+let phoneCardsLoad = null; // one redraw when the cards arrive, not one per row: a phone's first open queued a full redraw for each of 143 rows, one 1.6 to 3.6 s task (task #27259); cleared on a failed load so a later render asks again
+const phoneCards = () => matchMedia('(max-width: 600px)').matches ? loadedModule('./phone_cards.js') || void (phoneCardsLoad ||= importOnce('./phone_cards.js').then(redrawLiveList, () => { phoneCardsLoad = null; })) : null; // null (not false) off a phone: the caller's ?. stops only on null or undefined
 const _shortAgo = sec => (sec === null || sec === undefined ? '' : sec < 60 ? 'now' : sec < 3600 ? `${Math.floor(sec / 60)}m` : sec < 86400 ? `${Math.floor(sec / 3600)}h` : `${Math.floor(sec / 86400)}d`);
 
 /** The Show model line: "Opus 4.1 · High" (#11063, the operator): the model, then the level on record (the newest turn's, else the one it was started with: the chat bar's rule), or the model alone when none is. */

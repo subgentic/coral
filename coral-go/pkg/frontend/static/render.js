@@ -179,7 +179,7 @@ export function renderLiveSessions(sessions, loaded) {
 // state.liveSessions in the next animation frame (#3121). A hidden tab renders
 // nothing until it is shown again (visibilitychange renders then).
 let _scheduledRender = 0;
-const _moduleRedraw = {}; // one redraw per lazy module the list waits for, not one per render made while it loads: a phone's first open queued several, drawn back to back in one frame (task #27259)
+const _moduleRedraw = {}; // one redraw per lazy module the list waits for, not one per render made while it loads: a phone's first open queued several, drawn back to back in one frame (task #27259). A failed load is forgotten, so a later render asks again (importOnce retries it, #3116)
 
 let _lastListHtml = '';
 /** The markup of the last agent-list render (for the suite that checks the
@@ -329,7 +329,7 @@ function _renderLiveSessions(sessions) {
     sessions = sessions.filter(s => !s.archived);
 
     _renderSidebarRail(sessions);
-    const SG = loadedModule('./status_groups.js') || (_moduleRedraw.sg ||= importOnce('./status_groups.js').then(redrawLiveList, () => markReady('liveList')), 0); // the list by status (#21466), the default, and its Team | Status switch: asked for with the first draw, empty or not (small, and not at start)
+    const SG = loadedModule('./status_groups.js') || (_moduleRedraw.sg ||= importOnce('./status_groups.js').then(redrawLiveList, () => { _moduleRedraw.sg = null; markReady('liveList'); }), 0); // the list by status (#21466), the default, and its Team | Status switch: asked for with the first draw, empty or not (small, and not at start)
 
     // Task #26872 (the Operator: "lets put a getting coral ready banner while we load things in"): until the first list is in, the list keeps sidebar.html's "Getting Coral ready…"
     // (the phone's Agents page moves this same list, #4497), not "No live sessions" or the welcome cards; left alone, a screen reader hears it once. The section stays open for it
@@ -364,7 +364,7 @@ function _renderLiveSessions(sessions) {
     // wrapped in collapsible server headers (the search-row pill was removed, #4932).
 
     const usage = loadedModule('./usage_limit.js');
-    if (!usage && sessions.some(s => s.blocked?.kind === 'usage_limit')) _moduleRedraw.usage ||= importOnce('./usage_limit.js').then(() => redrawLiveList());
+    if (!usage && sessions.some(s => s.blocked?.kind === 'usage_limit')) _moduleRedraw.usage ||= importOnce('./usage_limit.js').then(() => redrawLiveList(), () => { _moduleRedraw.usage = null; });
     usage?.scheduleUsageLimitRefresh(sessions, redrawLiveList);
     let html = usage?.usageLimitSummary(sessions, escapeHtml) || ''; // a limited agent stays in its team (task #22879)
     if (!SG) return 1; // the list by status (#21466) draws once its module is in (asked for above)
