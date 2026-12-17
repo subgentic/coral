@@ -76,7 +76,7 @@ Output:
 Environment:
   CORAL_URL   Coral's address (default: the one the running Coral recorded,
               else http://localhost:{{PORT}}, this platform's port)
-  CORAL_PORT  Server port (overrides CORAL_URL)
+  CORAL_PORT  Server port (used only when CORAL_URL is not set)
 
 Help topics:  coral-agent help windows | exit-codes | json | timeouts` + "\n\n" + clierr.Table
 
