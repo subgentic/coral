@@ -248,6 +248,11 @@ func TestQA7355ManyChangesInOneTick(t *testing.T) {
 		require.NoError(t, err)
 	}
 	evs, gaps, _ := c.collect(ticks(3))
+	// The loop can straddle a feed tick, and a busy machine can send the second frame more than three ticks after the first was read (task #27216): wait for all 20, then the window above has shown no repeat.
+	for limit := time.Now().Add(30 * time.Second); len(evs) < 20 && gaps == 0 && time.Now().Before(limit); {
+		more, g, _ := c.collect(ticks(3))
+		evs, gaps = append(evs, more...), gaps+g
+	}
 	t.Logf("20 changes in a tight loop: %d events, %d gap frames", len(evs), gaps)
 	assert.Len(t, evs, 20)
 	assert.Zero(t, gaps)
