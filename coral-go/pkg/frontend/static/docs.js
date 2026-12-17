@@ -195,6 +195,8 @@ async function loadDocsList() {
         return;
     }
     if (content) content.replaceChildren();
+    // The reader left Docs while the list loaded (back to an agent's chat, on a slower machine): the list is drawn, but no page of Docs takes the screen back from where they went (task #27383).
+    if (document.body.dataset.navTab !== 'docs') { wantedDoc = null; return; }
     const wanted = wantedDoc && docsList.find(d => d.name === wantedDoc);
     if (wantedDoc && !wanted) docNotFound();
     wantedDoc = null;
