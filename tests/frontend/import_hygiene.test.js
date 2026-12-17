@@ -1,4 +1,4 @@
-// Import hygiene of the frontend modules: dynamic imports go through importOnce, and the lazy module graph stays retryable.
+// Import hygiene of the frontend modules: dynamic imports go through importOnce, and a lazy module whose import failed can be loaded again.
 // A helper used without being imported (escapeAttr missing in changed_files.js, scheduler.js and theme_config.js) is caught by
 // `npm run lint:undef` (eslint no-undef over static/**/*.js), which replaced this file's own check of escapeAttr/escapeHtml (task #27579).
 const fs = require('node:fs');
