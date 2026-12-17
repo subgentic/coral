@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/store"
 )
 
 type linkedRig struct {
@@ -140,6 +141,40 @@ func TestTheSeatStartsALinkedTeam(t *testing.T) {
 	assert.Empty(t, later, "a day later the notice is gone")
 	_, grant := l.do("GET", "/api/board/"+child+"/orchestrator-grant", "", operatorClient, "")
 	assert.Equal(t, "team", grant["started_by"])
+}
+
+// #27481: a folder path cannot mention anyone on the parent's board, and another team that reaches the folder by a symlink still counts as working there.
+func TestTheLinkedTeamLineMentionsNobodyAndSeesASymlinkedFolder(t *testing.T) {
+	l := newLinkedRig(t, nil)
+	ctx := context.Background()
+	folder := filepath.Join(l.project, "@all")
+	require.NoError(t, os.MkdirAll(folder, 0o755))
+	status, out := l.start("Orchestrator", "Docs", folder, nil)
+	require.Equal(t, http.StatusOK, status, "%v", out)
+
+	msgs, err := l.h.bs.ListMessages(ctx, l.parent, 50, 0, 0)
+	require.NoError(t, err)
+	said := ""
+	for _, m := range msgs {
+		said += m.Content + "\n"
+	}
+	assert.Contains(t, said, "started the team Docs (2 agents in ")
+	assert.NotContains(t, said, "@all")
+	log, err := l.h.bs.LifecycleLog(ctx, l.parent, 20)
+	require.NoError(t, err)
+	require.NotEmpty(t, log)
+	assert.NotContains(t, log[0].Note, "@")
+
+	link := filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.Symlink(folder, link); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	other := "other"
+	require.NoError(t, l.ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: "eeeeeeee-7481-0000-0000-000000000001", AgentType: "claude", AgentName: "Dev", WorkingDir: link, BoardName: &other}))
+	items, err := TeamLaunchNoticeItems(l.h.bs, l.h.ss, time.Now)(ctx)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	assert.Contains(t, items[0].Detail, "(another team already works here)")
 }
 
 func TestOnlyASeatWithTheSwitchStartsATeam(t *testing.T) {

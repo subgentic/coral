@@ -193,6 +193,7 @@ func linkedFailure(prepareErr error, out map[string]any) string {
 // sayLinkedTeam says on the parent's board and in its lifecycle log that its seat started a linked team, or could not (#27315). detail is the count and folder, or the reason.
 func (h *SessionsHandler) sayLinkedTeam(ctx context.Context, project, actor, name string, ok bool, detail string) {
 	name, detail = orchName(name), strings.Join(strings.Fields(clitext.Clean(detail)), " ")
+	detail = strings.ReplaceAll(detail, "@", "") // a folder path or an error must not mention anyone on the board (#27481)
 	status, line := "ok", fmt.Sprintf("%s started the team %s (%s) and linked it with this one.", actor, name, detail)
 	if !ok {
 		status, line = "failed", fmt.Sprintf("%s could not start the team %s: %s", actor, name, detail)
