@@ -82,6 +82,32 @@ const bigWith = other => '# Large report\n\nSee [the last part][end].\n\n' + Arr
             await waitFor(whole, `${width}: the preview again`, 20000);
             await waitFor(marked, `${width}: the comment is marked after Cancel`, 5000).catch(() => problems.push(`${width}: after Cancel the comment is no longer marked`));
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
+            if (width === 1280) {
+                // 5,120 complete paragraphs of 2 KiB. Count the text added in each
+                // mutation batch, including the first draw, without timing the machine.
+                const huge = await upload('ten-mib.md', ('x'.repeat(2046) + '\n\n').repeat(5120));
+                await ev(`(() => {
+                    window.__batches = [];
+                    const observer = new MutationObserver(records => {
+                        let added = 0;
+                        for (const record of records) for (const node of record.addedNodes) {
+                            if (node.nodeType !== 1) continue;
+                            if (node.matches('.artifact-viewer-markdown > p')) added += node.textContent.length;
+                            else for (const p of node.querySelectorAll('.artifact-viewer-markdown > p')) added += p.textContent.length;
+                        }
+                        if (added) __batches.push(added);
+                    });
+                    observer.observe(document.querySelector('#artifact-viewer .artifact-viewer-body'), { childList: true, subtree: true });
+                    window.__stopBatches = () => observer.disconnect();
+                    window.__viewer.openArtifactViewer('${huge}', { filename: 'ten-mib.md', mediaType: 'text/markdown' });
+                    return true;
+                })()`);
+                await waitFor(`${DOC}?.getElementsByTagName('p').length === 5120 && !${DOC}.hasAttribute('aria-busy')`, 'the complete 10 MiB preview', 60000);
+                const batches = await ev('(__stopBatches(), __batches)');
+                assert.equal(batches.reduce((a, b) => a + b, 0), 5120 * 2046, 'every paragraph drawn once');
+                assert.ok(Math.max(...batches) <= 24000, '10 MiB preview drew up to ' + Math.max(...batches) + ' characters per piece');
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
+            }
             await ev(`window.__viewer = null; true`);
         }
         assert.deepEqual(problems, [], problems.join('\n'));

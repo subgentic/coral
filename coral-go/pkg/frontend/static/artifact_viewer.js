@@ -172,15 +172,20 @@ function escapeViewer() {
     else closeArtifactViewer();
 }
 
-/** A long Markdown file cut between top-level blocks into pieces, each with the file's link definitions: about 12,000 characters, or a 30th of a file past 360,000 (every piece is a frame of its own, so many cost CPU). */
+/** A long Markdown file cut between top-level blocks into pieces, each with the file's link definitions: target 12,000 to 24,000 characters per draw. A single larger block stays intact. */
 function markdownPieces(content) {
     if (typeof marked === 'undefined') return [content];
     const tokens = marked.lexer(content), pieces = [];
     const defs = Object.entries(tokens.links || {}).map(([name, l]) => `[${name}]: <${String(l.href).replace(/[<>]/g, encodeURIComponent)}>${l.title ? ` "${String(l.title).replace(/["\\]/g, '\\$&')}"` : ''}\n`).join(''); // the lexer keeps link definitions apart from the blocks, so each piece is given them
     let text = '';
-    const size = Math.max(12000, content.length / 30);
+    const max = 24000; // count block text separately: a long definition list must not force a render per paragraph
+    const size = Math.min(max, Math.max(12000, content.length / 30));
     const piece = () => defs ? defs + '\n' + text : text; // the definitions first: after an unclosed code fence they would be code
-    for (const t of tokens) { text += t.raw; if (text.length >= size) { pieces.push(piece()); text = ''; } }
+    for (const t of tokens) {
+        if (text && text.length + t.raw.length > max) { pieces.push(piece()); text = ''; }
+        text += t.raw;
+        if (text.length >= size) { pieces.push(piece()); text = ''; }
+    }
     if (text) pieces.push(piece());
     return pieces;
 }
