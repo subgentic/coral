@@ -123,6 +123,7 @@ const { servingNames, ranJs } = require('./helpers/bundle_files'); // the file t
         await ev(`window.__releaseIdle && window.__releaseIdle(); true`);
         await waitFor(`performance.getEntriesByType('resource').some(e => e.name.includes('/${at('review_counts.js')}'))`, 'startup deferred review counts', 8000);
         for (let quiet = 0, last = reqs.length; quiet < 5; ) { await new Promise(r => setTimeout(r, 100)); /* sleep-ok: waiting for the requests to go quiet */ if (reqs.length === last) quiet++; else { quiet = 0; last = reqs.length; } }
+        assert.equal(await ev(ranJs('review_counts.js')), true, 'startup\'s deferred review counts ran before Settings is asked to open (#14928)');
         const before = reqs.length;
         await ev(`window.__releaseIdle && window.__releaseIdle(); window.showSettingsModal(); true`); // anything still held arrives as Settings opens
         await waitFor(`(() => { const m = document.getElementById('settings-modal'); return m && m.style.display !== 'none'; })()`, 'the settings dialog on a cold page', 5000);
@@ -132,7 +133,7 @@ const { servingNames, ranJs } = require('./helpers/bundle_files'); // the file t
         await waitFor(`document.querySelector('#settings-modal .text-size-seg') && document.querySelector('#settings-modal .row-size-control')`, 'Appearance controls rendered', 5000);
         const nStatic = reqs.slice(before).filter(u => /\/static\//.test(u)).length;
         console.log('Settings request list: ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
-        assert.ok((at('review_counts.js') !== 'review_counts.js' || !reqs.slice(before).some(u => /\/review_counts\.js/.test(u))), 'startup\'s deferred review counts are not counted as Settings\' files (#14928): ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
+        assert.ok(!reqs.slice(before).some(u => new URL(u).pathname.endsWith('/' + at('review_counts.js'))), 'startup\'s deferred review counts (' + at('review_counts.js') + ', merged or not: task #27550) are not counted as Settings\' files (#14928): ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
         assert.ok(nStatic <= 28, 'opening Settings loads at most 28 static files (Appearance includes Row size again; overlay_hold.js for Back and Forward, task #25903): ' + nStatic + ' ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
         assert.deepEqual(await ev(`[...document.querySelectorAll('#settings-tabs .settings-nav-label')].map(e => e.textContent)`), ['You', 'Agents', 'This computer', 'Access'], 'Settings grouping remains available without a separate lazy request');
         await escape();
