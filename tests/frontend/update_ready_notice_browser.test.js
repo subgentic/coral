@@ -135,7 +135,7 @@ const stagedFrom = (source, relaunch = {}) => { const st = staged('1.4.160', {},
                 await waitFor(`document.querySelector('#update-ready-notice .update-ready-lead').textContent.includes('${version}')`, `the ${version} notice`);
                 const b4 = await calls();
                 await ev(`window.__upd.status = ${JSON.stringify(next)}; document.querySelector('#update-ready-notice .update-ready-review').click(); true`);
-                await waitFor(`[...document.querySelectorAll('.toast-message')].some(t => t.textContent === ${JSON.stringify(words)})`, `the toast "${words}"`, 3000).catch(() => {});
+                await waitFor(`[...document.querySelectorAll('.toast-message')].some(t => t.textContent === ${JSON.stringify(words)})`, `the toast "${words}"`);
                 const toasts = await ev(`[...document.querySelectorAll('.toast-message')].map(t => t.textContent)`);
                 check(`${tag}: Update now that cannot start says so, and sends nothing (${words})`, toasts.includes(words) && (await calls()).slice(b4.length).every(c => c === 'GET /status'), JSON.stringify(toasts));
             }
