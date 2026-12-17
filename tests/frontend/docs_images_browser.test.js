@@ -18,11 +18,11 @@ const { coralReady } = require('./helpers/wait');
         console.log('1. Only the docs-img shape keeps its image');
         const r = await ev(`import((window.__coralStatic || '/static/') + 'docs_markdown.js').then(u => {
             const show = md => { const d = document.createElement('div'); d.innerHTML = u.renderDocsMarkdown(md); const i = d.querySelector('img'); return { src: i ? i.getAttribute('src') : null, links: d.querySelectorAll('.blocked-remote-image').length }; };
-            return { ok: show('![shot](docs-img/display-panel.png)'), walk: show('![x](docs-img/../display-panel.png)'), upper: show('![x](docs-img/Display-Panel.png)'),
-                svg: show('![x](docs-img/display-panel.svg)'), query: show('![x](docs-img/display-panel.png?x=1)'), nested: show('![x](docs-img/a/b.png)'),
-                abs: show('![x](/static/docs-img/display-panel.png?x=1)'), remote: show('![x](https://example.test/display-panel.png)'), relative: show('![x](display-panel.png)') };
+            return { ok: show('![shot](docs-img/display-options.png)'), walk: show('![x](docs-img/../display-options.png)'), upper: show('![x](docs-img/Display-Options.png)'),
+                svg: show('![x](docs-img/display-options.svg)'), query: show('![x](docs-img/display-options.png?x=1)'), nested: show('![x](docs-img/a/b.png)'),
+                abs: show('![x](/static/docs-img/display-options.png?x=1)'), remote: show('![x](https://example.test/display-options.png)'), relative: show('![x](display-options.png)') };
         })`);
-        assert.match(r.ok.src, /^\/static\/(?:(?:b|bb)\/[A-Za-z0-9_-]+\/)?docs-img\/display-panel\.png$/, 'a docs image is this server\'s own URL: ' + JSON.stringify(r.ok));
+        assert.match(r.ok.src, /^\/static\/(?:(?:b|bb)\/[A-Za-z0-9_-]+\/)?docs-img\/display-options\.png$/, 'a docs image is this server\'s own URL: ' + JSON.stringify(r.ok));
         for (const k of ['walk', 'upper', 'svg', 'query', 'nested', 'abs', 'remote', 'relative']) assert.equal(r[k].src, null, `${k} keeps no image source: ${JSON.stringify(r[k])}`);
         console.log('   ✓');
 
@@ -30,14 +30,14 @@ const { coralReady } = require('./helpers/wait');
             console.log(`${label}: the page shows its screenshots, loaded and inside the page`);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
             await load('/docs/using-the-dashboard?audience=agent');
+            await ev(`window.__cspSeen = []; document.addEventListener('securitypolicyviolation', e => window.__cspSeen.push(e.violatedDirective + ' ' + e.blockedURI)); true`);
+            await waitFor(`document.querySelectorAll('#docs-content img').length >= 4`, 'the page\'s screenshots', 15000);
             const count = await ev(`document.querySelectorAll('#docs-content img').length`);
             for (let i = 0; i < count; i++) {
                 await ev(`document.querySelectorAll('#docs-content img')[${i}].scrollIntoView()`);
-                await waitFor(`document.querySelectorAll('#docs-content img')[${i}].naturalWidth > 0`, 'lazy screenshot loads when reached', 10000);
+                await waitFor(`document.querySelectorAll('#docs-content img')[${i}].complete && document.querySelectorAll('#docs-content img')[${i}].naturalWidth > 0`, 'lazy screenshot loads when reached', 10000, `[...document.querySelectorAll('#docs-content img')].map(i=>({src:i.getAttribute('src'),complete:i.complete,natural:i.naturalWidth,y:i.getBoundingClientRect().y,loading:i.loading}))`);
             }
-            await ev(`window.__cspSeen = []; document.addEventListener('securitypolicyviolation', e => window.__cspSeen.push(e.violatedDirective + ' ' + e.blockedURI)); true`);
-            await waitFor(`document.querySelectorAll('#docs-content img').length >= 4`, 'the page\'s screenshots', 15000);
-            await waitFor(`[...document.querySelectorAll('#docs-content img')].every(i => i.complete && i.naturalWidth > 0)`, 'every screenshot loaded', 15000);
+            await waitFor(`[...document.querySelectorAll('#docs-content img')].every(i => i.complete && i.naturalWidth > 0)`, 'every screenshot loaded', 15000, `[...document.querySelectorAll('#docs-content img')].map(i=>({src:i.getAttribute('src'),complete:i.complete,natural:i.naturalWidth,y:i.getBoundingClientRect().y,loading:i.loading}))`);
             const m = await ev(`({ n: document.querySelectorAll('#docs-content img').length, widest: Math.max(...[...document.querySelectorAll('#docs-content img')].map(i => Math.round(i.getBoundingClientRect().right))), vw: innerWidth,
                 alts: [...document.querySelectorAll('#docs-content img')].every(i => (i.alt || '').length > 5), csp: window.__cspSeen, page: document.documentElement.scrollWidth - document.documentElement.clientWidth })`);
             assert.ok(m.n >= 4, JSON.stringify(m)); // the page has four screenshots since #10011 matched it to today's screens
