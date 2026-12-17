@@ -2407,7 +2407,7 @@ export async function openInboxGroup(name, ifShown) {
     name = keyOrNeeds(name);
     if (!groupMeta(name)) name = DEFAULT_GROUP;
     mountInbox(); // a caller that did not show the tab first still gets the live hooks (#14452)
-    const firstReads = () => { if (!firstCountsReady && !firstCountsRead) settleFirstCounts([GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)]); };
+    const firstReads = () => { if (!firstCountsReady && !firstCountsRead) settleFirstCounts(!nativeInbox() || nativeNeeds() ? [GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)] : []); };
     if (name === 'artifacts') IA.whenListDrawn(1500).then(() => requestAnimationFrame(() => setTimeout(firstReads, 0))); else firstReads(); // Artifacts paints before Needs you's reads (task #27259)
     $('inbox-local') && ($('inbox-local').hidden = false);
     closePage(false);

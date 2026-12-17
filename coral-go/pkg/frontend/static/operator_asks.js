@@ -96,7 +96,7 @@ export function refreshOperatorAsks(force = false) {
     // that were drawn and tells the Inbox it is not everything (#13841). The warning is cleared only after the body was checked.
     const readAsks = async server => {
         try {
-            const r = await serverFetch(server === LOCAL_SERVER ? undefined : server, '/api/operator-asks');
+            const r = await serverFetch(server === LOCAL_SERVER ? undefined : server, '/api/operator-asks', { signal: AbortSignal.timeout(15000) });
             if (!r.ok) { readOutcome('questions', server, false, (r.status === 401 || r.status === 403) && r, (await responseUpdateError(r, server))?.message || ''); return r.status === 401 || r.status === 403 ? [] : null; } // access taken away (401, 403): none drawn, and the note says so; anything else keeps the rows
             const rows = await r.json();
             if (!Array.isArray(rows)) { readOutcome('questions', server, false); return null; }

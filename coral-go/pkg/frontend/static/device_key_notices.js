@@ -23,7 +23,7 @@ export function refresh(force = false) {
             // busy day cannot hide an older trust notice behind other items.
             let cursor = '1970-01-01T00:00:00Z'; const all = [];
             for (let page = 0; page < 20; page++) {
-                const r = await serverFetch(LOCAL_SERVER, `/api/needs-you?kind=device_key&limit=50&after=${encodeURIComponent(cursor)}`);
+                const r = await serverFetch(LOCAL_SERVER, `/api/needs-you?kind=device_key&limit=50&after=${encodeURIComponent(cursor)}`, { signal: AbortSignal.timeout(15000) });
                 if (!r.ok) throw Error('Notice read failed');
                 const body = await r.json(), items = Array.isArray(body.items) ? body.items : null;
                 if (!items) throw Error('Invalid notice list');
