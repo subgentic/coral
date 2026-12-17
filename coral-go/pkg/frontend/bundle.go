@@ -257,7 +257,7 @@ func BuildBundle(static fs.FS, indexHTML []byte) (*Bundle, error) {
 		hints := homeHints(static, split)
 		js, mp, err := withPreloads("app.js", b.Files["app.js"], b.Files["app.js.map"], map[string][]string{"app.js": hints})
 		if err == nil {
-			js, mp, err = withGroups(js, mp, split)
+			js, mp, err = withGroups(js, mp, split, b.Files)
 		}
 		if err != nil {
 			return nil, err

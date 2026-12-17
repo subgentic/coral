@@ -24,16 +24,16 @@ import (
 // `{ m12$a as a } from './app.js'` (the modules app.js already runs) and nothing else, so the stubs are never requested. Its other lazy
 // modules are still loaded the way they are today, with importOnce, one instance each.
 //
-// Modules that the same pages run on a first visit are built into ONE file (bundle_partition.go, task #27191): the file holds them in the order they are
-// evaluated, each member registering its namespace with importOnce (the way the startup modules do), so an `await importOnce('./member.js')` is answered from
-// the registry with no request. A member's own URL is a stub that re-exports the file's instance, so a member asked for first, by importOnce or by URL, is still
-// the one instance. CORAL_NO_BUNDLE=1 turns all of this off with the rest of the family.
+// Modules that the same pages run on a first visit are built into ONE file (bundle_partition.go, task #27191). The file runs none of them when it is
+// fetched: it registers a factory for each with importOnce, and a module runs on its first import, once, as a native module would (task #27434; running
+// them all with the file ran modules nobody had asked for, task #27297). app.js names the file that holds each module, so importOnce fetches that file.
+// A member's own URL is a stub that runs it in that file, so a module asked for by URL is the same instance. CORAL_NO_BUNDLE=1 turns all of this off
+// with the rest of the family.
 
-// LazyGroup is one merged file: it is served at its main module's URL.
+// LazyGroup is one merged file.
 type LazyGroup struct {
-	Main    string
-	Members []string // in evaluation order, before Main
-	Deps    []string // the other files (by their URL's module) this one imports first: it holds modules they await
+	Main    string   // the file's name
+	Members []string // the modules it holds
 }
 
 // notBundledLazy are files that are scripts, not modules the dashboard loads with importOnce: served as they are.
@@ -79,9 +79,6 @@ func startupStub(names []string, alias string, appURL string) string {
 	return s.String()
 }
 
-// fileImport marks, in a merged file's entry text, an import of another file.
-const fileImport = "file:"
-
 // lazyPlugin resolves the imports of a lazy build: a startup module is the bundle's instance (its stub's source, with ./app.js left external),
 // anything else is read from the static tree as in embeddedFiles.
 func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, exports map[string][]string) api.Plugin {
@@ -90,9 +87,6 @@ func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, ex
 		b.OnResolve(api.OnResolveOptions{Filter: `.*`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
 			if a.Namespace == startupNS && a.Path == "./app.js" {
 				return api.OnResolveResult{Path: "./app.js", External: true}, nil
-			}
-			if f, ok := strings.CutPrefix(a.Path, fileImport); ok { // another merged file: left as an import of its URL
-				return api.OnResolveResult{Path: "./" + f, External: true}, nil
 			}
 			if !strings.HasPrefix(a.Path, "./") && !strings.HasPrefix(a.Path, "../") {
 				return api.OnResolveResult{}, fmt.Errorf("bundle: only relative imports are bundled, got %q (from %s)", a.Path, a.Importer)
@@ -204,6 +198,7 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 	type job struct {
 		name  string // the file's own name
 		entry string // its entry text
+		group bool
 	}
 	var jobs []job
 	for _, g := range groups {
@@ -215,7 +210,7 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 			fmt.Fprintf(&reg, "%q: r%d, ", m, i)
 		}
 		fmt.Fprintf(&e, "registerLazy({ %s});\n", reg.String())
-		jobs = append(jobs, job{name: g.Main, entry: e.String()})
+		jobs = append(jobs, job{name: g.Main, entry: e.String(), group: true})
 	}
 	for _, m := range lazy {
 		if !inGroup[m] {
@@ -251,7 +246,9 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 			if len(out.mapFile) > 0 {
 				files[j.name+".map"] = out.mapFile
 			}
-			covered = append(covered, j.name)
+			if !j.group { // covered lists modules; a group's file is none
+				covered = append(covered, j.name)
+			}
 		}(j)
 	}
 	wg.Wait()
