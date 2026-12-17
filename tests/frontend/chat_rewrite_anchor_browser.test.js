@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { BASE } = require('./test_base');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select } = await connect();
@@ -51,10 +51,11 @@ const { coralReady } = require('./helpers/wait');
             const kept = await ev("rows().some(el => el.dataset.msgKey === anchor.key)");
             await ev("releasePage(); true");
             await waitFor(`!previous.isConnected && rows().length && rows()[0].dataset.msgKey === 'row-${first}'`, 'replacement rows', 8000);
-            const result = await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+            await ev(framesJs(2));
+            const result = await ev(`(() => {
                 const row = rows().find(el => el.dataset.msgKey === anchor.key);
-                resolve({ key: anchor.key, drift: row && topOf(row) - anchor.y, pinned: T.state.autoScroll });
-            })))`);
+                return { key: anchor.key, drift: row && topOf(row) - anchor.y, pinned: T.state.autoScroll };
+            })()`);
             console.log({ kept, removeAnchor, ...result });
             assert.ok(kept && !result.pinned && Math.abs(result.drift) <= 1, 'keep the page and the nearest surviving message in place');
         }
