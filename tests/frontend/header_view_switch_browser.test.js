@@ -20,7 +20,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         const description = target === 'Terminal' ? 'Terminal view: what the agent sees, live' : 'Chat view: read and send messages';
         const titles = [description, 'Switch to ' + target, 'Show ' + target.toLowerCase()];
         controls.forEach(([title, keys], i) => {
-            if (title !== titles[i] + ' (Ctrl+`)' || keys !== 'Control+Backquote') problems.push(titles[i] + ' shortcut: ' + JSON.stringify({ title, keys }));
+            if (title !== titles[i] + ' (Ctrl+`)' || keys !== 'Control+`') problems.push(titles[i] + ' shortcut: ' + JSON.stringify({ title, keys }));
         });
     };
     const state = () => ev(`(() => { const b = ${B}; if (!b) return null; const r = b.getBoundingClientRect(), cs = getComputedStyle(b), svgs = [...b.querySelectorAll('svg')].filter(s => s.getClientRects().length).map(s => s.getAttribute('class'));
