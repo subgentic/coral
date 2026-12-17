@@ -29,7 +29,7 @@ const {removeBoards}=require('./helpers/board_cleanup');
   await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});
   await ev(`document.querySelector('.phone-team-row').click();true`);
   await waitFor(`document.querySelector('[data-phone-team-roster]')?.textContent.includes('4')`,'team chat roster');
-  await waitFor(`/phone-proposals\\.md/.test(document.getElementById('phone-team-needs')?.textContent||'')`,'the bar still names the file in review',5000);
+  await waitFor(`/phone-proposals\\.md/.test(document.getElementById('phone-team-needs')?.getAttribute('aria-label')||'')`,'the bar still names the file in review',5000);
   await shot('phone-team-chat-390');
   await ev(`document.querySelector('[data-phone-team-roster]').click();true`);
   await waitFor(`document.querySelectorAll('.phone-team-sheet-agent').length===4`,'four agents in sheet');

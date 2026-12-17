@@ -111,6 +111,7 @@ export async function sendCommand({ nudge = false } = {}) {
 
         const command = parts.join(" ");
         if (!command) { if (nudge) nudgeEmptyInput(); return; }
+        const held = targetAgentType !== 'terminal' && (targetSession.waiting_for_input || !!document.querySelector('#live-history-messages > .chat-needs-input'));
         if (targetAgentType !== 'terminal') { state.autoScroll = true; dashboardPromptRequested(); }
         const sentSessionId = targetSessionId;
         const sentAt = Date.now();
@@ -124,7 +125,7 @@ export async function sendCommand({ nudge = false } = {}) {
             if (xterm.sendComposerWs(command, id)) {
                 rememberSend(sentSessionId, id, command);
                 const accepted = awaitSocketAccept(targetSession, [id]);
-                addPendingMessage(sentSessionId, command, sentAt, { sending: true });
+                addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
                 input.value = "";
                 clearSentDraft(targetSession); // the box and its saved draft are empty from now: a reload before the answer must not bring the text back (#10085); a refusal puts it back
                 xterm.focusTerminal();
@@ -146,7 +147,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 setTimeout(() => {
                     if (!xterm.sendTerminalInputWs("\r", enterId)) refuseSocketSends(targetSession.session_id, enterId);
                 }, 300);
-                addPendingMessage(sentSessionId, command, sentAt, { sending: true });
+                addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
                 input.value = "";
                 clearSentDraft(targetSession); // the box and its saved draft are empty from now: a reload before the answer must not bring the text back (#10085); a refusal puts it back
                 xterm.focusTerminal();
@@ -158,7 +159,7 @@ export async function sendCommand({ nudge = false } = {}) {
         // Fall back to POST endpoint. The message shows as Sending until this request's answer: Sent only when it says
         // the message was submitted (#4587; the server waits for a starting agent and confirms the submit). The box
         // is emptied meanwhile, so a second click has nothing to send again, and a refusal puts the text back.
-        addPendingMessage(sentSessionId, command, sentAt, { sending: true });
+        addPendingMessage(sentSessionId, command, sentAt, { sending: true, defer: held });
         input.value = "";
         clearSentDraft(targetSession);
         const draft = t => { const k = sessionKey(targetSession); if (k) saveSessionDraft(k, t); };

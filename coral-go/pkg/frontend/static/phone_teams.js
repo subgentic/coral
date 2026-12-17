@@ -172,7 +172,11 @@ export function syncPhoneTeamHeader(s) {
     if (!roster) { roster=document.createElement('button');roster.type='button';roster.setAttribute('data-phone-team-roster','');roster.setAttribute('data-on-click','phone-team-sheet');teamIdentity.after(roster); }
     roster.innerHTML=`<span class="material-icons" aria-hidden="true">group</span> ${Number(t.agents.length)}`;roster.setAttribute('aria-label',`Team roster, ${t.agents.length} agents`);
     let needs=document.getElementById('phone-team-needs');
-    if(t.items){if(!needs){needs=document.createElement('button');needs.id='phone-team-needs';needs.type='button';needs.setAttribute('data-on-click','phone-team-needs');document.querySelector('#live-session-view .terminal-header')?.after(needs);}needs.textContent=`● ${t.items} ${t.items===1?'item':'items'} waiting on you${t.firstReviewName ? ' · '+t.firstReviewName : ''} · Review ›`;}else needs?.remove();
+    if(t.items){
+        if(!needs){needs=document.createElement('button');needs.id='phone-team-needs';needs.type='button';needs.setAttribute('data-on-click','phone-team-needs');document.querySelector('#live-session-view .terminal-header')?.append(needs);}
+        const words=`${t.items} ${t.items===1?'item':'items'} waiting on you${t.firstReviewName ? ' · '+t.firstReviewName : ''} · Review`;
+        needs.textContent=`${t.items} Review ›`;needs.setAttribute('aria-label',words);needs.title=words;
+    }else needs?.remove();
     const input=document.getElementById('command-input');if(input)input.placeholder=`Message ${t.name}...`;
 }
 function closeSheet() { document.querySelector('.phone-team-sheet')?.close(); document.querySelector('.phone-team-sheet')?.remove(); }

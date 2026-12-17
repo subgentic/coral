@@ -64,7 +64,7 @@
     .phone-team-full-page { width: 100%; min-height: 44px; margin-top: auto; border: 1px solid var(--border-color); border-radius: 24px; background: none; font-size: var(--fs-base) !important; }
 }
 @media (max-width: 639px) {
-    #phone-team-needs { min-height: 34px; width: 100%; padding: 6px 12px; border: 0; border-bottom: 1px solid var(--warning); background: var(--bg-secondary); color: var(--warning-text); font: inherit; font-size: var(--fs-base); text-align: left; }
+    #phone-team-needs { flex: 0 0 72px; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--warning-text); font: inherit; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 639px) {
     #mobile-agent-list[data-phone-teams] .phone-bar .phone-bar-title { flex: 0 0 auto; width: auto; }
