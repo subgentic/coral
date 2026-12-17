@@ -24,6 +24,7 @@ const (
 	StateAvailable = "available" // auto-asleep (#12111): put to sleep for being idle; any delivery wakes it, so it is free for work and nothing to act on
 	StateOffline   = "offline"   // it has a session but nothing is running
 	StateUnknown   = "unknown"   // awake, but Coral has no signal of its state (no hook events)
+	StateOperator  = "operator"  // stopped at a sign-in, trust, API key or usage-limit choice that only the Operator may answer (task #27280): never "silent", and never nudged
 	StateStalled   = "stalled"   // awake, holding a task in progress that shows no activity and no wait-on for stalled_hours (#21697): never counted as working
 )
 
@@ -58,6 +59,12 @@ type BlockedEntry struct {
 	Model        string
 }
 
+// OperatorPromptEntry is an agent held at a prompt only the Operator may answer (task #27280). Kind is one of ptymanager's fixed kinds ("sign-in", "folder trust", "API key", ...), never screen text.
+type OperatorPromptEntry struct {
+	Name string
+	Kind string
+}
+
 // Roster is everything the check says about the agents.
 type Roster struct {
 	legacy    bool   // the check before the action list (#11729), kept for the tests that pin it
@@ -66,6 +73,8 @@ type Roster struct {
 	Claimable int // pending tasks nobody holds, that can be claimed
 	Waits     []WaitGroup
 	Blocked   []BlockedEntry
+	// OperatorPrompts: agents waiting on the Operator at a screen prompt (task #27280).
+	OperatorPrompts []OperatorPromptEntry
 	// SleeperBroadcasts is how many unread tags to sleeping agents tag them among others: counted in the header, no wake (#11803).
 	SleeperBroadcasts int
 	// Open is each agent's open (not parked) tasks, and Reviews the tasks waiting in review: the overloaded and stale-review rules (#11729).
@@ -115,7 +124,7 @@ type NameIssue struct {
 
 // NeedsAttention: something in the roster is for the reader: a wait, a prompt, an idle agent.
 func (r *Roster) NeedsAttention() bool {
-	return len(r.Waits) > 0 || len(r.WaitedOnYou) > 0 || len(r.Stalled) > 0 || len(r.Requeued) > 0 || r.Counts[StatePrompt] > 0 || r.Counts[StateBlocked] > 0 || r.Counts[StateRefused] > 0 || r.Counts[StateIdle] > 0 || r.Counts[StateUnknown] > 0 || r.Counts[StateStalled] > 0
+	return len(r.Waits) > 0 || len(r.OperatorPrompts) > 0 || len(r.WaitedOnYou) > 0 || len(r.Stalled) > 0 || len(r.Requeued) > 0 || r.Counts[StatePrompt] > 0 || r.Counts[StateBlocked] > 0 || r.Counts[StateRefused] > 0 || r.Counts[StateIdle] > 0 || r.Counts[StateUnknown] > 0 || r.Counts[StateStalled] > 0
 }
 
 // maxWaiters is how many agents one wait group lists before counting the rest.
@@ -128,6 +137,9 @@ func (r *Roster) headerCounts() string {
 	}
 	if n := r.Counts[StatePrompt]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d need input", n))
+	}
+	if n := r.Counts[StateOperator]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d WAITING ON THE OPERATOR", n))
 	}
 	if n := r.Counts[StateBlocked]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d BLOCKED by a usage limit", n))
@@ -259,6 +271,9 @@ func (r *Roster) Facts() []string {
 	}
 	for _, b := range r.Blocked {
 		out = append(out, fmt.Sprintf("b:%s/%t/%s", b.Name, b.ModelRefused, b.Model))
+	}
+	for _, p := range r.OperatorPrompts {
+		out = append(out, fmt.Sprintf("p:%s/%s", p.Name, p.Kind))
 	}
 	for _, ni := range r.NameIssues {
 		out = append(out, fmt.Sprintf("n:%s/%t/%d", ni.Name, ni.Edge, ni.Posts)) // a new one is news; its age ticking is not (#11729)

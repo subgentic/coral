@@ -194,6 +194,12 @@ func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (
 				g.Waiters = append(g.Waiters, entry)
 				continue
 			}
+			if kind := m.operatorPromptOf(ctx, a); kind != "" { // held at a sign-in, trust, API key or usage-limit choice: waiting on the Operator, not silent (task #27280)
+				r.Counts[teamhealth.StateOperator]++
+				r.OperatorPrompts = append(r.OperatorPrompts, teamhealth.OperatorPromptEntry{Name: name, Kind: kind})
+				attention++
+				continue
+			}
 			sig, known := m.signal(ctx, a.SessionID)
 			switch {
 			case !known:

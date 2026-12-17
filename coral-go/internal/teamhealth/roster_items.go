@@ -16,6 +16,10 @@ func RosterItems(r *Roster, rules Rules) []Item {
 	}
 	rules = rules.withDefaults()
 	var out []Item
+	for _, p := range r.OperatorPrompts { // first: nothing moves until the Operator answers (task #27280)
+		out = append(out, Item{Rank: 0, OnYou: true, Key: "operatorprompt|" + p.Name, State: p.Kind,
+			Text: fmt.Sprintf("%s is waiting on the Operator: %s. It is not silent or stuck; the Operator answers it in the agent's terminal, and Coral types nothing into it.", p.Name, p.Kind)})
+	}
 	for _, l := range usageLimitHealthItems(r.Blocked) {
 		out = append(out, l)
 	}
