@@ -243,6 +243,7 @@ export function hideBoardChatTab() {
     if (_boardChatTimer) { clearInterval(_boardChatTimer); _boardChatTimer = null; }
     const panel = document.getElementById('agentic-panel-board');
     chatPictures?.destroy(); chatPictures = null;
+    panel?.querySelector('#board-panel-msgs')?._bcPictures?.disconnect();
     if (panel) panel.innerHTML = '';
 }
 
@@ -357,11 +358,27 @@ function _fillBoardChatTop(msgsEl) {
 function _wireBoardChatScroll(msgsEl) {
     if (msgsEl._bcScrollWired) return;
     msgsEl._bcScrollWired = true;
-    msgsEl.addEventListener('scroll', () => { const near = _newestFirst() ? msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80 : msgsEl.scrollTop < 80; if (near && _boardChatOffset > 0) _loadEarlierBoardChat(); _notePlace(msgsEl); }, { passive: true });
-    // A picture that arrives after the draw (slow, or the page before loaded on scroll-up) grows its row: with the browser's anchoring off (task #27054) the row the reader is
-    // on is held here, in the frame before it is painted (task #27072). A picture that fails turns into a file chip, also a new height. Load and error do not bubble: caught going down.
-    const late = (e) => { if (e.target?.tagName !== 'IMG' || msgsEl._bcLate || !(msgsEl._bcPlace || _stillFollowing(msgsEl))) return; msgsEl._bcLate = requestAnimationFrame(() => { msgsEl._bcLate = 0; if (msgsEl._bcPlace) _holdRow(msgsEl, msgsEl._bcPlace); else _goLatest(msgsEl); _notePlace(msgsEl); }); };
-    msgsEl.addEventListener('load', late, true); msgsEl.addEventListener('error', late, true);
+    msgsEl.addEventListener('scroll', () => {
+        const near = _newestFirst() ? msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80 : msgsEl.scrollTop < 80;
+        if (near && _boardChatOffset > 0) _loadEarlierBoardChat();
+        // A delayed scroll event from our own correction may arrive after the next
+        // picture grew. Sampling the row again then loses that second change.
+        if (!_sameTop(msgsEl)) _notePlace(msgsEl);
+    }, { passive: true });
+    // Image layout can precede load or follow it by a frame. Observe the
+    // picture rows themselves, including a failed image replaced by a chip.
+    const settle = () => {
+        if (!msgsEl.clientHeight || !_sameTop(msgsEl)) return;
+        if (msgsEl._bcPlace) _holdRow(msgsEl, msgsEl._bcPlace);
+        else if (_stillFollowing(msgsEl)) _goLatest(msgsEl);
+        _notePlace(msgsEl);
+    };
+    if (typeof ResizeObserver === 'function') msgsEl._bcPictures = new ResizeObserver(settle);
+    else {
+        const late = e => { if (e.target?.tagName === 'IMG') requestAnimationFrame(settle); };
+        msgsEl.addEventListener('load', late, true);
+        msgsEl.addEventListener('error', late, true);
+    }
     const keyOf = t => t?.closest?.('.mb-message[data-message-id]')?.dataset.messageId ?? null;
     msgsEl.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; _bcRest.mouse = true; _bcRest.key = keyOf(e.target) ?? _bcRest.key; }, { passive: true });
     msgsEl.addEventListener('pointerleave', e => { // a mouse that came to rest at the top and leaves untouched: the list goes back to its top with the new posts
@@ -377,7 +394,8 @@ function _wireBoardChatScroll(msgsEl) {
 /** The row the reader is on, kept for a late picture; none at the latest post, which the list follows: where it was then is kept too. */
 function _notePlace(msgsEl) { msgsEl._bcPlace = _atLatest(msgsEl) ? null : _readingRow(msgsEl); msgsEl._bcTop = msgsEl.clientHeight ? msgsEl.scrollTop : -1; }
 /** Following: last seen at the latest post and not moved since. A picture or a card that grew below it left it short of the bottom, which is not the reader scrolling up (task #27242). */
-const _stillFollowing = (el) => el._bcPlace === null && Math.abs(el.scrollTop - el._bcTop) < 1;
+const _sameTop = el => Math.abs(el.scrollTop - el._bcTop) < 1;
+const _stillFollowing = el => el._bcPlace === null && _sameTop(el);
 
 async function _loadEarlierBoardChat() {
     if (!_activeBoardChat || _boardChatOffset <= 0 || !_boardChatMessages.length || _boardChatEarlierBusy) return;
@@ -441,7 +459,9 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     if (held) _bcRest.heldTop = true;
     const wasAtBottom = !held && (scrollToBottom || _atLatest(msgsEl, flip) || _stillFollowing(msgsEl));
     msgsEl.style.overflowAnchor = 'none';
-    const reading = !wasAtBottom && _readingRow(msgsEl);
+    // A refresh can land between image layout and the load callback. Just as
+    // for following, keep the pre-layout position until the reader moves.
+    const reading = !wasAtBottom && ((!_resting() && _sameTop(msgsEl) && msgsEl._bcPlace) || _readingRow(msgsEl));
 
     // No "Load earlier" button or count (#7762): earlier messages load on scroll-up. Once the board's first message is loaded, a quiet line says so.
     const loadEarlierHtml = _boardChatOffset <= 0 ? '<div class="mb-earlier-line">Start of the board</div>' : '';
@@ -496,6 +516,13 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     resolveBoardArtifacts(msgsEl, _activeBoardChat ? splitKey(_activeBoardChat).server : undefined, _activeBoardChat || '');
     if (wasAtBottom) _goLatest(msgsEl, flip);
     else _holdRow(msgsEl, reading); // the row the reader is on stays where it is (task #27054)
+    if (msgsEl._bcPictures) {
+        msgsEl._bcPictures.disconnect();
+        for (const img of msgsEl.querySelectorAll('.mb-message img')) {
+            const row = img.closest('.mb-message');
+            msgsEl._bcPictures.observe(row);
+        }
+    }
     _notePlace(msgsEl); // and where it is now, for a picture that arrives later (task #27072)
     msgsEl.dataset.rendered = '1';
     _syncScopeNote();
