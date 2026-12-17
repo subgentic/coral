@@ -155,7 +155,7 @@ export async function down(run) {
   const sock = path.join(state.run, 'data', 'tmux.sock'); // the run's own tmux server, which leaves Coral's process group (#3550); never bare tmux
   if (fs.existsSync(sock)) spawnSync('tmux', ['-S', sock, 'kill-server'], { env: cleanedEnv(), stdio: 'ignore', timeout: 5000 });
   const real = fs.existsSync(path.join(state.run, STUB_MARKER_NAME));
-  fs.rmSync(state.run, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  fs.rmSync(state.run, { recursive: true, force: true });
   return { stopped, real_cli_called: real };
 }
 
