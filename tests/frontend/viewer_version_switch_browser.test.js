@@ -1,5 +1,5 @@
 // #15636 (Security's SHOULD on #15629): choosing another version put its title, version and review target on screen before its bytes arrived, so "Approve v2" sat over v1's text. On a switch the body now says
-// "Loading..." and Approve stays disabled until the new content has rendered. Real stored files of a stood-in terminal session on the isolated dev server (removed again); v2's content is answered 1.5 s late.
+// "Loading..." and Approve stays disabled until the new content has rendered. Real stored files of a stood-in terminal session on the isolated dev server (removed again); v2's content is held until the pending checks finish.
 const assert = require('node:assert/strict');
 const os = require('node:os');
 const { connect } = require('./agent_view_harness');
@@ -30,15 +30,30 @@ const { coralReady } = require('./helpers/wait');
         assert.equal((await api('PUT', `/api/board/${B}/artifacts/${h2}/tags`, { tags: ['for review'] })).status, 200);
         await openV(h1, '');
         await waitFor(`(document.querySelector('.artifact-viewer-body')?.textContent || '').includes('version one') && !!document.querySelector('.artifact-review-approve') && !document.querySelector('.artifact-review-approve').hidden && document.querySelector('.artifact-review-approve').disabled`, 'v1 is shown and Approve is off (an older version, task #23425)', 12000).catch(async e => { throw new Error(e.message + ' | ' + await ev(`JSON.stringify({ body: (document.querySelector('.artifact-viewer-body')?.textContent || '').slice(0, 80), approve: (() => { const a = document.querySelector('.artifact-review-approve'); return a && { hidden: a.hidden, disabled: a.disabled, text: a.textContent }; })(), pending: document.querySelector('.artifact-viewer')?.dataset?.contentPending, state: document.querySelector('.artifact-review-state')?.textContent })`)); });
-        // v2's content arrives late: the person picks the next version
-        await ev(`(() => { const f = window.fetch.bind(window); window.fetch = (u, o) => { const url = String(u && u.url || u); return /${h2}/.test(url) && !/versions/.test(url) ? new Promise(r => setTimeout(r, 1500)).then(() => f(u, o)) : f(u, o); }; return true; })()`); // sleep-ok: a deliberate slow answer from the server is the condition under test
+        // Hold only the file bytes. The title also waits for a review lookup with the
+        // digest in its query, so delaying every matching URL races the two responses.
+        await ev(`(() => {
+            const original = window.fetch.bind(window);
+            const gate = new Promise(resolve => { window.releaseV2 = resolve; });
+            window.fetch = async (input, opts) => {
+                const url = new URL(input?.url || input, location.href);
+                if (url.pathname === '/api/artifacts/${h2}') {
+                    window.requestedV2 = true;
+                    await gate;
+                }
+                return original(input, opts);
+            };
+            return true;
+        })()`);
         await ev(`(() => { const s = document.querySelector('.vc-version'); s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-        await waitFor(`/version 2/.test(document.querySelector('.artifact-viewer-title')?.textContent || '')`, 'the title names version 2', 8000);
+        await waitFor(`window.requestedV2 && /version 2/.test(document.querySelector('.artifact-viewer-title')?.textContent || '')`, 'the title names version 2', 8000);
         const mid = await ev(`(() => { const a = document.querySelector('.artifact-review-approve'), b = document.querySelector('.artifact-viewer-body'); return { text: b.textContent, approveDisabled: a.disabled, withNoteDisabled: document.querySelector('.artifact-review-approve-note').disabled, pending: document.querySelector('dialog.artifact-viewer, .artifact-viewer')?.dataset.contentPending || '' }; })()`);
+        assert.equal(mid.pending, '1', 'v2 is pending while its bytes are held');
         assert.ok(!mid.text.includes('version one'), 'the old text is gone while v2 loads: ' + JSON.stringify(mid));
         assert.ok(/Loading/.test(mid.text), 'the body says it is loading: ' + JSON.stringify(mid));
         assert.equal(mid.approveDisabled, true, 'Approve is held until v2 has rendered: ' + JSON.stringify(mid));
         assert.equal(mid.withNoteDisabled, true, "the comment form's Approve (approveWith, #15545) is held too: " + JSON.stringify(mid));
+        await ev('releaseV2(); true');
         await waitFor(`(document.querySelector('.artifact-viewer-body')?.textContent || '').includes('version two')`, 'v2 renders', 12000);
         await waitFor(`!document.querySelector('.artifact-review-approve-note').disabled`, "the form's Approve is ready once v2 is on screen", 5000);
         await waitFor(`!document.querySelector('.artifact-review-approve').disabled`, 'Approve is ready once v2 is on screen', 5000);

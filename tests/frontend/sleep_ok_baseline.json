@@ -761,7 +761,6 @@
   "version_line_browser.test.js": 2,
   "viewer_closes_preview_browser.test.js": 1,
   "viewer_settled_meanwhile_browser.test.js": 1,
-  "viewer_version_switch_browser.test.js": 1,
   "waiting_dismiss_browser.test.js": 2,
   "waiting_notice_browser.test.js": 3,
   "waiting_send_confirm_browser.test.js": 2,
