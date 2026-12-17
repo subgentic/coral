@@ -37,9 +37,25 @@ export function registerLazy(byName) {
     for (const [name, factory] of Object.entries(byName)) factories.set('./' + name, factory);
 }
 
-function runLazy(spec) {
+/* Every caller of one module gets the same promise from the first request on, so their callbacks run in the order they asked, as with a
+ * module file: a promise of its own chained on the merged file would run after the callers that came later (a reload's folder opened over
+ * the one the person chose meanwhile). A failure is forgotten, as for a module file: a merged file that did not load is loaded again, and
+ * a module that failed while running (a module it waits for did not load) gets a fresh copy of its file, since its factory runs only once.
+ * The toast is the module's caller's, whichever file failed. */
+function runLazy(spec, label) {
     let p = running.get(spec);
-    if (!p) running.set(spec, p = factories.get(spec)().then(ns => { bundled.set(spec, ns); return ns; }));
+    if (p) return p;
+    const run = () => factories.get(spec)();
+    const ns = factories.has(spec) ? run() : importOnce(groups[spec]).then(run);
+    running.set(spec, p = ns.then(m => { bundled.set(spec, m); return m; }, err => {
+        running.delete(spec);
+        if (factories.delete(spec)) {
+            const file = loads.get(new URL(groups[spec], import.meta.url).href);
+            if (file) file.pending = null;
+        }
+        if (label) toastLoadFailure(label);
+        throw err;
+    }));
     return p;
 }
 
@@ -54,14 +70,16 @@ export function loadedModule(spec) {
     return (entry && entry.ns) || null;
 }
 
+const toastLoadFailure = label => importOnce('./utils.js').then(u => u.showToast(`Could not load ${label}. Check the connection to Coral, then try again.`, true)).catch(() => {});
+
 /** Import `spec` ('./name.js'), sharing one load per module. On failure the
  *  promise rejects, the attempt is forgotten, and, when `label` is given (a
  *  load the user asked for), a toast says what could not be loaded. Background
  *  callers omit it. */
 export function importOnce(spec, label) {
     if (bundled.has(spec)) return Promise.resolve(bundled.get(spec));
-    if (factories.has(spec)) return runLazy(spec);
-    if (Object.hasOwn(groups, spec)) return importOnce(groups[spec], label).then(() => runLazy(spec));
+    // Only the bundled copy of this module (the one the bundle registered its modules with) has merged files beside it: a copy imported from the source tree does not.
+    if (bundled.size && Object.hasOwn(groups, spec)) return runLazy(spec, label);
     const url = new URL(spec, import.meta.url).href;
     let entry = loads.get(url);
     if (!entry) loads.set(url, entry = { pending: null, attempt: 0 });
@@ -71,9 +89,7 @@ export function importOnce(spec, label) {
         entry.pending = import(url + suffix).then(ns => { entry.ns = ns; return ns; }, err => {
             entry.pending = null;
             console.error('[coral]', err);
-            if (label) {
-                importOnce('./utils.js').then(u => u.showToast(`Could not load ${label}. Check the connection to Coral, then try again.`, true)).catch(() => {});
-            }
+            if (label) toastLoadFailure(label);
             throw err;
         });
     }

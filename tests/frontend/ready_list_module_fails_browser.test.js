@@ -8,6 +8,7 @@ const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const { safePaused } = require('./helpers/paused');
+const { servingNames } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });
@@ -22,7 +23,7 @@ const { safePaused } = require('./helpers/paused');
     const failures = [], check = (ok, what) => { if (!ok) failures.push(what); };
     let sid = null, name = null;
     try {
-        await Page.enable(); await Network.enable(); await Fetch.enable({ patterns: [{ urlPattern: '*status_groups*', requestStage: 'Request' }] });
+        await Page.enable(); await Network.enable(); await Fetch.enable({ patterns: [{ urlPattern: `*/${(await servingNames())('status_groups.js')}*`, requestStage: 'Request' }] });
         let held = 0;
         safePaused(client, e => { held++; Fetch.failRequest({ requestId: e.requestId, errorReason: 'Failed' }).catch(() => {}); }); // the module's request fails
         await Network.setCacheDisabled({ cacheDisabled: true });

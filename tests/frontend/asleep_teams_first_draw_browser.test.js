@@ -6,6 +6,7 @@ const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
 const { coralReady } = require('./helpers/wait');
 const BASE = require('./test_base').BASE;
+const { alone } = require('./helpers/bundle_files'); // modules merged into one file (task #27434)
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { Fetch } = client;
@@ -18,6 +19,7 @@ const BASE = require('./test_base').BASE;
         for (const [mode, names, rowSel] of views) {
             const added = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-desktop-agent-view', '${mode === 'teams' ? 'teams' : 'agents'}'); localStorage.setItem('coral-group-team', 'true'); localStorage.removeItem('coral-teams-show-all');` });
             let held = [], hold = true;
+            await Page.addScriptToEvaluateOnNewDocument({ source: alone('active_teams.js') });
             await Fetch.enable({ patterns: [{ urlPattern: '*/active_teams.js*', requestStage: 'Request' }] });
             safePaused(client, e => { if (hold) held.push(e.requestId); else Fetch.continueRequest({ requestId: e.requestId }); });
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
