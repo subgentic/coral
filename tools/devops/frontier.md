@@ -9,13 +9,13 @@ The box is the Windows team's. Their live Coral runs on port 8450 with data in
 never `~\.coral`, never a copy of a `sessions.db`. Do not touch `D:\coral-team-cache`.
 
 Use it for Go packages, anything Windows-specific (paths, process handling) and,
-since Node is installed, a CDP browser suite. Claim `frontier-go` (4 slots, 45 min
+since Node is installed, a CDP browser suite. Claim `frontier` (4 slots, 45 min
 lease), run and release in one command, and post START/END naming frontier.
 
 ## Setup
 
 No installs. Read `D:\coral-link-runs\README.txt` first. Node is used from the shared
-folder via PATH (no copy needed). At most 4 runs at once (`frontier-go` has 4 slots, browser runs included). Every Go run sets
+folder via PATH (no copy needed). At most 4 runs at once (`frontier` has 4 slots, browser runs included). Every Go run sets
 `GOMAXPROCS=8`; chase a timing flake with that test running alone.
 `node_modules` must be copied in, never junctioned (Windows refuses it on this box).
 
