@@ -207,6 +207,15 @@ function announceSend(sessionId, words) {
     requestAnimationFrame(() => { el.textContent = words; });
 }
 
+// Draw the open chat's pending bubbles again when it is this session's; returns the chat then.
+function redraw(sessionId) {
+    const c = document.getElementById("live-history-messages");
+    if (!c || !sessionId || state.currentSession?.session_id !== sessionId) return null;
+    syncPendingBubbles(c, sessionId);
+    syncWorkingIndicator(c, state.currentSession);
+    return c;
+}
+
 /** Say that the composer has started its one send, before transport acceptance. */
 export const announceSendStarting = sessionId => announceSend(sessionId, "Sending message");
 
@@ -232,10 +241,8 @@ export function addPendingMessage(sessionId, text, sentAt = Date.now(), { sendin
     }
     savePendingToStorage();
     if (!queued) lastSendAt.set(sessionId, Date.now());
-    const container = document.getElementById("live-history-messages");
-    if (container && state.currentSession && state.currentSession.session_id === sessionId) {
-        syncPendingBubbles(container, sessionId);
-        syncWorkingIndicator(container, state.currentSession);
+    const container = redraw(sessionId);
+    if (container) {
         if (sending && state.autoScroll && container.isConnected) container.scrollTop = container.scrollHeight; // task #26662: only a send from this chat's own box (sending) scrolls, and only a reader pinned to the end (state.autoScroll); one adopted from another screen never moves the chat. keepPinned went with #26640's status line, so its one line is inline here.
     }
     if (sending && announce) announceSendStarting(sessionId);
@@ -279,11 +286,7 @@ export function confirmPendingMessage(sessionId, sentAt, unconfirmed) {
     p.sending = false;
     if (unconfirmed) p.unconfirmed = true;
     savePendingToStorage();
-    const container = document.getElementById("live-history-messages");
-    if (container && state.currentSession && state.currentSession.session_id === sessionId) {
-        syncPendingBubbles(container, sessionId);
-        syncWorkingIndicator(container, state.currentSession); // the Sent bubble moves to the end
-    }
+    redraw(sessionId); // the Sent bubble moves to the end
     announceSend(sessionId, unconfirmed ? "Message sent, but not confirmed" : p.queued ? "Message queued" : "Message sent");
 }
 
@@ -295,11 +298,7 @@ export function removePendingMessage(sessionId, sentAt, { announce = true } = {}
     list.splice(i, 1);
     lastSendAt.delete(sessionId);
     savePendingToStorage();
-    const container = document.getElementById("live-history-messages");
-    if (container && state.currentSession && state.currentSession.session_id === sessionId) {
-        syncPendingBubbles(container, sessionId);
-        syncWorkingIndicator(container, state.currentSession);
-    }
+    redraw(sessionId);
     // A caller that says what happened itself passes announce: false (#352): the status is then cleared without a word (an emptied region says nothing), so it does not stay at "Sending message".
     if (!announce) { announceSend(sessionId, ""); return; }
     // The error under the composer (an alert) says why, a moment after this: say it here only when that did not appear (one failure, one announcement, #6213).
@@ -412,8 +411,7 @@ function codeReady(p) {
     if (codeFailed || !FENCE_RE.test(p.text) || loadedModule('./chat_code_blocks.js')) return true;
     codeWait ||= importOnce('./chat_code_blocks.js').catch(() => { codeFailed = true; }).then(() => { // a load that failed draws it as before
         codeWait = null;
-        const c = document.getElementById("live-history-messages"), sid = state.currentSession?.session_id;
-        if (c && sid) { syncPendingBubbles(c, sid); syncWorkingIndicator(c, state.currentSession); }
+        redraw(state.currentSession?.session_id);
     });
     return false;
 }
@@ -437,6 +435,14 @@ function syncPendingGroup(container, cls, items, label) {
     const have = new Set(Array.from(wrap.children).map(el => Number(el.dataset.pendingId)));
     for (const p of items) {
         if (have.has(p.id)) continue;
+        const next = Array.from(wrap.children).find(c => Number(c.dataset.pendingId) > p.id); // keeps send order when a message moves between groups
+        // A message that changes group keeps its bubble (#27519): built again, its picture was fetched again and the chat jumped while it was gone.
+        const kept = container.querySelector(`[data-pending-id="${p.id}"]`);
+        if (kept) {
+            kept.querySelector('.pending-label').textContent = label;
+            wrap.insertBefore(kept, next || null);
+            continue;
+        }
         const coral = /^\[Coral UI panel request\b/i.test(normalizeNudgeText(p.text));
         const lead = splitSharedImages(unwrapPastedContent(p.text));
         const summary = coralNoticeSummary(normalizeNudgeText(p.text));
@@ -448,8 +454,6 @@ function syncPendingGroup(container, cls, items, label) {
         if (!coral && lead.images.length) {
             importOnce('./chat_thumbs.js').then(m => { const slot = el.querySelector(':scope > .pending-images'); if (slot) { slot.innerHTML = m.sharedImageChips(lead.images); m.wireThumbs(el); } }).catch(() => {});
         }
-        // Keep send order even when a message moves between groups
-        const next = Array.from(wrap.children).find(c => Number(c.dataset.pendingId) > p.id);
         wrap.insertBefore(el, next || null);
     }
     // "2 queued" is a line of text in the list (a phone shows it; the per-message labels go then), not a ::before: assistive technology reads text, not generated content (#6737)
@@ -481,11 +485,12 @@ export function syncPendingBubbles(container, sessionId) {
     pendingBySession.set(sessionId, list);
     savePendingToStorage();
     const plain = list.filter(p => !p.unconfirmed);
+    // Not answered first: it takes its bubbles from the other groups before they drop them.
+    const unanswered = syncPendingGroup(container, "pending-unanswered", list.filter(p => p.unanswered), "Not answered");
     const sent = syncPendingGroup(container, "pending-sent", plain.filter(p => !p.queued && !p.sending && !p.unanswered), "Sent");
     const unconfirmed = syncPendingGroup(container, "pending-unconfirmed", list.filter(p => p.unconfirmed && !p.unanswered), "Sent, not confirmed");
     const queued = syncPendingGroup(container, "pending-queued", plain.filter(p => p.queued && !p.sending && !p.unanswered), "Waiting for the agent to finish");
     const sending = syncPendingGroup(container, "pending-sending", list.filter(p => p.sending && !p.defer && !p.unanswered), "Sending…");
-    const unanswered = syncPendingGroup(container, "pending-unanswered", list.filter(p => p.unanswered), "Not answered");
     // Always last, below any newly rendered messages: not answered (the agent ended), sent, the unconfirmed, then queued, then the ones still sending
     for (const wrap of [unanswered, sent, unconfirmed, queued, sending]) {
         if (wrap && container.lastElementChild !== wrap) container.appendChild(wrap);
