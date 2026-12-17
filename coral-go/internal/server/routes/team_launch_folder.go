@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/subgentic/coral/internal/agent"
+	"github.com/subgentic/coral/internal/safefs"
 )
 
 // linkedTeamFolder is the folder rule of a linked team launch (#27313, design #27149 "Which folders"): any existing folder of this computer, except one inside, or containing, Coral's data folder or any .coral,
@@ -19,7 +20,7 @@ func linkedTeamFolder(dir, dataDir string) (resolved, problem string) {
 	if !filepath.IsAbs(dir) {
 		return "", "name the folder by its full path"
 	}
-	resolved, err := filepath.EvalSymlinks(dir)
+	resolved, err := safefs.Resolve(dir)
 	if err != nil {
 		return "", "that folder does not exist: a team starts in a folder that is already there"
 	}
@@ -79,7 +80,7 @@ func pathHolds(folder, p string) bool {
 	if err != nil {
 		return false
 	}
-	if real, err := filepath.EvalSymlinks(p); err == nil {
+	if real, err := safefs.Resolve(p); err == nil {
 		p = real
 	}
 	for p = filepath.Clean(p); ; {
