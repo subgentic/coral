@@ -13,6 +13,10 @@ function putBack([e, n, top, rows], host) {
     // The first row that was in view; when it is no longer shown (answered or withdrawn while a review window was open), the next recorded row that is, so the list does not
     // keep the old scrollTop number and take the long jump (task #27114)
     let at = rows.findIndex(([, t]) => t >= top - 0.5);
+    // Anchor the clipped Needs you row too: late arrivals can sort immediately
+    // below it. If the next full row left, keep the review-close fallback (#27114).
+    const clipped = (at < 0 ? rows.length : at) - 1;
+    if (rows[clipped]?.[2] > top + 0.5 && (at < 0 || here(rows[at][0]))) at = clipped;
     const first = at;
     if (at >= 0) while (at < rows.length && !here(rows[at][0])) at++;
     // All of those left at once (a bulk cancel at the list's end, with no pointed row): the nearest row above (#27249)
