@@ -690,3 +690,23 @@ func TestExportNamesBatchIsExportNames(t *testing.T) {
 		t.Error("a module that is not in the tree was listed")
 	}
 }
+
+// Task #27143 (kept under the partition, task #27297): the Artifacts page (the Inbox folder and a team's tab) fetched its module-scope awaits one round trip
+// after another, 12 files in a row. Every file it awaits must now arrive with its own file (the same merged file) or be hinted at the top of that file.
+func TestArtifactsPageDoesNotFetchItsAwaitsOneAfterAnother(t *testing.T) {
+	b, static := realBundle(t)
+	p := splitOf(t, b, static)
+	page := p.fileOf("team_artifacts_page.js")
+	first, _, _ := strings.Cut(string(b.Files[page]), "\n")
+	for _, want := range []string{"artifact_table.js", "artifact_tags.js", "artifact_tag_rules.js", "artifact_preview.js", "artifact_report.js", "content_disposition.js", "artifact_held.js", "calendar_button.js", "artifact_readers.js", "artifact_private.js"} {
+		if p.fileOf(want) == page {
+			continue
+		}
+		if !strings.Contains(first, "modulepreload") || !strings.Contains(first, `"./`+p.fileOf(want)+`"`) {
+			t.Errorf("%s (in %s) is neither in the Artifacts page's file %s nor hinted at its top: a serial fetch", want, p.fileOf(want), page)
+		}
+	}
+	if strings.Contains(first, "import(") {
+		t.Errorf("the hints line of %s imports instead of only fetching: %.200s", page, first)
+	}
+}
