@@ -141,6 +141,15 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.equal(document.activeElement.dataset.rowKey, 'b', 'its key gone: the row now at its old index (2)');
     document.activeElement.blur(); swapRows(list, [mk('z', 'Z')]); assert.notEqual(document.activeElement?.closest?.('.ir-list'), list, 'focus outside the list: nothing is focused in it');
     list.querySelector('.ir-row').focus(); swapRows(list, []); assert.equal(document.activeElement, list, 'no row left: the list');
+    list.append(mk('anchored', 'Anchor')); list.querySelector('[data-ir-ctl="act:0"]').focus();
+    Object.defineProperties(list, { scrollHeight: { value: 500 }, clientHeight: { value: 100 } }); list.style.overflowY = 'auto';
+    let measured = 0; const point = document.elementFromPoint; document.elementFromPoint = () => { measured++; return list.firstElementChild; };
+    try {
+        swapRows(list, [mk('anchored', 'Updated anchor')], { keepPlace: false });
+        assert.equal(measured, 0, 'an outer anchor avoids the inner hit-test/layout measurement');
+        assert.equal(document.activeElement.dataset.irCtl, 'act:0');
+        assert.equal(document.activeElement.closest('.ir-row').dataset.rowKey, 'anchored', 'focus survives when the outer list owns the anchor');
+    } finally { document.elementFromPoint = point; }
     list.remove();
 }
 

@@ -30,12 +30,20 @@ const { framesJs } = require('./helpers/wait'); // bounded frame waits: a hidden
             const snap = () => { const top = sc.getBoundingClientRect().top; return [[sc, sc.scrollTop, top, [...host.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => [r.dataset.rowKey, r.getBoundingClientRect().top])]]; };
             const place = () => read.getBoundingClientRect().top - sc.getBoundingClientRect().top;
             const before = place();
-            kp.follow(host, snap());
+            const snapshot = snap();
+            if (${JSON.stringify(what)} === 'measure-matching-copies') {
+                let unrelated = 0;
+                for (const r of host.querySelectorAll('.ir-row')) if (r.dataset.rowKey !== 'T') { const rects = r.getClientRects.bind(r); r.getClientRects = () => { unrelated++; return rects(); }; }
+                kp.follow(host, snapshot); kp.letGo(); return { unrelated };
+            }
+            kp.follow(host, snapshot);
             const settle = () => ${framesJs(2)};
             if (${JSON.stringify(what)} === 'copy-above-hidden') { rowAt(10).hidden = true; await settle(); return { moved: place() - before, st: sc.scrollTop }; }
             if (${JSON.stringify(what)} === 'only-far-copy') { const st = sc.scrollTop; read.dataset.rowKey = 'gone'; rowAt(81).className = 'ir-row x'; await settle(); return { st: sc.scrollTop, was: st }; }
             if (${JSON.stringify(what)} === 'scroll-then-change') { sc.scrollTop += 40; const st = sc.scrollTop; rowAt(300).className = 'ir-row y'; await settle(); return { takenBack: st - sc.scrollTop }; }
         })()`);
+        const measured = await run('measure-matching-copies');
+        assert.equal(measured.unrelated, 0, 'following an anchor does not measure unrelated rows');
         const a = await run('copy-above-hidden');
         if (Math.abs(a.moved) > 1) problems.push(`a copy above was hidden: the row being read moved ${Math.round(a.moved)} px (scrollTop ${a.st})`);
         const b = await run('only-far-copy');

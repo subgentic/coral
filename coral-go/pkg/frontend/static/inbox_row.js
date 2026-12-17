@@ -415,11 +415,11 @@ function listKey(e) {
 }
 
 /** The ONE way to replace a list's rows (spec 4.1): keeps focus on the same row key and control, and the scroll place of the first row in view; an open ⋯ whose row survives opens again. */
-export function swapRows(listEl, nodes) {
+export function swapRows(listEl, nodes, { keepPlace = true } = {}) {
     const active = document.activeElement, row = listEl.contains(active) ? active.closest?.('.ir-row') : null, rows = visibleRows(listEl);
     const focus = listEl.contains(active) ? { key: row?.dataset.rowKey, ctl: row && active !== row ? active.dataset.irCtl || active.closest('[data-ir-ctl]')?.dataset.irCtl : null, at: rows.indexOf(row) } : null;
     const open = listEl.querySelector('[data-ir-ctl][aria-haspopup][aria-expanded=true]'), menu = open ? { key: open.closest('.ir-row')?.dataset.rowKey, ctl: open.dataset.irCtl } : null;
-    let sc = listEl; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    let sc = keepPlace ? listEl : null; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
     let place = null;
     // The place is what sits at the top of the view: a row of this list is found again by its key; anything else the redraw keeps (another goal's list on Inbox Goals, a head) is held as it is (task #26696).
     if (sc && sc !== document.body && rows.length) { const b = sc.getBoundingClientRect(), at = document.elementFromPoint?.(b.left + 24, b.top + 2), hit = at?.closest('.ir-row'), kept = at && sc.contains(at) && !(listEl.contains(at) && !at.closest('.ir-head')) ? at : null, mark = kept || hit; place = { top: sc.scrollTop, key: kept ? null : hit?.dataset.rowKey, kept, off: mark ? mark.getBoundingClientRect().top - b.top : 0 }; }

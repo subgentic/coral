@@ -7,18 +7,20 @@ const topOf = e => (e === document.scrollingElement ? 0 : e.getBoundingClientRec
 let stopLast = null;
 
 function putBack([e, n, top, rows], host) {
-    const shown = [...host.querySelectorAll(KEYED)].filter(r => r.getClientRects().length), keyOf = r => r.dataset.key ?? r.dataset.rowKey, here = new Set(shown.map(keyOf));
+    const shown = [...host.querySelectorAll(KEYED)], keyOf = r => r.dataset.key ?? r.dataset.rowKey;
+    // Match a recorded key before measuring visibility, including the next-row fallback.
+    const here = key => shown.some(r => keyOf(r) === key && r.getClientRects().length);
     // The first row that was in view; when it is no longer shown (answered or withdrawn while a review window was open), the next recorded row that is, so the list does not
     // keep the old scrollTop number and take the long jump (task #27114)
     let at = rows.findIndex(([, t]) => t >= top - 0.5);
-    if (at >= 0) while (at < rows.length && !here.has(rows[at][0])) at++;
+    if (at >= 0) while (at < rows.length && !here(rows[at][0])) at++;
     const read = rows[at];
     // A key can show twice (a task in two goals' groups, which rebuild lazily): the copy that keeps the page nearest where it was, never one more than a screen away, so a
     // rebuild that mounts or drops a far copy cannot send the reader 25,000 px off (task #26775); with no near copy the scrollTop number stays
     let want = n, best = e.clientHeight + 1;
     const copies = [];
     if (read) for (const r of shown) {
-        if (keyOf(r) !== read[0]) continue;
+        if (keyOf(r) !== read[0] || !r.getClientRects().length) continue;
         const w = e.scrollTop + r.getBoundingClientRect().top - topOf(e) - (read[1] - top);
         copies.push([w, r]);
         if (Math.abs(w - n) < best) { best = Math.abs(w - n); want = w; }
@@ -28,7 +30,7 @@ function putBack([e, n, top, rows], host) {
     // rebuild dropped the near one sits among other rows
     if (want === n && copies.length === 1 && Math.abs(copies[0][0] - n) > e.clientHeight) {
         const y = copies[0][1].getBoundingClientRect().top;
-        if ([rows[at - 1], rows[at + 1], rows[at + 2]].some(b => b && shown.some(r => keyOf(r) === b[0] && Math.abs(r.getBoundingClientRect().top - y - (b[1] - read[1])) < 1))) want = copies[0][0];
+        if ([rows[at - 1], rows[at + 1], rows[at + 2]].some(b => b && shown.some(r => keyOf(r) === b[0] && r.getClientRects().length && Math.abs(r.getBoundingClientRect().top - y - (b[1] - read[1])) < 1))) want = copies[0][0];
     }
     if (Math.abs(e.scrollTop - want) >= 1) e.scrollTop = want;
     set.set(e, e.scrollTop);
