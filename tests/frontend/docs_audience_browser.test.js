@@ -17,6 +17,10 @@ await ev(`(()=>{const p=document.querySelector('#docs-audience input[value=perso
 assert.equal(await ev(`document.querySelector('#docs-audience legend').textContent`),'Documentation audience');
 assert.equal(await ev(`document.querySelectorAll('#docs-content .agent-copy').length`),0,'Person sections do not point agents to mismatched section names');
 assert.equal(await ev(`document.getElementById('docs-audience').getBoundingClientRect().top<document.querySelector('#docs-content h1').getBoundingClientRect().top`),true,'audience precedes article at both widths');
+const icons=await ev(`(()=>{const f=document.getElementById('docs-audience'),r=f.getBoundingClientRect(),p=document.getElementById('docs-page').getBoundingClientRect();return {right:p.right-r.right,labels:[...f.querySelectorAll('input')].map(i=>({name:i.getAttribute('aria-label'),tip:i.parentElement.title,svg:!!i.parentElement.querySelector('svg'),w:i.parentElement.getBoundingClientRect().width,h:i.parentElement.getBoundingClientRect().height}))}})()`);
+assert.ok(Math.abs(icons.right-(width===390?16:32))<1,'switch is at top right '+JSON.stringify(icons));
+for(const i of icons.labels){assert.equal(i.name,i.tip);assert.ok(i.svg);assert.ok(i.w>=(width===390?44:24)&&i.h>=(width===390?44:24),'minimum icon target '+JSON.stringify(i))}
+
 assert.equal(await ev(`[...document.querySelectorAll('#docs-content img')].every(i=>i.loading==='lazy'&&i.width>0&&i.height>0&&!!i.alt)`),true,'sized lazy images with alt text');
 await waitFor(`document.querySelector('#docs-content img')?.complete&&document.querySelector('#docs-content img')?.naturalWidth>0`,'bundled diagram loaded',10000);
 for(const theme of ['dark','light']){await setTheme(ev,theme);assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth+1`),false,'no page overflow '+width+' '+theme);await shot('person-'+width+'-'+theme)}
@@ -24,7 +28,7 @@ for(const theme of ['dark','light']){await setTheme(ev,theme);assert.equal(await
 await ev(`document.querySelector('#docs-audience input[value=person]').focus();true`);await client.Input.dispatchKeyEvent({type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});await client.Input.dispatchKeyEvent({type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
 await waitFor(`document.querySelector('#docs-audience input[value=agent]')?.checked&&document.querySelector('#docs-content h1')?.textContent!=='Start your first team'`,'keyboard Agent switch',15000);
 assert.equal(await ev(`document.activeElement?.value`),'agent','focus stays on audience radio');
-const ax=await client.Accessibility.getFullAXTree();assert.ok(ax.nodes.some(n=>n.role?.value==='group'&&n.name?.value==='Documentation audience'),'named accessible group');assert.ok(ax.nodes.some(n=>n.role?.value==='radio'&&n.name?.value==='Agent'),'named Agent radio');
+const ax=await client.Accessibility.getFullAXTree();assert.ok(ax.nodes.some(n=>n.role?.value==='group'&&n.name?.value==='Documentation audience'),'named accessible group');assert.ok(ax.nodes.some(n=>n.role?.value==='radio'&&n.name?.value==='Agent view'),'named Agent radio');
 for(const theme of ['dark','light']){await setTheme(ev,theme);await shot('agent-'+width+'-'+theme)}
 await go('playbooks');assert.equal(await ev(`document.querySelector('#docs-audience input[value=agent]').checked`),true,'choice survives navigation');
 await ev(`document.querySelector('#docs-audience input[value=person]').click();true`);await waitFor(`document.querySelector('#docs-content h1')?.textContent==='Repeat a useful way of working'`,'playbooks Person',10000);

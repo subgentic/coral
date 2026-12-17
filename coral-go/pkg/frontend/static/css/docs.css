@@ -10,15 +10,14 @@
 /* ── Copy line for agents ─────────────────────────────────── */
 
 .docs-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: start;
     gap: 8px 12px;
     padding: 16px 32px 0;
-    max-width: 800px;
+    max-width: none;
 }
-.docs-toolbar #docs-copy-agent-line { margin-left: auto; } /* the button is the page's header action, at its right whether or not there is a way back */
+.docs-toolbar #docs-copy-agent-line { margin: 0; grid-column: 2; grid-row: 1; justify-self: end; min-width: 0; } /* the button is the page's header action, at its right whether or not there is a way back */
 .docs-toolbar .back-link { margin: 0; }
 
 .docs-toolbar .btn { display: inline-flex; align-items: center; gap: 6px; margin: 0; } /* .btn-small carries a 20px margin for the sidebars */
@@ -160,15 +159,21 @@
 
 .docs-page:has(#docs-content .empty-state) .docs-toolbar-hint { display: none; } /* no hint about agents over the line that says to pick a topic (#10736) */
 
-/* Native radios keep keyboard and screen-reader semantics for the two audiences. */
-.docs-audience { display:flex; gap:2px; padding:3px; margin:0; min-width:0; border:1px solid var(--border); border-radius:var(--radius-md); }
+/* The native icon radios retain checked-state and arrow-key semantics. */
+.docs-audience { --docs-switch-target: max(24px, calc(var(--icon-size) + 6px)); display:flex; gap:2px; padding:3px; margin:0; min-width:0; grid-column:3; grid-row:1; justify-self:end; border:1px solid var(--border); border-radius:var(--radius-md); }
 .docs-audience[hidden] { display:none; }
-.docs-audience label { position:relative; cursor:pointer; }
-.docs-audience span { display:block; border:1px solid transparent; padding:7px 12px; border-radius:var(--radius-xs); color:var(--text-secondary); }
-.docs-audience input:checked + span { border-color:var(--accent-dim); background:var(--accent-dim); color:var(--text-on-accent); font-weight:var(--fw-strong); }
+.docs-audience label { position:relative; display:block; cursor:pointer; }
+.docs-audience span { display:flex; align-items:center; justify-content:center; box-sizing:border-box; width:var(--docs-switch-target); height:var(--docs-switch-target); border:1px solid transparent; border-radius:var(--radius-xs); color:var(--text-secondary); }
+.docs-audience svg { width:var(--icon-size); height:var(--icon-size); }
+.docs-audience input:checked + span { border-color:var(--accent-dim); background:var(--accent-dim); color:var(--text-on-accent); }
 .docs-audience input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
 .docs-audience input:disabled + span { opacity:.5; cursor:default; }
-
+@media (pointer: coarse), (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .docs-audience { --docs-switch-target: max(var(--control-touch-height), calc(var(--icon-size) + 6px)); }
+}
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .docs-audience span { min-height:44px; box-sizing:border-box; display:flex; align-items:center; }
+    .docs-toolbar { grid-template-columns:minmax(0, 1fr) auto; }
+    .docs-toolbar #docs-copy-agent-line { grid-column:1; }
+    .docs-toolbar #docs-audience { grid-column:2; }
+    .docs-toolbar #docs-phone-back { grid-column:1; grid-row:2; }
 }
