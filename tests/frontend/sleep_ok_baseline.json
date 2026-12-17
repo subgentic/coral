@@ -201,6 +201,7 @@
   "confirm_dialogs_browser.test.js": 1,
   "connect_waiting_step_browser.test.js": 1,
   "connection_bar_browser.test.js": 4,
+  "coral_chat_jump_browser.test.js": 2,
   "coral_ready_browser.test.js": 2,
   "cost_burn_axis_browser.test.js": 1,
   "cost_spend_chart_browser.test.js": 2,
