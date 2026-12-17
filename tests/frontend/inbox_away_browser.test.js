@@ -43,17 +43,17 @@ const { coralReady } = require('./helpers/wait');
         check('it is a status with one Dismiss, and no sideways scroll', () => assert.ok(t.role === 'status' && t.btn.length === 1 && t.btn[0] === 'Dismiss' && t.over <= 0, JSON.stringify(t)));
         check('the server was asked once, for that time', () => assert.equal(t.asked, 1, JSON.stringify(t)));
         // Change a real row so refreshGroupTable cannot stop at its unchanged-signature fast path.
-        // Each redraw must replace the table and mount its banner through the normal Needs you renderer.
+        // Each redraw must mount its banner through the normal Needs you renderer. The ledger is drawn in place (its rows change, the list stays on the page: task #27105).
         for (let i = 0; i < 12; i++) {
             const name = `Waiting redraw ${i}`;
             await ev(`(async () => {
                 const { state } = await import(${S} + 'state.js'), groups = await import(${S} + 'sidebar_groups.js');
-                window.__awayOldTable = document.querySelector('#group-table-view .needs-ledger'); // the Needs you ledger (v19), drawn again as a whole
+                window.__awayOldTable = document.querySelector('#group-table-view .needs-ledger'); // the Needs you ledger (v19)
                 window.__awayOldDrawn = document.getElementById('group-table-view').dataset.drawn;
                 state.liveSessions = state.liveSessions.map(s => s.session_id === 'waiting' ? { ...s, display_name: ${JSON.stringify(name)} } : s);
                 groups.refreshGroupTable('hub-inbox'); return true;
             })()`);
-            await waitFor(`window.__awayOldTable && !window.__awayOldTable.isConnected && document.getElementById('group-table-view').dataset.drawn !== window.__awayOldDrawn && document.querySelector('#group-table-view .needs-ledger')?.textContent.includes(${JSON.stringify(name)})`, 'real Needs you table redraw ' + (i + 1));
+            await waitFor(`window.__awayOldTable && document.getElementById('group-table-view').dataset.drawn !== window.__awayOldDrawn && document.querySelector('#group-table-view .needs-ledger')?.textContent.includes(${JSON.stringify(name)})`, 'real Needs you table redraw ' + (i + 1));
             await waitFor(`!!${LINE}`, 'away summary after real redraw ' + (i + 1));
             assert.equal(await ev(`document.querySelectorAll('.inbox-away').length`), 1, 'one away line after real redraw ' + (i + 1));
         }
