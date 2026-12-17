@@ -14,7 +14,7 @@ Open the files and verification evidence for that candidate. Make sure they are 
 
 The team can preserve the candidate while freeing the worker to do independent work. Releasing capacity does not accept the result or satisfy a task’s success prerequisite.
 
-![The team Tasks view used to follow assignments and their states](img/key-concepts-screen.webp)
+![A completion candidate marked Submitted for review, not accepted yet](img/completion-review-specific.webp)
 
 ## Record the actual decision
 

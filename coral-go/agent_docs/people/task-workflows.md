@@ -14,7 +14,7 @@ Some tasks need a successful result from earlier work before they can start. Tha
 
 Ask for the output and the checks that support it, not only a completion word. A file linked to the task helps the next person or agent understand what was delivered.
 
-![A team Tasks list showing assigned pieces of a welcome-page update](img/key-concepts-screen.webp)
+![An assigned task detail showing its owner, description and completion action](img/task-workflows-specific.webp)
 
 ## Keep review and completion distinct
 
