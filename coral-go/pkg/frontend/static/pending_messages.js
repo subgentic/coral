@@ -429,7 +429,7 @@ function syncPendingGroup(container, cls, items, label) {
         wrap.className = `pending-messages ${cls}`;
     }
     if (wrap.dataset.count !== String(items.length)) wrap.dataset.count = String(items.length); // a phone says "2 queued" once instead of a label on every bubble (#6737)
-    wrap.classList.toggle("pending-many", items.length > 1); // a phone folds two or more to one line each; one alone keeps its box (task #27235)
+    wrap.classList.toggle("pending-many", cls === "pending-queued" && items.length > 1); // a phone folds two or more to one line each; one alone keeps its box (task #27235)
     const want = new Set(items.map(p => p.id));
     for (const el of Array.from(wrap.children)) {
         if (!el.classList.contains("pending-count") && !want.has(Number(el.dataset.pendingId))) el.remove();
