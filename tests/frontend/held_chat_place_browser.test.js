@@ -111,8 +111,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const whileRefusing={...read(),text:input.value,bubble:!!pane.querySelector('.pending-sending')};
     refuse();await refusing;await frame();window.fetch=fetch;
     const afterRefusal={...read(),text:input.value};
-    const xterm=await import(S+'xterm_renderer.js'), RealWS=window.WebSocket;
-    xterm.disconnectTerminalWs();
+    const RealWS=window.WebSocket;
+    window.disconnectTerminalWs();
     let socket;
     class FakeWS {
         static OPEN=1;static CONNECTING=0;static CLOSING=2;static CLOSED=3;
@@ -137,7 +137,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         if(outcome==='held')reply('terminal_input_ack');
         wsChecks.push({outcome,kept,settled});
     }
-    xterm.disconnectTerminalWs();window.WebSocket=RealWS;
+    window.disconnectTerminalWs();window.WebSocket=RealWS;
     const phoneCounts=[];
     if(innerWidth===390){
         Object.assign(row,{board_project:'place-team',board_is_orchestrator:true});
