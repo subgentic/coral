@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 
 const BASE = require('./test_base').BASE;
+const { coralReady } = require('./helpers/wait');
 const { TOUCH_AREA } = require('./helpers/touch_area');
 
 const NOW = new Date().toISOString();
@@ -22,6 +23,13 @@ const SERVERS = [
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
 
+
+    // The harness can serve the first list before the app applies it. Wait
+    // on each page before injecting servers so a late list cannot erase them.
+    const installPage = async () => {
+        await install();
+        await coralReady(ev, 'startup', 'liveListLoaded', 'settings');
+    };
 
     // cloud=true: the list is about the machines only. cloud=false: the hub itself is a server too (the Open folder case).
     const scene = (cloud) => ev(`(async () => {
@@ -68,8 +76,7 @@ const SERVERS = [
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
-        await install();
-        await require('./helpers/wait').bind(ev).coralReady('startup', 'settings');
+        await installPage();
         await ev(`localStorage.clear(); true`);
 
         console.log('1. Desktop: the server kebab is in the same column, same size, as the team and folder kebabs');
@@ -150,7 +157,7 @@ const SERVERS = [
         await Emulation.setEmitTouchEventsForMouse({ enabled: true, configuration: 'mobile' });
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
-        await install();
+        await installPage();
         await scene(true);
         await ev(`(async () => { const mob = await import((window.__coralStatic || '/static/') + 'mobile.js'); mob.syncMobileAgentList(); return true; })()`);
         await waitFor(`!!document.querySelector('#mobile-agent-list li.server-group-header')`, 'phone server header', 3000);
