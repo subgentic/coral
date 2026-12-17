@@ -191,6 +191,7 @@ function reserveBar(box) {
         const height = box.children.length ? box.getBoundingClientRect().height : 0;
         const scrollTop = pane.scrollTop;
         pane.style.setProperty('--held-bar-height', height + 'px');
+        pane.classList.toggle('held-bar-visible', height > 0);
         pane.scrollTop = state.autoScroll ? pane.scrollHeight : scrollTop;
     });
     barObserver.observe(box);
