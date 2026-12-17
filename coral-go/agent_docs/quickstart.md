@@ -1,13 +1,6 @@
 # Quickstart
 
-Get from a downloaded release to a committed, tested change.
-
-The example output and timings in steps 4-5 are illustrative: they come from a test run of a small task, and your agent CLI's wording and speed will differ. Where something is unverified, it says so.
-
-> **Example result:** a small task took about 90 seconds from starting Coral to a
-> committed, passing change — *after* your agent CLI was installed and signed in, and
-> *after* the trust prompt in step 4 was answered. Installing and signing in to an agent
-> CLI is the long pole on a clean machine, and Coral does not do it for you.
+Start a Coral server, launch an installed agent CLI, and verify its result. Use the current session's tools and credentials when acting as an agent. Examples marked for the Operator are not agent commands.
 
 ## Prerequisites
 
@@ -320,28 +313,9 @@ level deeper (a hidden, unowned, linked or missing folder can still be refused).
 The CLI may remember your answer for that repository. Coral does not answer these
 startup trust or hook-review questions for you.
 
-## 5. Watch it finish
+## 5. Verify the result
 
-Given a small Go package and this task —
-
-> Add a function `Capitalize(s string) string` to `stringutil.go`. Then create
-> `stringutil_test.go` with table-driven tests for **both** `Reverse` and `Capitalize`.
-> Run `go test ./...` and make sure it passes. Then `git add -A` and
-> `git commit -m "add Capitalize + tests"`.
-
-— the result of that test run, about 90 seconds after Coral started:
-
-```console
-$ git log --oneline
-0392df2 add Capitalize + tests
-47dc160 initial: Reverse
-
-$ go test ./...
-ok      example.com/stringutil
-```
-
-Eleven test cases including a unicode case. Verified by running the tests directly, not
-by trusting the agent's summary.
+A successful launch reports a started session, not a completed task. Read its output, inspect the resulting diff and run the checks required for that change. Record the revision and check results on the assigned task. Submit work for review before treating it as accepted.
 
 ## Where a first run actually goes wrong
 

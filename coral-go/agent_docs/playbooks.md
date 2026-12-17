@@ -135,6 +135,8 @@ workflow:
 
 ## Posting an ask
 
+This request is for the Operator or an external script using this Coral's API key. An agent cannot post intake requests or obtain the Operator's key to do so.
+
 ```bash
 curl -X POST http://localhost:8420/api/intake \
   -H "Authorization: Bearer $(coral api-key)" -H "Content-Type: application/json" \
@@ -145,10 +147,10 @@ curl -X POST http://localhost:8420/api/intake \
 |---|---|
 | `source` | required: a short word (letters, digits, `- _ .`), at most 40 chars; lower-cased |
 | `title` | required: one line, at most 200 characters |
-| `text` (or `body`) | the ask's text, at most 16000 characters |
+| `text` (or `body`) | the ask's text, at most 16000 characters; unequal non-empty `text` and `body` values are refused with `400 invalid_ask`, field `body` |
 | `id` | the source's own id, at most 100 chars. Posting the same `source` and `id` again returns the first answer (`duplicate: true`) and starts nothing |
-| `labels` / `label`, `severity` | what a playbook matches on; at most 20 labels of 60 characters |
-| `link` | an `http` or `https` address |
+| `labels` / `label`, `severity` | what a playbook matches on; at most 20 labels of 60 characters; severity is one line, at most 40 characters |
+| `link` | an `http` or `https` address, at most 500 characters |
 | `callback_url` | an `https` address with no user name or password (or loopback `http` only when `CORAL_INTAKE_CALLBACK_LOOPBACK=1`). Called when the goal closes (see [Close-out](#close-out-summary-callback-sleep)) |
 
 Any other field is refused. The 201 reply has `intake_id`, `team` (and `board_id`, `board_label`), `goal_id`, `playbook`, `playbook_hash`, `playbook_file`, `callback_secret` (once, when `callback_url` is set), and `notes` or `playbook_problems` when present. A refused ask names the field (`invalid_ask`, with `field`); a body over 64 KB is 413; no matching playbook is `422 no_playbook`; rate-limited asks return 429 with `Retry-After`.
@@ -213,7 +215,7 @@ coral-board playbook step remove 3
 
 An Orchestrator can remove only a step an Orchestrator added: a step the playbook itself wrote (such as the Operator's approval gate) answers `403 step_locked`, and only the Operator can remove it.
 
-The change is for this team only: the playbook file and every other team are untouched. It applies from the next move of a task and is posted to the team's board. The steps are read again whole, so a step that does not parse (an unknown field, event or value), a workflow left with no steps, or more than 20 steps is refused and nothing changes. The workflow's own `level` is never edited. A worker, another team's Orchestrator and an agent claiming to be the Operator are refused (`403`); a locked playbook answers `workflow_locked` to its Orchestrator. API: `GET` and `POST /api/board/{team}/playbook/steps` with `{"op": "add"|"remove", "step": "...", "at": N}`.
+The change is for this team only: the playbook file and every other team are untouched. It applies from the next move of a task and is posted to the team's board. Adding a duplicate step as an agent returns `409 step_exists`; a concurrent stored-workflow change returns `409 changed`. Re-read the steps before trying again. The steps are read again whole, so a step that does not parse (an unknown field, event or value), a workflow left with no steps, or more than 20 steps is refused and nothing changes. The workflow's own `level` is never edited. A worker, another team's Orchestrator and an agent claiming to be the Operator are refused (`403`); a locked playbook answers `workflow_locked` to its Orchestrator. API: `GET` and `POST /api/board/{team}/playbook/steps` with `{"op": "add"|"remove", "step": "...", "at": N}`.
 
 ### Older `tasks:` spelling
 
