@@ -15,8 +15,8 @@ import { inboxSources, ownerOnlyAt } from './inbox_servers.js';
 const FRESH_MS = 15000, LINE_MAX = 140;
 let asks = [], pending = null, lastRead = 0, reads = 0;
 const gone = new Map(); // askKey -> Infinity while its answer is on its way, else the last read begun before it was answered: that read cannot bring it back (task #26937)
-const loading = new Set();
-/** Computers whose question read has not settled. */
+const loading = new Set(), settled = new Set();
+/** Computers whose first question read has not settled; later reads retain known counts. */
 export const operatorAskLoading = () => [...loading];
 const listeners = new Set();
 /** The open questions, oldest first (without one that only links a file for review). */
@@ -103,7 +103,7 @@ export function refreshOperatorAsks(force = false) {
     };
     const read = ++reads;
     // Publish a settled computer immediately; another computer must not hold its questions or loading notice behind a shared barrier.
-    asked.forEach(server => loading.add(server));
+    asked.forEach(server => { if (!settled.has(server)) loading.add(server); });
     asks = asks.filter(a => asked.includes(a.server || LOCAL_SERVER));
     pending = Promise.all(asked.map(async server => {
         const rows = await readAsks(server);
@@ -112,7 +112,7 @@ export function refreshOperatorAsks(force = false) {
             const next = rows.filter(a => a && typeof a.board === 'string' && typeof a.asker === 'string' && Number.isFinite(Number(a.id)));
             await prepareAskReviews(next);
             asks = [...asks.filter(a => (a.server || LOCAL_SERVER) !== server), ...next.filter(a => !(gone.get(askKey(a)) >= read && gone.get(askKey(a)) < Infinity))];
-        } finally { loading.delete(server); fire(); }
+        } finally { settled.add(server); loading.delete(server); fire(); }
     })).finally(() => { pending = null; }).then(fire).catch(() => {});
     fire();
     return pending;
