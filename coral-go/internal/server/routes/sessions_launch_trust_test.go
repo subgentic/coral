@@ -64,8 +64,12 @@ func asCaller(kind string) func(*http.Request) *http.Request {
 func (r *trustRig) launch(t *testing.T, dir string, create, tick bool, as func(*http.Request) *http.Request) map[string]any {
 	t.Helper()
 	r.n++
-	b, _ := json.Marshal(map[string]any{"board_name": "trust" + string(rune('a'+r.n)), "new_board": true, "working_dir": dir, "create_dir": create, "trust_folder": tick, "agent_type": "claude",
-		"agents": []map[string]any{{"name": "A", "agent_type": "claude", "permission_mode": "default"}, {"name": "B", "agent_type": "codex", "permission_mode": "default"}, {"name": "C", "agent_type": "agy", "permission_mode": "default"}}}) // Default (agy names it too since #14741: its shipped default is Auto, which a non-dashboard caller may not start): these tests are about the folder, not the Hub gate (#14336)
+	body := map[string]any{"board_name": "trust" + string(rune('a'+r.n)), "new_board": true, "working_dir": dir, "create_dir": create, "trust_folder": tick, "agent_type": "claude",
+		"agents": []map[string]any{{"name": "A", "agent_type": "claude", "permission_mode": "default"}, {"name": "B", "agent_type": "codex", "permission_mode": "default"}, {"name": "C", "agent_type": "agy", "permission_mode": "default"}}} // Default (agy names it too since #14741: its shipped default is Auto, which a non-dashboard caller may not start): these tests are about the folder, not the Hub gate (#14336)
+	if sid, isAgent := agentSessionOf(as(httptest.NewRequest(http.MethodPost, "/x", nil))); isAgent {
+		onOwnTeam(t, r.h.ss, r.h.bs, sid, body)
+	}
+	b, _ := json.Marshal(body)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))
 	r.h.LaunchTeam(rec, as(req))

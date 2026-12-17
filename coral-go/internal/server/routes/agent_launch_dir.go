@@ -108,6 +108,24 @@ func (h *SessionsHandler) refuseAgentLaunchWhileAccessOff(w http.ResponseWriter,
 	return false
 }
 
+// agentNewTeamRefusal is what an agent's launch that asks for any team but its own is told (#27222).
+const agentNewTeamRefusal = "An agent can't start, rename or join another team by launching: only the Operator starts teams. To add an agent to your own team, send its board_id (coral-agent launch --board <id>), or no board"
+
+// refuseAgentNewTeam answers 403 forbidden_for_agent, and reports true, when an agent's launch asks for a new team (a board_name with no board_id, or new_board), renames one (rename_old_board) or names
+// another computer (board_server), whether or not the agent has a team of its own (#27222, Security's MUST 1 on design #27149). Both launch routes call it before anything is made. A board_id that is
+// not the agent's own is launchBoardWith's to refuse. The Operator, the dashboard, the signed command line and an API key are not agents and are never asked.
+func refuseAgentNewTeam(w http.ResponseWriter, r *http.Request, boardID, boardName, boardServer string, newBoard, renameOld bool) bool {
+	if _, isAgent := agentSessionOf(r); !isAgent {
+		return false
+	}
+	named := boardID == "" && strings.TrimSpace(boardName) != ""
+	if !named && !newBoard && !renameOld && (boardServer == "" || boardServer == "local") {
+		return false
+	}
+	writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"code": "forbidden_for_agent", "message": agentNewTeamRefusal})
+	return true
+}
+
 // workerLaunchKey marks the launch that LaunchWorker makes for a role it has found in the team's own roles (#25144). It is an unexported context key: a request cannot carry it, so only the role path passes
 // refuseAgentLaunchRolesOnly.
 type workerLaunchKey struct{}

@@ -73,6 +73,9 @@ func TestWhatEachCallerGetsLaunchingAgyWithNoMode(t *testing.T) {
 				if route == "launch-team" {
 					body = map[string]any{"board_name": "nm" + string(rune('a'+r.n)), "new_board": true, "working_dir": dir, "agent_type": "claude", "agents": []map[string]any{{"name": "C", "agent_type": typ}}}
 					path, handle = "/api/sessions/launch-team", r.h.LaunchTeam
+					if c.name == "an agent" {
+						onOwnTeam(t, r.h.ss, r.h.bs, "11111111-2222-4333-8444-555555555555", body)
+					}
 				}
 				b, _ := json.Marshal(body)
 				rec := httptest.NewRecorder()

@@ -69,7 +69,7 @@ func TestAgentLaunchCeiling(t *testing.T) {
 		for i := range agents {
 			agents[i] = map[string]any{"name": fmt.Sprintf("T%d", i), "prompt": "work"}
 		}
-		b, _ := json.Marshal(map[string]any{"board_name": "ceiling", "working_dir": workDir, "agents": agents})
+		b, _ := json.Marshal(map[string]any{"board_name": "ceiling", "board_id": "ceiling", "working_dir": workDir, "agents": agents})
 		rec := httptest.NewRecorder()
 		h.LaunchTeam(rec, withActor(httptest.NewRequest(http.MethodPost, "/x", bytes.NewReader(b)), a))
 		return rec

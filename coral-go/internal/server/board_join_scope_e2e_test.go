@@ -324,10 +324,10 @@ func TestAgentTokenIsNotListedOtherTeamsBoardsInA409(t *testing.T) {
 		return string(raw)
 	}
 
-	t.Run("a launch by another team's board name says the name is taken and describes nothing", func(t *testing.T) {
+	t.Run("a launch by another team's board name is refused and describes nothing", func(t *testing.T) {
 		code, raw, out := call("POST", "/api/sessions/launch", launchBody("team-b"), tok)
-		assert.Equal(t, http.StatusConflict, code, raw)
-		assert.Equal(t, "board_name_exists", out["code"], raw)
+		assert.Equal(t, http.StatusForbidden, code, raw)
+		assert.Equal(t, "forbidden_for_agent", out["code"], raw)
 		for _, secret := range []string{b.ID, "Secret Member", "Secret Role", "live_agents"} {
 			assert.NotContains(t, raw, secret, "another team's board is not described to an agent")
 		}
@@ -347,7 +347,7 @@ func TestAgentTokenIsNotListedOtherTeamsBoardsInA409(t *testing.T) {
 		_, err = bs.Subscribe(ctx, s2.ID, "Dev-seated", "Dev", "claude-"+sid, nil, "all") // and on the other board labelled "shared"
 		require.NoError(t, err)
 		code, raw, _ := call("POST", "/api/sessions/launch", launchBody("team-b"), tok)
-		assert.Equal(t, http.StatusConflict, code, raw)
+		assert.Equal(t, http.StatusForbidden, code, raw)
 		assert.NotContains(t, raw, b.ID, "its seat on team-b does not make team-b its board")
 		code, raw, _ = call("POST", "/api/board/shared/external-messages", `{}`, tok)
 		assert.Equal(t, http.StatusConflict, code, raw)

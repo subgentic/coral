@@ -39,7 +39,11 @@ func TestAnAgentCannotStartATypeThatNeverAsks(t *testing.T) {
 	team := func(req func(*http.Request) *http.Request, members ...map[string]any) (code int, agents []map[string]any) {
 		t.Helper()
 		n++
-		b, _ := json.Marshal(map[string]any{"board_name": "unsup" + string(rune('a'+n)), "new_board": true, "working_dir": parentDir, "agent_type": "claude", "agents": members})
+		body := map[string]any{"board_name": "unsup" + string(rune('a'+n)), "new_board": true, "working_dir": parentDir, "agent_type": "claude", "agents": members}
+		if _, isAgent := agentSessionOf(req(httptest.NewRequest(http.MethodPost, "/x", nil))); isAgent {
+			onOwnTeam(t, ss, h.bs, parent, body)
+		}
+		b, _ := json.Marshal(body)
 		rec := httptest.NewRecorder()
 		h.LaunchTeam(rec, req(httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))))
 		var out struct {
@@ -79,7 +83,9 @@ func TestAnAgentCannotStartATypeThatNeverAsks(t *testing.T) {
 	assert.Equal(t, agentLaunchUnsupervisedCode, byName["B"]["code"])
 	assert.Contains(t, byName["B"]["error"], "ask the Operator")
 	// a team whose members take the team's type: Pi
-	b, _ := json.Marshal(map[string]any{"board_name": "unsupteam", "new_board": true, "working_dir": parentDir, "agent_type": "pi", "agents": []map[string]any{{"name": "P"}}})
+	piBody := map[string]any{"board_name": "unsupteam", "working_dir": parentDir, "agent_type": "pi", "agents": []map[string]any{{"name": "P"}}}
+	onOwnTeam(t, ss, h.bs, parent, piBody)
+	b, _ := json.Marshal(piBody)
 	trec := httptest.NewRecorder()
 	h.LaunchTeam(trec, asAgent(httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(b))))
 	assert.NotEqual(t, http.StatusOK, trec.Code, "every member refused: the team is a failure, not a success")
