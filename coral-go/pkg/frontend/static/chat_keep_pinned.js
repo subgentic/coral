@@ -8,7 +8,10 @@ import { noteUnseenChat, syncJumpToLatest } from './chat_jump_latest.js';
 const NEW_REPLY_MS = 10000;
 function pinChat(c) {
     const rows = c.querySelectorAll(':scope > .chat-bubble.assistant:not(.commentary)'), r = rows[rows.length - 1], sid = state.currentSession?.session_id;
-    if (c._tallFor !== sid) { c._tallFor = sid; for (const x of c.children) x._tallDone = true; }
+    if (c._tallFor !== sid) { c._tallFor = sid; for (const x of c.children) x._tallDone = x._tallSeen = true; }
+    const fresh = [...c.children].filter(x => !x._tallSeen);
+    for (const x of fresh) x._tallSeen = true;
+    if (fresh.length > 5) for (const x of fresh) x._tallDone = true; // a whole chat drawn at once is not a new reply
     if (r && !r._tallDone) {
         r._tallAt ??= performance.now();
         if (performance.now() - r._tallAt > NEW_REPLY_MS) r._tallDone = true;
