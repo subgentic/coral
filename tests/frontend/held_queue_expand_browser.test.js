@@ -11,7 +11,7 @@ const { coralReady } = require('./helpers/wait');
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     const line = () => ev(`(() => { const b = document.getElementById('composer-queued'); const items = [...b.querySelectorAll('.composer-queued-item')];
-        return { hiddenAttr: b.hasAttribute('hidden'), shown: items.length > 0 && b.getClientRects().length > 0, head: (b.querySelector('.composer-queued-head') || {}).textContent || '', note: (b.querySelector('.composer-queued-note') || {}).textContent || '', zero: b.getBoundingClientRect().height <= 1 && getComputedStyle(b).position === 'absolute', texts: items.map(i => i.querySelector('.composer-queued-text').textContent), cancels: items.map(i => i.querySelector('button').getAttribute('aria-label')), box: document.getElementById('command-input').value,
+        return { hiddenAttr: b.hasAttribute('hidden'), shown: items.length > 0 && b.getClientRects().length > 0, head: (b.querySelector('.composer-queued-head') || {}).textContent || '', note: (b.querySelector('.composer-queued-note') || {}).textContent || '', zero: b.getBoundingClientRect().height <= 1 && getComputedStyle(b).position === 'absolute', texts: items.map(i => i.querySelector('.composer-queued-text').textContent), cancels: items.map(i => i.querySelector('button')?.getAttribute('aria-label')), box: document.getElementById('command-input').value,
             usable: !document.getElementById('command-input').disabled, err: (() => { const e = document.getElementById('composer-error'); return e && !e.hidden ? e.querySelector('.composer-error-text').textContent : ''; })() }; })()`);
     const emit = (type, detail) => ev(`document.dispatchEvent(new CustomEvent(${JSON.stringify(type)}, { detail: ${JSON.stringify(detail)} })); true`);
     try {
@@ -49,9 +49,11 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(() => { const t = document.querySelector('#composer-queued .composer-queued-item[data-key="122"] .composer-queued-text'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
             await waitFor(`document.querySelector('#composer-queued .composer-queued-item[data-key="122"] .composer-queued-text').getAttribute('aria-expanded') === 'true'`, 'Enter to open it', 3000);
             check(`${tag}: Enter opens it too, and the box stays usable`, (await row(122)).text === '“' + LONG + '”' && await ev(`!document.getElementById('command-input').disabled`));
-            // it is sent: the line goes; the same message queued again starts closed
+            // The sent row stays until the batch drains; the same message queued again starts closed.
             await emit('coral:terminal-input-ack', { sessionId: 'hq-id', id: 22 });
-            await waitFor(`!document.querySelector('#composer-queued .composer-queued-item[data-key="122"]')`, 'the sent line to go', 4000);
+            await waitFor(`document.querySelector('#composer-queued .composer-queued-item[data-key="122"] .composer-queued-text')?.textContent.startsWith('Sent:')`, 'the acknowledged line marked sent', 4000);
+            await emit('coral:terminal-input-ack', { sessionId: 'hq-id', id: 21 });
+            await waitFor(`!document.querySelector('#composer-queued .composer-queued-item')`, 'the sent batch to drain', 4000);
             await send(22, LONG);
             await waitFor(`!!document.querySelector('#composer-queued .composer-queued-item[data-key="122"]')`, 'the message queued again', 4000);
             b = await row(122);
