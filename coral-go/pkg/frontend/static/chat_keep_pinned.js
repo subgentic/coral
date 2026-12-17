@@ -22,6 +22,7 @@ export function keepChatPinned(container) {
     container.addEventListener("scroll", () => {
         // Zoom can dispatch scroll before ResizeObserver. Do not mistake it for a reader gesture.
         if (restoring || changing()) return;
+        place.note();
         const { scrollTop, scrollHeight, clientHeight } = container, dist = scrollHeight - scrollTop - clientHeight;
         // Any move up unpins at once, however small (a trackpad's few pixels, an arrow key): within 50 px of the bottom it stayed pinned and the next row snapped the
         // reader back down (task #26640). A move up that ends on the bottom is the browser pulling the view back as the chat got shorter: still pinned.
@@ -41,6 +42,7 @@ export function keepChatPinned(container) {
         top = container.scrollTop;
     }
     const pin = () => {
+        place.back();
         if (!container.clientHeight) return;
         if (changing() || restoring) {
             width = window.innerWidth;
@@ -76,4 +78,39 @@ export function keepChatPinned(container) {
     ro.observe(container);
     for (const row of container.children) ro.observe(row);
     new MutationObserver(changes => { for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1) ro.observe(n); pin(); }).observe(container, { childList: true });
+}
+
+/** Where a reader who has scrolled up was, kept for each agent while they are away (task #27260): the Inbox, Docs, another agent or the phone's list hides or redraws the chat, and it came back at the bottom or at
+ *  the top. The message at the top of the view (its words) and how far below the top it was are written as the reader scrolls; when the chat is drawn again for that agent the message is put back where it was,
+ *  as soon as it is drawn (a chat built in slices, or one whose older pages must load first, is waited for, for a few seconds). A reader at the end is not remembered: the chat opens at the end. */
+const WAIT_MS = 8000;
+function readingPlace(container) {
+    const seen = new Map(); // session_id -> { key, off }
+    let last = '', pending = '', until = 0, frame = 0;
+    const keyOf = el => el.textContent.replace(/^You(?=\S)/, '').slice(0, 80); // its words (a message's label is drawn after it): the same message is a new element when the chat is drawn again
+    const sid = () => state.currentSession?.session_id || '';
+    const visible = () => container.clientHeight > 0;
+    const anchor = () => { const top = container.getBoundingClientRect().top; for (const el of container.children) { if (el.matches(".work-group, .work-rollup, .load-more-btn")) continue; const r = el.getBoundingClientRect(); if (r.height && r.bottom > top) return { key: keyOf(el), off: r.top - top }; } return null; };
+    const arm = id => { if (id && seen.has(id)) { pending = id; until = Date.now() + WAIT_MS; } };
+    return {
+        note() {
+            const id = sid();
+            if (!id || !visible() || pending === id && Date.now() < until || frame) return;
+            frame = requestAnimationFrame(() => { frame = 0; if (sid() !== id || !visible()) return; const a = state.autoScroll ? null : anchor(); if (a) seen.set(id, a); else seen.delete(id); });
+        },
+        back() { // the chat was hidden or drawn again: for the agent it shows, the reader's message goes back where it was
+            const id = sid();
+            if (!visible()) { arm(last); return; }
+            if (id !== last) { last = id; arm(id); }
+            if (pending !== id) return;
+            const a = seen.get(id);
+            if (!a || Date.now() >= until) { pending = ''; return; }
+            const el = [...container.children].find(e => keyOf(e) === a.key);
+            if (!el) { container.querySelector(".load-more-btn")?.click(); return; } // an older page than the one drawn: load it; the next change of the chat looks again
+            if (!el.getClientRects().length) return;
+            state.autoScroll = false;
+            container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top - a.off;
+            pending = '';
+        },
+    };
 }
