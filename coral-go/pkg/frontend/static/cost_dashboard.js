@@ -454,9 +454,14 @@ function _syncComputerBar() {
         const focused = old?.contains(document.activeElement);
         old?.remove();
         team.before(bar);
+        team.parentElement.classList.add('has-computer-picker');
         if (focused) bar.querySelector('button').focus({ preventScroll: true });
     }).catch(e => console.error('[cost-dashboard] computer bar:', e));
-    else document.getElementById('cost-computer-pick')?.remove();
+    else {
+        const bar = document.getElementById('cost-computer-pick');
+        bar?.parentElement.classList.remove('has-computer-picker');
+        bar?.remove();
+    }
     const none = noComputerInCloud();
     if (none && !line) { line = document.createElement('p'); line.id = 'cost-no-computer'; line.className = 'cost-note'; line.setAttribute('role', 'status'); line.textContent = LINK_A_COMPUTER; document.querySelector('#cost-page .cost-header')?.after(line); }
     waitingInventory = machineInventoryPending();
