@@ -1273,8 +1273,9 @@
    the per-message labels go (the count is in the page as text, the labels are the same word repeated). One alone keeps its whole box: the size it has from Send to the transcript (task #27235). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .pending-queued.pending-many { display: flex; flex-direction: column; gap: 4px; }
-    .pending-messages.pending-queued > .pending-count { display: block; font-size: var(--fs-base); color: var(--text-secondary); font-family: var(--font-sans); }
-    .pending-queued.pending-many .chat-bubble.human.pending .pending-label { display: none; } /* six classes: more than chat.css's label rule (four, display: inline-flex) */
+    .pending-queued.pending-many > .pending-count { display: block; font-size: var(--fs-base); color: var(--text-secondary); font-family: var(--font-sans); }
+    /* The count covers both human messages and Coral notices. Five classes beat chat.css's four on human labels. */
+    .pending-messages.pending-queued.pending-many > .pending > .pending-label { display: none; }
     .pending-queued.pending-many .chat-bubble.human.pending { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; }
     .pending-queued.pending-many .chat-bubble.human.pending .message-text { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
     .pending-queued.pending-many .chat-bubble.human.pending .message-text > * { margin: 0; }
