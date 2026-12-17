@@ -30,12 +30,13 @@ const { coralReady, framesJs } = require('./helpers/wait');
                     const views = await import((window.__coralStatic || '/static/') + 'view_list.js');
                     const nav = document.querySelector('.view-list-nav'), root = nav.closest('.view-list');
                     const old = nav.querySelector('[aria-current="true"]'), data = state.inboxFolderRows();
-                    const sections = data.sections.map(s => ({ ...s, items: s.items.map(t => ({ ...t, count: t.key === 'goals' ? t.count : 999999999 })) }));
+                    const sections = data.sections.map(s => ({ ...s, items: s.items.map(t => ({ ...t, count: t.key === 'goals' ? t.count : '999999999999999999999999' })) }));
                     views.update(root, { sections, current: data.current });
+                    const count = nav.querySelector('.view-list-count')?.textContent;
                     await ${framesJs(6)};
-                    return { key: nav.querySelector('[aria-current="true"]')?.dataset.key, replaced: !old.isConnected };
+                    return { key: nav.querySelector('[aria-current="true"]')?.dataset.key, replaced: !old.isConnected, count };
                 })()`);
-                check(redraw.key === 'goals' && redraw.replaced, 'count-only redraw replaces buttons while Goals stays open: ' + JSON.stringify(redraw));
+                check(redraw.key === 'goals' && redraw.replaced && redraw.count === '999999999999999999999999', 'count-only redraw replaces buttons while Goals stays open: ' + JSON.stringify(redraw));
                 const counted = await strip();
                 check(counted && counted.goals.l >= 0 && counted.goals.r <= counted.w + 2,
                     'count-only redraw keeps the open Goals tab wholly visible at 390: ' + JSON.stringify(counted));
