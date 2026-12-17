@@ -8,7 +8,7 @@
 # Never run bare 'tmux' from an agent shell: $TMUX there points at production Coral's
 # ~/.coral/tmux.sock.
 #
-# Keep in step with AGENT_SHELL_VARS in tests/frontend/run_cdp_suites.mjs and
+# Keep in step with AGENT_SHELL_VARS in tests/frontend/helpers/test_server.mjs and
 # agentShellVars in coral-go/internal/testguard.
 unset CORAL_SESSION_NAME CORAL_SESSION_ID CORAL_SESSION_TOKEN CORAL_SESSION_AUTH_FILE CORAL_SUBSCRIBER_ID CORAL_CLOUD_URL CORAL_HUB CORAL_SHELL \
     CORAL_TMUX_SOCKET CORAL_TMUX_FALLBACK CORAL_AGENT_HELPER CORAL_AGENT_ARGS CORAL_BOARD_HELPER CORAL_BOARD_ARGS

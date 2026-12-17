@@ -62,7 +62,8 @@ type inputBox struct {
 	// permission prompt, so Coral sees an agent waiting for a person (#8245), not only a menu on its screen.
 	notify func(kind string)
 	// dlg: the scripted dialogs (MOCK_DIALOG <name>, dialogs.go); while one is open it takes the keys.
-	dlg *dialogs
+	dlg     *dialogs
+	session string // names this mock's tool_use ids (control.go)
 }
 
 // busyTurn is a turn MOCK_BUSY keeps open, the way Claude Code is while it works (#10672): a line typed meanwhile is queued and goes in when the turn ends (it does not end it), and an Escape, the dashboard's Stop,
@@ -392,7 +393,7 @@ func runRawInput(dir, sessionID, settingsFile string, turn func(string)) {
 		hooks.fire("SessionStart", map[string]any{"source": "startup"})
 		hooks.fire("Stop", map[string]any{"stop_hook_active": false})
 	}
-	box = &inputBox{trigger: os.Getenv("MOCK_AGENT_PROMPT_TRIGGER")}
+	box = &inputBox{trigger: os.Getenv("MOCK_AGENT_PROMPT_TRIGGER"), session: name}
 	box.notify = func(kind string) {
 		events <- func() {
 			if k, text, ok := strings.Cut(kind, "\x00"); ok && k == "question_answered_text" { // a typed answer (MOCK_ASK_QUESTION_TEXT)
@@ -424,15 +425,27 @@ func runRawInput(dir, sessionID, settingsFile string, turn func(string)) {
 	}
 	box.dlg = newDialogs(dir, name, func(event string, extra map[string]any) { events <- func() { hooks.fire(event, extra) } })
 	drawBox(box)
+	redraw := func() {
+		if !box.promptOpen && !box.deaf && !box.dlg.isOpen() {
+			drawBox(box) // a redraw would hide the open menu under the box line
+		}
+	}
+	access := func(fn func(*inputBox, func(string))) { // the control folder's way to the box (control.go)
+		boxMu.Lock()
+		defer boxMu.Unlock()
+		fn(box, submit)
+		redraw()
+	}
+	boxAccess.Store(&access)
 	buf := make([]byte, 64*1024)
 	for {
 		n, err := os.Stdin.Read(buf)
 		if n > 0 {
 			_, _ = f.Write(buf[:n])
+			boxMu.Lock()
 			box.feed(buf[:n], submit)
-			if !box.promptOpen && !box.deaf && !box.dlg.isOpen() {
-				drawBox(box) // a redraw would hide the open menu under the box line
-			}
+			redraw()
+			boxMu.Unlock()
 		}
 		if err != nil {
 			return
