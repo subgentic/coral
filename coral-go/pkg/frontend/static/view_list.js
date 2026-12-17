@@ -4,7 +4,7 @@
  * A colour dot (a tag's colour) is a hex colour only. Text is set with textContent only.
  *
  *   build({ id, label, sections, current, onPick, drawer, tabs })  -> the element (the column and the select; with `tabs` the nav is a tab list (role=tablist, tab, aria-selected, aria-controls the page's panel `<id>-panel`) for the phone's strip, #11281; with `drawer`, the column and, on a phone, a drawer opened by a button that names the current view, in place of the select: the Inbox's, #9545)
- *   sections: [{ title?, items: [{ key, label, sub?, count?, unread?, total?, words?, alert?, dot?, icon?, soon? }] }]      sub: a quieter second line under the name, left out of the phone's strip      unread: the number is the unread count (its name says "3 unread", its tooltip "N in all" from total)      onPick(key) is not called for a disabled item; a section's title is also the select's group label
+ *   sections: [{ title?, items: [{ key, label, sub?, count?, unread?, total?, words?, loading?, alert?, dot?, icon?, soon? }] }]      sub: a quieter second line under the name, left out of the phone's strip      unread: the number is the unread count (its name says "3 unread", its tooltip "N in all" from total)      onPick(key) is not called for a disabled item; a section's title is also the select's group label
  *   fold: 'open' | 'shut' makes the item a group's head: in the column a chevron before it folds and unfolds the group (onFold(foldKey, open)), Right and Left do the same from the keys, and the item says aria-expanded; in the phone's strip a small chevron after its name. level: 1 is a row inside a group, drawn indented (the Queues' resource groups, task #24956)
  *   pinFirst (with tabs): the strip's first tab stays at its left edge while the others scroll under it, and the open tab is brought in just after it
  *   update(root, { sections, current })               -> draws the same element again with new counts or another current view; the keyboard stays on the item it was on */
@@ -52,7 +52,7 @@ function draw(root, { sections, current }) {
             b.setAttribute('aria-label', it.soon ? `${it.label}, soon` : it.words ? `${it.label}, ${it.words}` : total != null ? `${it.label}, ${total}` : (it.count != null ? `${it.label}, ${it.count}${it.unread ? ' unread' : ''}` : it.label)); // a number that is the unread count says so
             if (it.tip) b.title = it.tip; // what is behind the row, in one line (#10074)
             if (it.unread && it.total != null) b.title = `${it.total} in all`; // the name and the count are read apart ("Teams, 1"), the count once (it is not in the name's text twice)
-            if (it.words) b.title = it.tip ? `${it.tip}. ${it.words}` : it.words; // keep the folder explanation alongside the count or loading status
+            if (it.words) b.title = it.loading && it.tip ? `${it.tip}. ${it.words}` : it.words; // the words alone say a count (#13979); while it loads, the folder's explanation stays with them (#27281)
             if (it.soon) { b.disabled = true; b.classList.add('view-list-soon'); b.append(el('span', 'view-list-count', 'soon')); }
             else if (total != null) b.append(el('span', 'view-list-count', total));
             else if (it.count != null) b.append(el('span', it.alert && (Number(it.count) > 0 || Number.isNaN(Number(it.count))) ? 'view-list-count view-list-alert' : it.unread ? 'view-list-count view-list-new' : 'view-list-count', it.count)); // alert: the one count that is a red pill (Needs you), and only while it is above 0; every other count stays quiet

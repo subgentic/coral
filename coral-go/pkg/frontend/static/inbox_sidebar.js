@@ -1325,7 +1325,7 @@ const folderSections = () => {
     const pending = needsCountLoading();
     const needs = pending ? undefined : countOf('needs');
     const sections = [
-        { title: 'Your work', items: [...item('needs', 'Needs you', needs, { alert: !hub && needs > 0, words: pending ? 'Loading…' : needsCountWords() }), ...item('activity', 'Activity'), ...item('saved', 'Saved', countOf('saved')), ...item('goals', 'Goals', countOf('goals')), ...(TASKS_TAB ? item('tasks', 'Tasks', countOf('tasks')) : []), ...item('artifacts', 'Artifacts', countOf('artifacts'))] },
+        { title: 'Your work', items: [...item('needs', 'Needs you', needs, { alert: !hub && needs > 0, words: pending ? 'Loading…' : needsCountWords(), loading: pending }), ...item('activity', 'Activity'), ...item('saved', 'Saved', countOf('saved')), ...item('goals', 'Goals', countOf('goals')), ...(TASKS_TAB ? item('tasks', 'Tasks', countOf('tasks')) : []), ...item('artifacts', 'Artifacts', countOf('artifacts'))] },
     ].filter(section => section.items.length);
     return [...sections, ...CH.chatSections()].map(section => ({ ...section, items: section.items.map(item => ({ ...item, tip: FOLDER_TIPS[item.key], icon: FOLDER_ICONS[item.key] || (item.key.startsWith('chats-cli-') ? `cli:${item.key.slice(10)}` : undefined) })) }));
 };
