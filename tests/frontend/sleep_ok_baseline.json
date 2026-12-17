@@ -450,6 +450,7 @@
   "local_auth_banner_dismiss_browser.test.js": 1,
   "long_lists_phone_browser.test.js": 3,
   "long_names_phone_search_browser.test.js": 5,
+  "long_press_late_timer_browser.test.js": 2,
   "macro_form_browser.test.js": 1,
   "mailbox_tasks_select_browser.test.js": 1,
   "mention_dropdowns_browser.test.js": 1,
