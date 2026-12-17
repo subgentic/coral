@@ -65,7 +65,7 @@ Additional v3 manifest migrations:
 | Suite | Preserved proof / retired placement |
 | --- | --- |
 | needs_toast_over_rows | Live waiting updates do not duplicate a visible Needs row with a toast; another page still announces it. Selectors only. |
-| needs_row_stale_no_tab_switch / needs_row_stale_two_waiting | Completed wait leaves promptly under a resting pointer; other waiting row remains. Selectors only. |
+| needs_row_stale_no_tab_switch / needs_row_stale_two_waiting | Completed wait leaves promptly under a resting pointer; other waiting row remains. Selectors only. Both are now variants of needs_row_stale_two_waiting (task #27570). |
 | needs_row_opens_chat | One click opens correct chat without changing saved Terminal view; agent markup remains literal in row, card and toast. Selectors only. |
 | needs_welcome_title | All five welcome titles remain above descriptions and inside their rows. Old table cell placement removed. |
 | needs_row_title_whole | Agent identity and question both retain their full widths; identity is now the metadata line. |

@@ -1,6 +1,6 @@
 // Task #24040: Dismiss leaves at once. From the row's own button, the Open question dialog and the row's More menu, the row is gone under 150 ms after the click
 // although the machine takes 80 ms for each of its two writes (the stub: dismiss, then remove), and the pointer rests on the row. A refused Dismiss puts the row back with a message.
-// Phone width: no resting pointer, same budget. The press-guard suites (needs_no_jump_on_hover, needs_hover_leave) keep the other side.
+// Phone width: no resting pointer, same budget. The press-guard suites (needs_full_width's hover part, needs_hover_leave) keep the other side.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
