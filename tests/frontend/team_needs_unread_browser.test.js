@@ -15,7 +15,7 @@ const BASE = require('./test_base').BASE;
         for (const width of [1280, 390]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await installTeam(ev);
-            await seed(ev, team);
+            // the files are served before the team exists: the sidebar's team list reads its count (kept 30 s) as soon as the team appears, and must read these files, not the server's none
             await ev(`(() => {
                 const old = window.fetch;
                 const files = Array.from({length:13}, (_, i) => ({
@@ -37,6 +37,7 @@ const BASE = require('./test_base').BASE;
                 };
                 return true;
             })()`);
+            await seed(ev, team);
             await ev(`window.openTeamPage(${JSON.stringify(team)})`);
             await waitFor(`document.querySelector('#team-tabs [role=tab]')?.getClientRects().length > 0`, 'team tabs visible');
             await waitFor(`document.querySelector('#team-tab-needs .team-tab-count')?.textContent==='1'`,'one unread before the team tab opens');

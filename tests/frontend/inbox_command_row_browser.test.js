@@ -101,18 +101,19 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
             check(!(await ev(`!!document.querySelector('#group-table-view .inbox-answers button.inbox-arming')`)), `${at}after 400 ms the Yes is armed`);
             await ev(`[...document.querySelectorAll('#group-table-view .inbox-answers button')].filter(b => b.textContent === 'Yes').forEach(b => b.click()); true`);
             await waitFor(`window.__answers.length === 1`, `${at}the Yes answers once armed`, 5000);
-            // a redraw of the SAME ask keeps its Yes armed (Needs you redraws often): arm, wait 400 ms, force a real redraw (the list filtered and cleared), click at once: it answers
+            // a redraw of the SAME ask keeps its Yes armed (Needs you redraws often): arm, wait 400 ms, force a real redraw (the list filtered to no row and cleared: a row that matches the filter is
+            // kept on the page, its Yes and all, task #27105), click at once: it answers
             await show(MENU({ target: ONE }), 2);
             await ev(`window.__answers = []; true`);
             await new Promise(r => setTimeout(r, 650)); // sleep-ok: the 400 ms of the first drawing pass
-            await ev(`window.__oldYes = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(b => b.textContent === 'Yes'); (async () => { const m = await import((window.__coralStatic || '/static/') + 'inbox_sidebar.js'); m.filterInbox('qa'); await new Promise(r => setTimeout(r, 300)); m.filterInbox(''); return true; })()`); // sleep-ok: the list redraws for the filter before it is cleared
+            await ev(`window.__oldYes = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(b => b.textContent === 'Yes'); (async () => { const m = await import((window.__coralStatic || '/static/') + 'inbox_sidebar.js'); m.filterInbox('no row matches this'); await new Promise(r => setTimeout(r, 300)); m.filterInbox(''); return true; })()`); // sleep-ok: the list redraws for the filter before it is cleared
             await waitFor(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === 'Yes'); return !!b && b !== window.__oldYes; })()`, `${at}the row is drawn again (a new Yes button)`, 6000);
             check(!(await ev(`!!document.querySelector('#group-table-view .inbox-answers button.inbox-arming')`)), `${at}the Yes of the same ask is not arming again after a redraw`);
             await ev(`[...document.querySelectorAll('#group-table-view .inbox-answers button')].filter(b => b.textContent === 'Yes').forEach(b => b.click()); true`);
             await waitFor(`window.__answers.length === 1`, `${at}a click right after a redraw of the same ask answers`, 5000);
-            // helpers for a REAL redraw of Needs you (the list filtered, then cleared): the row is drawn again with new buttons
+            // helpers for a REAL redraw of Needs you (the list filtered to no row, then cleared): the row is drawn again with new buttons
             const redraw = async () => {
-                await ev(`window.__oldYes = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(b => b.textContent === 'Yes'); (async () => { const m = await import((window.__coralStatic || '/static/') + 'inbox_sidebar.js'); m.filterInbox('qa'); await new Promise(r => setTimeout(r, 300)); m.filterInbox(''); return true; })()`); // sleep-ok: the list redraws for the filter before it is cleared
+                await ev(`window.__oldYes = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(b => b.textContent === 'Yes'); (async () => { const m = await import((window.__coralStatic || '/static/') + 'inbox_sidebar.js'); m.filterInbox('no row matches this'); await new Promise(r => setTimeout(r, 300)); m.filterInbox(''); return true; })()`); // sleep-ok: the list redraws for the filter before it is cleared
                 await waitFor(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === 'Yes'); return !!b && b !== window.__oldYes; })()`, `${at}the row is drawn again (a new Yes button)`, 6000);
             };
             const clickYes = () => ev(`[...document.querySelectorAll('#group-table-view .inbox-answers button')].filter(b => b.textContent === 'Yes' && !b.hidden).forEach(b => b.click()); true`);

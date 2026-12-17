@@ -1,0 +1,41 @@
+// Needs you on a busy board (task #27105, from Beta Tester 1's walk, task #27014 M1): 230 questions with glossary words, 40 files, agents asking every 2 s (helpers/needs_busy_fixture.js).
+// The page must answer: no long task over 200 ms while new questions arrive at 1280. The load, the scroll (top, middle, end and back) and new questions at 390 are measured and printed, and get
+// the same limit in part 2 (task #27239: the first draw of 230 rows is one long task, and at 390 a new question's patch and layout are one task); the Orchestrator's ruling on task #27105.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { coralReady, framesJs } = require('./helpers/wait');
+const busy = require('./helpers/needs_busy_fixture');
+const BASE = require('./test_base').BASE;
+const LIMIT_MS = 200 * (Number(process.env.CDP_CPU_THROTTLE) || 1); // a stress run slows the CPU (--cpu-throttle): the budget grows with it
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const problems = [], teams = busy.teamNames();
+    const check = (ms, what, limited = true) => { const worst = Math.max(0, ...ms); console.log(`MEASURE ${what}: longest task ${worst} ms, ${ms.length} over 50 ms ${JSON.stringify(ms.slice(0, 12))}`); if (limited && worst > LIMIT_MS) problems.push(`${what}: ${worst} ms`); };
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        // alerts already offered: the waiting questions would bring the offer strip once, and its arrival restyles the whole page (a value on the root, the body's flags), which is not
+        // what this suite measures (alerts_offer_*_browser cover it); needs_bulk_steady and needs_rows_soak do the same
+        await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1');` });
+        for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true]]) {
+            await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await busy.setup(ev, waitFor, teams);
+            await ev(`document.fonts.ready.then(() => ${framesJs(10)})`);
+            console.log(`MEASURE ${width} board ${JSON.stringify(await busy.shape(ev))}`);
+            check(await busy.longTasks(ev), `${width} load`, false);
+            for (const at of [0.5, 1, 0.36, 0]) {
+                await ev(`(() => { const s = document.getElementById('group-table-view'); s.scrollTop = (s.scrollHeight - s.clientHeight) * ${at}; return true; })()`);
+                await ev(framesJs(4));
+            }
+            check(await busy.longTasks(ev), `${width} scroll`, false);
+            console.log(`MEASURE ${width} after scrolling ${JSON.stringify(await busy.shape(ev))}`);
+            await busy.startAsking(ev);
+            const r0 = await ev('window.__needsBusy.reads');
+            await waitFor(`window.__needsBusy.reads >= ${r0 + 3} && document.querySelectorAll('.needs-ledger .nl-question').length >= ${busy.QUESTIONS + 3}`, `${width}: 3 new questions drawn`, 30000);
+            await ev(framesJs(6)); await busy.stopAsking(ev);
+            check(await busy.longTasks(ev), `${width} new questions`, width === 1280); // at 390 the patch and the page's layout run in one task (about 800 ms under a stress run's x4): printed, and limited in part 2 (task #27239)
+        }
+        assert.deepEqual(problems, [], `Needs you on a busy board: no long task over ${LIMIT_MS} ms while new questions arrive`);
+    } finally { await busy.stopAsking(ev); await busy.removeTeams(ev, teams); await client.close(); }
+    console.log('PASS Needs you stays responsive on a busy board while new questions arrive');
+})().catch(e => { console.error(e); process.exit(1); });
