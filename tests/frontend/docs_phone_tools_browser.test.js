@@ -36,6 +36,9 @@ const { setTheme } = require('./helpers/contrast');
             if (width === 390) {
                 check(geometry.note.top >= geometry.bar.bottom && geometry.note.top - geometry.bar.bottom <= 12, 'fallback reason directly below title bar', geometry);
                 check(geometry.copy.top >= geometry.article.bottom, 'copy follows article', geometry);
+                const copyHelpOrder = await ev(`(() => { const article = document.getElementById('docs-content'), copy = document.getElementById('docs-copy-agent-line'), help = document.querySelector('.docs-toolbar-hint:not(#docs-audience-note)'); return { text:help.textContent, adjacent:copy.nextElementSibling === help, afterArticle:!!(article.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()`);
+                check(copyHelpOrder.adjacent && copyHelpOrder.afterArticle, 'Paste-to-agent help immediately follows Copy docs in DOM after article', copyHelpOrder);
+
                 await ev(`document.getElementById('docs-phone-back').focus({preventScroll:true}); true`);
                 await key('Tab', 'Tab', 9);
                 check(await ev(`document.activeElement?.matches('#docs-audience input[value=agent]')`), 'Tab goes from back to visible audience switch', await ev(`document.activeElement?.outerHTML`));
@@ -59,6 +62,7 @@ const { setTheme } = require('./helpers/contrast');
                 await go('README');
                 await Emulation.setDeviceMetricsOverride({ width:1280,height:900,deviceScaleFactor:1,mobile:false });
                 await Emulation.setTouchEmulationEnabled({ enabled:false }); await nextFrame(ev);
+                check(await ev(`!!(document.querySelector('.docs-toolbar-hint:not(#docs-audience-note)').compareDocumentPosition(document.getElementById('docs-content')) & Node.DOCUMENT_POSITION_FOLLOWING)`), 'desktop resize restores copy help before article', null);
                 check(await ev(`!!document.getElementById('docs-audience').closest('.docs-toolbar') && !!document.getElementById('docs-copy-agent-line').closest('.docs-toolbar')`), 'desktop resize restores toolbar tools', null);
             }
         }
