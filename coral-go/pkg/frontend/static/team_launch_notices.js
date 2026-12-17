@@ -4,7 +4,8 @@ import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
 import { el } from './dom_el.js';
 import { readOutcome } from './needs_incomplete.js';
-import { teamLabelLink } from './team_label_link.js';
+import { importOnce } from './import_once.js';
+const { teamLabelLink } = await importOnce('./team_label_link.js');
 let notices = [], pending = null, at = 0;
 const local = () => !isCloud() && !state.hub;
 const key = id => `coral-team-launch-dismissed:${id}`;
@@ -34,7 +35,7 @@ export function refresh(force = false) {
 }
 export function card(n) {
     const clean = s => String(s || '').replace(/[\p{Cc}\p{Cf}]/gu, '');
-    const c = el('section', 'grant-notice'); c.dataset.teamLaunch = n.id;
+    const c = el('section', 'grant-notice'); c.setAttribute('data-team-launch', n.id);
     c.append(el('h2', null, 'New team started'), el('p', 'grant-lead', clean(n.line)), el('p', null, clean(n.detail)));
     const open = teamLabelLink(String(n.team)), link = open.querySelector('a'); link.textContent = 'Open'; link.classList.add('btn'); link.setAttribute('aria-label', `Open ${clean(n.from)} team page`);
     const dismiss = el('button', 'btn', 'Dismiss'); dismiss.type = 'button';
