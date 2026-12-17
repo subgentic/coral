@@ -8,6 +8,7 @@ const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { servingNames } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 const STUB = `(() => {
     const real = window.fetch; const json = o => Promise.resolve(new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -27,7 +28,7 @@ const STUB = `(() => {
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
         await client.Network.enable(); await client.Network.setCacheDisabled({ cacheDisabled: true }); // each load asks for the module again, so its request is made and held
-        await client.Fetch.enable({ patterns: [{ urlPattern: '*inbox_sidebar.js*' }] });
+        await client.Fetch.enable({ patterns: [{ urlPattern: `*/${(await servingNames())('inbox_sidebar.js')}*` }] });
         safePaused(client, ({ requestId }) => {
             if (hold) { held.push(requestId); return undefined; }
             return client.Fetch.continueRequest({ requestId });

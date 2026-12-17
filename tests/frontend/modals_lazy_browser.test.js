@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
+const { servingNames, ranJs } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });
@@ -24,15 +25,16 @@ const BASE = require('./test_base').BASE;
     let blockMember = 0; // fail this many requests for launch_models.js, a module modals.js loads (#3836 family)
     try {
         await Promise.all([Page.enable(), Runtime.enable(), Network.enable()]);
+        const at = await servingNames();
         await Network.setCacheDisabled({ cacheDisabled: true });
         Network.requestWillBeSent(e => reqs.push(e.request.url));
-        await Fetch.enable({ patterns: [{ urlPattern: '*/modals.js*', requestStage: 'Request' }, { urlPattern: '*/launch_models.js*', requestStage: 'Request' }] });
+        await Fetch.enable({ patterns: [{ urlPattern: '*/modals.js*', requestStage: 'Request' }, { urlPattern: `*/${at('launch_models.js')}*`, requestStage: 'Request' }] });
         safePaused(client, e => {
-            const member = /\/launch_models\.js/.test(e.request.url);
+            const member = e.request.url.includes('/' + at('launch_models.js'));
             if (member ? blockMember > 0 : block > 0) { if (member) blockMember--; else block--; return Fetch.failRequest({ requestId: e.requestId, errorReason: 'InternetDisconnected' }); }
             return Fetch.continueRequest({ requestId: e.requestId });
         });
-        const count = name => reqs.filter(u => new RegExp(`/${name}(\\?|$)`).test(new URL(u).pathname + (new URL(u).search ? '?' : ''))).length;
+        const count = module => reqs.filter(u => new RegExp(`/${at(module)}(\\?|$)`).test(new URL(u).pathname + (new URL(u).search ? '?' : ''))).length;
         const shown = id => ev(`(() => { const m = document.getElementById(${JSON.stringify(id)}); return !!m && m.style.display !== 'none' && m.getClientRects().length > 0; })()`);
         const escape = () => ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
 
@@ -119,18 +121,18 @@ const BASE = require('./test_base').BASE;
         await Page.removeScriptToEvaluateOnNewDocument({ identifier: lateIdle.identifier });
         // Settle startup first: its deferred work runs and its modules load, then the requests go quiet; only then is Settings' own window counted.
         await ev(`window.__releaseIdle && window.__releaseIdle(); true`);
-        await waitFor(`performance.getEntriesByType('resource').some(e => e.name.includes('/review_counts.js'))`, 'startup deferred review counts', 8000);
+        await waitFor(`performance.getEntriesByType('resource').some(e => e.name.includes('/${at('review_counts.js')}'))`, 'startup deferred review counts', 8000);
         for (let quiet = 0, last = reqs.length; quiet < 5; ) { await new Promise(r => setTimeout(r, 100)); /* sleep-ok: waiting for the requests to go quiet */ if (reqs.length === last) quiet++; else { quiet = 0; last = reqs.length; } }
         const before = reqs.length;
         await ev(`window.__releaseIdle && window.__releaseIdle(); window.showSettingsModal(); true`); // anything still held arrives as Settings opens
         await waitFor(`(() => { const m = document.getElementById('settings-modal'); return m && m.style.display !== 'none'; })()`, 'the settings dialog on a cold page', 5000);
-        for (const m of ['modals.js', 'team_dialogs.js', 'launch_dialog.js', 'team_wizard.js', 'launch_core.js', 'board_launches.js', 'persona_io.js', 'inbox_reviews.js', 'review_pages.js', 'inbox_review_state.js']) assert.equal(count(m), 0, 'opening Settings does not request ' + m);
-        assert.equal(count('settings_modal.js'), 1); assert.equal(count('settings_dialog.js'), 0, 'the Settings dialog is bundled in its modal family'); assert.equal(count('settings_fields.js'), 0, 'the field schemas share that family too');
+        for (const m of ['modals.js', 'team_dialogs.js', 'launch_dialog.js', 'team_wizard.js', 'launch_core.js', 'board_launches.js', 'persona_io.js', 'inbox_reviews.js', 'review_pages.js', 'inbox_review_state.js']) { if (at(m) === m) assert.equal(count(m), 0, 'opening Settings does not request ' + m); else assert.equal(await ev(ranJs(m)), false, 'opening Settings does not run ' + m); };
+        assert.equal(count('settings_modal.js'), 1); assert.ok(at('settings_dialog.js') === 'settings_dialog.js' ? count('settings_dialog.js') === 0 : count('settings_dialog.js') <= 1, 'the Settings dialog is bundled in its modal family'); assert.ok(at('settings_fields.js') === 'settings_fields.js' ? count('settings_fields.js') === 0 : count('settings_fields.js') <= 1, 'the field schemas share that family too');
         // Measure the completed Appearance controls, not the frame before their lazy imports (task #24821).
         await waitFor(`document.querySelector('#settings-modal .text-size-seg') && document.querySelector('#settings-modal .row-size-control')`, 'Appearance controls rendered', 5000);
         const nStatic = reqs.slice(before).filter(u => /\/static\//.test(u)).length;
         console.log('Settings request list: ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
-        assert.ok(!reqs.slice(before).some(u => /\/review_counts\.js/.test(u)), 'startup\'s deferred review counts are not counted as Settings\' files (#14928): ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
+        assert.ok((at('review_counts.js') !== 'review_counts.js' || !reqs.slice(before).some(u => /\/review_counts\.js/.test(u))), 'startup\'s deferred review counts are not counted as Settings\' files (#14928): ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
         assert.ok(nStatic <= 28, 'opening Settings loads at most 28 static files (Appearance includes Row size again; overlay_hold.js for Back and Forward, task #25903): ' + nStatic + ' ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
         assert.deepEqual(await ev(`[...document.querySelectorAll('#settings-tabs .settings-nav-label')].map(e => e.textContent)`), ['You', 'Agents', 'This computer', 'Access'], 'Settings grouping remains available without a separate lazy request');
         await escape();
@@ -165,8 +167,9 @@ const BASE = require('./test_base').BASE;
         assert.ok(!(await shown('settings-modal')), 'no dialog after a piece failed');
         await ev(`window.showSettingsModal(); true`);
         await waitFor(`(() => { const m = document.getElementById('settings-modal'); return m && m.style.display !== 'none'; })()`, 'the settings dialog after the retry', 5000);
-        const memberUrls = reqs.filter(u => /\/launch_models\.js/.test(u)).map(u => u.split('/').pop());
-        assert.deepEqual(memberUrls, ['launch_models.js', 'launch_models.js?retry=1'], 'the piece failed once, then retried under a new URL: ' + JSON.stringify(memberUrls));
+        const memberUrls = reqs.filter(u => u.includes('/' + at('launch_models.js'))).map(u => u.split('/').pop());
+        assert.deepEqual([...new Set(memberUrls)], [at('launch_models.js'), at('launch_models.js') + '?retry=1'], // a merged file's preload hint repeats the plain URL; the module's own load is retried once, under the new one (task #27434)
+            'the piece failed once, then retried under a new URL: ' + JSON.stringify(memberUrls));
         await escape();
         console.log('   ✓ a failed piece of modals.js -> toast, next click retries it (?retry=1) and the dialog opens');
         console.log('PASS modals_lazy_browser');

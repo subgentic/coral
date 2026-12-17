@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { servingNames } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 const BASELINE = path.join(__dirname, 'fixtures', 'page_weight_baseline.json');
 const ROOM = 1.02;
@@ -27,13 +28,14 @@ const ROOM = 1.02;
         assert.ok(fcp > 0, 'first contentful paint is recorded');
         const firstPaint = JSON.parse(await ev(`JSON.stringify((() => { const fcp = performance.getEntriesByType('paint').find(p => p.name === 'first-contentful-paint').startTime; const res = performance.getEntriesByType('resource').filter(e => e.startTime <= fcp); const sum = f => res.filter(f).reduce((n, e) => n + e.encodedBodySize, 0); return { requests: res.length, encoded: res.reduce((n, e) => n + e.encodedBodySize, 0), appJs: sum(e => /\\/app\\.js$/.test(e.name)), css: sum(e => /\\.css$/.test(e.name)), scripts: res.filter(e => e.initiatorType === 'script' && /\\.js$/.test(e.name)).length }; })())`));
         const now = firstPaint;
-        const noticeRequests = JSON.parse(await ev(`JSON.stringify(performance.getEntriesByType('resource').filter(e => /launch_disclosure\\.js$|\\/api\\/launch-disclosure(?:\\?|$)/.test(e.name)).map(e => ({ name: e.name, startTime: e.startTime })))`));
-        assert.ok(noticeRequests.some(e => /launch_disclosure\.js$/.test(e.name)), 'launch disclosure module is requested');
+        const at = await servingNames();
+        const noticeRequests = JSON.parse(await ev(`JSON.stringify(performance.getEntriesByType('resource').filter(e => /${at('launch_disclosure.js').replace('.', '[.]')}$|\\/api\\/launch-disclosure(?:\\?|$)/.test(e.name)).map(e => ({ name: e.name, startTime: e.startTime })))`));
+        assert.ok(noticeRequests.some(e => e.name.endsWith('/' + at('launch_disclosure.js'))), 'launch disclosure module is requested');
         assert.ok(noticeRequests.some(e => /\/api\/launch-disclosure(?:\?|$)/.test(e.name)), 'launch disclosure notice is requested');
         assert.ok(noticeRequests.every(e => e.startTime > fcp), 'launch disclosure assets load after first contentful paint');
         // the Inbox badge's unread rule and its announcer start after first contentful paint too (task #24151: they raced it, and the scripts count went to 7 in 1 run of 8)
-        const inboxLate = JSON.parse(await ev(`JSON.stringify(performance.getEntriesByType('resource').filter(e => /\\/(needs_unread|inbox_announce)\\.js$/.test(e.name)).map(e => ({ name: e.name.replace(location.origin, ''), startTime: Math.round(e.startTime) })))`));
-        assert.ok(inboxLate.some(e => /needs_unread\.js$/.test(e.name)), 'the unread rule is loaded (after the paint): ' + JSON.stringify(inboxLate));
+        const inboxLate = JSON.parse(await ev(`JSON.stringify(performance.getEntriesByType('resource').filter(e => ${JSON.stringify([at('needs_unread.js'), at('inbox_announce.js')])}.some(f => e.name.endsWith('/' + f))).map(e => ({ name: e.name.replace(location.origin, ''), startTime: Math.round(e.startTime) })))`));
+        assert.ok(inboxLate.some(e => e.name.endsWith('/' + at('needs_unread.js'))), 'the unread rule is loaded (after the paint): ' + JSON.stringify(inboxLate));
         assert.ok(inboxLate.every(e => e.startTime > fcp), 'needs_unread.js and inbox_announce.js load after first contentful paint (' + fcp + ' ms): ' + JSON.stringify(inboxLate));
         console.log('page weight through first paint: ' + JSON.stringify({ ...now, fcp, urls: m.urls }));
         if (process.env.CORAL_UPDATE_WEIGHT) { fs.writeFileSync(BASELINE, JSON.stringify(now, null, 2) + '\n'); console.log('baseline written: ' + JSON.stringify(now)); return; }

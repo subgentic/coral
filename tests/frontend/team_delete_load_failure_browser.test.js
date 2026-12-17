@@ -4,6 +4,7 @@
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { servingNames } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install } = await connect();
@@ -14,7 +15,7 @@ const { coralReady } = require('./helpers/wait');
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await client.Network.enable();
-        await client.Network.setBlockedURLs({ urls: ['*message_board*'] });
+        await client.Network.setBlockedURLs({ urls: [`*/${(await servingNames())('message_board.js')}*`] });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.__unhandled = 0; window.addEventListener('unhandledrejection', () => { window.__unhandled++; }); true`);

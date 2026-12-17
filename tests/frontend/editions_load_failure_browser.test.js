@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { servingNames } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -19,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
         const toasts = () => ev(`[...document.querySelectorAll('.toast')].map(t => ({ text: t.textContent, role: t.getAttribute('role'), error: t.classList.contains('error') }))`);
 
         console.log('1. the file cannot be fetched: a toast says so, nothing opens');
-        await Network.setBlockedURLs({ urls: ['*cloud_connect.js*'] });
+        await Network.setBlockedURLs({ urls: [`*/${(await servingNames())('cloud_connect.js')}*`] });
         await ev(`import((window.__coralStatic || '/static/') + 'editions.js').then(m => m.showHubSetup('connect')).then(() => true)`);
         await waitFor(`!!document.querySelector('.toast')`, 'the toast', 8000);
         const t = await toasts();
