@@ -11,9 +11,11 @@ const { framesJs } = require('./helpers/wait');
     const frames = framesJs(2);
     const problems = [];
     const dist = () => ev(`Math.round(${C}.scrollHeight - ${C}.scrollTop - ${C}.clientHeight)`);
-    const scrollToDist = d => ev(`(async () => { const c = ${C}; c.scrollTop = c.scrollHeight - c.clientHeight - ${d}; c.dispatchEvent(new Event('scroll')); await ${frames}; return true; })()`);
+    // On a slower machine the older pages are still loading when the reader scrolls up: the scroll stops at the top of the first page. Scroll again until the place is really reached (task #27383).
+    const scrollToDist = async d => { await waitFor(`(() => { const c = ${C}; c.scrollTop = c.scrollHeight - c.clientHeight - ${d}; c.dispatchEvent(new Event('scroll')); return Math.abs(c.scrollHeight - c.scrollTop - c.clientHeight - ${d}) <= 2; })()`, `${d} px from the end`, 10000); await ev(frames); };
     const stamp = () => ev(`(() => { const c = ${C}, cr = c.getBoundingClientRect(); c.querySelectorAll('[data-qa]').forEach(e => delete e.dataset.qa); const el = [...c.querySelectorAll('.chat-bubble')].find(e => e.getBoundingClientRect().bottom > cr.top + 40); el.dataset.qa = 'A'; el.dataset.msg = el.textContent.slice(0, 40); return { off: Math.round(el.getBoundingClientRect().top - cr.top), msg: el.dataset.msg }; })()`);
-    const where = () => ev(`(() => { const c = ${C}, cr = c.getBoundingClientRect(); const el = [...c.querySelectorAll('.chat-bubble')].find(e => e.getBoundingClientRect().bottom > cr.top + 40); return el ? { off: Math.round(el.getBoundingClientRect().top - cr.top), msg: el.textContent.slice(0, 40) } : null; })()`);
+    // The message that was being read, found by its words: the chat is drawn again, and a message drawn above it since must not stand in for it (task #27383).
+    const where = msg => ev(`(() => { const c = ${C}, cr = c.getBoundingClientRect(); const el = [...c.querySelectorAll('.chat-bubble')].find(e => e.textContent.slice(0, 40) === ${JSON.stringify(msg)}); return el ? { off: Math.round(el.getBoundingClientRect().top - cr.top), msg: el.textContent.slice(0, 40) } : null; })()`);
     const chatBack = id => waitFor(`${C}.scrollHeight > ${C}.clientHeight * 3 && T.state.currentSession?.session_id === '${id}'`, 'the chat is back', 10000).catch(async e => { throw new Error(e.message + ' ' + await ev(`JSON.stringify({ sid: T.state.currentSession?.session_id, sh: ${C}.scrollHeight, ch: ${C}.clientHeight, tab: document.body.dataset.navTab, wrap: document.getElementById('capture-wrapper')?.className, disp: getComputedStyle(document.getElementById('live-history-messages')).display, mode: localStorage.getItem('coral-live-view-mode'), path: location.pathname, cur: T.state.currentSession?.type, team: T.state.selectedTeam, views: [...document.querySelectorAll('.view, [id$=-view], #welcome-screen, #mobile-agent-list')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id), hidden: (() => { const out = []; for (let e = document.getElementById('live-history-messages'); e; e = e.parentElement) if (getComputedStyle(e).display === 'none' || e.hidden) out.push(e.id || e.className); return out; })() })`)); });
     const REOPEN = `Promise.resolve(window.matchMedia('(max-width: 700px)').matches ? window.selectLiveSession('jl', 'claude', 'jl-id', 'local') : 0).then(() => true)`;
     const leaves = {
@@ -37,7 +39,7 @@ const { framesJs } = require('./helpers/wait');
                 await ev(framesJs(3, 300));
                 await ev(go.back); await chatBack('jl-id'); await ev(frames);
                 await waitFor(`!!(() => { const c = ${C}; return c.scrollHeight > c.clientHeight * 3; })()`, 'laid out', 5000);
-                const now = await where();
+                const now = await where(a0.msg);
                 if (!now || now.msg !== a0.msg || Math.abs(now.off - a0.off) > 2) problems.push(`${at}scrolled up, left to ${name} and back: the message being read is ${now ? `"${now.msg}" at ${now.off}` : '(gone)'}, was "${a0.msg}" at ${a0.off}; ${await dist()} px from the end`);
                 await scrollToDist(0);
                 await ev(go.out); await ev(framesJs(3, 300));
