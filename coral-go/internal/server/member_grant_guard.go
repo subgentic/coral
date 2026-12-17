@@ -9,6 +9,7 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -88,6 +89,25 @@ func memberGrantAllows(ctx context.Context, bs *board.Store, linkCap func(contex
 		}
 	}
 	return true, ""
+}
+
+// teamSettingsGrant is the grant check of a team setting changed through Coral Hub (#27488): the decision above at tier Launch, and only by a full grant. The guard's "a person who never had a grant is not decided
+// here" is a no here, because no grant was used. The board must be one of this computer's.
+func teamSettingsGrant(bs *board.Store, linkCap func(context.Context, string) (tunnel.Mode, bool), now func() time.Time) routes.TeamSettingsGrantCheck {
+	return func(ctx context.Context, v cloud.Via, boardID string) (string, bool) {
+		if bs == nil {
+			return "", false
+		}
+		if there, err := bs.BoardExists(ctx, boardID); err != nil || !there {
+			return "", false
+		}
+		route := &grantRoute{}
+		ok, _ := memberGrantAllows(ctx, bs, linkCap, v, tunnel.TierLaunch, now(), route)
+		if !ok || route.used == nil || route.used.Level != board.MemberLevelFull {
+			return "", false
+		}
+		return route.used.GrantID, true
+	}
 }
 
 // viewScopeAllows is true when the request is on the View list and its board is the board of one of the person's live board grants. An agent-scope grant gives nothing here (that scope stays off, V5), and an empty or unknown

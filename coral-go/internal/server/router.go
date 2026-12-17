@@ -143,6 +143,7 @@ func (s *Server) useMiddleware(r *chi.Mux) {
 		return tunnel.TierNever, false
 	}
 	r.Use(MemberGrantGuard(s.boardStore, linkCap))
+	routes.SetTeamSettingsGrant(teamSettingsGrant(s.boardStore, linkCap, time.Now)) // who besides the owner may change a team's settings through the Hub (#27488)
 	// A stream already open when a grant ends, expires or is lowered is closed within a moment, not left to run on (#20581 b, B4).
 	s.goBackground(func(ctx context.Context) { RunMemberGrantSweeper(ctx, s.boardStore, linkCap, memberGrantSweepEvery) })
 	// Through Coral Hub, no path under the home directory and no hidden file names (#3559).
