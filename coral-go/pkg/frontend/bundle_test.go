@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,6 +40,54 @@ func realBundle(t *testing.T) (*Bundle, fs.FS) {
 		t.Fatalf("BuildBundle: %v", bundleErr)
 	}
 	return bundleVal, sub
+}
+
+// splitOf is the per-page split the bundle b was built from.
+func splitOf(t *testing.T, b *Bundle, static fs.FS) partition {
+	t.Helper()
+	startup := map[string]bool{"app.js": true}
+	for _, m := range b.Modules {
+		startup[m] = true
+	}
+	p, err := lazyPartition(static, lazyModules(static, startup))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// The split is the same every time, each module is in one file only, and a file holds only modules the same pages run (#27191).
+func TestThePartitionIsDeterministicAndPutsEachModuleInOneFile(t *testing.T) {
+	b, static := realBundle(t)
+	p := splitOf(t, b, static)
+	for range 5 {
+		if again := splitOf(t, b, static); !reflect.DeepEqual(again, p) {
+			t.Fatal("the split differs from one run to the next")
+		}
+	}
+	if len(p.groups) < 4 {
+		t.Fatalf("only %d merged files: the page lists are not being read", len(p.groups))
+	}
+	seen := map[string]string{}
+	for _, g := range p.groups {
+		if len(g.Members)+1 < minGroupModules {
+			t.Errorf("%s holds %d modules: fewer than %d stay single files", g.Main, len(g.Members)+1, minGroupModules)
+		}
+		for _, m := range append(slices.Clone(g.Members), g.Main) {
+			if other := seen[m]; other != "" {
+				t.Errorf("%s is in %s and in %s", m, other, g.Main)
+			}
+			seen[m] = g.Main
+			if !slices.Equal(p.label[m], p.label[g.Main]) {
+				t.Errorf("%s (pages %v) is in the file of %s (pages %v)", m, p.label[m], g.Main, p.label[g.Main])
+			}
+		}
+	}
+	for page, entry := range pageEntries {
+		if !slices.Contains(p.label[entry], page) {
+			t.Errorf("the %s page does not list its own entry %s", page, entry)
+		}
+	}
 }
 
 // The startup graph is inside app.js, and every module in it has a stub at its own URL.
@@ -322,8 +372,9 @@ func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 	if strings.Join(b.Lazy, ",") != strings.Join(want, ",") {
 		t.Errorf("the family covers %d lazy modules, the tree has %d: %v", len(b.Lazy), len(want), want)
 	}
-	memberOf := map[string]string{}
-	for _, g := range LazyGroups {
+	memberOf, depsOf := map[string]string{}, map[string][]string{}
+	for _, g := range splitOf(t, b, static).groups {
+		depsOf[g.Main] = g.Deps
 		for _, m := range g.Members {
 			memberOf[m] = g.Main
 		}
@@ -340,7 +391,7 @@ func TestLazyModulesImportOnlyTheBundle(t *testing.T) {
 			wantImport = "./" + main
 		}
 		for _, x := range imp.FindAllStringSubmatch(string(data), -1) {
-			if x[1] != wantImport {
+			if x[1] != wantImport && !slices.Contains(depsOf[m], strings.TrimPrefix(x[1], "./")) {
 				t.Errorf("%s imports %s: a lazy file imports only %s", m, x[1], wantImport)
 			}
 		}
@@ -387,8 +438,8 @@ func topLevelAwaits(data []byte) []string {
 }
 
 func TestNoFileOfItsOwnThatAGroupAwaitsWaitsForItsMembers(t *testing.T) {
-	_, static := realBundle(t)
-	for _, g := range LazyGroups {
+	b, static := realBundle(t)
+	for _, g := range splitOf(t, b, static).groups {
 		member := map[string]bool{}
 		for _, m := range g.Members {
 			member[m] = true
@@ -441,7 +492,7 @@ func TestLazyGroupsAreWholeAndInOrder(t *testing.T) {
 		lazy[m] = true
 	}
 	seen := map[string]bool{}
-	for _, g := range LazyGroups {
+	for _, g := range splitOf(t, b, static).groups {
 		pos := map[string]int{}
 		for i, m := range g.Members {
 			if !lazy[m] || seen[m] {
@@ -453,25 +504,18 @@ func TestLazyGroupsAreWholeAndInOrder(t *testing.T) {
 		if !lazy[g.Main] || seen[g.Main] {
 			t.Errorf("group main %s is not a lazy module, or is a member", g.Main)
 		}
-		awaited := map[string]bool{}
 		for _, who := range append(append([]string{}, g.Members...), g.Main) {
 			data, err := fs.ReadFile(static, who)
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, dep := range importOnceCalls(data) {
-				if i, member := pos[dep]; member {
-					awaited[dep] = true
-					if who != g.Main && i >= pos[who] {
-						t.Errorf("group %s: %s awaits %s, which is listed after it", g.Main, who, dep)
-					}
+			for _, dep := range topLevelAwaits(data) {
+				if i, member := pos[dep]; member && who != g.Main && i >= pos[who] {
+					t.Errorf("group %s: %s awaits %s, which is listed after it", g.Main, who, dep)
 				}
 			}
 		}
 		for _, m := range g.Members {
-			if !awaited[m] {
-				t.Errorf("group %s: no module of the group awaits %s", g.Main, m)
-			}
 			if !bytes.Contains(b.Files[g.Main], []byte(strconv.Quote(m))) {
 				t.Errorf("group %s: the file does not register %s with importOnce", g.Main, m)
 			}
@@ -538,7 +582,7 @@ func TestLazyFamiliesBuildFromAMinifiedTree(t *testing.T) {
 	if len(b.LazySkipped) > 0 {
 		t.Fatalf("lazy modules that did not build from the minified tree: %v", b.LazySkipped)
 	}
-	for _, g := range LazyGroups {
+	for _, g := range splitOf(t, b, min).groups {
 		for _, m := range g.Members {
 			if !bytes.Contains(b.Files[g.Main], []byte(strconv.Quote(m))) {
 				t.Errorf("minified tree: group %s does not register %s", g.Main, m)
@@ -550,11 +594,12 @@ func TestLazyFamiliesBuildFromAMinifiedTree(t *testing.T) {
 // A lazy build that panics is not the server's end (#8705, Security's LOW): its goroutine recovers (safego), the module is listed in LazySkipped and is not in Files (so it is served as the
 // original), and when it is a group's main file the members are not stubbed to a file that is not there.
 func TestALazyBuildThatPanicsIsSkipped(t *testing.T) {
-	_, static := realBundle(t)
+	whole, static := realBundle(t)
+	split := splitOf(t, whole, static)
 	index, _ := fs.ReadFile(Templates, "templates/index.html")
 	real := buildLazy
 	t.Cleanup(func() { buildLazy = real })
-	const single, main = "docs.js", "automations.js"
+	single, main := "docs.js", split.fileOf("automations.js")
 	buildLazy = func(static fs.FS, entry, name string, plugin api.Plugin) (lazyOutput, error) {
 		if name == single || name == main {
 			panic("the build of " + name + " blew up")
@@ -582,7 +627,7 @@ func TestALazyBuildThatPanicsIsSkipped(t *testing.T) {
 			}
 		}
 	}
-	for _, g := range LazyGroups {
+	for _, g := range split.groups {
 		if g.Main != main {
 			continue
 		}
