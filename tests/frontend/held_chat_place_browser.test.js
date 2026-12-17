@@ -26,6 +26,25 @@ const { coralReady, framesJs } = require('./helpers/wait');
     let before=read(); const samples=[];
     // Drive the real send path; hold its response for two painted frames.
     window.__qaState.currentSession.waiting_for_input=true;
+    // Keep the mock server's waiting state consistent with each card scenario;
+    // background resolve/list reads must not erase a locally injected question.
+    const baseFetch=window.fetch;
+    window.__placeWaiting=true;
+    window.fetch=async(url,opts)=>{
+        const response=await baseFetch(url,opts), path=String(url);
+        if(path.includes('/place/chat')){
+            const data=await response.clone().json();
+            if(window.__placeWaiting)data.prompt_options={question:'Allow this operation?',options:[{n:1,label:'Yes',action:'select'},{n:2,label:'No',action:'select'}]};
+            return new Response(JSON.stringify(data),{status:response.status,headers:{'content-type':'application/json'}});
+        }
+        if(path.split('?')[0]==='/api/sessions/place/resolve'||path.split('?')[0]==='/api/sessions/live'){
+            const data=await response.clone().json();
+            const update=r=>{if(r.session_id==='place-id')Object.assign(r,{waiting_for_input:window.__placeWaiting,waiting_kind:'permission',waiting_summary:'Allow the test action?'});};
+            if(Array.isArray(data))data.forEach(update);else update(data);
+            return new Response(JSON.stringify(data),{status:response.status,headers:{'content-type':'application/json'}});
+        }
+        return response;
+    };
     const fetch=window.fetch;
     let release;
     window.fetch=(url,opts)=>String(url).includes('/place/send')?new Promise(r=>{release=()=>r(new Response(JSON.stringify({held:true,held_id:999}),{headers:{'content-type':'application/json'}}));}):fetch(url,opts);
@@ -50,14 +69,14 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const drainCounts=[];
     for(let id=1;id<=3;id++){h.noteDone('place-id',id,'sent');await frame();samples.push(read());drainCounts.push(document.querySelectorAll('.composer-queued-item').length);}
     const cardModule=await import(S+'needs_input_card.js'), content=await import(S+'chat_content.js');
-    const row=window.__qaState.liveSessions.find(s=>s.session_id==='place-id');
+    let row=window.__qaState.liveSessions.find(s=>s.session_id==='place-id');
     Object.assign(row,{waiting_for_input:true,waiting_summary:'Allow the test action?'});
     cardModule.syncNeedsInputCard(pane,window.__qaState.currentSession);
     const card=pane.querySelector('.chat-needs-input'); if(!card)throw Error('prompt card missing');card._wantsKeyboard=false;
     await frame();window.__qaState.autoScroll=false;pane.scrollTop=900;input.focus();await frame();
     anchor=[...pane.children].find(r=>r.getBoundingClientRect().bottom>pane.getBoundingClientRect().top+40);
     const cardBefore=read();
-    window.fetch=(url,opts)=>String(url).includes('/answer-prompt')?Promise.resolve().then(()=>{row.waiting_for_input=false;window.__qaState.currentSession.waiting_for_input=false;return new Response('{}',{headers:{'content-type':'application/json'}});}):fetch(url,opts);
+    window.fetch=(url,opts)=>String(url).includes('/answer-prompt')?Promise.resolve().then(()=>{window.__placeWaiting=false;row.waiting_for_input=false;window.__qaState.currentSession.waiting_for_input=false;return new Response('{}',{headers:{'content-type':'application/json'}});}):fetch(url,opts);
     const answer=await import(S+'prompt_answer.js');
     await answer.sendPromptAnswer(card,1,'Allow','select','');
     const atomicAnswer=!card.isConnected&&!!pane.querySelector('.chat-answer-receipt');
@@ -68,6 +87,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const clickCards=[];
     const header=await import(S+'session_header_updates.js');
     for(const pinned of [false,true]){
+        window.__placeWaiting=true;
+        row=window.__qaState.liveSessions.find(s=>s.session_id==='place-id');
         Object.assign(row,{waiting_for_input:true,waiting_kind:'permission',waiting_summary:'Allow the test action?'});
         Object.assign(window.__qaState.currentSession,{waiting_for_input:true,waiting_kind:'permission'});
         cardModule.setPrompt('place-id',{question:'Allow this operation?',options:[{n:1,label:'Yes',action:'select'},{n:2,label:'No',action:'select'}]});
@@ -78,7 +99,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         anchor=[...pane.children].find(r=>r.getBoundingClientRect().bottom>pane.getBoundingClientRect().top+40);
         const initial=read(), timeline=[];let answered=false;
         window.fetch=(url,opts)=>String(url).includes('/answer-prompt')?new Promise(resolve=>setTimeout(()=>{
-            row.waiting_for_input=false;window.__qaState.currentSession.waiting_for_input=false;answered=true;
+            window.__placeWaiting=false;row.waiting_for_input=false;window.__qaState.currentSession.waiting_for_input=false;answered=true;
             setTimeout(()=>header.updateWaitingIndicator(row),40);
             resolve(new Response('{}',{headers:{'content-type':'application/json'}}));
         },30)):fetch(url,opts);

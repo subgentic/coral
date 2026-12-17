@@ -382,7 +382,8 @@ function watchCardInView(el) {
 let _answersTimer = 0;
 function keepAnswersOnScreen() {
     const el = _cardWatch && _cardWatch.el;
-    if (!el || !el.isConnected) return;
+    // A delayed card adjustment must respect a reader who moved up meanwhile.
+    if (!el || !el.isConnected || !state.autoScroll) return;
     const answers = el.querySelectorAll(".cni-answer");
     const last = answers[answers.length - 1], pane = el.parentElement;
     if (!last || !pane) return;
