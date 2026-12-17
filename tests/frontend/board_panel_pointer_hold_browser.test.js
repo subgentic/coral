@@ -1,6 +1,7 @@
 // Task #27101: the agent page's side panel Board, Table view, at its top with a mouse resting on a post (1280) or a finger down (390): posts arriving above do not slide another
 // post under the pointer, as on the team Board page (board_table_pointer_hold_browser.test.js). A mouse that leaves puts the panel back at its top with the new posts.
 // board_panel_reader_place_browser.test.js is the pattern (a panel read in the middle).
+const { setTheme } = require('./helpers/contrast');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -46,12 +47,50 @@ const S = "(window.__coralStatic || '/static/')";
             const after = await at(target);
             console.log(`MEASURE ${what}: row ${target} at ${before.y} -> ${after?.y} px (scrollTop ${before.st} -> ${after?.st})`);
             check(after && Math.abs(after.y - before.y) <= 1, `${what}: the post under the pointer stays under it`, { before, after });
+            // #27299. The same live pill as the Board Table, above the composer.
+            const pill = ".board-chat-msgs-wrap .mb-new-pill-btn";
+            const label = () => ev(`document.querySelector('${pill}:not([hidden])')?.textContent || ''`);
+            assert.equal(await label(), '3 new messages, jump to latest', what);
+            for (const theme of ['light', 'dark']) {
+                await setTheme(ev, theme);
+                const hit = await ev(`(() => {
+                    const b = document.querySelector('${pill}'), r = b.getBoundingClientRect();
+                    const s = document.querySelector('${MSGS}').getBoundingClientRect();
+                    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+                    return { x, y, center: x - (s.x + s.width / 2), gap: s.bottom - r.bottom,
+                        live: !!b.closest('[role=status][aria-live=polite]'), clickable: document.elementFromPoint(x,y) === b };
+                })()`);
+                assert.ok(hit.live && hit.clickable && Math.abs(hit.center) <= 2 && Math.abs(hit.gap - 10) <= 2, theme + JSON.stringify(hit));
+            }
             if (!mobile) {
                 check(await under(before.x, before.mid) === target, `${what}: no other post slides under the pointer`, {});
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: 2 });
                 await ev(framesJs(3));
                 check(await ev(`document.querySelector('${MSGS}').scrollTop < 5`), `${w}: the mouse left: the panel is back at its top with the new posts`, {});
-            } else await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] });
+            } else {
+                await Input.dispatchTouchEvent({ type: 'touchCancel', touchPoints: [] });
+                await ev(`document.querySelector('${MSGS}').scrollTop = 0; true`);
+            }
+            await waitFor(`!document.querySelector('${pill}:not([hidden])')`, 'returning to the top clears the count');
+            for (const theme of ['light', 'dark']) {
+                await setTheme(ev, theme);
+                await ev(`document.querySelector('${MSGS}').scrollTop = 550; true`); await ev(framesJs(3));
+                await post();
+                await waitFor(`document.querySelector('${pill}')?.textContent === '1 new message, jump to latest'`, 'singular', 15000);
+                await post();
+                await waitFor(`document.querySelector('${pill}')?.textContent === '2 new messages, jump to latest'`, 'cumulative', 15000);
+                const point = await ev(`(() => { const r = document.querySelector('${pill}').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`);
+                if (mobile) {
+                    await Input.dispatchTouchEvent({type:'touchStart',touchPoints:[point]});
+                    await Input.dispatchTouchEvent({type:'touchEnd',touchPoints:[]});
+                } else {
+                    await Input.dispatchMouseEvent({type:'mouseMoved',...point});
+                    for (const type of ['mousePressed','mouseReleased']) await Input.dispatchMouseEvent({type,...point,button:'left',clickCount:1});
+                }
+                await ev(framesJs(5));
+                assert.equal(await label(), '');
+                assert.ok(await ev(`document.activeElement === document.querySelector('${MSGS}') && document.activeElement.scrollTop < 1`), theme + ' jump and focus');
+            }
         }
         assert.deepEqual(problems, [], 'the side panel Board holds the post under the pointer');
     } finally { await Emulation.setTouchEmulationEnabled({ enabled: false }).catch(() => {}); await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
