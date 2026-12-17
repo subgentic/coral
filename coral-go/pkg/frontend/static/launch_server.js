@@ -46,7 +46,7 @@ export function pickerOptions(servers) {
         const name = s.label || s.id;
         opts.push({ id: s.id, label: reason ? `${name} (${reason})` : name, disabled: !!reason, reason });
     }
-    return opts;
+    return state.computerOrder?.sort(opts) ?? opts; // the person's own order of the computers (#27126)
 }
 
 /** Human label of a server id ("This computer" for the hub, the words the Inbox and Analytics use). */

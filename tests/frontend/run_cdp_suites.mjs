@@ -1002,6 +1002,7 @@ const ALLOWED_SETTING_ROWS = {
   'goal_closed_row_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
   'team_remove_cleanup_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
   'inbox_goal_closed_setting_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
+  'computer_order_browser.test.js': ['computer_order'], // the first save of the computers' order makes the row; the suite puts it back to empty and the runner removes it (#27126)
   'chief_setup_browser.test.js': ['chief_actions', 'chief_avatar', 'chief_avatar_letter', 'chief_fronts', 'chief_name', 'chief_page', 'chief_session', 'chief_team'],
 };
 const allowedSettingLeak = (test, l) => { const m = /^setting (\S+) added /.exec(l); return !!m && (ALLOWED_SETTING_ROWS[test] || []).includes(m[1]); };

@@ -161,7 +161,8 @@ export function serverBadgeHtml(id, extraClass) {
 /** The servers the agent list is about: the remotes, plus this server unless on the Cloud Hub. */
 export function serversShown() {
     if (!showServerLabels()) return [];
-    return [...(state.cloud === true ? [] : [serverEntry(LOCAL_SERVER)]), ...remoteServers()];
+    const rows = [...(state.cloud === true ? [] : [serverEntry(LOCAL_SERVER)]), ...remoteServers()];
+    return state.computerOrder?.sort(rows) ?? rows; // the person's own order (#27126, computer_order.js)
 }
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
@@ -269,7 +270,7 @@ export function serverGroupHeaderHtml(e, count, collapsed, detailsOpen = false) 
     // The outermost level of the list, flush left: the icon and name first. No chevron (#3507 v4):
     // the row itself collapses, and aria-expanded says so.
     // An offline server is dimmed (no colored dot), and its state is in the tooltip and the label.
-    return `<li class="server-group-header server-${m.cls}${off ? ' is-down' : ''}" data-server-group="${escapeHtml(e.id)}">`
+    return `<li class="server-group-header server-${m.cls}${off ? ' is-down' : ''}" data-server-group="${escapeHtml(e.id)}"${state.computerOrder ? ' draggable="true"' : ''}>`
         + `<button type="button" class="server-group-toggle" data-server-toggle="${escapeHtml(e.id)}" aria-expanded="${collapsed ? 'false' : 'true'}"`
         + ` title="${escapeHtml(`${e.label || e.id}: ${m.label}`)}"`
         + ` aria-label="${escapeHtml(`Computer ${e.label || e.id}: ${m.label}, ${count} agents`)}">`
@@ -280,7 +281,7 @@ export function serverGroupHeaderHtml(e, count, collapsed, detailsOpen = false) 
         + `</button>`
         + `<details class="server-group-more sidebar-kebab-wrapper group-kebab" data-server-details="${escapeHtml(e.id)}"${detailsOpen ? ' open' : ''}>`
         + `<summary class="btn btn-quiet btn-icon btn-xs server-group-more-btn sidebar-kebab-btn group-kebab-btn" aria-label="${escapeHtml(`Details for ${e.label || e.id}`)}" title="${escapeHtml(serverHoverText(e.id))}">${MORE_DOTS_SVG}</summary>`
-        + `<div class="server-switcher-panel">${serverLaunchActionsHtml(e)}${serverDetailsHtml(e)}</div></details>`
+        + `<div class="server-switcher-panel">${serverLaunchActionsHtml(e)}${state.computerOrder?.menuItems(e.id) ?? ''}${serverDetailsHtml(e)}</div></details>`
         + `</li>`;
 }
 
