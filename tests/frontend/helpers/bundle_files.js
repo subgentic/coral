@@ -10,7 +10,8 @@ async function bundleGroups() {
         const app = page.match(/src="([^"]*\/app\.js)"/);
         if (!app) throw new Error('no app.js in the page at ' + BASE);
         const js = await (await fetch(new URL(app[1], BASE + '/'))).text();
-        groups = JSON.parse(js.match(/globalThis\.__coralGroups=(\{[^}]*\})/)?.[1] || '{}');
+        const byFile = JSON.parse(js.match(/globalThis\.__coralGroups=Object\.fromEntries\(Object\.entries\((\{[^}]*\})\)/)?.[1] || '{}');
+        groups = Object.fromEntries(Object.entries(byFile).flatMap(([f, m]) => m.split(' ').map(n => [`./${n}.js`, `./${f}.js`])));
     }
     return groups;
 }
