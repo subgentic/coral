@@ -94,6 +94,10 @@
     #team-panel-messages .mb-board .mb-post-card > .ac-picker { box-sizing: border-box; min-height: 44px; align-self: stretch; align-items: flex-end; border: 1px solid var(--border); border-left: 0; border-radius: 0 var(--team-phone-pill-radius) var(--team-phone-pill-radius) 0; }
     #team-panel-messages .mb-board .mb-post-card .ac-add-image { margin-block: -1px; border: 0; background: none; } /* the 44 px target sits inside the picker's 1 px outline, so the picker is 44 px, level with the field (task #27276) */
     #team-panel-messages .mb-board .mb-post-card .mb-post-send-btn { width: auto; min-width: 60px; min-height: 44px; height: auto; margin: 0 0 0 8px; padding: 0 10px; }
+    /* The ring is on the pill, its two halves, not around Send: each half draws its outer three sides only, so the seam between them stays clear (task #27167). */
+    #team-panel-messages .mb-board .mb-post-card:has(.mb-post-input:focus-visible) { box-shadow: none; }
+    #team-panel-messages .mb-board .mb-post-card:has(.mb-post-input:focus-visible) > .field-pictures { border-color: var(--accent); box-shadow: -1px 0 var(--accent), 0 -1px var(--accent), 0 1px var(--accent); }
+    #team-panel-messages .mb-board .mb-post-card:has(.mb-post-input:focus-visible) > .ac-picker { border-color: var(--accent); box-shadow: 1px 0 var(--accent), 0 -1px var(--accent), 0 1px var(--accent); }
     #team-panel-messages .board-phone-picks > .filter-menu:first-child .filter-menu-btn { color: var(--link-text); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.15); }
 }
 
