@@ -36,16 +36,25 @@ const LIMIT_MS = 200 * (Number(process.env.CDP_CPU_THROTTLE) || 1); // a stress 
             }
             check(await busy.longTasks(ev), `${width} scroll`, false);
             console.log(`MEASURE ${width} after scrolling ${JSON.stringify(await busy.shape(ev))}`);
-            await busy.startAsking(ev);
-            const r0 = await ev('window.__needsBusy.reads');
-            await waitFor(`window.__needsBusy.reads >= ${r0 + 3} && document.querySelectorAll('.needs-ledger .nl-question').length >= ${busy.QUESTIONS + 3}`, `${width}: 3 new questions drawn`, 30000);
-            await ev(framesJs(6)); await busy.stopAsking(ev);
-            if (!offered) {
+            // The 1280 window is measured up to three times and passes if one is within the limit (task #27323): another process on a shared machine (the mini, frontier) adds a long task of its own to a
+            // window now and then (163-1122 ms on a loaded mini where mac-heavy reads 88-147), while code that is slow is slow in every window (v2.1.49's, on the mini: 2.2-3.2 s, three runs of three).
+            let asked = 0;
+            for (let attempt = 1; attempt <= (width === 1280 ? 3 : 1); attempt++) {
+                await busy.longTasks(ev); // drain what the pause since the last window recorded
+                await busy.startAsking(ev);
+                const r0 = await ev('window.__needsBusy.reads');
+                await waitFor(`window.__needsBusy.reads >= ${r0 + 3} && document.querySelectorAll('.needs-ledger .nl-question').length >= ${busy.QUESTIONS + 3 + asked}`, `${width}: 3 new questions drawn`, 30000);
+                asked += 3;
+                await ev(framesJs(6)); await busy.stopAsking(ev);
+                const ms = await busy.longTasks(ev), clean = Math.max(0, ...ms) <= LIMIT_MS;
+                if (width !== 1280 || clean || attempt === 3) { check(ms, `${width} new questions`, width === 1280); break; } // at 390 the patch and the page's layout run in one task (about 800 ms under a stress run's x4): printed, and limited in part 2 (task #27239)
+                console.log(`MEASURE ${width} new questions, window ${attempt} over the limit (${Math.max(0, ...ms)} ms): measured again`);
+            }
+            if (!offered) { // after every window: still one strip, and no write of the root style
                 assert.equal(await ev('window.__offerDraws'), 1, 'new questions keep one alerts strip');
                 assert.equal(await ev('window.__offerStyleWrites'), 0, 'new questions cause no alerts root-style invalidation');
                 await ev('window.__offerStyleObserver.disconnect(); true');
             }
-            check(await busy.longTasks(ev), `${width} new questions`, width === 1280); // at 390 the patch and the page's layout run in one task (about 800 ms under a stress run's x4): printed, and limited in part 2 (task #27239)
         }
         assert.deepEqual(problems, [], `Needs you on a busy board: no long task over ${LIMIT_MS} ms while new questions arrive`);
     } finally { await busy.stopAsking(ev); await busy.removeTeams(ev, teams); await client.close(); }
