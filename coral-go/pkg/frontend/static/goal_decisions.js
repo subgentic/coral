@@ -41,7 +41,7 @@ let flat = browserLocal.get('coral-goals-flat') === '1'; // a blocked store: the
 /** The toolbar's View (task #22888, the Operator: "use the filter button to show the filters"): its own menu, Nested (goal > task > files and questions) or Flat tasks (every task in one list), and
  * nothing else. The filters, the State menu and their count are behind the list bar's Filters button, as on every Inbox view. Built once; each new bar takes the same menu. */
 const viewButtons = new Set();
-const setFlat = on => { flat = on; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); if (mounted) mounted.setView(); };
+const setFlat = on => { flat = on; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); for (const tracker of mounts.values()) tracker.setView(); };
 const VIEWS = [['nested', 'Nested', 'Nested (Goal > Task > Items)'], ['flat', 'Flat tasks', 'Flat ("Show tasks")']];
 let viewMenu = null;
 export function goalViewMenu() {
@@ -55,7 +55,8 @@ export function goalViewMenu() {
     }
     viewMenu.sync(); return viewMenu;
 }
-let mounted = null, reading = 0, changeRevision = 0; const readQueue = [];
+const mounts = new Map(); // Inbox and team views can both retain their tracker.
+let reading = 0, changeRevision = 0; const readQueue = [];
 async function limitedRead(run) { if (reading < 3) reading++; else await new Promise(resolve => readQueue.push(resolve)); try { return await run(); } finally { const next = readQueue.shift(); if (next) next(); else reading--; } }
 export function decisionState(a) {
     const tags = a.tags || [];
@@ -70,9 +71,18 @@ function counts(items) {
     const c = { approved: 0, sentback: 0, review: 0, denied: 0, shared: 0 }; for (const a of items) c[decisionState(a)]++;
     return c;
 }
+// Structural changes rebuild the list; facts on the same ordered goals patch
+// their existing cards before the Inbox compares its table signature.
+export const goalTrackerShape = goals => goals.map(g => [g.board_id, g.id, Backlog.isBacklog(g)]);
+export function updateGoalTracker(next) {
+    const tracker = mounts.get(false);
+    if (next.length <= 40 || !tracker?.root.isConnected) return false;
+    next = [...next.filter(g => !Backlog.isBacklog(g)), ...next.filter(Backlog.isBacklog)];
+    return tracker.update(next);
+}
 /** Source-qualified cache: a failed refresh keeps the prior records with an error. */
 export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, closeGoal, questions = () => [], openQuestion = () => {}, dismissQuestion = null, teamPage = false, selection = null, sort = null, onSort = null, newGoal = () => {} }) {
-    mounted?.dispose();
+    mounts.get(teamPage)?.dispose();
     if (!onSort && !sort) { try { const saved = JSON.parse(browserLocal.get('coral-goals-column-sort')); if (modes.columns.some(c => c.key === saved?.key && c.sort) && ['asc','desc'].includes(saved.dir)) sort = saved; } catch { /* newest first */ } }
     // The list has two sections when the backlog has goals in it (#23898): the goals the team works on, in the order asked for, and the backlog under them.
     const waiting = goals.filter(Backlog.isBacklog), working = goals.filter(g => !Backlog.isBacklog(g));
@@ -80,10 +90,18 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     const inBacklog = waiting.length ? ` · ${waiting.length} in the backlog` : '';
     const viewFlat = () => !teamPage && flat;
     const root = el('div', `goal-decision-tracker${teamPage ? ' team-goals-tracker' : ''}`), refreshers = [], visibleReads = new Map();
-    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(items => { for (const item of items) if (item.isIntersecting && item.target.isConnected) { observer.unobserve(item.target); visibleReads.get(item.target)?.(); } }, { rootMargin: '200px' }) : null;
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(items => { for (const item of items) if (item.isIntersecting && item.target.isConnected) { observer.unobserve(item.target); const run = visibleReads.get(item.target); visibleReads.delete(item.target); run?.(); } }, { rootMargin: '200px' }) : null;
     const cards = []; // each goal's key, paint and read, for the toolbar's expand-all / collapse-all
     const phoneQuery=matchMedia(PHONE_QUERY),relayout=()=>cards.forEach(c=>c.paint());phoneQuery.addEventListener?.('change',relayout);
-    mounted = { root, cards, refresh: () => refreshers.forEach(run => run()), dispose: () => { observer?.disconnect();phoneQuery.removeEventListener?.('change',relayout); }, setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''; if (viewFlat()) { for (const c of cards) c.load(); mounted.paintFlat(); } } };
+    const tracker = { root, cards, teamPage, update: next => {
+        if (JSON.stringify(goalTrackerShape(goals)) !== JSON.stringify(goalTrackerShape(next))) return false;
+        const active = goals.filter(g => g.state === 'active').length;
+        goals = next; // the pending builder also takes the newest facts, without starting over
+        cards.forEach((c, i) => { if (c.signature !== JSON.stringify([goals[i], teamOf(goals[i])])) c.update(goals[i]); });
+        if (active !== goals.filter(g => g.state === 'active').length) tracker.setView();
+        return true;
+    }, refresh: () => refreshers.forEach(run => run()), dispose: () => { observer?.disconnect();phoneQuery.removeEventListener?.('change',relayout); }, setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''; if (viewFlat()) { for (const c of cards) c.load(); tracker.paintFlat(); } } };
+    mounts.set(teamPage, tracker);
     const summary = el('p', 'gl-summary'); summary.append(el('strong', null, `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`), goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''); if (!teamPage) root.append(summary);
     const list = rowList({ kind: 'goal', label: `Goals, ${goals.length}`, fold: true, modes, select: !!selection, cls: 'goal-decision-list-rows' }), flatList = rowList({ kind: 'task', label: 'Tasks of the goals, flat', modes, cls: 'goal-decision-flat' });
     flatList.hidden = !viewFlat(); list.hidden = viewFlat(); root.append(list, flatList);
@@ -117,7 +135,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         // A selection redraw replaces this list before the touch ends: suppress that one click on its replacement too.
         list.addEventListener('contextmenu', e => { if (timer || list.classList.contains('ir-selecting')) e.preventDefault(); });
     }
-    mounted.paintFlat = () => {
+    tracker.paintFlat = () => {
         if (!viewFlat()) return;
         const rows = [];
         const RANK = { in_progress: 0, review_pending: 1, blocked: 2, parked: 3, pending: 4, draft: 4, completed: 5, skipped: 6 }, at = x => Date.parse(x.updated_at || x.created_at || 0) || 0; // grouped by state (open ones first, Done, then Cancelled), the newest first inside a group
@@ -130,11 +148,12 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         if (!items.length) { swapRows(flatList, [el('p', 'goal-decision-note', loading ? 'Loading…' : 'No tasks on these goals.')]); return; }
         LB.patchRows(flatList, items, { key: it => it.m.key, sig: it => LB.rowSig(it.m, { modes }), build, model: it => it.m }); // a goal's load paints this again: a row whose facts did not change keeps its node, its callbacks the new ones
     };
+    let appendTo = list;
     function section(o) {
         const head = Backlog.sectionHead(o);
-        list.append(head);
+        appendTo.append(head);
     }
-    for (const [index, g] of goals.entries()) {
+    function buildGoal(g, index) {
         const team = g.board_id, key = JSON.stringify([team, g.id]);
         keep(entries, key, () => ({ items: [], tasks: [], answered: [], at: 0, loaded: false, busy: false, error: '', cursor: '', waiters: [] }));
         const st = entries.get(key), card = el('section', 'goal-decision-card'); card.dataset.goalKey = key;
@@ -147,13 +166,13 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         if (waiting.length && working.length && index === 0) section({ label: 'Active', count: working.length });
         if (backlog && index === working.length) section({ label: 'Backlog', count: waiting.length, note: Backlog.SECTION_NOTE, open: backlogOpen, onToggle: open => { backlogOpen = open; for (const c of list.querySelectorAll('.goal-backlog')) c.hidden = !open; } });
         if (backlog) { card.classList.add('goal-backlog'); card.hidden = !backlogOpen; }
-        list.append(card);
         const fold = open => { folds.set(key, open); card.classList.toggle('is-collapsed', !open); card.querySelector('.goal-decision-head')?.setAttribute('aria-expanded', String(open)); if (open) load(false); }; // the library flips the group and the button in place (setFold): no redraw
         const teamModel = { text: safe(teamOf(g)), run: () => openTeam(g) };
         const asksOf = () => [...(st.answered || []), ...questions(g).filter(a => !(st.answered || []).some(b => b.id === a.id && b.board === a.board))];
         const subject = a => ({ team, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
         const group = groupBody(groupId, folds.get(key), `Goal ${g.id}: ${safe(g.title)}`); group.classList.add('goal-decision-body'); // kept across paints: its rows are patched by key (task #25793)
-        function paint() {
+        let decoratedHead = null;
+        function paint(keepPlace = true) {
             const expanded = folds.get(key), stateLabel = safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), asks = asksOf(), c = counts(st.items);
             const pending = asks.filter(a => !a.answered).length, waits = [pending ? `${pending} ${pending === 1 ? 'question' : 'questions'}` : '', ''].filter(Boolean).join(' · ');
             const stamps = [g.updated_at || g.updatedAt, ...st.tasks.map(t => t.updated_at), ...st.items.map(a => a.review?.at || a.created_at), ...asks.map(a => a.answered_at || a.at)].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a));
@@ -164,7 +183,12 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
                 context: [...(g.new_comments > 0 ? [{ node: Object.assign(document.createElement('span'), { className: 'goal-new-comments', textContent: 'New comments' }) }] : []), ...(waits ? [{ strong: waits }] : []), ...(g.done_when || g.doneWhen ? [`Done when: ${safe(g.done_when || g.doneWhen)}`] : [])], agent: !teamPage && g.driver ? { name: safe(g.driver) } : undefined, time: (teamPage ? g.updated_at || g.updatedAt : stamps[0]) ? { at: teamPage ? g.updated_at || g.updatedAt : stamps[0] } : undefined,
                 actions: [...(backlog ? [{ label: 'Start goal', primary: true, run: start }] : []), { label: 'Open', run: open }, { label: 'Add task', run: () => window.showCreateTaskModal?.({ project: team, goal_id: g.id, onCreated: () => load(false, true) }) }], more: [{ label: expanded ? 'Collapse goal' : 'Expand goal', run: () => { setFold(head, !folds.get(key)); fold(!folds.get(key)); } }, ...(['active', 'blocked'].includes(g.state) ? [{ label: 'Move to backlog', run: () => Backlog.moveToBacklog(team, g) }] : []), { label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }],
                 fold: { open: expanded, controls: groupId, onToggle: fold, rowOpens: teamPage } }, { modes }).row;
-            { const sp = splitKey(team); importOnce('./glossary.js').then(m => m.decorateGlossary(head, { server: sp.server, board: sp.name }, { selector: '.ir-name,.ir-context' })).catch(() => {}); }
+            // Only nearby headings need render-time glossary measurement. Visiting
+            // every off-screen heading forces layout after each decoration.
+            if (decoratedHead) { observer?.unobserve(decoratedHead); visibleReads.delete(decoratedHead); }
+            decoratedHead = head;
+            const decorate = () => { if (!head.isConnected) return; const sp = splitKey(team); importOnce('./glossary.js').then(m => m.decorateGlossary(head, { server: sp.server, board: sp.name }, { selector: '.ir-name,.ir-context' })).catch(() => {}); };
+            if (chunked && observer) { visibleReads.set(head, decorate); observer.observe(head); } else queueMicrotask(decorate);
             head.setAttribute('aria-label', `${head.getAttribute('aria-label')}. ${stateLabel}`);
             const tg = head.querySelector(':scope > .ir-side .ir-fold'); tg.classList.add('goal-decision-toggle'); tg.dataset.goalId = String(g.id); tg.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} goal ${g.id}: ${safe(g.title)}, ${stateLabel}`);
             { const nm = head.querySelector('.ir-name'), text = [...nm.childNodes].find(n => n.nodeType === 3); nm.classList.add('gl-goal-name'); nm.querySelector('.ir-mode-title')?.classList.add('goal-decision-title'); if (text) { const t = el('span', 'goal-decision-title'); t.textContent = text.textContent; text.replaceWith(t); } } /* the title alone keeps its hook; the id sits beside it */ { const chip = head.querySelector('.ir-status .chip'); /* in the side, or on a phone in the meta line (task #24522) */ chip?.classList.add('goal-decision-state', `goal-state-${g.state || 'unknown'}`); chip?.setAttribute('aria-label', stateLabel); if (chip) chip.title = stateLabel; }
@@ -190,8 +214,8 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             }
 
 
-            swapRows(card, nodes);
-            mounted?.paintFlat?.();
+            swapRows(card, nodes, { keepPlace });
+            tracker.paintFlat?.();
         }
         const flatModel = t => {
             const asks = asksOf(), mine = a => Number(a.task_id) === Number(t.id), q = asks.filter(a => mine(a) && !a.answered).length, f = st.items.filter(a => mine(a) && decisionState(a) === 'review').length;
@@ -229,19 +253,35 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             if ((!more && st.loaded && Date.now() - st.at < 30000)) return;
             const revision = changeRevision;
             st.busy = true;
-            try { if (!more) { st.tasks = await readTasks(); st.answered = await readAnswered(); } const response = await limitedRead(() => boardFetch(team, `/artifacts?goal=${encodeURIComponent(g.id)}&tag=for%20review&tag=approved&tag=changes%20requested&tag=denied&versions=newest&sort=name&limit=50${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`)); if (response.status === 403 || response.status === 404) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } if (!response.ok) throw Error(response.status === 403 ? 'Artifacts are only available to the account this computer is linked to.' : `Decisions could not be read (HTTP ${response.status}).`); const data = await response.json(); if (!Array.isArray(data.artifacts)) throw Error('Decisions could not be read.'); const merged = new Map((more ? st.items : []).map(a => [itemKey(a), a])); for (const a of data.artifacts) if (decisionState(a) !== 'shared') merged.set(itemKey(a), a); st.items = decisionOrder([...merged.values()]); st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : ''; st.loaded = true; st.at = Date.now(); st.error = ''; } catch (e) { if ([403, 404].includes(e.status)) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } st.error = e.message || 'Decisions could not be read.'; } finally { st.busy = false; if (card.isConnected) paint(); for (const run of st.waiters.splice(0)) run(); if (revision !== changeRevision) { st.at = 0; if (mounted?.root.isConnected && mounted.root.getClientRects().length) queueMicrotask(() => mounted?.refresh()); } }
+            try { if (!more) { st.tasks = await readTasks(); st.answered = await readAnswered(); } const response = await limitedRead(() => boardFetch(team, `/artifacts?goal=${encodeURIComponent(g.id)}&tag=for%20review&tag=approved&tag=changes%20requested&tag=denied&versions=newest&sort=name&limit=50${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`)); if (response.status === 403 || response.status === 404) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } if (!response.ok) throw Error(response.status === 403 ? 'Artifacts are only available to the account this computer is linked to.' : `Decisions could not be read (HTTP ${response.status}).`); const data = await response.json(); if (!Array.isArray(data.artifacts)) throw Error('Decisions could not be read.'); const merged = new Map((more ? st.items : []).map(a => [itemKey(a), a])); for (const a of data.artifacts) if (decisionState(a) !== 'shared') merged.set(itemKey(a), a); st.items = decisionOrder([...merged.values()]); st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : ''; st.loaded = true; st.at = Date.now(); st.error = ''; } catch (e) { if ([403, 404].includes(e.status)) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } st.error = e.message || 'Decisions could not be read.'; } finally { st.busy = false; if (card.isConnected) paint(); for (const run of st.waiters.splice(0)) run(); if (revision !== changeRevision) { st.at = 0; if (mounts.get(teamPage) === tracker && root.isConnected && root.getClientRects().length) queueMicrotask(() => tracker.refresh()); } }
         }
-        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, card, paint, st, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: safe(g.driver) } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
+        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, card, paint, st, signature: JSON.stringify([g, teamOf(g)]), update(next) { g = next; this.g = next; this.signature = JSON.stringify([g, teamOf(g)]); paint(false); }, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: safe(g.driver) } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
         visibleReads.set(card, () => load(false)); observer?.observe(card);
-        paint(); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
+        paint(); appendTo.append(card); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }
-    trim(entries, goals.length); trim(folds, goals.length);
-    if (!onSort && sort) sortCards();
+    // Large Inbox lists yield between small batches so input and first paint do
+    // not wait for every off-screen goal's DOM. A replaced list stops its work.
+    let next = 0;
+    const chunked = !teamPage && goals.length > 40;
+    if (chunked) root.setAttribute('aria-busy', 'true');
+    const buildNext = () => {
+        if (mounts.get(teamPage) !== tracker || (next > 0 && !root.isConnected)) return;
+        const began = performance.now(), start = next;
+        appendTo = chunked ? document.createDocumentFragment() : list;
+        do { buildGoal(goals[next], next++); }
+        while (next < goals.length && (!chunked || (next - start < 8 && (next - start < 4 || performance.now() - began < 24))));
+        if (chunked) list.append(appendTo);
+        if (next < goals.length) setTimeout(buildNext, 0);
+        else { trim(entries, goals.length); trim(folds, goals.length); root.removeAttribute('aria-busy'); if (!onSort && sort) sortCards(); root.dispatchEvent(new CustomEvent('coral:goals-built')); }
+    };
+    if (goals.length) { if (chunked) setTimeout(buildNext, 0); else buildNext(); }
+    else { trim(entries, 0); trim(folds, 0); }
     return root;
 }
 // Existing decisions notify every ledger. Invalidate rather than inventing local review state.
-pollEvery(() => { if (mounted?.root.isConnected && mounted.root.getClientRects().length) mounted.refresh(); }, 30000);
-function changed() { changeRevision++; for (const st of entries.values()) st.at = 0; if (mounted?.root.isConnected && mounted.root.getClientRects().length) mounted.refresh(); }
+const refreshMounted = () => { for (const tracker of mounts.values()) if (tracker.root.isConnected && tracker.root.getClientRects().length) tracker.refresh(); };
+pollEvery(refreshMounted, 30000);
+function changed() { changeRevision++; for (const st of entries.values()) st.at = 0; refreshMounted(); }
 onArtifactsRev(changed);
 for (const type of ['coral:review-approved', 'coral:reviews-changed']) document.addEventListener(type, changed);
 

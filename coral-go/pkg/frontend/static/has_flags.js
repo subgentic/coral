@@ -301,21 +301,33 @@ export function flagElement(fam, el) {
 const flagTree = (fam, n) => { if (n.nodeType !== 1) return; if (n.matches(fam.at)) flagElement(fam, n); for (const el of n.querySelectorAll(fam.at)) flagElement(fam, el); };
 // The last compound of each selector, or null when a name can change with no element of it added or removed (:empty, sibling and position rules).
 const keysOf = fam => { const all = [...Object.values(fam.kids), ...Object.values(fam.deep)]; if (all.some(s => /:empty|:nth|:first|:last|:only|:has|[~+]/.test(s))) return null; return all.flatMap(s => { const o = []; let d = 0, cur = ''; for (const c of s + ',') { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (!d && c === ',') { o.push(cur.trim()); cur = ''; } else if (!d && (c === ' ' || c === '>')) cur = ''; else cur += c; } return o.filter(Boolean); }); };
+// Selector dependencies are static; share their parsed form across row roots.
+const dependencies = new Map(FAMILIES.map(fam => {
+    const selectors = [fam.at, ...Object.values(fam.kids), ...Object.values(fam.deep)].join(' ');
+    // Escaped or class-attribute selectors keep the conservative full check.
+    const classNames = /\\|\[class\b|[^\x00-\x7f]/i.test(selectors) ? null : [...new Set([...selectors.matchAll(/\.([\w-]+)/g)].map(m => m[1]))];
+    return [fam, { keys: keysOf(fam), classNames }];
+}));
 const watched = new Map();
 function watchRoot(fam, root) {
     const w = watched.get(fam) || watched.set(fam, new WeakSet()).get(fam); if (w.has(root)) return; w.add(root);
-    const keys = keysOf(fam);
+    const { keys, classNames } = dependencies.get(fam);
     new MutationObserver(records => {
         const seen = new Set();
         for (const r of records) {
             if (r.type === 'attributes' && OWN.has(r.attributeName)) continue;
+            if (r.type === 'attributes' && r.oldValue === r.target.getAttribute(r.attributeName)) continue; // repeated dataset/hidden setters do not change a selector's answer
+            if (r.type === 'attributes' && r.attributeName === 'class' && classNames) {
+                const before = new Set((r.oldValue || '').split(/\s+/)), after = r.target.classList;
+                if (!classNames.some(name => before.has(name) !== after.contains(name))) continue;
+            }
             if (keys && r.type === 'childList' && ![...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && keys.some(k => n.matches(k) || n.querySelector(k)))) continue; // older chat turns cannot change body's names: skip them (task #25535)
             const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
             if (t && foreign(t)) continue;
             for (let a = t && t.closest(fam.at); a && !seen.has(a); a = a.parentElement && a.parentElement.closest(fam.at)) { seen.add(a); flagElement(fam, a); }
             if (r.type === 'childList') for (const n of r.addedNodes) flagTree(fam, n);
         }
-    }).observe(root, fam.attrs ? { childList: true, subtree: true, attributes: true, attributeFilter: fam.attrs } : { childList: true, subtree: true, attributes: true }); // a page-level family (body) hears only the attributes its selectors read (task #25535)
+    }).observe(root, fam.attrs ? { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: fam.attrs } : { childList: true, subtree: true, attributes: true, attributeOldValue: true }); // a page-level family (body) hears only the attributes its selectors read (task #25535)
 }
 /** Several families can match one element: each has its own names, and an element's two attributes are the union of what its families set. */
 function attach(fam, el) {

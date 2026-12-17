@@ -75,16 +75,17 @@ export const goalsReadFailed = () => goalsFailed;
 /** The computers the last goals read got no answer from (one refusing computer must not blank the others' goals, #22362). */
 export const goalsUnanswered = () => goalsMissed;
 /** ONE read of the goals per call, as Security's conditions on the goals reader pin (#13389: one request in flight, one per gap): the open goals, or, with `finished`, the goals that are done (state=done, the first DONE_PAGE a computer sends, oldest first). The Goals folder asks for the finished ones only while its Done pill is picked (#14601, #14641: a second read on every gap broke the one-read-per-gap rule and the Hub's query census). */
-export async function listInboxGoals(finished = false, archived = false) { // finished: true or 'done' for the done goals, 'dropped' for the dropped ones (#16371), 'all' for the open ones and one page of the finished, false for the open ones
+export async function listInboxGoals(finished = false, archived = false, { background = false } = {}) { // finished: true or 'done' for the done goals, 'dropped' for the dropped ones (#16371), 'all' for the open ones and one page of the finished, false for the open ones
     const tail = archived ? '&include_archived=1' : '';
     const closedState = finished === 'dropped' ? 'dropped' : 'done';
     // The open goals are read to the last page (a computer's page is 100 at most, oldest first: the first page alone left a team's newer active goals off the list, #22180); the finished ones stay one capped page, as they were.
     const open = () => inboxRows('/api/goals?limit=100' + tail, 'goals', false, GOAL_PAGES);
     const closed = state => inboxRows(`/api/goals?state=${state}&limit=` + DONE_PAGE + tail, 'goals');
     const parts = [];
-    if (finished === 'all') { parts.push(await open()); parts.push(await closed('done,dropped')); }
+    if (finished === 'all') parts.push(...await Promise.all([open(), closed('done,dropped')]));
     else parts.push(finished ? await closed(closedState) : await open());
     const rows = Object.defineProperties(parts.flatMap(p => p), { failed: { value: parts.some(p => p.failed) }, updates: { value: parts.flatMap(p => p.updates || []) } });
+    if (background) return rows; // a closed-goal sidebar read must not replace the foreground list's failure/totals state
     goalsFailed = !!rows.failed; goalUpdates = rows.updates || []; goalsMissed = new Set(parts.flatMap(p => [...(p.missed || [])]));
     goalTotals = parts.map(p => p.totals).find(Boolean) || goalTotals;
     const capped = rows => Object.values(rows.reduce((n, d) => (n[d.server] = (n[d.server] || 0) + 1, n), {})).some(n => n >= DONE_PAGE);

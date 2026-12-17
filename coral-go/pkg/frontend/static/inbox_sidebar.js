@@ -947,7 +947,7 @@ let openAt = 0; // when the open goals were last read: with Done saved as the fi
 const closedKnown = { done: false, dropped: false }; // the finished and the dropped goals are read only while their pill is picked: a count is not known before that (#14641, #16371; Security's one read per gap, #13389)
 let goals = []; // the open goals of every team (GET /api/goals): id, board_id, title, outcome, state, rollup, updated_at
 const goalTeam = g => teamLabel(g.board_id); // with its computer when a hub has more than one: two teams called alpha are two (#8774)
-let goalFilters = GF.loadFilters(), goalBar = null, goalMenuCounts = null, goalMenuCountsAt = 0;
+let goalFilters = GF.loadFilters(), goalBar = null, goalToolbarCache = null, goalMenuCounts = null, goalMenuCountsAt = 0;
 let activityFilters = AF.loadFilters(), activityBar = null;
 const goalRows = () => heldGoalOrder(GF.ordered(goals.filter(g => GF.matches(g, wh.goals.has(`${g.board_id}#${g.id}`) ? { ...goalFilters, q: '' } : goalFilters, goalTeam, { withDone: !goalFilters.state }) && serverMatches(g, goalFilters)), goalFilters));
 // Tasks #26993, #27056: while Inbox > Goals or a chat folder is scrolled or a mouse rests on it, rows keep the order the reader saw (new ones take their slot); with the reader gone, or
@@ -1052,6 +1052,8 @@ function inboxGoalsToolbar() {
     const stateChoices = { label: 'Show goals that are', current: goalFilters.state || 'all',
             items: [{ key: 'all', label: 'All', count: totals ? counts.reduce((a, b) => a + b, 0) : rows.length }, /* #21846: All includes closed goals through one existing multi-state read. */ ...GF.STATES.map((key, i) => ({ key, label: GF.STATE_LABEL[key], count: !totals && GF.CLOSED.includes(key) && !closedKnown[key] ? undefined : counts[i] }))],
             onPick: key => { const was = goalFilters.state; goalFilters = { ...goalFilters, state: key === 'all' ? '' : key }; GF.saveFilters(goalFilters); renderInboxNav(true); if (was !== goalFilters.state && (!goalFilters.state || GF.CLOSED.includes(was) || GF.CLOSED.includes(goalFilters.state))) refreshGoals(); /* the Done and Dropped pills read their own goals again (one read each) */ } };
+    const signature = JSON.stringify([goalFilters, teams.map(t => [t, goalTeam({ board_id: t })]), drivers, counts, rows.length]);
+    if (goalToolbarCache?.signature === signature && goalToolbarCache.node.contains(goalToolbarCache.menu)) return goalToolbarCache;
     const node = goalBar.draw({
         filters: goalFilters,
         options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, goalTeam({ board_id: t })])) }, driver: { values: drivers } },
@@ -1069,7 +1071,7 @@ function inboxGoalsToolbar() {
     row.insertBefore(chips, row.querySelector('.list-bar-toggle'));
     // One State control, not two (task #24554): the Filters panel's State menu (goal_state_menu.js, task #22888) is gone; the row's menu reads the server's true counts when it opens, as that one did.
     chips.querySelector('.filter-menu-btn').addEventListener('click', async () => { try { if (!(goalMenuCounts && Date.now() - goalMenuCountsAt < 60000)) { const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) return; goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); } if (chips.isConnected) FM.setCounts(chips, goalMenuCounts); } catch { /* the counts it has stay; the choices still work */ } });
-    return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };
+    return goalToolbarCache = { node, signature, menu: panel.querySelector('.goals-view-menu') };
 }
 /** The Activity folder's toolbar (#12070): the search, Filters (Team, Action, Since) and the order, on the shared list bar. The Computer field is offered only where a Hub-served dashboard reads several computers' records (#15730). */
 let activityCal = null; // the Activity folder's Calendar (task #25813)
@@ -1141,20 +1143,23 @@ document.addEventListener('coral:team-removed', e => { // Remove team: its close
 let _goalsSeqTimer = 0;
 onGoalsSeq(() => { goalMenuCountsAt = 0; _goalsAt = 0; clearTimeout(_goalsSeqTimer); _goalsSeqTimer = setTimeout(() => { if (goalsVisible() && !document.hidden && !isPaused()) refreshGoals(true); }, 300); }); // a goal write anywhere moves the change counter: the Goals count and list read again at once, not on the next poll (#15229)
 async function readGoals() {
-    let ok = true, followWithDone = false;
-    if (!isCloud() && Date.now() - closedReadAt > 60000) { // the goals an agent closed lately, for their row; its own read, before the main one so a failure here never marks that read failed
+    let ok = true, followWithDone = false, closedRead = Promise.resolve();
+    if (!isCloud() && Date.now() - closedReadAt > 60000) { // the goals an agent closed lately, for their row; an independent read that cannot replace the main list’s failure state
         closedReadAt = Date.now();
-        try { closedGoals = (await listInboxGoals(true, goalFilters.archived)).filter(g => String(g.state || '').toLowerCase() === 'done' && g.closed_by); } catch { /* the rows stay as they were */ }
-        readResults(closedGoals, goalTeamHere).then(found => { if (found) renderInboxNav(true); }).catch(() => {}); // what a finished goal made, for its row's Open result (task #25094)
-        syncGoalDoneCount(); // the count moves with the rows it counts: they are drawn from closedGoals as soon as it is read, and the sync at the end of this read waits for the settings and the skills (#18067: goal_closed_row read the count between the two)
+        closedRead = (async () => {
+            try { closedGoals = (await listInboxGoals(true, goalFilters.archived, { background: true })).filter(g => String(g.state || '').toLowerCase() === 'done' && g.closed_by); } catch { /* the rows stay as they were */ }
+            readResults(closedGoals, goalTeamHere).then(found => { if (found) renderInboxNav(true); }).catch(() => {}); // what a finished goal made, for its row's Open result (task #25094)
+            syncGoalDoneCount();
+        })(); // the count moves with the rows it counts: they are drawn from closedGoals as soon as it is read, and the sync at the end of this read waits for the settings and the skills (#18067: goal_closed_row read the count between the two)
     }
-    if (!isCloud()) await (await importOnce('./people.js')).loadPeople(false).catch(() => {}); // the names are known when the goal and task rows draw (task #25389)
+    const peopleRead = !isCloud() ? importOnce('./people.js').then(m => m.loadPeople(false)).catch(() => {}) : Promise.resolve(); // the names are known when the goal and task rows draw (task #25389)
     try {
         const want = group === 'goals' && (!goalFilters.state || goalFilters.q) ? 'all' : GF.CLOSED.includes(goalFilters.state) ? goalFilters.state : '', fresh = openAt > 0 && Date.now() - openAt < 60000, kind = want && fresh ? want : '', read = await listInboxGoals(kind || false, goalFilters.archived); ok = !goalsReadFailed();
         if (ok && kind) { if (kind === 'all') { closedKnown.done = true; closedKnown.dropped = true; } else closedKnown[kind] = true; }
         if (ok && !kind) { openAt = Date.now(); followWithDone = !!want; } // a page opened on Done or Dropped read the open goals first: those follow at once
         { const miss = ok ? new Set() : goalsUnanswered(), isOf = k => g => String(g.state || '').toLowerCase() === k, isClosed = g => GF.CLOSED.includes(String(g.state || '').toLowerCase()); goals = kind === 'all' ? [...read, ...goals.filter(g => miss.has(g.server))] : kind ? [...goals.filter(g => miss.has(g.server) || !isOf(kind)(g)), ...read] : [...read, ...goals.filter(g => isClosed(g) || miss.has(g.server))]; } // a computer that gave no answer keeps its last goals and the ones that answered are taken now: one refusing computer does not blank the list (#22362) // one read per gap: the other kinds stay as the last read left them
     } catch { ok = false; } // a read that throws keeps the last open goals: the badge does not drop to 0 and come back (#16631)
+    await Promise.all([closedRead, peopleRead]);
     if (!isCloud() && Date.now() - goalSettingsAt >= 30000) try { // Local hidden state lives in this computer's settings; Hub goals carry per-computer done_state.
         goalSettingsAt = Date.now();
         const r = await fetch('/api/settings');
@@ -2075,6 +2080,7 @@ registerGroupSource('hub-inbox', {
         }
         if (key === 'goals') {
             const rows = goalRows();
+            GoalDecisions.updateGoalTracker(rows);
             const waitingGoals = goalProposals().length, waitingNote0 = waitingGoals ? `${waitingGoals} goal${waitingGoals === 1 ? '' : 's'} an agent proposed ${waitingGoals === 1 ? 'is' : 'are'} waiting for your approval in Needs you.` : '';
             const waitingNote = [goalsUpdateNote(), waitingNote0, !goalFilters.state && doneGoalsCapped('all') ? 'Each computer shows up to 100 goals, oldest first. Newer goals may be missing when this limit is reached.' : '', goalFilters.state === 'done' && doneGoalsCapped() ? 'Each computer shows up to 100 finished goals, oldest first. Newer goals may be missing when this limit is reached.' : ''].filter(Boolean).join(' ');
             const hasDone = goals.some(g => String(g.state || '').toLowerCase() === 'done');
@@ -2083,7 +2089,7 @@ registerGroupSource('hub-inbox', {
             const others = goalOtherStates(), elsewhere = GW.otherStatesText(goalFilters.state, rows.length, others); // a search the State hides matches of says so (task #26570)
             const unanswered = goalsReadFailed() && !rows.length, emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (unanswered ? 'A computer did not answer, so this list may be incomplete.' : elsewhere || (narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.'));
             return { title: 'Goals', noun: ['goal', 'goals'], count: `${plural(rows.length, 'goal')} · ${rows.filter(g => g.state === 'active').length} active` /* what the list shows, filters and team included (task #24522: it said 54 active, every computer's total, over 15 rows) */, rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, ...(elsewhere && !pendingGoals && !unanswered ? { go: { action: 'inbox-empty-go', label: GW.otherStatesAction(others) } } : {}), hint: pendingGoals || unanswered || goalsUpdateNote() || elsewhere ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
-                signature: JSON.stringify([pendingGoals, elsewhere, rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
+                signature: JSON.stringify([pendingGoals, elsewhere, rows.length > 40 ? GoalDecisions.goalTrackerShape(rows) : rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
                 node: () => withOtherStates(elsewhere, others, GoalDecisions.goalTracker({ goals: rows, teamOf: goalTeam, newGoal: () => newGoalAction().click(),
                     openTeam: g => go(keyRoute('team', g.board_id, 'messages')),
                     questions: g => operatorAsks().filter(a => identityKey(a.server, a.board) === g.board_id && Number(a.goal_id) === g.id),
@@ -2311,7 +2317,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
         if (!attentionFirst || group === 'saved') saved.loadSaved();
     }
-    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
+    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(group !== 'goals'), refreshReviews(true, { reuse: true }), refreshProposals(true));
     if (!firstCountsReady) Promise.allSettled(attentionReads).then(() => {
         if (firstCountsReady) return;
         firstCountsReady = true;
@@ -2374,6 +2380,12 @@ export async function openInboxGroup(name) {
 function restoreGoalList() {
     const table = $('group-table-view');
     if (!table || !goalOpener) return;
+    const tracker = table.querySelector('.goal-decision-tracker[aria-busy]');
+    if (tracker) {
+        const active = document.activeElement;
+        tracker.addEventListener('coral:goals-built', () => { if (document.activeElement === active && tracker.isConnected) restoreGoalList(); }, { once: true });
+        return;
+    }
     table.querySelector(`.goal-decision-card[data-goal-key="${CSS.escape(JSON.stringify([goalOpener.team, goalOpener.id]))}"] .goal-decision-toggle`)?.focus({ preventScroll: true });
     table.scrollTop = goalScroll;
 }
