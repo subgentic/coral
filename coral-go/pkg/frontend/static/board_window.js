@@ -41,6 +41,7 @@ export async function loadBoardMessages(project) {
         msgsEl.appendChild(loadingEl);
     }
     bs._loadedProject = null;
+    if (msgsEl && msgsEl._mbBoard !== project) { msgsEl._mbNewBoard?.(); msgsEl._mbBoard = project; } // another board: the place read on the last one is not its place, before the box shows it (task #27155)
     clearEarlierFailed(); // a notice about another board's earlier page goes with it
     try {
         const result = await fetchMessages(project, PAGE_SIZE);
@@ -191,13 +192,15 @@ function wireBoardScroll(container) {
         if (e.target.closest?.('.mb-load-earlier')) focusScrollUntil = performance.now() + 300;
     });
     // The newest message stays in view when the box changes height (the keyboard comes up or goes, the composer grows): a box that was at the end is at the end again (#10088); one scrolled up stays where it was.
-    let pinned = atLatest(container), screenTop = container.getBoundingClientRect().top, readTop = container.scrollTop, gone = false;
+    // readAt is the row read at the top of the view (task #27155): posts that came in behind another tab (the Table's top) move the pixel, not the row.
+    let pinned = atLatest(container), screenTop = container.getBoundingClientRect().top, readTop = container.scrollTop, readAt = null, gone = false;
     container._mbUnpin = () => { pinned = false; }; // a jump to a message (a search hit, a link) is a read higher up: the pin is stale until the scroll event says where the box is, and a resize in that frame must not drag it to the end (#14950)
+    container._mbNewBoard = () => { pinned = true; readTop = 0; readAt = null; }; // another board drawn into the box opens at its latest post, not at the place read on the last one (task #27155)
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
         const nextTop = container.getBoundingClientRect().top;
         if (!container.clientHeight) { gone = true; return; } // hidden behind another tab: its top and its place are the ones it had on screen (task #27137)
         if (pinned) goLatest(container);
-        else if (gone) container.scrollTop = readTop; // back from another tab: hiding reset the box to its top
+        else if (gone) { container.scrollTop = readTop; if (readAt) placeAnchor(container, readAt); } // back from another tab: hiding reset the box to its top
         else if (isPhoneLayout()) container.scrollTop += nextTop - screenTop; // folded keyboard chrome moves the list's top; keep the same message at its screen coordinate
         gone = false; screenTop = nextTop;
     }).observe(container);
@@ -206,7 +209,7 @@ function wireBoardScroll(container) {
     container.addEventListener('load', late, true); container.addEventListener('error', late, true);
     container.addEventListener('scroll', () => {
         if (!container.clientHeight) return;
-        pinned = atLatest(container); readTop = container.scrollTop;
+        pinned = atLatest(container); readTop = container.scrollTop; readAt = pinned ? null : anchorOf(container);
         if (performance.now() < focusScrollUntil && document.activeElement?.closest?.('.mb-load-earlier')) return;
         if (nearOlder(container, 80) && bs._loadedOffset > 0 && !earlierFailed()) loadEarlierMessages(); // after a failed page, Retry asks again: a scroll does not (Jump to first's own scroll to the first message wiped the notice at once, task #23178)
         if (bs._unseen && atLatest(container)) clearNewPill();
