@@ -39,6 +39,9 @@ function latestStep(run) {
 function barFor(container) {
     let bar = document.getElementById('chat-status-bar');
     if (bar) return bar;
+    // The first agent chat can load the send handler while the reader types (#27480).
+    // Never hold up the status line. Send shares this import and retries if it failed.
+    importOnce('./send_acceptance.js').catch(() => {});
     bar = document.createElement('div');
     bar.id = 'chat-status-bar';
     bar.className = 'chat-status-bar';
