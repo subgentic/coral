@@ -1,6 +1,6 @@
 const { artifactFooterShare } = await importOnce('./artifact_sharing.js');
 const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
-const { keepPlace } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
+const { keepPlace, letGo } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
 import { artifactRevision, artifactsUnchanged, onArtifactsRev } from './artifacts_feed.js';
 import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, inboxArtifactsUnchanged, inboxSources, ownerOnlyAt } from './inbox_servers.js';
 import { fetchSkewed } from './query_skew.js';
@@ -197,7 +197,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
 
     // ── reading the list ─────────────────────────────────────────────────────
 
-    async function loadArtifacts({ append = false, keep = false, retain = 0 } = {}) {
+    async function loadArtifacts({ append = false, keep = false, retain = 0, refresh = keep && !append } = {}) {
         const { project, key } = model; if (!key || (append && (model.controller || !model.hasMore))) return;
         const scope = model.scope;
         const savedEdit = latestSavedEdit;
@@ -230,7 +230,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             if (!Array.isArray(data.artifacts) || (scope && data.session_id !== scope.session)) throw new Error('Unable to load artifacts: unexpected response scope.');
             if (!inbox && !(scope && scope.standalone) && !isBoardAnswer(project, data.project)) {
                 if (isBoardAnswerPending(project, data.project)) {
-                    const pending = pendingBoard = { answered: data.project, options: { append, keep } };
+                    const pending = pendingBoard = { answered: data.project, options: { append, keep, refresh } };
                     labelTimer = setTimeout(() => {
                         if (pendingBoard !== pending || gen !== model.gen || key !== model.key) return;
                         clearPendingBoard(); retryLabels = true;
@@ -284,7 +284,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             if (gen !== model.gen || e.name === 'AbortError') return;
             model.error = e.message || 'Unable to load artifacts.';
         } finally {
-            if (gen === model.gen) { model.controller = null; model.loading = false; model.loadingMore = false; draw();
+            if (gen === model.gen) { model.controller = null; model.loading = false; model.loadingMore = false; draw(refresh);
                 if (wanted) openWanted();
                 // Follow this same series only; a late refresh cannot replace another file's pane.
                 if (previousDetail && detailKey() === itemKey(previousDetail) && !model.error) {
@@ -326,7 +326,11 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         if (next.sort !== model.filters.sort) artifactState.sort = tableSortOf(next.sort);
         model.filters = next;
         F.save(filterKey(), next);
-        loadArtifacts(rowsFor() ? { keep: true } : {});
+        // A sort or filter starts at the top even with a preview open (#27207).
+        unhold?.(); letGo();
+        const box = root && scrollBox(root);
+        if (box) box.scrollTop = 0;
+        loadArtifacts({ keep: !!rowsFor(), refresh: false });
     }
 
     // ── drawing ──────────────────────────────────────────────────────────────
@@ -526,12 +530,12 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
     }
     // The Inbox and the list share one bar. Both draws must agree on its count.
     const barCounts = () => model.counts ? model.counts : model.items.length || !model.loading ? { matched: model.items.length, all: model.items.length } : null;
-    function draw() { if (root) keepPlace(root, drawNow); } // files that arrive above the reader leave the row being read where it was, and wait for a held finger (task #26990)
-    function drawNow() {
+    function draw(refresh = false) { if (root) keepPlace(root, () => drawNow(refresh)); } // files that arrive above the reader leave the row being read where it was, and wait for a held finger (task #26990)
+    function drawNow(refresh) {
         const body = root && root.querySelector('.team-artifacts-body'); if (!body) return;
         hooks.onShown?.(model.items.length, model.counts?.all, model.hasMore);
         const rowsBefore = drawnRows;
-        const box = scrollBox(body), at = box ? box.scrollTop : 0, open = currentArtifact(), openAt = open != null && box ? topOfKey(open) : null; // the open file's row, held where it is (task #27070)
+        const box = scrollBox(body), at = box ? box.scrollTop : 0, open = currentArtifact(), openAt = refresh && open != null && box ? topOfKey(open) : null; // the open file's row, held where it is (task #27070)
         const tableBox = body.querySelector('.dt-box'), tableAt = tableBox ? tableBox.scrollTop : 0; // the table's own box is built again with the table
         ensureBar();
         const a = document.activeElement;
@@ -723,8 +727,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         wanted = null;
         if (!item) { importOnce('./artifact_viewer.js').then(m => m.openArtifactViewer(id, { server: server(), board: splitKey(model.project).name, filename: name })).catch(() => showToast('The file could not be opened', true)); return; }
         const row = () => root.querySelector(`[data-key="${CSS.escape(itemKey(item))}"]`);
+        row()?.scrollIntoView({ block: 'center', behavior: 'instant' }); // hold the destination, after the Cmd+K jump (#27207)
         openArtifact(item, row()?.querySelector('.dt-primary, .ir-name') || null);
-        row()?.scrollIntoView({ block: 'center' });
     }
 
     /** The team's tags with how many files carry each, for the editor's offer. */
