@@ -27,7 +27,7 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
     const up = px => ev(`(() => { const s = document.querySelector('${MSGS}'); s.scrollTop = s.scrollHeight - s.clientHeight - ${px}; return true; })()`).then(() => ev(framesJs(5)));
     const post = c => api(`/api/board/${B}/messages`, { subscriber_id: 'Writer', content: c });
     const shown = async text => { await waitFor(`document.querySelector('${MSGS}').textContent.includes(${JSON.stringify(text)})`, `the post "${text.slice(0, 30)}" is drawn`, 15000); await ev(framesJs(5)); };
-    const send = async text => { await ev(`(async () => { const i = document.getElementById('board-panel-input'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', { bubbles: true })); await window.__coral._sendBoardChat('${B}'); return true; })()`); await shown(text); };
+    const send = async text => { await ev(`(async () => { const i = document.getElementById('board-panel-input'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); await ev(framesJs(5)); /* the box has its height before Send, as for a person who typed */ await ev(`window.__coral._sendBoardChat('${B}').then(() => true)`); await shown(text); };
     const open = async (view, w, h, mobile, dock) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
