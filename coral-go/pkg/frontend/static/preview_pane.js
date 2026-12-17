@@ -443,8 +443,9 @@ async function _render(tab) {
         const { linkArtifactRefsIn } = await importOnce('./artifact_refs.js'); // a coral://artifacts/<hex> in a Markdown file is a link that opens that file, on the file's own computer (#12386, as the viewer's: #12361, #12373)
         const { renderArtifact } = await importOnce('./artifact_preview.js');
         if (!current()) return;
-        await renderArtifact(body, tab.filepath, tab.options, {
-            signal: tab.abort.signal,
+        // As the single-artifact viewer (task #27320): an HTML file offers Run scripts under the #14730 rules, and a file not drawn as text (a frame, a picture, a video) takes whole-document comments (renderArtifact's ctx.comments).
+        await renderArtifact(body, tab.filepath, { ...tab.options, scripts: true }, {
+            signal: tab.abort.signal, comments,
             isStale: () => !current(),
             // An artifact is a file an agent wrote: its Markdown uses the strict renderer (raw HTML shown as text, #3540).
             renderContent: (el, content, path, server) => {
@@ -457,7 +458,6 @@ async function _render(tab) {
                         if (current()) m.addCodeCopyButtons(el, '.preview-pane-markdown pre');
                     });
                 } else _renderContentView(el, content, path, 0, false);
-                if (comments && current()) comments.docRendered(content, true); // text the comments apply to (#5311)
             },
             openEntry: (entry, server) => openArtifactTab(entry.uri, { server, fromChat: tab.fromChat, board: tab.options?.board, filename: entry.name, mediaType: entry.media_type }),
             typeResolved: ({ filename }) => {

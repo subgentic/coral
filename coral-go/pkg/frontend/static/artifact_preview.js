@@ -261,7 +261,9 @@ async function _renderPatch(body, content, path, server, ctx) {
 /**
  * Render an artifact into `body`.
  * ctx: { signal, isStale(), renderContent(body, content, path, server), resetContent?(), openEntry({name, uri, media_type}, server),
- *        setMeta({ title, filename }), typeResolved?({ mediaType, filename }), typeKnown?(entries|null) }  (typeKnown: once, when the kind is known: the files of a manifest, so a Download can name the file and not the manifest (#9925), or null for any other artifact; a host with a Download offers none before it, #9941)
+ *        setMeta({ title, filename }), typeResolved?({ mediaType, filename }), typeKnown?(entries|null), comments? }  (typeKnown: once, when the kind is known: the files of a manifest, so a Download can name the file and not the manifest (#9925), or null for any other artifact; a host with a Download offers none before it, #9941)
+ * comments: the host's comments (attachComments), as the single-artifact viewer wires its own (the chat preview, task #27320): text the host draws is what they point into (#5311);
+ * a file drawn any other way (a frame, a picture, a video, a download), and an HTML file back from View source, takes whole-document comments.
  */
 export async function renderArtifact(body, uri, options, ctx) {
     const source = resolveArtifactSource(uri, options);
@@ -269,8 +271,15 @@ export async function renderArtifact(body, uri, options, ctx) {
     // The host's Download waits until the artifact's kind is known (#9941): a manifest's own link would save its .json, and until it is fetched and parsed nobody knows it is one. Told once: the manifest's files, or null for any other artifact (also when it fails to load).
     let kindKnown = false;
     const kind = (entries) => { if (!kindKnown) { kindKnown = true; ctx.typeKnown?.(entries || null); } };
+    let text = false;
+    const whole = () => ctx.comments.docWhole();
+    if (ctx.comments) {
+        const draw = ctx.renderContent;
+        ctx = { ...ctx, resetContent: ctx.resetContent || whole, renderContent: (el, content, ...rest) => { text = true; const drawn = draw(el, content, ...rest); if (!ctx.isStale()) ctx.comments.docRendered(content, true); return drawn; } };
+    }
     try {
         const result = await _renderArtifactInto(body, uri, options, ctx, source, kind);
+        if (ctx.comments && !text && !ctx.isStale()) Promise.resolve(whole()).catch(() => {}); // as the text's docRendered: the comments load on their own, the draw does not wait
         const managed = CORAL_ARTIFACT_URI_RE.exec(uri);
         if (managed && source.url.split('?')[0] === `/api/artifacts/${managed[1]}` && ctx.signal && !ctx.isStale?.()) { // inline task content and external embeds do not live in the managed store
             const { watchArtifact } = await importOnce('./artifact_preview_availability.js');
