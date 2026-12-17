@@ -1443,7 +1443,7 @@ function renderInboxNav(force = false) {
     const needs = needsRows(), tk = taskRows(), sv = saved.savedView().shown.map(saved.savedItemFacts);
     const liveAsks = new Set(operatorAsks().map(askKey)); for (const key of askActionErrors.keys()) if (!liveAsks.has(key)) askActionErrors.delete(key);
     const key = JSON.stringify([HJ.joinSignature(), incompleteNote(), askLoadingNote(), goalsUpdateNote(), taskReadState(), [...askActionErrors], reviewAttentionCount(), reviewPagingSignature(), loadingEmpty(), needsCountLoading(), reviewQueryState(), here, sections, queries.needs, queries.tasks, page && `${page.kind}:${page.project || ''}#${page.id}`,
-        needs.map(s => [sessionServer(s), s.session_id, s.display_name, s.trustGroup?.members.map(m => m.session.session_id), s.waiting_kind, s.waiting_since, teamOf(s), askOf(s), s.operatorAsk?.may_no_longer_apply, s.review ? [s.review.version, s.review.opened_version, s.review.new_comments, s.review.starred] : null]), tk.map(t => [t.project, t.id, t.title, t.priority, t.status, t.board, t.updated_at, t.artifact_count]), sv.map(f => [f.id, f.which, f.saved, f.state]), savedFiles().map(a => a.reviewKey), mutedWords(mutedReviewItems()), dayOldMutedFiles().map(a => a.hex)]); // the quiet Muted line is part of what the table shows: a change that only moves muted files redraws it (#12881)
+        needs.map(s => [sessionServer(s), s.session_id, s.display_name, s.trustGroup?.members.map(m => m.session.session_id), s.waiting_kind, s.waiting_since, teamOf(s), askOf(s), s.operatorAsk?.may_no_longer_apply, s.review ? [s.review.version, s.review.opened_version, s.review.new_comments, s.review.starred, s.review.goal_id, s.review.goal_title] : null]), tk.map(t => [t.project, t.id, t.title, t.priority, t.status, t.board, t.updated_at, t.artifact_count]), sv.map(f => [f.id, f.which, f.saved, f.state]), savedFiles().map(a => a.reviewKey), mutedWords(mutedReviewItems()), dayOldMutedFiles().map(a => a.hex)]); // the quiet Muted line is part of what the table shows: a change that only moves muted files redraws it (#12881)
     if (!force && key === _navKey) return;
     _navKey = key;
     if (needsRows().some(s => s.waiting_since) && !_poll) _poll = pollEvery(() => { if (group === 'needs') { renderInboxNav(true); refreshAges($('group-table-view')); } }, 30000); // "waiting 4 min" in the Needs you table moves on while the tab is open: the tick repaints the ages of the table on screen and asks nothing (#9551 'never polled'). Reviews refresh when the server's artifact revision moves (inbox_reviews.js), proposals and goals with the live updates (inbox_tab.js updateInboxTab)
@@ -2322,7 +2322,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
         if (!attentionFirst || group === 'saved') saved.loadSaved();
     }
-    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(group !== 'goals'), refreshReviews(true, { reuse: true }), refreshProposals(true));
+    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
     if (!firstCountsReady) Promise.allSettled(attentionReads).then(() => {
         if (firstCountsReady) return;
         firstCountsReady = true;
