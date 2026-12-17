@@ -25,7 +25,7 @@ export function dropBack(prefix) { for (const k of places.keys()) if (k.startsWi
 export function putBack(list, host, fallback) {
     const p = places.get(list); places.delete(list);
     if (!p || !host) return false;
-    let frames = 120, steady = 0, stop = false, focused = false, seen = false;
+    let frames = 120, steady = 0, stop = false, focused = false, seen = false, inner = null;
     const off = () => { stop = true; for (const t of STOP) document.removeEventListener(t, off, true); };
     for (const t of STOP) document.addEventListener(t, off, { capture: true, passive: true }); // any input on the page: a tab picked, a key pressed elsewhere (task #27019)
     const step = () => {
@@ -40,9 +40,9 @@ export function putBack(list, host, fallback) {
             if (near && Math.abs(d) >= 1) { near[0].scrollTop += d; near[1] = near[0].scrollTop; moved = true; } // the rows above came back taller or shorter: the opened row is what stays put
             const a = document.activeElement, target = row.matches('button, a, [tabindex]') ? row : row.querySelector('.ir-name, .dt-primary, .goal-decision-toggle, button, a') || row;
             // once, and again only if a redraw dropped it to the page; not in the first, same-turn pass, so a tab picked in that turn keeps it (task #27064). The keyboard already
-            // inside the row stays where the caller put it (Saved puts it on the row's own button: task #27058)
-            if (frames < 119 && a && a !== document.body && row.contains(a)) focused = true;
-            else if (frames < 119 && (!focused || !a || a === document.body)) { if (!target.matches('button, a, [tabindex]')) target.tabIndex = -1; target.focus({ preventScroll: true }); focused = true; }
+            // inside the row stays where the caller put it (Saved puts it on the row's own button: task #27058), and a redraw that drops it goes back to that button, not the row (task #27176)
+            if (frames < 119 && a && a !== document.body && row.contains(a)) { focused = true; if (a !== row) inner = ['.ir-name', '.dt-primary'].find(k => a.matches(k)) || inner; }
+            else if (frames < 119 && (!focused || !a || a === document.body)) { const t = (inner && row.querySelector(inner)) || target; if (!t.matches('button, a, [tabindex]')) t.tabIndex = -1; t.focus({ preventScroll: true }); focused = true; }
         }
         steady = moved || !row ? 0 : steady + 1;
         requestAnimationFrame(step);
