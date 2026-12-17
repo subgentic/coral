@@ -288,8 +288,8 @@ const put = (el, name, words) => { const v = words.join(' '); if (v) { if (el.ge
 const FOREIGN = '.amd-pm, [contenteditable]';
 const foreign = el => !!el.closest(FOREIGN);
 const OWN = new Set(['data-kids', 'data-deep']); // what this module writes: never a reason to flag again
-export function flagElement(fam, el) {
-    if (foreign(el)) return;
+export function flagElement(fam, el) { if (!foreign(el)) flagNames(fam, el); }
+function flagNames(fam, el) {
     const kids = [], deep = [];
     for (const f of FAMILIES) {
         if (f !== fam && !el.matches(f.at)) continue; // an element in two families gets both families' names
@@ -298,7 +298,6 @@ export function flagElement(fam, el) {
     }
     put(el, 'data-kids', kids); put(el, 'data-deep', deep);
 }
-const flagTree = (fam, n) => { if (n.nodeType !== 1) return; if (n.matches(fam.at)) flagElement(fam, n); for (const el of n.querySelectorAll(fam.at)) flagElement(fam, el); };
 // The last compound of each selector, or null when a name can change with no element of it added or removed (:empty, sibling and position rules).
 const keysOf = fam => { const all = [...Object.values(fam.kids), ...Object.values(fam.deep)]; if (all.some(s => /:empty|:nth|:first|:last|:only|:has|[~+]/.test(s))) return null; return all.flatMap(s => { const o = []; let d = 0, cur = ''; for (const c of s + ',') { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (!d && c === ',') { o.push(cur.trim()); cur = ''; } else if (!d && (c === ' ' || c === '>')) cur = ''; else cur += c; } return o.filter(Boolean); }); };
 // Selector dependencies are static; share their parsed form across row roots.
@@ -325,18 +324,33 @@ function watchRoot(fam, root) {
             const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
             if (t && foreign(t)) continue;
             for (let a = t && t.closest(fam.at); a && !seen.has(a); a = a.parentElement && a.parentElement.closest(fam.at)) { seen.add(a); flagElement(fam, a); }
-            if (r.type === 'childList') for (const n of r.addedNodes) flagTree(fam, n);
+            // an added node is flagged by the page's own observer below (scan: every family, the whole added tree), not here a second time (task #27105: a Needs you redraw of 230 rows flagged each row twice)
         }
     }).observe(root, fam.attrs ? { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: fam.attrs } : { childList: true, subtree: true, attributes: true, attributeOldValue: true }); // a page-level family (body) hears only the attributes its selectors read (task #25535)
 }
-/** Several families can match one element: each has its own names, and an element's two attributes are the union of what its families set. */
-function attach(fam, el) {
+/** Several families can match one element: each has its own names, and an element's two attributes are the union of what its families set (flagNames). Each family watches the element from its root. */
+function attach(fam, el) { // scan has flagged it
     if (foreign(el)) return;
-    flagElement(fam, el);
     const root = fam.roots ? el.closest(fam.roots) || el.closest("main") || document.body : el; // a page outside the listed roots (Activity) is watched from its main
     if (root) watchRoot(fam, root);
 }
-const scan = n => { if (n.nodeType !== 1 || foreign(n)) return; for (const fam of FAMILIES) { if (n.matches(fam.at)) attach(fam, n); for (const el of n.querySelectorAll(fam.at)) attach(fam, el); } };
+// One added tree (task #27105: a Needs you redraw adds about 270 rows at once): each element is flagged once, with every family it is in, and the walks up the page (is it in an editor, which root
+// watches it) are made once for the tree when nothing inside it is an editor or a root, as is the case for a list's rows.
+const scan = n => {
+    if (n.nodeType !== 1 || foreign(n)) return;
+    const done = new Set(), plain = !n.querySelector(FOREIGN);
+    for (const fam of FAMILIES) {
+        const els = [...(n.matches(fam.at) ? [n] : []), ...n.querySelectorAll(fam.at)];
+        if (!els.length) continue;
+        const shared = fam.roots && !n.querySelector(fam.roots + ', main') ? n.closest(fam.roots) || n.closest('main') || document.body : null;
+        if (shared) watchRoot(fam, shared);
+        for (const el of els) {
+            if (!plain && foreign(el)) continue;
+            if (!done.has(el)) { done.add(el); flagNames(fam, el); }
+            if (!shared) attach(fam, el);
+        }
+    }
+};
 /** Flags nodes now, for a caller that draws rows and then focuses or measures them in the same task (the observers flag in a microtask). */
 export const flagNow = n => { if (typeof MutationObserver !== "undefined") scan(n); };
 /** Re-flags the elements above n now, for a caller that changes n and then focuses something those names show (the observers flag in a microtask). */

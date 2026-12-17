@@ -11,12 +11,21 @@ const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const P = await importOnce('./people.js'); // who made the goal and the tasks (task #25389)
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { isPhoneLayout } from './phone_layout.js';
-const [{ groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
+const [{ groupBody, setFold, swapRows, taskState, rebind }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
 const { seenAt } = await importOnce('./wait_first_seen.js');
 const folds = new Map(), openStories = new Set(); // openStories: `${team}#${task}` whose story is shown under its task row (#14444, kept across redraws)
 let groupBodyId = 0;
+/* A redraw in place (task #27105: 230 questions, a new one every 2 s): needsLedger({ reuse }) draws into the list already on the page. A row whose new markup is what it was built
+ * with keeps its node, takes the new model (its callbacks are the new ones) and never leaves the page, so only new and changed rows are laid out (a whole new list was 97 ms of
+ * layout, read again at once by the fold buttons). built: each row's markup when it was made; a goal's group keeps its id, so its head's markup is the same. */
+const built = new WeakMap(), bodyIds = new Map(), glossed = new WeakMap(), stories = new WeakMap(); // stories: a task head's story under it
+const bodyIdOf = key => { let id = bodyIds.get(key); if (!id) { if (bodyIds.size >= 2000) bodyIds.clear(); bodyIds.set(key, id = `needs-goal-body-${++groupBodyId}`); } return id; };
+/** A row's or head's glossary words, drawn again only when what they are read for changed (a row kept from the draw before may have been drawn before its team was known). */
+function gloss(node, ctx, selector) { const k = `${ctx.server}|${ctx.board}`; if (glossed.get(node) === k) return; glossed.set(node, k); importOnce('./glossary.js').then(g => g.decorateGlossary(node, ctx, { selector })).catch(() => {}); }
+/** Puts kids in parent in this order, moving only what is out of place: a kept row stays where it is (a node taken out and put back is laid out again). */
+function place(parent, kids) { const want = new Set(kids); for (const c of [...parent.childNodes]) if (!want.has(c)) c.remove(); let at = parent.firstChild; for (const k of kids) { if (k === at) at = at.nextSibling; else parent.insertBefore(k, at); } }
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
 const safe = s => markHidden(String(s || ''), { strict: true });
 const button = (label, cls, run) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(e); }); return b; };
@@ -82,22 +91,27 @@ export function phoneCountText(cfg, rows, unread = () => false) {
 }
 export function needsLedger(cfg) {
     const { rows, state, keyOf, about, unread, name, actions, open, agentLink, goalLink, taskLink, bulkActions, eligible } = cfg;
-    const root = el('section', 'needs-ledger'); root.setAttribute('aria-label', 'Needs you'); root.classList.toggle('nl-tools-open', !!state.toolsOpen);
-    const summary = el('div', 'nl-summary'), lists = el('div', 'nl-lists'); root.append(summary, phoneChips(), lists);
+    const shape = JSON.stringify([!!cfg.grouped, !!cfg.showTasks, !!cfg.oldestFirst, isPhoneLayout()]), reuse = cfg.reuse?.isConnected && cfg.reuse.dataset.nlShape === shape ? cfg.reuse : null; // the same kind of list only
+    const root = reuse || el('section', 'needs-ledger'); root.dataset.nlShape = shape; root.setAttribute('aria-label', 'Needs you'); root.classList.toggle('nl-tools-open', !!state.toolsOpen);
+    const prior = new Map(), used = new Set(); if (reuse) for (const n of reuse.querySelectorAll('.ir-row[data-row-key]')) { const k = n.dataset.rowKey; if (!prior.has(k)) prior.set(k, []); prior.get(k).push(n); } // two teams' task #5 share a key
+    /** The row on the page with this key, when node (just built) is what it was built as: it takes the new model and its box joins this draw's checks. */
+    const kept = (node, m, items) => { const sig = node.outerHTML, old = prior.get(node.dataset.rowKey)?.find(o => !used.has(o) && built.get(o) === sig); if (old) { used.add(old); rebind(old, m); const box = old.querySelector('[data-ir-ctl=select]'); if (box && items) checks.push({ input: box, items }); return old; } built.set(node, sig); return null; };
+    const summary = reuse?.querySelector(':scope > .nl-summary') || el('div', 'nl-summary'), lists = reuse?.querySelector(':scope > .nl-lists') || el('div', 'nl-lists');
     // a control of the header found again after it is drawn anew: the select-all box, the Select/Cancel toggle (one button), or a bar button by its words (task #27166)
     const headKey = t => (t.matches('input') ? { sel: 'input.nl-check' } : t.classList.contains('nl-selection-mode') ? { sel: '.nl-selection-mode' } : { text: t.textContent });
     const headFind = k => (k.sel ? summary.querySelector(k.sel) : [...summary.querySelectorAll('button')].find(x => x.textContent === k.text));
+    if (reuse) reuse.querySelector(':scope > .nl-phone-chips')?.replaceWith(phoneChips()); else root.append(summary, phoneChips(), lists);
     function phoneChips() { // a phone's Group by and Show tasks, said under its header as mock v4 draws them (task #22459): read-only, a tap opens the toolbar at that control
         const box = el('div', 'nl-phone-chips'), chip = (word, value, sel) => { const b = button('', 'btn btn-small nl-phone-chip', () => { if (!root.classList.contains('nl-tools-open')) document.getElementById('top-phone-bar')?.querySelector('.nl-phone-summary')?._toggleTools?.(); requestAnimationFrame(() => document.querySelector(`${sel} button`)?.focus()); }); b.append(el('span', 'nl-phone-chip-key', `${word}: `), value); b.setAttribute('aria-label', `${word}: ${value}. Show the search and filters`); return b; };
         box.append(chip('Group', cfg.groupLabel || (cfg.grouped ? 'Goal' : 'None'), '.nl-visible-group:not(.nl-show-tasks)')); if (cfg.grouped && !cfg.groupHeads) box.append(chip('Tasks', cfg.showTasks ? 'On' : 'Off', '.nl-show-tasks'));
         for (const f of cfg.filterChips || []) box.append(needsFilterChip(f)); // an active filter always shows, with its own way off (task #23413: a goal page's Review them left one on, unseen)
         return box;
     }
-    new ResizeObserver(() => { for (const sep of root.querySelectorAll('.nl-sep')) { const next = sep.nextElementSibling; sep.classList.toggle('nl-sep-end', !!next && next.getBoundingClientRect().top >= sep.getBoundingClientRect().bottom - 1); } }).observe(root); // a part that drops to the next line (a 44 px task link at 390) leaves no dot at the end of the line above (task #22344, 'Pilot Lead ·'); hidden, not removed, so the line never reflows
+    if (!reuse) new ResizeObserver(() => { for (const sep of root.querySelectorAll('.nl-sep')) { const next = sep.nextElementSibling; sep.classList.toggle('nl-sep-end', !!next && next.getBoundingClientRect().top >= sep.getBoundingClientRect().bottom - 1); } }).observe(root); // a part that drops to the next line (a 44 px task link at 390) leaves no dot at the end of the line above (task #22344, 'Pilot Lead ·'); hidden, not removed, so the line never reflows
     { const was = held; // the keyboard was on a row when the list is drawn again (an agent stopped waiting, a question changed): if the redraw left it on the page, it goes back to that control of the row, its Open, or the row that took its place (#10560, the table's rule, kept on the ledger: #22291)
         if (was) queueMicrotask(() => { const a = document.activeElement; if (!root.isConnected || was.el.isConnected || (a && a !== document.body && a.isConnected)) return; if (was.head) { headFind(was.head)?.focus({ preventScroll: true }); return; } /* the header's own control: the counts settling draws the list again (task #27166) */ const rows = [...root.querySelectorAll('.nl-row')], same = rows.find(n => n.dataset.needsKey === was.key), r = same || rows[Math.min(was.at, rows.length - 1)]; ((same && [...same.querySelectorAll(`.${CSS.escape(was.el.classList[0] || 'x')}`)].find(n => JSON.stringify(n.dataset) === was.data)) || r?.querySelector(OPEN) || r)?.focus({ preventScroll: true }); }); }
-    root.addEventListener('focusin', e => { const r = e.target.closest('.nl-row'); held = r ? { el: e.target, key: r.dataset.needsKey, data: JSON.stringify(e.target.dataset), at: [...root.querySelectorAll('.nl-row')].indexOf(r) } : summary.contains(e.target) && e.target !== summary ? { el: e.target, head: headKey(e.target) } : null; });
-    root.addEventListener('focusout', e => { if (e.relatedTarget) { if (!root.contains(e.relatedTarget)) held = null; } else queueMicrotask(() => { if (e.target.isConnected && !e.target.disabled && held?.el === e.target) held = null; }); }); // moved away, or clicked away; a control taken out (its blur comes before it goes) or disabled by its own press keeps the record
+    if (!reuse) root.addEventListener('focusin', e => { const r = e.target.closest('.nl-row'); held = r ? { el: e.target, key: r.dataset.needsKey, data: JSON.stringify(e.target.dataset), at: [...root.querySelectorAll('.nl-row')].indexOf(r) } : summary.contains(e.target) && e.target !== summary ? { el: e.target, head: headKey(e.target) } : null; });
+    if (!reuse) root.addEventListener('focusout', e => { if (e.relatedTarget) { if (!root.contains(e.relatedTarget)) held = null; } else queueMicrotask(() => { if (e.target.isConnected && !e.target.disabled && held?.el === e.target) held = null; }); }); // moved away, or clicked away; a control taken out (its blur comes before it goes) or disabled by its own press keeps the record
     const phoneHeader = document.getElementById('top-phone-bar'), phoneSummary = phoneHeader?.querySelector('.nl-phone-summary') || el('span', 'nl-phone-summary'); if (phoneSummary.parentElement !== phoneHeader) phoneHeader?.append(phoneSummary);
     let selecting = state.select || state.selected.size > 0;
     const checks = [], groups = [], controllers = []; let listEl = null;
@@ -163,14 +177,17 @@ export function needsLedger(cfg) {
     const checkboxTop = checkbox(rows, 'Select all items');
     const phoneSelecting = () => isPhoneLayout() && (selecting || state.selected.size > 0);
     // A phone's Select mode makes the whole row the checkbox target, before a file's name, an answer or a menu can run (kept from the old rows).
-    root.addEventListener('click', e => {
+    // the list's own listeners are added once, on a new list, and run this draw's code (root._nl): a list drawn in place keeps the first draw's listeners
+    root._nl = {};
+    root._nl.tap = e => {
         const r = e.target.closest?.('.ir-row'); if (!r || !phoneSelecting() || e.target.closest('input,label')) return;
         e.preventDefault(); e.stopImmediatePropagation();
         const c = checks.find(x => r.contains(x.input) && x.input?.closest('.ir-row') === r); if (!c || c.input.disabled) return; pick(c.items, !c.input.checked);
-    }, { capture: true });
+    };
+    if (!reuse) root.addEventListener('click', e => root._nl.tap(e), { capture: true });
     // ── rows: the shared row (goal #347, task #22404; spec v5 section 12, mock v4). Every row is rowOf's; the list's own listeners run them (inbox_row.js). The old hooks stay as classes. ──
     const at = r => r.waiting_since || r.operatorAsk?.at || r.review?.created_at || seenAt(r) || '';
-    let shift = false; root.addEventListener('click', e => { if (e.target.matches?.('input[data-ir-ctl=select]')) shift = e.shiftKey; }, true); // the change event has no shiftKey: the click before it does
+    let shift = false; root._nl.shift = e => { if (e.target.matches?.('input[data-ir-ctl=select]')) shift = e.shiftKey; }; if (!reuse) root.addEventListener('click', e => root._nl.shift(e), true); // the change event has no shiftKey: the click before it does
     function pick(items, on) {
         const key = items.length === 1 ? keyOf(items[0]) : '', visible = [...root.querySelectorAll('.nl-row[data-needs-key]')].filter(n => n.getClientRects().length).map(n => n.dataset.needsKey), from = visible.indexOf(state.anchor), to = visible.indexOf(key);
         if (key && shift && from >= 0 && to >= 0) for (const k of visible.slice(Math.min(from, to), Math.max(from, to) + 1)) { const row = state.rowCache?.get(k); if (row && eligible(row)) (on ? state.selected.add(k) : state.selected.delete(k)); }
@@ -259,12 +276,14 @@ export function needsLedger(cfg) {
         else if (!isPermission && !isQuestion) { m.icon = cfg.kindIcon(row); m.kindLabel = (m.icon instanceof Element && m.icon.getAttribute('aria-label')) || 'Item'; m.icon?.removeAttribute?.('aria-label'); m.icon?.removeAttribute?.('role'); } // a proposal is "To approve", a sign-in "Sign in": the kind cell says it once, never "File"
         const team = cfg.teamRef?.(row); if (team) { m.team = { ...team, sub: 'tasks' }; if (!ctx.flat && a.team === ctx.team) { m.inheritTeam = true; m.compactTeam = true; } } /* Needs you: the team link opens the team's Tasks (task #24129); under its own team's goal only Compact shows it (task #24523) */ // R1: shown on a flat row, or under a goal of another team (spec 3)
         const agent = agentOf(row); if (agent) m.agent = agent;
-        const node = modeRows.rowOf(m).row; importOnce('./glossary.js').then(g => g.decorateGlossary(node, { server: cfg.server(row), board: about(row).team }, { selector: '.ir-name,.ir-quote-line,.ir-body' })).catch(() => {}); checks.push({ input: alias(node, m, fresh), items: [row] });
+        const node = modeRows.rowOf(m).row, box = alias(node, m, fresh);
         if (file) node.dataset.inboxReview = row.review.reviewKey || `${row.review.team}:${row.review.id}`;
         if (row.operatorAsk) node.dataset.inboxAsk = askFeedbackKey(row.operatorAsk);
+        if (inline && isQuestion && agent?.name) node.querySelector(':scope > .ir-side > .ir-agent')?.append(el('span', 'nl-agent-word', agent.name)); // a phone's question row names its agent at the start of its one meta line (task #26221, mock c504dec0); hidden elsewhere
+        const old = kept(node, m, [row]); gloss(old || node, { server: cfg.server(row), board: about(row).team }, '.ir-name,.ir-quote-line,.ir-body'); if (old) return old; // the same row: the one on the page stays, with its glossary words and any action under way
+        checks.push({ input: box, items: [row] });
         restoreInboxAction(node);
         if (file) cfg.dragFile?.(node, row); // a file row dragged onto Saved is saved (#11641)
-        if (inline && isQuestion && agent?.name) node.querySelector(':scope > .ir-side > .ir-agent')?.append(el('span', 'nl-agent-word', agent.name)); // a phone's question row names its agent at the start of its one meta line (task #26221, mock c504dec0); hidden elsewhere
         return node;
     }
     function taskNode(server, a, kids, facts, team) { // Show tasks On: a task grouping header over its items; status from taskFacts (#24906)
@@ -273,10 +292,13 @@ export function needsLedger(cfg) {
         const pp = t ? P.rowPeople(t, server && server !== 'local' ? server : undefined) : null; if (pp) { m.context = pp.segs; m.agent = { node: P.markNode(pp.last) }; m.cls = 'nl-task'; /* the second line is drawn, not the compact one-liner */ } // who made the task and what the last one did, the mark in the right column (task #25389, mock part 3)
         // Task grouping headers show only icon, name, status and time (#24906).
         // Their team is inherited from the goal; assignee remains in the task detail.
-        const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk); story.style.setProperty('--ir-depth', String(m.depth)); // its text starts where the task's title does (nl-story in needs_ledger.css)
+        const sk = `${a.team}#${a.taskId}`; let story = el('div', 'nl-story'); story.hidden = !openStories.has(sk); story.style.setProperty('--ir-depth', String(m.depth)); // its text starts where the task's title does (nl-story in needs_ledger.css)
         const fill = () => importOnce('./thread_story.js').then(({ storyNode }) => { if (!story.childNodes.length && !story.hidden) story.append(storyNode(a.team, a.taskId, { last: 3 })); });
         if (a.team && a.taskId) m.actions.push({ label: 'Story', title: 'Show or hide the task\u2019s story', run: ctl => { const on = story.hidden; if (on) openStories.add(sk); else openStories.delete(sk); story.hidden = !on; ctl?.setAttribute?.('aria-pressed', String(on)); if (on) fill(); } });
-        const node = modeRows.rowOf(m).row; importOnce('./glossary.js').then(g => g.decorateGlossary(node, { server, board: a.team }, { selector: '.ir-name' })).catch(() => {}); alias(node, m, false); // task rows group items; only the items participate in selection (#24906)
+        const made = modeRows.rowOf(m).row; alias(made, m, false); // task rows group items; only the items participate in selection (#24906)
+        const old = kept(made, m, null), node = old || made; gloss(node, { server, board: a.team }, '.ir-name');
+        if (old && stories.get(old)) { story = stories.get(old); return { node, story }; } // the same head stays with its story (its Story button runs this draw's code, on the story kept)
+        stories.set(node, story);
         if (!story.hidden) { fill(); for (const b of node.querySelectorAll('.ir-hover button')) if (b.textContent.trim() === 'Story') b.setAttribute('aria-pressed', 'true'); }
         return { node, story };
     }
@@ -330,7 +352,7 @@ export function needsLedger(cfg) {
     const newest = list => { const ts = list.map(timeOf).filter(Boolean); return ts.length ? (late > 0 ? Math.max(...ts) : Math.min(...ts)) : 0; }, // a group's newest row, or on Waiting on an agent its longest waiting (review #23215: the old -max(0, -t) made every group 0)
           ordered = list => [...list].sort((a, b) => Number(freshRows.has(b)) - Number(freshRows.has(a)) || late * (timeOf(b) - timeOf(a)) || (a.welcome && b.welcome ? rows.indexOf(a) - rows.indexOf(b) : timeOf(a) ? keyOf(a).localeCompare(keyOf(b)) : 0)); // keep integ's stable untimed order and explicit welcome ordering
     // ── the list: one rowList; grouped, a goal head folds its rows (prompts sit under their goal, no subheads, newest first; spec 8). The list's own keys move between rows. ──
-    const list = listEl = modeRows.rowList({ label: 'Needs you', select: true, fold: !!cfg.grouped, cls: 'nl-list' }); lists.append(list);
+    const list = listEl = (reuse && lists.querySelector(':scope > .nl-list')) || modeRows.rowList({ label: 'Needs you', select: true, fold: !!cfg.grouped, cls: 'nl-list' }); if (list.parentNode !== lists) lists.append(list);
     const nodes = [];
     if (!cfg.grouped) for (const row of ordered(rows)) nodes.push(rowNode(row, 0, { flat: true }));
     else {
@@ -345,7 +367,7 @@ export function needsLedger(cfg) {
             if (g.loose) { nodes.push(rowNode(g.rows[0], 0, { flat: true })); continue; } // a loose item: a top-level row that names its own team, as a flat list's row does
             const goal = !!g.a.goalId, n = k => g.rows.filter(k).length, waitKind = r => cfg.agentWaitKind?.(r) || '', sb = n(r => waitKind(r) === 'review'), aa = n(r => waitKind(r) === 'answered_ask'), cs = n(r => waitKind(r) === 'comment_sent'), qs = n(question), ps = n(permission), fs = n(r => !!r.review) - sb, os = g.rows.length - qs - ps - fs - sb - aa - cs; // Waiting on an agent counts its own kinds (task #23162)
             if (!folds.has(g.key) && hasFresh(g)) keepFold(g.key, true);
-            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.filter(x => !x.loose).length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = g.head ? `Waiting on ${g.head.title}` : `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}`;
+            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.filter(x => !x.loose).length === 1), bodyId = bodyIdOf(g.key), gf = goal ? cfg.goalFacts?.(g.a) : null, label = g.head ? `Waiting on ${g.head.title}` : `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}`;
             const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review`, /* the count only, never the file names (#23857) */ g.rows.some(unread) && `${g.rows.filter(unread).length} unread`, sb && `${sb} sent back`, aa && `${aa} answered ${aa === 1 ? 'ask' : 'asks'}`, cs && `${cs} comment${cs === 1 ? '' : 's'} sent`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
             const word = String(gf?.state || '').toLowerCase(), newestRow = ordered(g.rows)[0];
             const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', /* an item with no goal is its own row (task #23894); Coral makes no Getting started head (task #24471) */ key: `goal:${g.key}`, shortTitle: goal, /* no #N on a goal's head in Inbox views (#23846) */ /* a long goal title shows its short form on Needs you only (task #23491) */ title: safe(g.a.goalTitle || 'Goal'), cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}`, data: { 'ledger-head': g.key },
@@ -357,26 +379,30 @@ export function needsLedger(cfg) {
                 m.actions = phone ? [] : h.actions; m.more = [...(phone ? h.actions : []), ...h.more]; if (h.wake) m.choices = { actions: [h.wake] }; /* Wake or Start shows at rest at both widths (Fable, task #23162 round 1) */ if (h.team) m.team = h.team;
             }
             else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), menu: false }; m.actions = isPhoneLayout() ? [] : [{ label: 'Open goal', run }]; m.more = isPhoneLayout() ? [{ label: 'Open goal', run }] : []; /* Open goal is the hover bar's button at a mouse and the row menu's on a phone, not a link in the line (#23846) */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; const gp = gf ? P.rowPeople(gf, (() => { const sv = cfg.server(g.rows[0]); return sv && sv !== 'local' ? sv : undefined; })()) : null; if (gp) { m.context = isPhoneLayout() ? [...gp.segs] : [...gp.segs, ...m.context]; m.agent = { node: P.markNode(gp.last) }; m.cls += ' nl-goal-people'; } /* on a phone the goal head drops its count (mock c504dec0, task #26221) and keeps only who made it (Orchestrator 12-13) */ /* who made the goal, grey, and the mark in the right column (task #25389, mock part 3) */ }
-            const head = modeRows.rowOf(m).row; if (goal) importOnce('./glossary.js').then(gm => gm.decorateGlossary(head, { server: cfg.server(g.rows[0]), board: g.a.team }, { selector: '.ir-name,.ir-context' })).catch(() => {}); const check = alias(head, m, false); if (check) checks.push({ input: check, items: g.rows });
-            const titleToggle = head.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
-            const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
-            if (goal && titleToggle) { const sync = () => titleToggle.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') || 'false'); titleToggle.setAttribute('aria-controls', bodyId); sync(); new MutationObserver(sync).observe(toggle, { attributes: true, attributeFilter: ['aria-expanded'] }); } // a goal's title folds it (m.open), so it says open or shut too: a phone shows no chevron (task #26221, mock c504dec0)
-            const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');
+            const made = modeRows.rowOf(m).row, check = alias(made, m, false);
+            const titleToggle = made.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
+            const toggle = made.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
+            const syncTitle = () => titleToggle.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') || 'false'); if (goal && titleToggle) { titleToggle.setAttribute('aria-controls', bodyId); syncTitle(); }
+            const kept0 = kept(made, m, check ? g.rows : null), head = kept0 || made; // the same head on the page stays (its fold, its glossary words)
+            if (goal) gloss(head, { server: cfg.server(g.rows[0]), board: g.a.team }, '.ir-name,.ir-context'); if (!kept0) { if (check) checks.push({ input: check, items: g.rows }); if (goal && titleToggle) new MutationObserver(syncTitle).observe(toggle, { attributes: true, attributeFilter: ['aria-expanded'] }); } // a goal's title folds it (m.open), so it says open or shut too: a phone shows no chevron (task #26221, mock c504dec0)
+            const was = reuse?.querySelector(`#${CSS.escape(bodyId)}`), body = was && was.hidden === !openNow && was.getAttribute('aria-label') === label ? was : groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');
+            const kids = []; // the group's rows, put in place once they are all built
             const ctx = { team: goal ? g.a.team : g.head?.teamKey, flat: false, goal: !!g.head }; // under an agent's head a row names its own goal (review #23215) // a row says its team unless its goal head says it
             if (tasksOn && goal) { // task rows over their items, a task by its newest item; items with no task beside them
                 const units = new Map(); for (const row of g.rows) { const a = about(row), k = a.taskId ? `t${a.taskId}` : `r${keyOf(row)}`; if (!units.has(k)) units.set(k, { a, rows: [] }); units.get(k).rows.push(row); }
                 for (const u of [...units.values()].sort((x, y) => unreadFirst(x, y) || late * (newest(y.rows) - newest(x.rows)))) {
-                    if (!u.a.taskId) { body.append(rowNode(u.rows[0], 1, ctx)); continue; }
-                    const sv = cfg.server(u.rows[0]); { const t = taskNode(sv, u.a, u.rows, facts.get(sv) || new Map(), g.a.team); body.append(t.node, t.story); }
-                    for (const row of ordered(u.rows)) body.append(rowNode(row, 2, { ...ctx, underTask: true }));
+                    if (!u.a.taskId) { kids.push(rowNode(u.rows[0], 1, ctx)); continue; }
+                    const sv = cfg.server(u.rows[0]); { const t = taskNode(sv, u.a, u.rows, facts.get(sv) || new Map(), g.a.team); kids.push(t.node, t.story); }
+                    for (const row of ordered(u.rows)) kids.push(rowNode(row, 2, { ...ctx, underTask: true }));
                 }
-            } else for (const row of ordered(g.rows)) body.append(rowNode(row, 1, ctx));
+            } else for (const row of ordered(g.rows)) kids.push(rowNode(row, 1, ctx));
+            place(body, kids);
             controllers.push({ body, set: open => { keepFold(g.key, open); setFold(head, open); } });
             nodes.push(head, body);
         }
     }
-    swapRows(list, nodes);
-    root.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && state.selected.size && !e.target.closest('input:not(.check),textarea,details[open]')) { e.preventDefault(); api.clear(); } });
+    if (reuse) place(list, [...[...list.children].filter(n => n.classList.contains('ir-head')), ...nodes]); else swapRows(list, nodes); // in place: the focus and the place stay on the rows that stay
+    root._nl.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && state.selected.size && !e.target.closest('input:not(.check),textarea,details[open]')) { e.preventDefault(); api.clear(); } }; if (!reuse) root.addEventListener('keydown', e => root._nl.key(e));
     api.setLoading = loading => {
         if (cfg.loading === loading) return;
         cfg.loading = loading;
