@@ -14,7 +14,7 @@ Reply in the thread about the work so later readers can follow the decision and 
 
 A discussion post and a question waiting for your answer are different things. Ask your agents to put decisions in Needs you so they do not disappear among routine updates.
 
-![Coral product view illustrating keep the team conversation together](img/board-screen.webp)
+![Team Board showing a work update and task activity](img/board-screen.webp)
 
 ## Share results with their evidence
 

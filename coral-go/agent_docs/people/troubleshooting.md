@@ -14,7 +14,7 @@ The agent tool can ask whether you trust a folder or need to sign in. Open Termi
 
 Check the team and folder before trying a fix. Moving work to another folder can leave you looking at a different copy of the project.
 
-![Coral product view illustrating find out why work stopped](img/quickstart-screen.webp)
+![Needs you showing a question waiting for your choice of heading](img/troubleshooting-specific.webp)
 
 ## Bring evidence when asking for help
 

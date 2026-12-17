@@ -14,7 +14,7 @@ Open the team and choose Add agent for another teammate. Use Goals when you want
 
 Inbox includes your chats and decisions. Search for words you remember. Save useful messages or star a chat you expect to return to.
 
-![Coral product view illustrating find your next step](img/quickstart-form.webp)
+![New goal form with outcome and Done when fields](img/how-do-i-specific.webp)
 
 ## Ask for the exact steps
 

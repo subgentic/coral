@@ -14,7 +14,7 @@ Choose the project folder and check whether the team should use a separate workt
 
 Give each member a useful responsibility and choose its agent tool and model where appropriate. Read tool-permission settings before launch, especially when using a saved setup.
 
-![The New team form with a valid team name and working folder](img/quickstart-form.webp)
+![New team, Launch options: write the first task before launching](img/team-config-specific.webp)
 
 ## Review the complete setup
 

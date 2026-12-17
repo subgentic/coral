@@ -14,7 +14,7 @@ An agent’s Artifacts view shows its files. Team Artifacts gathers files for th
 
 Open the file, read it, and leave comments when something needs changing. A file sent for your review appears in Needs you; approve the version you actually checked.
 
-![Coral product view illustrating open and review the result](img/artifacts-screen.webp)
+![Team Artifacts listing a linked Markdown review file](img/artifacts-screen.webp)
 
 ## Keep versions together
 

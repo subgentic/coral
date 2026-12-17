@@ -14,7 +14,7 @@ Choose a small routine whose output you can inspect. Decide what should happen i
 
 A later step can use an earlier step’s output. Keep the handoff simple: for example, a check produces a report and an agent reads that report.
 
-![Coral product view illustrating try a small workflow](img/workflow-screen.webp)
+![Workflow editor joining a command check to an agent review step](img/workflow-screen.webp)
 
 ## Run it and inspect the result
 

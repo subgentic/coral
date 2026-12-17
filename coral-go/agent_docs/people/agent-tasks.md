@@ -14,10 +14,10 @@ You can ask an agent to organise a larger request into pieces and tell you which
 
 When another agent needs to own part of the work, use the team’s coordination and shared tasks. A personal task cannot simply be reassigned to a different agent.
 
-![Coral product view illustrating help an agent organise its own work](img/key-concepts-screen.webp)
+![An agent describing its own personal plan in Chat](img/agent-tasks-specific.webp)
 
 ## Read the outcome and evidence
 
-A useful completion note says what was done and points to the result. Ask to see what remains unfinished as well. The pictured team Tasks view is the shared counterpart; an agent’s personal queue is accessed by that agent.
+A useful completion note says what was done and points to the result. Ask to see what remains unfinished as well. The picture shows an agent describing its personal plan in Chat; its personal queue is accessed by that agent, and shared team assignments are separate.
 
 For the details, switch to Agent.

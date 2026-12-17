@@ -14,7 +14,7 @@ Agents shows who is working. Inbox helps you find decisions and past chats. Auto
 
 An agent’s chat shows its model and thinking controls when its provider supports them. Choices differ by agent tool. Read the current setting before changing it.
 
-![Coral product view illustrating find your way around coral](img/quickstart-screen.webp)
+![Chat model menu with seeded example model choices](img/using-the-dashboard-specific.webp)
 
 ## Look closer when needed
 

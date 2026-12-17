@@ -14,7 +14,7 @@ Describe the result you want and give enough context to recognise success. Read 
 
 Terminal shows the underlying agent tool and its prompts. Some trust or sign-in questions need your direct attention there.
 
-![Coral product view illustrating work with an individual agent](img/quickstart-screen.webp)
+![Agents sidebar listing two teammates and one standalone agent](img/sessions-specific.webp)
 
 ## Read lifecycle actions carefully
 

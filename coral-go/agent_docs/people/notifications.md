@@ -14,7 +14,7 @@ Read the message and follow its link when you need the detail. Check the report 
 
 A brief popup can disappear on its own; an alert waits for you to acknowledge it. Decisions and approvals should also have a clear place in Needs you.
 
-![Coral product view illustrating notice an update and know what to do](img/notification-screen.webp)
+![A status notification asking you to open the check report](img/notification-screen.webp)
 
 ## Keep updates useful
 

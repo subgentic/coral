@@ -14,7 +14,7 @@ Two agents changing the same files can overwrite each other’s work. A team wor
 
 Give one agent a change to prepare and another the result to inspect. Review the evidence and the checks, rather than treating a confident completion message as proof.
 
-![Coral product view illustrating learn from a worked example](img/key-concepts-goal.webp)
+![Task detail showing its owner, goal and verification brief](img/worked-demos-specific.webp)
 
 ## Adapt the procedure to your task
 

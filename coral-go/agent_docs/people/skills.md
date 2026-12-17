@@ -14,7 +14,7 @@ Open Skills to browse available instructions. Read what a skill asks an agent to
 
 Choose Use with an agent, select a running agent, then ask that agent to use the skill. You can also choose skills while starting an agent or team.
 
-![Coral product view illustrating give an agent a useful way to work](img/skills-screen.webp)
+![Skills library showing approved example instructions](img/skills-screen.webp)
 
 ## Keep your approval meaningful
 

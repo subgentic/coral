@@ -14,7 +14,7 @@ Your team works in the folder you choose. Check that it is the project copy you 
 
 Open Goals to understand the outcomes and Tasks to see the pieces of work. Use the board for shared discussion rather than relying on one agent’s private chat.
 
-![Coral product view illustrating keep a group working together](img/key-concepts-goal.webp)
+![The team’s Agents page with a working member and a reviewer waiting for work](img/teams-specific.webp)
 
 ## Pause with context
 

@@ -8,13 +8,13 @@ A template supplies instructions or a setup you can adapt instead of writing eve
 
 ## Check which kind you are using
 
-Agent and command templates supply instructions. Team templates describe a group of agents and roles. They are related starting points, not interchangeable controls.
+Agent and command templates supply instructions. Team templates describe a group of agents and roles. They are related starting points, not interchangeable controls. The picture shows a team-template picker; the Agent page documents the separate agent and command catalogue.
 
 ## Fit it to your project
 
 Check the intended task, model and tools, then adjust the parts that do not match your work. A trusted-looking title does not replace reading the instructions.
 
-![The New team form used to review a team setup before launch](img/quickstart-form.webp)
+![New team, Members: choose a team starting point and inspect its roles](img/templates-specific.webp)
 
 ## Review before launching
 
