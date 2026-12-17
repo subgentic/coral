@@ -1,5 +1,6 @@
 // A goal's page is drawn again when its tasks change. The keyboard stays on the control of a task row it was on (the row's check, its name), never jumping to the "State" filter (task #27135, Beta walk 3 item 5).
 // The goals list keeps it on the 'Tasks with no goal' row, which has no goal id (task #27514).
+// The page is drawn again by the live feed (the goals counter), well inside the 30 s safety read (task #27524).
 // Real board, goal and tasks on the isolated dev server, at 1280.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -8,10 +9,11 @@ const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
 (async () => {
-    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { client, Page, Emulation, ev, waitFor, PRELOAD } = await connect();
     const B = 'gf-' + Date.now().toString(36);
     const api = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
-    const load = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); };
+    // No install(): it detaches the live feed (for suites that mock agents), and this page is then drawn again only by its 30 s safety read, which raced the 30 s wait below (task #27524).
+    const load = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings', 'feed'); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -28,8 +30,9 @@ const { coralReady } = require('./helpers/wait');
         for (const [what, ctl] of [['the check', '[data-ir-ctl=select]'], ['the title', '.ir-name']]) {
             await ev(`window.__old = document.querySelector('${row} ${ctl}'); window.__old.focus(); true`);
             const title = 'Added while on ' + what;
-            await add(title);
+            const t0 = Date.now(); await add(title);
             await waitFor(`[...document.querySelectorAll('#team-panel-goals .goal-list .ir-name')].some(n => n.textContent.includes(${JSON.stringify(title)}))`, 'the page is drawn again with the new task', 30000);
+            const took = Date.now() - t0; assert.ok(took < 15000, `the live feed draws the new task (the goals counter moved), not the 30 s safety read: ${took} ms`);
             await waitFor(`!window.__old.isConnected`, 'the old row is gone', 5000);
             const held = await ev(`(() => { const a = document.activeElement; return { row: a.closest('.ir-row')?.dataset.taskId || null, is: a.matches('${ctl}'), what: a.tagName + ' ' + a.className + ' ' + (a.textContent || '').slice(0, 40) }; })()`);
             assert.ok(held.row === String(T) && held.is, `the keyboard stays on ${what} of task ${T}: ${JSON.stringify(held)}`);
@@ -41,8 +44,9 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('${NG}')`, 'the Tasks with no goal row', 15000);
         await ev(`window.__old = document.querySelector('${NG}'); window.__old.focus(); true`);
         const focusedRow = await ev(`document.activeElement === window.__old`); assert.ok(focusedRow, 'the no-goal row takes the keyboard');
-        assert.equal((await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'A second goal', outcome: 'o', done_when: 'd' })).status, 201);
+        const t1 = Date.now(); assert.equal((await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'A second goal', outcome: 'o', done_when: 'd' })).status, 201);
         await waitFor(`document.querySelector('#team-panel-goals')?.textContent.includes('A second goal')`, 'the goals list is drawn again with the new goal', 30000);
+        assert.ok(Date.now() - t1 < 15000, `the live feed draws the new goal, not the 30 s safety read: ${Date.now() - t1} ms`);
         await waitFor(`!window.__old.isConnected`, 'the old no-goal row is gone', 5000);
         const ng = await ev(`(() => { const a = document.activeElement; return { key: a.dataset?.rowKey || a.closest('.ir-row')?.dataset.rowKey || null, row: a.matches('.ir-row'), what: a.tagName + ' ' + a.className + ' ' + (a.textContent || '').slice(0, 40) }; })()`);
         assert.ok(ng.key === 'no-goal' && ng.row, `the keyboard stays on the Tasks with no goal row: ${JSON.stringify(ng)}`);
