@@ -101,13 +101,15 @@ const HOLD = `(() => {
         await waitFor(`document.getElementById('command-input').value === 'not ready yet'`, 'the text back');
         assert.deepEqual((await pending()).map(p => p.text), ['deploy to staging', 'run the tests'], 'its bubble is gone');
 
+        await waitFor(`!document.getElementById('composer-error').hidden && /isn't ready/.test(document.getElementById('composer-error').textContent)`, 'refusal settles before another send');
         console.log('4. The socket: an ack is Sent, as before');
         await ev(`window.__frames.length = 0; true`);
         await type('all good');
         await ev(`window.sendCommand(); true`);
         await waitFor(`window.__frames.some(f => JSON.parse(f).type === 'composer_send')`, 'the frame');
         await reply({ type: 'terminal_input_ack' });
-        await waitFor(`document.querySelectorAll('#live-history-messages .pending-sent .chat-bubble').length === 1`, 'the Sent bubble');
+        await waitFor(`[...document.querySelectorAll('#live-history-messages .chat-bubble.pending')].some(b=>b.querySelector('.message-text')?.textContent.trim()==='all good' && /Sent|Waiting for the agent to finish/.test(b.querySelector('.pending-label')?.textContent || ''))`, 'accepted socket message is sent or queued while the agent works');
+        assert.equal(await box(), '', 'acknowledgement clears the accepted draft');
         assert.deepEqual(await sentToasts(), [], 'in the Chat view the bubble says Sent, so no toast covers it (#11258 item 4, 6e2c9b762)');
 
         console.log('5. An unconfirmed Coral panel request (its own bubble kind) is labelled with the note too, never the label function');

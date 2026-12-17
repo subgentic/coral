@@ -90,11 +90,10 @@ const HOLD = `(() => {
         await type('first message');
         await ev(`window.sendCommand(); true`);
         await waitFor(`window.__hold.send.length === 1`, 'the send request');
-        await waitFor(`document.querySelectorAll('#live-history-messages .pending-sending .chat-bubble').length === 1`, 'the Sending bubble');
-        assert.deepEqual(await pending(), [{ text: 'first message', label: 'Sending…' }]);
+        assert.deepEqual(await pending(), [], 'no transcript bubble before acceptance');
         assert.equal(await ev(`${REGION}.textContent`), 'Sending message', 'the region says it is sending');
-        assert.deepEqual(await labelRoles(), [null], 'the bubble label has no role of its own');
-        assert.equal(await ev(`document.getElementById('command-input').value`), '', 'the box is emptied while it sends');
+        assert.deepEqual(await labelRoles(), [], 'no early bubble label');
+        assert.equal(await ev(`document.getElementById('command-input').value`), 'first message', 'the draft stays while acceptance is pending');
         await ev(`window.sendCommand({ nudge: true }); true`); // a second click while it sends
         await ev(`new Promise(r => setTimeout(r, 200))`); // sleep-ok: a second request, if any, would be made within this
         assert.equal(await ev(`window.__hold.sends`), 1, 'a second click sends nothing more');
@@ -110,7 +109,7 @@ const HOLD = `(() => {
         await type('second message');
         await ev(`window.sendCommand(); true`);
         await waitFor(`window.__hold.send.length === 1`, 'the second send');
-        assert.deepEqual((await pending()).map(p => p.label), ['Sent', 'Sending…']);
+        assert.deepEqual((await pending()).map(p => p.label), ['Sent']);
         await answer(409, { error: "Your message is in the agent's input box but wasn't submitted. Send it again to submit it, or press Enter in its terminal.", code: 'not_submitted', not_sent: false });
         await waitFor(`document.getElementById('command-input').value === 'second message'`, 'the text back');
         assert.deepEqual(await pending(), [{ text: 'first message', label: 'Sent' }], 'its bubble is gone');

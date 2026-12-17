@@ -1,10 +1,11 @@
 /* A refused send retains its draft; acceptance/hold commits it once (#27230).
  * Loaded on Send, so the startup path does not carry the transport lifecycle. */
 import { state, sessionKey, saveSessionDraft } from './state.js';
-import { addPendingMessage } from './pending_messages.js';
+import { addPendingMessage, announceSendStarting } from './pending_messages.js';
 
 export function createSendAcceptance(session, input, text, command, at, defer) {
     const sid = session.session_id;
+    announceSendStarting(sid);
     let committed = false;
     const acceptDraft = () => {
         if (committed) return;
@@ -18,7 +19,7 @@ export function createSendAcceptance(session, input, text, command, at, defer) {
     };
     const acceptedPending = () => {
         acceptDraft();
-        addPendingMessage(sid, command, at, { sending: true, defer });
+        addPendingMessage(sid, command, at, { sending: true, defer, announce: false });
     };
     const waitForSocket = (accepted, id, settle) => new Promise(done => {
         const onHeld = e => {
