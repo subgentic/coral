@@ -180,6 +180,10 @@ func TestTheFolderOfALinkedTeam(t *testing.T) {
 	before := len(l.term.sentCommands())
 	withData := filepath.Join(filepath.Dir(l.project), "has-data")
 	require.NoError(t, os.MkdirAll(filepath.Join(withData, ".coral"), 0o755))
+	// Security's SHOULD on #27313: the folders that hold other tools' sign-ins.
+	for _, name := range []string{".local", ".kube", ".docker", ".azure"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(l.home, name, "share"), 0o755))
+	}
 	refused := map[string]string{
 		"the home folder":            l.home,
 		"a folder holding the home":  filepath.Dir(l.home),
@@ -191,6 +195,11 @@ func TestTheFolderOfALinkedTeam(t *testing.T) {
 		"a folder that is not there": filepath.Join(l.project, "nope"),
 		"a relative path":            "project",
 		"a network path":             `\\host\share`,
+		"the .local folder":          filepath.Join(l.home, ".local"),
+		"inside .local":              filepath.Join(l.home, ".local", "share"),
+		"the .kube folder":           filepath.Join(l.home, ".kube"),
+		"the .docker folder":         filepath.Join(l.home, ".docker"),
+		"the .azure folder":          filepath.Join(l.home, ".azure"),
 	}
 	if link := filepath.Join(filepath.Dir(l.project), "link"); os.Symlink(filepath.Join(l.home, ".ssh"), link) == nil {
 		refused["a link to the key folder"] = link

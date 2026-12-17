@@ -47,6 +47,10 @@ For teams on **this computer**, the Operator uses **Team settings → Messaging 
 
 For teams on **other computers**, link the source and target teams in Coral Hub. In **Team settings → Messaging**, **Message teams on other computers (through Coral Hub links)** and **Share files with teams on other computers (through Coral Hub links)** are kill switches, on unless the owner turned them off. Turning them on alone creates no link and grants no communication.
 
+## A team an Orchestrator started
+
+A team started with `coral-agent team launch` (see [teams.md](teams.md)) is linked to the team that started it, with no click: the link is written before its first member starts, shows in **Team settings → Messaging** on both teams, and lets their Orchestrators message each other both ways without turning either team's messaging switch on for anyone else. It carries messages only; files still need both teams' file switches. An explicit "off" of messaging on either team wins, and removing the link ends it: a link added again by hand is an ordinary one.
+
 ## Messages from another Coral (through Coral Hub)
 
 A board can receive messages from an Orchestrator on **another Coral of the same Coral Hub account**, relayed by Coral Hub. On a connection that advertises team links, the receiving Coral requires a link from the sending computer and team to this board in a **fresh link snapshot**, its messaging switch on, and an active recipient Orchestrator. A file also needs the file switches. A stale or missing snapshot admits neither messages nor files; the board's old server list cannot substitute for it.

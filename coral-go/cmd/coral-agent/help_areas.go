@@ -24,10 +24,11 @@ var agentAreas = []clihelp.Area{
 	{
 		Name: "launch", Summary: "Start another agent in a folder, with your default settings.",
 		What:     "Launch an agent in a directory, optionally on a board, with a name, model and first prompt. bind-codex links a native Codex transcript to its Coral id.",
-		Commands: []string{"launch", "bind-codex"},
+		Commands: []string{"launch", "team", "bind-codex"},
 		Examples: []string{
 			`coral-agent launch ~/code/app --type claude --name "Helper" --prompt "Fix the tests"`,
 			`coral-agent launch . --board my-team                # join it to that board (its id)`,
+			`coral-agent team launch ~/code/docs --name "Docs" --member Orchestrator --member "Writer:claude:sonnet" --prompt "Write the guide"`,
 			`coral-agent launch . --permission-mode plan --allow file_read --deny git_write   # fewer permissions`,
 		},
 		Rules: []string{"An agent starts agents only in its team's folder or below it when the team's grant is on.",

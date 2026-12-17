@@ -47,6 +47,9 @@ Commands:
                                  Launch an agent in dir (default: current
                                  directory) with your default settings;
                                  --board joins it to that board (its id)
+  team launch <dir> --name N --member Role[:type[:model]]... [--prompt P]
+                                 Start a new team linked to yours (the Orchestrator
+                                 seat, when the Operator allows new teams)
   task add "title" [--body "details"] [--priority P]  Create a task
   task list [--json]             List your tasks (--json: a JSON array)
   task detail <id> [--json]      Read requirements, dependencies and results (always JSON)
@@ -115,6 +118,8 @@ func main() {
 		cmdUI(os.Args[2:])
 	case "launch":
 		cmdLaunch(os.Args[2:])
+	case "team":
+		cmdTeam(os.Args[2:])
 	case "check":
 		cmdCheck(os.Args[2:])
 	case "artifact":

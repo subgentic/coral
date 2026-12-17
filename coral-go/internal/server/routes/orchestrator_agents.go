@@ -136,9 +136,15 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		if !g.Enabled {
 			seat = cur.SeatSession
 		}
-		h.tellSeatOfChange(r.Context(), project, seat, launchAbility, func(a *teamAbilities) { a.MayLaunch = g.Enabled })
+		h.tellSeatOfChange(r.Context(), project, seat, launchAbility, func(a *teamAbilities) { a.MayLaunch, a.MayTeams = g.Enabled, g.TeamsEnabled })
+		if g.Enabled && g.TeamsEnabled {
+			h.tellSeatOfChange(r.Context(), project, seat, teamsAbility, func(a *teamAbilities) { a.MayLaunch, a.MayTeams, a.MaxTeams = true, true, g.MaxTeams })
+		}
 	} else if g.Enabled && cur.StopEnabled != g.StopEnabled { // the stop switch flipped while the main one stays on: the seat is told its stop line (#17710)
 		h.tellSeatOfChange(r.Context(), project, g.SeatSession, stopAbility, func(a *teamAbilities) { a.MayLaunch, a.MayStop = true, g.StopEnabled })
+	}
+	if cur.Enabled && g.Enabled && (cur.TeamsEnabled != g.TeamsEnabled || (g.TeamsEnabled && cur.MaxTeams != g.MaxTeams)) { // "Start new teams" changed while the main switch stays on (#27314)
+		h.tellSeatOfChange(r.Context(), project, g.SeatSession, teamsChangedLine, func(a *teamAbilities) { a.MayLaunch, a.MayTeams, a.MaxTeams = true, g.TeamsEnabled, g.MaxTeams })
 	}
 	saved, _ := h.bs.GetOrchGrant(r.Context(), project)
 	writeJSON(w, http.StatusOK, saved)

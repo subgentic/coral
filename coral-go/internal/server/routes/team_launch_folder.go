@@ -45,7 +45,7 @@ func linkedTeamFolder(dir, dataDir string) (resolved, problem string) {
 		return "", "the home folder of this computer could not be read, so the folder can't be checked"
 	}
 	protected := []string{dataDir, "/System", "/Library", "/Applications", "/etc", "/usr", "/bin", "/sbin", "/dev", "/proc", "/sys"}
-	for _, name := range []string{".coral", ".claude", ".codex", ".gemini", ".hermes", ".pi", ".opencode", ".kimi", ".grok", ".ssh", ".gnupg", ".aws", ".config", "Library", "AppData"} {
+	for _, name := range []string{".coral", ".claude", ".codex", ".gemini", ".hermes", ".pi", ".opencode", ".kimi", ".grok", ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config", ".local", "Library", "AppData"} {
 		protected = append(protected, filepath.Join(home, name))
 	}
 	for _, env := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "APPDATA", "LOCALAPPDATA", "ProgramData", "SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"} {

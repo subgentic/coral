@@ -109,7 +109,7 @@ func (h *SessionsHandler) refuseAgentLaunchWhileAccessOff(w http.ResponseWriter,
 }
 
 // agentNewTeamRefusal is what an agent's launch that asks for any team but its own is told (#27222).
-const agentNewTeamRefusal = "An agent can't start, rename or join another team by launching: only the Operator starts teams. To add an agent to your own team, send its board_id (coral-agent launch --board <id>), or no board"
+const agentNewTeamRefusal = "An agent can't start, rename or join another team by launching: only the Operator starts teams. To add an agent to your own team, send its board_id (coral-agent launch --board <id>), or no board. An Orchestrator the Operator allows to start new teams runs: coral-agent team launch <dir> --name \"<team name>\" --member Orchestrator"
 
 // refuseAgentNewTeam answers 403 forbidden_for_agent, and reports true, when an agent's launch asks for a new team (a board_name with no board_id, or new_board), renames one (rename_old_board) or names
 // another computer (board_server), whether or not the agent has a team of its own (#27222, Security's MUST 1 on design #27149). Both launch routes call it before anything is made. A board_id that is
