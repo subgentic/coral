@@ -107,6 +107,19 @@ export function keepChatPinned(container) {
             remember();
         }
     };
+    // A row the reader taps open or shut is theirs: its summary stays where it was tapped, what opens grows below it (task #27253). Left at the end, the chat is pinned again.
+    container.addEventListener('click', e => {
+        const tapped = e.target.closest?.('summary');
+        if (!tapped) return;
+        const y = tapped.getBoundingClientRect().top;
+        state.autoScroll = false;
+        requestAnimationFrame(() => {
+            container.scrollTop += tapped.getBoundingClientRect().top - y;
+            state.autoScroll = container.scrollHeight - container.scrollTop - container.clientHeight <= 1;
+            top = container.scrollTop;
+            remember();
+        });
+    }, true);
     if (typeof ResizeObserver === 'undefined') return;
     if (window._coralAppZoom) window.addEventListener('resize', pin);
     else {
