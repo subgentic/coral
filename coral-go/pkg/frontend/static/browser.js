@@ -111,6 +111,14 @@ export function browseStartPath(inputPath, remote, coralRoot) {
 }
 
 export function toggleBrowser(dirInputId, browserId, listId, pathId) {
+    // Open folder is lazy. Its show callback initializes the chosen computer and
+    // closes the old browser; finish that before a Browse requested in the same
+    // turn, or show() would hide the newly populated list (#27504).
+    if (dirInputId === 'open-folder-dir') return importOnce('./open_folder_dialog.js').then(() => toggleReadyBrowser(dirInputId, browserId, listId, pathId));
+    return toggleReadyBrowser(dirInputId, browserId, listId, pathId);
+}
+
+function toggleReadyBrowser(dirInputId, browserId, listId, pathId) {
     // If called with arguments, use those; otherwise default to agent form
     if (dirInputId) {
         _activeDirInputId = dirInputId;
