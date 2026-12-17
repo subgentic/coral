@@ -366,6 +366,7 @@ func TestTheSetupScriptAbortsOnADigestMismatch(t *testing.T) {
 			}
 		}
 		stub("uname", "echo x86_64") // the amd64 line of the script, whatever this computer is
+		stub("getent", "exit 0")     // the DNS wait passes at once: a Mac has no getent, so the wait ran out its 60 s on every run (#27571)
 		script := filepath.Join(dir, "setup.sh")
 		require.NoError(t, os.WriteFile(script, []byte(setupScript("2.0.3", pinned)), 0o755))
 		cmd := exec.Command(sh, script)
@@ -454,6 +455,7 @@ func TestTheSetupScriptInstallsFromAnArchiveWhoseMembersAreDotSlashNames(t *test
 	}
 	stub("curl", `while [ $# -gt 0 ]; do if [ "$1" = -o ]; then cp '`+archive+`' "$2"; fi; shift; done`)
 	stub("uname", "echo x86_64")
+	stub("getent", "exit 0") // the DNS wait passes at once (a Mac has no getent: 60 s a run, #27571)
 	if _, e1 := os.Stat("/usr/bin/sha256sum"); e1 != nil {
 		if _, e2 := os.Stat("/bin/sha256sum"); e2 != nil {
 			stub("sha256sum", `exec /usr/bin/shasum -a 256 "$@"`)
