@@ -4,6 +4,9 @@
 // On a Hub (the list from the hub's /api/servers, cloud mode) and on a local Coral (its registered computers). 1280 and 390.
 // A poll with new data is still drawn while focus is on a button or a computer's page, and focus stays on that control (QA Reviewer 2's MUST on d304e4a6d8: one click on Add a
 // computer stopped every update); only an open dropdown waits, and the list is drawn when the dropdown is left.
+// Task #27169 (QA Engineer's SHOULDs on 1e42b21a75): a dropdown closed on the choice it already had sends no change, so the polls waited until the keyboard left it: picked with Enter,
+// the next poll draws; picked with the mouse (the page is told nothing), the poll draws once the hold's 15 s are up. And a local Coral's computer page asks for its trusted-device
+// switch on every draw, as a row does: with nothing else new, On after Off is drawn (asked after the comparison, it was never asked again). The page's clock is moved on, not waited for.
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
 const { connect } = require('./agent_view_harness');
@@ -22,6 +25,7 @@ const PRELOAD_FETCH = `(() => {
     window.fetch = (url, opts = {}) => {
         const p = new URL(String(url), location.origin).pathname;
         if (!cloud && p === '/api/health') return inner(url, opts).then(r => r.json()).then(d => new Response(JSON.stringify({ ...d, hub: true }), { status: 200, headers: { 'content-type': 'application/json' } })); // a local Coral that is a hub has the Computers page
+        if (p.endsWith('/api/device-keys/list')) return Promise.resolve(new Response(JSON.stringify({ require_trusted_device: !!window.__trust, keys: [] }), { status: 200, headers: { 'content-type': 'application/json' } })); // the trusted-device switch, Off until a case turns it on
         if (p === '/api/servers' && (opts.method || 'GET').toUpperCase() === 'GET') {
             window.__serverGets++;
             if (cloud) for (const s of rows) if (s.online) s.last_seen = new Date().toISOString(); // a hub's online computers check in all the time
@@ -70,6 +74,9 @@ const PRELOAD_FETCH = `(() => {
         check(r.shows, `${what}: a poll with new data draws it while focus is on the control`, r);
         check(r.focus === key, `${what}: focus stays on the same control`, { want: key, got: r.focus });
     };
+    const polls = async (n, what) => { const g0 = await ev('window.__serverGets'); await waitFor(`window.__serverGets >= ${g0 + n}`, `${what}: ${n} polls`, 20000); await ev(framesJs(5)); };
+    const later = ms => ev(`(() => { window.__realNow ||= Date.now; Date.now = () => window.__realNow.call(Date) + ${ms}; return true; })()`); // the page's clock moved on
+    const ACCESS = `document.querySelector('${VIEW} .cs-col-access select')`;
     try {
         await Promise.all([Page.enable(), Network.enable()]); await Network.setBypassServiceWorker({ bypass: true });
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD_FETCH });
@@ -105,6 +112,34 @@ const PRELOAD_FETCH = `(() => {
                     check(held.same && !held.shown, `${tag} open Hub access dropdown: kept while it is open`, held);
                     await ev(`document.activeElement.blur(); true`); await waitFor(`document.querySelector('${VIEW}').textContent.includes('Box 9')`, `${tag}: the new computer drawn once the dropdown is left`, 8000);
                     check(true, `${tag} open Hub access dropdown: the new data is drawn once it is left`);
+                }
+                if (cloud && !mobile) { // the dropdown closes on the choice it had: no change event (task #27169)
+                    const box = n => `window.__rows.push({ id: 'm${n}', label: 'Box ${n}', online: true, access_mode: 'follow', local_mode: 'launch', last_seen: new Date().toISOString() })`;
+                    await ev(`(() => { const s = ${ACCESS}; s.focus(); s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); ${box(10)}; return true; })()`);
+                    await polls(2, `${tag} Enter on the open dropdown`);
+                    const enter = await ev(`({ shown: document.querySelector('${VIEW}').textContent.includes('Box 10'), focus: !!document.activeElement?.matches('.cs-col-access select') })`);
+                    check(enter.shown && enter.focus, `${tag} the dropdown picked from with Enter, on the same choice: the next poll draws, and focus stays on the dropdown`, enter);
+                    await ev(`(() => { const s = ${ACCESS}; s.focus(); s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); ${box(11)}; return true; })()`);
+                    await polls(2, `${tag} the open dropdown`);
+                    const waits = await ev(`document.querySelector('${VIEW}').textContent.includes('Box 11')`);
+                    check(!waits, `${tag} the open dropdown: the polls wait while it may still be open`, { shown: waits });
+                    await later(16000); await polls(2, `${tag} 16 s later`);
+                    const mouse = await ev(`({ shown: document.querySelector('${VIEW}').textContent.includes('Box 11'), focus: !!document.activeElement?.matches('.cs-col-access select') })`);
+                    await ev(`Date.now = window.__realNow; true`);
+                    check(mouse.shown && mouse.focus, `${tag} the dropdown closed by a mouse pick of the same choice (no event): the polls draw again once the 15 s are up, and focus stays on it`, mouse);
+                    await ev(`document.activeElement?.blur(); true`);
+                }
+                if (!cloud) { // a computer's page, nothing else new: its trusted-device switch turns on (task #27169)
+                    await ev(`(() => { window.__trust = false; document.activeElement?.blur(); document.querySelector('${VIEW} .dt-row[data-key="r0"] [data-action="open"]').click(); return true; })()`);
+                    const SIGNED = `document.querySelector('${VIEW} .servers-page .signed-devices')?.dataset.signedDevices`;
+                    await waitFor(`${SIGNED} === 'off'`, `${tag}: the computer's page says Off`, 8000, SIGNED);
+                    await ev(`window.__trust = true; document.activeElement?.blur(); true`); await later(61000); await polls(3, `${tag} a minute later`);
+                    const now = await ev(SIGNED);
+                    await ev(`Date.now = window.__realNow; true`);
+                    console.log(`MEASURE ${tag} a computer's page, the switch turned on, a minute later: ${now}`);
+                    check(now === 'on', `${tag} a computer's page with nothing else new: the trusted-device switch is asked again and On is drawn`, { now });
+                    await ev(`document.getElementById('servers-back').click(); true`);
+                    await waitFor(`document.querySelectorAll('${VIEW} .dt-row').length >= 8`, `${tag}: back to the list`, 8000);
                 }
                 await newData(cloud ? `document.getElementById('cs-enroll-toggle')` : `document.querySelector('${VIEW} [data-action="add"]')`, `${tag} ${cloud ? 'Add a computer' : 'Add computer'}, a computer added`,
                     `rows.push(${nine})`, `document.querySelector('${VIEW}').textContent.includes('${cloud ? 'Box 8' : 'Remote 8'}')`);

@@ -449,10 +449,13 @@ function render(opts) {
             ${_loadError ? `<div class="servers-form-error" role="alert">${escapeHtml(_loadError)}</div>` : ''}
             ${body}`;
     const tableNode = markup.includes('servers-table-slot') ? serversTable(local, remotes) : null;
-    if (drawnSame(markup + (tableNode ? tableNode.outerHTML : ''), poll, m)) return; // the same list: its nodes, and the control the person is on, stay
+    // a computer's page asks for its trusted-device switch on every draw, as a row does (once a minute, signed_devices.js), and what it says is part of what is compared: with nothing
+    // else new, the page's own On or Off changing still draws it (QA Engineer on 1e42b21a75, task #27169: asked after the comparison, it was never asked again)
+    const signedNode = page && markup.includes('data-signed-host') ? signedDevicesEl(page.id, isOnline(page, liveOf(page))) : null;
+    if (drawnSame(markup + (tableNode ? tableNode.outerHTML : '') + (signedNode ? signedNode.outerHTML : ''), poll, m)) return; // the same list: its nodes, and the control the person is on, stay
     m.innerHTML = markup;
     fillWarnings(m);
-    const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && page) signedHost.replaceWith(signedDevicesEl(page.id, isOnline(page, liveOf(page)))); // On, Off or Unavailable (task #25487)
+    const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && signedNode) signedHost.replaceWith(signedNode); // On, Off or Unavailable (task #25487)
     const startHost = m.querySelector('[data-start-host]'); if (startHost && page) { const down = sshDown(page, liveOf(page).status || page.status); startHost.append(startCell(page.id, page.label || page.id, DT.el, down ? { reason: sshDownStartReason(down) } : {})); } // the page's own starts, as the row's (mock #20111); an SSH computer that is down says why they are off (task #26560)
     const slot = m.querySelector('#servers-table-slot');
     if (slot && tableNode) slot.replaceWith(tableNode);
