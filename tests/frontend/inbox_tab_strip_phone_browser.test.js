@@ -2,7 +2,7 @@
 // open one fit together the first keeps its label in view too. At 390 px, by a click on the tab and by the address.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -21,6 +21,25 @@ const { coralReady } = require('./helpers/wait');
             check(m && /Goals/.test(m.cur), how + ': Goals is the open tab: ' + JSON.stringify(m));
             check(m && m.needs.l >= 0 && m.needs.r <= m.w, how + ': Needs you shows whole, its label and its count: ' + JSON.stringify(m));
             check(m && m.goals.l >= 0 && m.goals.r <= m.w + 2, how + ': the open Goals tab shows whole: ' + JSON.stringify(m));
+            if (how === 'address') {
+                // #27575: counts arrive without changing the open view. Widen the
+                // preceding counts enough to move Goals out of the old scroll position.
+                // Use the live Inbox strip and the shared component's update API.
+                const redraw = await ev(`(async () => {
+                    const { state } = await import((window.__coralStatic || '/static/') + 'state.js');
+                    const views = await import((window.__coralStatic || '/static/') + 'view_list.js');
+                    const nav = document.querySelector('.view-list-nav'), root = nav.closest('.view-list');
+                    const old = nav.querySelector('[aria-current="true"]'), data = state.inboxFolderRows();
+                    const sections = data.sections.map(s => ({ ...s, items: s.items.map(t => ({ ...t, count: t.key === 'goals' ? t.count : 999999999 })) }));
+                    views.update(root, { sections, current: data.current });
+                    await ${framesJs(6)};
+                    return { key: nav.querySelector('[aria-current="true"]')?.dataset.key, replaced: !old.isConnected };
+                })()`);
+                check(redraw.key === 'goals' && redraw.replaced, 'count-only redraw replaces buttons while Goals stays open: ' + JSON.stringify(redraw));
+                const counted = await strip();
+                check(counted && counted.goals.l >= 0 && counted.goals.r <= counted.w + 2,
+                    'count-only redraw keeps the open Goals tab wholly visible at 390: ' + JSON.stringify(counted));
+            }
         }
     } finally { await client.close(); }
     if (failures.length) { console.error('FAIL\n' + failures.join('\n')); process.exitCode = 1; } else console.log('PASS the phone Inbox strip keeps Needs you and the open tab in view');
