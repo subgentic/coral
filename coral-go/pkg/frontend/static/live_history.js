@@ -12,7 +12,7 @@ import { CHAT_TRIM, FIRST_PAGE } from './chat_page.js';
 import { INTERRUPT_RE, noteAgentActivity, noteInterrupt, rememberUserMessage } from './pending_messages.js';
 import { renderMessage, renderMessagesChunked } from './chat_messages.js';
 import { freshKeptPage, keepFirstPage, keepMore, keptPages } from './chat_kept_pages.js';
-import { noteUnseenChat, syncJumpToLatest, markRepliesRead } from './chat_jump_latest.js';
+import { noteUnseenChat, syncJumpToLatest } from './chat_jump_latest.js';
 import { noteReplyText, forgetReplies } from './chat_announce.js';
 import { chatParams, _fetchHistoryPage } from './live_history_fetch.js';
 import { noteIndexes, stitchPages, _noteReplyState, _syncAfterHistory } from './live_history_render.js';
@@ -84,7 +84,7 @@ async function _showKeptPage(session, container, kept) {
         _updateLoadMoreButton(container);
         initialLoadDone = true;
         shownFor = session.session_id;
-        markRepliesRead(container); // what is on screen as the chat opens is not a new reply (task #27265)
+        importOnce('./chat_tall_reply.js').then(m => m.markRepliesRead(container)).catch(() => {}); // what is on screen as the chat opens is not a new reply (task #27265)
         if (state.autoScroll) container.scrollTop = container.scrollHeight;
     }
     return false;
@@ -117,7 +117,7 @@ function _renderHistoryReply(container, session, data) {
             for (const msg of data.messages) {
                 renderMessage(msg, container, session.agent_type);
             }
-            markRepliesRead(container); // the chat as it opens is the reader's: only a reply that comes later can stop it at its start (task #27265)
+            importOnce('./chat_tall_reply.js').then(m => m.markRepliesRead(container)).catch(() => {}); // the chat as it opens is the reader's: only a reply that comes later can stop it at its start (task #27265)
             historyHasMore = data.has_more || false;
             historyStart = data.start;
             _updateLoadMoreButton(container);

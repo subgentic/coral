@@ -10,7 +10,7 @@ import { makeBubble } from './chat_bubbles.js';
 import { loginBySession, pendingToolBySession, promptOptionsBySession, setPrompt, syncNeedsInputCard } from './needs_input_card.js';
 import { syncPendingBubbles, syncWorkingIndicator } from './pending_messages.js';
 import { keptPages } from './chat_kept_pages.js';
-import { syncJumpToLatest, pinChat } from './chat_jump_latest.js';
+import { syncJumpToLatest } from './chat_jump_latest.js';
 import { syncEmptyState } from './chat_prompt_empty.js';
 import { notesKept } from './chat_notes_kept.js';
 
@@ -80,7 +80,7 @@ export function _syncAfterHistory(container, session, data) {
     syncNeedsInputCard(container, session);
     syncWorkingIndicator(container, session);
     syncEmptyState(container);
-    if (state.autoScroll) pinChat(container);
+    if (state.autoScroll) { const tall = loadedModule('./chat_tall_reply.js'); if (tall) tall.pinChat(container); else container.scrollTop = container.scrollHeight; } // a new reply taller than the pane stops at its start (task #27265)
     syncJumpToLatest();
     if (notesKept(session)) importOnce('./chat_notes.js'); // notes kept for this agent (task #25298): the module draws them, and follows the chat from then on
 }
