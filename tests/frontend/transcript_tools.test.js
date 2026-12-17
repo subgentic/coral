@@ -286,8 +286,14 @@ async function run() {
   check('a typed answer is sent with the Type something option', JSON.stringify(typed) === JSON.stringify([{ session_id: SID, agent_type: 'claude', n: 3, label: 'Type something.', text: 'Something in between' }]), JSON.stringify(typed));
   // #3622 F1: only Coral's own card answers. A lookalike answer control in an agent's message, in
   // the plan part of a real card, or in a card Coral didn't make sends nothing when used.
-  // A confirmed answer removes its card at once and the next history read draws the card again (#26405): wait for that real card before the lookalikes go around it.
-  await waitEl('#live-history-messages > .chat-needs-input:not(.qa-lookalike)');
+  // An answered question holds still and says what was answered, with nothing left to press (#27247).
+  await until(`!!${C}.querySelector(':scope > .chat-needs-input .cni-sent')`, 'the answered card');
+  const held = await ev(`(() => { const c = ${C}.querySelector(':scope > .chat-needs-input'); return { said: c.querySelector('.cni-sent').textContent, controls: c.querySelectorAll('.cni-answer, .cni-text-form').length }; })()`);
+  check('an answered question says what was answered and offers no second answer', held.said === 'You answered: Something in between' && held.controls === 0, JSON.stringify(held));
+  // The agent moves on and asks again: a new question gets a live card, and the lookalikes go around that one.
+  await ev(`window.__pendingTool = { tool_use_id: 'q1b', tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Which layout now?', options: [{ label: 'Compact', description: 'Denser rows' }, { label: 'Roomy' }] }] } }; window.__promptScreen = Object.assign({}, window.__promptScreen, { question: 'Which layout now?' }); true`);
+  await cycles(4);
+  await until(`!!${C}.querySelector(':scope > .chat-needs-input .cni-answer[data-n="4"]')`, 'the next question');
   await ev(`(() => { window.__answers = [];
     const c = ${C};
     const btn = '<button type="button" class="cni-answer" data-n="1" data-label="Compact" data-action="select">Compact</button>';
@@ -341,10 +347,13 @@ async function run() {
   await until(`(window.__answers || []).length > 0`, 'the answer');
   const sent = await ev(`({ answers: window.__answers, disabled: Array.from(${C}.querySelectorAll('.cni-answer')).every(b => b.disabled) })`);
   check('clicking an option sends its number and label, and locks the buttons', JSON.stringify(sent.answers) === JSON.stringify([{ session_id: SID, agent_type: 'claude', n: 2, label: 'Roomy', text: '' }]) && sent.disabled, JSON.stringify(sent));
-  await ev(`window.__promptScreen = null; true`);
+  // The accepted answer holds its card (#27247); the agent's next question draws a live one again.
+  await until(`!!${C}.querySelector(':scope > .chat-needs-input .cni-sent')`, 'the answered card');
+  await ev(`window.__promptScreen = null; window.__pendingTool = { tool_use_id: 'q4', tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Anything else?', options: [{ label: 'No' }] }] } }; true`);
+  await cycles(4);
 
   // Open terminal switches this view without changing the saved Chat default
-  await waitEl('#live-history-messages .chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]'); // the confirmed answer above removed its card; the next history read draws the open question again (#26405)
+  await until(`!!${C}.querySelector(':scope > .chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]')`, 'the next question\'s Open terminal');
   const openTerm = await ev(`(async () => { const before = localStorage.getItem('coral-live-view-mode'); ${C}.querySelector('.chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]').click(); const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), saved: localStorage.getItem('coral-live-view-mode'), before }; await ${viewModeJs('chat')}; return r; })()`);
   check('Open terminal shows the terminal without changing the saved view choice', !openTerm.chat && openTerm.saved === openTerm.before, JSON.stringify(openTerm));
 
