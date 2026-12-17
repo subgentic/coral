@@ -236,7 +236,7 @@ export function capturePollStats() { return { ..._pollStats }; }
 export function startCaptureRefresh() {
     stopCaptureRefresh();
     _idlePolls = 0;
-    if (!_waking) { _waking = true; for (const e of [...WAKE_EVENTS, 'coral:agent-feed-moved']) document.addEventListener(e, () => { _idlePolls = 0; }, true); } // on at the first start, not at load (the startup golden)
+    if (!_waking) { _waking = true; for (const e of WAKE_EVENTS) document.addEventListener(e, () => { _idlePolls = 0; }, true); } // on at the first start, not at load (the startup golden)
     _lastCaptureAt = Date.now();
     refreshCapture();
     state.captureInterval = pollEvery(captureTick, CAPTURE_REFRESH_MS, { machine: () => currentServer(), agentView: true });
