@@ -6,7 +6,7 @@ import { fetchMessages, PAGE_SIZE, mergeMessages } from './board_fetch.js';
 import { isBusyStatus, busyRetryingText, machineOf, afterPause } from './overload.js';
 import { isCloud, keyLabel, splitKey } from './server_base.js';
 import { nameSaveButton, aboutRow, BOARD_SAVE_BUTTON } from './saved_marks.js';
-import { renderTaskQueueRun, groupTaskQueueRuns } from './board_system_lines.js';
+import { renderTaskQueueRun, groupTaskQueueRuns, repeatsNotice } from './board_system_lines.js';
 const { threadItems, hasThreads, answersLoaded } = await importOnce('./board_threads.js'); // a part of the board page's group: loaded with it
 const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
 import { getAgentColor, isOperatorId, OPERATOR_ID, escapeAttr, boardMessageColorStyle, escapeHtml, externalMessageBadge, replyWithHtml, hubUserBadge, boardSenderName, askBadge, renderBoardMessageBody } from './utils.js';
@@ -282,9 +282,10 @@ function prependEarlier(container, count) {
     const first = down ? rowsShown[rowsShown.length - 1] : container.querySelector(ROW);
     if (!first || isSelectMode() || first.classList.contains('mb-queue-run') || container.querySelector(':scope > .empty-state, :scope > .loading-indicator')) return false;
     if (!bs._allMessages[count] || bs._allMessages[count].id !== rowFirstId(first)) return false;
-    const items = groupTaskQueueRuns(bs._allMessages.slice(0, count + 1), true); // with the first message shown, to see what it would join
+    const items = groupTaskQueueRuns(bs._allMessages.slice(0, count + 1), true, bs._allMessages); // with the first message shown, to see what it would join
     const tail = items[items.length - 1];
     if (tail.kind !== 'msg' || tail.m.id !== bs._allMessages[count].id) return false;
+    if (repeatsNotice(bs._allMessages, count)) return false; // a row shown now reads reminder (#27226)
     const fresh = items.slice(0, -1);
     const tmp = document.createElement('template');
     const drawn = fresh.map((item, i) => renderBoardItem(item, i > 0 ? fresh[i - 1] : null));
@@ -535,7 +536,7 @@ export function appendNewMessages(count) {
         prev = { kind: 'msg', m: bs._allMessages[lastIdx] };
     }
     const shown = new Set([...container.querySelectorAll('[data-message-id]')].filter(e => !replace?.contains(e)).map(e => Number(e.dataset.messageId))); // a reply is drawn under its message, away from its place in time (#17644): a message that has a row is not drawn again
-    const items = groupTaskQueueRuns(bs._allMessages.slice(start).filter(m => !shown.has(Number(m.id))), collapse);
+    const items = groupTaskQueueRuns(bs._allMessages.slice(start).filter(m => !shown.has(Number(m.id))), collapse, bs._allMessages);
     const tmp = document.createElement('template');
     const drawn = items.map((item, i) => renderBoardItem(item, i > 0 ? items[i - 1] : prev));
     tmp.innerHTML = (up ? drawn.reverse() : drawn).join('');
@@ -572,7 +573,7 @@ function trimBoardWindow(container) {
             const lines = [...row.querySelectorAll('.mb-queue-line')].map(l => Number(l.dataset.messageId));
             if (lines[lines.length - 1] < firstKept) { row.remove(); continue; }
             if (lines[0] < firstKept) { // a run across the cut: drawn again from its first kept line
-                const run = groupTaskQueueRuns(bs._allMessages.slice(0, lines.filter(id => id >= firstKept).length), true)[0];
+                const run = groupTaskQueueRuns(bs._allMessages.slice(0, lines.filter(id => id >= firstKept).length), true, bs._allMessages)[0];
                 const tmp = document.createElement('template');
                 tmp.innerHTML = renderBoardItem(run, null);
                 row.replaceWith(tmp.content);
