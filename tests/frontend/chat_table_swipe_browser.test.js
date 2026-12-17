@@ -1,0 +1,55 @@
+// Task #27340 (Mobile Beta Tester, the v2.1.50 phone walk, after task #27246): at 390 a left swipe that starts on a chat table opened the next agent instead of scrolling the table sideways, and a
+// long link in a cell was cut into pieces mid-word while dates split at their hyphens ("2026-" / "01"). A horizontal swipe that starts inside something that can still scroll that way scrolls it and
+// does not change agent; at the table's edge (or off the table) the swipe still changes agent. A link and a date stay whole: the column widens and the table scrolls. Real touch events; 1280 unchanged.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { coralReady, framesJs } = require('./helpers/wait');
+
+const URL = 'https://example.com/reports/2026/01/quarterly-summary/details?region=emea&segment=enterprise&utm_source=newsletter&utm_campaign=winter';
+const TABLE = '| Date | Owner | Link |\n|---|---|---|\n' + [
+    ['2026-01-05', 'Dana', URL], ['2026-01-12', 'Lee', URL + '&v=2'], ['2026-02-01', 'Sam', URL + '&v=3'],
+].map(r => '| ' + r.join(' | ') + ' |').join('\n');
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select } = await connect();
+    const { Input } = client, problems = [];
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const [name, width, height, mobile] of [['390', 390, 844, true], ['1280', 1280, 800, false]]) {
+            await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+            await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+            await ev(`window.__m.add('tbl', 'T', 4, { sleeping: false }); window.__m.add('tbl2', 'T2', 4, { sleeping: false }); window.__m.agents['tbl-id'].msgs.push({ type: 'assistant', text: ${JSON.stringify('The dates:\n\n' + TABLE + '\n\nThat is all.')} }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => a.row || a)); true`).catch(() => {});
+            await select('tbl');
+            await waitFor(`!!document.querySelector('#live-history-messages .message-text table')`, `${name}: the table`, 15000);
+            await ev(framesJs(3));
+            const whole = await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), broken = [];
+                for (const cell of t.querySelectorAll('td')) { const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+                    for (let n = w.nextNode(); n; n = w.nextNode()) for (const m of n.nodeValue.matchAll(/\\d{4}-\\d{2}-\\d{2}|https?:\\/\\/\\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+                        if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) broken.push(m[0].slice(0, 24)); } }
+                return [...new Set(broken)]; })()`);
+            if (whole.length) problems.push(`${name}: a link or a date is cut across lines: ${whole.join(', ')}`);
+            if (!mobile) continue;
+            const geo = await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), s = [t, t.parentElement].find(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)); s.scrollLeft = 0; const r = s.getBoundingClientRect();
+                return { x: r.left + r.width * 0.8, y: r.top + Math.min(r.height / 2, 40), reach: s.scrollWidth - s.clientWidth }; })()`);
+            if (!(geo.reach > 20)) { problems.push(`${name}: the table does not scroll sideways (reach ${geo.reach})`); continue; }
+            const swipe = async (x, y, dx) => { await Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x, y }] });
+                for (let i = 1; i <= 8; i++) await Input.dispatchTouchEvent({ type: 'touchMove', touchPoints: [{ x: x + dx * i / 8, y }] });
+                await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); await ev(framesJs(3)); };
+            const now = () => ev(`(async () => { const s = (await import((window.__coralStatic || '/static/') + 'state.js')).state; const t = document.querySelector('#live-history-messages .message-text table'), c = [t, t.parentElement].find(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)); return { id: s.currentSession && s.currentSession.session_id, left: Math.round(c.scrollLeft) }; })()`);
+            const before = await now();
+            await swipe(geo.x, geo.y, -80);
+            const a = await now();
+            if (a.id !== before.id) problems.push(`${name}: a left swipe on the table changed the agent (${before.id} to ${a.id})`);
+            if (!(a.left > before.left)) problems.push(`${name}: a left swipe on the table did not scroll it (${before.left} to ${a.left})`);
+            // at the table's right edge a left swipe is the agent swipe again
+            await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), c = [t, t.parentElement].find(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)); c.scrollLeft = c.scrollWidth; return true; })()`);
+            await swipe(geo.x, geo.y, -80);
+            const b = await now().catch(() => ({ id: null }));
+            if (b.id === before.id) problems.push(`${name}: at the table's end a left swipe still did not change the agent`);
+        }
+        assert.deepEqual(problems, [], problems.join('\n'));
+        console.log('PASS a swipe on a chat table scrolls it and keeps the agent; links and dates stay whole');
+    } finally { try { await client.close(); } catch { /* closing */ } }
+    process.exit(0);
+})().catch(e => { console.error(e.message || e); process.exit(1); });
