@@ -26,3 +26,12 @@
 
 /* The desktop file-manager action is a 44 px target (#26423). */
 #preview-file-share-menu [data-share="reveal"], #file-row-share-menu [data-share="reveal"] { min-height: 44px; }
+
+/* Keep the preview's code controls inside their own block and clear of long lines. */
+#preview-body .preview-pane-markdown .code-block { position: relative; }
+#preview-body .preview-pane-markdown .code-block > pre { padding-right: 44px; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    #preview-body .preview-pane-markdown .code-block { padding-top: 56px; }
+    #preview-body .preview-pane-markdown .code-block > pre { padding-right: 14px; margin-top: 0; }
+}
+#preview-body .preview-pane-markdown .code-copy-btn { opacity: 1; pointer-events: auto; }

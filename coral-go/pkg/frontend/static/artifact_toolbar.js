@@ -66,7 +66,7 @@ async function openPreviewReview(pane, tab, hex, src) {
     const handle = ensurePreviewReview(pane);
     if (!handle) return;
     handle.openNext = nextHex => {
-        importOnce('./preview_pane.js').then(m => m.openArtifactTab(`coral://artifacts/${nextHex}`, { ...tab.options, server, board })).catch(() => {});
+        importOnce('./preview_pane.js').then(m => m.openArtifactTab(`coral://artifacts/${nextHex}`, { ...tab.options, filename: undefined, fromChat: tab.fromChat, server, board })).catch(() => {});
     };
     if (!handle.api) {
         handle.loading ||= importOnce('./artifact_review.js').then(m => {
@@ -99,6 +99,13 @@ export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
             if (e.key !== 'Escape') return false;
             if (document.querySelector('.preview-tab.active')?.dataset.tabId !== String(tab.id) || !pane.getClientRects().length || e.target.closest?.('.xterm')) return false;
             return closeEscapeLayer(e, pane, () => {
+                // Chat has no artifact list to return to. Keep the tab and its layout.
+                if (tab.fromChat) {
+                    const comments = pane.querySelector('.ac-toggle[aria-expanded="true"]');
+                    comments?.click();
+                    comments?.focus({ preventScroll: true });
+                    return;
+                }
                 // Restore an expanded preview first; its docked file stays for the next Escape.
                 if (pane.classList.contains('preview-phone-full') || pane.closest('.live-body')?.classList.contains('preview-maximised')) {
                     const toggle = document.getElementById('preview-max-btn');
@@ -129,10 +136,11 @@ export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
     bar.append(...kept);
     wireDownloads(bar);
     const hex = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(tab.filepath || '')?.[1];
-    if (hex && src && !src.externalURL) {
+    if (src && !src.externalURL && (hex || link)) {
         bar._artifactSharing = artifactSharing(bar, { preview: true });
         bar._artifactSharing.open(hex, { ...tab.options, server: src.server });
-        if (pane) openPreviewReview(pane, tab, hex, src).catch(() => {});
+        if (pane && hex) openPreviewReview(pane, tab, hex, src).catch(() => {});
+        else bar._reviewClose?.();
     } else {
         bar._reviewClose?.();
     }

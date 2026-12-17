@@ -136,7 +136,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     const prefKey = () => { const key = preferenceKey(); return key && draftMode() ? key + '-review' : key; };
     const remember = (open) => { const key = prefKey(); if (key) browserLocal.set(key, open ? 'open' : 'closed'); };
     const remembered = () => { const key = prefKey(), choice = key ? browserLocal.get(key) : null; return choice === 'open' ? true : choice === 'closed' ? false : null; };
-    const columnForced = () => draftMode() && remembered() !== false; // a review's comments are the page's column unless the person hid them
+    const columnForced = () => draftMode() && (remembered() ?? !opts.toggleHost); // a review's comments are the page's column unless the person hid them
     const syncOn = () => mark('ac-on', !!st.shownNow && (phone.matches || isOpen() || !!st.data?.comments?.length)); // the width the dialog has WITH the column, open or shut: opening the comments no longer widens it under the pointer (#15119)
     const shown = opts.shown || (() => !dialog.hidden);
     // Available on both the side column and the bottom sheet; never reserve a
@@ -176,7 +176,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         // per-kind preference only after the renderer has resolved that kind.
         if (st.visibilitySet || !st.metadataReady || !st.data) return;
         st.visibilitySet = true;
-        setSheet(opts.initialOpen ?? remembered() ?? (st.video ? true : false));
+        setSheet(opts.initialOpen ?? remembered() ?? (!!st.video && !opts.toggleHost));
         const kept = !st.composing && st.data.canComment && !st.data.locked && written.get(fileKeyOf(st));
         if (kept) { written.delete(fileKeyOf(st)); st.composing = stillThere(kept); if (st.composing === kept && (kept.parentId != null || kept.editId)) st.active = kept.parentId ?? kept.editId; setSheet(true); }
     }
@@ -685,7 +685,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         const open = panel.classList.contains('ac-sheet-open');
         toggle.setAttribute('aria-expanded', String(open));
         const n = openCount();
-        const review = dialog.hasAttribute('data-document-review') && dialog.classList.contains('av-draft-document'); // the review's button is the message icon: no words in it, the name is its aria-label
+        const review = dialog.hasAttribute('data-document-review') && (opts.toggleHost || dialog.classList.contains('av-draft-document')); // the review's button is the message icon: no words in it, the name is its aria-label
         toggle.textContent = review ? '' : n ? `Comments (${n})` : 'Comments';
         toggle.title = open ? 'Hide the comments' : 'Show the comments';
         toggle.setAttribute('aria-label', review ? `${open ? 'Hide' : 'Show'} comments${n ? ` (${n} open)` : ''}` : toggle.textContent); toggle.dataset.count = n ? String(n) : ''; // a phone draws the pill as an icon and this count (task #26218)
@@ -755,7 +755,7 @@ export function attachComments(dialog, body, host, opts = {}) {
                         onComment: time => { if (!st.data?.canComment || st.data.locked) return; st.composing = { anchor: { whole: true }, ...time, timeLabel: stampRange(time) }; st.error = ''; setSheet(true); render(); focusComposer(); },
                         onActivate: id => { activate(id, false); setSheet(true); },
                     });
-                    dialog.classList.add('avc-video'); region(true); setSheet(true);
+                    dialog.classList.add('avc-video'); region(true); if (!opts.toggleHost) setSheet(true);
                 } catch (e) { showToast('Video review controls could not be loaded. ' + e.message, true); }
             }
             if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh();

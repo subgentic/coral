@@ -7,7 +7,7 @@ import { pushOverlay, popOverlay } from './overlay_history.js';
 import { browserLocal } from './safe_storage.js';
 import { revealSideways } from './reveal_sideways.js';
 
-export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath, onReturn, _onToolbarClick }) {
+export function createPreviewLayout({ getTabs, isTaskPreview, isChatArtifact, getLastOpenedPath, onReturn, _onToolbarClick }) {
 
     let _paneHeight = null;
     let _paneWidth = null;
@@ -158,7 +158,8 @@ export function createPreviewLayout({ getTabs, isTaskPreview, getLastOpenedPath,
         if (!btn) return;
         const phone = _isMobile(), on = phone ? _phoneFull : _maximised;
         btn.innerHTML = on ? MAX_ICON_ON : MAX_ICON_OFF;
-        btn.title = phone ? (on ? 'Leave full screen (Escape)' : 'Show the preview full screen') : (on ? 'Restore the preview beside the chat (Escape)' : isTaskPreview() && _dock === 'bottom' ? 'Dock preview as a full-height column' : 'Maximise the preview over the chat');
+        const hint = isChatArtifact() ? '' : ' (Escape)';
+        btn.title = phone ? (on ? 'Leave full screen' + hint : 'Show the preview full screen') : (on ? 'Restore the preview beside the chat' + hint : isTaskPreview() && _dock === 'bottom' ? 'Dock preview as a full-height column' : 'Maximise the preview over the chat');
         btn.setAttribute('aria-label', btn.title);
         btn.setAttribute('aria-pressed', String(on));
     }

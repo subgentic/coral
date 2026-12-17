@@ -316,12 +316,12 @@
     .artifact-viewer-body:has(> .artifact-linked-preview) { padding: 0; }
 }
 /* The review's Comments button is the message icon (and the open count) at every width (task #26902, the Operator's note on the page): the name is its aria-label and title. */
-.artifact-viewer.av-draft-document[data-document-review] { --ac-bubble: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1z'/%3E%3C/svg%3E"); }
-.artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle:not([hidden]) { gap: 4px; justify-content: center; min-width: 36px; min-height: 32px; padding-inline: 8px; }
-.artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle::before { content: ""; flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--ac-bubble) center / contain no-repeat; mask: var(--ac-bubble) center / contain no-repeat; }
-.artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle::after { content: attr(data-count); font: var(--fw-medium) var(--fs-md)/1 var(--font-sans); }
-@media (max-width: 767px) { .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle:not([hidden]) { min-width: 44px; min-height: 44px; } }
-@media (forced-colors: active) { .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header .ac-toggle::before { forced-color-adjust: none; background: ButtonText; } } /* the masked icon is a background: forced colours would paint it Canvas on Canvas */
+#preview-pane[data-document-review], .artifact-viewer.av-draft-document[data-document-review] { --ac-bubble: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1z'/%3E%3C/svg%3E"); }
+:is(.artifact-viewer.av-draft-document, .preview-pane)[data-document-review] :is(.artifact-viewer-header, .preview-toolbar) .ac-toggle:not([hidden]) { gap: 4px; justify-content: center; min-width: 36px; min-height: 32px; padding-inline: 8px; }
+:is(.artifact-viewer.av-draft-document, .preview-pane)[data-document-review] :is(.artifact-viewer-header, .preview-toolbar) .ac-toggle::before { content: ""; flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--ac-bubble) center / contain no-repeat; mask: var(--ac-bubble) center / contain no-repeat; }
+:is(.artifact-viewer.av-draft-document, .preview-pane)[data-document-review] :is(.artifact-viewer-header, .preview-toolbar) .ac-toggle::after { content: attr(data-count); font: var(--fw-medium) var(--fs-md)/1 var(--font-sans); }
+@media (max-width: 767px) { :is(.artifact-viewer.av-draft-document, .preview-pane)[data-document-review] :is(.artifact-viewer-header, .preview-toolbar) .ac-toggle:not([hidden]) { min-width: 44px; min-height: 44px; } }
+@media (forced-colors: active) { :is(.artifact-viewer.av-draft-document, .preview-pane)[data-document-review] :is(.artifact-viewer-header, .preview-toolbar) .ac-toggle::before { forced-color-adjust: none; background: ButtonText; } } /* the masked icon is a background: forced colours would paint it Canvas on Canvas */
 
 /* Review decision strip inside the docked / phone-full preview pane (#26953 S5):
    shown only for artifacts waiting on the Operator (data-document-review). */

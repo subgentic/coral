@@ -18,6 +18,14 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
     else if (preview) d.querySelector('.inline-preview-actions').prepend(wrap);
     else d.querySelector('.artifact-viewer-morewrap').before(wrap);
     const button = wrap.querySelector('.artifact-share-button'), menu = wrap.querySelector('.menu');
+    // Keep the original anchor, including its Cloud download handler and manifest target.
+    const download = preview && d.querySelector('.inline-preview-actions [data-artifact-download]');
+    if (download) {
+        download.className = 'menu-item';
+        download.setAttribute('role', 'menuitem');
+        download.dataset.share = 'download';
+        menu.append(download);
+    }
     if (preview || footer) button.setAttribute('data-menu-layer', '');
     if (footer) {
         menu.classList.add('artifact-detail-share-menu');
@@ -50,10 +58,10 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
         reset,
         async open(hex, opts) {
             reset(); const gen = generation;
-            if (footer) { current = { ...opts, hex }; wrap.hidden = false; }
+            if (footer || download) { current = { ...opts, hex }; wrap.hidden = false; }
             if (!hex || opts.server !== 'local' || isCloud()) return;
             const valid = () => gen === generation && wrap.isConnected;
-            const draw = () => { if (valid()) wrap.hidden = !footer && [dropbox, finder, google, inDropbox].every(el => el.hidden); };
+            const draw = () => { if (valid()) wrap.hidden = !footer && !download && [dropbox, finder, google, inDropbox].every(el => el.hidden); };
             try {
                 const r = await fetch(serverUrl(`/api/artifacts/${hex}/reveal`, 'local'), { cache: 'no-store' });
                 const capability = r.ok ? await r.json() : null;

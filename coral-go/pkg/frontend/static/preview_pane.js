@@ -41,7 +41,7 @@ function _fileIcon(tab) {
 
 function _tabTitle(tab) {
     if (tab.kind === 'task') return tab.title || `Task ${tab.taskId}`;
-    if (tab.kind === 'artifact') return tab.title || visibleName(tab.options.filename) || 'Artifact'; // the uploader's text (Security on #220)
+    if (tab.kind === 'artifact') return visibleName(tab.options.filename) || tab.title || 'Artifact'; // the uploader's text (Security on #220)
     if (tab.kind === 'chat-image') return tab.filepath; // the image's label (its name in the chat)
     return _fileName(tab.filepath);
 }
@@ -64,7 +64,7 @@ let _sessionKey = null;   // agent whose tabs are showing
 const _stash = new Map(); // session key -> { tabs, activeId } for agents in the background
 let _lastOpenedPath = '';
 
-const layout = createPreviewLayout({ getTabs: () => _tabs, isTaskPreview: () => _activeTab()?.kind === 'task', getLastOpenedPath: () => _lastOpenedPath, onReturn: () => { const tab = _activeTab(), close = tab?.onPreviewClose; if (tab) tab.onPreviewClose = null; close?.(); }, _onToolbarClick });
+const layout = createPreviewLayout({ getTabs: () => _tabs, isChatArtifact: () => _activeTab()?.fromChat, isTaskPreview: () => _activeTab()?.kind === 'task', getLastOpenedPath: () => _lastOpenedPath, onReturn: () => { const tab = _activeTab(), close = tab?.onPreviewClose; if (tab) tab.onPreviewClose = null; close?.(); }, _onToolbarClick });
 const { _setMaximised, _setPhoneFull, _placePane, _showPane, _isMobile } = layout;
 const { _destroyEditor, _captureEditor, _mountEditor, _mountDiff } = createPreviewEditor({ _activeTab, _isDirty, _renderTabs, _fileUrl, _setBody });
 
@@ -289,6 +289,7 @@ export function openArtifactTab(uri, options = {}) {
         tab = _newTab({ kind: 'artifact', filepath: uri, options, artifactKey: key });
         _addTab(tab);
     }
+    tab.fromChat = !!options.fromChat;
     tab.opener = options.opener || document.activeElement;
     _activate(tab);
 }
@@ -447,11 +448,23 @@ async function _render(tab) {
             isStale: () => !current(),
             // An artifact is a file an agent wrote: its Markdown uses the strict renderer (raw HTML shown as text, #3540).
             renderContent: (el, content, path, server) => {
-                if (getLangFromPath(path) === 'markdown') (el.innerHTML = `<div class="prose preview-pane-markdown">${renderMarkdownStrict(content)}</div>`, highlightCodeIn(el), keepFragmentsInside(el), linkArtifactRefsIn(el, { asWritten: true, server }));
-                else _renderContentView(el, content, path, 0, false);
+                if (getLangFromPath(path) === 'markdown') {
+                    el.innerHTML = `<div class="prose preview-pane-markdown">${renderMarkdownStrict(content)}</div>`;
+                    highlightCodeIn(el);
+                    keepFragmentsInside(el);
+                    linkArtifactRefsIn(el, { asWritten: true, server });
+                    if (el.querySelector('pre')) importOnce('./chat_code_blocks.js').then(m => {
+                        if (current()) m.addCodeCopyButtons(el, '.preview-pane-markdown pre');
+                    });
+                } else _renderContentView(el, content, path, 0, false);
                 if (comments && current()) comments.docRendered(content, true); // text the comments apply to (#5311)
             },
-            openEntry: (entry, server) => openArtifactTab(entry.uri, { server, board: tab.options?.board, filename: entry.name, mediaType: entry.media_type }),
+            openEntry: (entry, server) => openArtifactTab(entry.uri, { server, fromChat: tab.fromChat, board: tab.options?.board, filename: entry.name, mediaType: entry.media_type }),
+            typeResolved: ({ filename }) => {
+                if (!current() || tab.options.filename || !visibleName(filename)) return;
+                tab.options = { ...tab.options, filename };
+                _renderTabs(); // typeKnown redraws the toolbar with this name
+            },
             setMeta: ({ title }) => { tab.title = title; _renderTabs(); },
             // the kind is known: the toolbar's Download is its one file for a manifest, none for several (#9925), the artifact's own link otherwise; before this there is none (#9941)
             typeKnown: (entries) => { tab.manifestDownload = entries ? (manifestDownload(entries, tab.options?.server) || false) : null; _renderToolbar(tab); },
