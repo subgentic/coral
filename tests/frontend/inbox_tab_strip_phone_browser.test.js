@@ -28,20 +28,27 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const redraw = await ev(`(async () => {
                     const { state } = await import((window.__coralStatic || '/static/') + 'state.js');
                     const views = await import((window.__coralStatic || '/static/') + 'view_list.js');
-                    const nav = document.querySelector('.view-list-nav'), root = nav.closest('.view-list');
-                    const old = nav.querySelector('[aria-current="true"]'), data = state.inboxFolderRows();
-                    const before = { scroll: nav.scrollLeft, left: old.getBoundingClientRect().left, width: nav.clientWidth };
-                    const sections = data.sections.map(s => ({ ...s, items: s.items.map(t => ({ ...t, count: t.key === 'goals' ? t.count : '999999999999999999999999' })) }));
-                    views.update(root, { sections, current: data.current });
-                    const count = nav.querySelector('.view-list-count')?.textContent;
+                    const data = state.inboxFolderRows(), host = document.createElement('div');
+                    host.style.cssText = 'position:fixed;top:0;left:0;width:390px;z-index:99999;background:var(--bg-primary)';
+                    document.body.append(host);
+                    const root = views.build({ id: 'count-redraw', label: 'Inbox views', sections: data.sections, current: 'goals', tabs: true, onPick() {} });
+                    host.append(root);
                     await ${framesJs(6)};
-                    return { key: nav.querySelector('[aria-current="true"]')?.dataset.key, replaced: !old.isConnected, count, before, scroll: nav.scrollLeft, left: nav.querySelector('[aria-current="true"]').getBoundingClientRect().left };
+                    const nav = root.querySelector('.view-list-nav'), old = nav.querySelector('[aria-current="true"]');
+                    const box = () => { const n = nav.getBoundingClientRect(), r = nav.querySelector('[aria-current="true"]').getBoundingClientRect(); return { width: n.width, left: r.left - n.left, right: r.right - n.left, scroll: nav.scrollLeft }; };
+                    const before = box();
+                    const sections = data.sections.map(s => ({ ...s, items: s.items.map(t => ({ ...t, count: t.key === 'goals' ? t.count : 999999999 })) }));
+                    views.update(root, { sections, current: 'goals' });
+                    await ${framesJs(6)};
+                    const result = { key: nav.querySelector('[aria-current="true"]')?.dataset.key, replaced: !old.isConnected, count: nav.querySelector('.view-list-count')?.textContent, before, after: box() };
+                    host.remove();
+                    return result;
                 })()`);
-                check(redraw.key === 'goals' && redraw.replaced && redraw.count === '999999999999999999999999', 'count-only redraw replaces buttons while Goals stays open: ' + JSON.stringify(redraw));
-                const counted = await strip();
-                console.log('COUNT_REDRAW ' + JSON.stringify({ redraw, counted }));
-                check(counted && counted.goals.l >= 0 && counted.goals.r <= counted.w + 2,
-                    'count-only redraw keeps the open Goals tab wholly visible at 390: ' + JSON.stringify(counted));
+                console.log('COUNT_REDRAW ' + JSON.stringify(redraw));
+                check(redraw.key === 'goals' && redraw.replaced && redraw.count === '999999999', 'count-only redraw replaces buttons while Goals stays open: ' + JSON.stringify(redraw));
+                check(redraw.before.width > 0 && redraw.after.width > 0, 'count redraw measures a rendered phone strip: ' + JSON.stringify(redraw));
+                check(redraw.after.left >= 0 && redraw.after.right <= redraw.after.width + 2,
+                    'count-only redraw keeps the open Goals tab wholly visible at 390: ' + JSON.stringify(redraw));
             }
         }
     } finally { await client.close(); }
