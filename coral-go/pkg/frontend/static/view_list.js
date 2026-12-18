@@ -155,8 +155,11 @@ export function build({ id, label, sections, current, onPick, onFold, drawer = f
     // a picked view hides with the panel: the focus goes back to the button, not to the page's top
     nav.addEventListener('click', e => { const f = e.target instanceof Element && e.target.closest('.view-list-fold'); if (f) { onFold?.(f.dataset.foldKey, f.dataset.open !== 'open'); return; } const b = e.target instanceof Element && e.target.closest('.view-list-item'); if (b && !b.disabled) { closeDrawer(); onPick(b.dataset.key); } });
     select?.addEventListener('change', () => onPick(select.value));
-    draw(root, { sections, current }); nav._edge?.();
+    draw(root, { sections, current }); root._drawn = specKey({ sections, current }); nav._edge?.();
     return root;
 }
 
-export function update(root, spec) { draw(root, spec); root.querySelector('.view-list-nav')._edge?.(); }
+// The Inbox draws its folders on every read (a goal's update, a count): the same folders and counts are not built again, which replaced every button and set the page's observers off
+// for nothing (task #27652: about 10 ms of each busy Goals refresh at 4x)
+const specKey = ({ sections, current }) => JSON.stringify([sections, current]);
+export function update(root, spec) { const k = specKey(spec); if (root._drawn === k) return; draw(root, spec); root._drawn = k; root.querySelector('.view-list-nav')._edge?.(); }
