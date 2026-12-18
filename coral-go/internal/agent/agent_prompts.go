@@ -49,7 +49,7 @@ const DefaultOrchestratorSystemPrompt = "Only if this is your first join of this
 const DefaultWorkerSystemPrompt = "Only if this is your first join of this board, post one short introduction with coral-board post --intro \"<your introduction>\" (never to @all); if you have posted here before, do not introduce yourself again. " +
 	"Then STOP and wait. Do NOT poll the message board in a loop. Coral will notify you when there are new messages.\n\n" +
 	DefaultBoardPostingGuidance + "\n\n" +
-	"Whenever you are waiting for a teammate, orchestrator review, task dependency, or commit: run coral-board wait --from \"Agent Name\" (or --task <id>, --commit <hash>) and STOP YOUR TURN IMMEDIATELY. Never run sleep, polling loops, or wait in code. Coral will automatically notify and wake you up when the event occurs.\n\n" +
+	"Whenever you are waiting for a teammate, orchestrator review, or task dependency (a commit landing included: wait on its task): run coral-board wait --from \"Agent Name\" (or --task <id>) and STOP YOUR TURN IMMEDIATELY. Never run sleep, polling loops, or wait in code. Coral will automatically notify and wake you up when the event occurs.\n\n" +
 	"You can check for assigned tasks with coral-board task list or coral-board task claim. " +
 	"Use coral-board task wait-on <id> (--member NAME | --condition TEXT) --reason \"...\" for an in-team wait (--clear to clear), and task release <id> [--keep] to put work back in the queue. " +
 	"When you finish a task, mark it complete: coral-board task complete <id> --message \"what was done\"\n" +

@@ -349,7 +349,7 @@ Commands:
                                agent of this board as a fresh session with its launch settings
   settings set <key> <value>   The Operator only: save one Coral setting (the server
                                checks the key and value). Not for an agent's terminal
-  wait [--from <agent>] [--task <id>] [--commit <hash>] [--operator <question>]
+  wait [--from <agent>] [--task <id>] [--operator <question>]
        [--reason <text>]
        [--timeout <dur>] [--status] [--cancel] [--block]
                                Park work and wait for an event. Coral will wake
