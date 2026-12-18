@@ -93,9 +93,7 @@ function draw(bar, container, session) {
     const since = Number(container.dataset.turn || 0);
     const working = !!since;
     const run = working ? tailRun(container) : [];
-    // the turn's steps wait out of the chat while it works (the line says them); everything else is shown
-    for (const el of container.querySelectorAll(':scope > .turn-live')) if (!working || !run.includes(el)) el.classList.remove('turn-live');
-    for (const el of run) el.classList.add('turn-live');
+    // the turn's steps stay in the chat as its one collapsed box (task #27805); the line only says what the agent is doing now, it hides nothing
     const secs = working ? Math.max(0, Math.floor((Date.now() - since) / 1000)) : 0;
     // the whole turn's steps, not only the tail run: a reply written mid-turn ends the run, and its steps still count (and "Last turn" still says them)
     if (working && bar._turn?.since !== since) bar._seen = new Set();

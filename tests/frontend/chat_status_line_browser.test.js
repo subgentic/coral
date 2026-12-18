@@ -131,7 +131,8 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             await setWorking(true); await held('the turn starts');
             await add('step', 1); await held('a step arrives');
             await add('step', 2); const mid = await held('more steps arrive');
-            if (mid.visibleGroups !== groups0) problems.push(`${at}reading: the turn's step groups show in the chat while it works (${groups0} -> ${mid.visibleGroups})`);
+            // #27805: the turn's steps show from the first one, as ONE collapsed box that only counts up; nothing is hidden while it works and appears at the end (that jumped the page)
+            if (mid.visibleGroups !== groups0 + 1) problems.push(`${at}reading: the turn's steps are not one box in the chat while it works (${groups0} -> ${mid.visibleGroups})`);
             const said1 = mid.said;
             await later(31); const slow = await held('30 s pass');
             if (!/^Working…/.test(slow.text)) problems.push(`${at}30 s: the line says ${JSON.stringify(slow.text)}`);
