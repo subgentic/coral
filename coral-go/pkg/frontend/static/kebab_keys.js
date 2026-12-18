@@ -8,6 +8,18 @@ await importOnce('./team_order.js').catch(console.error); // boundary disabled s
 await importOnce('./menu_help.js').catch(console.error); // size the first menu with its help sheet before it becomes a pointer target (#19188)
 
 document.addEventListener('keydown', e => {
+    // Escape closes an open menu wherever the focus is, and the key stops there (task #27813): a menu opened with a click leaves the focus on its button, outside the
+    // menu, and the page's Escape (kbd_areas.js goBack) then sent it to the top bar's Agents tab. The focus goes back to the button unless it was somewhere else.
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+        const open = [...document.querySelectorAll('.sidebar-kebab-menu')].find(m => m.style.display !== 'none');
+        if (open) {
+            const btn = open.previousElementSibling, a = document.activeElement, back = !a || a === document.body || a === btn || open.contains(a);
+            e.preventDefault(); e.stopPropagation();
+            closeSidebarKebabs();
+            if (back && btn?.isConnected) btn.focus({ preventScroll: true });
+            return;
+        }
+    }
     const menu = e.target.closest?.('.sidebar-kebab-menu');
     if (!menu) return;
     if (e.key === 'Tab') { closeSidebarKebabs({ restoreFocus: true }); return; }
