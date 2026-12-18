@@ -538,7 +538,8 @@ func (h *BoardHandler) crossTeamSenderRole(ctx context.Context, m *externalMessa
 
 // crossTeamRecipients is who receives the message on the target board: its active Orchestrators, or the one named
 // by to. The target must exist (an unknown one is a typo, not a disabled board), and both boards must have opted in.
-func (h *BoardHandler) crossTeamRecipients(ctx context.Context, from, target, to string) ([]string, answer) {
+// launched says the two teams are linked by a team launch (#27312): a team whose messaging switch was never set then counts as opted in for this pair. Only the message door passes it; goal requests do not.
+func (h *BoardHandler) crossTeamRecipients(ctx context.Context, from, target, to string, launched bool) ([]string, answer) {
 	if ok, err := h.bs.BoardExists(ctx, target); err != nil {
 		return nil, func(w http.ResponseWriter) { errInternalServer(w, err.Error()) }
 	} else if !ok {
@@ -550,7 +551,7 @@ func (h *BoardHandler) crossTeamRecipients(ctx context.Context, from, target, to
 		if err != nil {
 			return nil, func(w http.ResponseWriter) { errInternalServer(w, err.Error()) }
 		}
-		if !settings.ExplicitMessagingOn() { // an explicit opt-in: no default opens two teams of one computer to each other (#5916)
+		if !settings.ExplicitMessagingOn() && !(launched && !settings.MessagingStored) { // an explicit opt-in: no default opens two teams of one computer to each other (#5916)
 			if settings.CrossTeamMessaging && !settings.MessagingStored {
 				unset = append(unset, strconv.Quote(b)) // on only by default: the page says so, and so does the refusal (#11708)
 			} else {
@@ -601,7 +602,8 @@ func (h *BoardHandler) crossTeamAttachments(ctx context.Context, r *http.Request
 		}
 	}
 	// With the list in force, a link may turn files off for one sender (#9893): the sender is already admitted, so saying so reveals nothing.
-	if h.allowlistOn(ctx) && role != crossTeamOperatorID {
+	launched := h.bs.LaunchedPair(ctx, m.FromBoard, target) // a launch link opens messages only (#27312): its entries say no files, with the list in force or not
+	if (h.allowlistOn(ctx) || launched) && role != crossTeamOperatorID {
 		refuseFiles := func(w http.ResponseWriter) {
 			writeError(w, http.StatusForbidden, "link_files_off", "the link between these teams does not share files: ask the Operator to turn files on for it (coral-board link <team> <other>, without --no-files)")
 		}

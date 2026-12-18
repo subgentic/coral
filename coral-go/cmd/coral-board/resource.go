@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	mrand "math/rand/v2"
+
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
 	"github.com/subgentic/coral/internal/heavy"
@@ -40,13 +42,13 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
   resource release <name>                         Give the slot back, or leave the line
   resource renew <name>                           A full lease from now
-  resource define <name> (--slots N | --pool a,b) [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... [--overflow-for a,b] --description "what it runs, how to reach it, its rules"
+  resource define <name> (--slots N | --pool a,b) [--drain | --undrain] [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... [--overflow-for a,b] --description "what it runs, how to reach it, its rules"
                                                   The Operator or an Orchestrator: make or change a resource
   resource setup <box>... [--pool NAME] [--dry-run]
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
   resource remove <name>                          The Operator or an Orchestrator
   resource clean <name>                           Run the cleanup again for slots still closed after a failed one
-  resource approve-cleanup <name>                 The Operator, at this computer: approve the cleanup text an Orchestrator proposed (shown first); deny-cleanup drops it
+  resource approve-cleanup <name>                 The Operator, at this computer, or the team's Orchestrator seat: approve the cleanup text an Orchestrator proposed (shown first); deny-cleanup drops it
   resource move <entry-id> first|up|down          The Operator or an Orchestrator: reorder the line
   resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry
   resource spread [--since 4h] [--json]            Where the test commands ran, waits over 5 minutes while a capable box was free, and fallbacks after a setup fault
@@ -58,11 +60,15 @@ var resourcePoll = 3 * time.Second
 // waitNoProgress is how long a claim --wait may see its place in line stay the same before it gives up (#26607: a wait whose claim was gone sat 6 hours). A test shortens it.
 var waitNoProgress = 2 * time.Hour
 
-// waitPollAfter is the pause before the next look when the place has not changed for `same` looks: the poll slows down to five times its base, so a long wait is not a tight loop.
+// waitPollAfter is the pause before the next look when the place has not changed for `same` looks: the poll slows down to five times its base, so a long wait is not a tight loop. Up to a
+// fifth more is added at random (task #27645), so waiters that started together do not all ask the server in the same instant.
 func waitPollAfter(same int) time.Duration {
 	d := resourcePoll + resourcePoll*time.Duration(same)/10
 	if max := 5 * resourcePoll; d > max {
 		d = max
+	}
+	if j := int64(d / 5); j > 0 {
+		d += time.Duration(mrand.Int64N(j))
 	}
 	return d
 }
@@ -160,6 +166,7 @@ type resEntry struct {
 type resView struct {
 	Name     string   `json:"name"`
 	Slots    int      `json:"slots"`
+	Drained  bool     `json:"drained"`
 	Machine  string   `json:"machine"`
 	Where    string   `json:"where"` // here or remote; empty says nothing (#14354)
 	MaxLease int      `json:"max_lease_seconds"`
@@ -182,6 +189,7 @@ type resView struct {
 	Dirty           []resDirty `json:"dirty"`
 	Stats           *resStats  `json:"stats"`
 	Orphans         []resBusy  `json:"orphans"` // task #26883
+	Held            int        `json:"held"`
 	Holders         []resEntry `json:"holders"`
 	Queue           []resEntry `json:"queue"`
 }
@@ -321,6 +329,9 @@ func claimHowTo(name string) {
 }
 
 func printResource(v resView, me string) {
+	if v.Drained {
+		fmt.Println("DRAINED: no new grants; active holds finish")
+	}
 	where := ""
 	if v.Machine != "" {
 		where = " on " + v.Machine
@@ -331,7 +342,8 @@ func printResource(v resView, me string) {
 	if len(v.Members) > 0 {
 		where = " (pool of " + strings.Join(v.Members, ", ") + ")"
 	}
-	fmt.Printf("%s: %d of %d slot(s) held%s\n", plainText(v.Name), len(v.Holders), v.Slots, plainText(where))
+	held := max(v.Held, len(v.Holders)) // a pool counts the holds on its members too; an older server does not say
+	fmt.Printf("%s: %d of %d slot(s) held%s\n", plainText(v.Name), held, v.Slots, plainText(where))
 	for _, h := range v.Holders {
 		on := ""
 		if h.Machine != "" {
@@ -798,6 +810,8 @@ func resourceSimple(what string, rest []string) {
 func resourceDefine(rest []string) {
 	name := resourceName(rest, "define")
 	fs := flag.NewFlagSet("resource-define", flag.ContinueOnError)
+	drain := fs.Bool("drain", false, "stop new grants; active holds finish")
+	undrain := fs.Bool("undrain", false, "resume new grants")
 	slots := fs.Int("slots", 0, "how many may hold it at once")
 	machine := fs.String("machine", "", "where it is, for people to read")
 	here := fs.Bool("here", false, "a run through it happens on the machine this Coral is on (coral-board heavy run)")
@@ -807,8 +821,8 @@ func resourceDefine(rest []string) {
 	allow := fs.String("allow", "", "comma-separated agents that may claim it (default: everyone)")
 	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh epoch) and its rules: a few lines of plain text; required for a new resource")
 	weight := fs.Int("weight", 0, "its share when a pool spreads work: the cores lent to tests (default 1)")
-	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's runs at once, an Orchestrator's waits for the Operator's approval; "none" clears it`)
-	prelude := fs.String("prelude", "", `the Operator only, at this computer: shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
+	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's and the Orchestrator seat's run at once, another Orchestrator's waits for an approval; "none" clears it`)
+	prelude := fs.String("prelude", "", `the Operator at this computer, or the team's Orchestrator seat (Team settings: Orchestrator may set up resources): shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
 	overflow := fs.String("overflow-for", "", `comma-separated resources whose waiting claimants are told this one has a free slot (a box run by hand); "none" clears it`)
 	var facts, needs listFlag
 	fs.Var(&facts, "facts", `what the box can run, name=value (repeat for more): os=linux, go=1.26, cores=16`)
@@ -818,6 +832,11 @@ func resourceDefine(rest []string) {
 	var match listFlag
 	fs.Var(&match, "match", `a shell command that claims it by itself, such as "go test ./..." (repeat for more; the hook, off without one)`)
 	clihelp.ParseFlags(fs, rest[1:], func() string { return resourceUsageText })
+	if *drain && *undrain {
+		fmt.Fprintln(os.Stderr, "--drain or --undrain, not both")
+		exitFn(1)
+		return
+	}
 	if *here && *remote {
 		fmt.Fprintln(os.Stderr, "--here or --remote, not both")
 		exitFn(1)
@@ -834,6 +853,9 @@ func resourceDefine(rest []string) {
 		return
 	}
 	body := map[string]any{"slots": *slots, "machine": *machine, "max_lease_seconds": int(lease.Seconds())}
+	if *drain || *undrain {
+		body["drained"] = *drain
+	}
 	if *here {
 		body["where"] = "here"
 	} else if *remote {

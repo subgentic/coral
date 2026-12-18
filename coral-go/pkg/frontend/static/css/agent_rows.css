@@ -5,7 +5,7 @@
 :is(#live-sessions-list, #mobile-session-list) .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item.active, :is(#live-sessions-list, #mobile-session-list) .session-group-item.active:hover { background: color-mix(in srgb, var(--accent-dim) 20%, transparent); box-shadow: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .drag-grip, :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-status-line { display: none; }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-height: 21px; padding-inline-end: 16px; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-height: 21px; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-lg); font-weight: var(--fw-medium); line-height: 21px; color: var(--agent-name-rest); } /* a name at rest is quiet (the Operator 17:13Z, task #22179): only the selected row and an agent that needs you are bold */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label-name:not([style]), :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label .sln-head, :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label .sln-tail { color: inherit; font-weight: inherit; }
 /* the status mark sits one small step (6 px) in from the team's chevron and the name the same step in from the team's name (task #23884): --sb-name and --sb-dot from the list's edge, the touch values for the 44 px chevron */
@@ -167,13 +167,6 @@
 /* A folded team keeps the open agent's row (task #26402): one reached by a jump (search, a link, the URL) is in the list; the team's other rows stay folded. data-kids is has_flags.js's (F3), not a :has() */
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] { display: block; }
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] > li:not(.list-row-current) { display: none; } /* an id, as the row rule above: it out-ranks the row's display: block */
-/* #27636: revealing row actions preserves the name and every chip's box. */
-@media (hover: hover) and (pointer: fine) {
-    #live-sessions-list .session-group-item .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: inline-flex; visibility: hidden; }
-    #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { visibility: visible; }
-    #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip { display: inline-flex; }
-}
-/* The pin owns a fixed slot even when this row has no pin (#27636). */
 @media (max-width: 767px), (pointer: coarse) {
     #mobile-session-list .session-group-item .row-pin-mark { display: none; } /* the phone has the ⋯ menu (task #27667) */
 }

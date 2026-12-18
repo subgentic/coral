@@ -2,17 +2,8 @@
 
 Publish visual content to the **Agent UI** tab of your Coral session's sidebar.
 Publishing updates its badge without switching the user's current tab.
-Users can close panels with the × button. Closing hides the current revision in
-that browser; it does not delete the panel or its events. Home lists closed
-panels and selecting one restores it. A newly published revision appears again
-automatically.
-`coral-agent ui remove` remains the explicit deletion operation.
-
-Agent UI is a panel workspace: **Home** lists every panel published by the
-selected agent, including panels closed in this browser. Each currently open
-panel gets its own tab, so panels do not stack into one long sidebar. Select a
-panel tab to view it, or select a Home entry to open it. The workspace resets to
-Home when switching agents.
+Agent UI is a panel workspace: **Home** shows the panel request form and lists every panel published by the selected agent. Selecting a Home entry opens that panel in place (one panel is shown at a time so panels do not stack into one long sidebar). Clicking the × (**Close panel**) button returns to Home without deleting the panel or its events. A newly published revision reloads the panel if it is open, or updates its revision in Home and increments the tab badge.
+Locally, panels can be deleted with the panel's **Delete panel** button or `coral-agent ui remove`. The workspace resets to Home when switching agents.
 
 When a user asks to "publish" or "share" interactive content as an artifact, the
 Coral-visible way is an Agent UI panel (`coral-agent ui publish`). Static files
@@ -65,8 +56,8 @@ Expanding a panel currently reloads it; save important responses before expandin
 A session has at most **20 panels** and **32 MiB of HTML** in all (the HTML of the
 panel you replace is not counted twice). A publish past either is refused with
 `409` and a `code` of `panel_limit` or `panel_html_limit` and a `message` that
-says why (`coral-agent ui publish` prints it); remove a panel first. Updating a
-panel that exists always works.
+says why (`coral-agent ui publish` prints it); remove a panel first. Updating an existing panel does not count toward the 20-panel limit, but it
+still has to fit the per-panel and total HTML limits.
 
 Interactive HTML can return structured user input:
 
@@ -111,6 +102,10 @@ Example: `examples/agent-ui/workflow.html` in the repository demonstrates a diag
 and two choices. Publish it, click a choice in Coral, then read its events.
 
 ## HTTP API
+
+Panel IDs use 1–64 ASCII letters, digits, underscores or hyphens. A publish
+requires a title of 1–160 bytes after trimming, HTML of 1 byte–2 MiB, and a JSON
+request no larger than 3 MiB. Invalid IDs, titles, HTML or JSON return 400.
 
 All routes take `?session_id=YOUR_SESSION_ID`. Writing a panel (PUT) needs the
 agent's own session token; with a token, a `session_id` naming another session

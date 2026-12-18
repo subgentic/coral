@@ -156,6 +156,8 @@ type boardHandlerInbox struct {
 	needsYouSkills func(ctx context.Context) ([]NeedsYouItem, error)
 	// needsYouDeviceKeys lists the device keys a signed message added or raised in the last day (#20515 M4). Nil: none.
 	needsYouDeviceKeys func(ctx context.Context) ([]NeedsYouItem, error)
+	// needsYouTeamLaunches lists the linked teams a seat started in the last day (#27315). Nil: none.
+	needsYouTeamLaunches func(ctx context.Context) ([]NeedsYouItem, error)
 }
 
 // boardHandlerTasks holds the BoardHandler fields that only the tasks area (tasks.go, task_*, board_task_*, sessions_tasks, agent_tasks, completion_review) uses.

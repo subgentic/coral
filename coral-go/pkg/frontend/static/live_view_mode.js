@@ -1,6 +1,7 @@
 /* Live view mode: persisted Chat/Terminal choice, application and terminal prefetch. Moved from live_chat.js (#8353). */
 
 import { state } from './state.js';
+import { setTerminalToggleHint } from './terminal_leave_key.js';
 import { fitTerminal, refreshTerminal } from './xterm_renderer.js';
 import { loadXterm, xtermReady } from './vendor_loader.js';
 import { fireAgentView } from './agent_view.js';
@@ -8,6 +9,7 @@ import { browserLocal } from './safe_storage.js';
 import { syncJumpToLatest } from './chat_jump_latest.js';
 import { autosizeCommandInput } from './command_autosize.js';
 import { startLiveHistoryPoll, stopLiveHistoryPoll } from './live_history.js';
+import { importOnce } from './import_once.js';
 
 // ── Center view mode: terminal vs. chat ─────────────────────────────────
 // The transcript renders in the center pane in place of the terminal. The
@@ -64,7 +66,7 @@ export function applyLiveViewMode(override) {
     if (sw) {
         const to = mode === 'chat' ? 'terminal' : 'chat', word = 'Show ' + to;
         sw.hidden = !canChat;
-        sw.title = word;
+        setTerminalToggleHint(sw, word);
         sw.setAttribute('aria-label', word);
         const ic = sw.querySelector('.material-icons'); if (ic && ic.textContent !== to) ic.textContent = to;
         const tx = sw.querySelector('.live-view-switch-text'); if (tx && tx.textContent !== word) tx.textContent = word;
@@ -72,9 +74,10 @@ export function applyLiveViewMode(override) {
     // The header's one switch icon (task #26822): the view it goes to, hidden where the switch is not offered (a plain terminal).
     const swi = document.getElementById('live-view-switch-icon');
     if (swi) {
-        const to = mode === 'chat' ? 'Terminal' : 'Chat', word = `Switch to ${to}`, title = `${word} (Ctrl+\`)`;
+        const to = mode === 'chat' ? 'Terminal' : 'Chat', word = `Switch to ${to}`;
         swi.hidden = !canChat;
-        if (swi.title !== title) { swi.title = title; swi.setAttribute('aria-label', word); }
+        setTerminalToggleHint(swi, word);
+        if (swi.getAttribute('aria-label') !== word) swi.setAttribute('aria-label', word);
         swi.querySelector('.lvs-to-terminal').toggleAttribute('hidden', mode !== 'chat'); // an SVG element has no .hidden property
         swi.querySelector('.lvs-to-chat').toggleAttribute('hidden', mode === 'chat');
     }
@@ -85,6 +88,8 @@ export function applyLiveViewMode(override) {
         return startLiveHistoryPoll();
     } else {
         stopLiveHistoryPoll();
+        // the status line (its Chat switch) comes with the chat's first page, never drawn on a page opened in Terminal (task #27418)
+        if (canChat && !document.getElementById("chat-status-bar")) importOnce("./chat_status_bar.js").then(m => m.syncStatusBar(document.getElementById("live-history-messages"), state.currentSession, true), () => {});
         // The terminal is shown: it attaches now if it has not (sessions.js; no socket or xterm.js in Chat view).
         fireAgentView("coral:terminal-wanted");
         // The xterm canvas was hidden; refit now that it has a size again, and repaint it: a renderer that was hidden may not

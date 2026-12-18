@@ -464,7 +464,17 @@ func (h *Hook) BeforeRun(ctx context.Context, session, name, toolUseID, command 
 
 // RemoteCommand is command as `coral-board heavy run` runs it: one argument, which that command takes as a shell line. The agent's own line is quoted whole and never read or changed.
 func RemoteCommand(command string) string {
-	return "coral-board heavy run -- '" + strings.ReplaceAll(command, "'", `'\''`) + "'"
+	return remotePoolCommand("heavy", command)
+}
+
+// The hook has already chosen a pool: carry it through the handoff rather than
+// claiming the CLI's legacy default pool. Quote both values as shell arguments.
+func remotePoolCommand(pool, command string) string {
+	prefix := "coral-board heavy run"
+	if pool != "heavy" {
+		prefix += " --pool '" + strings.ReplaceAll(pool, "'", `'\''`) + "'"
+	}
+	return prefix + " -- '" + strings.ReplaceAll(command, "'", `'\''`) + "'"
 }
 
 // localRun is what a command that runs HERE on a granted slot is rewritten to (task #25358): a go test with no -timeout of its own gets Go's 10 minutes otherwise, and internal/server/routes needs 25 to 32. run is "" when
@@ -528,7 +538,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 			}
 			if ah := h.hold[key]; ah != nil && canRewrite {
 				h.runThereLocked(res, ah, agent, session, toolUseID, pattern)
-				return "", RemoteCommand(command)
+				return "", remotePoolCommand(res.Key, command)
 			}
 			h.event(HookEvent{Kind: "redirected", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
 			return redirection(res.Key, machine, h.o.ClaimWindow), ""
@@ -562,7 +572,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 				}
 				if canRewrite && where == whereRemote {
 					h.runThereLocked(res, ah, agent, session, toolUseID, pattern)
-					return "", RemoteCommand(command)
+					return "", remotePoolCommand(res.Key, command)
 				}
 				h.event(HookEvent{Kind: "redirected", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
 				return redirection(res.Key, machine, h.o.ClaimWindow), ""
@@ -611,8 +621,8 @@ func redirection(pool, machine string, window time.Duration) string {
 	if machine == "" {
 		machine = "a remote machine"
 	}
-	return fmt.Sprintf("Coral did NOT run this command here: the %s pool gave your slot on %s. Run the SAME command there with: coral-board heavy run -- <your command>   (one tool call; it runs there and gives the slot back when it ends). "+
-		"Your slot is kept for %d minutes. Do not retry the command here.", pool, machine, int(window/time.Minute))
+	return fmt.Sprintf("Coral did NOT run this command here: the %s pool gave your slot on %s. Run the SAME command there with: %s   (one tool call; it runs there and gives the slot back when it ends). "+
+		"Your slot is kept for %d minutes. Do not retry the command here.", pool, machine, remotePoolCommand(pool, "<your command>"), int(window/time.Minute))
 }
 
 // Where a pool's slot is, as the hook acts on it (#14354): not a pool member's slot at all (whereNone), a member defined here, one defined remote, or one whose definition says nothing (whereUnknown): the
@@ -871,6 +881,9 @@ func (h *Hook) sweepLocked(snap map[string][]string) {
 		}
 		openCall := len(ah.calls) > 0 && (ah.remote || now.Sub(ah.granted) <= lease) // a call that never reported its end holds the claim for the first lease only: a renewal never passes it without the work still running (#13743)
 		if openCall || h.startedWorkRuns(ah, st.Resource, snap) {
+			if !e.Lease.IsZero() && e.Lease.Sub(now) > lease/2 { // a lease with more than half left is not extended: each renewal is a write (#27680)
+				continue
+			}
 			_, _ = h.m.Queue().Renew(k.resource, k.agent)
 			continue
 		}

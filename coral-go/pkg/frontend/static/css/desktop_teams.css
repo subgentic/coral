@@ -73,6 +73,7 @@
  .pt-needs-inline { color: Highlight; }
  .pt-working-count, .desktop-team-pulse .pt-muted-seg { color: CanvasText; }
  .desktop-team-row.is-selected, .desktop-team-choice [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+ .desktop-team-choice [aria-pressed="true"]:focus-visible { outline-width: 4px; } /* The selected edge outranks the focus ring: thicker says both (#27160). */
 }
 /* A folded team's pinned agents, one short row each under the team row (task #27639): the pin, the name, the state word; a click opens the agent. The row look (height, radius, hover, focus ring) is .list-row's; indented to the team name's edge. */
 @media (min-width: 640px) {

@@ -52,6 +52,22 @@ const SIGNED_OUT = `(() => { const R = window.fetch; window.fetch = async functi
         const big = await ev(`(() => { const w = document.querySelector('#live-history-messages .pending-queued'); return { h: w.getBoundingClientRect().height, items: [...w.querySelectorAll('.chat-bubble.pending')].map(b => b.getBoundingClientRect().height) }; })()`);
         assert.ok(big.items.every(h => h <= 72), `at 200% each queued message is one line (${JSON.stringify(big.items)})`);
         assert.ok(big.h <= 160, `at 200% two queued messages with their count take under 160 px (${big.h} px; at 100% they took 103 px before and the pane is only 182 px)`);
+        // A UI panel request has its own Coral notice row, alongside the two human messages (#27458).
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+        const mixed = await ev(`import(${S} + 'pending_messages.js').then(m => {
+            document.documentElement.style.fontSize = '16px';
+            m.addPendingMessage('rep-id', '[Coral UI panel request preview] Show the chart');
+            const group = document.querySelector('#live-history-messages .pending-queued');
+            const notice = group.querySelector('.chat-system.pending');
+            return {
+                count: group.querySelector('.pending-count')?.innerText,
+                notice: notice?.querySelector('.chat-system-text').getBoundingClientRect().height > 0,
+                label: getComputedStyle(notice.querySelector('.pending-label')).display,
+            };
+        })`);
+        assert.equal(mixed.count, '3 waiting for the agent');
+        assert.ok(mixed.notice, 'the queued Coral notice remains visible');
+        assert.equal(mixed.label, 'none', 'at 390 the count replaces the waiting label on the Coral notice too');
         console.log('PASS phone sign-in note and queued messages at 100% and 200% text');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

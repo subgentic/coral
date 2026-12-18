@@ -8,11 +8,7 @@ described in [Task Workflows](task-workflows.md).
 
 Each job launches an agent in a per-run git worktree, sends it a prompt, and monitors it until completion.
 
-> **Known defect — jobs fail on the documented default.** `base_branch` defaults to `main`,
-> and `git worktree add <dir> main` is rejected when `main` is checked out in your repo, so
-> **every run fails** with `fatal: 'main' is already used by worktree at ...`. Set
-> `base_branch` to a branch that is not checked out anywhere. See
-> [Worktrees](#worktrees) below. Jobs appear in the **Jobs** sidebar in the Coral dashboard, separate from persistent live sessions.
+Jobs appear under **Automations > Running now** and **Recent runs** in the Coral dashboard, separate from persistent live sessions.
 
 This page documents the one-shot Tasks API surface. Coral uses "job" for the UI concept and "task" for the REST paths:
 
@@ -42,13 +38,13 @@ Queues a new agent task. Returns immediately — all work (worktree creation, ag
 |---|---|---|---|
 | `prompt` | string | **required** | The instruction sent to the agent. |
 | `repo_path` | string | **required** | Absolute path to the git repository. |
-| `agent_type` | string | `"claude"` | Agent to use (`claude`, `codex`, `agy` (Antigravity), or `pi`). **In v1.0.8 any other value silently falls back to `claude`** — fixed in the repo (unreleased), where an unknown value is rejected. Omitting the field still means `claude`. |
+| `agent_type` | string | `"claude"` | Agent to use (`claude`, `codex`, `agy` (Antigravity; alias `gemini`), `pi`, `opencode`, `hermes`, or `terminal`). Unknown values are rejected. Omitting the field uses `claude`. |
 | `base_branch` | string | `"main"` | Branch to create the worktree from. |
-| `create_worktree` | bool | `true` | Create a fresh git worktree **per run** (`<repo>_task_run_<runID>`). Unlike team launches, jobs are designed to be isolated from each other — but see the defect note above. |
+| `create_worktree` | bool | `true` | Create a fresh git worktree **per run** (a run-specific path under the Coral data directory). Each run uses a unique `coral/job-run-<run_id>` branch based on `base_branch`. |
 | `cleanup_worktree` | bool | `true` | Remove the worktree when the run finishes. |
 | `max_duration_s` | int | `3600` | Timeout in seconds. After this the agent is killed and the run is recorded as `killed` (`timeout`). |
 | `flags` | string | `""` | Extra CLI flags passed to the agent. |
-| `display_name` | string | `null` | Label shown in the UI. Defaults to `Task #<run_id>`. |
+| `display_name` | string | `null` | Label shown in the UI. Defaults to `Job run <run_id>`. |
 | ~~`webhook_url`~~ | | | Not supported: Coral doesn't send webhooks, and a request with one is refused with 400. |
 | ~~`max_auto_accepts`~~ | | | Not supported: auto-accept has no count (it is the agent's permission flag), and a request with the field is refused with 400. |
 | `auto_accept` | bool | `false` | Adds the agent's permission flag so the run does not stop at permission prompts: `--permission-mode auto` for Claude, `--full-auto` for Codex, and for Antigravity, agy and Gemini `--permission-mode auto`, which becomes agy's own `--mode auto` only where that agy lists it (otherwise the run asks) and never the skip flag; a permission flag in `flags` is kept as it is. |
@@ -79,7 +75,7 @@ curl -H "Authorization: Bearer $(coral api-key)" -X POST http://localhost:8420/a
 |---|---|---|
 | 400 | `{"error": "'prompt' is required"}` | Missing `prompt` field. |
 | 400 | `{"error": "'repo_path' is required"}` | Missing `repo_path` field. |
-| 400 | `{"error": "repo_path '...' does not exist"}` | Path is not a directory. |
+| 400 | `{"error": "repo_path is not an existing directory"}` (or `"repo_path is not a git repository"`) | Path does not exist, is not a directory, or is not a git repository (when creating a worktree). |
 | 429 | `{"error": "Concurrent task limit reached (max: 5). Try again later."}` | At capacity. |
 
 ---
@@ -99,7 +95,7 @@ GET /api/tasks/runs/{run_id}
   "trigger_type": "api",
   "session_id": "a1b2c3d4-...",
   "display_name": "Signup validation",
-  "worktree_path": "/home/user/myproject_task_run_42",
+  "worktree_path": "/home/user/.coral/worktrees/job-run-42-myproject",
   "scheduled_at": "2025-03-11T10:00:00+00:00",
   "started_at": "2025-03-11T10:00:05+00:00",
   "finished_at": null,
@@ -133,7 +129,7 @@ GET /api/tasks/runs/{run_id}
 
 A launch that fails for another reason (the worktree could not be made, the CLI is not signed in) is `failed` with that reason's own words in `exit_reason` and `error_msg`.
 
-Returns `{"error": "Run not found"}, 404` if the run_id doesn't exist.
+Returns `{"error": "run not found"}, 404` if the run_id doesn't exist.
 
 ---
 
@@ -167,12 +163,16 @@ Returns recent API-triggered runs (excludes cron-scheduled runs).
 |---|---|---|---|
 | `limit` | int | `50` | Max results (1–200). |
 | `status` | string | `null` | Filter by status. |
+| `cursor` | string | `null` | Pagination cursor returned as `next_cursor`. |
 
 ### Response
 
 ```json
 {
-  "runs": [{ /* same shape as poll response */ }]
+  "runs": [{ /* same shape as poll response */ }],
+  "total": 42,
+  "has_more": false,
+  "next_cursor": ""
 }
 ```
 
@@ -206,7 +206,7 @@ POST /api/tasks/run
        |
        |  (background)
        v
-  [worktree creation] ──── git worktree add <repo>_task_run_<id> <branch>
+  [worktree creation] ──── git worktree add <data-dir>/worktrees/job-run-<id>-<repo> -b coral/job-run-<id> <base_branch>
        |                    failure → failed
        v
   [agent launch] ──── new tmux session with agent CLI
@@ -238,17 +238,7 @@ run id:
 - **Name**: a run without a `display_name` is called `Job run <run_id>` (not `Task #N`, which is
   how board tasks are numbered)
 - **Cleanup**: Removed automatically when the run finishes (unless `cleanup_worktree: false`)
-Set `create_worktree: false` to run the agent directly in `repo_path` — useful for tasks that
-don't modify files, and currently the only configuration that works without changing
-`base_branch`.
-
-> **Verified 2026-08-28 against v1.0.8.** With `base_branch: "main"` (the default) every run
-> fails at worktree creation and the agent never starts. With `base_branch` set to a branch
-> that is not checked out anywhere, the per-run worktree is created, the agent launches, and
-> cleanup removes it — but the run is still recorded `killed` / `timeout` rather than
-> `completed`, because an interactive agent does not exit on its own.
-
-Set `create_worktree: false` to run the agent directly in `repo_path` — useful for tasks that don't modify files.
+Set `create_worktree: false` to run the agent directly in `repo_path`; in this mode no worktree branch is created.
 
 ---
 

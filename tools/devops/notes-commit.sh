@@ -40,3 +40,15 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 GIT_COMMITTER_NAME='DevOps Engineer' GIT_COMMITTER_EMAIL=devops-engineer@example.invalid \
   git -c user.name='DevOps Engineer' -c user.email=devops-engineer@example.invalid commit -q -a -m "$MSG"
 git log -1 --format='%h %an|%ae|%cn|%ce %s'
+# Flake tasks (task #27573): a suite that passed only on its retry no longer fails cdp-gate, so its task is filed here, before every tag, from the gated
+# commit's newest push run of cdp-gate (tools/devops/file-flake-tasks.sh; an open task with the same title is not filed twice). Best effort: it never
+# stops the release. CORAL_FILE_FLAKES=0 turns it off (the script's test, which has no network).
+if [ "${CORAL_FILE_FLAKES:-1}" != 0 ] && command -v gh >/dev/null 2>&1 && command -v coral-board >/dev/null 2>&1; then
+  RUN="$(gh run list --workflow cdp-gate.yml --commit "$GATED" --event push --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
+  if [[ "$RUN" =~ ^[0-9]+$ ]]; then
+    rc=0; bash "$(dirname "$0")/file-flake-tasks.sh" "$RUN" || rc=$?
+    case "$rc" in 0) echo "flake tasks: none in cdp-gate run $RUN" ;; 3) echo "flake tasks: filed for cdp-gate run $RUN (see above)" ;; *) echo "flake tasks: NOT filed (exit $rc); run tools/devops/file-flake-tasks.sh $RUN by hand" >&2 ;; esac
+  else
+    echo "flake tasks: no cdp-gate push run found on $GATED; run tools/devops/file-flake-tasks.sh <run> by hand" >&2
+  fi
+fi

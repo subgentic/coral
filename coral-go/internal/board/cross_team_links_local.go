@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 )
 
 // Same-computer team links (#9893, the design note of #9875): a link is an entry {server: "local", cross_team_id: <sender>} on the TARGET board's cross_team_allowed list, one direction per
@@ -17,6 +18,8 @@ type LocalLinkEdit struct {
 	Target string        // the board whose list changes (its id)
 	Sender AllowedSender // the sender on this Coral: Server is forced to LocalServer; Files is the grant (nil leaves an existing entry's as it is, and a new entry's absent)
 	Remove bool
+	// launched marks the entry as written by a team launch (#27312). Unexported: no route can set it; Sender.Launched is never read.
+	launched bool
 }
 
 // LocalLinkChange is one board's list before and after an ApplyLocalLinks, for the audit log.
@@ -89,11 +92,12 @@ func (s *Store) ApplyLocalLinks(ctx context.Context, edits []LocalLinkEdit, self
 			if l := CleanClaimedLabel(e.Sender.Label); l != "" {
 				list[at].Label = l
 			}
+			list[at].Launched = list[at].Launched || e.launched
 		default:
 			if len(list) >= MaxAllowedSenders {
 				return nil, ErrLinkListFull
 			}
-			n := AllowedSender{Server: LocalServer, CrossTeamID: e.Sender.CrossTeamID, Label: CleanClaimedLabel(e.Sender.Label)}
+			n := AllowedSender{Server: LocalServer, CrossTeamID: e.Sender.CrossTeamID, Label: CleanClaimedLabel(e.Sender.Label), Launched: e.launched}
 			if e.Sender.Files != nil {
 				v := *e.Sender.Files
 				n.Files = &v
@@ -163,4 +167,88 @@ func (s *Store) BoardsListing(ctx context.Context, senderID string) ([]LocalLink
 		}
 	}
 	return out, nil
+}
+
+// LinkLaunchedTeams writes the link a team launch makes (#27312): both entries, files off, both marked launched, in one transaction, and each logged on its board as actor's edit. Only the launch route calls it,
+// before the first member starts: when it fails no entry is written and nothing should be started. Both boards must exist.
+func (s *Store) LinkLaunchedTeams(ctx context.Context, parent, child, actor string) error {
+	if parent == "" || child == "" || parent == child {
+		return errors.New("a launch link needs two different teams")
+	}
+	// Only a team that parent's launch reserved (ReserveTeamChild) is linked this way: never two teams that already existed (#27313, Security's note on #27312).
+	if recorded, ok, err := s.TeamParent(ctx, child); err != nil {
+		return err
+	} else if !ok || recorded != parent {
+		return fmt.Errorf("%w: %q was not started by %q", ErrNotLaunchedTeam, child, parent)
+	}
+	parentID, ok, err := s.CrossTeamID(ctx, parent)
+	if err != nil || !ok {
+		return fmt.Errorf("team %q has no cross-team id to link: %w", parent, errors.Join(err, errNoCrossTeamID))
+	}
+	childID, ok, err := s.CrossTeamID(ctx, child)
+	if err != nil || !ok {
+		return fmt.Errorf("team %q has no cross-team id to link: %w", child, errors.Join(err, errNoCrossTeamID))
+	}
+	off := false
+	changes, err := s.ApplyLocalLinks(ctx, []LocalLinkEdit{
+		{Target: child, Sender: AllowedSender{CrossTeamID: parentID, Label: parent, Files: &off}, launched: true},
+		{Target: parent, Sender: AllowedSender{CrossTeamID: childID, Label: child, Files: &off}, launched: true},
+	}, map[string]string{parent: parentID, child: childID})
+	if err != nil {
+		return err
+	}
+	for _, c := range changes {
+		before, _ := json.Marshal(nonNilList(c.Before))
+		after, _ := json.Marshal(nonNilList(c.After))
+		if err := s.AppendEditLog(ctx, c.Target, actor, settingCrossTeamAllowed, string(before), string(after)); err != nil {
+			log.Printf("board: could not log the launch link of %q: %v", c.Target, err)
+		}
+	}
+	return nil
+}
+
+var errNoCrossTeamID = errors.New("no such team")
+
+// ErrNotLaunchedTeam is a launch link asked for between teams whose launch record does not say one started the other.
+var ErrNotLaunchedTeam = errors.New("not a team this team started")
+
+// UnlinkLaunchedTeams takes back LinkLaunchedTeams for a launch that started nobody: both entries go, and each changed list is logged. It takes the ids the link was written with, since the child's board may be gone.
+func (s *Store) UnlinkLaunchedTeams(ctx context.Context, parent, parentID, child, childID, actor string) error {
+	changes, err := s.ApplyLocalLinks(ctx, []LocalLinkEdit{
+		{Target: child, Sender: AllowedSender{CrossTeamID: parentID}, Remove: true},
+		{Target: parent, Sender: AllowedSender{CrossTeamID: childID}, Remove: true},
+	}, map[string]string{parent: parentID, child: childID})
+	if err != nil {
+		return err
+	}
+	for _, c := range changes {
+		before, _ := json.Marshal(nonNilList(c.Before))
+		after, _ := json.Marshal(nonNilList(c.After))
+		if err := s.AppendEditLog(ctx, c.Target, actor, settingCrossTeamAllowed, string(before), string(after)); err != nil {
+			log.Printf("board: could not log the removal of the launch link of %q: %v", c.Target, err)
+		}
+	}
+	return nil
+}
+
+// LaunchedPair reports whether from and target are linked by a team launch: EACH board's list holds the other's entry marked launched, so removing either entry (the Messaging tab, coral-board unlink) ends it.
+// It says nothing about the teams' switches; a caller still refuses a team the Operator turned off. Anything that cannot be read is not a pair.
+func (s *Store) LaunchedPair(ctx context.Context, from, target string) bool {
+	marked := func(board, sender string) bool {
+		id, ok, err := s.CrossTeamID(ctx, sender)
+		if err != nil || !ok {
+			return false
+		}
+		settings, err := s.GetBoardSettings(ctx, board)
+		if err != nil {
+			return false
+		}
+		for _, e := range settings.CrossTeamAllowed {
+			if e.Server == LocalServer && e.CrossTeamID == id {
+				return e.Launched
+			}
+		}
+		return false
+	}
+	return from != target && marked(target, from) && marked(from, target)
 }

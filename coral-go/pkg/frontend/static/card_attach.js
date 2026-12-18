@@ -121,17 +121,29 @@ function checkAgain(card, sid) {
     const session = (state.liveSessions || []).find(x => x.session_id === sid), container = card.parentElement;
     if (!session || !container) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'cni-link cni-reread'; b.textContent = 'Check again';
-    b.addEventListener('click', async () => {
-        b.disabled = true; b.textContent = 'Checking\u2026';
-        let found = false;
+    const read = async () => {
         try {
             const resp = await serverFetch(sessionServer(session), `/api/sessions/live/${encodeURIComponent(session.name)}/chat?${new URLSearchParams({ after: '0', limit: '1', session_id: sid, agent_type: session.agent_type || '' })}`);
             const po = resp.ok ? (await resp.json().catch(() => null) || {}).prompt_options : null;
-            if (po && (po.options || []).length) { found = true; setPrompt(sid, po); }
-        } catch { /* said below: nothing was read */ }
+            if (po && (po.options || []).length) { setPrompt(sid, po); return true; }
+        } catch { /* nothing was read */ }
+        return false;
+    };
+    b.addEventListener('click', async () => {
+        b.disabled = true; b.textContent = 'Checking\u2026';
+        const found = await read();
         syncNeedsInputCard(container, session);
         announcePrompt(found ? 'The question is shown again.' : 'Still nothing to answer here. Use the terminal.');
         b.disabled = false; b.textContent = 'Check again';
     });
+    // The choices are usually on the terminal a moment after the card: read for them now rather than at the chat's next poll, once per card (#27521).
+    if (card.dataset.looked !== card.dataset.key) (async () => {
+        card.dataset.looked = card.dataset.key;
+        for (const wait of [0, 300, 700]) {
+            await new Promise(r => setTimeout(r, wait));
+            if (!card.isConnected || promptOptionsBySession.get(sid)?.options.length) return;
+            if (await read()) return syncNeedsInputCard(container, session);
+        }
+    })();
     hint.after(b);
 }

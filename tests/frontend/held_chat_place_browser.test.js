@@ -63,6 +63,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
     release();await sending;await frame();movedOnSend=Math.abs(pane.scrollHeight-pane.clientHeight-pane.scrollTop)<=1&&window.__qaState.autoScroll;
     h.syncQueuedFromRow({session_id:'place-id',held_messages:null});
     window.fetch=fetch; input.value='draft stays';input.focus();input.setSelectionRange(3,3);
+    // Queue changes preserve a reader's place; the earlier send deliberately enabled following.
+    window.__qaState.autoScroll=false;pane.scrollTop=900;
     await frame(); anchor=[...pane.children].find(r=>r.getBoundingClientRect().bottom>pane.getBoundingClientRect().top+40); before=read();
 
     for(let id=1;id<=3;id++){h.noteHeld('place-id',id,'held note '+id,100+id);await frame();samples.push(read());}
@@ -138,7 +140,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
     class FakeWS {
         static OPEN=1;static CONNECTING=0;static CLOSING=2;static CLOSED=3;
         constructor(url){this.url=String(url);this.readyState=1;socket=this;this.frames=[];}
-        send(raw){this.frames.push(JSON.parse(raw));}
+        send(raw){
+            const frame=JSON.parse(raw);
+            if(frame.type==='composer_send')this.draftAtSend=input.value;
+            this.frames.push(frame);
+        }
         close(){this.readyState=3;}
     }
     window.WebSocket=FakeWS;window.connectTerminalWs('place','claude','place-id','local');
@@ -149,6 +155,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         const promise=c.sendCommand();let sent;
         for(let i=0;i<100&&!sent;i++){await frame();sent=socket.frames.slice(start).find(f=>f.type==='composer_send');}
         if(!sent)throw Error('no composer socket frame');
+        if(socket.draftAtSend!==text)throw Error('composer cleared before socket dispatch');
         const provisional=input.value===''&&!!pane.querySelector('.pending-sending');
         const reply=type=>socket.onmessage({data:JSON.stringify({type,id:sent.id,session_id:'place-id',sessionId:'place-id',held_id:700+sent.id,heldId:700+sent.id,error:'Other messages are still being sent.',code:'agent_busy',not_sent:true})});
         reply(outcome==='refused'?'terminal_input_failed':outcome==='held'?'terminal_input_held':'terminal_input_ack');

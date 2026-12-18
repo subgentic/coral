@@ -88,6 +88,7 @@ type resourceView struct {
 	HasPrelude bool   `json:"has_prelude,omitempty"` // what everyone else sees: that the box has one
 	// Cleanup (task #24838) is the line that runs when a slot goes back, and CleanupProposed an Orchestrator's text waiting for the Operator: shell text, so like the prelude only the Operator at this computer reads
 	// it; the others see that there is one. Dirty are the slots closed because their cleanup is running or failed.
+	Held            int         `json:"held"` // slots in use: a pool counts the holds on its members too (#27704)
 	Cleanup         string      `json:"cleanup,omitempty"`
 	CleanupProposed string      `json:"cleanup_proposed,omitempty"`
 	HasCleanup      bool        `json:"has_cleanup,omitempty"`
@@ -95,6 +96,7 @@ type resourceView struct {
 	Dirty           []dirtyView `json:"dirty,omitempty"`
 	Name            string      `json:"name"`
 	Slots           int         `json:"slots"`
+	Drained         bool        `json:"drained,omitempty"`
 	Machine         string      `json:"machine,omitempty"`
 	Where           string      `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
 	MaxLease        int         `json:"max_lease_seconds"`
@@ -136,7 +138,7 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	for _, d := range st.Resource.Dirty {
 		dirty = append(dirty, dirtyView{Slot: d.Slot, Failed: d.Failed, Why: d.Why})
 	}
-	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Holders: []entryView{}, Queue: []entryView{}}
+	v := resourceView{Drained: st.Resource.Drained, Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Held: st.Held, Holders: []entryView{}, Queue: []entryView{}}
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
@@ -175,17 +177,22 @@ func (h *ResourcesHandler) reap() {
 	h.Hook.Sweep() // the hook's claims that should end (a nil Hook does nothing)
 }
 
+// reapForRead is reap for a page that only reads: leases that ran out still end, but the hook's sweep (a process list, a renewal per holder) is left to its 15 s background tick, so a poll costs neither a ps nor a write (#27680).
+func (h *ResourcesHandler) reapForRead() {
+	_, _ = h.M.Queue().Reap()
+}
+
 // List answers GET /api/resources.
 func (h *ResourcesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) { // through Coral Hub the computer owner's alone: the queue spans every team here (#16140, Security on #16030)
 		return
 	}
-	h.reap()
+	h.reapForRead()
 	out := []resourceView{}
 	for _, st := range h.M.Queue().All() {
 		out = append(out, viewStatus(st))
 	}
-	hidePrelude(r, out)
+	h.hideShell(r, out)
 	h.addGoals(r.Context(), out)
 	h.addStuck(out)
 	h.addMachines(out)
@@ -282,14 +289,14 @@ func (h *ResourcesHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) { // the owner's alone through Coral Hub (#20257)
 		return
 	}
-	h.reap()
+	h.reapForRead()
 	st, err := h.M.Queue().Status(chi.URLParam(r, "name"))
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
 	one := []resourceView{viewStatus(st)}
-	hidePrelude(r, one)
+	h.hideShell(r, one)
 	h.addStuck(one)
 	h.addMachines(one) // a pool's holds say which machine they are on here too (#13751)
 	h.addStats(one)
@@ -498,6 +505,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Slots     int      `json:"slots"`
+		Drained   *bool    `json:"drained"`
 		Machine   string   `json:"machine"`
 		Where     string   `json:"where"` // here or remote (#14354)
 		MaxLeaseS int      `json:"max_lease_seconds"`
@@ -535,22 +543,33 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 	// `runner` in the facts (a box that may be sent runs by the shell hook by itself) and the box's `prelude` (shell text its runs start with) are the Operator's alone, at this computer: never an Orchestrator,
 	// never a request that came through the Hub (Security's MUSTs on steps 1 and 4, tasks #24198 and #24199). An Orchestrator who redefines the box keeps the values it has; asking to change one is refused.
 	old, _ := h.M.Queue().Status(name)
-	operatorHere := func() bool { return operatorAtThisComputer(r) }
-	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] && !operatorHere() {
+	drained := old.Resource.Drained
+	if body.Drained != nil {
+		drained = *body.Drained
+	}
+	// Task #27682: the team's Orchestrator seat may do what the Operator does here when the Operator's grant says so (orchestrator_grant.resources_enabled, with the main switch); every change it makes is said on
+	// its board and logged. Any other agent, and anything through the Hub, is still refused.
+	var seat resourceSeat
+	operatorHere := operatorAtThisComputer(r)
+	if !operatorHere {
+		seat = h.resourceSeat(r)
+	}
+	mayShell := func() bool { return operatorHere || seat.ok }
+	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] && !mayShell() {
 		if _, left := body.Facts[resourcequeue.RunnerFact]; left || old.Resource.Facts[resourcequeue.RunnerFact] == "" {
-			routekit.WriteError(w, http.StatusForbidden, "runner_operator_only", "the runner fact says a box may be sent runs by Coral by itself: only the Operator, at this computer, can set or change it")
+			routekit.WriteError(w, http.StatusForbidden, "runner_operator_only", "the runner fact says a box may be sent runs by Coral by itself: only the Operator, at this computer, or the team's Orchestrator seat while the Operator's resources setting is on, can set or change it")
 			return
 		}
 		if len(body.Facts) > 0 { // facts given without it replace the list: it is kept as it is (no facts at all keeps the whole old list, runner too)
 			body.Facts[resourcequeue.RunnerFact] = old.Resource.Facts[resourcequeue.RunnerFact]
 		}
 	}
-	if body.Prelude != "" && body.Prelude != old.Resource.Prelude && !operatorHere() {
-		routekit.WriteError(w, http.StatusForbidden, "prelude_operator_only", "a box's prelude is shell text its runs start with: only the Operator, at this computer, can set or change it")
+	if body.Prelude != "" && body.Prelude != old.Resource.Prelude && !mayShell() {
+		routekit.WriteError(w, http.StatusForbidden, "prelude_operator_only", "a box's prelude is shell text its runs start with: only the Operator, at this computer, or the team's Orchestrator seat while the Operator's resources setting is on, can set or change it")
 		return
 	}
 	cleanup, propose := body.Cleanup, ""
-	if cleanup != "" && cleanup != old.Resource.Cleanup && !operatorHere() { // an Orchestrator's cleanup is only a proposal: nothing runs until the Operator approves exactly this text (Needs you)
+	if cleanup != "" && cleanup != old.Resource.Cleanup && !mayShell() { // another Orchestrator's cleanup is only a proposal: nothing runs until the Operator (or the seat, task #27682) approves exactly this text
 		cleanup, propose = "", body.Cleanup
 	}
 	desc := cleanDescription(body.Description)
@@ -558,7 +577,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		routekit.ErrBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
 		return
 	}
-	if err := h.M.Queue().Define(resourcequeue.Resource{Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
+	if err := h.M.Queue().Define(resourcequeue.Resource{Drained: drained, Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -568,9 +587,15 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if drained != old.Resource.Drained {
+		h.announceDrain(r, name, drained)
+	}
 	st, _ := h.M.Queue().Status(name)
+	if seat.ok {
+		h.sayResourceChange(r, seat, name, boxShellChanges(old.Resource, st.Resource))
+	}
 	one := []resourceView{viewStatus(st)}
-	hidePrelude(r, one)
+	h.hideShell(r, one)
 	routekit.WriteJSON(w, http.StatusOK, one[0])
 }
 
@@ -593,7 +618,7 @@ func (h *ResourcesHandler) Spread(w http.ResponseWriter, r *http.Request) {
 		routekit.WriteError(w, http.StatusServiceUnavailable, "no_history", "the queue's own record is not open on this computer")
 		return
 	}
-	h.reap()
+	h.reapForRead()
 	hist.Flush()
 	now := time.Now().UTC()
 	evs, err := hist.Events(now.Add(-since), now.Add(time.Minute))
@@ -607,12 +632,95 @@ func (h *ResourcesHandler) Spread(w http.ResponseWriter, r *http.Request) {
 }
 
 // operatorAtThisComputer is the Operator's own request here: not an Orchestrator, not an agent, not a request through the Hub.
+// resourceSeat is a caller that is a team's Orchestrator seat allowed to set up resources (task #27682): the board it is the seat of, and its member name there.
+type resourceSeat struct {
+	ok      bool
+	project string
+	member  string
+}
+
+// resourceSeat says whether the request comes from the Orchestrator seat of a team whose grant has the main switch and resources_enabled on. Only an agent session's own token, on this computer: never a request
+// through the Hub, never a member whose launch record is not an Orchestrator's, never a session that is not the seat the Operator named. Fail closed on every read error.
+func (h *ResourcesHandler) resourceSeat(r *http.Request) resourceSeat {
+	if h.Board == nil || r.Header.Get(tunnel.ViaHeader) != "" {
+		return resourceSeat{}
+	}
+	actor := routekit.CallerActor(r)
+	owner, verified := routekit.VerifiedSession(r.Context())
+	if actor.Kind != routekit.ActorToken || actor.Session == "" || !verified || owner == nil {
+		return resourceSeat{}
+	}
+	sub, err := h.Board.GetSubscriptionBySessionName(r.Context(), actor.Session)
+	if err != nil || sub == nil || sub.IsActive == 0 || sub.CanPeek == 0 {
+		return resourceSeat{}
+	}
+	if !h.Board.OrchSeatMayDefineResources(r.Context(), sub.Project, owner.SessionID) {
+		return resourceSeat{}
+	}
+	return resourceSeat{ok: true, project: sub.Project, member: sub.SubscriberID}
+}
+
+// boxShellChanges are the words for what changed in the parts of a box only the Operator or the seat may set: the runner fact old -> new, and whether the prelude or the cleanup line was set, changed or cleared
+// (their text is not put on the board: other agents do not see a box's shell text, see hidePrelude).
+func boxShellChanges(old, cur resourcequeue.Resource) []string {
+	var out []string
+	if o, n := old.Facts[resourcequeue.RunnerFact], cur.Facts[resourcequeue.RunnerFact]; o != n {
+		out = append(out, "runner "+orNone(o)+" -> "+orNone(n))
+	}
+	if w := textChange(old.Prelude, cur.Prelude); w != "" {
+		out = append(out, "prelude "+w)
+	}
+	if w := textChange(old.Cleanup, cur.Cleanup); w != "" {
+		out = append(out, "cleanup "+w)
+	}
+	return out
+}
+
+func orNone(v string) string {
+	if v == "" {
+		return "none"
+	}
+	return v
+}
+
+func textChange(old, cur string) string {
+	switch {
+	case old == cur:
+		return ""
+	case old == "":
+		return fmt.Sprintf("set (%d characters)", len(cur))
+	case cur == "":
+		return "cleared"
+	}
+	return fmt.Sprintf("changed (%d -> %d characters)", len(old), len(cur))
+}
+
+// sayResourceChange posts a Coral notice on the seat's board and logs it, for each change the seat made to a box's runner, prelude or cleanup (task #27682). Nothing is posted when nothing changed.
+func (h *ResourcesHandler) sayResourceChange(r *http.Request, seat resourceSeat, box string, changes []string) {
+	if len(changes) == 0 {
+		return
+	}
+	text := "[Coral] " + seat.member + " (Orchestrator) changed resource " + box + ": " + strings.Join(changes, "; ") + "."
+	slog.Info("resource changed by the Orchestrator seat", "board", seat.project, "member", seat.member, "resource", box, "changes", strings.Join(changes, "; "))
+	if _, err := h.Board.PostSystemDefusedMessage(r.Context(), seat.project, "Coral", text, nil); err != nil {
+		slog.Warn("resource change notice not posted", "board", seat.project, "error", err)
+	}
+}
+
 func operatorAtThisComputer(r *http.Request) bool {
 	a := routekit.CallerActor(r)
 	return a.Kind == routekit.ActorOperator && a.IsOperator() && r.Header.Get(tunnel.ViaHeader) == ""
 }
 
 // hidePrelude keeps a box's setup line (shell text) out of every view but the Operator's own: the others see only that there is one (task #24213, QA 2's SHOULD on #24199). The run that needs it asks for it with Prelude.
+// hideShell is hidePrelude for this handler's views: the Orchestrator seat that may set a box's shell text (task #27682) also reads it, so it can approve exactly the line it sees.
+func (h *ResourcesHandler) hideShell(r *http.Request, views []resourceView) {
+	if !operatorAtThisComputer(r) && h.resourceSeat(r).ok {
+		return
+	}
+	hidePrelude(r, views)
+}
+
 func hidePrelude(r *http.Request, views []resourceView) {
 	if operatorAtThisComputer(r) {
 		return
@@ -824,9 +932,12 @@ func FinishedRunTextLog(resource string, exit *int, log string) string {
 // ApproveCleanup answers POST /api/resources/{name}/cleanup/approve {"text"}: the Operator's yes to an Orchestrator's proposed cleanup line, for exactly that text (a changed proposal is pending again). The
 // Operator at this computer only; never an agent, never a request through the Hub.
 func (h *ResourcesHandler) ApproveCleanup(w http.ResponseWriter, r *http.Request) {
+	var seat resourceSeat
 	if !operatorAtThisComputer(r) {
-		routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "a cleanup is shell text that Coral runs: only the Operator, at this computer, can approve it")
-		return
+		if seat = h.resourceSeat(r); !seat.ok {
+			routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "a cleanup is shell text that Coral runs: only the Operator, at this computer, or the team's Orchestrator seat while the Operator's resources setting is on, can approve it")
+			return
+		}
 	}
 	var body struct {
 		Text string `json:"text"`
@@ -838,18 +949,27 @@ func (h *ResourcesHandler) ApproveCleanup(w http.ResponseWriter, r *http.Request
 		h.fail(w, err)
 		return
 	}
+	if seat.ok {
+		h.sayResourceChange(r, seat, chi.URLParam(r, "name"), []string{fmt.Sprintf("cleanup approved (%d characters)", len(body.Text))})
+	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // DenyCleanup answers POST /api/resources/{name}/cleanup/deny: the Operator drops the waiting proposal.
 func (h *ResourcesHandler) DenyCleanup(w http.ResponseWriter, r *http.Request) {
+	var seat resourceSeat
 	if !operatorAtThisComputer(r) {
-		routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "only the Operator, at this computer, can decide a cleanup proposal")
-		return
+		if seat = h.resourceSeat(r); !seat.ok {
+			routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "only the Operator, at this computer, or the team's Orchestrator seat while the Operator's resources setting is on, can decide a cleanup proposal")
+			return
+		}
 	}
 	if err := h.M.Queue().DenyCleanup(chi.URLParam(r, "name")); err != nil {
 		h.fail(w, err)
 		return
+	}
+	if seat.ok {
+		h.sayResourceChange(r, seat, chi.URLParam(r, "name"), []string{"cleanup proposal denied"})
 	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -881,4 +1001,30 @@ func (h *ResourcesHandler) Register(r chi.Router) {
 	r.Delete("/api/resources/{name}", h.Remove)
 	r.Post("/api/resources/entries/{id}/move", h.Move)
 	r.Delete("/api/resources/entries/{id}", h.Cancel)
+}
+
+// announceDrain attributes the notice to the verified session's subscription, never a board or name supplied in the body.
+func (h *ResourcesHandler) announceDrain(r *http.Request, box string, drained bool) {
+	actor := routekit.CallerActor(r)
+	who, project := "Operator", ""
+	if actor.Kind == routekit.ActorToken && h.Board != nil {
+		sub, err := h.Board.GetSubscriptionBySessionName(r.Context(), actor.Session)
+		if err != nil || sub == nil {
+			return
+		}
+		who, project = sub.SubscriberID, sub.Project
+	}
+	action := "undrained"
+	if drained {
+		action = "drained"
+	}
+	slog.Info("resource drain changed", "who", who, "board", project, "resource", box, "drained", drained)
+	// The Operator has no board subscription. Its changes remain in the system log.
+	if project == "" || h.Board == nil {
+		return
+	}
+	text := "[Coral] " + who + " " + action + " resource " + box + "."
+	if _, err := h.Board.PostSystemDefusedMessage(r.Context(), project, "Coral", text, nil); err != nil {
+		slog.Warn("resource drain notice not posted", "board", project, "error", err)
+	}
 }

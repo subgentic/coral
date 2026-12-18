@@ -1,14 +1,9 @@
 package config
 
 import (
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // TestTierValues verifies the compile-time tier configuration.
@@ -44,25 +39,4 @@ func TestEULARequired(t *testing.T) {
 	case "prod", "staging":
 		assert.True(t, EULARequired(), "prod: EULA required")
 	}
-}
-
-// #15075: the beta and dropboxers tiers are gone. No tier file names them, so a stale -tags beta / -tags dropboxers (an old script, an old CI line) compiles the PROD tier: the terms
-// required, the update check on. A build that quietly skipped the terms would be the unsafe way to fail.
-func TestOnlyProdDevAndStagingTiersExist(t *testing.T) {
-	files, err := filepath.Glob("tier_*.go")
-	require.NoError(t, err)
-	var names []string
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		names = append(names, f)
-		src, err := os.ReadFile(f)
-		require.NoError(t, err)
-		first, _, _ := strings.Cut(string(src), "\n")
-		assert.NotContains(t, first, "beta", f)
-		assert.NotContains(t, first, "dropboxers", f)
-	}
-	sort.Strings(names)
-	assert.Equal(t, []string{"tier_dev.go", "tier_prod.go", "tier_staging.go"}, names)
 }

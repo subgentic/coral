@@ -1,5 +1,6 @@
 const { beginInboxAction, askInboxAction, paintInboxAction, askFeedbackKey } = await importOnce('./inbox_action_feedback.js');
 const HJ = await importOnce('./hub_join.js');
+const { captureRowReturn } = await importOnce('./row_focus_return.js'); // a question's Answer takes the keyboard's way back when pressed (task #27551)
 const { keepPlace: keepRowsPlace } = await importOnce('./keep_place.js'); // a team's Needs you keeps the reader's place (task #26990)
 const FM = await importOnce('./filter_menu.js'); // the one filter control of the list pages (task #24554)
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
@@ -586,12 +587,12 @@ function inboxNeedsToolbar() {
         for (const [key, label, n] of [['you', 'Waiting on you', mine], ['agent', 'Waiting on an agent', theirs]]) {
             const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && loading ? 'Loading…' : key === 'you' && moreReviews ? `${n}+` : String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); // Keep the label exact and separate the count in plain text as well as in the flex layout.
             b.append(DT.el('span', 'inbox-needs-tab-label', label), ' ', count);
+            if (!(key === 'you' && loading)) b.setAttribute('aria-label', `${label}, ${count.textContent} ${n === 1 ? 'item' : 'items'}`); // the badge alone says the count; the name says what it counts
             b.addEventListener('click', () => setNeedsTab(key)); bar.append(b);
         }
         (node.querySelector(':scope > .list-bar-search-row') || node).prepend(bar); // on the heading's line, as the mock draws it; the heading itself stays for a screen reader
     }
 
-    if (!loading && mine) node.querySelector('[data-needs-tab="you"]').append(' total');
     if (needsFilters.team && !activeNeedsTeam) { const n = DT.el('p', 'goals-note inbox-filter-note', `Filtered by team: ${needsFilters.team} `), c = DT.el('button', 'btn', 'Clear'); c.type = 'button'; c.setAttribute('aria-label', `Clear the team filter: ${needsFilters.team}`); c.addEventListener('click', () => { needsFilters = { ...needsFilters, team: '', server: '' }; persistNeedsFilters(); renderInboxNav(true); }); n.append(c); node.append(n); } /* a team filter kept from last time says so above the list (walk 15 M2, #15259) */
     if (!node.querySelector('.inbox-copy-for-agent')) {
         node.querySelectorAll('.needs-more').forEach(e => e.remove());
@@ -772,7 +773,7 @@ function askActions(a) {
     const reply = DT.el('button', 'btn btn-small', 'Answer'); reply.type = 'button'; reply.setAttribute('data-slot', 'approve'); // Answer sits where Approve does (#11630); it is the row's main button
     reply.classList.add('inbox-main-action'); // Answer, as the approved action set names it (#11552); the dialog it opens still has the reply box
     // Once the modal opens it replaces this feedback; leave no cosmetic disable timer behind a quick Close/reopen (#26515).
-    reply.setAttribute('aria-label', `Answer the question of ${who}`); reply.addEventListener('click', async () => { const feedback = beginInboxAction(reply.closest('.nl-row,tr'), 'Opening answer…', { leave: false }); try { await paintInboxAction(); await openAskDialog(a, () => $('group-table-view')?.querySelector('input[type=search]')?.focus({ preventScroll: true }), askRunners); feedback.done(); } catch (error) { feedback.fail(error); } });
+    reply.setAttribute('aria-label', `Answer the question of ${who}`); reply.addEventListener('click', async () => { const restoreRow = captureRowReturn(reply), feedback = beginInboxAction(reply.closest('.nl-row,tr'), 'Opening answer…', { leave: false }); try { await paintInboxAction(); await openAskDialog(a, () => $('group-table-view')?.querySelector('input[type=search]')?.focus({ preventScroll: true }), { ...askRunners, restoreRow }); feedback.done(); } catch (error) { feedback.fail(error); } });
     const check = isCheckAsk(a); // a custom check waits for the Operator (#20139): its Approve and Deny come from a lazy module
     const offers = a.kind === 'ask' && (!askIsLong(a) || askWholeInRow(a)) && !check ? buttonsOffered(a) : []; // an approval's own two buttons are drawn by its module, never again as plain offers (a short question drew them twice, task #24843)
     if (check) { box.classList.remove('inbox-slots'); box.classList.add('inbox-yesno-actions'); reply.classList.remove('inbox-main-action'); reply.removeAttribute('data-slot'); importOnce('./check_approval.js').then(m => m.addCheckButtons(a, box, who)); }
@@ -1138,7 +1139,7 @@ function refreshGoals(force = true) {
     if (_goalsReading) return _goalsReading; // one in flight: whoever asks during it gets it
     if (!force && (document.hidden || isPaused() || state.inboxFresh(['goals', 'skills'], _goalsAt, goalsGap()))) return null; // the goals read takes the waiting skills too (readGoals)
     _goalsAt = Date.now();
-    _goalsReading = readGoals().then(ok => { _goalsFails = ok ? 0 : Math.min(_goalsFails + 1, 8); }, () => { _goalsFails = Math.min(_goalsFails + 1, 8); }).then(() => { if (_goalsFails) state.inboxFailed?.(['goals', 'skills']); }).finally(() => { _goalsReading = null; if (group === 'goals') renderInboxNav(true); });
+    _goalsReading = readGoals().then(ok => { _goalsFails = ok ? 0 : Math.min(_goalsFails + 1, 8); }, () => { _goalsFails = Math.min(_goalsFails + 1, 8); }).then(() => { if (_goalsFails) state.inboxFailed?.(['goals', 'skills']); }).finally(() => { _goalsReading = null; if (group === 'goals' && _goalsFails) renderInboxNav(true); }); // a read that went through drew at its end (readGoals); only a failed one draws again, for its failed state: two draws in one task were a 200 ms task on Windows CI (task #27652)
     return _goalsReading;
 }
 document.addEventListener('coral:team-removed', e => { // Remove team: its closed-goal rows and goals leave the Inbox now, not at the next read, which would list a Reopen for a team that is gone (#16895)
@@ -1830,7 +1831,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     return dispose;
 }
 
-const openNeedsItem = (s, row) => { if (s.waitItem) { openWaitItem(s); return; } if (s.skillReview) { openSkill(s.skillReview); return; } if (s.goalDone) { openGoalDone(s.goalDone, false, `${sessionServer(s)}:${s.session_id}`); return; } if (s.proposal) { openProposalDialog(s.proposal, 'view'); return; } if (s.review) { openReview(s.review); return; } if (s.autorun) { openRun(s.autorun); return; } if (s.operatorAsk) { const node = row || [...document.querySelectorAll('[data-inbox-ask]')].find(n => n.dataset.inboxAsk === askFeedbackKey(s.operatorAsk)), feedback = beginInboxAction(node, 'Opening answer\u2026', { leave: false }); paintInboxAction().then(() => openAskDialog(s.operatorAsk, undefined, askRunners)).then(() => feedback.done(), e => feedback.fail(e)); return; } /* the row says it is opening at once, as its Answer did (#26353) */ if (s.welcome?.open) { s.welcome.open(); return; } if (s.welcome) { runWelcome(s.welcome.id); return; } if (!s.review && !s.autorun && s.waiting_kind === 'permission') { importOnce('./inbox_agent_card.js').then(m => { if (m.canOpenCard(s)) m.openAgentCard(s); else openInAgents(s); }); return; } openInAgents(s); };
+const openNeedsItem = (s, row) => { if (s.waitItem) { openWaitItem(s); return; } if (s.skillReview) { openSkill(s.skillReview); return; } if (s.goalDone) { openGoalDone(s.goalDone, false, `${sessionServer(s)}:${s.session_id}`); return; } if (s.proposal) { openProposalDialog(s.proposal, 'view'); return; } if (s.review) { openReview(s.review); return; } if (s.autorun) { openRun(s.autorun); return; } if (s.operatorAsk) { const node = row || [...document.querySelectorAll('[data-inbox-ask]')].find(n => n.dataset.inboxAsk === askFeedbackKey(s.operatorAsk)), restoreRow = captureRowReturn(node?.contains(document.activeElement) ? document.activeElement : node || undefined), feedback = beginInboxAction(node, 'Opening answer\u2026', { leave: false }); paintInboxAction().then(() => openAskDialog(s.operatorAsk, undefined, { ...askRunners, restoreRow })).then(() => feedback.done(), e => feedback.fail(e)); return; } /* the row says it is opening at once, as its Answer did (#26353) */ if (s.welcome?.open) { s.welcome.open(); return; } if (s.welcome) { runWelcome(s.welcome.id); return; } if (!s.review && !s.autorun && s.waiting_kind === 'permission') { importOnce('./inbox_agent_card.js').then(m => { if (m.canOpenCard(s)) m.openAgentCard(s); else openInAgents(s); }); return; } openInAgents(s); };
 
 
 /** Waiting on an agent on the shared ledger (task #23162, the #19904 card's facts on the shared row): the kind chip, the question as an answered ask's title, "Waiting on X" with the agent's state (and how long an asleep one has slept), Wake or Start agent first, then Open file or Open agent and Nudge; the rest in the row's More. null for a row that waits on the Operator. */
@@ -2346,20 +2347,26 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         CH.loadChatCounts(() => renderInboxNav(true));
         liveGoals();
     };
-    IA.refreshArtifactCount(() => renderFolderCounts()); // independent artifact query: start beside attention reads, not after their answers (#21825)
-    const attentionReads = [];
-    if (!nativeInbox()) {
-        refreshTasks(); refreshRuns(true);
-        if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
-        if (!attentionFirst || group === 'saved') saved.loadSaved();
-    }
-    if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
-    settleFirstCounts(attentionReads);
-    holdFirstNeedsDraw(attentionReads.filter(Boolean));
-    if (attentionFirst) {
-        // Let attention rows paint before the remaining folder counts take the computer's six request lanes.
-        Promise.allSettled(attentionReads).then(() => requestAnimationFrame(() => setTimeout(secondaryCounts, 0)));
-    } else secondaryCounts();
+    const counts = () => {
+        IA.refreshArtifactCount(() => renderFolderCounts()); // independent artifact query: start beside attention reads, not after their answers (#21825)
+        const attentionReads = [];
+        if (!nativeInbox()) {
+            refreshTasks(); refreshRuns(true);
+            if (group === 'activity') { if (AC) AC.refresh(() => renderInboxNav(true)); else ensureActivity(); }
+            if (!attentionFirst || group === 'saved') saved.loadSaved();
+        }
+        if (!nativeInbox() || nativeNeeds()) attentionReads.push(GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true));
+        settleFirstCounts(attentionReads);
+        holdFirstNeedsDraw(attentionReads.filter(Boolean));
+        if (attentionFirst) {
+            // Let attention rows paint before the remaining folder counts take the computer's six request lanes.
+            Promise.allSettled(attentionReads).then(() => requestAnimationFrame(() => setTimeout(secondaryCounts, 0)));
+        } else secondaryCounts();
+    };
+    // Opened on Artifacts (task #27259): its list paints first; the other folders' counts and Needs you's reads wait for its first rows (at most 1.5 s), as they took the main thread
+    // and the request lanes for about a second before the list could draw.
+    if (group === 'artifacts' && !page && !quiet) IA.whenListDrawn(1500).then(() => requestAnimationFrame(() => setTimeout(counts, 0)));
+    else counts();
     if (quiet || (folder && state.currentSession && state.currentSession.type === 'history')) return; // a chat is on screen, or being opened (a saved message, a link to a chat): the Inbox is drawn under it, for the way back
     if (page) {
         if (isPhoneLayout()) $('inbox-view')?.setAttribute('data-phone-item', '');
@@ -2396,12 +2403,14 @@ function settleFirstCounts(reads) {
         else renderFolderCounts();
     });
 }
-/** Open a named folder, including callers that bypass showInbox. */
-export async function openInboxGroup(name) {
+/** Open a named folder, including callers that bypass showInbox. `ifShown`: the caller switched to the Inbox in the same tap, so a module that arrives after the person has moved on (Agents, an agent's conversation) opens nothing over that, as showInbox does (task #27581). */
+export async function openInboxGroup(name, ifShown) {
+    if (ifShown && document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
     name = keyOrNeeds(name);
     if (!groupMeta(name)) name = DEFAULT_GROUP;
     mountInbox(); // a caller that did not show the tab first still gets the live hooks (#14452)
-    if (!firstCountsReady && !firstCountsRead) settleFirstCounts([GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)]);
+    const firstReads = () => { if (!firstCountsReady && !firstCountsRead) settleFirstCounts(!nativeInbox() || nativeNeeds() ? [GR.refresh(true), refreshOperatorAsks(true), refreshReviews(true, { reuse: true }), refreshProposals(true)] : []); };
+    if (name === 'artifacts') IA.whenListDrawn(1500).then(() => requestAnimationFrame(() => setTimeout(firstReads, 0))); else firstReads(); // Artifacts paints before Needs you's reads (task #27259)
     $('inbox-local') && ($('inbox-local').hidden = false);
     closePage(false);
     page = null;

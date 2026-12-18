@@ -9,6 +9,7 @@ import './update_flag.js';
 importOnce('./has_flags.js').catch(() => {}); // toolbar parts as attributes for the css that once used :has(); lazy, so the start path does not carry it (task #25461)
 import { startChatPrefetch } from './chat_page.js';
 import './hub_blocked_controls.js';
+import './reveal_sideways.js'; // lazy modules (team_toolbar.js) import it; loaded at startup so their retry never meets a failed copy (import_hygiene; preview_layout.js no longer imports it, #27630)
 import './session_rows.js';
 import './settings_rows_boot.js';
 import './team_form.js';

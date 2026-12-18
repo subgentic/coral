@@ -181,6 +181,12 @@
       "type": "index"
     },
     {
+      "name": "idx_board_team_child_parent",
+      "sql": "CREATE INDEX idx_board_team_child_parent ON board_team_child(parent)",
+      "tbl_name": "board_team_child",
+      "type": "index"
+    },
+    {
       "name": "idx_board_waits_active",
       "sql": "CREATE INDEX idx_board_waits_active ON board_waits(project, status)",
       "tbl_name": "board_waits",
@@ -574,6 +580,12 @@
       "name": "sqlite_autoindex_board_subscribers_1",
       "sql": null,
       "tbl_name": "board_subscribers",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_board_team_child_1",
+      "sql": null,
+      "tbl_name": "board_team_child",
       "type": "index"
     },
     {
@@ -1016,7 +1028,7 @@
     },
     {
       "name": "board_orch_grant",
-      "sql": "CREATE TABLE board_orch_grant (\n\t\t\tproject      TEXT PRIMARY KEY,\n\t\t\tenabled      INTEGER NOT NULL DEFAULT 0,\n\t\t\tseat_session TEXT NOT NULL DEFAULT '',\n\t\t\tmax_per_hour INTEGER NOT NULL,\n\t\t\tmax_live     INTEGER NOT NULL,\n\t\t\tidle_min     INTEGER NOT NULL,\n\t\t\tset_by       TEXT NOT NULL DEFAULT '',\n\t\t\tset_at       TEXT NOT NULL DEFAULT ''\n\t\t, stop_enabled INTEGER NOT NULL DEFAULT 0)",
+      "sql": "CREATE TABLE board_orch_grant (\n\t\t\tproject      TEXT PRIMARY KEY,\n\t\t\tenabled      INTEGER NOT NULL DEFAULT 0,\n\t\t\tseat_session TEXT NOT NULL DEFAULT '',\n\t\t\tmax_per_hour INTEGER NOT NULL,\n\t\t\tmax_live     INTEGER NOT NULL,\n\t\t\tidle_min     INTEGER NOT NULL,\n\t\t\tset_by       TEXT NOT NULL DEFAULT '',\n\t\t\tset_at       TEXT NOT NULL DEFAULT ''\n\t\t, stop_enabled INTEGER NOT NULL DEFAULT 0, teams_enabled INTEGER NOT NULL DEFAULT 0, max_teams INTEGER NOT NULL DEFAULT 2, automations_enabled INTEGER NOT NULL DEFAULT 0, automations_max INTEGER NOT NULL DEFAULT 10, automations_min_interval INTEGER NOT NULL DEFAULT 5, automations_shell_approval INTEGER NOT NULL DEFAULT 1, resources_enabled INTEGER NOT NULL DEFAULT 1)",
       "tbl_name": "board_orch_grant",
       "type": "table"
     },
@@ -1090,6 +1102,12 @@
       "name": "board_tasks",
       "sql": "CREATE TABLE \"board_tasks\" (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\trevision INTEGER NOT NULL DEFAULT 1,\n\t\t\tboard_id TEXT NOT NULL,\n\t\t\ttitle TEXT NOT NULL,\n\t\t\tbody TEXT,\n\t\t\tstatus TEXT NOT NULL DEFAULT 'pending'\n\t\t\t\tCHECK (status IN ('pending', 'in_progress', 'completed', 'skipped', 'review_pending', 'blocked', 'draft')),\n\t\t\tpriority TEXT NOT NULL DEFAULT 'medium'\n\t\t\t\tCHECK (priority IN ('critical', 'high', 'medium', 'low')),\n\t\t\tcreated_by TEXT NOT NULL,\n\t\t\tassigned_to TEXT,\n\t\t\tcompleted_by TEXT,\n\t\t\tcompletion_message TEXT,\n\t\t\tcreated_at TEXT NOT NULL,\n\t\t\tclaimed_at TEXT,\n\t\t\tcompleted_at TEXT,\n\t\t\tlast_activity_at TEXT,\n\t\t\tidle_snoozed_until TEXT\n\t\t, session_id TEXT, cost_usd REAL, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, parked_reason TEXT, parked_until TEXT, remind_at TEXT, reminded_at TEXT, edited_at TEXT, initial_instructions TEXT NOT NULL DEFAULT '', parked_at TEXT, claim_thinking TEXT, work_before_seconds REAL, work_windows TEXT, goal_id INTEGER, remote_board_uid TEXT, remote_goal_uid TEXT, request_id TEXT, request_server TEXT, request_board TEXT)",
       "tbl_name": "board_tasks",
+      "type": "table"
+    },
+    {
+      "name": "board_team_child",
+      "sql": "CREATE TABLE board_team_child (\n\t\t\tchild        TEXT PRIMARY KEY,\n\t\t\tparent       TEXT NOT NULL,\n\t\t\tseat_session TEXT NOT NULL DEFAULT '',\n\t\t\tat           TEXT NOT NULL\n\t\t)",
+      "tbl_name": "board_team_child",
       "type": "table"
     },
     {
@@ -1539,6 +1557,24 @@
     {
       "name": "board_tasks_goal_seq_state",
       "sql": "CREATE TRIGGER board_tasks_goal_seq_state AFTER UPDATE OF status, completed_at ON board_tasks\n            WHEN OLD.goal_id IS NEW.goal_id AND (OLD.status IS NOT NEW.status OR OLD.completed_at IS NOT NEW.completed_at)\n            AND (NEW.goal_id IS NOT NULL OR EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=NEW.board_id AND m.task_id=NEW.id))\n            BEGIN INSERT INTO board_goal_meta (board_id, seq, updated_at) VALUES (NEW.board_id, 1, (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'))\n\t\tON CONFLICT(board_id) DO UPDATE SET seq = seq + 1, updated_at = excluded.updated_at; INSERT INTO board_goal_events (board_id, goal_id, kind, seq, at) SELECT NEW.board_id, NEW.goal_id, 'task_state', seq, (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z') FROM board_goal_meta WHERE board_id = NEW.board_id AND (NEW.goal_id IS NOT NULL); INSERT INTO board_goal_events(board_id,goal_id,kind,seq,at)\n            SELECT m.board_id,m.goal_id,'task_state',meta.seq,(strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z')\n            FROM board_goal_task_moves m JOIN board_goal_meta meta ON meta.board_id=m.board_id\n            JOIN board_goals g ON g.board_id=m.board_id AND g.id=m.goal_id\n            WHERE m.board_id=NEW.board_id AND m.task_id=NEW.id AND m.goal_id IS NOT NEW.goal_id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_tasks_nogoal_seq_delete",
+      "sql": "CREATE TRIGGER board_tasks_nogoal_seq_delete AFTER DELETE ON board_tasks WHEN OLD.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending') AND OLD.goal_id IS NULL AND NOT EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=OLD.board_id AND m.task_id=OLD.id)\n\t\t\tBEGIN UPDATE board_goal_meta SET seq = seq + 1, updated_at = (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z') WHERE board_id = OLD.board_id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_tasks_nogoal_seq_insert",
+      "sql": "CREATE TRIGGER board_tasks_nogoal_seq_insert AFTER INSERT ON board_tasks WHEN NEW.goal_id IS NULL AND NEW.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending')\n\t\t\tBEGIN UPDATE board_goal_meta SET seq = seq + 1, updated_at = (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z') WHERE board_id = NEW.board_id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_tasks_nogoal_seq_state",
+      "sql": "CREATE TRIGGER board_tasks_nogoal_seq_state AFTER UPDATE OF status ON board_tasks\n            WHEN OLD.goal_id IS NULL AND (OLD.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending')) IS NOT (NEW.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending')) AND NEW.goal_id IS NULL AND NOT EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=NEW.board_id AND m.task_id=NEW.id)\n\t\t\tBEGIN UPDATE board_goal_meta SET seq = seq + 1, updated_at = (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z') WHERE board_id = NEW.board_id; END",
       "tbl_name": "board_tasks",
       "type": "trigger"
     },
@@ -5681,6 +5717,69 @@
           "notnull": 1,
           "pk": 0,
           "type": "INTEGER"
+        },
+        {
+          "cid": 9,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "teams_enabled",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 10,
+          "dflt_value": "2",
+          "hidden": 0,
+          "name": "max_teams",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 11,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "automations_enabled",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 12,
+          "dflt_value": "10",
+          "hidden": 0,
+          "name": "automations_max",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 13,
+          "dflt_value": "5",
+          "hidden": 0,
+          "name": "automations_min_interval",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 14,
+          "dflt_value": "1",
+          "hidden": 0,
+          "name": "automations_shell_approval",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 15,
+          "dflt_value": "1",
+          "hidden": 0,
+          "name": "resources_enabled",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
         }
       ],
       "indexes": [
@@ -7524,6 +7623,98 @@
           "origin": "c",
           "partial": 1,
           "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
+    "board_team_child": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "child",
+          "notnull": 0,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "parent",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "seat_session",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "parent",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_board_team_child_parent",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "child",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "sqlite_autoindex_board_team_child_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
           "unique": 1
         }
       ]

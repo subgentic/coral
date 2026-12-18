@@ -5,6 +5,7 @@
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const TMP = require('node:os').tmpdir(); // a folder that is there on every OS: /tmp is none on Windows (task #27603)
 const { install: installNA, stubModels, stubCliChecks } = require('./helpers/new_agent');
 const FIXTURE = require('./fixtures/cli_refusal_sentences.json').cases; // the server's sentences, one copy shared with the Go test (#12364)
 
@@ -28,7 +29,7 @@ const NOTE = (bin, type) => `Found but not used: ~/.local/bin/${bin} is in an ag
             await ev(`window.__coralLive = null; (async () => { const st = (await import((window.__coralStatic || '/static/') + 'state.js')).state; st.liveSessions = [{ session_id: 'sr1', name: 'coral-sr1', display_name: 'Security Reviewer', board_subscriber_id: 'Security Reviewer', agent_type: 'claude', server: 'local' }]; return true; })()`);
             await ev(`(async () => { await window.showLaunchModal(); const c = document.querySelector('#launch-step-chooser [data-arg="agent"]'); if (c && c.getClientRects().length) c.click(); return true; })()`);
             await waitFor(`!!document.getElementById('launch-dir') && document.getElementById('launch-dir').getClientRects().length > 0`, at + 'the folder step', 8000);
-            await ev(`(() => { const i = document.getElementById('launch-dir'); if (!i.value) { i.value = '/tmp'; i.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-agent-next').click(); document.getElementById('launch-agent-next').click(); return true; })()`);
+            await ev(`(() => { const i = document.getElementById('launch-dir'); if (!i.value) { i.value = ${JSON.stringify(TMP)}; i.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-agent-next').click(); document.getElementById('launch-agent-next').click(); return true; })()`);
             await waitFor(`document.getElementById('launch-agent-pick') && document.getElementById('launch-agent-pick').dataset.probed === '1'`, at + 'the agent list', 10000);
             await settle(300);
             // every wording the server has (an agent's folder, a temporary folder, Coral's data folder, through the Hub, one never met) is drawn as one short line with a Why? fold
@@ -48,7 +49,7 @@ const NOTE = (bin, type) => `Found but not used: ~/.local/bin/${bin} is in an ag
             const again = await ev(`(() => { const b = ${BANNER}; if (!b || !window.__recheck) return null; return { now: window.__recheck.now, gaps: window.__recheck.gaps, line: (b.querySelector('.provider-why-line') || {}).textContent || '', fold: (b.querySelector('summary') || {}).textContent || '', blocks: b.dataset.blocksLaunch || '' }; })()`);
             check(!!again && again.now === bn?.line && again.gaps === 0 && again.line === bn?.line && again.fold === 'Why?' && again.blocks === '1', at + 'a re-check from the cache keeps the line and Why? at every moment (no draw without the line): ' + JSON.stringify(again));
             // the Setup check above the banner says the same: found and not used, never "not installed", which installing again would not fix (task #25524)
-            await ev(`(() => { const i = document.getElementById('launch-dir'); i.value = '/tmp'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); // a folder that is there: the Setup check says nothing of the CLI for a folder it would create
+            await ev(`(() => { const i = document.getElementById('launch-dir'); i.value = ${JSON.stringify(TMP)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); // a folder that is there: the Setup check says nothing of the CLI for a folder it would create
             await waitFor(`[...document.querySelectorAll('#launch-step-agent .launch-where-item-fail .launch-where-item-title')].some(t => /found but not used/.test(t.textContent))`, at + 'the Setup check line for a CLI found and not used', 10000).catch(e => check(false, at + e.message));
             const sc = await ev(`(() => { const items = [...document.querySelectorAll('#launch-step-agent .launch-where-item')], it = items.find(i => /found but not used/.test(i.textContent)), step = document.getElementById('launch-step-agent');
                 return { titles: items.map(i => (i.querySelector('.launch-where-item-title') || {}).textContent || ''), detail: it ? (it.querySelector('.launch-where-item-detail') || {}).textContent || '' : '', fixes: it ? [...it.querySelectorAll('.launch-where-fixes button')].map(b => b.textContent) : [],

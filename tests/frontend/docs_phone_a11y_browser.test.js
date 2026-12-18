@@ -20,6 +20,7 @@ const BASE = require('./test_base').BASE;
     const select = async n => { await ev(`window.selectDoc(${JSON.stringify(n)}); true`); await waitFor(`!!document.querySelector('#docs-content h1')`, `the topic ${n}`, 8000); await settle(300); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the Agent reference; Person/default coverage is in docs_audience_browser.
         const names = await open(390, 844, true);
         await S.run('390 px: the way back is on the topic title\'s line, still one button after the page redraws the topic, and a code block that scrolls is a focusable region', async () => {
             await select(names[0]);

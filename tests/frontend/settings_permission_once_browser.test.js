@@ -23,7 +23,7 @@ const { coralReady } = require('./helpers/wait');
                 return { lines, compare: !!row.querySelector('.perm-mode-compare'), docs: (row.querySelector('a.sv-learn') || {}).href || '', inPlace: !!row.querySelector('button.sv-learn, .sv-more') }; })()`);
             assert.equal(r.compare, false, `${w}: no second line comparing the three modes under the select: ${JSON.stringify(r.lines)}`);
             assert.ok(r.lines.some(l => /Auto/.test(l)), `${w}: the chosen mode's line is there: ${JSON.stringify(r.lines)}`);
-            assert.match(r.docs, /\/docs\/how-do-i$/, `${w}: the contrast is one click away, in Docs (Learn more is a link to the How do I answer, #10765)`);
+            assert.match(r.docs, /\/docs\/how-do-i\?audience=agent$/, `${w}: the contrast is one click away, in Docs (Learn more is a link to the How do I answer, #10765)`);
             assert.equal(r.inPlace, false, `${w}: and not a second box behind Settings`);
         }
         console.log('PASS Settings > Agents: the permission meaning is said once, the contrast is behind More, at 1280 and 390');

@@ -39,9 +39,8 @@ not bypass dependency, ownership, or active-task checks.
 
 ## CLI reference
 
-Run from a Coral agent session. The CLI resolves the session UUID from the
-current Coral tmux session or `CORAL_SESSION_NAME` (`<agent-type>-<UUID>`).
-It uses `CORAL_URL` when set, otherwise `http://localhost:${CORAL_PORT:-8420}`.
+Run from a Coral agent session. The CLI resolves the session UUID through Coral's session resolver. It reports “Not inside a Coral agent session” when it cannot resolve one; changing folders or supplying another provider's conversation ID does not establish ownership.
+The server endpoint uses `CORAL_URL`, otherwise `CORAL_HOST` and `CORAL_PORT`, then the recorded server when the environment names none. See [Server](server.md) for instance configuration.
 Changing the working directory does not change task ownership. The API needs
 Coral's session UUID, not a model provider's conversation/thread ID.
 
@@ -212,8 +211,8 @@ prerequisites are satisfied, or `blocked` when they are not.
 {"session_id":"<Coral session UUID>","task_id":102}
 ```
 
-Omit `task_id` to select the next ready task. `current`, `publish`, and `cancel`
-need only `session_id` (cancel also accepts `message`). Claim returns the task
+Omit `task_id` to select the next ready task. `current` and `publish`
+need only `session_id`; `cancel` accepts `message` (required and non-empty for agent callers; empty returns `400 reason_required`). Claim returns the task
 body and full `workflow`, including recorded `inputs`, and changes its status
 to `in_progress`.
 
@@ -286,7 +285,7 @@ cancel them before making another claim; migration does not silently finish them
 The dashboard API under `/api/sessions/live/{name}/tasks` remains available.
 It retains numeric `completed` values and now includes `status`, `workflow`,
 and `blocked_by`: pending `0`, completed `1`, in progress `2`, skipped `3`,
-blocked `4`, draft `5`. Read `workflow.outcome` to distinguish failed and
+blocked `4`, draft `5`, review pending `6`. Read `workflow.outcome` to distinguish failed and
 successful completed work. See [session task endpoints](sessions.md#agent-tasks).
 
 Dashboard mutations use the same engine: setting `completed: 1` cannot bypass

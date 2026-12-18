@@ -24,7 +24,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`!!document.getElementById('setup-agent-modal') && [...document.querySelectorAll('#setup-agent-modal .setup-agent-status')].every(s => s.textContent === 'Not installed')`, 'the dialog says none is installed');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#setup-agent-modal .setup-agent-top b')].map(b => b.textContent)`), ['Claude Code', 'Codex', 'Antigravity / Gemini', 'OpenCode', 'Hermes', 'Pi']);
         await ev(`document.querySelector('#setup-agent-modal .setup-agent-top button').click(); true`);
-        assert.match(await ev(`document.querySelector('#setup-agent-modal .setup-agent-steps code').textContent`), /npm install -g @anthropic-ai\/claude-code/, 'Claude\'s own install line');
+        assert.match(await ev(`document.querySelector('#setup-agent-modal .setup-agent-steps code').textContent`), process.platform === 'win32' ? /^irm https:\/\/claude\.ai\/install\.ps1 \| iex$/ : /npm install -g @anthropic-ai\/claude-code/, 'Claude\'s own install line'); // Windows shows the native installer (task #25804, task #27603)
         // #583: installed somewhere else, the path is entered here. A refused one says the server's reason and what to do; an accepted one is saved and checked again.
         const typePath = v => ev(`(() => { const box = document.querySelector('#setup-agent-modal .setup-agent-path'), i = box.querySelector('input'); i.value = ${JSON.stringify(v)}; box.querySelector('button').click(); return true; })()`);
         await typePath('C:\\nowhere\\claude.exe');

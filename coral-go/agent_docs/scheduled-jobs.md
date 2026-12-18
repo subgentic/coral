@@ -9,11 +9,13 @@ Scheduled jobs support two execution modes:
 
 A `prompt` job on Pi runs one shot, `pi --print --no-session --no-approve <prompt>`: Pi answers on the run's terminal, keeps no session and exits, and the run ends with it (the repository's own Pi files are not trusted: nobody is there to answer). Other CLIs' jobs stay open at their prompt until they exit or the run's time is up.
 
-A run refused because the job's agent CLI (Claude, Codex or Pi) is signed out is `failed` at once, before a worktree is made or anything is launched: its `error_msg` is `Claude is not signed in`, its `error_code` is `not_signed_in` and its `agent_type` names the CLI (a workflow job copies them from its workflow run; see [Workflows](workflows.md)). Such runs do not count toward the pause after three failed runs in a row; the job runs again on its schedule once the CLI is signed in.
+A run refused because the job's agent CLI (Claude, Codex, Pi, or OpenCode) is signed out (or did not answer the sign-in check in time) is `failed` at once, before a worktree is made or anything is launched: its `error_msg` is `<CLI> is not signed in` (or `<CLI> did not answer the sign-in check`), its `error_code` is `not_signed_in` (or `signin_check_timeout`) and its `agent_type` names the CLI (a workflow job copies them from its workflow run; see [Workflows](workflows.md)). Such runs do not count toward the pause after three failed runs in a row; the job runs again on its schedule once the CLI is signed in.
 
 For one-off launches, see the [Jobs API](jobs.md). For reusable multi-step automations, see the [Workflows API](workflows.md).
 
 > **Every `/api/scheduled/…` route is the Operator's, reads included** (list, get, a job's runs, recent runs, validate-cron, and create, change, delete, toggle): the dashboard, an API key or the Operator's signed command line. An agent's session token gets 403 `forbidden_for_agent`. A job's prompt and flags are the Operator's and may hold a credential.
+>
+> A team's Orchestrator makes its own prompt jobs, and jobs that run a workflow, through `coral-board automation job` when the Operator allows it: see [Making automations yourself](workflows.md#making-automations-yourself-when-the-operator-allows-it). They show in this list with `made_by_team` (the team), and the Automations page says "Made by the Orchestrator (team)".
 
 ---
 
@@ -38,7 +40,7 @@ Returns all jobs except the internal `__oneshot__` sentinel row used for API-tri
       "timezone": "America/Los_Angeles",
       "agent_type": "claude",
       "repo_path": "/home/user/project",
-      "base_branch": "main",
+      "base_branch": "",
       "prompt": "Review new issues and summarize risks.",
       "enabled": 1,
       "max_duration_s": 3600,
@@ -92,7 +94,7 @@ Returns the stored job definition.
   "timezone": "America/Los_Angeles",
   "agent_type": "claude",
   "repo_path": "/home/user/project",
-  "base_branch": "main",
+  "base_branch": "",
   "prompt": "Review new issues and summarize risks.",
   "enabled": 1,
   "max_duration_s": 3600,
@@ -125,7 +127,7 @@ POST /api/scheduled/jobs
 | `timezone` | string | `"UTC"` | IANA timezone name used for scheduling. |
 | `agent_type` | string | `"claude"` | Agent for `prompt` jobs. |
 | `repo_path` | string | required for `prompt` | Repo path for prompt jobs. Ignored for workflow jobs. |
-| `base_branch` | string | `"main"` | Base branch for prompt jobs. |
+| `base_branch` | string | `""` (repository current branch when the run starts) | Optional base branch for prompt jobs. If provided, it must name an existing branch. |
 | `prompt` | string | required for `prompt` | Prompt sent to the agent for prompt jobs. |
 | `enabled` | int | `1` | `1` to enable, `0` to create paused. |
 | `max_duration_s` | int | `3600` | Timeout in seconds. After this the agent is killed and the run is recorded as `killed` (`timeout`). |

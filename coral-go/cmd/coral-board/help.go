@@ -164,7 +164,7 @@ one on the board.
   --cancel    remove it
   --block     do not return: wait in this process until it resolves
   --reason    a short note shown with the wait
-Choose one target at most: --from, --task, --commit or --operator; with none,
+Choose one target at most: --from, --task or --operator; with none,
 the wait ends on a message that reaches you: one that names you, your role or
 everyone (@notify-all), including a post on a task you own. A member that
 receives all messages (an orchestrator) keeps any message that is not meant for

@@ -50,7 +50,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 const box = await ev(`(() => { const r = ${rowOf('plan-1.md')}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y });
                 await waitFor(`!!${rowOf('plan-1.md')}.querySelector('button.nl-save-later[aria-label="Save for later: plan-1.md"]')?.getClientRects().length`, at + 'hovering the row shows its Save for later bookmark', 5000);
-                check(!(await ev(`!!${rowOf('plan-1.md')}.querySelector('.dt-star')`)), at + 'the row draws no star (Star is in Saved, needs_star_room)');
+                check(!(await ev(`!!${rowOf('plan-1.md')}.querySelector('.dt-star')`)), at + 'the row draws no star (Star is in Saved, needs_star_slot)');
                 await ev(`${rowOf('plan-1.md')}.querySelector('button.nl-save-later').click(); true`);
             } else {
                 check(!(await ev(`!!${rowOf('plan-1.md')}.querySelector('.nl-save-later')?.getClientRects().length`)), at + 'a phone row draws no bookmark icon');

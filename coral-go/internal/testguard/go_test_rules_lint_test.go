@@ -524,6 +524,14 @@ func pageSourceReads(f goTestFile) []string {
 			if id, ok := s.X.(*ast.Ident); !ok || (id.Name != importName(f.file, "path/filepath") && id.Name != importName(f.file, "path")) {
 				return true
 			}
+			if len(x.Args) > 0 && scratchRoot(x.Args[0]) {
+				for _, a := range x.Args {
+					if b, ok := a.(*ast.BasicLit); ok {
+						joins[b] = true
+					}
+				}
+				return true // a path under t.TempDir() is a fixture the test writes, not the page source (task #27579: test_rules_test.go)
+			}
 			first := -1
 			var parts []string
 			for i, a := range x.Args {
@@ -589,6 +597,35 @@ func pageSourceReads(f goTestFile) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// scratchRoot is whether a filepath.Join's first argument is a folder the test made for itself: a variable set from t.TempDir() or os.MkdirTemp. A path under it is a
+// fixture ("coral-go/pkg/frontend/static/nav.js" in a scratch repository), so the test reads none of the real page source through it.
+func scratchRoot(e ast.Expr) bool {
+	id, ok := e.(*ast.Ident)
+	if !ok || id.Obj == nil {
+		return false
+	}
+	as, ok := id.Obj.Decl.(*ast.AssignStmt)
+	if !ok {
+		return false
+	}
+	for i, l := range as.Lhs {
+		if lid, ok := l.(*ast.Ident); !ok || lid.Name != id.Name {
+			continue
+		}
+		rhs := as.Rhs[0]
+		if len(as.Rhs) == len(as.Lhs) {
+			rhs = as.Rhs[i]
+		}
+		call, ok := rhs.(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		return ok && (sel.Sel.Name == "TempDir" || sel.Sel.Name == "MkdirTemp")
+	}
+	return false
 }
 
 // thisLint is this file: its examples name page source paths but it reads none.
@@ -817,5 +854,17 @@ import "os"
 func TestC(p string) { os.ReadFile("../../pkg/frontend/" + p); os.ReadFile("../../pkg/frontend/static/app.js") }`)
 	if r := pageSourceReads(goTestFile{rel: "coral-go/internal/server/z_test.go", dir: "coral-go/internal/server", file: h}); strings.Join(r, " ") != "coral-go/pkg/frontend/**" {
 		t.Errorf("a folder read with a name added at run time is the whole folder, and covers app.js: %v", r)
+	}
+	_, k := parseSnippet(t, `package x
+import ("os"; "path/filepath"; "testing")
+func TestD(t *testing.T) {
+	dir := t.TempDir()
+	tmp, _ := os.MkdirTemp("", "x")
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), nil, 0o644)
+	os.MkdirAll(filepath.Join(tmp, "coral-go", "pkg", "frontend", "templates"), 0o755)
+	os.ReadFile(filepath.Join(root, "coral-go/pkg/frontend/static/app.js"))
+}`)
+	if r := pageSourceReads(goTestFile{rel: "coral-go/cmd/x/w_test.go", dir: "coral-go/cmd/x", file: k}); strings.Join(r, " ") != "coral-go/pkg/frontend/static/app.js" {
+		t.Errorf("a path under t.TempDir() or os.MkdirTemp is a fixture, not a read; the read under root still counts: %v", r)
 	}
 }

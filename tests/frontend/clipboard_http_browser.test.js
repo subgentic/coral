@@ -62,7 +62,8 @@ const { BASE } = require('./test_base');
         // selection and focus put back after both success and failure.
         await ev(`(() => { const d=document.createElement('dialog'); d.id='clipboard-modal'; const input=document.createElement('textarea'); input.id='clipboard-selection'; input.value='Keep this selection'; const b=document.createElement('button'); b.id='clipboard-modal-copy'; b.textContent='Copy modal'; b.onclick=async()=>{ input.focus(); input.setSelectionRange(5,9); window.__modalCopied=await __copyUtils.copyText('First line\\nSecond line é'); }; d.append(input,b); document.body.append(d); d.showModal(); })()`);
         await click('#clipboard-modal-copy'); await waitFor('window.__modalCopied === true', 'native modal copied');
-        assert.equal(await ev('__clipboard.readText()'), 'First line\nSecond line é');
+        const eol = t => process.platform === 'win32' ? String(t).replace(/\r\n/g, '\n') : t; // Windows' clipboard holds text with CRLF line ends, as Chrome writes it there (task #27603)
+        assert.equal(eol(await ev('__clipboard.readText()')), 'First line\nSecond line é');
         assert.deepEqual(await ev(`(() => { const t=document.querySelector('#clipboard-selection'); return [document.activeElement===t,t.selectionStart,t.selectionEnd]; })()`), [true,5,9]);
         await ev(`document.querySelector('#clipboard-modal').close(); document.querySelector('#clipboard-modal').remove(); Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('refused'))}}); true`);
         await click('#clipboard-branch');

@@ -10,3 +10,5 @@
 
 /* Every scope remains visible on a phone, including at larger text sizes. */
 @media (max-width: 639px) { #jump-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } #jump-tabs .tab { min-height: 44px; min-width: 0; white-space: normal; overflow-wrap: anywhere; } }
+#jump-remote p { margin: 0; padding: 4px 12px; color: var(--text-muted); font-size: var(--fs-sm); line-height: var(--lh-body); }
+#jump-remote:empty { display: none; }

@@ -139,7 +139,7 @@ curl -H "Authorization: Bearer $(coral api-key)" -s --compressed "http://localho
 
 **Message keys (#4510):** each message in a chat or history reply carries `key`, a stable 20-hex-character key for Save for later, and `find_key=KEY` answers `{found, index, total}` instead of a page: see [saved-messages.md](saved-messages.md#the-message-key).
 
-**Dashboard behaviour:** the Chat view loads the newest 100 messages, then polls every second with `after=<count>`. Older pages (200 messages, `before=<start>`) load automatically as you scroll near the top; the **Load older messages** button at the top is the scroll sentinel and stays for find-in-chat and retrying a failed load. If a server or hub route refuses `before=` (400/403/404, or 502 `path_not_allowed`), the dashboard pages that server by `offset` instead. Sleeping and archived agents show the same scrollable history.
+**Dashboard behaviour:** the Chat view loads the newest 30 messages, then polls every second with `after=<count>`. Older pages (200 messages, `before=<start>`) load automatically as you scroll near the top; the **Load older messages** button at the top is the scroll sentinel and stays for find-in-chat and retrying a failed load. If a server or hub route refuses `before=` (400/403/404, or 502 `path_not_allowed`), the dashboard pages that server by `offset` instead. Sleeping and archived agents show the same scrollable history.
 
 ---
 
@@ -150,8 +150,7 @@ as an `image` content block and Codex as a data URL in the transcript; the reade
 base64 text) and never the bytes. This route finds the image in the session's own transcript by that hash and serves it. Same query as the chat
 (`agent_type`, `session_id`, `working_directory`) and the same caller rules. `400` for a `ref` that is not 32 lowercase hex characters, `404` when
 the session has no transcript or none of its images has that hash, `413` for an image over 20 MiB, `415` unless the bytes are a PNG, JPEG, GIF or
-WebP (SVG never, whatever the transcript's media type says). The reply is nosniff, inline, sandboxed by CSP and `private, no-cache`. Local only: never
-through Coral Hub.
+WebP (SVG never, whatever the transcript's media type says). The reply is nosniff, inline, sandboxed by CSP and `private, no-cache`. Through Coral Hub it is available at View tier to the computer's owner only (`403 owner_only` for others).
 
 ## Notes
 
@@ -319,8 +318,8 @@ When an agent's context window is compacted or when resuming work across restart
 ### Trust Boundary & Authorization
 
 - **Caller Scope**: An agent's session token decides whose history it searches or reads (#4512): a `session_id` naming another session is refused with 403 `identity_mismatch`, and none means the token's own. Only the Operator (the dashboard, the command line, an authentic Coral Hub request) names a session; a caller with neither is refused with 401 `session_token_required`.
-- **Lineage Boundary**: Search strictly defaults to the caller's own session plus its proven `resume_from_id` ancestor chain.
-- **Cross-Agent Isolation**: Querying arbitrary session IDs outside the caller's proven ancestry is rejected with HTTP 403 Forbidden. Shared workspace fallback is forbidden.
+- **Lineage Boundary**: Without a reach flag, search reads the caller's own session plus its proven `resume_from_id` ancestor chain. Operator-granted wider reach is described under [Search access](#search-access-levels).
+- **Cross-Agent Isolation**: A target outside the requested, authorized search reach is refused with HTTP 403. Sharing a working directory does not grant access.
 - **Honest Availability**: When transcript files are not ready or missing, the API returns status `"partial"` or `"unavailable"` with diagnostic status per session rather than misleading zero results.
 - **Antigravity (`agy`) transcript path and resolution (`internal/agent/agy.go`, `internal/jsonl/transcript_paths.go`, `internal/jsonl/parse_agy.go`)**: Antigravity (`agy` 1.4.7) writes its transcripts to `~/.gemini/antigravity-cli/brain/<agy-conversation-id>/.system_generated/logs/transcript.jsonl` and `transcript_full.jsonl` (or under `$ANTIGRAVITY_DATA_DIR/brain/<agy-conversation-id>/`), keyed by `agy`'s own conversation UUID rather than `CORAL_SESSION_ID`. `resolveAgyTranscriptStrict` (`internal/jsonl/transcript_paths.go`) finds a session's conversation by what agy's own hook told Coral first: every agy hook payload carries `conversationId`, and `coral-hook-agentic-state` binds it to the Coral session in a small link under agy's data folder (`transcriptlink.BindAgy`; a session keeps its first link unless the new conversation's transcript is marked as its own). Without a link it looks for the `CORAL_SESSION_ID` marker in the first 25 lines of `transcript.jsonl` and, because `agy` cuts a long initial `USER_INPUT` line in the compact file (the marker sits late in Coral's first prompt), in `transcript_full.jsonl` beside it (`agyTranscriptCoralSessionID`). It never takes the newest file. A session with neither has no transcript: `/api/agent/history/search` (`coral-agent history search`) answers `status: "unavailable"` (`status: "empty"` on the session) and `/api/agent/history/context` (`coral-agent history context`) answers HTTP 404 `transcript for session is empty` (`internal/server/routes/agent_history.go`).
 
@@ -332,11 +331,11 @@ Search messages across the caller's own session and its proven resumed ancestors
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `session_id` | string | required | Caller's authenticated Coral session ID |
-| `query` / `q` | string | required | Literal keywords or quoted phrases (`"exact phrase"`) |
+| `session_id` | string | token's own | Optional for an agent token; another ID is refused with 403 `identity_mismatch`. Required for an Operator caller. |
+| `query` / `q` | string | required | Literal keywords or quoted phrases (`"exact phrase"`); at most 1,000 bytes. Missing or overlong queries return 400. |
 | `roles` | string | `assistant,user` | Comma-separated roles to search (`assistant`, `user`) |
 | `include_ancestors` | bool | `true` | Include proven `resume_from_id` ancestor sessions |
-| `target_session_id` | string | | Scope to a specific session in the caller's lineage |
+| `target_session_id` | string | | Scope to one session in the authorized reach; defaults to the caller's lineage. |
 | `limit` | int | 20 | Maximum matches to return (max 100) |
 | `offset` | int | 0 | Pagination offset |
 | `max_excerpt_chars`| int | 300 | Maximum excerpt length (50-1000 chars) |
@@ -381,9 +380,9 @@ Retrieve a sliding window of conversation turns surrounding a target turn so mat
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `session_id` | string | required | Caller's authenticated Coral session ID |
+| `session_id` | string | token's own | Optional for an agent token; another ID is refused with 403 `identity_mismatch`. Required for an Operator caller. |
 | `message_index` | int | required | 0-indexed turn position within the session |
-| `target_session_id` | string | caller ID | Session ID containing the turn (must be in lineage) |
+| `target_session_id` | string | caller ID | Session containing the turn; must be in the authorized reach. |
 | `window` | int | 2 | Surrounding messages before and after (1-10) |
 
 **Response:**

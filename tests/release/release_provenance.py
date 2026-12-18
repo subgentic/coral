@@ -14,7 +14,7 @@ commit: each gate's newest automatic push run there, runs on any other commit ig
 Known red (#8643): a notes commit that also carries ONE line "Accepted-red: <suite>[, <suite>...]" (1 to 3 names) lets cdp-gate be red for exactly those suites, and
 nothing else. It needs the Gated-commit trailer (the waiver is for that one commit), go-tests and go-race must be success whatever it says, and every name must really be
 red in cdp-gate's newest push run on the gated commit: that run's own cdp-summary artifact (named by run id and attempt, never by name across runs) lists the suites that
-failed, and they must be exactly the named ones, with every part reported (a results file each; a part killed before its end is not), the parts job failed, no flaky suite, no end-check failure and the stripped-dashboard job green. A name is printed
+failed, and they must be exactly the named ones, with every part reported (a results file each; a part killed before its end is not), the parts job failed, no suite that failed both attempts and then passed on a re-run (a suite that passed on its own retry is allowed, #27573), no end-check failure and the stripped-dashboard job green. A name is printed
 only after it matched that list. The record gives the run, its attempt, the gated commit and the waived names: the owner reads it before approving the release
 environment. The summary is made by the gated commit's own gate code, like every gate result: the protection is that the owner reads the run, not that it cannot be forged.
 
@@ -105,8 +105,14 @@ def judge_waiver(cfg, get, get_zip, gated, run, names):
         return False, f"run {rid}: the parts result is {safe(d.get('parts'), 20)}, not failure"
     if d["parts_reported"] != cfg.get("cdp_parts"):
         return False, f"run {rid}: {d['parts_reported']} parts reported, {cfg.get('cdp_parts')} expected"
-    if d["flaky"] or d["ends"] or d["stripped"] not in ("success", "skipped") or d["suites_run"] < 1:
-        return False, f"run {rid}: red for more than suites (a flaky suite, an end-check failure, a part or the stripped dashboard)"
+    # Task #27573: a suite that passed on its retry no longer fails the gate, so it does not stop an Accepted-red either. The summary lists the second-try passes
+    # that still fail the gate (a suite that failed both attempts, then passed on a re-run of its part) as flaky_blocking; one of those still refuses the waiver.
+    # A summary without the list (gate code from before #27573) counts every flaky suite as blocking, as before.
+    blocking = d.get("flaky_blocking", d["flaky"])
+    if not (isinstance(blocking, list) and all(suite_ok(x) for x in blocking) and set(blocking) <= set(d["flaky"])):
+        return False, f"run {rid}: the cdp summary's flaky_blocking is malformed"
+    if blocking or d["ends"] or d["stripped"] not in ("success", "skipped") or d["suites_run"] < 1:
+        return False, f"run {rid}: red for more than suites (a suite that failed both attempts and passed on a re-run, an end-check failure, a part or the stripped dashboard)"
     if sorted(failed) != sorted(names):
         return False, f"run {rid}: the suites that failed are not exactly the accepted ones ({len(failed)} failed, {len(names)} named)"
     return True, f"run {rid} attempt {attempt}, {d['suites_run']} suites ran, {url_of(run)}"

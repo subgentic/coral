@@ -76,6 +76,10 @@ with tempfile.TemporaryDirectory(prefix='coral-standard-smoke-') as directory:
         for _ in range(3):
             board('read')
         print('PASS: repeated coral-board read exits normally', flush=True)
+        # The other shipped entry points start with no shared library either (moved here from release.yml's Ubuntu 22.04 -h step, task #27579).
+        run('docker', 'exec', name, '/usr/local/bin/launch-coral', '-h')
+        board('workflow', '--help')
+        print('PASS: launch-coral -h and coral-board workflow --help', flush=True)
     except Exception:
         # Do not print generated API keys from the temporary startup log.
         logs = subprocess.run(['docker', 'logs', name], capture_output=True, text=True)

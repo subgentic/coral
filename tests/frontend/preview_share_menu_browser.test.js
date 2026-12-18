@@ -1,7 +1,7 @@
-// The file preview's Share menu (task #24297, the mock the Operator approved on task #24295): the toolbar is star, Preview, Edit and Share (Download and the link icon
+// The file preview's Share menu (task #24297, the mock the Operator approved on task #24295): the toolbar is star, Preview, Edit, Copy text (task #27554) and Share (Download and the link icon
 // moved into the menu). Share opens Share via Dropbox…, Open in Finder, Copy path, Copy artifact URL and Download, in that order, Download under a line; each does its job.
 // Finder is desktop-only (#26423); a phone never offers or sends a file-manager reveal.
-// Escape closes the menu and the focus goes back to Share. An agent on another computer has no Dropbox or Finder item. 1280 px and 390 px (rows 36 px, 44 px on a phone). Stubbed routes.
+// Escape closes the menu and the focus goes back to Share. An agent on another computer has Share via Dropbox (a copy made here, task #27546) and no Finder item. 1280 px and 390 px (rows 36 px, 44 px on a phone). Stubbed routes.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -50,7 +50,7 @@ const HEX = 'd'.repeat(64);
 
             // the toolbar: star, Preview, Edit, Share; no Download or link icon of its own
             const bar = await ev(`[...document.querySelectorAll('#preview-toolbar .inline-preview-actions > button, #preview-toolbar .inline-preview-actions > span > button')].map(b => b.getAttribute('aria-label') || b.title)`);
-            assert.deepEqual(bar, ['Star', 'Preview', 'Edit', 'Share'], `${w}: the toolbar is star, Preview, Edit and Share`);
+            assert.deepEqual(bar, ['Star', 'Preview', 'Edit', 'Copy text', 'Share'], `${w}: the toolbar is star, Preview, Edit, Copy text (task #27554) and Share`);
             assert.equal(await ev(`!!document.querySelector('#preview-toolbar [data-action="download-file"], #preview-toolbar [data-action="share-file"]')`), false, `${w}: Download and the link icon are in the menu now`);
 
             // The approved order, with Finder only on desktop (#26423); Download under a line, rows 36 px (44 px on a phone), the first item focused
@@ -89,10 +89,12 @@ const HEX = 'd'.repeat(64);
                 assert.equal(await ev(`window.__posts.some(p => p.startsWith('reveal '))`), false, '390: phone actions never send a file-manager reveal');
             }
 
-            // an agent on another computer: no Dropbox or Finder item
+            // an agent on another computer: Share via Dropbox shares a copy made here (task #27546); no Finder item
             await ev(`(async () => { const st = (await import(${MOD} + 'state.js')).state; st.currentSession.server = 'http://10.9.9.9:8420'; return true; })()`);
             await open();
-            assert.deepEqual(await items(), ['Copy path', 'Copy artifact URL', '---', 'Download'], `${w}: another computer's file has no Dropbox or Finder item`);
+            const far = await items();
+            assert.match(far[0], /^Share via Dropbox….*does not need Dropbox$/, `${w}: another computer's file is shared via this computer's Dropbox (task #27546)`);
+            assert.deepEqual(far.slice(1), ['Copy path', 'Copy artifact URL', '---', 'Download'], `${w}: another computer's file has no Finder item`);
             await key('Escape');
         }
         console.log('PASS preview Share menu: star, Preview, Edit, Share; Dropbox, desktop-only Finder, Copy path, Copy artifact URL, Download in order, each works, Escape gives focus back, at 1280 and 390');

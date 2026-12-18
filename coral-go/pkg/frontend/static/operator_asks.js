@@ -23,12 +23,15 @@ const listeners = new Set();
 export const operatorAsks = () => {
     const groups = new Map();
     for (const a of asks.filter(a => gone.get(askKey(a)) !== Infinity && !isHiddenAsk(a))) {
-        const key = duplicateKey(a), existing = groups.get(key);
+        const key = keyOf(a), existing = groups.get(key);
         if (existing) existing.duplicates.push(a);
         else groups.set(key, { ...a, duplicates: [] });
     }
     return [...groups.values()];
 };
+// Each read's questions are new objects that are not changed after it: a question's key is made once, not on every call (a redraw calls operatorAsks several times; 230 questions
+// were 14 ms of keys a new question, task #27563).
+const dupKeys = new WeakMap(), keyOf = a => dupKeys.get(a) ?? dupKeys.set(a, duplicateKey(a)).get(a);
 // Exact whitespace-normalized words only; never infer identity from prose or a shared goal alone.
 const duplicateKey = a => a.kind === 'ask' && Number.isSafeInteger(a.key) && a.key > 0 ? JSON.stringify(['linked', normServer(a.server), a.board, a.key]) : a.kind !== 'ask' || a.cut || !String(a.text || '').trim() ? askKey(a) : JSON.stringify([
     normServer(a.server), a.board, a.goal_id || 0, a.task_id || 0,
@@ -93,7 +96,7 @@ export function refreshOperatorAsks(force = false) {
     // that were drawn and tells the Inbox it is not everything (#13841). The warning is cleared only after the body was checked.
     const readAsks = async server => {
         try {
-            const r = await serverFetch(server === LOCAL_SERVER ? undefined : server, '/api/operator-asks');
+            const r = await serverFetch(server === LOCAL_SERVER ? undefined : server, '/api/operator-asks', { signal: AbortSignal.timeout(15000) });
             if (!r.ok) { readOutcome('questions', server, false, (r.status === 401 || r.status === 403) && r, (await responseUpdateError(r, server))?.message || ''); return r.status === 401 || r.status === 403 ? [] : null; } // access taken away (401, 403): none drawn, and the note says so; anything else keeps the rows
             const rows = await r.json();
             if (!Array.isArray(rows)) { readOutcome('questions', server, false); return null; }

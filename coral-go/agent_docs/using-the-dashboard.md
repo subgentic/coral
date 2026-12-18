@@ -2,11 +2,11 @@
 
 > Choose models, manage agents and teams, and find controls in the dashboard.
 
-Task-oriented notes on the dashboard controls. Every statement was checked against the source. Screenshots are in the dark theme; the light theme and a phone show the same controls.
+Task-oriented notes on the dashboard controls. Use [Sessions](sessions.md) for the API contracts behind these controls. Screenshots are in the dark theme; the light theme and a phone show the same controls.
 
 ## Choose a model and thinking level
 
-**At launch and restart.** In **New agent** and **Restart**, the **Agent** section has **Model** and **Thinking** . Thinking (reasoning effort) offers Low, Medium, High, Extra high and Max for Claude Code and Antigravity, Minimal, Low, Medium, High and Extra high for Codex, and Off, Minimal, Low, Medium, High, Extra high and Max for Pi (its `--thinking` option), narrowed to the levels the chosen model takes. Plain terminals have no Thinking select.
+**At launch and restart.** In **New agent** (the **Agent** section) and **Restart** (the **Model** section), you can pick **Model** and **Thinking**. Thinking (reasoning effort) offers Low, Medium, High, Extra high and Max for Claude Code and Antigravity, Minimal, Low, Medium, High and Extra high for Codex, Off, Minimal, Low, Medium, High, Extra high and Max for Pi (its `--thinking` option), and None, Minimal, Low, Medium, High, Extra high, Max and Ultra for Hermes, narrowed to the levels the chosen model takes. Plain terminals have no Thinking select.
 
 - **Default** passes nothing, so the CLI uses its own default.
 - **Restart** opens on the level the agent was started with and keeps it unless you change it. Choose **Default** to clear it.
@@ -67,7 +67,7 @@ On the **Analytics** Overview page, the top bar has the time range select, the *
 
 ## Start a team from a solo template
 
-In the **New team** dialog (**Members** step, under **Start from a template**), each built-in template is a tile showing its name, what the team does, what you do, and its role count. Alongside **Coding Team**, **Consumer Research** and **Dungeon Master**, five three-role templates are built for one person:
+In the **New team** dialog (**Members** step, under **Start from a template**), the picker starts with **Default team**, **Research and write-up**, and a **More ▾** menu of the other built-in and saved templates. Each template shows its name, a short blurb, its member count, and its roles (`<N> members · <roles>`). Alongside **Coding Team**, **Consumer Research** and **Dungeon Master**, five three-role templates are built for one person:
 
 - **Overnight run** (`Orchestrator`, `Builder`, `Checker`): *A planner, a builder and a checker work your goal through the night. You leave a goal at night; a morning summary waits in Needs you.* Launches with a daily `07:30` morning-summary reminder on the `Orchestrator`.
 - **Builder and reviewer** (`Orchestrator`, `Builder`, `Reviewer`): *One agent writes the change and an agent from another vendor reviews it. You give the goal and approve every change before it lands.*
@@ -79,7 +79,7 @@ You can also add or cancel reminders on any agent from the **Agents** tab of a t
 
 ## Warn when a review is too big
 
-In a team's **Settings** tab, open **Review size guard** (this computer only, not through Coral Hub). It is **off by default** and never blocks a review automatically:
+In Team settings (**More > Settings** on a team's page, or **⋯ > Team settings** in the sidebar), open **Review size guard** (this computer only, not through Coral Hub). It is **off by default** and never blocks a review automatically:
 
 - **Warn when a change is too big to review**: turns the warning on. Set at least one limit below.
 - **Lines changed over** and **Files changed over**: whole numbers (`0` to `1,000,000` lines; `0` to `100,000` files). Either limit warns; leave one empty to use only the other.
@@ -99,27 +99,27 @@ A team's health check is **on by default** (a team that turned it off keeps it o
 
 ![Two teams in the agent list: the health icon is on, beside each team's info button](docs-img/team-health.png)
 
-- **The icon** sits beside the team's info button in the agent list: a plain, dimmed outline while the check is off, an accent icon on a tinted pill while it is on. It is named "Team health monitor: off" or "on". Click it to open the team's settings on the **Health check** tab. There is no icon where the list carries no state (Coral Hub).
+- **Health check status** is in the team's **⋯** menu (**Health check**, shown when enabled, opening the **Health check** tab of Team settings) and in Team settings itself (**More > Settings** on the team's page, or **⋯ > Team settings**). There is no health check entry where the list carries no state (Coral Hub).
 - **Turn it off or on** in the Health check tab of Team settings (**Send a health check to this team**). It is on for a new team, and a quiet team hears little: a check goes out only when something changed, so an orchestrator alone gets none and a new team of three gets one or two in its first hour.
 - **Also in that tab:** how often, who receives it, whether to post a short line when nothing needs attention, and each automatic rule (nudge an idle agent to claim its work, ask a quiet agent for a status, report a held delivery). Those rules act only while the check is on. Handing a review to the default reviewers works whether or not it is on.
 
-A separate switch, **Team health checks** in Settings > Defaults, is on by default and is read when Coral starts: turning it off stops the background monitor for every team, and each team's Health check tab then says it needs that switch, with a link to Settings. See [Teams](teams.md#board-health-monitor-setting).
+A separate switch, **Team health checks** in Settings > Teams and Chief, is on by default and is read when Coral starts: turning it off stops the background monitor for every team, and each team's Health check tab then says it needs that switch, with a link to Settings. See [Teams](teams.md#board-health-monitor-setting).
 
 ## Filter and sort the agent list
 
-The ☰ **Display options** button under the search box opens a panel in place (not a pop-up).
+The **Group and filter** button beside the search box opens a panel in place (not a pop-up).
 
 ![The Display options panel under the search box: State, Board and Sort, and the agent count](docs-img/display-options.png)
 
 - **State** (Needs input, Working, Idle, Asleep), **Board**, **Computer** (when other computers are connected) and **Sort** (List order, Name, Recent activity, Cost), then the count ("4 of 10 agents") and **Clear filters**.
 - **Show computer** is one more switch in the panel, shown when another computer is connected.
 - **Group by** has three check boxes, **Computer**, **Team** and **Task**. **Team** and **Task** are ticked until you choose otherwise (a browser that picked a grouping before the boxes keeps it). Ticked ones nest in that order: a header per computer (when two or more are connected), then each team, then **On a task** and **No task** inside it (an agent is on a task when it is the assignee of an open board task; a row shows `#number title`, and `queued` when the task has not started). None ticked is the list by status.
-- **A summary line** under the search says what is on, for example `State: Working (4 of 10 agents)`, with **Clear**, and a dot on the button marks that something is on.
+- **Active filters** are indicated by a dot on the **Group and filter** button; open the panel to see the active filters, the filtered count, and **Clear filters**.
 - **Escape** closes the panel and returns to its button. Whether it is open is remembered in this browser. On a phone the same panel is in the Agents page header.
 
 ## A team's page and its Board
 
-A team's page has the tabs **Goals**, **Board**, **Tasks**, **Agents**, **Artifacts**, **Knowledge** and **Settings**. **Board** is the team's message board (the place agents write to with `coral-board`): its messages, a search field ("Search the board"), a **More board actions** menu (jump to the first or the latest message) and the box that sends a message to the team. An agent that is part of a team has the same board in its own page, as the **Board** tab of the right-hand sidebar. (Both were called Messages and Board Chat before; a link to the old tab opens the Board.)
+A team's page has the tabs **Goals**, **Needs you**, **Agents**, **Tasks**, **Artifacts**, **Knowledge**, **Board**, **Branches** and **Linked teams**; team settings open as a modal from **More > Settings** (or **⋯ > Team settings** in the sidebar). **Board** is the team's message board (the place agents write to with `coral-board`): its messages, a search field ("Search the board"), a **More board actions** menu (jump to the first or the latest message) and the box that sends a message to the team. An agent that is part of a team has the same board in its own page, as the **Board** tab of the right-hand sidebar. (Both were called Messages and Board Chat before; a link to the old tab opens the Board.)
 
 **Replies on the Board.** A message with replies shows each reply under it with its sender, its time and an **Open reply** button that jumps to it, and the reply's full text, not a one-line snippet. A long reply is cut short with **Show more**, and **Show less** folds it again.
 
@@ -129,7 +129,7 @@ A team's page has the tabs **Goals**, **Board**, **Tasks**, **Agents**, **Artifa
 
 ![The New agent dialog on its Agent section](docs-img/dialog-sections.png)
 
-- **Restart:** Agent, Prompt, Permissions, Advanced. **New agent** has three steps: the folder, the persona and prompt, then **Agent**, **Permissions** and **Advanced** on the last (the model and thinking level are on **Agent**). **Agent Team:** Members, Board & workspace, Defaults. A team's agent dialog adds a Role section.
+- **Restart:** Persona (optional), then **Model**, **Permissions** and **Advanced**. **New agent** has three steps: **Where it launches**, **Persona**, then **Agent**, **Permissions**, **Advanced** and **Reminders** on the last (the model and thinking level are on **Agent**). **New team:** **Name & folder**, **Members** and **Launch options**. A team member's dialog has **Persona**, **Agent**, **Permissions** and **Advanced**.
 - Moving between sections keeps what you typed. The arrow keys, Home and End move through the list and open the section; Tab goes from the list into the open section. A section holding a field with a problem is marked in the list.
 
 ## Pasted images show a thumbnail
@@ -141,11 +141,11 @@ When you paste or attach an image in the message box and send it, its chip in th
 
 ## Answer tasks and read whole messages in the Inbox
 
-The **Inbox** lists **Needs you** (agents waiting for you), **Tasks**, **Goals**, **Artifacts** and **Saved** (through Coral Hub: Needs you, Tasks and Saved for later). **Tasks for you** below is the Tasks list.
+The **Inbox** sidebar lists **Needs you** (agents waiting for you, plus open tasks assigned to you when **Show tasks** is toggled), **Goals**, **Artifacts**, **Saved** and **Activity**, followed by the Chats folders (**All chats**, **Starred**, etc.).
 
 **A question to you is shown where it stands.** In Needs you a row for an agent's question wraps the first 500 characters of it, on a wide screen with the asker on the first line and the question under it, and on a phone across the card; a longer question ends in an ellipsis and has **Show all** after it, which opens every word the list carries in the row (up to 4096 characters, with any hidden characters written out; a question cut at that says so) and turns into **Show less**; **Answer** opens the whole of it too. A waiting agent's question is whole on its phone card too, and so is each choice it offers: a choice wraps at its words (up to the same 500 characters) instead of ending in an ellipsis, its button grows with it (44 px high at least), and its full text is in the button's name.
 
-**Needs you's footer is short.** It shows one quiet line, *This list is cut short. Use Filters to narrow it.*, only when a computer cut the list and no filter is on; with a filter on it says *This list is cut short. Narrow the filters further.* Runs that finished since you looked are not announced there: they stay in **Automations > Recent runs**. The alert offer is not there either: alerts are in **Settings > Notifications**, and the one-time offer remains.
+**Needs you's footer is short.** When a computer trims the list, it shows one quiet line: *Showing `<shown>` of `<total>`[+]. Use Filters to narrow it.* (or *Narrow the filters further.* when a filter is already active). Runs that finished since you looked are not announced there: they stay in **Automations > Recent runs**. The alert offer is not there either: alerts are in **Settings > Notifications**, and the one-time offer remains.
 
 **Request changes through Coral Hub** is one request. Your words must be 1 to 500 characters: over that Coral says *Keep it to 500 characters: it is N. Your words are still here.* and sends nothing. The toast says what happened. Normally it says whether the agent was asked or told. While the Hub keeps comment writes closed, the decision you sent with your words is the whole request, and the toast says whether your words reached the file: *Changes requested. Your words are on the file.* when they did, otherwise *Changes requested. Your words were not added to the thread: this Hub does not carry comments yet, so the agent was not told.*
 
@@ -157,13 +157,13 @@ The **Inbox** lists **Needs you** (agents waiting for you), **Tasks**, **Goals**
 
 **Approving or denying a file through Coral Hub** also settles the file's earlier versions, as it does on this computer. If Coral cannot clear some of the earlier versions, your decision still goes through, and those versions stay in Needs you until you decide on them.
 
-**Group by** is in the **Filters** panel of **Needs you** and of **Activity**, with three choices: **None** (the default: the list as it was), **Goal** (one heading per goal, with a task's items as plain rows under it) and **Goal and task** (a heading per task inside its goal). Coral keeps the choice in this browser. A browser that had the old *Group by goal* box on starts on **Goal and task**.
+**Grouping and toolbar controls.** In **Needs you**, the toolbar offers **Group by goal** and **Show tasks**. In **Waiting on an agent**, **Group by** offers **Agent**, **Goal**, or **None**. In **Activity**, **Group by** offers **Day**, **Goal**, or **Goal & task**. Coral keeps your choices in this browser.
 
 **Needs you** also lists a scheduled job or workflow run that failed and that you have not opened: press **Open** to go to its page, or **Dismiss** to clear it. Automations has a **Recent runs** folder with every run, newest first and a dot before each finished run you have not opened; opening a run (here, on your phone or in another tab) clears its dot everywhere.
 
 **Goals** lists the goals of every team by state. The **Done** list reads up to 100 finished goals from each computer, oldest first; when a computer sent that many, the page says so (*Each computer shows up to 100 finished goals, oldest first. Newer goals may be missing when this limit is reached.*).
 
-**Tasks for you** lists the open tasks that an agent assigned to you, the Operator, on any board of this computer: its title, the board, its priority and how long ago it changed, newest first. Press a task to open it in place and press it again to close it.
+**Tasks for you** (shown in **Needs you** when **Show tasks** is toggled) lists the open tasks that an agent assigned to you, the Operator, on any board of this computer: its title, the board, its priority and how long ago it changed, newest first. Press a task to open it in place and press it again to close it.
 
 - An open task shows who it is from and its status, an **Open the task** link (to that task's board), its full text, and a reply box named for the task.
 - **Send reply** posts your reply on the task's thread and tells the agent who created it. It says what happened in words: *Reply sent. Orchestrator notified.*, or *Reply saved on the board, but the agent could not be notified* (for example, when that agent has ended). **A reply does not complete or change the task.** Use the task's own controls for that.

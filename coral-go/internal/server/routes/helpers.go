@@ -2,6 +2,8 @@ package routes
 
 import (
 	"errors"
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/subgentic/coral/internal/diskguard"
 	"github.com/subgentic/coral/internal/gitutil"
 	"io/fs"
@@ -78,7 +80,39 @@ var debugEnabled = sync.OnceValue(func() bool {
 // /api/sessions/ and /ws/ endpoints.
 // slowRequestThreshold is where an API call stops being a delay and starts
 // being a symptom worth a log line. A variable so tests need not be slow.
-var slowRequestThreshold = time.Second
+var slowRequestThreshold = 250 * time.Millisecond
+
+// slowLimiter lets one route write a slow-request line once in each window: a hot route that is slow on every
+// refresh would otherwise fill coral.log (task #27649). The line says how many it left out. The table holds one
+// entry for each route pattern, so it cannot grow with the traffic.
+type slowLimiter struct {
+	sync.Mutex
+	every   time.Duration
+	last    map[string]time.Time
+	skipped map[string]int
+}
+
+func newSlowLimiter(every time.Duration) *slowLimiter {
+	return &slowLimiter{every: every, last: map[string]time.Time{}, skipped: map[string]int{}}
+}
+
+// slowLog is the server's limiter: one line for each route every 10 seconds.
+var slowLog = newSlowLimiter(10 * time.Second)
+
+// due says whether a slow request of this route is logged now, and how many of its earlier ones were left
+// out since the last line.
+func (l *slowLimiter) due(route string, now time.Time) (bool, int) {
+	l.Lock()
+	defer l.Unlock()
+	if last, ok := l.last[route]; ok && now.Sub(last) < l.every {
+		l.skipped[route]++
+		return false, 0
+	}
+	l.last[route] = now
+	n := l.skipped[route]
+	l.skipped[route] = 0
+	return true, n
+}
 
 // credentialQueryName reports whether a query parameter name carries a credential: the known
 // names, and any name ending in _token, _key or _secret, so a dashboard sign-in link's
@@ -136,7 +170,14 @@ func RedactQuery(raw string) string {
 	return vals.Encode()
 }
 
-func DebugRequestLogger(next http.Handler) http.Handler {
+func DebugRequestLogger(next http.Handler) http.Handler { return requestLogger(slowLog)(next) }
+
+// requestLogger is DebugRequestLogger with the limiter its slow-request lines go through, so a test passes its own.
+func requestLogger(lim *slowLimiter) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler { return requestLoggerWith(lim, next) }
+}
+
+func requestLoggerWith(lim *slowLimiter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		if debugEnabled() {
@@ -148,10 +189,22 @@ func DebugRequestLogger(next http.Handler) http.Handler {
 		// A slow API call is what makes the UI seem stuck, and it is invisible
 		// after the fact. Websocket paths are long-lived by design.
 		start := time.Now()
-		next.ServeHTTP(w, r)
-		if d := time.Since(start); d >= slowRequestThreshold && strings.HasPrefix(path, "/api/") {
-			// logsafe-ok: a request's URL path, not a place on this computer
-			slog.Warn("slow request", "method", r.Method, "path", path, "query", RedactQuery(r.URL.RawQuery), "duration_ms", d.Milliseconds())
+		if !strings.HasPrefix(path, "/api/") { // websockets and static files are not wrapped, and are not timed
+			next.ServeHTTP(w, r)
+			return
+		}
+		ww := chimw.NewWrapResponseWriter(w, r.ProtoMajor) // keeps Flush, Hijack and Unwrap, and counts the bytes
+		next.ServeHTTP(ww, r)
+		if d := time.Since(start); d >= slowRequestThreshold {
+			// The route pattern (/api/team-artifacts, /api/tasks/{id}), never the path or the query: no id, name or
+			// search text reaches coral.log, and a route has one line whatever it was asked (task #27649).
+			route := "unmatched"
+			if rc := chi.RouteContext(r.Context()); rc != nil && rc.RoutePattern() != "" {
+				route = rc.RoutePattern()
+			}
+			if due, skipped := lim.due(route, time.Now()); due {
+				slog.Warn("slow request", "method", r.Method, "route", route, "duration_ms", d.Milliseconds(), "bytes", ww.BytesWritten(), "status", ww.Status(), "left_out", skipped)
+			}
 		}
 	})
 }

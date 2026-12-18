@@ -26,7 +26,7 @@ const ICON = {
     goal: [P('M5 21V4h11l-2 4 2 4H5')], question: [P('M7 11V6.5a1.5 1.5 0 0 1 3 0V11m0-1V5a1.5 1.5 0 0 1 3 0v5m0 0V6a1.5 1.5 0 0 1 3 0v6m0-2.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.6L7 14')],
     permission: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], P('M8 11V7a4 4 0 0 1 8 0v4')], doc: [P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zm0 0v5h5')],
     html: [P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zm0 0v5h5'), P('M10.5 13l-2 2 2 2m3-4l2 2-2 2')], image: [BOX, ['circle', { cx: 9, cy: 10, r: 1.5 }], P('M21 16l-5-5-9 9')], table: [BOX, P('M3 10h18M3 15h18M9 4v16')], code: [P('M9 8l-4 4 4 4m6-8l4 4-4 4')], message: [P('M4 5h16v11H9l-5 4z')], book: [P('M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20')],
-    bookmark: [P('M7 4h10v17l-5-4-5 4z')], intake: [P('M12 4v10'), P('M8 10l4 4 4-4'), P('M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3')], person: [['circle', { cx: 12, cy: 8, r: 4 }], P('M4 21a8 8 0 0 1 16 0')], team: [P('M4 5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H8l-4 3z'), P('M19 9h1a1 1 0 0 1 1 1v10l-3-2h-7a1 1 0 0 1-1-1')], fold: [P('M6 9l6 6 6-6')], // the ⋯ and ★ are text, as the mock draws them (fewer elements a row)
+    bookmark: [P('M7 4h10v17l-5-4-5 4z')], mailread: [BOX, P('M3 7l9 6 9-6'), P('M14.5 16l1.8 1.8 3.2-3.4')], mailunread: [BOX, P('M3 7l9 6 9-6'), ['circle', { cx: 19, cy: 6, r: 2.6, fill: 'currentColor', stroke: 'none' }]], dismiss: [['circle', C], P('M6 6l12 12')], intake: [P('M12 4v10'), P('M8 10l4 4 4-4'), P('M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3')], person: [['circle', { cx: 12, cy: 8, r: 4 }], P('M4 21a8 8 0 0 1 16 0')], team: [P('M4 5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H8l-4 3z'), P('M19 9h1a1 1 0 0 1 1 1v10l-3-2h-7a1 1 0 0 1-1-1')], fold: [P('M6 9l6 6 6-6')], // the ⋯ and ★ are text, as the mock draws them (fewer elements a row)
     active: [['circle', { ...C, 'stroke-opacity': 0.35 }], P('M12 3.5A8.5 8.5 0 0 1 20.5 12'), DOT(3)], inreview: [['circle', C], DOT(3.2)], blocked: [['circle', C], P('M9.5 9v6m5-6v6')],
     done: [['circle', C], P('M8.5 12.2l2.3 2.3 4.8-4.8')], waiting: [['circle', { ...C, 'stroke-dasharray': '3.2 2.5' }]] };
 function svg(name) {
@@ -46,6 +46,9 @@ const kindWord = m => m.kindLabel || (m.kind === 'item' ? FILE[m.file] || 'Docum
 const DAY = 86400e3, ago = (at, now) => Math.max(0, now - Date.parse(at));
 const dateWords = (t, now) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 /** "now", "14m ago", "3h ago", "2d ago", then "Nov 23" (with the year when not this year); style 'clock': the locale's hour and minute. */
+// One formatter for every row's hover date: toLocaleString with options builds a new one each call, about 0.1 ms a row, 230 rows a redraw (task #27563).
+let longFormat = null;
+const longDate = () => longFormat ||= new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
 export function rowTime(at, style = 'ago', now = Date.now()) {
     const t = Date.parse(at); if (!Number.isFinite(t)) return '';
     if (style === 'clock') return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -97,7 +100,7 @@ export const parts = {
     },
     goalFlag() { const f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); return f; }, // the goal's flag in its colour, the same before every goal link (mock v4)
     labelNode(text) { return make('span', 'ir-time ir-passive', txt(text)); }, // R4 as a literal word ('Local', 'Hub linked'), not a time
-    timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; if (style === 'ago') { t.dataset.ago = ''; t.dataset.said = timeSaid(at); } const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'long' }); return t; }, // the hover names the zone (task #23400)
+    timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; if (style === 'ago') { t.dataset.ago = ''; t.dataset.said = timeSaid(at); } const d = Date.parse(at); if (Number.isFinite(d)) t.title = longDate().format(d); return t; }, // the hover names the zone (task #23400)
     progress(done, total, tone = '') { const w = make('span', `ir-prog${tone ? ` ir-prog-${tone}` : ''}`); w.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(make('b', '', `${done}/${total}`), ' tasks done'); return w; }, // the bar is the strip's ::before; N/M bold, the words muted; tone: the fill's colour
     starButton(star, name) { const b = btn('btn btn-small btn-quiet btn-icon ir-star', '★', 'star'); b.setAttribute('aria-pressed', String(!!star?.on)); b.setAttribute('aria-label', `Star ${name}`); b.title = star?.on ? 'Starred' : 'Star'; return b; },
     hoverBar(actions, more, name, { zone = 186, phone = false } = {}) {
@@ -144,7 +147,7 @@ function segNode(s, i) {
 
 /** The hover zone's fit, by a width budget (no measuring): the ⋯ 32 px, an icon action 32, a worded one 20 + 7 a character, 6 px between two. Dismiss always goes in More. The first other action is drawn; the first that does not fit and all after it go into the ⋯. */
 export function fitActions(actions = [], more = [], zone = 186) {
-    const dismiss = actions.filter(a => a.label === 'Dismiss'); actions = actions.filter(a => a.label !== 'Dismiss');
+    const dismiss = actions.filter(a => a.label === 'Dismiss' && !a.icon); actions = actions.filter(a => !dismiss.includes(a)); // Dismiss as words goes to the ⋯; as an icon it stays on the row (task #27668)
     const w = a => a.icon ? 32 : 20 + 7 * a.label.length;
     const fit = dots => { let sum = dots ? 32 : 0, n = 0; for (const a of actions) { const add = w(a) + (sum ? 6 : 0); if (n && sum + add > zone) break; sum += add; n++; } return n; };
     let n = fit(more.length > 0 || dismiss.length > 0); if (n < actions.length && !more.length && !dismiss.length) n = fit(true);

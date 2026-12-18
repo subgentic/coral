@@ -186,3 +186,22 @@
 
 .pb-summary-top > .dt-primary { flex: none; width: auto; }
 .pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row:not(.pb-invalid) { background: var(--bg-secondary); }
+
+/* Computers (#27318): leave room for selection beside the name. On a phone the card carries its own status and version. */
+.batch-active, .batch-table .batch-picked td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.batch-table.dt-row-modes .ir-native-title > .ir-kind { display: none; }
+.batch-table:not(.dt-mode-normal) > .batch-check { display: none; }
+.batch-info > .dt-primary { display: flex; width: 100%; align-items: center; }
+.batch-table.dt-mode-normal .batch-picked { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.batch-table.dt-mode-normal .batch-picked td { background: none; }
+@media (max-width: 767px) {
+    .batch-idle, .batch-table.batch-working.dt-mode-normal > .dt-sortbar:not([hidden]), .batch-table.batch-working .dt-table .batch-local { display: none; }
+    .batch-table.dt-mode-normal .batch-mobile { display: block; font-size: var(--fs-sm); color: var(--text-secondary); white-space: pre-wrap; }
+    .batch-table.dt-mode-normal { border: none; background: none; }
+    .batch-table.dt-mode-normal .dt-table .dt-row { border-radius: var(--radius-lg); border: 1px solid var(--border); margin-bottom: 8px; padding: 10px 10px 10px 0; }
+    .batch-table.dt-mode-normal .dt-table .batch-picked { border-color: var(--accent); }
+    .batch-table.dt-mode-normal .dt-table .dt-row:not(.batch-local) > td:not(.ir-native-title):not([data-key=needs]), .batch-table.dt-mode-normal .dt-row::after { display: none; }
+    .batch-table.dt-mode-normal .batch-local, .batch-table.batch-job.dt-mode-normal .dt-table .dt-row { padding-left: 12px; }
+    .batch-table.dt-mode-normal .batch-info > .dt-primary { min-height: var(--table-touch); font-weight: var(--fw-strong); }
+    .batch-table:not(.dt-mode-normal) .batch-check { width: 24px; min-height: 24px; }
+}

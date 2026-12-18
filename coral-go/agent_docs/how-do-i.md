@@ -19,14 +19,14 @@ Each answer names the button as it reads on screen. The topics after this one go
 
 ## Change the default model
 
-1. Click the gear at the top right to open **Settings**, then **Agents**.
-2. Under **Default models**, pick a model for each agent type, or **Other…** to type any model id. The change applies at once.
+1. Click the gear at the top right to open **Settings**, then **Providers** (under **Agents**).
+2. On a provider's card, under **Default model**, pick a model from the list or type any model id. The change applies at once.
 
 New agents use it unless you choose a model when you launch them.
 
 ## Switch to the light theme
 
-1. Click the gear at the top right to open **Settings**. **General** is the first group.
+1. Click the gear at the top right to open **Settings**. **Appearance** is the first section.
 2. Next to **Theme**, pick **Light**. The change applies at once. **System** follows your computer instead, and **Customize theme** beside it makes your own.
 
 ## Copy a chat, or keep part of it
@@ -58,16 +58,16 @@ An agent that is not on a team asks with `coral-agent ask "<question>" --option 
 ## Give an agent a file
 
 - **A file in its folder:** in the message box, type **@** and the start of the file's name. A list of the files in the agent's folder opens; pick one and its path is put in your message, so the agent knows which file you mean. In a folder with many files, keep typing to narrow the list.
-- **A picture:** press the picture button in the corner of the message box (**Attach an image**), or paste an image into the box. On a phone the button offers the Photo Library, Take Photo and Browse. A small chip shows the picture before you send. The agent is given a link to it, not your computer's path.
+- **A picture or file from your computer:** open the **+** menu beside **Send** (**Add to message**) and choose **Add Image** or **Add File**, or paste an image into the box. On a phone **Add Image** offers the Photo Library, Take Photo and Browse. A small chip shows what is attached before you send. The agent is given a link to a picture, not your computer's path.
 - A sleeping agent cannot be given anything: **Wake** it first.
 
 ## What the permission modes allow
 
-**Default permission mode** in **Settings**, **Agents** is the mode new agents start in. You can also pick a mode for one agent when you launch it. One line each:
+**Default permission mode** in **Settings > Defaults** (under **Agents**) is the mode new agents start in. You can also pick a mode for one agent when you launch it. One line each:
 
-- **Default:** asks before acting. Each CLI's own normal mode. For Codex it asks before every action and cannot reach Coral from its sandbox, so use Auto for a team member.
+- **Default:** asks before acting. Each CLI's own normal mode. For Codex, Default currently launches with full access, like Auto; use explicit Plan or Accept edits when you need its sandbox.
 - **Plan:** reads only. Best for exploring a codebase before changing it.
-- **Accept edits:** reads, edits files and runs common file commands (mkdir, touch, mv, cp). Best for iterating on code you are reviewing. Codex does not have it.
+- **Accept edits:** reads, edits files and runs common file commands (mkdir, touch, mv, cp). Best for iterating on code you are reviewing. Codex uses `--sandbox workspace-write -a on-request`.
 - **Auto:** everything, but what that means depends on the CLI. **Claude** checks each action for safety. **Codex** has full access: no sandbox and no approvals (Plan and Accept edits keep a sandbox). **Antigravity** and **Gemini** run agy in its own auto mode (`--mode auto`), the default for them; an agy that does not offer that mode asks as usual, and Coral never swaps in the flag that skips every prompt. **Pi** has no permission prompts at all: it always acts on its own.
 - **Bypass permissions:** everything except protected paths, with the safety checks off. Only for isolated containers and virtual machines. On **Antigravity** and **Gemini** it starts agy with its flag that skips every prompt, with no safety checks. On **Pi** and **opencode** it means what Auto means there: no prompts and no safety checks (Pi always acts on its own; opencode edits files and runs commands in its folder without asking, and asks only before something outside it).
 - **Don't ask:** only tools you approved ahead of time. Best for locked-down CI and scripts. Codex does not have it: its Auto is the same launch. On **Antigravity** and **Gemini** it starts in Plan (read-only, `--mode plan`), because agy has no mode that approves only what you allowed ahead of time. On **Pi** and **opencode** it means what Auto means there: no prompts and no safety checks (Pi always acts on its own; opencode edits files and runs commands in its folder without asking, and asks only before something outside it).
@@ -78,18 +78,18 @@ An agent that is not on a team asks with `coral-agent ask "<question>" --option 
 
 **opencode** needs `lsof` or `ss` (`netstat` on Windows) on the machine: Coral uses it to check that the program on the server's port is the one it started before it sends the server its password. A machine without them cannot start an opencode agent.
 
-**Not set** starts a new agent in Auto and a new team member in Default. With such a default, an orchestrator's launches of other agents are refused until you pick Default or start them yourself.
+When no mode is chosen, Coral resolves the saved default and the caller's limits. Read the launch result's `permission_mode`; do not infer permission from a missing form value.
 
 ## Open Coral on your phone
 
-1. On Home, click **Mobile QR code** (at the bottom of the page). The **Use on your phone** dialog opens.
+1. Click the gear at the top right to open **Settings**, then **Coral Hub and remote access**, and click **Use on your phone without Coral Hub** (or open **Settings > Security and privacy > Mobile QR**). The **Use on your phone** dialog opens.
 2. If it says mobile access is off, press **Enable**. That lets devices on your network reach Coral; they need your password or a setup code. Or press **Use Coral Hub instead**, which needs no network access.
 3. Once it is on, the dialog shows a QR code and an address. Scan the code with your phone, or press **Copy** and send yourself the link.
 4. Your phone must be on the same network as this computer. The first time, it asks for the setup code on the sign-in page: press **Show setup code** here and type it in.
 
 ## Put a team's agents to sleep, and stop an agent
 
-- **Sleep a whole team:** open the **⋯** menu beside the team's name and choose **Sleep Team**. Its agents stop running; their chats stay. **Wake Team** (the same place) starts them again.
+- **Sleep a whole team:** open the **⋯** menu beside the team's name and choose **Sleep team**. Its agents stop running; their chats stay. **Wake team** (the same place) starts them again.
 - **Stop one agent and keep it on the team:** open the **⋯** menu on its row and choose **Stop agent**. Its session ends and it is *archived*: it leaves the Agents list (More > Archived) and stays on the team with its tasks and history; **Start** brings it back, **Sleep** makes it a plain sleeper.
 - **Pause one agent:** open the **⋯** menu on its row and choose **Sleep**. It stops running and its chat stays; **Wake** (the same place) starts it again.
 - **Stop one:** choose **Stop agent**. A team's agent ends now (its running work is lost) and is archived: it leaves the list and its chat is kept. Open **More** > **Archived** on the team's Agents tab to find it; **Start** brings it back awake and **Sleep** brings it back asleep.

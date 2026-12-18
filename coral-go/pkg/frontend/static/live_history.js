@@ -575,7 +575,7 @@ export function startLiveHistoryPoll() {
     const firstLoad = refreshLiveHistory();
     // The chat is read every second while it changes and less and less often while it does not (poll_backoff.js: 1 s, then up to 10 s); a key press, a click, the window or the agent page coming back puts it
     // back to every second (#9101: 49 requests in 30 s for one open agent that was saying nothing).
-    const ticker = backoffTicker(document, async () => { const before = historyMessageCount; await refreshLiveHistory(); return historyMessageCount !== before; });
+    const ticker = backoffTicker(document, async () => { const before = historyMessageCount; await refreshLiveHistory(); return historyMessageCount !== before || document.querySelector('[data-turn]'); }); // every second while the agent works (#27521)
     historyPollInterval = pollEvery(ticker.tick, 1000, { machine: () => state.currentSession && sessionServer(state.currentSession), agentView: true });
     stopWake = () => { ticker.stop(); stopWake = null; };
     return firstLoad;

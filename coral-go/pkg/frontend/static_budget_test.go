@@ -63,7 +63,12 @@ const (
 	// v2.1.46 combined head (task #26399, v2.1.46 + all v2.1.47 picks): Reef, one-agent Live, keyboard areas, Playbooks, the patch view and background jobs put the tree at 9,717,436 bytes (+103,835 over H 37ece779fd, 103,100 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
 	// v2.1.48 split (rp-2148-split 70ca0994d0, standing OK for approved work, not the start-CSS cap): the v2.1.48 picks put the tree at 9,784,988 bytes (1,692 over); plus 64 KiB rounded to KiB.
 	// task #26991: back_place.js (lazy) on drp-2149-gather puts the tree at 9,851,217 bytes (337 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
-	staticBudget = 9_985_024
+	// #27393: Needs you touch and row anchoring on a352718c2b puts the tree at 9,917,788 bytes (348 over). Add 64 KiB rounded up under the standing policy. Startup caps stay unchanged.
+	// #27328 embeds the approved 49 Person pages and compressed pictures. Measured first tree: 10,920,034 bytes; plus 64 KiB, rounded to KiB. Start-JS/CSS caps stay unchanged.
+	// #27342: held-note clearance on the gathered base measures 9,919,088 bytes;
+	// add 64 KiB rounded under the standing policy (Orchestrator 2026-12-17).
+	// v2.1.51 gather (task #27689, standing OK for approved work, not the start-CSS cap): the merged picks put the tree at 11,039,538 bytes (53,042 over); plus 64 KiB.
+	staticBudget = 11_105_280
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.
@@ -105,24 +110,29 @@ func shippedStaticFiles(fsys fs.FS, docsDir string) (files map[string]int64, sou
 	if err != nil || synced {
 		return files, source, err
 	}
-	entries, rerr := os.ReadDir(docsDir)
-	if rerr != nil {
-		return files, source, nil // no docs folder here: nothing to add
+	if _, statErr := os.Stat(docsDir); os.IsNotExist(statErr) {
+		return files, source, nil
 	}
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
+	err = filepath.WalkDir(docsDir, func(p string, e fs.DirEntry, walkErr error) error {
+		if walkErr != nil || e.IsDir() {
+			return walkErr
 		}
-		data, ierr := os.ReadFile(filepath.Join(docsDir, e.Name()))
-		if ierr != nil {
-			return files, source, ierr
+		data, readErr := os.ReadFile(p)
+		if readErr != nil {
+			return readErr
 		}
+		rel, _ := filepath.Rel(docsDir, p)
+		rel = filepath.ToSlash(rel)
 		source += int64(len(data))
-		if strings.HasSuffix(e.Name(), ".md") {
-			files["agent_docs/"+e.Name()+".gz"] = gzippedSize(data)
+		if strings.HasSuffix(rel, ".md") {
+			files["agent_docs/"+rel+".gz"] = gzippedSize(data)
 		} else {
-			files["agent_docs/"+e.Name()] = int64(len(data))
+			files["agent_docs/"+rel] = int64(len(data))
 		}
+		return nil
+	})
+	if err != nil {
+		return files, source, err
 	}
 	return files, source, nil
 }

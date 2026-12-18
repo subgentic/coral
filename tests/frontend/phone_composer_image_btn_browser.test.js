@@ -145,26 +145,13 @@ const MEASURE_JS = `(sel, boxSel) => {
         await select('demo-agent');
         await ev(viewModeJs('chat'));
         await waitFor(`!!document.getElementById('live-history-messages')?.getClientRects().length`, `${tag}: chat open`, 10000);
-        await waitFor(`!!document.querySelector('#command-pane .attach-image-btn')?.getClientRects().length`, `${tag}: attach btn`, 10000);
+        await waitFor(`!!document.getElementById('command-input')?.getClientRects().length`, `${tag}: command input`, 10000);
         await settle(150);
 
-        // 1. Agent chat composer (#command-pane): hover the button and verify painted box stays strictly inside the rounded input border
-        const boxSel = narrow ? '#command-input' : '#command-pane';
-        const pre = await ev(`(${MEASURE_JS})('#command-pane .attach-image-btn', '${boxSel}')`);
-        assert.ok(pre, `${tag}: agent composer measured`);
-        await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: pre.br.l + pre.hitW / 2, y: pre.br.t + pre.hitH / 2 });
-        await settle(150);
-        const m = await ev(`(${MEASURE_JS})('#command-pane .attach-image-btn', '${boxSel}')`);
+        // 1. Agent chat composer (#command-pane): #27640 removed the separate .attach-image-btn in favor of the + menu
+        assert.equal(await ev(`document.querySelectorAll('#command-pane .attach-image-btn').length`), 0, `${tag}: separate image icon removed from #command-pane`);
         if (narrow) {
-          assert.ok(m.hitW >= 44 && m.hitH >= 44, `${tag}: 44px touch target (${m.hitW}x${m.hitH})`);
-          assert.ok(m.insideAxes, `${tag}: image button painted box overlaps input border axes: ${JSON.stringify(m)}`);
-          assert.ok(m.insideCorners, `${tag}: image button painted box pokes past input rounded corner (TR=${m.cornerProtrusionTR}px, BR=${m.cornerProtrusionBR}px): ${JSON.stringify(m)}`);
-          if (touch) {
-            assert.equal(m.bg, 'rgba(0, 0, 0, 0)', `${tag}: no sticky hover fill on touch phone, got ${m.bg}`);
-          } else {
-            assert.notEqual(m.bg, 'rgba(0, 0, 0, 0)', `${tag}: hover fill is visible with a mouse at 390px`);
-          }
-          // Check send & options buttons stay beside the input, 44px each, clear of input
+          // Check + and Send buttons stay beside the input, 44px each, clear of input
           const neighbors = await ev(`(() => {
             const R = e => { const r = e.getBoundingClientRect(); return { l: +r.left.toFixed(1), t: +r.top.toFixed(1), r: +r.right.toFixed(1), b: +r.bottom.toFixed(1), w: Math.round(r.width), h: Math.round(r.height) }; };
             return { ta: R(document.getElementById('command-input')), opt: R(document.querySelector('.mobile-send-options-btn')), send: R(document.getElementById('mobile-send-btn')) };
@@ -172,16 +159,6 @@ const MEASURE_JS = `(sel, boxSel) => {
           assert.ok(neighbors.opt.w >= 44 && neighbors.opt.h >= 44 && neighbors.send.w >= 44 && neighbors.send.h >= 44, `${tag}: send controls 44px: ${JSON.stringify(neighbors)}`);
           assert.ok(neighbors.opt.l >= neighbors.ta.r + 4 && neighbors.send.l >= neighbors.opt.r + 4, `${tag}: send controls stay clear beside input: ${JSON.stringify(neighbors)}`);
           await saveShot(`agent_${tag}`);
-          // Multiline input: painted circle still stays strictly inside the rounded top-right corner
-          await ev(`(() => { const ta = document.getElementById('command-input'); ta.value = 'line 1\\nline 2\\nline 3'; ta.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-          await settle(100);
-          const mm = await ev(`(${MEASURE_JS})('#command-pane .attach-image-btn', '#command-input')`);
-          assert.ok(mm.insideAxes && mm.insideCorners, `${tag}: multiline image button stays inside rounded corner: ${JSON.stringify(mm)}`);
-          await ev(`(() => { const ta = document.getElementById('command-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-          await settle(100);
-        } else {
-          assert.ok(m.hitW === 32 && m.hitH === 32, `${tag}: desktop 32px target (${m.hitW}x${m.hitH})`);
-          assert.ok(m.insideAxes && m.insideCorners, `${tag}: desktop image button inside composer card: ${JSON.stringify(m)}`);
         }
 
         // 2. Team board chat composer (#board-chat-input-pane)

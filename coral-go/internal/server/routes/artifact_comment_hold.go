@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -74,6 +75,7 @@ func (h *SessionsHandler) holdOrPost(ctx context.Context, ls *store.LiveSession,
 
 // postHeldMessage posts a comment's board message as the Operator (Send to agent) or as Coral's own notice (the delivery on writing).
 func (h *SessionsHandler) postHeldMessage(ctx context.Context, project, msg string, system bool) (*board.Message, error) {
+	msg = queuedBodyTag.ReplaceAllString(msg, "")
 	if system {
 		return h.postCommentMessage(ctx, project, msg)
 	}
@@ -96,6 +98,8 @@ func (h *SessionsHandler) RunCommentHolds(ctx context.Context) {
 
 // flushHeldComments is one pass: for each agent holding comments that is free for them, one board message (the held ones joined in the order they were held) is posted and the holds end.
 func (h *SessionsHandler) flushHeldComments(ctx context.Context, now time.Time) map[string]int {
+	h.commentDeliveryMu.Lock()
+	defer h.commentDeliveryMu.Unlock()
 	delivered := map[string]int{} // agent session -> board messages posted for it
 	if h.ss == nil || h.bs == nil || h.ts == nil {
 		return delivered
@@ -154,7 +158,7 @@ func (h *SessionsHandler) flushHeldComments(ctx context.Context, now time.Time) 
 			parts := make([]string, 0, len(chunk))
 			ids := make([]int64, 0, len(chunk))
 			for _, a := range chunk {
-				parts = append(parts, a.QueuedMsg)
+				parts = append(parts, queuedBodyTag.ReplaceAllString(a.QueuedMsg, ""))
 				ids = append(ids, a.ID)
 			}
 			msg := strings.Join(parts, "\n\n")
@@ -173,6 +177,16 @@ func (h *SessionsHandler) flushHeldComments(ctx context.Context, now time.Time) 
 			}
 			for _, a := range chunk {
 				h.linkCommentMessage(ctx, first.Board, posted, a.CommentID, a.AgentSession)
+				if posted != nil {
+					for _, tag := range queuedBodyTag.FindAllString(a.QueuedMsg, -1) {
+						id, _ := strconv.ParseInt(tag[1:len(tag)-1], 10, 64)
+						if id != a.CommentID {
+							if err := h.ss.ReleaseReviewDelivery(ctx, id, a.AgentSession, posted.ID); err != nil {
+								slog.Warn("[artifact comments] review receipt not released", "error", err)
+							}
+						}
+					}
+				}
 			}
 			h.operatorPostedTo(first.Board, msg, sub.SubscriberID) // a delivery ends the waits it matches, an automatic one too: what is delivered overrides the wait (#19085)
 			if _, err := h.ss.ReleaseHeldAsks(ctx, ids, now); err != nil {

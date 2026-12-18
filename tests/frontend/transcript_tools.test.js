@@ -171,8 +171,8 @@ async function run() {
   // Chat mode: the command bar keeps just Cancel (Esc) and Send
   const bar = () => ev(`Array.from(document.querySelectorAll('#command-toolbar button')).filter(b => b.offsetParent !== null && !b.closest('.send-btn-menu') && b.id !== 'model-chip' && !b.closest('#model-chip-bar')).map(b => (b.innerText || b.getAttribute('aria-label') || '').trim())`);
   const chatBar = await bar();
-  // an idle agent has nothing to stop (#7065): the chat bar is Send and its options (#7063); Stop (Cancel) is drawn while the agent works, asks or is stuck
-  check('in chat mode, idle, the command bar shows only Send and Send options', JSON.stringify(chatBar) === JSON.stringify(['Send command', 'Send options']), JSON.stringify(chatBar));
+  // an idle agent has nothing to stop (#7065): the chat bar is Send and Add to message (#27640); Stop (Cancel) is drawn while the agent works, asks or is stuck
+  check('in chat mode, idle, the command bar shows only Send and Add to message', JSON.stringify(chatBar) === JSON.stringify(['Send command', 'Add to message']), JSON.stringify(chatBar));
   await ev(`document.getElementById('command-pane').dataset.canStop = 'true'; true`);
   const workingBar = await bar();
   check('in chat mode, while the agent works, the command bar keeps just Cancel (Esc) and Send', workingBar.some(t => /^(Cancel|stop)$/i.test(t)) && !workingBar.includes('Esc') && workingBar.length <= 4 && !workingBar.some(t => /Bash|Undo|\u2191|\u2193/.test(t)), JSON.stringify(workingBar));
@@ -223,7 +223,7 @@ async function run() {
   await ev(`import((window.__coralStatic||'/static/')+'state.js').then(st => { st.state.liveSessions.find(s => s.session_id === ${JSON.stringify(SID)}).working = true; window.__msgs.push({ type: 'assistant', text: '', tool_uses: [{ name: 'Bash', tool_use_id: 'tw', description: 'Run the test suite', command: 'npm test' }] }); return true; })`);
   await cycles(3);
   w = await W();
-  check('while the agent is Working the status line says Working and the step it is on', w.shown && /^Working… · \S/.test(w.text), JSON.stringify(w));
+  check('while the agent is Working the status line says Working and the step it is on', w.shown && /^Working…(?: (?:\d+ min )?\d+ s)? · \S/.test(w.text), JSON.stringify(w));
   const groupsBefore = await ev(`${C}.querySelectorAll(':scope > .work-group').length`);
   for (const [id, desc] of [['tw2', 'Build the app'], ['tw3', 'Lint the code']]) {
     await ev(`window.__msgs.push({ type: 'assistant', text: '', tool_uses: [{ name: 'Bash', tool_use_id: '${id}', description: '${desc}', command: 'make' }] }, { type: 'tool_result', tool_use_id: '${id}', content: 'ok' }); true`);

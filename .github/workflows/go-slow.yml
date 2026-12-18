@@ -1,0 +1,65 @@
+name: go-slow
+# The Go tests that -short skips or makes smaller (#27572): throughput, latency and budget tests, real program starts and the large
+# random-input runs. The release gate (go-tests.yml) runs with -short, so they run here in full once a night on the default branch, one package at a time so a wall-clock
+# budget is not measured beside another package's load. tests/release/slow_tests.py lists them from the source. A failure here
+# is filed as a task, not a reason to hold a release. Both tag sets, as the gate.
+#
+# Trust, as go-tests.yml: no pull_request trigger (a fork's code never runs here), no secrets, read-only contents, actions pinned
+# by SHA, nothing cached. CORAL_TELEMETRY_DISABLED=1 like every CI workflow (the telemetry census); the packages whose tests check
+# what is sent clear it in their own TestMain.
+on:
+  schedule:
+    - cron: "47 10 * * *" # 10:47 UTC every day, on the default branch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-slow-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  go:
+    name: go slow (${{ matrix.tagname }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        tagname: [default, dev-fts5]
+        include:
+          - { tagname: default, tags: "" }
+          - { tagname: dev-fts5, tags: "dev fts5" }
+    env:
+      CORAL_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        shell: bash
+        working-directory: coral-go
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: coral-go/go.mod
+          cache: false
+      - name: tmux and git (the terminal tests start a real tmux)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tmux git
+      - name: go test, the tests -short skips or shortens (${{ matrix.tagname }})
+        env:
+          TAGS: ${{ matrix.tags }}
+        run: |
+          set -euo pipefail
+          export TMPDIR=/tmp/gt
+          mkdir -p "$TMPDIR"
+          python3 -I ../tests/release/slow_tests.py > "$TMPDIR/slow.txt"
+          rc=0
+          while read -r pkg run; do
+            echo "== $pkg $run"
+            go test -count=1 -timeout 30m ${TAGS:+-tags "$TAGS"} -run "$run" "$pkg" < /dev/null || rc=1
+          done < "$TMPDIR/slow.txt"
+          exit "$rc"

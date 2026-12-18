@@ -146,6 +146,11 @@ async function run() {
         await clearToasts();
         await type('echo draft after shell exit');
         await until(`document.getElementById('session-ended-overlay')?.checkVisibility({ checkVisibilityCSS: true }) && document.getElementById('session-ended-default')?.checkVisibility({ checkVisibilityCSS: true })`, 'the Session ended overlay');
+        // On screen, not only in the page: the overlay asks the server before it says Session ended, and that check once used GET /api/sessions, which has no route, so its 404
+        // put up "Lost connection" on every ended session while this check read the hidden block's text (task #27586). The old path fails here.
+        check('pty: Session ended is on screen, not Lost connection',
+            await ev(`document.getElementById('session-ended-default')?.checkVisibility({ checkVisibilityCSS: true }) === true && document.getElementById('session-lost-connection')?.checkVisibility({ checkVisibilityCSS: true }) !== true`),
+            await ev(`JSON.stringify({ ended: document.getElementById('session-ended-default')?.style.display, lost: document.getElementById('session-lost-connection')?.style.display })`));
         check('pty: Session ended shows while typing keeps the draft, with no Sent',
             await ev(`document.getElementById('session-ended-default').textContent.includes('Session ended')`) &&
             await ev(`document.getElementById('command-input').value === 'echo draft after shell exit'`) &&

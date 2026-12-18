@@ -260,11 +260,12 @@ function showFiles(all) {
 /** The header and /reminders open the same shared section, including team agents. */
 export function openReminders() {
     const s = state.currentSession;
-    if (!s?.session_id || s.agent_type === 'terminal' || isCloud() || !isLocalServer(sessionServer(s))) return;
+    if (!s?.session_id || s.agent_type === 'terminal' || isCloud() || !isLocalServer(sessionServer(s))) return false;
     revealTab('info'); // a direct shortcut works even when Info was hidden in Customize tabs
     remindersOpener = document.getElementById(innerWidth < 640 && document.getElementById('phone-agent-more-btn') ? 'phone-agent-more-btn' : 'agent-reminders-open');
     focusRemindersFor = s;
     openInfoTab();
+    return true;
 }
 
 // This shortcut owns its return focus; other ways into Info keep their existing behavior.

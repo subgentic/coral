@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // wait's arguments (#4599 second ranking, item 3: split out of cmdWait, behaviour unchanged).
@@ -29,7 +30,7 @@ func TestParseWaitArgs(t *testing.T) {
 		{"a zero timeout", []string{"--timeout", "0s"}, waitArgs{project: "joined", timeout: "0s"}, `--timeout needs a duration such as 30m or 2h, got "0s"`},
 		{"a negative timeout", []string{"--timeout", "-5m"}, waitArgs{project: "joined"}, "--timeout requires a value"},
 		{"a second reason", []string{"one", "two"}, waitArgs{project: "joined", reason: "one"}, `unexpected argument "two"`},
-		{"two targets", []string{"--from", "QA", "--task", "1"}, waitArgs{project: "joined", from: "QA", task: "1"}, "choose only one of --from, --task, --commit, or --operator"},
+		{"two targets", []string{"--from", "QA", "--task", "1"}, waitArgs{project: "joined", from: "QA", task: "1"}, "choose only one of --from, --task, or --operator"},
 		{"status with a target", []string{"--status", "--from", "QA"}, waitArgs{project: "joined", status: true, from: "QA"}, "--status and --cancel cannot be combined with wait registration options"},
 		{"cancel with a reason", []string{"--cancel", "why"}, waitArgs{project: "joined", cancel: true, reason: "why"}, "--status and --cancel cannot be combined with wait registration options"},
 		{"status and cancel", []string{"--status", "--cancel"}, waitArgs{project: "joined", status: true, cancel: true}, "--status and --cancel are mutually exclusive"},
@@ -50,10 +51,19 @@ func TestWaitTarget(t *testing.T) {
 		{waitArgs{reason: "r"}, "message", "", "r"},
 		{waitArgs{from: "QA", reason: "r"}, "message", "QA", "r"},
 		{waitArgs{task: "7"}, "task", "7", ""},
-		{waitArgs{commit: "abc"}, "commit", "abc", ""},
 		{waitArgs{operator: "ok to ship?", reason: "ignored"}, "operator", "Operator", "ok to ship?"},
 	} {
 		typ, target, reason := c.w.target()
 		assert.Equal(t, []string{c.typ, c.target, c.wantReason}, []string{typ, target, reason})
 	}
+}
+
+// #27599: a commit wait never ended (nothing has told Coral a commit landed since #8098), so --commit is refused before
+// anything is registered, and the refusal says what to wait on instead.
+func TestWaitCommitIsRefusedWithWhatToUseInstead(t *testing.T) {
+	_, msg := parseWaitArgs([]string{"--commit", "abc1234", "--reason", "waiting for the merge"}, "team")
+	require.NotEmpty(t, msg)
+	assert.Contains(t, msg, "--commit")
+	assert.Contains(t, msg, "--task")
+	assert.Contains(t, msg, "--from")
 }

@@ -3,7 +3,9 @@ name: go-tests
 # go test of both tag sets took about 60 minutes of wall time on v1.4.102 and v1.4.103 (a loaded machine, and routes alone is about
 # 20 minutes of it). Same two tag sets as the epoch gate (the default build, and 'dev fts5'), every package, with dedicated and rest shards:
 # internal/server/routes and each rest package measured over ~60s on mini have dedicated jobs; pkg/tunnel stays alone (its
-# throughput tests measure bytes per second). Remaining packages are dealt alphabetically into three rest jobs. Test processes
+# throughput tests measure bytes per second). The 'dev fts5' set runs only the packages the tags change (DEV_PKGS below): every other
+# package would compile and run the same code twice (#27572). The gate runs with -short; the tests that skip under it run nightly
+# in go-slow.yml. Remaining packages are dealt alphabetically into three rest jobs. Test processes
 # within each package use test_pkg_sharded.sh, except tunnel and ptymanager, which keep one process. Each package belongs to exactly one matrix shard.
 #
 # Trust: it runs only on pushes to ci/** (branches the landing agent pushes) and by manual dispatch, never on pull_request, so a
@@ -33,6 +35,12 @@ jobs:
       matrix:
         tagname: [default, dev-fts5]
         shard: [routes, tunnel, background, machinelaunch, board, coral, server, store, secrets, ptymanager, startup, rest-0, rest-1, rest-2]
+        exclude: # no package the dev and fts5 tags change is dealt to these shards
+          - { tagname: dev-fts5, shard: tunnel }
+          - { tagname: dev-fts5, shard: machinelaunch }
+          - { tagname: dev-fts5, shard: board }
+          - { tagname: dev-fts5, shard: store }
+          - { tagname: dev-fts5, shard: secrets }
         include:
           - { tagname: default, tags: "" }
           - { tagname: dev-fts5, tags: "dev fts5" }
@@ -40,6 +48,11 @@ jobs:
       CORAL_TELEMETRY_DISABLED: "1"
       ROUTES_PKG: internal/server/routes
       TUNNEL_PKG: pkg/tunnel
+      # The packages the dev and fts5 tags change: a file built only with or without them, or a use of a name such a file declares.
+      # tests/release/go_tests_rest_shards_test.py derives the list from the source and fails when a package is missing here.
+      DEV_PKGS: >-
+        cmd/coral cmd/coral-board cmd/coral-tray cmd/coral-update internal/auth internal/background internal/cloud
+        internal/config internal/ptymanager internal/server internal/server/routes internal/startup internal/tracking
     defaults:
       run:
         shell: bash
@@ -72,6 +85,14 @@ jobs:
           for need in "$ROUTES_PKG" "$TUNNEL_PKG" internal/background internal/machinelaunch internal/board cmd/coral internal/server internal/store internal/secrets internal/ptymanager internal/startup; do
             has "$need" "${all[@]}" || { echo "::error::package $need no longer exists: update go-tests.yml"; exit 1; }
           done
+          if [ -n "$TAGS" ]; then
+            changed=()
+            for p in $DEV_PKGS; do
+              has "$p" "${all[@]}" || { echo "::error::package $p in DEV_PKGS no longer exists: update go-tests.yml"; exit 1; }
+              changed+=("$p")
+            done
+            all=("${changed[@]}")
+          fi
           pkgs=()
           rest_index=0
           for p in "${all[@]}"; do
@@ -97,16 +118,17 @@ jobs:
           if [ "$SHARD" = tunnel ] || [ "$SHARD" = ptymanager ]; then
             # PTY tests require their package process; splitting them makes the
             # deliberate panic-survival test interfere with other PTY tests.
-            go test -count=1 -p 4 -timeout 45m ${TAGS:+-tags "$TAGS"} "${pkgs[@]}"
+            go test -count=1 -short -p 4 -timeout 45m ${TAGS:+-tags "$TAGS"} "${pkgs[@]}"
           else
             # The helper accepts the package list, compiles each once, and gives
             # every test kind exactly one process. Clock-bound tests run alone.
-            SHARD_TIMEOUT=45m sh tools/test_pkg_sharded.sh "${pkgs[*]}" "$(nproc)" ${TAGS:+-tags "$TAGS"}
+            SHARD_SHORT=1 SHARD_TIMEOUT=45m sh tools/test_pkg_sharded.sh "${pkgs[*]}" "$(nproc)" ${TAGS:+-tags "$TAGS"}
           fi
 
 
   # The updater's relaunch fixture build (#6290): the tests that only exist under -tags relaunchfixture (the full relaunch path over the fixture, the build
-  # flavor and the guard that keeps the fixture out of a release) are run by the gate, not just written. Same trust and runner as the jobs above.
+  # flavor and the guard that keeps the fixture out of a release) are run by the gate, not just written. Of internal/server/routes only those tests run here: the rest of it
+  # is the same code the jobs above already run (#27572). Same trust and runner as the jobs above.
   relaunchfixture:
     name: go test (relaunchfixture)
     runs-on: ubuntu-24.04
@@ -130,19 +152,18 @@ jobs:
           set -euo pipefail
           export TMPDIR=/tmp/gt
           mkdir -p "$TMPDIR"
-          # internal/server/routes is the slow one (943 s run whole, task #25458): it runs in parts like the shards above, in a process
-          # of its own per part, beside the small packages. The guard fails the job if the package ran unsplit.
-          go test -count=1 -p 4 -timeout 25m -tags relaunchfixture ./internal/config ./internal/testguard ./internal/safefs ./cmd/coral &
-          small=$!
-          SHARD_TIMEOUT=25m sh tools/test_pkg_sharded.sh ./internal/server/routes "$(nproc)" -tags relaunchfixture > "$TMPDIR/routes-parts.log" 2>&1 &
-          routes=$! # no pipe here: the wait below must see the script's own exit code
-          rc=0
-          wait "$small" || rc=1
-          wait "$routes" || rc=1
-          cat "$TMPDIR/routes-parts.log"
-          parts=$(sed -n 's/^[0-9]* tests in \([0-9]*\) shards .*/\1/p' "$TMPDIR/routes-parts.log" | tail -n 1)
-          if [ "${parts:-0}" -lt 2 ]; then
-            echo "::error::internal/server/routes ran in ${parts:-0} parts: it must run through tools/test_pkg_sharded.sh in at least 2 (task #25458)"
-            rc=1
-          fi
-          exit "$rc"
+          go test -count=1 -short -p 4 -timeout 25m -tags relaunchfixture ./internal/config ./internal/safefs ./cmd/coral
+          # The release-safety guards (a fake Sigstore or a test helper linked into a shipped program) skip under -short, but they only run
+          # go list and are not slow: they run in the gate without it, on the default tags and under the fixture tag (#27572).
+          for TAGS in "" relaunchfixture; do
+            while read -r pkg run; do
+              echo "== guards ${TAGS:-default tags}: $pkg $run"
+              go test -count=1 -timeout 10m ${TAGS:+-tags "$TAGS"} -run "$run" "$pkg"
+            done < <(python3 -I ../tests/release/slow_tests.py --guards)
+          done
+          # The tests of internal/server/routes that exist only under the tag, by name from the files built only with it.
+          files=$(grep -lE '^//go:build relaunchfixture' internal/server/routes/*_test.go)
+          names=$(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' $files | paste -s -d'|' -)
+          [ -n "$names" ] || { echo "::error::no test of internal/server/routes is built only with the fixture tag"; exit 1; }
+          echo "routes: $names"
+          go test -count=1 -timeout 15m -tags relaunchfixture -run "^($names)\$" ./internal/server/routes

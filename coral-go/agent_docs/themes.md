@@ -1,5 +1,7 @@
 # Themes API
 
+This API describes theme storage and changes. A theme name is data, not a path to open outside the themes folder.
+
 Coral supports custom color themes stored as JSON files in `~/.coral/themes/`. Three bundled themes (GhostV3, Obsidian, Dark) are auto-seeded on first startup.
 
 Theme names are sanitized to alphanumeric characters, hyphens, underscores, and spaces.
@@ -218,7 +220,7 @@ Uses an LLM (Claude, Antigravity, Codex, or Pi) to generate theme colors from a 
 |-------|------|----------|-------------|
 | `description` | string | yes | Text description of the desired theme |
 | `base` | string | no | `"dark"` (default) or `"light"` |
-| `agent_type` | string | no | Preferred LLM: `"claude"`, `"agy"`, or `"codex"`. Falls back to any available CLI. |
+| `agent_type` | string | no | Preferred LLM: `"claude"`, `"agy"` (aliases `"gemini"`, `"antigravity"`), `"codex"`, or `"pi"`. Falls back to any available CLI. |
 
 **Response:**
 ```json
@@ -234,4 +236,5 @@ Uses an LLM (Claude, Antigravity, Codex, or Pi) to generate theme colors from a 
 
 **Errors:**
 - `400` — Description is required
+- `409` — Selected CLI is not signed in
 - `500` — No LLM CLI found, or LLM output could not be parsed as JSON

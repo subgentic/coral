@@ -57,6 +57,7 @@ type SessionsHandler struct {
 	// modelSwitches tracks the live model and thinking-level switches in progress (#4969, model_switch.go).
 	modelSwitches     modelSwitchTracker
 	agentOperatorGate func(r *http.Request, action string) bool // #3536: Operator-only choices in a request body
+	commentDeliveryMu sync.Mutex                                // serializes edits with the held-message snapshot and post
 	sendLimit         sendLimiter                               // Send to agent: asks per owner per hour (#6443)
 	remoteAgents      background.RemoteAgentSource
 	db                *store.DB

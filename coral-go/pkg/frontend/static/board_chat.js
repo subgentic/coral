@@ -12,6 +12,7 @@ import { copyText, OPERATOR_ID, isOperatorId, escapeHtml, showToast, escapeAttr,
 import { splitKey, keyLabel, boardFetch, isCloud, LOCAL_SERVER } from './server_base.js';
 
 import { groupTaskQueueRuns, renderTaskQueueRun } from './board_system_lines.js';
+const { renderNewPill } = await importOnce('./board_pill_button.js');
 const { threadItems } = await importOnce('./board_threads.js'); // a part of the board page's group
 const { setReplyStrip } = await importOnce('./board_reply_strip.js');
 import { messageAttachmentAttrs, messageAttachmentsHtml } from './board_attachments.js';
@@ -88,14 +89,41 @@ let _boardChatBoardTotal = 0;  // the whole board's count, beside the reader's o
 // The panel's Table lists the newest post first, as the Board page's does (task #22599, #22544): rows drawn newest to oldest, earlier ones load at the bottom, a new post goes in at the top and the pin follows the top. The Chat view stays oldest first.
 const _newestFirst = () => boardView() === 'table';
 const _atLatest = (el, flip = _newestFirst()) => flip ? el.scrollTop < 20 : el.scrollTop >= el.scrollHeight - el.clientHeight - 20;
-const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.scrollHeight; el._keepGapJumped?.(); };
-/* The reader's place (task #27054, phone walk N2): the first row whose bottom is in view, and how far from the list's top. After the list is drawn again the list
+// The panel shares the Table's label and live region style, but has its own
+// count. Only incoming posts count, never older pages or redraws (#27299).
+function panelPill(el, n = 0) {
+    if ((el._bcUnseen || 0) === n) return;
+    el._bcUnseen = n;
+    renderNewPill(el.parentElement?.querySelector('.mb-new-pill') || null, n);
+}
+const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.scrollHeight; el._keepGapJumped?.(); panelPill(el); };
+/* The reader's place (task #27054, phone walk N2): the first row that starts in view, and how far from the list's top. After the list is drawn again the list
  * scrolls by however far that row moved, so posts arriving above it (the Table, newest first) or a row redrawn above it (a reply count, a queue run) do not push the
  * text. The browser's own anchoring is off here: Safari has none, Chrome's loses its row when the list is rebuilt, and two would move it twice. */
 // The row under a resting mouse or a finger is the one read (task #27101, as the Board page): at the Table's top it is held while posts come in above, instead of following the newest.
 const _bcRest = { mouse: false, finger: false, key: null, heldTop: false };
 const _resting = () => _newestFirst() && (_bcRest.mouse || _bcRest.finger);
-const _readingRow = (el) => { const top = el.getBoundingClientRect().top; const held = _bcRest.key && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(_bcRest.key)}"]`); if (_resting() && held?.getClientRects().length) return { id: _bcRest.key, y: held.getBoundingClientRect().top - top }; for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) { const b = r.getBoundingClientRect(); if (b.bottom > top + 1) return { id: r.dataset.messageId, y: b.top - top }; } return null; };
+function _readingRow(el) {
+    const { top, bottom } = el.getBoundingClientRect();
+    const held = _bcRest.key && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(_bcRest.key)}"]`);
+    if (_resting() && held?.getClientRects().length) return { id: _bcRest.key, y: held.getBoundingClientRect().top - top };
+    let clipped = null;
+    for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) {
+        const b = r.getBoundingClientRect();
+        if (b.top >= bottom) break;
+        if (!b.height || b.bottom <= top) continue;
+        const place = { id: r.dataset.messageId, y: b.top - top };
+        if (b.top >= top) return place;
+        // A pending picture below the reading position moves the next post, but the text
+        // above the picture stays with this post. Once past the picture, hold the next post.
+        // Attached thumbnails sit outside the message body.
+        for (const img of r.querySelectorAll('img')) {
+            if (!img.complete && img.getClientRects().length && img.getBoundingClientRect().top >= top) return place;
+        }
+        clipped = place; // A tall post may fill the entire view.
+    }
+    return clipped;
+}
 const _holdRow = (el, at) => { const r = at && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(at.id)}"]`); if (!r) return; const d = r.getBoundingClientRect().top - el.getBoundingClientRect().top - at.y; if (Math.abs(d) >= 1) el.scrollTop += d; };
 function _inDrawOrder(items, flip) { // top-level blocks (a message with the replies drawn under it), newest first in the Table
     if (!flip) return items;
@@ -169,6 +197,9 @@ export function showBoardChatTab(boardName, agent = null) {
                 <div id="board-chat-earlier-status" class="sr-only" role="status" aria-live="polite"></div><div id="board-chat-pause-status" class="sr-only" role="status" aria-live="polite"></div><!-- the pause, said once it changes (#13585: its button is gone) --><!-- #7762: "50 earlier messages loaded" -->
                 <div id="board-chat-loading" class="mb-earlier-loading" hidden aria-hidden="true">Loading earlier messages&hellip;</div>
                 <div class="board-chat-messages" id="board-panel-msgs"></div>
+                <div class="mb-new-pill" role="status" aria-live="polite">
+                    <button type="button" class="mb-new-pill-btn" hidden></button>
+                </div>
             </div>
             <div class="board-chat-input-pane" id="board-chat-input-pane">
                 <div class="command-pane-body">
@@ -190,6 +221,13 @@ export function showBoardChatTab(boardName, agent = null) {
 
         if (carried) document.getElementById('board-panel-msgs').replaceWith(carried);
 
+        const messages = panel.querySelector('#board-panel-msgs');
+        panel.querySelector('.mb-new-pill-btn').addEventListener('click', () => {
+            _goLatest(messages);
+            messages.tabIndex = -1;
+            messages.focus({ preventScroll: true });
+            requestAnimationFrame(() => { if (messages.isConnected) _goLatest(messages); });
+        });
         initGrowingTextarea(document.getElementById('board-panel-input'));
         chatPictures = createFieldPictures({ project: boardName, scope: 'chat', field: 'content', hintWhenAdded: true });
         const text = document.getElementById('board-panel-input');
@@ -211,6 +249,7 @@ export function showBoardChatTab(boardName, agent = null) {
     if (_boardChatBoard !== boardName || _boardChatScope !== scope) {
         _boardChatBoard = boardName;
         _boardChatScope = scope;
+        panelPill(panel.querySelector('#board-panel-msgs'));
         _boardChatBoardTotal = 0;
         forgetOpenRows(); // no row stays open across teams
         _boardChatReplyTo = null; setReplyStrip(document.getElementById('board-panel-input'), null);
@@ -290,7 +329,7 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
                 if (data.board_total !== undefined) _boardChatBoardTotal = Number(data.board_total) || 0;
                 const el = document.getElementById('board-panel-msgs');
                 _trimBoardChatWindow(el);
-                if (el) _renderBoardPanelMessages(el, false);
+                if (el) _renderBoardPanelMessages(el, false, fresh.length);
                 return;
             }
             // Deleted messages, or a page or more at once.
@@ -307,6 +346,8 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
         const first = !(_boardChatLoaded && _boardChatBoard === boardName);
 
         _boardChatBoard = boardName;
+        const lastId = _boardChatMessages.at(-1)?.id || 0;
+        const added = first ? 0 : messages.filter(m => m.id > lastId).length;
         _boardChatMessages = messages;
         _boardChatTotal = total;
         _boardChatBoardTotal = Number(data.board_total) || 0;
@@ -315,7 +356,7 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
 
         const el = document.getElementById('board-panel-msgs');
         if (!el) return;
-        _renderBoardPanelMessages(el, first);
+        _renderBoardPanelMessages(el, first, added);
     } catch { /* ignore */ } finally {
         if (_boardChatInFlight === gen) {
             _boardChatInFlight = 0;
@@ -359,6 +400,7 @@ function _wireBoardChatScroll(msgsEl) {
     if (msgsEl._bcScrollWired) return;
     msgsEl._bcScrollWired = true;
     msgsEl.addEventListener('scroll', () => {
+        if (msgsEl._bcUnseen && _atLatest(msgsEl)) panelPill(msgsEl);
         const near = _newestFirst() ? msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80 : msgsEl.scrollTop < 80;
         if (near && _boardChatOffset > 0) _loadEarlierBoardChat();
         // A delayed scroll event from our own correction may arrive after the next
@@ -385,7 +427,7 @@ function _wireBoardChatScroll(msgsEl) {
         if (e.pointerType === 'touch') return;
         const back = _bcRest.heldTop && _bcRest.mouse;
         _bcRest.mouse = false; _bcRest.key = null; _bcRest.heldTop = false;
-        if (back && _newestFirst()) { _goLatest(msgsEl, true); _notePlace(msgsEl); }
+        if (back && _newestFirst() && !e.relatedTarget?.closest?.('.mb-new-pill')) { _goLatest(msgsEl, true); _notePlace(msgsEl); }
     }, { passive: true });
     msgsEl.addEventListener('touchstart', e => { _bcRest.finger = true; _bcRest.key = keyOf(e.target); }, { passive: true });
     for (const k of ['touchend', 'touchcancel']) msgsEl.addEventListener(k, () => { _bcRest.finger = false; _bcRest.heldTop = false; if (!_bcRest.mouse) _bcRest.key = null; }, { passive: true });
@@ -444,9 +486,10 @@ function _emptyBoardLine() {
     return lead ? `No messages on the board yet. Agents post here as they work. Tell @${lead.job_title || lead.subscriber_id} what to build below, or open an agent to see it start.` : 'No messages on the board yet. Agents post here as they work.';
 }
 
-function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
+function _renderBoardPanelMessages(msgsEl, scrollToBottom, added = 0) {
     if (!msgsEl) return;
     const messages = _boardChatMessages;
+    if (!_newestFirst() || !messages.length) panelPill(msgsEl);
     if (!messages.length && _boardChatOffset <= 0) {
         if (_boardChatScope && _boardChatReader) msgsEl.innerHTML = `<div class="empty-state empty-state-tight">${escapeHtml(`Nothing for ${_boardChatReader.name} yet.`)}</div>`; // nothing for this agent yet
         else msgsEl.innerHTML = `<div class="empty-state empty-state-tight">${escapeHtml(_emptyBoardLine())}</div>`;
@@ -516,8 +559,11 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     resolveBoardArtifacts(msgsEl, _activeBoardChat ? splitKey(_activeBoardChat).server : undefined, _activeBoardChat || '');
     if (wasAtBottom) _goLatest(msgsEl, flip);
     else _holdRow(msgsEl, reading); // the row the reader is on stays where it is (task #27054)
+    if (added && flip && !_atLatest(msgsEl)) panelPill(msgsEl, (msgsEl._bcUnseen || 0) + added);
     if (msgsEl._bcPictures) {
         msgsEl._bcPictures.disconnect();
+        // Resizing the panel can rewrap text above the reader without resizing any picture row.
+        msgsEl._bcPictures.observe(msgsEl);
         for (const img of msgsEl.querySelectorAll('.mb-message img')) {
             const row = img.closest('.mb-message');
             msgsEl._bcPictures.observe(row);

@@ -48,6 +48,7 @@ var neverStamped = []string{
 	"POST /api/pinned-folders", "DELETE /api/pinned-folders", "DELETE /api/shared-images/{id}",
 	"POST /api/board/remotes", "DELETE /api/board/remotes", "PUT /api/custom-models", "PUT /api/custom-modes", "POST /api/hub-auto-accept", "PUT /api/cloud/hub-dropbox-share", "PUT /api/cloud/hub-require-trusted-device", "PUT /api/cloud/hub-relayed-join", "POST /api/dropbox/upload-anyway/{digest}", "POST /api/dropbox/prepare", "POST /api/dropbox/push", "POST /api/dropbox/shared",
 	"POST /api/artifacts/{id}/comment-images", "POST /api/board/{project}/goal-images",
+	"POST /api/dropbox/share-remote", // task #27545: not via the Hub: the Operator at the computer that holds the Dropbox connection only
 	// the routes that install the stamp's secret and hold the API keys of the computers (Hub mode: served by hubModeRoutes below)
 	"POST /api/servers/{id}/owner-secret", "POST /api/servers", "PATCH /api/servers/{id}", "DELETE /api/servers/{id}",
 	"POST /api/servers/provision/plan", "POST /api/servers/provision/{plan}/connect", "POST /api/servers/provision/{plan}/run", "POST /api/servers/provision/{plan}/forget-key", "DELETE /api/servers/provision/{plan}",

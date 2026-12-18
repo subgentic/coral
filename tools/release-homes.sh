@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by tools/verify-release.sh, tools/devops/*.sh and tests/release/smoke_macos.sh (#5299).
+# Sourced by tools/verify-release.sh, tools/devops/*.sh (#5299).
 # release_home_current             -> OWNER/REPO of the current home (the last line of tools/release-homes.txt)
 # release_home_for_tag vX.Y.Z      -> OWNER/REPO that built and signed that tag
 # release_tap_repo [OWNER/REPO]    -> the Homebrew tap repository: RELEASE_TAP_REPO for the current home; for an older home, that home's own OWNER/homebrew-coral

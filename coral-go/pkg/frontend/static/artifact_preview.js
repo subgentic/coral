@@ -260,12 +260,17 @@ async function _renderPatch(body, content, path, server, ctx) {
 
 /**
  * Render an artifact into `body`.
- * ctx: { signal, isStale(), renderContent(body, content, path, server), resetContent?(), openEntry({name, uri, media_type}, server),
+ * ctx: { signal, isStale(), renderContent(body, content, path, server), textKnown?(get) (a text file: get() is its whole raw text, a string or a promise of one, task #27554), resetContent?(), openEntry({name, uri, media_type}, server),
  *        setMeta({ title, filename }), typeResolved?({ mediaType, filename }), typeKnown?(entries|null), comments? }  (typeKnown: once, when the kind is known: the files of a manifest, so a Download can name the file and not the manifest (#9925), or null for any other artifact; a host with a Download offers none before it, #9941)
  * comments: the host's comments (attachComments), as the single-artifact viewer wires its own (the chat preview, task #27320): text the host draws is what they point into (#5311);
  * a file drawn any other way (a frame, a picture, a video, a download), and an HTML file back from View source, takes whole-document comments.
  */
+/** The body's artifact's whole raw text, as ctx.textKnown is told it: a host that draws its toolbar apart from the body (the preview pane's artifact tab) asks here (task #27554). */
+export const rawTextOf = new WeakMap();
+
 export async function renderArtifact(body, uri, options, ctx) {
+    rawTextOf.delete(body);
+    { const told = ctx.textKnown; ctx = { ...ctx, textKnown: get => { if (ctx.isStale()) return; rawTextOf.set(body, get); told?.(get); } }; }
     const source = resolveArtifactSource(uri, options);
     if (!source) { body.innerHTML = '<div class="inline-preview-error">Artifact unavailable</div>'; ctx.typeKnown?.(null); return; }
     // The host's Download waits until the artifact's kind is known (#9941): a manifest's own link would save its .json, and until it is fetched and parsed nobody knows it is one. Told once: the manifest's files, or null for any other artifact (also when it fails to load).
@@ -350,10 +355,12 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             _docxText(body, opened, [type, declaredType], filenameHints, source, ctx);
         } else if (size > artifactPreviewBytes()) {
             _renderFallback(body, { filename, type, size, url: bytesURL, reason: artifactPreviewLimitText() });
+            ctx.textKnown(() => fetch(bytesURL).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.text(); })); // too large to show, not to copy: Copy text reads the whole file (task #27554)
         } else {
             let content;
             try { content = await _readText(resp, artifactPreviewBytes(), ctx.signal); } catch (e) { if (!e.binary) throw e; if (!ctx.isStale()) { _renderFallback(body, { filename, type: declaredType || type, size, url: bytesURL, reason: BINARY_TEXT }); _docxText(body, opened, [type, declaredType], filenameHints, source, ctx); } return; }
             if (ctx.isStale()) return;
+            ctx.textKnown(() => content); // the file's own text (Markdown source, HTML source, the CSV), whatever it is drawn as (task #27554)
             if (isHTML) {
                 await _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
                 rendered = true;

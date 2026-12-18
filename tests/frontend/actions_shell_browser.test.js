@@ -110,7 +110,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
                 const b = document.createElement('button'); b.setAttribute('data-on-click', action); b.dataset[key] = v; host.appendChild(b); b.click(); }
             host.remove();`);
         check('the update toast’s Dismiss passes its version, a doc link its doc (an empty value does nothing)',
-            JSON.stringify(misc) === JSON.stringify([['dismissUpdateToast', '9.9.9'], ['selectDoc', 'getting-started']]), JSON.stringify(misc));
+            JSON.stringify(misc) === JSON.stringify([['dismissUpdateToast', '9.9.9'], ['selectDoc', 'getting-started', { requestedAudience: null }]]), JSON.stringify(misc));
 
         // ── The theme editor ───────────────────────────────────────────────
         await ev(`window.showThemeConfigurator(); true`);

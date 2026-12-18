@@ -142,26 +142,7 @@ body.popout-mode.popout-terminal-blocked .attach-image-btn { pointer-events: non
 } /* where it sits: what it looks like is the one menu's (.menu, layout.css) */
 
 .send-menu-item { white-space: nowrap; }
-.send-menu-item[hidden] { display: none; } /* team-only entries for an agent with no team (#16366) */
-.send-menu-text { display: flex; flex-direction: column; }
-.send-menu-note { font-size: var(--fs-sm); color: var(--text-muted); } /* what the item does, in words (walk 51, #17152) */
-
-.send-menu-hint {
-    margin-left: auto;
-    font-size: var(--fs-base);
-    color: var(--text-muted);
-}
-
-.send-menu-hint kbd {
-    display: inline-block;
-    padding: 1px 4px;
-    font-size: var(--fs-sm);
-    font-family: var(--font-mono);
-    color: var(--text-secondary);
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xs);
-}
+.send-menu-item[hidden] { display: none; }
 
 /* ── Command /mention Dropdown ────────────────────────────── */
 

@@ -50,31 +50,6 @@ func TestGitSnapshotUpsert(t *testing.T) {
 	assert.Equal(t, "feature-branch", snaps[0].Branch) // But branch updated
 }
 
-func TestGitSnapshotAllLatest(t *testing.T) {
-	db := openTestDB(t)
-	s := NewGitStore(db)
-	ctx := context.Background()
-
-	sid1 := "sess-1"
-	sid2 := "sess-2"
-
-	s.UpsertGitSnapshot(ctx, &GitSnapshot{
-		AgentName: "repo-a", AgentType: "claude", WorkingDirectory: "/a",
-		Branch: "main", CommitHash: "aaa", SessionID: &sid1,
-	})
-	s.UpsertGitSnapshot(ctx, &GitSnapshot{
-		AgentName: "repo-b", AgentType: "agy", WorkingDirectory: "/b",
-		Branch: "dev", CommitHash: "bbb", SessionID: &sid2,
-	})
-
-	all, err := s.getAllLatestGitState(ctx)
-	require.NoError(t, err)
-	assert.Contains(t, all, "sess-1")
-	assert.Contains(t, all, "sess-2")
-	assert.Contains(t, all, "repo-a")
-	assert.Contains(t, all, "repo-b")
-}
-
 func TestChangedFiles(t *testing.T) {
 	db := openTestDB(t)
 	s := NewGitStore(db)
@@ -177,9 +152,6 @@ func TestOldGitSnapshotRowsAreCleanedByEveryGetter(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	check("for session", list[0].Branch, list[0].CommitSubject)
-	all, err := s.getAllLatestGitState(ctx)
-	require.NoError(t, err)
-	check("all latest", all[sid].Branch, all[sid].CommitSubject)
 	live, err := s.GetLiveGitState(ctx, map[string]string{sid: "old-repo"})
 	require.NoError(t, err)
 	check("live", live[sid].Branch, live[sid].CommitSubject)

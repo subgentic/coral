@@ -123,7 +123,6 @@ menu_keyboard_browser
 nav_servers_order_browser
 nav_tabs_browser
 needs_computer_chip_browser
-needs_computer_chip_long_browser
 needs_every_kind_phone_browser
 needs_gaps_browser
 needs_new_after_title_browser
@@ -183,7 +182,6 @@ saved_for_later_browser
 scale_census_detector_browser
 scheduler_run_now_follow_browser
 servers_page_browser
-settings_html_pin_browser
 sidebar_new_agent_pinned_browser
 sidebar_one_browser
 sidebar_rows_15820_browser
@@ -199,7 +197,6 @@ skills_nav_clearance_browser
 skills_pending_notice_browser
 skills_running_team_browser
 skills_sidebar_browser
-skills_starter_browser
 skills_tab_browser
 skills_versions_browser
 skills_widths_browser

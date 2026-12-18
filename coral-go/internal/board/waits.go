@@ -453,36 +453,6 @@ func (s *Store) ResolveMatchingTaskWaits(ctx context.Context, project string, ta
 	return matched, nil
 }
 
-// ResolveMatchingCommitWaits matches active commit waits against a landed git commit hash.
-func (s *Store) ResolveMatchingCommitWaits(ctx context.Context, project, commitHash string) ([]RegisteredWait, error) {
-	waits, err := s.ListActiveWaits(ctx, project)
-	if err != nil || len(waits) == 0 {
-		return nil, err
-	}
-	var matched []RegisteredWait
-	nowStr := nowUTC()
-	cleanHash := strings.TrimSpace(commitHash)
-	for _, w := range waits {
-		if w.WaitType != "commit" && w.WaitType != "any" {
-			continue
-		}
-		target := strings.TrimSpace(w.TargetID)
-		matches := false
-		if target == "" || target == "*" {
-			matches = true
-		} else if cleanHash != "" && (strings.HasPrefix(cleanHash, target) || strings.HasPrefix(target, cleanHash)) {
-			matches = true
-		}
-		if matches && s.resolveWait(ctx, &w, nowStr) {
-			matched = append(matched, w)
-		}
-	}
-	if len(matched) > 0 {
-		s.waitChanges.signal()
-	}
-	return matched, nil
-}
-
 // resolveWait atomically wins an active wait; a concurrent expiry, cancel or
 // resolution must not be overwritten or produce a second terminal wake.
 func (s *Store) resolveWait(ctx context.Context, w *RegisteredWait, now string) bool {

@@ -28,6 +28,8 @@ running ──sleep──▶ sleeping ──wake──▶ running
 
 A team works in the folder the Operator chose: your working directory. Build there. If you cannot (a CLI asks whether to trust it and nobody has answered, or you think Coral will not trust a folder under the temp directory), do not move the work to another folder such as the home folder on your own. Ask the Operator first with `coral-board post --ask "@Operator <what is wrong and which folder you propose>"`, and say in the task what folder the work is in. The Operator answers a folder-trust question on the agent's own page.
 
+A team worktree is shared by its members. For a worker assigned to a task, an Orchestrator can request a separate worktree with `coral-board worker launch "NAME" --task N --worktree`. Read the returned path; `--worktree` without a task is refused.
+
 ### Slot-Based Members
 
 Each team has a fixed set of **member slots** — one per agent defined in the team config. A slot is a persistent position, not a live session:
@@ -337,10 +339,7 @@ are not a historical team roster.
 
 ## Team working modes
 
-Choose **Team settings** from a team's three-dot menu in the sidebar, then
-use **Workflow instructions** to edit presets and **Team working mode** to select the active preset and extra guidance. In v1.3.6 and earlier, this entry is named
-**Team working mode**; the Team view/Team settings consolidation is a later
-UI change.
+Choose **Team settings** from a team's three-dot menu in the sidebar (or **More > Settings** on the team's page), then open the **Workflow** tab: **How agents work** sets the active **Working mode** and checkboxes, and **Instructions and presets** edits **Additional instructions** and **Presets**. (In v1.3.6 and earlier, this entry was named **Team working mode**.)
 The setting is stored per board, not globally and not per worker. It supplies
 instructions when a task is first claimed; it is not a repository isolation or
 queue enforcement mechanism. See [Task queue flow](task-workflows.md) for the
@@ -486,7 +485,7 @@ and instructions at most 4096 UTF-8 bytes, after trimming surrounding whitespace
 Edits replace the preset content; concurrent edits use the last saved value.
 There is no delete operation. Reset supports built-ins only.
 
-The CLI reads them (specify `--board` outside a joined board). Changing a working mode or a preset is the Operator's (#3929): from an agent's own tools the changes below get 403 `forbidden_for_agent`. Through Coral Hub these changes are Interact tier (reading the working mode and the presets list is View); changing cross-team board settings is never reachable through the Hub. The Operator runs them in their own terminal, or uses the dashboard:
+The CLI reads them (specify `--board` outside a joined board). Changing a working mode or a preset is the Operator's (#3929): from an agent's own tools the changes below get 403 `forbidden_for_agent`. Through Coral Hub these changes are Interact tier (reading the working mode and the presets list is View); cross-team board settings, `require_goal`, and `goal_requests` are reachable via Hub for the computer's linked owner at Launch tier when the local lock "Let Coral Hub change cross-team settings" is on (see [cross-team.md](cross-team.md)). The Operator runs them in their own terminal, or uses the dashboard:
 
 ```bash
 coral-board working-mode --presets
@@ -529,8 +528,8 @@ detail/current for the actual stored instructions of a particular task.
 
 Two switches decide whether a team gets health checks, and they are not the same thing:
 
-- **A team's own health check** is **on by default** (`health.on`, the team's settings, `GET` and `PUT /api/board/{project}/settings`; a team that stored off keeps off, and since v2.0.60 a team with nothing stored is on). Turn it off or on in Team settings, on the **Health check** tab (`health_monitor` in a launch request turns it on, and `false` turns it off for a team that has no stored setting yet). The agent list shows an icon beside the team's info button, dimmed while it is off and accent while it is on (`team_health_on` on the team's rows). It uses tokens each time it sends. The tab also sets how often (5 to 1440 minutes, 10 by default), who receives the check (the orchestrator by default) and each automatic rule. See [Using the Dashboard](using-the-dashboard.md#turn-on-the-team-health-monitor).
-- **The global monitor**: **Team health checks** in the main **Settings**, under **Agents** (#5128; it used to be a Global settings tab in Team settings, which is gone), is the global `board_health_monitor` user setting, stored through `GET /api/settings` and `PUT /api/settings` as a boolean or the strings `"true"` or `"false"` (the Settings dialog sends a boolean, which is kept as `"False"`, so read it without regard to case). It is **on** unless it is false (absent counts as on), and it is not a per-team convention or snapshotted into tasks. It is read when the server starts: a changed value takes effect on the next start. While it is off, a team's **Health check** tab says so, with a link to Settings. Off, no team gets any of what follows.
+- **A team's own health check** is **on by default** (`health.on`, the team's settings, `GET` and `PUT /api/board/{project}/settings`; a team that stored off keeps off, and since v2.0.60 a team with nothing stored is on). Turn it off or on in Team settings, on the **Health check** tab (`health_monitor` in a launch request turns it on, and `false` turns it off for a team that has no stored setting yet), or open **Health check** from the team's **⋯** menu when enabled. It uses tokens each time it sends. The tab also sets how often (5 to 1440 minutes, 10 by default), who receives the check (the orchestrator by default) and each automatic rule. See [Using the Dashboard](using-the-dashboard.md#turn-on-the-team-health-monitor).
+- **The global monitor**: **Team health checks** in the main **Settings**, under **Teams and Chief** (#5128; it used to be a Global settings tab in Team settings, which is gone), is the global `board_health_monitor` user setting, stored through `GET /api/settings` and `PUT /api/settings` as a boolean or the strings `"true"` or `"false"` (the Settings dialog sends a boolean, which is kept as `"False"`, so read it without regard to case). It is **on** unless it is false (absent counts as on), and it is not a per-team convention or snapshotted into tasks. It is read when the server starts: a changed value takes effect on the next start. While it is off, a team's **Health check** tab says so, with a link to Settings. Off, no team gets any of what follows.
 
 When the global monitor runs, Coral does two things on each board (#4175), each only as the team's own settings allow:
 
@@ -545,7 +544,7 @@ When the global monitor runs, Coral does two things on each board (#4175), each 
 
   Each nudge goes through the typing gate. Coral's own automatic actions are limited to 20
   per board per hour.
-- **For a team whose check is on, every 10 minutes** (the team's interval) **it types the orchestrator's check** into the recipient's terminal,
+- **For a team whose check is on, every 10 minutes** (the team's interval) **it inspects the team and, when something changed, types the orchestrator's check** into the recipient's terminal,
   through the same gate. The check is never posted to the board, and is at most 4 KB. It lists
   only what needs the orchestrator's judgment, ranked, each with evidence and a suggestion:
   - what Coral escalated;
@@ -553,8 +552,7 @@ When the global monitor runs, Coral does two things on each board (#4175), each 
   - a reviewer with three or more reviews waiting while another reviewer is idle;
   - queue problems.
 
-  Then it gives one line on what moved since the last check. When nothing needs the
-  orchestrator, it is one line, and it is still sent. An agent's words appear only as the
+  Then it gives one line on what moved since the last check. By default (`heartbeat_min: 0`), nothing is sent when nothing changed; if you configure `heartbeat_min` (5 to 1440 minutes) with `all_clear: true`, a one-line all-clear check is sent on that heartbeat schedule. An agent's words appear only as the
   first line of its last board post, redacted, cut to 120 characters, with any `@`
   neutralised.
 
@@ -617,24 +615,31 @@ values are clamped: times are 5 to 1440 minutes, and nudges are 1 to 5.
 
 The three off-the-books signals use the board's, the hooks' and the upload route's own records, never the screen. Each line names the agent and a fixed phrase (a short SHA or digest, never the agent's words), is said once, and goes out in the orchestrator's next check (five lines at most per check; the rest wait). A switch that is off keeps its signal silent.
 
-A post that waits on the Operator and is not in their Needs you (#12138) is one more line of the check, always on (it has no switch yet), and a nudge to its author. A board post by a member (not Coral's, not the Operator's, not a Coral Hub user's) that @mentions the Operator, or says "operator decides", "needs the operator", "say if you want" or "your call" while naming the Operator, is looked at once it is ten minutes old. It is covered when the author, within those ten minutes, posted an `--ask` to the Operator or a post linking a file of the board tagged "for review"; if not, the check says "posted something that waits on the Operator (message #N, M min ago) with no --ask to them and no "for review" file within 10 minutes: it is not in their Needs you", and the author is told to post the question again with `coral-board post --ask "@Operator ..."`; when the post links a report or another file (a `coral://artifacts/` link), the nudge and the line's suggestion say to send the file for review instead (`coral-agent artifact review <link> --question "..."`, or `artifact upload <file> --tag "for review" --question "..."`, or `goal close --result <file>` for a goal's finished result) (#21811). The line and the nudge carry the message number and its age, never the post's words. It reads board posts only: a chat reply is not read, and a file uploaded "for review" but never linked in a post does not count as covering. The same holds for an agent's newest chat reply (its transcript's last message from the agent, not what the person typed): when it waits on the Operator in the same words, is between ten minutes and an hour old and has no --ask to the Operator or "for review" file linked by that agent within ten minutes of it, it is the same line and nudge, once per reply; only the newest reply of each live agent is read.
+A post that waits on the Operator and is not in their Needs you (#12138) is one more line of the check, on by default (controlled by `health.operator_wait`), and a nudge to its author. A board post by a member (not Coral's, not the Operator's, not a Coral Hub user's) that @mentions the Operator, or says "operator decides", "needs the operator", "say if you want" or "your call" while naming the Operator, is looked at once it is ten minutes old. It is covered when the author, within those ten minutes, posted an `--ask` to the Operator or a post linking a file of the board tagged "for review"; if not, the check says "posted something that waits on the Operator (message #N, M min ago) with no --ask to them and no "for review" file within 10 minutes: it is not in their Needs you", and the author is told to post the question again with `coral-board post --ask "@Operator ..."`; when the post links a report or another file (a `coral://artifacts/` link), the nudge and the line's suggestion say to send the file for review instead (`coral-agent artifact review <link> --question "..."`, or `artifact upload <file> --tag "for review" --question "..."`, or `goal close --result <file>` for a goal's finished result) (#21811). The line and the nudge carry the message number and its age, never the post's words. It reads board posts only: a chat reply is not read, and a file uploaded "for review" but never linked in a post does not count as covering. The same holds for an agent's newest chat reply (its transcript's last message from the agent, not what the person typed): when it waits on the Operator in the same words, is between ten minutes and an hour old and has no --ask to the Operator or "for review" file linked by that agent within ten minutes of it, it is the same line and nudge, once per reply; only the newest reply of each live agent is read.
 
 The claim nudge names the agent's highest-priority assigned task. Once that escalates, the
 next one waits until the first is resolved. A snooze already on a task is honored until it ends; there is no longer a way to set one.
 
-Activation for `death-or-trade-ai-auto` is deliberately explicit: save the
-existing global `board_health_monitor=true` setting, restart the server so
-startup reads it, and confirm the Orchestrator subscription is active. Verify
-an active task and the resulting board post before relying on notifications.
-Because this setting is global and defaults off, enabling it also scans other
-boards with active work; a future per-board opt-in can narrow that scope without
-silently changing existing teams.
+The first-claim snapshot rule applies only to working-mode guidance, not to the health check settings (which take effect on the team's next health check, while the global `board_health_monitor` switch in **Settings > Teams and Chief** is read at server startup).
 
-Saving Team settings writes the per-board mode and the global health setting
-through separate requests, not one atomic transaction. If saving reports an
-error, the feedback identifies whether working mode, global health, or both
-failed. Reopen the dialog to inspect the persisted values. The first-claim
-snapshot rule applies only to working-mode guidance, not to the health switch.
+## An Orchestrator starts a linked team
+
+With **Start new teams** on (Team settings > Orchestrator access, off by default, only the Operator changes it, and only while the access itself is on), the seat the Operator named can start a new team that is linked to its own:
+
+```
+coral-agent team launch <dir> --name "Docs" \
+  --member Orchestrator --member "Writer:claude:sonnet" --prompt "Write the guide and report to us"
+```
+
+A member is `Role[:type[:model]]`; exactly one is the Orchestrator, and `--prompt` goes to it. Nothing else can be set: no flags, capabilities, tools, hooks, skills, presets, worktree or server.
+
+- **Folder:** any existing folder on this computer, except one that is inside, or contains, Coral's data folder or a `.coral`, agent CLI settings or sign-in folders in the home folder (`.claude`, `.codex`, `.gemini`, `.config`, `.local` and the like), key folders (`.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker`), Coral's program folders or system folders. The home folder itself is refused.
+- **Limits:** at most "Teams at once" (default 2, 1 to 5) teams started by this team and not archived; members get no more permissions than the Orchestrator and count against this team's live and hourly limits; the new team's own access is off.
+- **Link:** the two Orchestrators can message each other with `coral-board send --board <team>` (see [cross-team.md](cross-team.md)). Messages only: files also need both teams' file switches and files turned on for the link itself, which a launch leaves off: a send with a file is refused (`link_files_off`) until the Operator runs `coral-board link <team> <other>`.
+- **Stopping:** the Operator stops and archives the new team; archiving frees a place. The Orchestrator cannot stop it.
+- **Refusals:** `teams_switch_off`, `not_the_seat`, `team_roles_only` (403), `folder_refused` (400), `board_name_exists` (a name that is taken or archived) and `team_limit` (409). Not available through Coral Hub or a sign-in link.
+
+The route is `POST /api/board/{team}/teams` with `{"working_dir", "team_name", "members": [{"role", "agent_type", "model"}], "prompt"}`, for the seat's agent token only; an unknown field is refused.
 
 ## Limits (#4602)
 

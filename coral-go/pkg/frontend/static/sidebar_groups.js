@@ -177,7 +177,11 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     const scrolls = [];
     if (src && host?.dataset.group === open.kind + ':' + open.key) {
         // with each scroller its top and every shown row's key and top: keep_place.js finds the row that was read again after the draw (task #26696)
-        const rows = [...host.querySelectorAll('tr[data-key],.ir-row[data-row-key]')].filter(r => r.getClientRects().length).map(r => [r.dataset.key ?? r.dataset.rowKey, r.getBoundingClientRect().top]);
+        const rows = [...host.querySelectorAll('tr[data-key],.ir-row[data-row-key]')].filter(r => r.getClientRects().length).map(r => {
+            const rect = r.getBoundingClientRect();
+            // Needs you can insert delayed posts between the clipped first row and the next one (#27393).
+            return [r.dataset.key ?? r.dataset.rowKey, rect.top, r.classList.contains('nl-row') ? rect.bottom : undefined];
+        });
         for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0 || (e === host && host.dataset.pointerRests)) scrolls.push([e, e.scrollTop, e.getBoundingClientRect().top, rows]); // at the top too while a mouse rests on the list: a new row above does not slide another one under it (task #27056)
         const page = document.scrollingElement;
         if (page?.scrollTop > 0 && !scrolls.some(([e]) => e === page)) scrolls.push([page, page.scrollTop, 0, rows]);
@@ -285,8 +289,13 @@ const holding = () => heldAt !== null && Date.now() - heldAt < 10000 && !!heldEl
 function flushLater() { if (flushTimer !== null) return; flushTimer = setTimeout(() => { flushTimer = null; if (deferredKind === null) return; if (holding()) { flushLater(); return; } const k = deferredKind; deferredKind = null; redrawDeferred(k); }, 300); } // a deferred redraw is not lost if the release never arrives
 function releasePointer() { if (heldAt === null) return; heldAt = null; heldEl = null; const k = deferredKind; deferredKind = null; if (k) setTimeout(() => { if (!holding()) redrawDeferred(k); }, 0); } // after the mouseup and the click of this very press have reached the button that was pressed (a redraw inside pointerup would take it out of the page first)
 if (typeof document !== 'undefined') {
-    document.addEventListener('pointerdown', e => { if (e.target.closest?.('#group-table-view')) { heldAt = Date.now(); heldEl = e.target; } }, true);
-    document.addEventListener('pointerup', releasePointer, true); document.addEventListener('pointercancel', releasePointer, true); window.addEventListener('blur', releasePointer);
+    // Touch scrolling cancels the pointer while the finger is still down (#27393).
+    const hold = e => { if (e.target.closest?.('#group-table-view')) { heldAt = Date.now(); heldEl = e.target; } };
+    document.addEventListener('pointerdown', hold, true);
+    document.addEventListener('touchstart', hold, { capture: true, passive: true });
+    document.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') releasePointer(); }, true);
+    for (const type of ['pointerup', 'touchend', 'touchcancel']) document.addEventListener(type, releasePointer, true);
+    window.addEventListener('blur', releasePointer);
 }
 
 // The same for a pointer that only RESTS over the list (#14173, the Beta Tester: a new permission row arrived, the rows moved and a click opened the wrong item): while a mouse pointer is over the table of a source with

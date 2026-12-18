@@ -219,7 +219,10 @@ export async function openShareDialog(opts) {
     ensureDialog(opts.opener);
     const f = frame('Share via Dropbox');
     dialog.showModal();
-    await fileStep(f, opts);
+    if (opts.remote) {
+        const { remoteStep } = await importOnce('./dropbox_share_remote.js');
+        await remoteStep(f, opts, { dialog, call, form, connectView, loadProviders, btn, close, sayIt });
+    } else await fileStep(f, opts);
 }
 
 // fileStep reads the file's sharing and draws the step it is at; it runs again in the same dialog after Connect Dropbox (#24296), so the person goes on with the same file.

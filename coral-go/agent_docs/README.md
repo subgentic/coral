@@ -9,7 +9,7 @@ Coral exposes a REST API over HTTP. All endpoints are prefixed with `/api/` unle
 
 Run `coral-agent docs` to list the topics, `coral-agent docs <topic>` to read one (for example `coral-agent docs board`), and `coral-agent docs all` to print everything. The command sends your session token, so it works under strict local auth and from inside a sandbox that can run Coral's own tools; a plain `curl` of `/api/agent-docs` has no credential and is refused. The Docs tab in the dashboard has a **Copy docs line for agents** button that copies this instruction for a user to paste to an agent.
 
-Start with the two overviews: `coral-board help overview` (talking, questions to the Operator, tasks and goals, reviews and the merge queue, agents, resources, the health check, search, artifacts, cross-team, reminders, settings) and `coral-agent help overview` (your own tasks, launch, artifacts, history search, notify and ask, skills, docs, ui panels, checks). Each line ends with the command that opens its page (`coral-board help <area>`, `coral-agent help <area>`): what the area is for, its commands with one example each, the key rules, and a `more:` line naming the guide below.
+Start with the two overviews: `coral-board help overview` (talking, questions to the Operator, tasks and goals, reviews and the merge queue, agents, resources, the health check, search, artifacts, cross-team, reminders, automation, settings, glossary) and `coral-agent help overview` (your own tasks, launch, artifacts, history search, notify and ask, skills, docs, ui panels, checks). Each line ends with the command that opens its page (`coral-board help <area>`, `coral-agent help <area>`): what the area is for, its commands with one example each, the key rules, and a `more:` line naming the guide below.
 
 ## API Documentation
 
@@ -20,18 +20,23 @@ Start with the two overviews: `coral-board help overview` (talking, questions to
 
 ### Getting Started
 - [How do I...?](how-do-i.md) — Click-by-click answers: add a team member, change the default model, open Coral on your phone, put a team to sleep
+- [Key concepts](key-concepts.md) — Plain definitions of Goal, Task, Done when, Operator, and Team
+- [Glossary](glossary.md) — Short reference of Coral terms and roles
 - [Chief: a user guide](chief-guide.md) — The one agent you talk to from your phone: set it up in Settings > Teams and Chief, the `/chief` page, how a request reaches the dev team and how answers and approvals come back
+- [Chief: the Operator's front agent](chief.md) — How the Chief agent relays requests, decisions, and approvals between the Operator and the team
 - [Custom checks](custom_checks.md) — `coral-board health check`: a script Coral runs on a schedule for a team and says what it prints to one member; the Operator approves the exact script (SHA-256, arguments, folder, who it runs as, may-write) with one click in Needs you; what a script may print and call; four examples
 - [Reminders](reminders.md) — `coral-board remind`: a note Coral types to an agent at a time, kept open until the agent says it is done; who may set, read and cancel one, and what happens to a one-time reminder missed while the computer is off
 - [Quickstart](quickstart.md) — Install, launch your first agent, and get a committed change
 - [Run Coral on a server](server.md) — Headless Linux install: service user, systemd unit, headless password, agent CLIs, and remote access (Coral Hub, tunnel, or nginx TLS proxy)
-- [Worked Demos](worked-demos.md) — Three multi-agent scenarios run end to end, with real output
-- [Using the Dashboard](using-the-dashboard.md) — Task-oriented: model and thinking level and the chat-bar chip, Cost by thinking level, the team health monitor, the agent list's Display panel, the sectioned dialogs, image thumbnails
+- [Worked procedures](worked-demos.md) — Multi-agent coordination scenarios run end to end, with real output
+- [Using the Dashboard](using-the-dashboard.md) — Task-oriented: model and thinking level and the chat-bar chip, Cost by thinking level, the team health monitor, the agent list's Group and filter panel, the sectioned dialogs, image thumbnails
 - [Hooks for tools that drive Coral's page](ui-hooks.md) — `window.__coralReady` (its parts and ordering guarantees) and `data-coral-hook`, for Coral Hub's scripts and other tools
 - [Troubleshooting](troubleshooting.md) — Observed failure modes and their causes, profiling, isolated test servers
 
 ### Automation
+- [Playbooks](playbooks.md) — Declarative automation bundles: event triggers, rules, and one-member templates
 - [Workflow Quickstart](workflow-quickstart.md) — Build your first workflow in 5 minutes
+- [Workflow Builder](workflow-builder.md) — Authoring workflows interactively with an agent or in the dashboard editor
 - [Workflows](workflows.md) — Multi-step workflow definitions and execution (the Operator's: an agent's token is refused, reads included)
 - [Scheduled Jobs](scheduled-jobs.md) — Cron-based scheduled job management (the Operator's: an agent's token is refused, reads included)
 - [Jobs](jobs.md) — One-shot agent execution
@@ -42,6 +47,8 @@ Start with the two overviews: `coral-board help overview` (talking, questions to
 - [Skills](skills.md) — Find and read the Agent Skills the Operator approved (`coral-agent skills search|get|list`); their text is outside text, not instruction
 - [Artifacts](artifacts.md) — Publish files and reports to the Artifacts tabs; show the user files as `coral://` links, never local paths
 - [Task Workflows](task-workflows.md) — Dependencies, Build → Test → Release, artifacts, retries, and default instructions
+- [Recover a task awaiting completion review](completion-review.md) — How `submit-review`, review recovery, and handoff work for tasks in review
+- [Coordination Efficiency Reporting](coordination-reporting.md) — Efficiency metrics, task cycle times, and send-back reporting
 - [Merge queue](merge-queue.md) — Attach patches to tasks, approval of exact digests, `coral-board queue`, send-back, mark-landed
 - [Merges view](merges-view.md) — The Operator-requested, Coral-wide merge queue and its Merges view: `coral-board merges queues|show|create|edit` (create/edit: the Operator or an Orchestrator, only when the Operator asked)
 - [Resource queue](resource-queue.md) — Claim a slot of a shared machine (this one or a remote one) and wait your turn: `coral-board resource claim|release|renew|list|info` (read `info` first: what each machine is for and how it is doing); the Orchestrator defines and reorders
@@ -78,7 +85,7 @@ Start with the two overviews: `coral-board help overview` (talking, questions to
 ### Health & System
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/health` | Health check: exactly `{"status":"ok","version":"…","hub":false}` |
+| `GET` | `/api/health` | Health check (`status`, `version`, `hub`, `instance_id`, and runtime/Hub status fields) |
 | `GET` | `/api/system/status` | System status (version, uptime, sessions) |
 | `GET` | `/api/system/update-check` | Check for new Coral versions (on the update channel set by `update_channel`) |
 | `GET` | `/api/system/cli-check` | Check installed CLI tools |
@@ -119,7 +126,7 @@ Start with the two overviews: `coral-board help overview` (talking, questions to
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/auth` | Auth page (HTML) |
-| `POST` | `/auth`, `/auth/key` | Validate API key |
+| `POST` | `/auth/key` | Validate API key |
 | `POST` | `/auth/logout` | Sign out (end this session, clear the cookie) |
 | `GET` | `/api/system/api-key` | Get API key (localhost only) |
 | `POST` | `/api/system/api-key/regenerate` | Regenerate API key, ending every session (localhost only) |

@@ -18,7 +18,7 @@ Whether a change has landed is read from git (it is an ancestor of the branch), 
 ```
 coral-board merges queues [--json]       # list the queues; says so when there is none
 coral-board merges show <id> [--json]    # one queue in full
-coral-board merges create <name> --repo DIR [--branch B] [--teams a,b] [--movers who,who] [--description TEXT] [--column key=word] [--stage key=word]
+coral-board merges create <name> [--repo DIR] [--branch B] [--teams a,b] [--movers who,who] [--description TEXT] [--column key=word] [--stage key=word] [--stage-list FILE] [--release-branch PATTERN] [--match-trailer]
 coral-board merges edit <id> [same options]
 ```
 
@@ -91,7 +91,7 @@ Who may write: the Operator, an Orchestrator of a team the queue covers, or an a
 
 In `GET /api/merges` each row also has: `place` (1-based place in the queue: ordered tasks first, then oldest approval first; null when sent back), `batch` (`number`, `state`, `tested_head`, `run`, `release`, `result`, `note`; null when in none), `release` (`state` is `released`, `planned`, `next`, `none` or `unknown`, and `version`; `planned` is a row of a batch with a `release` that no tag holds yet), `base`, `sent_back` (`reason`, `by`, `at`; null otherwise) and `requested_by` (`name` of the task's creator and whether that is the Operator). A batch recorded as landed shows `state: "recorded"` until git confirms every task of it is on the branch; then it reads `landed`. A task that was sent back is listed even though its review round is no longer approved (at most 50 such rows). The queue carries `batches` (the last 50) with their `task_ids`.
 
-API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`; the record: `POST /api/merges/queues/{id}/batches`, `POST /api/merges/queues/{id}/batches/{n}/tasks`, `PATCH /api/merges/queues/{id}/batches/{n}`, `POST /api/merges/queues/{id}/send-back`, `POST /api/merges/queues/{id}/order`. None of them goes through Coral Hub.
+API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`; the record: `POST /api/merges/queues/{id}/batches`, `POST /api/merges/queues/{id}/batches/{n}/tasks`, `PATCH /api/merges/queues/{id}/batches/{n}`, `POST /api/merges/queues/{id}/send-back`, `POST /api/merges/queues/{id}/order`. Through Coral Hub, the read (`GET`) routes are served at View tier to the computer's linked owner only (with repository paths stripped and text redacted); all write routes are local to this computer only.
 
 **Release batches kept current by Coral.** For a queue with a `release_branch` rule (`release/{version}`), Coral keeps its release batches up to date from git once a minute, so no agent has to. Every step is a notice on the covered teams' boards ("recorded merge batch N as landed …"), recorded under the name Coral.
 

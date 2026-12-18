@@ -12,6 +12,7 @@ const { safePaused } = require('./helpers/paused');
 const { connect } = require('./agent_view_harness');
 
 const BASE = require('./test_base').BASE;
+const { servingNames, ranJs } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config.js', 'template_browser.js', 'chat_search.js'];
 
@@ -19,6 +20,7 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
     const { client, Page, ev, waitFor, sleep, PRELOAD, install } = await connect();
     const { Network, Fetch } = client;
 
+    const at = await servingNames();
     const seen = [];
     // Condition waits (#3118). quietSeen(): no new intercepted request for 300 ms; waitForSeen(): until one matches.
     const { nextFrame, coralReady } = require('./helpers/wait').bind(ev);
@@ -28,7 +30,7 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
     let plan = {};
     const held = [];
     // (/static/b/<build>/ or the bundled family's /static/bb/<build>/, #4228)
-    const modOf = url => { const m = url.match(/\/static\/(?:bb?\/[^/]+\/)?([a-z_]+\.js)(\?[^#]*)?$/); return m ? m[1] + (m[2] || '') : null; };
+    const modOf = url => { const m = url.match(/\/static\/(?:bb?\/[^/]+\/)?([a-z_-]+\.js)(\?[^#]*)?$/); return m ? m[1] + (m[2] || '') : null; };
     Network.requestWillBeSent(e => { const m = modOf(e.request.url); if (m) seen.push(m); else if (/\/api\/workflows/.test(e.request.url)) seen.push('API ' + e.request.url.replace(/^.*\/api\//, '/api/')); });
     safePaused(client, async e => {
         const m = modOf(e.request.url) || '';
@@ -39,7 +41,7 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
         return Fetch.continueRequest({ requestId: e.requestId });
     });
     const release = async () => { while (held.length) await Fetch.continueRequest({ requestId: held.shift() }); };
-    const count = name => seen.filter(x => x === name || x.startsWith(name + '?')).length;
+    const count = module => { const name = at(module); return seen.filter(x => x === name || x.startsWith(name + '?')).length; };
     const fresh = async () => {
         seen.length = 0; plan = {};
         await Page.navigate({ url: BASE });
@@ -54,13 +56,14 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
         await Promise.all([Page.enable(), Network.enable()]);
         await Network.setCacheDisabled({ cacheDisabled: true });
         await Network.setBypassServiceWorker({ bypass: true });
-        await Fetch.enable({ patterns: MODULES.map(m => ({ urlPattern: `*/${m}*`, requestStage: 'Request' })) });
+        await Fetch.enable({ patterns: MODULES.map(m => ({ urlPattern: `*/${at(m)}*`, requestStage: 'Request' })) });
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
 
         console.log('1. A cold dashboard loads none of the six panels; their window functions are stubs');
         await fresh();
         await quietSeen(); // startup is done (fresh); no panel request follows
         for (const m of MODULES) assert.equal(count(m), 0, `${m} not requested on a cold load (${JSON.stringify(seen.filter(x => !x.startsWith('API')).slice(0, 80))})`);
+        for (const m of MODULES) assert.equal(await ev(ranJs(m)), false, `${m} has not run on a cold load`);
         const stubs = await ev(`['selectWorkflow','selectWorkflowRun','showCostDashboard','showDocsTab','showThemeConfigurator','showTemplateBrowser','searchChats'].filter(n => typeof window[n] !== 'function')`);
         assert.deepEqual(stubs, [], 'every lazy window function exists (as a stub) for the actions that call it');
         console.log('   ✓ 0 requests for the 6 modules; stubs in place');
@@ -95,13 +98,13 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
 
         console.log('3. Switching away while a panel loads keeps the newer choice');
         await fresh();
-        plan['automations.js'] = 'hold'; // Automations is one file with the workflows' pages (LazyGroups): its main is what a first visit asks for
+        plan[at('automations.js')] = 'hold'; // Automations is one file with the workflows' pages (LazyGroups): its main is what a first visit asks for
         await ev(`window.switchNavTab('automations'); true`);
         for (let i = 0; i < 40 && !held.length; i++) await sleep(25);
         assert.ok(held.length > 0, 'the automations import was requested and held');
         await ev(`window.switchNavTab('agents'); true`);
         await sleep(100);
-        delete plan['automations.js'];
+        delete plan[at('automations.js')];
         await release();
         await waitFor(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'lazy_panels.js'); return !!m.loadAutomations.module; })()`, 'automations module loaded', 8000);
         await nextFrame(); await quietSeen(); // the view would have switched by now
@@ -111,7 +114,7 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
 
         console.log('4. A failed import shows a toast; the next use fetches again (?retry=1) and works');
         await fresh();
-        plan['docs.js'] = 'fail';
+        plan[at('docs.js')] = 'fail';
         await ev(`window.switchNavTab('docs'); true`);
         await waitFor(`[...document.querySelectorAll('.toast')].some(t => /Could not load Docs/.test(t.textContent))`, 'the Docs failure toast', 8000);
         const t = (await toasts()).find(x => /Could not load Docs/.test(x));
@@ -120,14 +123,14 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
         await ev(`window.switchNavTab('agents'); true`); await sleep(100);
         await ev(`window.switchNavTab('docs'); true`);
         await waitFor(`(() => { const v = document.getElementById('group-table-view'); return !!v && getComputedStyle(v).display !== 'none'; })()`, 'Docs after the retry', 8000);
-        assert.ok(seen.includes('docs.js?retry=1'), `the retry imported docs.js?retry=1 (${JSON.stringify(seen.filter(x => x.startsWith('docs')))})`);
+        assert.ok(seen.includes(at('docs.js') + '?retry=1'), `the retry imported docs.js?retry=1 (${JSON.stringify(seen.filter(x => x.startsWith('docs')))})`);
         // A failed panel opened through an inline-handler stub retries the same way.
-        plan['theme_config.js'] = 'fail';
+        plan[at('theme_config.js')] = 'fail';
         await ev(`window.showThemeConfigurator(); true`);
         await waitFor(`[...document.querySelectorAll('.toast')].some(t => /Could not load the theme editor/.test(t.textContent))`, 'theme editor failure toast', 8000);
         await ev(`window.showThemeConfigurator(); true`);
         await waitFor(`(() => { const m = document.getElementById('theme-configurator-modal'); return !!m && getComputedStyle(m).display !== 'none'; })()`, 'theme editor after retry', 8000);
-        assert.ok(seen.includes('theme_config.js?retry=1'), 'theme editor retried with ?retry=1');
+        assert.ok(seen.includes(at('theme_config.js') + '?retry=1'), 'theme editor retried with ?retry=1');
         await ev(`window.hideThemeConfigurator(); true`);
         console.log('   ✓ Docs + theme editor: toast, then ?retry=1 → works');
 

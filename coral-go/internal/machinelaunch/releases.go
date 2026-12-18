@@ -157,6 +157,16 @@ var releaseDigests = map[string]ReleaseDigests{
 		AMD64: "da96a3b6da67f1940d314341ba9c8c68cb84e1a4b16f5dfe0b7716d0208111e9",
 		ARM64: "b6b26dd519f14dfe447f281f164eb04e5b9dfe48215ffc0a7225c79fc83f6530",
 	},
+	// 2.1.49: the two Linux lines of the v2.1.49 release's SHA256SUMS.txt, cosign-verified by tools/pin-release-digests.sh against https://github.com/subgentic/coral/.github/workflows/release.yml@refs/tags/v2.1.49 at commit 3d27b8886495a1d2744ee663ae9fadbfa16acb13 (an immutable release).
+	"2.1.49": {
+		AMD64: "bcb65b2802cf605f61942d72d912d904e45d3fa78a9801fa1c28987e946035a8",
+		ARM64: "c29ec4afecf668e1d65ddf3b9020e5cb0a550a7332f9c9bca4e62f55c9039ba1",
+	},
+	// 2.1.50: the two Linux lines of the v2.1.50 release's SHA256SUMS.txt, cosign-verified by tools/pin-release-digests.sh against https://github.com/subgentic/coral/.github/workflows/release.yml@refs/tags/v2.1.50 at commit 1047d4ad9e7879968c0488ebbe6b48b055938564 (an immutable release).
+	"2.1.50": {
+		AMD64: "a610af7bbb678f0e8d24cf6c1dd3804983280f1e298d52bf531f406a538e44ae",
+		ARM64: "a90b30ce6231fcb2f018b6fff7282a7d33f71c7166cb0b2bb0e7eef25112475b",
+	},
 }
 
 var sha256HexRe = regexp.MustCompile(`^[0-9a-f]{64}$`)

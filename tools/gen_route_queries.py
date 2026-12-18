@@ -178,7 +178,12 @@ def params(body, seen, depth=0):
         # Calls in the body only: the function's own signature "Name(w http.ResponseWriter, r *http.Request)" is not a
         # call, and matching it pulled in every handler of the same name (#3279).
         # r is the request; q is the url.Values a handler parsed from it (q := r.URL.Query(), #4713's parseHistoryListQuery(q)).
-        for m in re.finditer(r'(?:\bh\.)?(\w+)\([^()]*\b[rq]\b[^()]*\)', body[body.find('{') + 1:]):
+        # The r or q must be an argument, not a string literal's text: q.Get("q") is a read of the q parameter, never a call that
+        # passes the request on, and following it pulled every function named Get (AgentDocsHandler.Get's audience) into the
+        # eight search routes that read q (task #27705).
+        for m in re.finditer(r'(?:\bh\.)?(\w+)\(([^()]*)\)', body[body.find('{') + 1:]):
+            if not re.search(r'\b[rq]\b', re.sub(r'"(?:[^"\\]|\\.)*"|`[^`]*`', '""', m.group(2))):
+                continue
             for (rt, fn), b2 in B.items():
                 if fn == m.group(1) and (rt, fn) not in seen:
                     seen.add((rt, fn))

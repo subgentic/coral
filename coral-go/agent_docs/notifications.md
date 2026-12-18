@@ -19,20 +19,20 @@ POST /api/notifications
   "level": "success",
   "link": {
     "label": "View docs",
-    "url": "/api/agent-docs/workflow-quickstart"
+    "url": "docs://workflow-quickstart"
   }
 }
 ```
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `title` | string | One of title/message required | — | Bold heading text |
-| `message` | string | One of title/message required | — | Body text |
-| `type` | string | No | `"toast"` | `"toast"` (top-right, auto-dismiss) or `"alert"` (centered modal, requires OK click) |
+| `title` | string | One of title/message required | — | Bold heading text, at most 200 bytes |
+| `message` | string | One of title/message required | — | Body text, at most 4096 bytes |
+| `type` | string | No | `"toast"` | `"toast"` (bottom-right notifications column, auto-dismiss) or `"alert"` (centered modal, requires OK click) |
 | `level` | string | No | `"info"` | `"info"`, `"success"`, `"warning"`, `"error"` — controls icon and styling |
 | `link` | object | No | — | Optional link shown in the notification |
 | `link.label` | string | Yes (if link) | — | Link text |
-| `link.url` | string | Yes (if link) | — | Where the link goes: `docs://name` opens a doc in the Docs tab, an `http(s)://` address opens in a new tab, and a dashboard path (for example `/team/my-team/messages`) opens that page. Anything else (`javascript:`, `data:`, `file:`, `//host`, `/api/...`) is refused with 400. At most 2048 characters; `link.label` at most 200. |
+| `link.url` | string | Yes (if link) | — | Where the link goes: `docs://name` opens a doc in the Docs tab, an `http(s)://` address opens in a new tab, and a dashboard path (for example `/team/my-team/messages`) opens that page. Anything else (`javascript:`, `data:`, `file:`, `//host`, `/api/...`) is refused with 400. At most 2048 bytes; `link.label` at most 200 characters. |
 
 **Response:**
 ```json
@@ -42,7 +42,7 @@ POST /api/notifications
   "message": "All 42 tests passed",
   "type": "toast",
   "level": "success",
-  "link": { "label": "View docs", "url": "/api/agent-docs/workflow-quickstart" },
+  "link": { "label": "View docs", "url": "docs://workflow-quickstart" },
   "created_at": "2026-04-02T12:00:00Z"
 }
 ```
@@ -51,7 +51,7 @@ POST /api/notifications
 
 ### Toast (`type: "toast"`)
 
-Appears in the top-right corner and auto-dismisses after 8 seconds. User can click ✕ to dismiss early. Best for status updates and non-critical messages.
+Appears in the bottom-right notifications column and auto-dismisses after 8 seconds. User can click ✕ to dismiss early. Best for status updates and non-critical messages.
 
 An agent, through its own tool (it carries the agent's session token):
 
@@ -81,7 +81,7 @@ curl -X POST http://localhost:${CORAL_PORT}/api/notifications \
     "level": "info",
     "link": {
       "label": "Read the Workflow Quickstart →",
-      "url": "/api/agent-docs/workflow-quickstart"
+      "url": "docs://workflow-quickstart"
     }
   }'
 ```
@@ -99,7 +99,7 @@ curl -X POST http://localhost:${CORAL_PORT}/api/notifications \
 
 Notifications are delivered via the existing `/ws/coral` WebSocket connection. They are:
 - **Ephemeral** — stored in memory only, not persisted to database
-- **Drained on delivery** — each notification is sent once to the next WebSocket poll, then removed
+- **Per-connection delivery with ack** — each `/ws/coral` connection tracks its own cursor and receives unseen notifications until it acknowledges them (or they expire), so multiple tabs do not steal notifications from each other
 - **Expired after 5 minutes** — undelivered notifications are automatically pruned
 
 ## Usage in Workflows

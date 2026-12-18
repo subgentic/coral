@@ -187,7 +187,8 @@ export function parse(pathname, search = '') {
             return rest.length ? null : { view: 'queue', ...(search ? { query: search } : {}) };
         case 'docs': {
             if (!rest.length) return { view: 'docs' };
-            return rest.length === 1 && DOC_RE.test(rest[0]) ? { view: 'docs', id: rest[0] } : null;
+            const audience = new URLSearchParams(search).get('audience');
+            return rest.length === 1 && DOC_RE.test(rest[0]) ? { view: 'docs', id: rest[0], ...(['person', 'agent'].includes(audience) ? { audience } : {}) } : null;
         }
         case 'servers': {
             if (!rest.length) return { view: 'servers' };
@@ -286,7 +287,7 @@ export function build(r) {
             return ANALYTICS_PAGES.includes(page) ? '/analytics/' + page : '/analytics';
         }
         case 'docs':
-            return r.id ? `/docs/${seg(r.id)}` : '/docs';
+            return r.id ? `/docs/${seg(r.id)}${['person', 'agent'].includes(r.audience) ? '?audience=' + r.audience : ''}` : '/docs';
         case 'servers':
             return r.id ? `/servers/${seg(r.id)}` : '/servers';
         default:

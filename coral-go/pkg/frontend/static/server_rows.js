@@ -6,6 +6,12 @@ import { browserLocal } from './safe_storage.js';
 // Which disclosures are open survives the frequent list re-renders.
 export const _openServerDetails = new Set();
 
+// Save before native toggle is queued, so an immediate redraw stays closed.
+function closeServerDetails(d) {
+    _openServerDetails.delete(d.dataset.serverDetails);
+    d.open = false;
+}
+
 export function _isServerCollapsed(id) {
     try { return browserLocal.get(`coral-server-collapsed:${id}`) === 'true'; } catch { return false; }
 }
@@ -30,7 +36,7 @@ if (typeof document !== 'undefined') {
         const kind = b.dataset.serverLaunch;
         const id = b.dataset.serverId || '';
         const d = b.closest('details[data-server-details]');
-        if (d) d.open = false;
+        if (d) closeServerDetails(d);
         if (kind === 'folder') { window.showOpenFolderModal?.(id); return; }
         if (kind !== 'team' && kind !== 'agent') return;
         window.showLaunchModal?.(id);
@@ -47,8 +53,16 @@ if (typeof document !== 'undefined') {
     // A click or tap outside an open server details closes it; a click inside leaves it open (#4062). The list's Display panel is an expander (display_panel.js) and stays as the person left it.
     // Capture phase, before any action redraws the list, so a click inside a row that gets replaced is still seen as inside.
     document.addEventListener('click', (e) => {
+        // Native toggle is queued later. A list redraw between this click and
+        // that event must already know the state the summary is about to set.
+        const summary = e.target.closest?.('summary');
+        const menu = summary?.closest('details[data-server-details]');
+        if (menu) {
+            if (menu.open) _openServerDetails.delete(menu.dataset.serverDetails);
+            else _openServerDetails.add(menu.dataset.serverDetails);
+        }
         for (const d of document.querySelectorAll('details[data-server-details][open]')) {
-            if (!d.contains(e.target)) d.open = false;
+            if (!d.contains(e.target)) closeServerDetails(d);
         }
     }, true);
     // Arrow keys in a server's details menu: Down on the button opens the menu,
@@ -77,7 +91,7 @@ if (typeof document !== 'undefined') {
         if (e.key !== 'Escape') return;
         const d = e.target.closest && e.target.closest('details[data-server-details][open]');
         if (!d) return;
-        d.open = false;
+        closeServerDetails(d);
         const sum = d.querySelector('summary');
         if (sum) sum.focus();
     });

@@ -418,6 +418,7 @@ func (h *SessionsHandler) sendArtifactComment(w http.ResponseWriter, r *http.Req
 					timedText = label + "\n" + text
 				}
 				msg := sendMessage(title, author, version, sendReplyCommand(id, t.ID), timedText, snippet, mentionNames, commentPictureLinks(t.ImagesJSON)...)
+				msg = editableMessage(msg, t.ID)
 				var posted *board.Message
 				var held bool
 				if in.Bundle {
@@ -448,7 +449,7 @@ func (h *SessionsHandler) sendArtifactComment(w http.ResponseWriter, r *http.Req
 					h.recordReplyDelivery(r.Context(), t, ls.SessionID, title, t.Board, posted.ID, false, "")
 				}
 				h.linkCommentMessage(r.Context(), t.Board, posted, t.ID, ls.SessionID)
-				h.operatorPostedTo(t.Board, msg, sub.SubscriberID)
+				h.operatorPostedTo(t.Board, queuedBodyTag.ReplaceAllString(msg, ""), sub.SubscriberID)
 				res.State, res.AskID = "sent", ask.ID
 				sent++
 				// One audit line per ask: who, where, what; never the text.

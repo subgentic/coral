@@ -215,3 +215,7 @@ rt('/inbox/teams/@m2/qa/goals/12', { view: 'team', server: 'm2', id: 'qa', sub: 
 rt('/inbox/teams/qa/board', { view: 'team', server: null, id: 'qa', sub: 'messages', inbox: true });
 for (const bad of ['/inbox/teams', '/inbox/teams/qa/nope', '/inbox/teams/%2e%2e', '/inbox/teams/@BAD!/qa', '/inbox/teams/qa/goals/0']) assert.equal(parse(bad), null, bad);
 console.log('ok inbox teams routes');
+
+rt('/docs/quickstart?audience=agent', { view: 'docs', id: 'quickstart', audience: 'agent' });
+rt('/docs/quickstart?audience=person', { view: 'docs', id: 'quickstart', audience: 'person' });
+assert.deepEqual(parse('/docs/quickstart', '?audience=other'), { view: 'docs', id: 'quickstart' });

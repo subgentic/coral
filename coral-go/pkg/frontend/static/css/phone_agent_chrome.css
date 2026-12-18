@@ -1,5 +1,10 @@
 #live-session-view .phone-agent-more, #live-session-view .phone-terminal-connection, #command-pane .phone-terminal-interrupt { display: none; }
+#live-session-view .agent-header-more { position: relative; display: inline-flex; align-items: center; }
+#live-session-view .agent-header-more-menu { right: 0; left: auto; }
+body[data-chief="true"] #live-session-view .agent-header-more { display: none; }
+@media (min-width: 640px) { #live-session-view .terminal-header[data-agent-more]:not(#_) #agent-bar-more { display: none !important; } }
 @media (max-width: 639px) {
+    #live-session-view .agent-header-more { display: none !important; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) { height: auto; min-height: calc(48px + env(safe-area-inset-top, 0px)); flex-wrap: wrap; align-items: center; padding-left: 8px; padding-right: 8px; gap: 0; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_)::before { display: none; }
     body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { align-self: center; align-items: center; min-width: min(100%, 8rem); }
@@ -46,6 +51,7 @@
 
 /* The status line gives its height back on short landscape phones; More keeps both directions reachable. */
 @media (max-height: 500px) and (orientation: landscape) {
+    #live-session-view .agent-header-more { display: none !important; }
     body:not(.popout-mode) #live-session-view .terminal-header-actions > .phone-agent-more { display: inline-flex !important; }
     body:not(.popout-mode) #phone-agent-more-btn { min-width: 44px; min-height: 44px; }
 }

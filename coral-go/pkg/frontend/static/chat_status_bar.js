@@ -1,17 +1,33 @@
 /* The chat's live status line (task #26640, the Operator's Option B of task #26626's mock: "no jumping in chat").
- * One fixed 44 px line docked above the message box, outside the scrolling chat. Working, it shows the pulsing dots, the step the agent is on, the time and the
- * step count; not working, a quiet state ("Ready · Last turn: 6 steps (24 s)"). It is the same height in every state, so a turn starting, growing or ending never
+ * One fixed 44 px line docked above the message box, outside the scrolling chat. Working, it shows the pulsing dots, elapsed time and current step.
+ * The time’s tooltip gives the step count. It is the same height in every state, so a turn starting, growing or ending never
  * changes the chat's height. While the agent works, the turn's steps stay out of the chat (no group that grows or rolls up under the reader): they show when the
  * turn ends, or above a reply the agent writes mid-turn. No terminal tail (the Operator: "we already have the online information"): Terminal opens the agent's
  * own terminal. A screen reader hears the line on a step change only, politely; the time and the dots are hidden from it. */
 import { loadStyles } from './lazy_styles.js';
 import { lastContent } from './chat_content.js';
 import { state } from './state.js';
+import { setTerminalToggleHint } from './terminal_leave_key.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
+import { pendingBySession, syncPendingBubbles } from './pending_messages.js';
 import { setLiveViewMode } from './live_view_mode.js';
 
 await loadStyles('chat_status_bar.css');
+
+// A queued message whose agent stopped and never took it (Escape in the terminal puts it back in the terminal's box, so no transcript entry comes) stops saying it waits for the agent (#27521).
+const STOPPED_MS = 5000; // an agent between two turns takes its queue well within this
+let stoppedTimer = 0;
+function watchQueued(container, sessionId) {
+    const queued = () => (pendingBySession.get(sessionId) || []).filter(p => p.queued && !p.sending);
+    if (container.dataset.turn || container.querySelector(':scope > .chat-needs-input') || !queued().length) { clearTimeout(stoppedTimer); stoppedTimer = 0; return; }
+    stoppedTimer ||= setTimeout(() => {
+        stoppedTimer = 0;
+        if (state.currentSession?.session_id !== sessionId) return;
+        for (const p of queued()) { p.queued = false; p.unconfirmed = true; }
+        syncPendingBubbles(container, sessionId);
+    }, STOPPED_MS);
+}
 
 const isWork = el => !!el && (el.classList.contains('work-group') || el.classList.contains('work-rollup'));
 
@@ -39,13 +55,15 @@ function latestStep(run) {
 function barFor(container) {
     let bar = document.getElementById('chat-status-bar');
     if (bar) return bar;
+    // The first agent chat can load the send handler while the reader types (#27480).
+    // Never hold up the status line. Send shares this import and retries if it failed.
+    importOnce('./send_acceptance.js').catch(() => {});
     bar = document.createElement('div');
     bar.id = 'chat-status-bar';
     bar.className = 'chat-status-bar';
     bar.tabIndex = -1; // a tap on the line (a phone has no hover) shows its Terminal button (task #26742)
     bar.innerHTML = `<span class="chat-status-dot" aria-hidden="true"><i></i><i></i><i></i></span>`
-        + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-step"></span></span>`
-        + `<span class="chat-status-meta" aria-hidden="true"></span>`
+        + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-meta" aria-hidden="true"></span><span class="chat-status-step"></span></span>`
         // the facts (task #26754, mock v3): context use and running shells, quiet text; each a button for its small popover (chat_status_facts.js draws them)
         + `<span class="chat-status-facts"><button type="button" class="chat-status-stat chat-status-shells" aria-haspopup="dialog" aria-expanded="false" hidden></button><button type="button" class="chat-status-stat chat-status-ctx" aria-haspopup="dialog" aria-expanded="false" hidden></button></span>`
         // one switch in one place, both ways (the Operator, task #26742: "if people click terminal, they won't know how to get back"): Terminal in the chat, Chat in the terminal
@@ -53,7 +71,15 @@ function barFor(container) {
         + `<span class="chat-status-said sr-only" role="status" aria-live="polite" aria-atomic="true"></span>`;
     container.after(bar); // under the chat, in its column: the chat's own height is what never changes
     const wrapper = document.getElementById('capture-wrapper');
-    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('.chat-status-terminal'); b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal'; if (b.getAttribute('aria-pressed') !== String(term) && document.activeElement === bar) bar.blur(); b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
+    const pressed = () => {
+        const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode');
+        const b = bar.querySelector('.chat-status-terminal');
+        b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal';
+        if (b.getAttribute('aria-pressed') !== String(term) && document.activeElement === bar) bar.blur();
+        b.setAttribute('aria-pressed', String(term));
+        b.setAttribute('data-on-click', term ? 'chat-status-switch' : 'terminal-view-open');
+        setTerminalToggleHint(b, term ? 'Chat view: read and send messages' : 'Terminal view: what the agent sees, live');
+    };
     // A click in WebKit (the Mac app, a phone) leaves the focus on the line, not the button; the line's :focus draws the face as a button, so once the view has
     // changed the line lets it go, or the new face stays highlighted at rest (task #26825). The keyboard's focus on the button itself stays.
     pressed();
@@ -79,15 +105,15 @@ function draw(bar, container, session) {
     if (working) bar._turn = { since, steps, secs };
     else bar._turn = null;
     bar.dataset.state = working ? 'working' : 'idle';
-    // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working…" with the step, the time and the step count
+    // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working…" with the time then the step
     const waits = !working && bar._waits ? bar._waits(session) : ''; // parked on an explicit wait (a task, a commit, a board message): "Waiting · task #42"; idle with none says nothing
     const label = working ? 'Working…' : waits ? 'Waiting' : '', detail = working ? step : waits;
-    const meta = working ? [secs >= 5 ? elapsedText(secs) : '', steps || ''].filter(Boolean).join(' · ') : ''; // quiet digits from 5 s (#6058), then the step count
+    const meta = working && secs >= 5 ? ` ${elapsedText(secs)}` : '';
     const set = (sel, text) => { const el = bar.querySelector(sel); if (el.textContent !== text) el.textContent = text; };
     set('.chat-status-label', label);
     set('.chat-status-step', detail ? ` · ${detail}` : '');
     set('.chat-status-meta', meta);
-    bar.querySelector('.chat-status-meta').title = steps ? `${steps} step${steps === 1 ? '' : 's'}` : '';
+    bar.querySelector('.chat-status-meta').title = meta && steps ? `${steps} step${steps === 1 ? '' : 's'}` : '';
     // said on a change of step, never on the clock; not when the turn ends (chat_announce.js says the reply then)
     const said = working ? (step ? `Working: ${step}` : 'Working') : waits ? `Waiting: ${waits}` : ''; // emptied when it ends (an empty region says nothing), so the next turn's Working is said again
     if (bar._said !== said) { bar._said = said; set('.chat-status-said', said); }
@@ -113,11 +139,13 @@ export function headerViewSwitch() {
 registerActions({ 'chat-status-switch': backToChat });
 
 /** Draw the line for the chat `container` (#live-history-messages) of `session`: working when the container carries data-turn (pending_messages.js sets it, the turn's start in ms). */
-export function syncStatusBar(container, session) {
+export function syncStatusBar(container, session, bare = false) {
     if (!container) return;
     const bar = barFor(container);
-    if (!bar._facts) { bar._facts = {}; importOnce('./chat_status_facts.js').then(m => { bar._facts = m; bar._waits = m.waitingWhat; draw(bar, container, state.currentSession || session); }).catch(() => { bar._facts = null; }); }
+    if (!bar._facts && !bare) { // bare: the line drawn for Terminal's Chat switch reads no facts until the chat shows (task #27418)
+        bar._facts = {}; importOnce('./chat_status_facts.js').then(m => { bar._facts = m; bar._waits = m.waitingWhat; draw(bar, container, state.currentSession || session); }).catch(() => { bar._facts = null; }); }
     draw(bar, container, session);
+    watchQueued(container, session.session_id);
     clearInterval(bar._tick);
     if (container.dataset.turn) bar._tick = setInterval(() => { // interval-ok: one second of the status line while a turn runs; cleared on the next sync and when the turn ends
         if (!container.isConnected || !container.dataset.turn) { clearInterval(bar._tick); return; }

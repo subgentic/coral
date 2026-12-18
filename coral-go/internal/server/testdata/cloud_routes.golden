@@ -13,6 +13,8 @@ DELETE /api/board/remotes never
 DELETE /api/board/{project} launch
 DELETE /api/board/{project}/archive launch
 DELETE /api/board/{project}/artifacts/{id}/review interact
+DELETE /api/board/{project}/automation-jobs/{id} never
+DELETE /api/board/{project}/automation-workflows/{id} never
 DELETE /api/board/{project}/automations/{name} never
 DELETE /api/board/{project}/cross-team-links never
 DELETE /api/board/{project}/glossary/{id} never
@@ -123,6 +125,12 @@ GET /api/board/{project} view
 GET /api/board/{project}/artifacts view
 GET /api/board/{project}/artifacts/{digest}/edit view
 GET /api/board/{project}/artifacts/{digest}/edit/send view
+GET /api/board/{project}/automation-jobs never
+GET /api/board/{project}/automation-jobs/{id} never
+GET /api/board/{project}/automation-jobs/{id}/runs never
+GET /api/board/{project}/automation-workflows never
+GET /api/board/{project}/automation-workflows/{id} never
+GET /api/board/{project}/automation-workflows/{id}/runs never
 GET /api/board/{project}/automations never
 GET /api/board/{project}/automations/{name} never
 GET /api/board/{project}/branches view
@@ -461,6 +469,11 @@ POST /api/board/{project}/asks/{messageID}/answer interact
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim interact
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle interact
 POST /api/board/{project}/asks/{messageID}/close interact
+POST /api/board/{project}/automation-jobs never
+POST /api/board/{project}/automation-jobs/{id}/run never
+POST /api/board/{project}/automation-jobs/{id}/toggle never
+POST /api/board/{project}/automation-workflows never
+POST /api/board/{project}/automation-workflows/{id}/run never
 POST /api/board/{project}/automation/post never
 POST /api/board/{project}/automations never
 POST /api/board/{project}/automations/{name}/disable never
@@ -529,6 +542,7 @@ POST /api/board/{project}/tasks/{taskID}/submit-review never
 POST /api/board/{project}/tasks/{taskID}/wait-on never
 POST /api/board/{project}/tasks/{taskID}/waive never
 POST /api/board/{project}/team-templates never
+POST /api/board/{project}/teams never
 POST /api/board/{project}/waits never
 POST /api/board/{project}/workers never
 POST /api/board/{project}/workers/{name}/launch never
@@ -581,6 +595,7 @@ POST /api/dropbox/remove/{digest} never
 POST /api/dropbox/resend/{digest} never
 POST /api/dropbox/share-chat/{project} never
 POST /api/dropbox/share-chat/{project}/preview never
+POST /api/dropbox/share-remote never
 POST /api/dropbox/share/stop/{id} never
 POST /api/dropbox/share/{digest} never
 POST /api/dropbox/shared interact
@@ -746,6 +761,8 @@ PUT /api/auth/hub-signin never
 PUT /api/board-search-access never
 PUT /api/board/{project}/artifacts/{id}/review interact
 PUT /api/board/{project}/artifacts/{id}/tags interact
+PUT /api/board/{project}/automation-jobs/{id} never
+PUT /api/board/{project}/automation-workflows/{id} never
 PUT /api/board/{project}/automations/{name} never
 PUT /api/board/{project}/glossary/{id} never
 PUT /api/board/{project}/guide-roster launch

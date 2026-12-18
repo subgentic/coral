@@ -15,7 +15,7 @@ const BASE = require('./test_base').BASE;
     const problems = [];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [width, theme] of [1920, 1440, 1280, 1100, 1024, 900, 820, 768, 600, 390, 320].map(w => [w, 'light'])) {
+        for (const [width, theme] of [...[1920, 1440, 1280, 1100, 1024, 900, 820, 768, 600, 390, 320].map(w => [w, 'light']), [1280, 'dark'], [390, 'dark']]) {
             const at = `${width} px ${theme}: `;
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width <= 760 }); await Emulation.setTouchEmulationEnabled({ enabled: width <= 760 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'settings');

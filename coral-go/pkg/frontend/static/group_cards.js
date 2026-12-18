@@ -2,7 +2,7 @@
 import { teamLinkOffered } from './list_hooks.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { state } from './state.js';
-import { keyLabel, splitKey, sessionTeamKey, sessionFolderKey, pickTeamFolder } from './server_base.js';
+import { keyLabel, splitKey, sessionServer, sessionTeamKey, sessionFolderKey, pickTeamFolder } from './server_base.js';
 import { distillChip } from './knowledge_distill.js';
 import { MORE_DOTS_SVG, escapeAttr, escapeHtml } from './utils.js';
 import { _sortByOrder, _getGroupOrder, _sortGroups } from './list_order.js';
@@ -16,12 +16,19 @@ import { getListFilters } from './agent_filter.js';
 import { isFiltered as barFiltered } from './agent_list_filters.js';
 import { isGoneAsleep } from './terminal_gone.js';
 import { killAllItem, deleteTeamItem, teamHealthItem, _rowNameWithServer, _rowServerLine, _boardAccentStyle, _pinMenuItem, FOLDER_GROUP_ICON } from './list_card_parts.js';
+// An agent route may omit the board. Session IDs are local to each computer.
+export function currentAgentTeam(entries) {
+    const current = state.currentSession;
+    if (!current?.session_id || current.type !== 'live' || state.atWelcome) return sessionTeamKey(current);
+    return entries.find(([, sessions]) => sessions.some(s => s.session_id === current.session_id && sessionServer(s) === sessionServer(current)))?.[0] || sessionTeamKey(current);
+}
+
 // quickPick: the first draw, before active_teams.js has arrived, leaves out the teams of only asleep agents, but never the open team or the team of the open agent, as pick() does (task #26652). Show asleep teams (#26657) and a State, Board or Computer filter (#26660) still list every team.
 export function quickPick(entries) {
     // the same store active_teams.js writes; a State, Board or Computer filter lists every team that matches (task #26660: State: Asleep showed nothing). Search text keeps the first draw as it was (live_list golden).
     const all = browserLocal.get('coral-teams-show-all') === 'true' || barFiltered(getListFilters());
     if (all) return entries;
-    const open = state.selectedTeam, here = state.currentSession && sessionTeamKey(state.currentSession); // never the open team or the open agent's team (task #26652)
+    const open = state.selectedTeam, here = currentAgentTeam(entries); // never the open team or the open agent's team (task #26652)
     return entries.filter(([k, list]) => k === open || k === here || !asleepOnly(list));
 }
 /** A team that can wait behind the Asleep row: every agent is asleep, none has a message waiting, and none is a terminal-gone sleeper (its row still asks for Sleep, and the team's

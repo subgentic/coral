@@ -17,7 +17,7 @@ const BASE = require('./test_base').BASE;
             const json = (x, status = 200) => Promise.resolve(new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json' } }));
             const orig = window.fetch.bind(window);
             window.fetch = (u, o = {}) => { const url = String(u);
-                if (url === '/api/operator-asks') { if (o.signal) window.__lists++; /* the dialog's own read of choices carries a timeout signal; the Inbox's list read does not */ if (window.__mode === 'fail') return json({ error: 'boom' }, 500); if (window.__mode === 'hang') return new Promise((_, rej) => o.signal && o.signal.addEventListener('abort', () => rej(new DOMException('t', 'TimeoutError')))); return json([plain]); }
+                if (url === '/api/operator-asks') { if (/operator_ask_dialog\.js/.test(new Error().stack || '')) window.__lists++; /* count only the dialog's own read of choices: since 7e0c5fddba the Inbox's list read carries a timeout signal too, so a signal no longer tells them apart (serverFetch calls fetch in the same turn, so the dialog's module is on the stack) */ if (window.__mode === 'fail') return json({ error: 'boom' }, 500); if (window.__mode === 'hang') return new Promise((_, rej) => o.signal && o.signal.addEventListener('abort', () => rej(new DOMException('t', 'TimeoutError')))); return json([plain]); }
                 if (url === '/api/board/hub-team/asks/71/answer' && o.method === 'POST') { window.__posts.push(JSON.parse(o.body)); return json({ id: 99 }); }
                 return orig(u, o); };
             window.switchNavTab('hub-inbox'); await window.__m.refreshOperatorAsks(true); return true;

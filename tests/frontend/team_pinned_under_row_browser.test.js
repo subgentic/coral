@@ -40,6 +40,14 @@ const pin = list => `(() => { T.state.settings.pinned_agents = ${JSON.stringify(
             await ev(`document.querySelector('.team-pin-row').click(); true`);
             await waitFor(`T.state.currentSession?.session_id === 'pin-alpha-2'`, `${at}: one click opens the pinned agent`, 5000);
             if (mobile) await ev(`document.querySelector('[data-on-click="mobile-back"]')?.click(); true`);
+            if (mobile) { // an open team lists its agents under the row (task #27625): the short pinned rows step aside, so a pinned agent shows once
+                const expand = `[...document.querySelectorAll('.phone-team-expand')].find(b => b.dataset.teamKey === ${JSON.stringify(key)})`;
+                await waitFor(`!!(${expand})`, `${at}: back on the Teams list`, 5000);
+                await ev(`${expand}.click(); true`);
+                await waitFor(`!!document.querySelector('.phone-team-agents') && !document.querySelector('.team-pins') && [...document.querySelectorAll('#live-sessions-list button, .phone-teams-list button')].filter(b => /^DevOps/.test(b.querySelector('strong, .team-pin-name')?.textContent || '')).length === 1`, `${at}: an open team shows each pinned agent once`, 5000);
+                await ev(`${expand}.click(); true`);
+                await waitFor(`!document.querySelector('.phone-team-agents') && document.querySelectorAll('.team-pin-row').length === 2`, `${at}: closed again, the pinned rows are back`, 5000);
+            }
 
             if (!mobile) { // opening a pinned agent opens its team (a jump reveals its row): an open team lists its members (the pins under the orchestrator, as before), not the short rows
                 const fold = `[...document.querySelectorAll('.desktop-team-fold')].find(b => b.dataset.team === ${JSON.stringify(key)})`;

@@ -77,7 +77,7 @@ type QueueDoc struct {
 }
 
 func (h *QueuesHandler) resourceDocs(r *http.Request, withItems bool) []QueueDoc {
-	h.R.reap()
+	h.R.reapForRead()
 	views := []resourceView{}
 	for _, st := range h.R.M.Queue().All() {
 		views = append(views, viewStatus(st))

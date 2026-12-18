@@ -35,6 +35,7 @@ var (
 
 // Resource is a thing with slots.
 type Resource struct {
+	Drained bool   // no new grants; existing holds and renewals continue
 	Key     string // the name: unique in one Queue ("mac-heavy"; a server-qualified id is the caller's business)
 	Slots   int    // how many may hold it at once
 	Machine string // where it is, for people to read; not interpreted
@@ -121,6 +122,7 @@ type Status struct {
 	Resource Resource
 	Now      time.Time
 	Holders  []Entry // granted, oldest first
+	Held     int     // slots in use: for a pool, its own claims and every hold on its members (a member claimed by name too), each once (#27704); the Holders list stays the resource's own
 	Queue    []Entry // waiting, in the order they will be granted
 }
 
@@ -142,20 +144,22 @@ type Config struct {
 
 // Event is one change in a queue, for the record of its use (#13671): who, which resource, how long it waited or held. It carries no command and no note.
 type Event struct {
-	At       time.Time
-	Kind     string // enqueued, granted, released, cancelled (left the line), kicked (a person removed it), expired (the lease ran out), gone (the agent's session ended), renewed
-	Resource string
-	Agent    string
-	Session  string // the session the place was claimed from (#27179), "" when not known
-	Task     int
-	Entry    int64
-	Via      string
-	Pattern  string
-	Wait     time.Duration // granted: time in line; cancelled and kicked while waiting: time waited
-	Held     time.Duration // released, kicked, expired and gone while holding: time held
-	Why      string        // #14222: on an end event, why the hold or place ended: released (the agent), call ended, idle, lease (ran out), gone (the session ended), cap, kicked (a person), away (a kept place nobody came back to), left, resource removed. "" for the other kinds
-	Renews   int           // on an end event: how many times the hold's lease was renewed
-	Member   string        // task #24213: on a pool entry's events, the machine it was granted ("" while waiting); on "unhealthy", the machine a setup fault closed
+	Capacity         int // capacity events: effective slots after the change (zero while drained)
+	PreviousCapacity int // effective slots immediately before the change
+	At               time.Time
+	Kind             string // enqueued, granted, released, cancelled (left the line), kicked (a person removed it), expired (the lease ran out), gone (the agent's session ended), renewed
+	Resource         string
+	Agent            string
+	Session          string // the session the place was claimed from (#27179), "" when not known
+	Task             int
+	Entry            int64
+	Via              string
+	Pattern          string
+	Wait             time.Duration // granted: time in line; cancelled and kicked while waiting: time waited
+	Held             time.Duration // released, kicked, expired and gone while holding: time held
+	Why              string        // #14222: on an end event, why the hold or place ended: released (the agent), call ended, idle, lease (ran out), gone (the session ended), cap, kicked (a person), away (a kept place nobody came back to), left, resource removed. "" for the other kinds
+	Renews           int           // on an end event: how many times the hold's lease was renewed
+	Member           string        // task #24213: on a pool entry's events, the machine it was granted ("" while waiting); on "unhealthy", the machine a setup fault closed
 }
 
 // note records an event of e, to be told to the sink after the lock is let go.
@@ -218,7 +222,7 @@ const (
 	DefaultAwayGrace   = 10 * time.Minute // how long a place is kept for an agent whose wait ended without a turn (#13706)
 	DefaultMaxPerAgent = 3
 	DefaultAgeStep     = 3 * time.Minute // 10 points in about 30 minutes of waiting: one rank step of the board's task priorities (0, 10, 20, 30), so nothing starves behind a steady stream of the next class up
-	DefaultAgeCap      = 10
+	DefaultAgeCap      = 30              // three rank steps: a waiter that has waited 90 minutes outranks a newcomer of any class, so a steady stream of a higher class cannot hold it back for ever (#27704; 10 stopped a priority-10 waiter at rank 20, behind every priority-30 claim)
 )
 
 // Persister keeps the state between runs.
@@ -504,10 +508,19 @@ func (q *Queue) Define(r Resource) error {
 			cp.Handouts = old.Handouts
 		}
 	}
+	if old := q.res[r.Key]; old != nil && (old.Slots != cp.Slots || old.Drained != cp.Drained) && q.cfg.OnEvent != nil {
+		capacity := func(r *Resource) int {
+			if r.Drained {
+				return 0
+			}
+			return r.Slots
+		}
+		q.pend = append(q.pend, Event{At: q.now(), Kind: "capacity", Resource: r.Key, Capacity: capacity(&cp), PreviousCapacity: capacity(old)})
+	}
 	q.res[r.Key] = &cp
 	granted := q.fill(r.Key)
 	err := q.save()
-	q.mu.Unlock()
+	q.unlockEmit()
 	q.notify(granted)
 	return err
 }
@@ -976,10 +989,16 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 	now := q.now()
 	var keys = map[string]bool{}
 	var kept []*Entry
+	changed := false // nothing is written (an fsync) when the pass found nothing to do (#27680)
 	for _, e := range q.entries {
 		dead := q.cfg.Alive != nil && !q.cfg.Alive(e.Claimant.Agent)
+		runsBefore := len(e.Runs)
 		expired := !e.Waiting() && !e.Lease.IsZero() && !now.Before(e.Lease)
-		if !e.Waiting() && !dead && e.dropDeadRuns(q.cfg.PidAlive) { // every run on the hold was killed without ending it (#21800)
+		orphaned := !e.Waiting() && !dead && e.dropDeadRuns(q.cfg.PidAlive)
+		if len(e.Runs) != runsBefore {
+			changed = true
+		}
+		if orphaned { // every run on the hold was killed without ending it (#21800)
 			q.noteWhy("gone", "run gone", e)
 			ended = append(ended, *e)
 			keys[e.Resource] = true
@@ -988,6 +1007,7 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 		if e.Waiting() && e.Away.IsZero() && q.abandoned(e) { // a stopped `claim --wait` (#14170): its place is kept for the grace as for an agent that walked away, and skipped meanwhile; asking again clears it
 			e.Away = now.Add(DefaultAwayGrace)
 			q.note("away", e)
+			changed = true
 		}
 		if e.Waiting() && !e.Away.IsZero() && !now.Before(e.Away) { // a place kept for an agent that did not come back (#13706)
 			q.noteWhy("cancelled", "away", e)
@@ -1012,7 +1032,9 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 	for k := range keys {
 		granted = append(granted, q.fill(k)...)
 	}
-	err = q.save()
+	if changed || len(ended) > 0 || len(granted) > 0 {
+		err = q.save()
+	}
 	q.unlockEmit()
 	q.notify(granted)
 	return ended, err
@@ -1350,7 +1372,7 @@ func (q *Queue) bestWaiter(m string) *Entry {
 // fill grants free slots to the waiting. Slots are the members' (a plain resource is its own member): for key, or for the members of key when it is a pool, a free slot goes to bestWaiter. It returns the entries it granted.
 func (q *Queue) fill(key string) []Entry {
 	r, ok := q.res[key]
-	if !ok {
+	if !ok || r.Drained {
 		return nil
 	}
 	var granted []Entry
@@ -1362,7 +1384,7 @@ func (q *Queue) fill(key string) []Entry {
 		var got *Entry
 		for _, m := range members {
 			mr := q.res[m]
-			if mr == nil || len(mr.Members) > 0 || q.held(m) >= mr.Slots {
+			if mr == nil || mr.Drained || len(mr.Members) > 0 || q.held(m) >= mr.Slots {
 				continue
 			}
 			if e := q.bestWaiter(m); e != nil {
@@ -1396,18 +1418,29 @@ func (q *Queue) resultOf(e *Entry) Result {
 
 func (q *Queue) status(r *Resource) Status {
 	st := Status{Resource: *r, Now: q.now()}
+	members := map[string]bool{}
 	if len(r.Members) > 0 { // a pool reads as the sum of its members' slots
 		for _, m := range r.Members {
+			members[m] = true
 			if mr := q.res[m]; mr != nil {
 				st.Resource.Slots += mr.Slots
 			}
 		}
 	}
 	for _, e := range q.entries {
-		if !e.Waiting() && (e.Resource == r.Key || e.Member == r.Key) { // a member's holders include the pool's holds on it
+		if e.Waiting() {
+			continue
+		}
+		if members[e.Resource] || members[e.Member] { // a hold on a member of this pool, a claim of the member by name too: in use, though it is not this pool's own entry (#27704: a full pool read "0 of 6 held")
+			st.Held++
+		}
+		if e.Resource == r.Key || e.Member == r.Key { // a member's holders include the pool's holds on it
 			c := *e
 			c.Handouts = q.handoutsOf(e)
 			st.Holders = append(st.Holders, c)
+			if !members[e.Resource] && !members[e.Member] {
+				st.Held++ // a plain resource: its holders; a pool's own claim on no member that is listed
+			}
 		}
 	}
 	sort.Slice(st.Holders, func(i, j int) bool { return st.Holders[i].Granted.Before(st.Holders[j].Granted) })

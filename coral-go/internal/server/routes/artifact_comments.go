@@ -899,6 +899,8 @@ func (h *SessionsHandler) editArtifactComment(w http.ResponseWriter, r *http.Req
 	if !h.commentRate(w, caller) {
 		return
 	}
+	h.commentDeliveryMu.Lock()
+	defer h.commentDeliveryMu.Unlock()
 	c, found, err := h.ss.EditArtifactCommentImages(r.Context(), id, t.ID, body, imagesJSON)
 	switch {
 	case errors.Is(err, store.ErrCommentEmpty):
@@ -910,6 +912,9 @@ func (h *SessionsHandler) editArtifactComment(w http.ResponseWriter, r *http.Req
 	case !found:
 		errNotFound(w, "comment not found")
 	default:
+		if (c.Body != t.Body || c.ImagesJSON != t.ImagesJSON) && h.operatorComment(r, caller) {
+			h.deliverCommentEdit(context.WithoutCancel(r.Context()), c, caller.Issuer+"|"+caller.Subject)
+		}
 		if h.bs != nil {
 			h.bs.NoteAllArtifactsChanged()
 		}

@@ -1,0 +1,46 @@
+.batch-bar, .batch-actions, .batch-line, .batch-dialog footer { display: flex; align-items: center; gap: var(--toolbar-gap); }
+.batch-bar { flex-wrap: wrap; min-height: 50px; padding: var(--toolbar-pad); border: 1px solid var(--border); background: var(--bg-secondary); border-radius: var(--radius-lg); margin-bottom: 10px; font-size: var(--fs-base); }
+.batch-idle { padding-left: 0; border-color: transparent; background: none; color: var(--text-secondary); }
+.batch-active { border-color: var(--accent); }
+.batch-actions { flex-wrap: wrap; }
+.batch-actions b { color: var(--text-secondary); margin-left: 5px; }
+.btn.batch-link { background: none; border: none; color: var(--accent); padding: 0; }
+.batch-table > .batch-check { width: auto; padding: 6px 14px; gap: 10px; }
+.batch-table > .batch-check .batch-mobile { display: inline; }
+.batch-line { gap: 6px; width: 100%; min-width: 0; }
+.batch-table .batch-check input { margin: 0; flex: none; }
+.batch-table .batch-info .servers-name { width: 100%; }
+.batch-info { min-width: 0; flex: 1; }
+.batch-mobile, .batch-check[hidden] { display: none; }
+.batch-check { display: inline-flex; align-items: center; vertical-align: middle; width: 30px; min-height: 24px; flex: none; cursor: pointer; }
+.batch-check input { width: 17px; aspect-ratio: 1; accent-color: var(--accent); cursor: pointer; }
+.batch-result:not(:empty) { display: block; white-space: normal; overflow-wrap: anywhere; margin-top: 3px; font-weight: var(--fw-regular); font-size: var(--fs-sm); color: var(--text-secondary); }
+.batch-result.done { color: var(--success); }
+.batch-result.failed { color: var(--danger); }
+.batch-result.running { color: var(--accent); }
+.batch-result.running::before { content: ''; display: inline-block; width: 11px; height: 11px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; margin-right: 7px; }
+@media (prefers-reduced-motion: no-preference) { .batch-result.running::before { animation: batch-spin .8s linear infinite; } }
+@keyframes batch-spin { to { transform: rotate(1turn); } }
+.batch-dialog { margin: auto; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--dlg-radius); padding: 20px; max-width: var(--dlg-max); max-height: 92dvh; overflow: auto; font: inherit; overflow-wrap: anywhere; }
+.batch-dialog::backdrop { background: var(--modal-backdrop); }
+.batch-dialog p { margin: 8px 0; color: var(--text-secondary); }
+.batch-dialog ul { list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0; }
+.batch-dialog h4 { margin: 14px 0 6px; }
+.batch-dialog h4 + ul { border-style: dashed; }
+.batch-dialog li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 12px; }
+.batch-dialog li + li { border-top: 1px solid var(--border); }
+.batch-dialog li span { text-align: right; color: var(--text-secondary); }
+.batch-dialog footer { justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 767px) {
+    .batch-bar { gap: var(--toolbar-gap); font-size: var(--fs-sm); }
+    .batch-bar.batch-active { position: fixed; inset: auto 0 calc(var(--phone-bar-h, 0px) + env(safe-area-inset-bottom)) 0; z-index: 5; padding: var(--toolbar-pad); background: var(--bg-secondary); border-width: 1px 0 0; border-radius: 0; justify-content: space-between; }
+    .batch-active + .batch-table { margin-bottom: 120px; }
+    .batch-actions { order: 3; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .batch-actions .btn { padding: 6px 4px; min-height: 44px; white-space: normal; }
+    .batch-desktop { display: none; }
+    .batch-check { min-height: 44px; width: 44px; justify-content: center; gap: 12px; }
+    .batch-dialog { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+    .batch-dialog li { flex-direction: column; gap: 0; }
+    .batch-dialog li span { text-align: left; font-size: var(--fs-sm); }
+    .batch-dialog .btn { min-height: 44px; flex: 1; }
+}

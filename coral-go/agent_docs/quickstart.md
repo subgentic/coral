@@ -13,7 +13,7 @@ The example output and timings in steps 4-5 are illustrative: they come from a t
 
 | Requirement | Notes |
 |---|---|
-| **tmux** | Not needed. Agents run in Coral's built-in terminal (pty) by default on every system. tmux is needed only if you choose it (Settings > Defaults, or `--backend tmux`) to keep agents running after Coral quits; the macOS app bundles tmux 3.7c, and elsewhere you install it first. See [Platform support](#platform-support). |
+| **tmux** | Not needed. Agents run in Coral's built-in terminal (pty) by default on every system. tmux is needed only if you choose it (Settings > Defaults > Advanced, or `--backend tmux`) to keep agents running after Coral quits; the macOS app bundles tmux 3.7c, and elsewhere you install it first. See [Platform support](#platform-support). |
 | **git** | Worktree and branch features need a real repository. |
 | **An agent CLI** | At least one of `claude`, `codex`, `agy` (Antigravity), `pi`, `opencode`, or `hermes` (not on Windows) — **installed and authenticated**. Coral drives these tools; it does not install, configure, or authenticate them. |
 
@@ -54,7 +54,7 @@ setting. Coral launches only the agent CLIs listed above; adding another one nee
 | Platform | Status |
 |---|---|
 | **macOS** | Signed and notarized universal app ([`Coral.dmg`](https://github.com/subgentic/coral/releases/latest/download/Coral.dmg), Apple Silicon and Intel, macOS 13 minimum) with bundled tmux. The macOS 13 minimum is checked in the binaries but has not been run on a macOS 13 host. |
-| **Windows** | [`Coral-x64.msi`](https://github.com/subgentic/coral/releases/latest/download/Coral-x64.msi) (installer) or [`Coral-x64-portable.zip`](https://github.com/subgentic/coral/releases/latest/download/Coral-x64-portable.zip), x64. Not code-signed (SmartScreen warns of an unknown publisher; verify the download as the README shows). Agents run with the native pty backend (no tmux); the default port is 8450. |
+| **Windows** | [`Coral-x64.msi`](https://github.com/subgentic/coral/releases/latest/download/Coral-x64.msi) (installer) or [`Coral-x64-portable.zip`](https://github.com/subgentic/coral/releases/latest/download/Coral-x64-portable.zip), x64. Not code-signed (SmartScreen warns of an unknown publisher; verify the download against `SHA256SUMS.txt` and `SHA256SUMS.txt.sigstore.json` from the release). Agents run with the native pty backend (no tmux); the default port is 8450. |
 | **Linux** | [`coral-linux-amd64.tar.gz`](https://github.com/subgentic/coral/releases/latest/download/coral-linux-amd64.tar.gz) (x86-64) or [`coral-linux-arm64.tar.gz`](https://github.com/subgentic/coral/releases/latest/download/coral-linux-arm64.tar.gz) (ARM64), statically linked. CLI/server only — no tray or desktop app. Agents run in the built-in terminal; tmux is not bundled and is needed only if you choose it. |
 | **Homebrew** | `brew install --cask cdknorow/coral/coral` installs the release's macOS app; the release workflow updates the tap with each release's checksum from `SHA256SUMS.txt`. |
 
@@ -248,7 +248,7 @@ URL alone does not trigger the offer. `--cloud-connect off` suppresses it;
 
 ## 4. Launch your first agent
 
-Home asks **What do you want to work on?** with **New agent**, **New team** and **New goal** (elsewhere, **+ New agent**; **Open folder** is in the **+ New** chooser and a computer's menu). Choose **New agent**, enter an existing
+Home asks **What do you want to work on?** with **New agent**, **New team** and **New goal** (in the Agents sidebar, **New team** and **More** offer **New agent** and **Open folder**). Choose **New agent**, enter an existing
 project folder on the computer running Coral and choose **Next**. Step 2 is the
 persona (optional); step 3 has the **Agent** tab, where you choose your installed
 CLI, then choose **Launch** (it is available from every step once a folder is set). In **Chat**, type a task and press Enter
@@ -272,7 +272,7 @@ $ curl -H "Authorization: Bearer $(coral api-key)" -s -X POST http://127.0.0.1:8
 
 ### Or start a team
 
-Choose **New team** on Home. The dialog opens on the **Default team (3 members)**: an Orchestrator, a Lead Developer and a QA Engineer, already in **Members** and each removable; **Blank team** in the same list starts with none. Name the team, choose the folder it works in, and launch it. The agents share a message board and split the work; see [Teams](teams.md).
+Choose **New team** on Home. The dialog opens on the **Default team (3 members)**: an Orchestrator, a Lead and a Reviewer, already in **Members** and each removable; **Blank team** in the same list starts with none. Name the team, choose the folder it works in, and launch it. The agents share a message board and split the work; see [Teams](teams.md).
 
 ### If your first agent is waiting for input
 
@@ -351,7 +351,7 @@ by trusting the agent's summary.
 | `coral: command not found` after a DMG install | `install-cli.sh` was never run, or its link directory (`~/.local/bin` by default) is not on your `PATH`. |
 | `coral` starts something unfamiliar | The retired `agent-coral` pip package is shadowing it. Run `which -a coral`. |
 | Agents launch but never post to the board | Confirm the server's view with `/api/board/<project>/subscribers`. Agents are given `CORAL_URL` and `CORAL_DATA_DIR`; a custom wrapper that clears the environment can lose them. |
-| Agent launch fails with a tmux error | tmux was chosen (Settings > Defaults or `--backend tmux`) and is missing. The macOS app bundles it. Coral starts anyway and only fails at launch time; choose the built-in terminal (Settings > Defaults, or `--backend pty`) or install tmux. |
+| Agent launch fails with a tmux error | tmux was chosen (Settings > Defaults > Advanced or `--backend tmux`) and is missing. The macOS app bundles it. Coral starts anyway and only fails at launch time; choose the built-in terminal (Settings > Defaults > Advanced, or `--backend pty`) or install tmux. |
 
 ## Stop only what you started
 

@@ -12,6 +12,10 @@ export function keepGap(scroller, box) {
             const bottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 2;
             if (scroller.clientHeight === h || bottom) { top = scroller.scrollTop + (bottom ? scroller.clientHeight - h : 0); pinned = bottom; }
         } else {
+            // An expanding pane can clamp a reader back to its new maximum before
+            // ResizeObserver runs. Keep the old gap. A jump from above moves forward.
+            if (!pinned && scroller.clientHeight > h && scroller.scrollTop <= top &&
+                scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 2) return;
             if (scroller.clientHeight === h) pinned = scroller.scrollHeight - scroller.scrollTop - h < 2;
             top = scroller.scrollTop + scroller.clientHeight - h;
         }

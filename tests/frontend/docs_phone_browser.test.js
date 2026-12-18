@@ -21,6 +21,7 @@ const { coralReady } = require('./helpers/wait');
     const docs = async () => { await ev(`window.switchNavTab('docs'); true`); await waitFor(`document.querySelectorAll('#docs-nav-list .row-btn').length > 3`, 'the topics', 10000); await ev(`window.selectDoc('README'); true`); await waitFor(`document.querySelectorAll('#docs-content h1').length > 0`, 'a doc', 10000); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the Agent reference; Person/default coverage is in docs_audience_browser.
         for (const [w, mobile, zoom] of [[390, true, ''], [390, true, '200%'], [1280, false, '']]) {
             const at = `${w}px${zoom ? ' ' + zoom : ''}`;
             console.log(`${at}: tables`);

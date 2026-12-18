@@ -90,7 +90,6 @@ node launch_agent_pick_slow_probe.test.mjs
 node restart_stage.test.mjs
 node image_composer.test.mjs
 node css_unused.test.mjs
-node forced_colors_census.test.mjs
 node data_table_census.test.mjs
 node data_table_reuse_census.test.mjs
 node data_table_compare.test.mjs
@@ -111,7 +110,6 @@ node display_hygiene.test.mjs
 node css_vars_defined.test.mjs
 node settings_view_census.test.mjs
 node js_unused.test.mjs
-node font_size_units.test.mjs
 node icon_aria_hidden.test.mjs
 node cloud_servers.test.js
 node server_controller.test.mjs
@@ -537,3 +535,6 @@ node restart_watch.test.mjs
 
 node permission_default_focus.test.mjs
 node inbox_approval_menu.test.mjs
+node app_timers.test.mjs
+
+node dropbox_remote_cloud.test.js

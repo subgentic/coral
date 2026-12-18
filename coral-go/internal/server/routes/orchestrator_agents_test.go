@@ -70,6 +70,7 @@ func newOrchRig(t *testing.T) *orchRig {
 	rt.Post("/api/sessions/live/{sessionID}/archive", h.ArchiveSession)
 	rt.Post("/api/sessions/launch", h.Launch)
 	rt.Post("/api/sessions/launch-team", h.LaunchTeam)
+	rt.Post("/api/board/{project}/teams", h.LaunchLinkedTeam)
 	rt.Post("/api/board/{project}/workers/{name}/launch", h.LaunchWorker)
 	own := httptest.NewServer(rt)
 	t.Cleanup(func() { own.Close(); srv.Close() })
@@ -1022,4 +1023,58 @@ func TestAWakeAtTheLiveLimitNamesTheIdlestAndSwapPutsItToSleep(t *testing.T) {
 	assert.True(t, r.asleep("Dev2"), "the idlest was put to sleep to make room")
 	assert.False(t, r.asleep("Dev3"))
 	assert.False(t, r.asleep("Dev4"))
+}
+
+// #27311: the "Start new teams" switch is the Operator's, off by default, needs the main switch, and a save from an older page that leaves it out keeps what the team has.
+func TestTheNewTeamsSwitchIsTheOperatorsAndASaveThatLeavesItOutKeepsIt(t *testing.T) {
+	r := newOrchRig(t)
+	r.usualBoard()
+	code, out := r.operatorGrant("Orchestrator", nil)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, false, out["teams_enabled"], "off by default")
+	assert.EqualValues(t, 2, out["max_teams"])
+
+	// the seat cannot turn it on for itself
+	b, _ := json.Marshal(map[string]any{"enabled": true, "teams_enabled": true, "seat_session": r.sid["Orchestrator"]})
+	code, _ = r.do("PUT", "/api/board/"+orchBoard+"/orchestrator-grant", string(b), nil, r.tok["Orchestrator"])
+	assert.Equal(t, http.StatusForbidden, code, "an agent cannot write the grant")
+	code, out = r.operatorGrant("Orchestrator", nil)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, false, out["teams_enabled"], "still off")
+
+	code, out = r.operatorGrant("Orchestrator", map[string]any{"teams_enabled": true, "max_teams": 3})
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, true, out["teams_enabled"])
+	assert.EqualValues(t, 3, out["max_teams"])
+
+	// a save that leaves both out (an older page or script) keeps them
+	code, out = r.operatorGrant("Orchestrator", map[string]any{"max_live": 7})
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, true, out["teams_enabled"], "kept")
+	assert.EqualValues(t, 3, out["max_teams"], "kept")
+
+	// out of range, and on without the main switch
+	code, _ = r.operatorGrant("Orchestrator", map[string]any{"max_teams": 6})
+	assert.Equal(t, http.StatusBadRequest, code)
+	code, _ = r.operatorGrant("Orchestrator", map[string]any{"max_teams": -1})
+	assert.Equal(t, http.StatusBadRequest, code)
+	b, _ = json.Marshal(map[string]any{"enabled": false, "teams_enabled": true})
+	code, _ = r.do("PUT", "/api/board/"+orchBoard+"/orchestrator-grant", string(b), operatorClient, "")
+	assert.Equal(t, http.StatusBadRequest, code, "new teams need the main switch")
+
+	// the main switch off: the switch reads off with it
+	b, _ = json.Marshal(map[string]any{"enabled": false})
+	code, _ = r.do("PUT", "/api/board/"+orchBoard+"/orchestrator-grant", string(b), operatorClient, "")
+	require.Equal(t, http.StatusOK, code)
+	g, err := r.h.bs.GetOrchGrant(context.Background(), orchBoard)
+	require.NoError(t, err)
+	assert.False(t, g.TeamsEnabled)
+
+	// and the change is in the log
+	log, _ := r.h.bs.LifecycleLog(context.Background(), orchBoard, 50)
+	found := false
+	for _, e := range log {
+		found = found || (e.Kind == "grant" && strings.Contains(e.Target, "new teams on (3 at once)"))
+	}
+	assert.True(t, found, "the log says the switch went on")
 }

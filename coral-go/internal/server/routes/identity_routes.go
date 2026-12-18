@@ -301,6 +301,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/dropbox/shares/stop-all":              "stop sharing every file shared through Dropbox",        // #14944
 	"POST /api/dropbox/share-chat/{project}/preview": "preview a chat page to share through Dropbox",          // #14944
 	"POST /api/dropbox/share-chat/{project}":         "share a chat page through Dropbox",                     // #14944
+	"POST /api/dropbox/share-remote":                 "share another computer's file through your Dropbox",    // task #27545
 	"POST /api/dropbox/check":                        "ask the Dropbox backup to check for space again",
 	"POST /api/cloud/redeem":                         "redeem a Coral Hub credential",
 	"POST /api/cloud/rekey":                          "replace the secret key and discard what it sealed", // #3698
@@ -644,6 +645,7 @@ var recordedAgentRoutes = map[string]string{
 	"POST /api/chief/triggers/{triggerID}/state":      "report a check trigger outcome",
 	"POST /api/sessions/launch":                       "launch an agent",
 	"POST /api/sessions/launch-team":                  "launch a team",
+	"POST /api/board/{project}/teams":                 "start a new team linked to its own",
 	"POST /api/board/{project}/workers/{name}/launch": "launch a worker the team approved",
 }
 

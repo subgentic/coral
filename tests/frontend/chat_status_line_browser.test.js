@@ -1,5 +1,5 @@
 // The chat never jumps while the agent works (task #26640, the Operator's Option B of task #26626's mock: "no jumping in chat"). What the agent is doing is one
-// fixed 44 px status line under the chat, above the message box, outside the scrolling chat: the pulsing dots, the step it is on, the time and the step count;
+// fixed 44 px status line under the chat, above the message box, outside the scrolling chat: the pulsing dots, the elapsed time beside Working, the step and live facts;
 // not working, nothing (task #26742). The line is the same height working, scrolled up and idle, and the chat's own height never changes (no Working row at its tail,
 // no 56 px lane when Jump to latest shows). A reader scrolled up while a turn streams (it starts, steps arrive, 30 s pass, step groups roll up, it ends) keeps the
 // message they read within 1 px. A small move up (a trackpad's few pixels) unpins at once: the next step does not pull the reader back down. Terminal (the
@@ -41,7 +41,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
     const bar = () => ev(`(() => { const b = document.getElementById('chat-status-bar'), c = ${C}; const chat = { chatH: c.clientHeight, visibleGroups: [...c.querySelectorAll(':scope > .work-group, :scope > .work-rollup')].filter(e => e.getClientRects().length).length, working: !!c.querySelector(':scope > .chat-working') };
         if (!b || !b.getClientRects().length) return chat;
         const r = b.getBoundingClientRect(), t = b.querySelector('.chat-status-terminal'), tr = t && t.getBoundingClientRect(), live = b.querySelector('[role="status"]');
-        return { ...chat, h: r.height, top: r.top, chatBottom: c.getBoundingClientRect().bottom, inChat: c.contains(b), text: b.querySelector('.chat-status-text')?.textContent || '', meta: b.querySelector('.chat-status-meta')?.textContent || '',
+        return { ...chat, h: r.height, top: r.top, chatBottom: c.getBoundingClientRect().bottom, inChat: c.contains(b), text: b.querySelector('.chat-status-text')?.textContent || '',
             state: b.dataset.state, term: t ? { h: tr.height, w: tr.width, label: [...t.children].filter(e => e.getClientRects().length).map(e => e.textContent).join(''), action: t.dataset.onClick } : null, said: live ? live.textContent : null, polite: live ? (live.getAttribute('aria-live') || 'polite') : null,
         }; })()`);
     try {
@@ -50,6 +50,11 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             const at = `${w}-${theme}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
+            await ev(`(() => {
+                const orig = window.fetch.bind(window);
+                window.fetch = (u, o) => String(u).includes('/background-jobs?')
+                    ? Promise.resolve(Response.json({ jobs: [{ id: 1, status: 'running' }, { id: 2, status: 'starting' }] })) : orig(u, o);
+            })()`);
             await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('sl', 'sl', 150, { sleeping: false }); true`);
             await ev(`window.selectLiveSession('sl', 'claude', 'sl-id', 'local'); true`);
             await ev(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true`);
@@ -75,10 +80,45 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             await shot(`chat-status-${w}-${theme}-idle`);
 
             // working, pinned at the bottom: still 44 px, the chat stays at the bottom and its height does not change
-            await setWorking(true); await add('step', 2);
+            await setWorking(true); await add('step', 4);
             const work = await bar(); fixed('working', work);
             if (work.state !== 'working' || !/^Working/.test(work.text) || !/go test/.test(work.text)) problems.push(`${at}working: the line says ${JSON.stringify(work.text)} (${work.state})`);
-            if (!/(^|·\s*)\d+$/.test(work.meta)) problems.push(`${at}working: the step count is not shown: ${JSON.stringify(work.meta)}`);
+            // The selection has only identity. Usage comes on the live list, including refreshes.
+            await waitFor(`document.querySelector('.chat-status-shells')?.textContent === '2 shells'`, at + 'running shells', 8000);
+            const atTime = secs => ev(`(async () => {
+                const c = ${C}, st = T.state, m = await import(${S} + 'chat_status_bar.js');
+                const row = { ...st.currentSession, context_pct: 62, context_window: 200000, working: true };
+                st.liveSessions = [{ ...row, server: 'another-server', context_pct: 96 }, row];
+                window.__realNow ||= Date.now;
+                Date.now = () => Number(c.dataset.turn) + ${secs} * 1000;
+                m.syncStatusBar(c, st.currentSession);
+                const b = document.getElementById('chat-status-bar'), q = cls => b.querySelector('.chat-status-' + cls);
+                const time = q('meta'), label = q('label'), step = q('step');
+                const r = time.getBoundingClientRect(), l = label.getBoundingClientRect();
+                return { time: time.textContent.trim(), tooltip: time.title, ctx: q('ctx').hidden ? '' : q('ctx').textContent,
+                    after: r.left >= l.right && r.left - l.right < 10 && r.right <= step.getBoundingClientRect().left + 1,
+                    said: q('said').textContent, width: r.width };
+            })()`);
+            const early = await atTime(4), start = await atTime(5), timed = await atTime(21);
+            if (early.time || start.time !== '5 s' || timed.time !== '21 s' || !timed.after || timed.tooltip !== '4 steps' || timed.ctx !== 'ctx 62%' || timed.said !== early.said)
+                problems.push(at + 'clock, step tooltip or context ' + JSON.stringify({ early, start, timed }));
+            if (SHOTS) {
+                const clip = await ev(`(() => { const r = document.getElementById('chat-status-bar').getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height, scale:2 }; })()`);
+                fs.writeFileSync(`${SHOTS}/line-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({format:'png', clip})).data, 'base64'));
+            }
+            const long = await ev(`(() => {
+                const b = document.getElementById('chat-status-bar'), step = b.querySelector('.chat-status-step'), time = b.querySelector('.chat-status-meta');
+                const original = step.textContent;
+                step.textContent = original.repeat(50);
+                const clip = [step, step.parentElement].find(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis');
+                const r = time.getBoundingClientRect(), ctx = b.querySelector('.chat-status-ctx');
+                const ok = !!clip && r.width >= ${timed.width} && r.right <= b.querySelector('.chat-status-text').getBoundingClientRect().right + 1 &&
+                    document.elementFromPoint(r.right - 2, r.top + r.height / 2) === time && ctx.getBoundingClientRect().right <= innerWidth;
+                step.textContent = original;
+                return ok;
+            })()`);
+            if (!long) problems.push(at + 'long step does not ellipsize with the time visible');
+            await restoreClock();
             if (await dist() > 2) problems.push(`${at}working, pinned: ${await dist()} px short of the bottom`);
             await shot(`chat-status-${w}-${theme}-working`);
             await setWorking(false); await add('text', 1);

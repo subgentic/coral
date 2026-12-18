@@ -140,6 +140,7 @@ func reviewBatchMessage(title, version, requestID, decision string, items []revi
 
 // reviewItem is one comment of a review, ready to quote.
 type reviewItem struct {
+	id                      int64
 	google                  string // the Google name of a comment that came from a shared Doc: somebody else's words, untrusted
 	body, snippet, replyCmd string
 	pictures                []string
@@ -421,7 +422,7 @@ func (h *SessionsHandler) reviewItemsOf(ctx context.Context, artifactID string, 
 		if ids != nil {
 			cid = ids[i]
 		}
-		it.thread = cid
+		it.id, it.thread = cid, cid
 		if d.ParentID != nil {
 			it.reply, it.thread = true, *d.ParentID
 		}
@@ -484,7 +485,11 @@ func (h *SessionsHandler) deliverReview(ctx context.Context, id, b, requestID, v
 			results = append(results, res)
 			continue
 		}
-		msg, _ := reviewBatchMessage(tg.title, version, requestID, decision, items, names)
+		marked := append([]reviewItem(nil), items...)
+		for i := range marked {
+			marked[i].body = bodyTag(marked[i].id) + marked[i].body
+		}
+		msg, _ := reviewBatchMessage(tg.title, version, requestID, decision, marked, names)
 		sub := tg.t.sub
 		posted, held, err := h.holdOrPost(ctx, ls, &sub, b, roots[0], msg, true)
 		switch {
@@ -496,9 +501,18 @@ func (h *SessionsHandler) deliverReview(ctx context.Context, id, b, requestID, v
 			res.State, res.Reason = "failed", "failed"
 		default:
 			h.linkCommentMessage(ctx, b, posted, roots[0], tg.t.sessionID)
-			h.operatorPostedTo(b, msg, sub.SubscriberID)
+			h.operatorPostedTo(b, queuedBodyTag.ReplaceAllString(msg, ""), sub.SubscriberID)
 			res.State = "sent"
 			delivered = true
+		}
+		if held || posted != nil {
+			var messageID int64
+			if posted != nil {
+				messageID = posted.ID
+			}
+			for _, it := range items {
+				h.recordReplyDelivery(ctx, store.ArtifactComment{ID: it.id, ParentID: &it.thread, ArtifactID: id}, tg.t.sessionID, tg.title, b, messageID, held, "")
+			}
 		}
 		results = append(results, res)
 	}

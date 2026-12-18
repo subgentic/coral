@@ -4,9 +4,9 @@ Skills are reusable instructions that help an agent do a particular job, such as
 
 ## Use a skill in the dashboard
 
-Open **Skills**, choose an approved skill, then **Use with an agent**. Choose a running agent and make the skill available. Ask the agent to use it in your next message. You can also choose skills when launching a new agent or team.
+Open **Skills**, choose an approved skill, then **Use in a team**. Choose a team or an individual member and press **Attach and tell agents** to attach the skill and send its reading instruction. You can also type `$` in an agent's message box (or open the composer **+** menu and choose **Add Skill**) to insert a skill into your message, or choose skills when launching a new agent or team.
 
-Ask an agent to write a skill for a task you repeat, or get one from a source you trust. **Import a skill** opens your computer's file picker for a `.zip` or `SKILL.md` file. Read its instructions and scripts before importing. Agent-created skills wait for your approval; imported skills are approved when you import them.
+Ask an agent to write a skill for a task you repeat, or get one from a source you trust. **Import** opens your computer's file picker for a `.zip` or `SKILL.md` file. Read its instructions and scripts before importing. Agent-created skills wait for your approval; imported skills are approved when you import them.
 
 ## Developer details
 
@@ -14,7 +14,7 @@ A skill is an Agent Skills folder (`SKILL.md` and optional `scripts/`, `referenc
 
 ## Coral's example skills
 
-Coral ships five skills of its own, approved and published by "Coral (example)": `creating-coral-skills` (how to write a skill), `using-coral` (what Coral gives any agent: docs, skills, files, reaching the person, your own to-do list; attached to every agent at launch, and its short form is part of every agent's launch text), `working-in-a-coral-team` (the board, tasks, files for review, asking and waiting) `creating-a-coral-automation` (designing a workflow and a scheduled job for the Operator to create) and `orchestrator-team-builder` (for a team's Orchestrator, attached to it when the team is launched: the person describes the teammates they want, the Orchestrator writes a project-specific plan for them to approve, then launches the team). They are Markdown only, are put in the store on every start, and are refreshed when Coral's text changes (a new version; an agent pinned to the old one keeps it). They cannot be removed. A skill of the same name that a person or an agent published is left alone.
+Coral ships these example skills: `creating-a-coral-automation`, `creating-coral-skills`, `getting-started-agent`, `getting-started-team`, `orchestrator-team-builder`, `setting-up-a-merge-queue`, `using-coral`, `working-in-a-coral-team`. They are Markdown only, are put in the store on every start, and are refreshed when Coral's text changes (a new version; an agent pinned to the old one keeps it). They cannot be removed. A skill of the same name that a person or an agent published is left alone.
 
 ## Find and read one
 

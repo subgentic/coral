@@ -3,6 +3,7 @@
 // the row leaving Needs you, and what mounted while the window opened (dialog elements added, distinct shapes of #artifact-viewer).
 const os = require('node:os');
 const { framesJs } = require('./wait');
+const { launchStandIn } = require('./stand_in_agent');
 const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
 const INSTR = `(() => { if (window.__ap) return; const m = window.__ap = { serverAt: 0, approveAt: 0, viewerGone: 0, rowGone: 0, rowName: '', dialogs: [], shapes: [] };
     const now = () => performance.now(), origFetch = window.fetch.bind(window);
@@ -13,17 +14,19 @@ const INSTR = `(() => { if (window.__ap) return; const m = window.__ap = { serve
     const tick = () => { const v = document.querySelector('#artifact-viewer'), open = !!v && !v.hidden && v.getClientRects().length > 0; if (m.approveAt) { if (!open && !m.viewerGone) m.viewerGone = now();
         if (!m.rowGone && ![...document.querySelectorAll('${T} .nl-row.nl-file')].some(r => r.textContent.includes(m.rowName))) m.rowGone = now(); } ${framesJs(1)}.then(tick); }; tick(); })()`;
 module.exports = async function makeProbe({ client, ev, waitFor, B, api }) {
-    const launch = await api('POST', '/api/sessions/launch', { working_dir: os.tmpdir(), agent_type: 'terminal', display_name: 'Approve Probe' });
-    const sid = launch.body.session_id, sname = launch.body.session_name || launch.body.name;
-    if (!sid) throw new Error('no session: ' + JSON.stringify(launch));
+    // The writer is a stand-in agent with its own session token (task #27593): a token-less upload counts against the one bucket every token-less upload on the server shares
+    // (100 an hour), and one run uploads 28 files, so a stress's fourth run on the same server was refused 429. With a token each run has its own allowance, as a real agent has.
+    const stand = await launchStandIn(async (method, path, body) => { const r = await api(method, path, body); return { status: r.status, data: r.body }; }, { workingDir: os.tmpdir(), displayName: 'Approve Probe' });
+    const sid = stand.sid, sname = stand.name, token = stand.token;
+    if (!token) { await stand.stop(); throw new Error('no stand-in token: ' + stand.diag); }
     await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Approve Probe', job_title: 'Writer', session_name: sname });
-    const upload = (name, text) => ev(`fetch(${JSON.stringify(`/api/agent/artifacts?session_id=${sid}&tag=for+review&question=Approve+this%3F`)}, { method: 'POST', headers: { 'X-Artifact-Name': ${JSON.stringify(name)}, 'X-Artifact-Media-Type': 'text/markdown' }, body: ${JSON.stringify(text)} }).then(async r => ({ status: r.status }))`);
+    const upload = (name, text) => ev(`fetch(${JSON.stringify(`/api/agent/artifacts?session_id=${sid}&tag=for+review&question=Approve+this%3F`)}, { method: 'POST', headers: { 'X-Coral-Session-Token': ${JSON.stringify(token)}, 'X-Artifact-Name': ${JSON.stringify(name)}, 'X-Artifact-Media-Type': 'text/markdown' }, body: ${JSON.stringify(text)} }).then(async r => ({ status: r.status }))`);
     const mouse = (x, y, type) => client.Input.dispatchMouseEvent({ type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'mouse' });
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const menuItem = `[...document.querySelectorAll('.menu-item, [role=menuitem]')].filter(e => e.getClientRects().length && /^Approve\\b/.test(e.textContent.trim())).pop()`;
     const rect = async expr => JSON.parse(await ev(`JSON.stringify((() => { const b = ${expr}; if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })())`));
     return {
-        sid, sname, install: () => ev(INSTR),
+        sid, sname, stop: stand.stop, install: () => ev(INSTR),
         // one run: kind 'md' (1 version) or 'v6' (6 versions); mode 'viewer' | 'row-on' | 'row-off'
         async run({ kind, mode, tag }) {
             const stem = `ap-${tag}-${kind}-${mode}-${Date.now().toString(36)}`, name = stem + '.md', versions = kind === 'v6' ? 6 : 1;

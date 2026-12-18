@@ -206,7 +206,7 @@ let _watch = null;
 let _filesIdle = 0, _filesSkip = 0, _filesWaking = false;
 function watchFiles() {
     if (_watch) return;
-    if (!_filesWaking) { _filesWaking = true; for (const e of [...WAKE_EVENTS, 'coral:agent-feed-moved']) document.addEventListener(e, () => { _filesIdle = 0; _filesSkip = 0; }, true); } // on at the first watch, not at load (the startup golden)
+    if (!_filesWaking) { _filesWaking = true; for (const e of WAKE_EVENTS) document.addEventListener(e, () => { _filesIdle = 0; _filesSkip = 0; }, true); } // on at the first watch, not at load (the startup golden)
     _watch = setInterval(() => { // interval-ok: only while the Files panel shows for a live agent in a visible tab; it clears itself otherwise
         const cur = state.currentSession;
         if (!cur || cur.type !== 'live' || document.hidden || isSignedOut() || !filesPanelShowing()) { clearInterval(_watch); _watch = null; _refreshBlock = null; return; } // a signed-out page makes no /api request (#12444)

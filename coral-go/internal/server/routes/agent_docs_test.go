@@ -313,11 +313,12 @@ func TestHowDoIAnswersContinueAFileAndThePermissionModes(t *testing.T) {
 		require.NoError(t, err, rel)
 		return string(b)
 	}
-	chats, composer, modals, history, fields, modes := read("static", "mailbox_chats.js"), read("templates", "includes", "views", "live_session.html"), read("templates", "includes", "modals.html"), read("templates", "includes", "views", "history_session.html"), read("static", "settings_fields.js"), read("static", "permission_flags.js")
+	chats, composer, controls, mentions, modals, history, fields, modes := read("static", "mailbox_chats.js"), read("templates", "includes", "views", "live_session.html"), read("static", "controls.js"), read("static", "file_mention.js"), read("templates", "includes", "modals.html"), read("templates", "includes", "views", "history_session.html"), read("static", "settings_fields.js"), read("static", "permission_flags.js")
 	for want, src := range map[string]string{
 		"Continue this chat": chats, ">Continue this chat</button>": history, // the row's play button and the chat page's button
 		"Resume session": modals, "Working directory": modals, "Use this folder": modals, "Rejoin board": modals, "Resume in": modals, // the dialog the button opens
-		"type @ for a file in this folder": composer, "Attach an image": composer, // the message box's corner button
+		"findTriggerStart(beforeCursor, '@')": mentions, "aria-label=\"Add to message\"": controls, "<span>Add Image</span>": controls, "<span>Add File</span>": controls, // @ file mention and desktop + menu (#27640)
+		">Add Image</button>": composer, ">Add File</button>": composer, // phone + menu items (#27640)
 		"Not set (Auto)": fields, "Bypass permissions": fields, "Don't ask": fields, // the Settings select the answer is about
 		"Pi has no permission prompts": modes, "Workspace sandbox": modes, // the per-CLI facts of Auto
 	} {

@@ -46,6 +46,13 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(framesJs(3));
             const edges = await ev(`${BUTTONS}.map(b => { const s = getComputedStyle(b, ${mobile} ? '::before' : null); return [b.getAttribute('aria-pressed'), s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth)]; })`);
             if (!edges.every(([p, w]) => (p === 'true' ? w >= 2 : w === 0))) problems.push(`${width} forced colours: edges ${JSON.stringify(edges)}`);
+            // Task #27160: the Highlight edge of the selected button must not hide its focus ring. Focused, its outline differs from resting and is still there.
+            const ring = await ev(`(() => { const b = ${BUTTONS}.find(b => b.getAttribute('aria-pressed') === 'true');
+                const look = () => [null, '::before'].map(p => { const s = getComputedStyle(b, p); return s.outlineStyle === 'none' ? 'none' : s.outlineWidth + ' ' + s.outlineOffset; }).join(' | ');
+                b.style.transition = 'none'; b.blur(); const rest = look(); b.focus({ focusVisible: true }); return { rest, focused: look(), seen: b.matches(':focus-visible') }; })()`);
+            await ev(framesJs(3));
+            await shot(`view-choice-forced-focus-${width}`);
+            if (!ring.seen || ring.rest === ring.focused) problems.push(`${width} forced colours: focus on the selected button shows no change ${JSON.stringify(ring)}`);
             await client.Emulation.setEmulatedMedia({ features: [] });
         }
         assert.deepEqual(problems, [], problems.join('\n'));

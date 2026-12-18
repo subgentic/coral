@@ -23,6 +23,17 @@ export function durationsFile(dir, platform = process.platform) {
     return platform === 'win32' && fs.existsSync(win) ? win : path.join(dir, 'suite_durations.json');
 }
 
+/**
+ * The durations a run splits and orders by (task #27620): on Windows its own file over the shared one, so a suite the Windows file does not have yet
+ * takes its Linux time, not the median (the Windows file lagged by about 1000 suites and part 7 of windows-tests got a 154 s suite counted as 2.7 s);
+ * on every other platform the shared file alone.
+ */
+export function runDurations(dir, platform = process.platform) {
+    const shared = loadDurations(path.join(dir, 'suite_durations.json'));
+    const file = durationsFile(dir, platform);
+    return file.endsWith('suite_durations.windows.json') ? { ...shared, ...loadDurations(file) } : shared;
+}
+
 /** `tests` longest first by `durations`; the order of `tests` itself (alphabetical) for ties. */
 export function orderLongestFirst(tests, durations) {
     const known = tests.map(t => durations[t]).filter(v => typeof v === 'number' && v >= 0).sort((a, b) => a - b);
@@ -67,4 +78,46 @@ export function durationsFromResults(results) {
         out[String(name)] = Math.round(secs * 10) / 10;
     }
     return out;
+}
+
+// Fixed gate parts (task #27573, goal #460). partsByDuration recomputes the whole split from the set of suites, so turning one suite off or
+// adding one moved about a hundred others into a different part, and order-dependent suites broke the v2.1.50 gate twice (teams_colors and
+// desktop_teams_row_menu, #27568). gate_parts.json stores the part of every gated suite; a suite that is not in it (a new one) goes to the
+// part its name hashes to, so it never moves another suite. Taking a suite out removes it from its own part and nothing else. Rebalance
+// only on purpose: node update_gate_parts.mjs --rebalance (the gate's UNBALANCED line says when).
+
+/** The fixed-parts manifest ({ parts: N, suites: { 'name.test.js': K } }), or null when the file is missing, unreadable or malformed. */
+export function loadGateParts(file) {
+    try {
+        const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (!m || !Number.isInteger(m.parts) || m.parts < 1 || !m.suites || typeof m.suites !== 'object' || Array.isArray(m.suites)) return null;
+        for (const k of Object.values(m.suites)) if (!Number.isInteger(k) || k < 1 || k > m.parts) return null;
+        return m;
+    } catch { return null; }
+}
+
+/** The part (1..n) a suite's name hashes to: FNV-1a over the name's UTF-16 units, so it depends on the name alone. */
+export function hashPart(name, n) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return (h % n) + 1;
+}
+
+/**
+ * `tests` split into `n` parts. With a manifest made for `n` parts, each suite goes to its stored part, and a suite the manifest does not
+ * list to hashPart(name, n): a suite's part never depends on which other suites exist. Without a usable manifest for `n` (missing, or made
+ * for another number of parts, as Windows' 8) it is partsByDuration, as before. Each part keeps the order of `tests`.
+ */
+export function fixedParts(tests, durations, n, manifest) {
+    if (!manifest || manifest.parts !== n) return partsByDuration(tests, durations, n);
+    const parts = Array.from({ length: n }, () => []);
+    for (const t of tests) parts[(Object.hasOwn(manifest.suites, t) ? manifest.suites[t] : hashPart(t, n)) - 1].push(t);
+    return parts;
+}
+
+/** A manifest for `n` parts from `byPart` (an array of n arrays of suite names, part 1 first), names sorted. */
+export function manifestOf(byPart, n) {
+    const suites = {};
+    byPart.forEach((names, i) => { for (const t of names) suites[t] = i + 1; });
+    return { parts: n, suites: Object.fromEntries(Object.entries(suites).sort((a, b) => a[0].localeCompare(b[0]))) };
 }

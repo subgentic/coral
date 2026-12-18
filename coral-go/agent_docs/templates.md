@@ -144,7 +144,7 @@ Returns a specific command template with parsed frontmatter and body.
 
 ## Error Handling
 
-All endpoints return HTTP 200 even on GitHub API failures, with an `error` field in the response:
+Category and list endpoints (`GET /api/templates/agents`, `.../agents/{category}`, `.../commands`, `.../commands/{category}`) return HTTP 200 even on GitHub API failures, with an `error` field in the response so the UI can still render an empty list. Single-template endpoints (`.../agents/{category}/{name}` and `.../commands/{category}/{name}`) return `400` (invalid path), `404` (not found), or `502` (upstream GitHub error):
 
 ```json
 {
@@ -162,3 +162,7 @@ The endpoints above proxy single-agent and command Markdown templates from GitHu
 - **Built-in team templates** (`coding-team`, `consumer-research`, `dungeon-master`, `overnight-run`, `builder-and-reviewer`, `bug-sweep`, `docs-and-tests-catch-up`, `research-and-write-up`) live in Coral (`internal/teamtemplates/builtin.json`). Each member carries explicit `capabilities` (or falls back to Coral's shipped capability set; Coding Team's four developer roles include `git_write`). See [Built-in team templates](teams.md#built-in-team-templates-and-solo-templates).
 - **Saved team templates** are stored in user settings (`saved_team_templates`). Choosing **Save as template** on a team keeps both its member definitions (including capabilities) and its approved workers (`workers`).
 - **Playbooks** pick any built-in or saved team template with `team.template` (a saved template wins on name collision), may set per-member `team.models`, may narrow `team.capabilities`, and seed template or `team.workers` roles onto the board before agents start. See [Playbooks](playbooks.md).
+
+## Fetch limits and invalid names
+
+A category or template name is one path segment: 1–100 ASCII letters, digits, dots, underscores or hyphens. `.` and `..` are refused. Invalid segments return `400 bad_template_name`. Successful fetches are cached for one hour; failed fetches for one minute. The cache holds at most 256 entries and 16 MiB, and a response is bounded at 2 MiB. A fetched template is external content, not permission to run its commands.

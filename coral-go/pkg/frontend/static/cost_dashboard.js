@@ -16,7 +16,7 @@ import { loadStyles } from './lazy_styles.js';
 import { debounce } from './debounce.js';
 await loadStyles('cost_dashboard.css'); // the page's rules are not in the start's stylesheet: they arrive before the page is drawn or shown (#10706)
 const { dataTable, tableState, link: dtLink, chip, tag, avatar } = await importOnce('./data_table.js'); // the shared table (#7743)
-await importOnce('./data_table_text_size.js').catch(() => {}); // the tables' text-size watcher (task #25626) is in this tab's group, so the first visit asks for no file of its own (task #25650)
+await importOnce('./data_table_text_size.js').catch(() => {}); // the tables' text-size watcher (task #25626): awaited here, so its file is asked for with this tab's entry, not after the first table (task #25650)
 const { selectView, showViews, syncRangeLine, phoneOneLine } = await importOnce('./analytics_views.js'); // the sidebar's list of views and the page's title (#7473)
 const agentDetail = await importOnce('./analytics_agent.js'); // one agent over the range, opened from By agent (#7930)
 const series = await importOnce('./analytics_series.js'); // the lines over time above By provider, By model, By team and By agent (#7857)
@@ -429,13 +429,30 @@ function _ownerOnly(on) {
     if (on && !line) { line = document.createElement('p'); line.id = 'cost-owner-only'; line.className = 'cost-note'; line.setAttribute('role', 'status'); line.textContent = OWNER_ONLY_LINE; document.querySelector('#cost-page .cost-header')?.after(line); }
     if (line) line.hidden = !on;
     if (view) view.hidden = on;
-    if (on) document.getElementById('cost-computer-pick')?.remove();
+    if (on) view?.querySelector('.cost-header-actions')?.classList.remove('has-computer-picker');
+    if (on) { document.getElementById('cost-computer-pick')?.remove(); _orderBar(); }
 }
 
 /** Coral Hub's own page (cloud, #19569): every number is one computer's, so the header has the Computer picker, and with no computer linked the page says so and reads nothing. True when there is nothing to read. */
 let waitingInventory = false;
 document.addEventListener('coral:servers-updated', () => { if (waitingInventory && !machineInventoryPending()) { waitingInventory = false; if (document.getElementById('cost-dashboard-view')?.getClientRects().length) _refreshCostDashboard(); } });
 document.addEventListener('cost-eff-group-change', _syncComputerBar);
+// Tab follows the bar as it is drawn (task #27392): with the Computer control a phone draws Computer and Team on the first row and Period and Group under them, so Period
+// comes after Team; a Custom range's From and To are drawn under the controls at every width, so they come last. With one computer the bar keeps its first order.
+// Which order is drawn is the stylesheet's --cost-bar-rows, so script and CSS agree at every width.
+function _orderBar() {
+    const box = document.querySelector('#cost-page .cost-header-actions'), range = document.getElementById('cost-time-range'), days = document.getElementById('cost-custom-range');
+    if (!box || !range || !days) return;
+    const pick = document.getElementById('cost-computer-pick'), group = document.getElementById('cost-group-pick'), focused = document.activeElement;
+    if (!pick) { if (box.firstElementChild !== range || range.nextElementSibling !== days) box.prepend(range, days); }
+    else {
+        if (getComputedStyle(box).getPropertyValue('--cost-bar-rows').trim() === 'team-first' && group) { if (group.previousElementSibling !== range) group.before(range); }
+        else if (box.firstElementChild !== range) box.prepend(range);
+        if (box.lastElementChild !== days) box.append(days);
+    }
+    if (focused && box.contains(focused) && document.activeElement !== focused) focused.focus({ preventScroll: true }); // a moved control keeps the focus
+}
+window.addEventListener('resize', _orderBar);
 function _syncComputerBar() {
     const choices = machineChoices();
     let line = document.getElementById('cost-no-computer');
@@ -455,12 +472,14 @@ function _syncComputerBar() {
         old?.remove();
         team.before(bar);
         team.parentElement.classList.add('has-computer-picker');
+        _orderBar();
         if (focused) bar.querySelector('button').focus({ preventScroll: true });
     }).catch(e => console.error('[cost-dashboard] computer bar:', e));
     else {
         const bar = document.getElementById('cost-computer-pick');
         bar?.parentElement.classList.remove('has-computer-picker');
         bar?.remove();
+        _orderBar();
     }
     const none = noComputerInCloud();
     if (none && !line) { line = document.createElement('p'); line.id = 'cost-no-computer'; line.className = 'cost-note'; line.setAttribute('role', 'status'); line.textContent = LINK_A_COMPUTER; document.querySelector('#cost-page .cost-header')?.after(line); }

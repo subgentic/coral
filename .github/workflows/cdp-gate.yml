@@ -1,9 +1,10 @@
 name: cdp-gate
 # The full CDP set (tests/frontend/run_cdp_suites.mjs) on GitHub-hosted runners, so a release gate doesn't
 # depend on one machine (#4383: epoch dropped three gates on 2026-10-17). Twelve parts of the default-mode suites
-# (--part K/12, each suite in exactly one part, on the default terminal backend, the built-in terminal), the sequences, the strict phase, the prod-tier phase (--prod-tier, #15407: the strict suites on a build without the dev tag) and the tmux phase (--tmux, #6064: the suites that drive tmux itself and a cross-check set) run as separate jobs; each
-# uploads its results.json and Coral logs, and one summary job is the check. Same rules as the epoch gate: one
-# retry per suite, and a suite that passes only on its retry (FLAKY) fails its part (runner exit 3).
+# (--part K/20, each suite in exactly one part, on the default terminal backend, the built-in terminal), the sequences, the strict phase, the prod-tier phase (--prod-tier, #15407: the strict suites on a build without the dev tag) and the tmux phase (--tmux, #6064: the suites that drive tmux itself and a cross-check set) run as separate jobs; each
+# uploads its results.json and Coral logs, and one summary job is the check. One retry per suite. A suite that passes only on its
+# retry (FLAKY) is reported and gets a flake task but does not fail the gate (task #27573, goal #460: a retry pass needs no new gate;
+# --allow-flaky below); a suite that fails both attempts fails its part, and stays red even if a re-run of the part passes it.
 #
 # Trust: it runs only on pushes to ci/** (branches the landing agent pushes) and by manual dispatch, never on
 # pull_request, so a fork's code never runs here; the job has no secrets and read-only contents; actions are
@@ -57,18 +58,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: "part 1/12", args: "--part 1/12" }
-          - { name: "part 2/12", args: "--part 2/12" }
-          - { name: "part 3/12", args: "--part 3/12" }
-          - { name: "part 4/12", args: "--part 4/12" }
-          - { name: "part 5/12", args: "--part 5/12" }
-          - { name: "part 6/12", args: "--part 6/12" }
-          - { name: "part 7/12", args: "--part 7/12" }
-          - { name: "part 8/12", args: "--part 8/12" }
-          - { name: "part 9/12", args: "--part 9/12" }
-          - { name: "part 10/12", args: "--part 10/12" }
-          - { name: "part 11/12", args: "--part 11/12" }
-          - { name: "part 12/12", args: "--part 12/12" }
+          - { name: "part 1/20", args: "--part 1/20" }
+          - { name: "part 2/20", args: "--part 2/20" }
+          - { name: "part 3/20", args: "--part 3/20" }
+          - { name: "part 4/20", args: "--part 4/20" }
+          - { name: "part 5/20", args: "--part 5/20" }
+          - { name: "part 6/20", args: "--part 6/20" }
+          - { name: "part 7/20", args: "--part 7/20" }
+          - { name: "part 8/20", args: "--part 8/20" }
+          - { name: "part 9/20", args: "--part 9/20" }
+          - { name: "part 10/20", args: "--part 10/20" }
+          - { name: "part 11/20", args: "--part 11/20" }
+          - { name: "part 12/20", args: "--part 12/20" }
+          - { name: "part 13/20", args: "--part 13/20" }
+          - { name: "part 14/20", args: "--part 14/20" }
+          - { name: "part 15/20", args: "--part 15/20" }
+          - { name: "part 16/20", args: "--part 16/20" }
+          - { name: "part 17/20", args: "--part 17/20" }
+          - { name: "part 18/20", args: "--part 18/20" }
+          - { name: "part 19/20", args: "--part 19/20" }
+          - { name: "part 20/20", args: "--part 20/20" }
           - { name: "sequences", args: "--sequences" }
           - { name: "strict", args: "--strict" }
           - { name: "tmux", args: "--tmux" }
@@ -111,7 +120,8 @@ jobs:
           # shellcheck disable=SC2086 # ARGS holds the runner's flags
           # --fail-on-leak: a suite that leaves the server's settings changed fails its part (exit 5), so a
           # leak is fixed where it starts instead of breaking a later suite on the same shard (#4849).
-          node run_cdp_suites.mjs --timeout 180 --retry-max-secs 120 --keep --fail-on-leak $ARGS --results-out "$RUNNER_TEMP/results.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          # --allow-flaky (task #27573): a suite that passed only on its retry does not fail the part; the summary reports it and a flake task is filed.
+          node run_cdp_suites.mjs --timeout 180 --retry-max-secs 120 --keep --fail-on-leak --allow-flaky $ARGS --results-out "$RUNNER_TEMP/results.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
       - name: collect logs
         if: always()
         run: |
@@ -190,7 +200,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          sparse-checkout: tests/ci # gate_flakes.py: a pass on a second try fails the gate (task #24960)
+          sparse-checkout: tests/ci # gate_flakes.py: which second-try passes still fail the gate (tasks #24960, #27573)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: parts
@@ -216,12 +226,14 @@ jobs:
               if os.path.exists(f): rows += json.load(open(f))
           by = lambda s: sorted(r['test'] for r in rows if r['status'] == s)
           failed, flaky = by('fail') + by('timeout'), by('flaky')
-          # A pass on a second try fails the gate (task #24960, the Operator's test audit): a suite the runner passed on its retry (FLAKY above), and one that failed in a part's earlier attempt and passed when the part was
-          # re-run (GitHub's "re-run failed jobs"; only the newest attempt's results are read above, so without this a re-run turned the flake green). Each is listed with its first failure in flakes.json.
+          # Second-try passes (tasks #24960, #27573): every one is listed with its first failure in flakes.json and gets a flake task. A suite the runner passed on its retry (FLAKY) does not fail
+          # the gate. A suite that failed both attempts in a part's earlier attempt and passed only when the part was re-run (GitHub's "re-run failed jobs"; only the newest attempt's results are
+          # read above) is blocking: it still fails the gate, so a re-run never turns a twice-failed suite green.
           sys.path.insert(0, 'tests/ci')
           import gate_flakes
           flakes = gate_flakes.flakes(sorted(glob.glob('parts/cdp-*/results.json')), os.environ['GITHUB_SHA'], os.environ['GITHUB_RUN_ID'])
           flaky = sorted(set(flaky) | {f['test'] for f in flakes})
+          blocking = sorted({f['test'] for f in flakes if f.get('blocking')})
           passed = len(rows) - len(failed) - len(flaky)
           # The runner's end checks are not suites: the #4354 sandbox (a real agent CLI was
           # invoked), a leaked tmux server and (with --fail-on-leak) a suite that left settings changed fail a part with every suite passed, so read
@@ -236,10 +248,10 @@ jobs:
                   if block is not None:
                       if not line.strip() or line.startswith('results:'): block = None
                       elif len(block) < 6: block.append(line)
-          # Part balance (task #25460): the parts are cut by the recorded time of each suite (tests/frontend/suite_durations.json), so their suite times should be close. Each default-mode part's
-          # suite time (every attempt's seconds, setup not counted) is printed, and a part over 1.3 times the average fails the gate: refresh suite_durations.json
-          # (node tests/frontend/update_suite_durations.mjs <results.json of the parts>) from this run's cdp-<n>-a1/results.json. DEFAULT_PARTS is the number of "part K/N" entries at the top of the matrix.
-          DEFAULT_PARTS = 12
+          # Part balance (task #25460): the parts are fixed in tests/frontend/gate_parts.json (task #27573; cut by measured time, task #27634; new suites by name hash), so their suite times should stay close.
+          # Each default-mode part's suite time (every attempt's seconds, setup not counted) is printed, and a part over 1.3 times the average fails the gate: make a new split
+          # (node tests/frontend/update_gate_parts.mjs --rebalance --parts 20 <this run's cdp-<n>-a1/results.json>) and run the gate on it. DEFAULT_PARTS is the number of "part K/N" entries at the top of the matrix.
+          DEFAULT_PARTS = 20  # task #27634: was 12; the slowest part set the gate time (29.5 min of 12)
           times = {}
           for d in dirs:
               m = re.fullmatch(r'parts/cdp-(\d+)-a\d+', d)
@@ -248,11 +260,12 @@ jobs:
                   times[int(m.group(1)) + 1] = sum(float(a.get('secs') or 0) for r in json.load(open(f)) for a in (r.get('attempts') or [{'secs': r.get('secs')}]))
           avg = sum(times.values()) / len(times) if times else 0
           over = sorted(k for k, t in times.items() if avg > 0 and t > 1.3 * avg)
-          green = os.environ['PARTS_RESULT'] == 'success' and os.environ['STRIPPED_RESULT'] in ('success', 'skipped') and bool(rows) and not (failed or flaky or ends or over)  # no results read is not green
-          lines = [("green: " if green else "NOT green: ") + f"{passed}/{len(rows)} suites passed" + (f", {len(flaky)} FLAKY" if flaky else "") + (f", {len(failed)} FAILED" if failed else "") + (f", {len(ends)} end-check failure(s)" if ends else "") + f"; parts: {os.environ['PARTS_RESULT']}"]
+          green = os.environ['PARTS_RESULT'] == 'success' and os.environ['STRIPPED_RESULT'] in ('success', 'skipped') and bool(rows) and not (failed or blocking or ends or over)  # no results read is not green; a non-blocking FLAKY suite is reported, not red (#27573)
+          lines = [("green: " if green else "NOT green: ") + f"{passed}/{len(rows)} suites passed" + (f", {len(flaky)} FLAKY" if flaky else "") + (f" ({len(blocking)} failed both attempts first)" if blocking else "") + (f", {len(failed)} FAILED" if failed else "") + (f", {len(ends)} end-check failure(s)" if ends else "") + f"; parts: {os.environ['PARTS_RESULT']}"]
           if times: lines.append("part suite times (s): " + " ".join(f"{k}:{t:.0f}" for k, t in sorted(times.items())) + f"; average {avg:.0f}, longest {max(times.values()):.0f} ({max(times.values()) / avg:.2f}x)" if avg else "part suite times: none read")
-          if over: lines.append("UNBALANCED (a part over 1.3x the average suite time; refresh tests/frontend/suite_durations.json from this run's results): part " + ", part ".join(map(str, over)))
-          if flaky: lines.append("FLAKY (passed only on a second try, which fails the gate; a flake task is filed from flakes.json): " + ", ".join(flaky))
+          if over: lines.append("UNBALANCED (a part over 1.3x the average suite time; the parts are fixed in tests/frontend/gate_parts.json, task #27573: node tests/frontend/update_gate_parts.mjs --rebalance --parts 20 <this run's cdp-*-a1/results.json>, then a gate run on it): part " + ", part ".join(map(str, over)))
+          if flaky: lines.append("FLAKY (passed only on a second try; does not fail the gate; file the flake tasks: tools/devops/file-flake-tasks.sh " + os.environ['GITHUB_RUN_ID'] + "): " + ", ".join(flaky))
+          if blocking: lines.append("FAILED BOTH ATTEMPTS, then passed on a re-run of the part (fails the gate): " + ", ".join(blocking))
           if failed: lines.append("FAILED: " + ", ".join(failed))
           # Each flaky or failed suite's first failing line, from its first failing attempt (results.json keeps a
           # non-passing attempt's output), so a flake can be fixed from one occurrence without opening the part's log.
@@ -286,7 +299,7 @@ jobs:
           with open('cdp-summary/cdp-summary.json', 'w') as o:
               json.dump({'head_sha': os.environ['GITHUB_SHA'], 'event': os.environ['GITHUB_EVENT_NAME'], 'run_id': int(os.environ['GITHUB_RUN_ID']),
                          'run_attempt': int(os.environ['GITHUB_RUN_ATTEMPT']), 'parts_reported': sum(os.path.exists(os.path.join(d, 'results.json')) for d in dirs), 'suites_run': len(rows), 'failed': failed,
-                         'flaky': flaky, 'ends': len(ends), 'stripped': os.environ['STRIPPED_RESULT'], 'parts': os.environ['PARTS_RESULT']}, o)
+                         'flaky': flaky, 'flaky_blocking': blocking, 'ends': len(ends), 'stripped': os.environ['STRIPPED_RESULT'], 'parts': os.environ['PARTS_RESULT']}, o)
           os.makedirs('cdp-flakes', exist_ok=True)  # its own artifact: release_provenance.py reads cdp-summary as a zip of exactly one file
           with open('cdp-flakes/flakes.json', 'w') as o:
               json.dump(flakes, o, indent=1)

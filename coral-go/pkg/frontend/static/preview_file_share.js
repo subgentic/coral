@@ -1,7 +1,7 @@
 /* The file preview's Share menu (task #24297, the mock the Operator approved on task #24295): Share via Dropbox…, Open in Finder (Show in Explorer, Open in Files), Copy path,
  * Copy artifact URL (the toolbar's link icon before: Share as artifact, #10269) and, under a line, Download (#17632). Loaded on the first press of Share. The menu is the shared
- * menu button's (menu_button.js): arrows move, Escape, a click elsewhere or a choice closes it, and the focus goes back to Share. Dropbox and the file manager are for the person at
- * this computer: an agent on another computer, or Coral through the Hub, has neither item. Share via Dropbox shows connected or not (the Operator, task #24297): its dialog says
+ * menu button's (menu_button.js): arrows move, Escape, a click elsewhere or a choice closes it, and the focus goes back to Share. The file manager is local only. Remote files can be copied here and shared via this computer’s Dropbox;
+ * Coral through the Hub has neither item. Share via Dropbox shows connected or not (the Operator, task #24297): its dialog says
  * how to connect. */
 import { state } from './state.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -49,6 +49,16 @@ async function fullPath(tab, s) {
     return root.replace(/[\\/]+$/, '') + sep + (sep === '\\' ? fp.replace(/\//g, '\\') : fp);
 }
 
+/** Copy text (task #27554) for a file the preview could not read (too large to preview): its whole text from the download route, which has a cap of its own. A text the tab holds is
+ *  copied by the toolbar itself, in the press (Safari keeps the click only until the first wait). */
+export async function fileText(tab) {
+    const r = await fetch(serverUrl(`/api/sessions/live/${encodeURIComponent(agentName())}/file-content?${apiQs(tab.filepath)}&download=1`, currentServer()));
+    if (!r.ok) throw new Error(String(r.status));
+    const t = await r.text();
+    if (t.slice(0, 8000).includes('\0')) throw new Error('binary');
+    return t;
+}
+
 async function reveal(filepath, s) {
     try {
         const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/reveal-file`, {
@@ -59,13 +69,15 @@ async function reveal(filepath, s) {
     } catch { showToast('Could not show the file', true); }
 }
 
-const mark = (key, label) => {
+const mark = (key, label, detail) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'menu-item' });
     b.setAttribute('role', 'menuitem'); b.dataset.share = key;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '18', height: '18', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
     svg.innerHTML = ICONS[key];
-    b.append(svg, Object.assign(document.createElement('span'), { textContent: label }));
+    const words = Object.assign(document.createElement('span'), { className: 'menu-item-text', textContent: label });
+    if (detail) words.append(Object.assign(document.createElement('span'), { className: 'menu-item-hint', textContent: detail }));
+    b.append(svg, words);
     return b;
 };
 const rule = () => { const line = Object.assign(document.createElement('hr'), { className: 'menu-sep' }); line.setAttribute('role', 'separator'); return line; };
@@ -73,7 +85,7 @@ const rule = () => { const line = Object.assign(document.createElement('hr'), { 
 /** Open the shared menu button's menu for `button`, with the items `entries` (an item is [key, label]; null is the line) and `choose(key)` for a choice: the preview's menu and the Files rows' (task #24429) are this one. */
 async function showMenu(button, menu, entries, choose) {
     const { toggleMenu, closeMenus } = await importOnce('./menu_button.js');
-    menu.replaceChildren(...entries.map(e => (e ? mark(e[0], e[1]) : rule())));
+    menu.replaceChildren(...entries.map(e => (e ? mark(e[0], e[1], e[2]) : rule())));
     menu.onclick = e => {
         const key = e.target.closest('[data-share]')?.dataset.share;
         if (!key) return;
@@ -119,12 +131,13 @@ export async function toggleShareMenu(button, tab) {
         menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Share');
         button.after(menu);
     }
-    const local = here(s);
+    const local = here(s), remote = !isCloud() && !isLocalServer(sessionServer(s));
+    const source = (state.servers || []).find(x => String(x.id) === String(sessionServer(s)))?.label || sessionServer(s);
     const [words] = await Promise.all([local ? fileManager() : '', loadStyles('artifact_sharing.css')]);
     if (!button.isConnected) return; // the toolbar was drawn again while the words were asked
     const name = tab.filepath.split('/').pop();
     await showMenu(button, menu, [
-        local && ['dropbox', 'Share via Dropbox…'],
+        (local || remote) && ['dropbox', 'Share via Dropbox…', remote ? `Uses your Dropbox; ${source} does not need Dropbox` : ''],
         local && words && ['reveal', words],
         ['path', 'Copy path'],
         ['url', 'Copy artifact URL'],
@@ -132,6 +145,10 @@ export async function toggleShareMenu(button, tab) {
         ['download', 'Download'],
     ].filter(x => x !== false && x !== '' && x !== undefined), async choice => {
         if (choice === 'dropbox') {
+            if (remote) {
+                (await importOnce('./dropbox_share.js')).openShareDialog({ filename: name, opener: button, remote: { server: sessionServer(s), label: source, kind: 'file', session: s.name, session_id: s.session_id || '', path: tab.filepath } }).catch(() => showToast('Sharing could not be opened.', true));
+                return;
+            }
             const uri = await (await importOnce('./share_file.js')).shareFileAsArtifact(tab.filepath, { quiet: true });
             if (uri) (await importOnce('./dropbox_share.js')).openShareDialog({ hex: uri.split('/').pop(), filename: name, opener: button }).catch(() => showToast('Sharing could not be opened.', true));
         } else if (choice === 'reveal') reveal(tab.filepath, s);

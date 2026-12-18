@@ -1,6 +1,6 @@
 // The Orchestrator access group's pure words (#11432), apart from the group so a unit test can read them without a browser.
-export const OG_KEYS = ['og_enabled', 'og_stop_enabled', 'og_seat', 'og_max_per_hour', 'og_max_live', 'og_idle_minutes'];
-const KIND_WORDS = { launch: 'started', wake: 'woke', sleep: 'put to sleep', grant: 'setting changed' };
+export const OG_KEYS = ['og_enabled', 'og_stop_enabled', 'og_teams_enabled', 'og_max_teams', 'og_automations_enabled', 'og_automations_max', 'og_automations_min_interval', 'og_automations_shell_needs_approval', 'og_resources_enabled', 'og_seat', 'og_max_per_hour', 'og_max_live', 'og_idle_minutes'];
+const KIND_WORDS = { launch: 'started', wake: 'woke', sleep: 'put to sleep', grant: 'setting changed', team: 'started the team' };
 
 /** The session id a board member's session name carries (the part after the agent type: "claude-<id>"). */
 export const seatOfName = name => { const i = String(name || '').indexOf('-'); return i >= 0 ? String(name).slice(i + 1) : ''; };

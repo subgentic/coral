@@ -98,6 +98,14 @@ func (s *Store) ensureGoalsSchema(ctx context.Context) error {
             WHERE m.board_id=%s AND m.task_id=%s AND m.goal_id IS NOT %s;`, kind, board, task, current)
 	}
 
+	// A task with no goal is counted by the Goals page ("Tasks with no goal", noGoalOpenTasks), so adding, closing, reopening and deleting one moves the counter too (#27536). There is no event, having no goal to
+	// name. The counter is moved only where there is one: a board that never had a goal shows no count and stays out of the feed's brief. A task that left a goal is told by the goal triggers above.
+	const movedIfCounted = `UPDATE board_goal_meta SET seq = seq + 1, updated_at = strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ', 'now') WHERE board_id = %s;`
+	open := "('" + strings.Join(openTaskStatuses, "', '") + "')"
+	countedOnly := func(row string) string {
+		return fmt.Sprintf(`%[1]s.goal_id IS NULL AND NOT EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=%[1]s.board_id AND m.task_id=%[1]s.id)`, row)
+	}
+
 	for _, stmt := range []string{
 		`DROP TRIGGER IF EXISTS board_goal_record_task_move`, // dropped and made again: an older one stamps whole seconds (#25671)
 		`CREATE TRIGGER board_goal_record_task_move AFTER UPDATE OF goal_id, board_id ON board_tasks
@@ -154,6 +162,16 @@ func (s *Store) ensureGoalsSchema(ctx context.Context) error {
 		`CREATE TRIGGER board_tasks_goal_seq_delete AFTER DELETE ON board_tasks
             WHEN OLD.goal_id IS NOT NULL OR EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=OLD.board_id AND m.task_id=OLD.id)
             BEGIN ` + moved("OLD.board_id") + event("OLD.board_id", "OLD.goal_id", "task_unlinked", "OLD.goal_id IS NOT NULL") + departedEvent("OLD.board_id", "OLD.id", "OLD.goal_id", "task_unlinked") + ` END`,
+		`DROP TRIGGER IF EXISTS board_tasks_nogoal_seq_insert`,
+		`CREATE TRIGGER board_tasks_nogoal_seq_insert AFTER INSERT ON board_tasks WHEN NEW.goal_id IS NULL AND NEW.status IN ` + open + `
+			BEGIN ` + fmt.Sprintf(movedIfCounted, "NEW.board_id") + ` END`,
+		`DROP TRIGGER IF EXISTS board_tasks_nogoal_seq_state`,
+		`CREATE TRIGGER board_tasks_nogoal_seq_state AFTER UPDATE OF status ON board_tasks
+            WHEN OLD.goal_id IS NULL AND (OLD.status IN ` + open + `) IS NOT (NEW.status IN ` + open + `) AND ` + countedOnly("NEW") + `
+			BEGIN ` + fmt.Sprintf(movedIfCounted, "NEW.board_id") + ` END`,
+		`DROP TRIGGER IF EXISTS board_tasks_nogoal_seq_delete`,
+		`CREATE TRIGGER board_tasks_nogoal_seq_delete AFTER DELETE ON board_tasks WHEN OLD.status IN ` + open + ` AND ` + countedOnly("OLD") + `
+			BEGIN ` + fmt.Sprintf(movedIfCounted, "OLD.board_id") + ` END`,
 	} {
 		if _, err := s.db.ExecContext(ctx, goalStamp(stmt)); err != nil {
 			return err

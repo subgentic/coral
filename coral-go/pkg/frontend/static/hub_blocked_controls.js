@@ -18,11 +18,11 @@ import { pollEvery } from './overload.js';
 
 // Pinned to the route table (testdata/cloud_routes.golden) by TestDashboardModeTextMatchesTheRouteTable (#4526): since #4274
 // stopping, sleeping and waking one agent need Launch, as a team's or every agent's do.
-const INTERACT = new Set(['agent-continue', 'cmd-send', 'cmd-send-menu', 'send-menu-send', 'send-menu-team', 'send-menu-resend',
+const INTERACT = new Set(['agent-continue', 'cmd-send', 'cmd-send-menu', 'send-menu-team', 'send-menu-resend',
     'send-menu-protocol', 'cmd-quick', 'cmd-raw-keys', 'cmd-macro', 'macro-show', 'macro-delete', 'cmd-mode-toggle',
     'agent-rename', 'agent-icon', 'agent-archive', 'agent-auto-sleep', 'mb-post']);
 const LAUNCH = new Set(['agent-restart', 'agent-restart-same', 'agent-attach', 'agent-kill', 'agent-sleep', 'agent-sleep-gone', 'agent-keep-full-access', 'team-sleep', 'board-chat-pause', 'mb-pause', 'mb-msg-delete', 'mb-delete-board', 'team-delete',
-    'attach-image']); // POST /api/upload writes a file on the host: Launch (#6088)
+    'attach-image', 'attach-file']); // POST /api/upload writes a file on the host: Launch (#6088, #27640)
 // Turning auto-accept on needs Launch, turning it off Interact: the menu item says which by aria-checked.
 const AUTO_ACCEPT = 'agent-auto-accept';
 // The New agent / New team cards of the home screen start something on a computer: dimmed when NO connected computer allows Launch (#11463 F3: at View the four cards looked usable and only said no after the dialog and a click).
@@ -39,9 +39,9 @@ const CLOSED = 'closed';
 function tierOf(el) {
     if (el.dataset.hubClosed) return CLOSED;
     if (el.closest('#sleeping-composer')) return BAR[el.dataset.action] || '';
-    const a = el.dataset.onClick;
+    const a = el.dataset.onClick || el.dataset.agentAction || el.dataset.headerAction;
     if (NEEDS_LAUNCH_ANYWHERE.has(a)) return 'launch-any';
-    if (a === 'attach-image') return 'launch'; // before the phone's round buttons: its Add image button is one of them
+    if (a === 'attach-image' || a === 'attach-file') return 'launch'; // before the phone's round buttons: its Add image/file button is one of them
     if (el.classList.contains('mobile-send-btn')) return 'interact';
     if (a === AUTO_ACCEPT) return el.getAttribute('aria-checked') === 'true' ? 'interact' : 'launch';
     return INTERACT.has(a) ? 'interact' : LAUNCH.has(a) ? 'launch' : '';
@@ -87,7 +87,7 @@ function reasonFor(el, tier) {
 
 /** Mark (or unmark) every control under `root` by what its agent's machine allows. */
 export function markBlockedControls(root = document) {
-    for (const el of root.querySelectorAll('[data-on-click], [data-hub-closed], [data-hub-blocked-tip], #sleeping-composer button[data-action], .mobile-send-btn')) {
+    for (const el of root.querySelectorAll('[data-on-click], [data-agent-action], [data-header-action], [data-hub-closed], [data-hub-blocked-tip], #sleeping-composer button[data-action], .mobile-send-btn')) {
         const tier = tierOf(el);
         const was = el.classList.contains('hub-blocked');
         // A control with no tier of its own is another module's to dim (the launch dialog's buttons, #4586): only what this scan marked is cleared.

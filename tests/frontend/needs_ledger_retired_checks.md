@@ -21,7 +21,7 @@ The Orchestrator's 2026-11-28 08:52 ruling makes v19 authoritative and permits r
 | needs_ask_expand: board-question preview and Show all/less | Complete separate question bodies, numbered lines, no repeated address/cut marker, readable measure/no overlap and real Enter/Space group folding with focus retained. Agent asynchronous expansion is retained separately. |
 | needs_ask_subjects_inline: 20px chips and Question-word placement | Real task links beneath the question and parent goal identity/Open goal action, aligned and contained, in the same suite. |
 | needs_computer_chip: phone chip/desktop column | Source-qualified metadata for both mixed kinds and same-named agents, with containment at 1280/390/320, in the same suite. |
-| needs_computer_chip_long: ellipsis and chip title | Complete wrapped computer name and asker text kept inside the row, separate from time, at 320/390 and 100/200%, in the same suite. |
+| needs_computer_chip_long: ellipsis and chip title | Complete wrapped computer name and asker text kept inside the row, separate from time, at 320/390 and 100/200%, now in needs_pill_chip_long (the duplicate suite was removed, task #27570). |
 | needs_card_rows: inline Approve always shown | One named file opener at rest; decisions reached in the viewer in needs_actions_b. |
 | needs_card_rows: action footer/right-edge geometry | File hover has no geometry/action movement; long answer controls wrap and remain contained at 100/200%, in the same suite. |
 | needs_actions_b: inline Approve/Request changes positions | File opener reaches the actual viewer Approve/Request changes, with enabled state and phone targets, in the same suite. |
@@ -65,13 +65,13 @@ Additional v3 manifest migrations:
 | Suite | Preserved proof / retired placement |
 | --- | --- |
 | needs_toast_over_rows | Live waiting updates do not duplicate a visible Needs row with a toast; another page still announces it. Selectors only. |
-| needs_row_stale_no_tab_switch / needs_row_stale_two_waiting | Completed wait leaves promptly under a resting pointer; other waiting row remains. Selectors only. |
+| needs_row_stale_no_tab_switch / needs_row_stale_two_waiting | Completed wait leaves promptly under a resting pointer; other waiting row remains. Selectors only. Both are now variants of needs_row_stale_two_waiting (task #27570). |
 | needs_row_opens_chat | One click opens correct chat without changing saved Terminal view; agent markup remains literal in row, card and toast. Selectors only. |
 | needs_welcome_title | All five welcome titles remain above descriptions and inside their rows. Old table cell placement removed. |
 | needs_row_title_whole | Agent identity and question both retain their full widths; identity is now the metadata line. |
 | needs_you_waiting_for_open | First-paint snapshots retain no misleading empty Waiting-for column. Ledger has no such column. |
 | needs_save_later | Orchestrator09:32: owned and migrated on #22132, layered on this head; released together. Not a #22094 pass claim. |
-| needs_star_room / needs_star_slot | Orchestrator09:32: Star geometry moves to Saved (#22108), since v19 has no main-list Star. Existing behavior must remain covered there. |
+| needs_star_room / needs_star_slot | Orchestrator09:32: Star geometry moves to Saved (#22108), since v19 has no main-list Star. Existing behavior must remain covered there. needs_star_room was removed as a duplicate (task #27570); needs_star_slot runs its dark 1280/390 cases. |
 
 
 **Operator amendment via Orchestrator09:33 (supersedes09:32 above):** Save for later is now part of #22094; FD6's #22132 code and layout fixes are integrated. `needs_save_later` remains FD6's migration on this combined head. `needs_star_room` and `needs_star_slot` now keep their text-range overlap/containment checks against the desktop Save hover icon and phone More target. Main-list Star placement is retired; Save behavior is proved by both Save suites. The new `needs_save_later_icon` is an extra gate suite beyond QA's133.

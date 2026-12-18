@@ -111,12 +111,13 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         check('Send sends the input', gotText(await sent(), 'live-qa-1'), JSON.stringify(await sent()));
         await click('#command-toolbar [data-on-click="cmd-send-menu"]');
         const menuOpen = await ev(`getComputedStyle(document.querySelector('#command-toolbar .send-btn-menu')).display !== 'none'`);
-        await clear();
-        await ev(`document.getElementById('command-input').value = 'echo live-qa-2'; true`);
-        await click('#command-toolbar [data-on-click="send-menu-send"]');
-        await settle('the menu Send');
+        const menuItems = await ev(`[...document.querySelectorAll('#command-toolbar .send-btn-menu .send-menu-item')].map(b => b.textContent.trim())`);
+        await ev(`document.getElementById('command-input').value = ''; true`);
+        await click('#command-toolbar [data-on-click="composer-add-skill"]');
+        await until(`getComputedStyle(document.querySelector('#command-toolbar .send-btn-menu')).display === 'none' && document.getElementById('command-input').value.includes('$')`, 'the + menu closes and inserts $', 3000);
         const menuClosed = await ev(`getComputedStyle(document.querySelector('#command-toolbar .send-btn-menu')).display === 'none'`);
-        check('the send menu opens; its Send sends and closes it', menuOpen && menuClosed && gotText(await sent(), 'live-qa-2'), JSON.stringify({ menuOpen, menuClosed, sent: await sent() }));
+        const skillText = await ev(`document.getElementById('command-input').value`);
+        check('the + menu opens with its four items; Add Skill inserts $ and closes it', menuOpen && menuClosed && JSON.stringify(menuItems) === JSON.stringify(['Add Image', 'Add Skill', 'Add Reminder', 'Add File']) && skillText.includes('$'), JSON.stringify({ menuOpen, menuClosed, menuItems, skillText }));
 
         // ── View toggle, side panel ────────────────────────────────────────
         // The mode is saved per viewer (a terminal agent has no chat to show, so the button state alone can't tell).

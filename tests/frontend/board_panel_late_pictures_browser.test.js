@@ -25,17 +25,38 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
     const release = async () => { hold = false; for (const id of held.splice(0)) await send(id); };
     const reading = () => ev(`(() => { const s = document.querySelector('${MSGS}'), top = s.getBoundingClientRect().top; const r = [...${ROWS}].find(x => x.getBoundingClientRect().top >= top); return r ? { id: r.dataset.messageId, y: Math.round(r.getBoundingClientRect().top - top), st: Math.round(s.scrollTop) } : null; })()`);
     const at = id => ev(`(() => { const s = document.querySelector('${MSGS}'), r = s.querySelector('.mb-message[data-message-id="${id}"]'); return r ? { y: Math.round(r.getBoundingClientRect().top - s.getBoundingClientRect().top), st: Math.round(s.scrollTop) } : null; })()`);
-    const PICS = `[...document.querySelectorAll('${MSGS} .mb-message-body img')]`;
+    const PICS = `[...document.querySelectorAll('${MSGS} .mb-message-body img, ${MSGS} img.mb-attachment-thumb')]`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Fetch.enable({ patterns: [{ urlPattern: `*/api/artifacts/cccccccc*`, requestStage: 'Request' }] });
         await api(`/api/board/${B}/subscribe`, { subscriber_id: 'Writer', job_title: 'Writer' });
-        for (let i = 0; i < 40; i++) await api(`/api/board/${B}/messages`, { subscriber_id: 'Writer', content: `Post ${i}: ${'the next slice is ready for the gate. '.repeat(1 + (i % 3))}${i % 4 === 0 ? `\n\n![shot ${i}](coral://artifacts/${HEX(i)})` : ''}` });
-        for (const [w, h, mobile, dock] of [[390, 844, true, 390], [1280, 900, false, 420]]) for (const view of ['chat', 'table']) {
-            const what = `${w} ${view}${view === 'table' ? ', an opened row above' : ''}`;
+        for (let i = 0; i < 40; i++) await api(`/api/board/${B}/messages`, { subscriber_id: 'Writer', content: `Post ${i}: ${'the next slice is ready for the gate. '.repeat(i === 20 ? 7 : 1 + (i % 3))}${i % 4 === 0 ? `\n\n![shot ${i}](coral://artifacts/${HEX(i)})` : ''}${i === 20 ? '\n\nNotes after the picture.' : ''}` });
+        for (const [w, h, mobile, dock] of [[390, 844, true, 390], [1280, 900, false, 420]]) for (const scenario of ['chat', 'table', 'clipped', 'below', 'attachment', 'resize']) {
+            const view = scenario === 'table' ? 'table' : 'chat';
+            const what = `${w} ${scenario}${view === 'table' ? ', an opened row above' : ''}`;
             hold = true;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
+            if (scenario === 'attachment') {
+                // Only an inbound post carries attachments. Use the same post and real thumbnail renderer,
+                // replacing its inline picture with the file in the incoming envelope (#27466).
+                await ev(`(() => {
+                    const original = window.fetch.bind(window);
+                    window.fetch = async (url, options) => {
+                        const response = await original(url, options);
+                        if (new URL(url.url || url, location.href).pathname !== '/api/board/${B}/messages/all') return response;
+                        const data = await response.clone().json();
+                        const post = data.messages.find(m => m.content.startsWith('Post 20:'));
+                        if (!post) return response;
+                        post.content = post.content.split('![shot')[0].trim();
+                        post.external = { direction: 'inbound', server_id: 'remote', attachments: [
+                            { id: '${HEX(20)}', name: 'shot.svg', media_type: 'image/svg+xml' }
+                        ] };
+                        return Response.json(data);
+                    };
+                    return true;
+                })()`);
+            }
             await ev(`(async () => { const view = document.getElementById('live-session-view'); if (view) view.style.display = ''; try { localStorage.setItem('coral.board.view', '${view}'); } catch {}
                 let p = document.getElementById('agentic-panel-board'); if (!p) { p = document.createElement('div'); p.id = 'agentic-panel-board'; } document.body.append(p); p.classList.add('active'); p.hidden = false;
                 p.style.cssText = 'display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;width:${dock}px;z-index:50;background:var(--bg-primary)';
@@ -47,12 +68,50 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
                 await ev(framesJs(5));
             }
             await ev(`(() => { const s = document.querySelector('${MSGS}'); s.scrollTop = Math.round((s.scrollHeight - s.clientHeight) * 0.5); return true; })()`); await ev(framesJs(5));
-            const before = await reading();
+            // In the same clipped post, read either just past the picture or in the text before it.
+            // In both positions the next post also starts in view (#27113, #27462).
+            let textRow;
+            if (['clipped', 'below', 'attachment'].includes(scenario)) {
+                const below = scenario !== 'clipped';
+                const id = await ev(`(() => {
+                    const s = document.querySelector('${MSGS}'), img = ${PICS}[5], r = img.closest('.mb-message');
+                    const y = ${below} ? r.querySelector('.mb-message-body').getBoundingClientRect().top + 12 : img.getBoundingClientRect().top + 4;
+                    s.scrollTop += y - s.getBoundingClientRect().top;
+                    return r.dataset.messageId;
+                })()`);
+                await ev(framesJs(5));
+                check(await ev(`(() => {
+                    const box = document.querySelector('${MSGS}').getBoundingClientRect(), img = ${PICS}[5];
+                    const row = img.closest('.mb-message'), r = row.getBoundingClientRect();
+                    return (${scenario !== 'attachment'} || (img.matches('.mb-attachment-thumb') && !img.closest('.mb-message-body'))) &&
+                        r.top < box.top && r.bottom > box.top && !img.complete &&
+                        row.nextElementSibling.getBoundingClientRect().top < box.bottom &&
+                        (${below} ? img.getBoundingClientRect().top > box.top + 30 : img.getBoundingClientRect().top < box.top);
+                })()`), `${what}: the clipped post has a pending picture on the expected side of the reading position`);
+                if (below) textRow = { id, ...await at(id) };
+            }
+            if (scenario === 'resize') {
+                // Only text rows rewrap. The picture rows alone cannot signal this panel resize.
+                await ev(`(() => {
+                    for (const img of ${PICS}) img.closest('.mb-message').style.width = '240px';
+                    return true;
+                })()`);
+                await ev(framesJs(5));
+                const prior = await reading();
+                await ev(`document.getElementById('agentic-panel-board').style.width = '${dock - 85}px'`);
+                await ev(framesJs(5));
+                const moved = await at(prior.id);
+                check(Math.abs(moved.y + moved.st - prior.y - prior.st) > 2, `${what}: text rewrapped before the pictures arrived`, { prior, moved });
+            }
+            const before = textRow || await reading();
             const pics = await ev(`(() => { const s = document.querySelector('${MSGS}').getBoundingClientRect().top; const p = ${PICS}; return { all: p.length, above: p.filter(i => i.getClientRects().length && i.getBoundingClientRect().top < s).length, loaded: p.filter(i => i.complete && i.naturalWidth).length, held: ${held.length} }; })()`);
             if (!before || before.st < 200) { problems.push(`${what}: the panel did not scroll ${JSON.stringify(before)}`); continue; }
             await release();
             await waitFor(`(() => { const p = document.querySelector('${MSGS}').getBoundingClientRect(); return ${PICS}.filter(i => i.getClientRects().length && i.getBoundingClientRect().top < p.bottom && i.getBoundingClientRect().bottom > p.top - 800).every(i => i.complete && i.naturalWidth); })()`, `${what}: the pictures near the reader arrive`, 10000, `({ held: ${held.length}, pics: ${PICS}.slice(0, 4).map(i => [i.getAttribute('src'), i.complete, i.naturalWidth]) })`); // lazy pictures far from the view load only when near
             await ev(framesJs(10));
+            if (scenario === 'attachment') {
+                check(await ev(`${PICS}[5].naturalWidth > 0 && ${PICS}[5].getBoundingClientRect().height > 0`), `${what}: the thumbnail loaded`);
+            }
             const after = await at(before.id);
             console.log(`MEASURE ${what}: pictures ${JSON.stringify(pics)}; row ${before.id} at ${before.y} -> ${after?.y} px (scrollTop ${before.st} -> ${after?.st})`);
             check(pics.above > 0, `${what}: a picture waits above the reader`, pics);

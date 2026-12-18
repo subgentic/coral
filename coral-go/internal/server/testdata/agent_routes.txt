@@ -405,6 +405,21 @@ b POST /api/board/{project}/goals/{goalID}/driver
 b POST /api/board/{project}/goals/{goalID}/move
 b POST /api/board/{project}/groups/{groupID}/members
 a POST /api/board/{project}/health/ack
+a DELETE /api/board/{project}/automation-jobs/{id}
+a GET /api/board/{project}/automation-jobs
+a GET /api/board/{project}/automation-jobs/{id}
+a GET /api/board/{project}/automation-jobs/{id}/runs
+a POST /api/board/{project}/automation-jobs
+a POST /api/board/{project}/automation-jobs/{id}/run
+a POST /api/board/{project}/automation-jobs/{id}/toggle
+a PUT /api/board/{project}/automation-jobs/{id}
+a DELETE /api/board/{project}/automation-workflows/{id}
+a GET /api/board/{project}/automation-workflows
+a GET /api/board/{project}/automation-workflows/{id}
+a GET /api/board/{project}/automation-workflows/{id}/runs
+a POST /api/board/{project}/automation-workflows
+a POST /api/board/{project}/automation-workflows/{id}/run
+a PUT /api/board/{project}/automation-workflows/{id}
 a DELETE /api/board/{project}/automations/{name}
 a GET /api/board/{project}/automations
 a GET /api/board/{project}/automations/{name}
@@ -499,6 +514,7 @@ b POST /api/sessions/history/{sessionID}/resummarize
 b POST /api/sessions/history/{sessionID}/tags
 a POST /api/sessions/launch
 a POST /api/sessions/launch-team
+a POST /api/board/{project}/teams
 b POST /api/sessions/live/sleep-all
 b POST /api/sessions/live/sleep-gone
 b POST /api/sessions/live/team/{boardName}/kill
@@ -810,6 +826,7 @@ b GET /api/dropbox/shares
 b POST /api/dropbox/shares/stop-all
 b POST /api/dropbox/share-chat/{project}/preview
 b POST /api/dropbox/share-chat/{project}
+b POST /api/dropbox/share-remote
 b GET /api/thread
 b GET /api/threads
 b POST /api/launch/permission-args

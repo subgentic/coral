@@ -74,7 +74,7 @@ const { coralReady } = require('./helpers/wait');
             if (!mobile) assert.ok(rows.level.select.left > rows.level.label.right - 4, at + 'the level select sits at the right of its question ' + JSON.stringify(rows.level));
             else assert.ok(rows.level.select.top >= rows.level.label.bottom - 2, at + 'on a phone the select is under its question');
             // 1c. Learn more comes after the short line in the Coral Hub and Manage groups (#7626, UI/UX)
-            const learn = await ev(`(() => { const a = document.querySelector('#net-group-hub a.sv-learn'), m=document.getElementById('settings-hub-mode-enabled').closest('.sv-row'); return {hub:!!a.closest('.sv-help')&&a.getAttribute('href')==='/docs/hub',manage:!!m.querySelector('.sv-help a.sv-learn')}; })()`);
+            const learn = await ev(`(() => { const a = document.querySelector('#net-group-hub a.sv-learn'), m=document.getElementById('settings-hub-mode-enabled').closest('.sv-row'); return {hub:!!a.closest('.sv-help')&&a.getAttribute('href')==='/docs/hub?audience=agent',manage:!!m.querySelector('.sv-help a.sv-learn')}; })()`);
             assert.deepEqual(learn, { hub: true, manage: true }, at + 'Learn more follows the short line: after the Coral Hub sentence on its line, under the Manage line');
             // 2. Manage other computers: its wording
             assert.equal(await ev(`document.getElementById('settings-hub-mode-enabled').closest('.sv-row').querySelector('.sv-help-text').textContent.trim()`), 'Adds Computers; anyone signed in controls every added computer.', at + 'a hub has full control of what it manages, said where the switch is');

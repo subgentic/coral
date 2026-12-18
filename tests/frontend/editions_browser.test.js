@@ -23,6 +23,7 @@
 
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
+const { servingNames, ranJs } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 
 const results = [];
@@ -137,11 +138,13 @@ async function run() {
             await showHome(mobile);
             const hm0 = await home();
             check(`${label}: Coral Hub stays reachable from the home screen`, hm0.shown && hm0.items.length > 0, JSON.stringify(hm0));
-            const ccLoaded = () => ev(`performance.getEntriesByType('resource').filter(e => /\\/cloud_connect\\.js/.test(e.name)).length`);
+            const ccFile = (await servingNames())('cloud_connect.js'); // the file that serves it
+            const ccLoaded = () => ev(`performance.getEntriesByType('resource').filter(e => e.name.includes('/${ccFile}')).length`);
+            const ccRanBefore = await ev(ranJs('cloud_connect.js'));
             const ccBefore = await ccLoaded();
             await click('#editions-home [data-editions="home-hub"]');
             await until(`(() => { const m = document.getElementById('editions-modal'); return !!m && m.style.display !== 'none'; })()`, 'the screen from home');
-            check(`${label}: the connect flow (cloud_connect.js) loads when the screen is opened, once, not with the page (#5818)`, ccBefore <= 1 && (await ccLoaded()) === 1, `${ccBefore} -> ${await ccLoaded()}`);
+            check(`${label}: the connect flow (cloud_connect.js) loads when the screen is opened, once, not with the page (#5818)`, ccBefore <= 1 && (await ccLoaded()) === 1 && (ccBefore === 1 || !ccRanBefore) && (await ev(ranJs('cloud_connect.js'))), `${ccBefore} -> ${await ccLoaded()}`);
             check(`${label}: the home card still opens Connect to Coral Hub`, ((await screen()) || {}).title === 'Connect to Coral Hub');
             await escape();
             // Escape on a pending first launch answers it: the page saves welcome_pending False in a request of its own, which must reach the server BEFORE the next put sets it back to True (two requests in flight can swap on a slow
@@ -360,9 +363,18 @@ async function run() {
             await click('#editions-modal [data-editions="skip"]');
 
             // ── Settings > Coral Hub and remote access reopens it; closing keeps the stored answer ──
+            // Not connected (idle), the pane has one Connect, Coral Hub's own; the phone group's way in is hidden (#25097). The old step clicked that hidden button and its
+            // visibility wait ran out its 5 s each time (task #27586); the screen is reopened from Settings where that button shows, as here while connecting.
+            const vis = sel => `(b => !!b && b.offsetParent !== null)(document.querySelector(${JSON.stringify(sel)}))`;
+            const PHONE_OPEN = '#net-group-phone [data-editions="open"]';
             await load();
-            await ev(`window.showSettingsModal(); true`);
-            await until(`!!document.querySelector('#net-group-phone [data-editions="open"]') && document.querySelector('#net-group-phone [data-editions="open"]').offsetParent !== null`, 'Open Coral on your phone > Connect to Coral Hub');
+            await ev(`(async () => { await window.showSettingsModal('network'); return true; })()`);
+            await until(vis('#settings-cloud [data-cloud="connect"]'), 'Coral Hub and remote access > Connect');
+            check(`${label}: Settings, not connected: one Connect on the pane, Coral Hub's own (the phone group's is hidden, #25097)`, (await ev(vis('#settings-cloud [data-cloud="connect"]'))) && !(await ev(vis(PHONE_OPEN))));
+            await load({ state: 'connecting' });
+            await ev(`(async () => { await window.showSettingsModal('network'); return true; })()`);
+            await until(vis(PHONE_OPEN), 'Open Coral on your phone > Connect to Coral Hub');
+            check(`${label}: Settings, connecting: Open Coral on your phone offers Connect to Coral Hub`, await ev(vis(PHONE_OPEN)));
             await click('#net-group-phone [data-editions="open"]');
             s = await screen();
             check(`${label}: Settings > Coral Hub and remote access reopens it (settings closed)`, !!s && s.title === 'Connect to Coral Hub' && (await ev(`getComputedStyle(document.getElementById('settings-modal')).display === 'none'`)), JSON.stringify(s));
@@ -371,10 +383,12 @@ async function run() {
             check(`${label}: closing a reopened screen keeps the stored answer`, (await settings()).welcome_choice === 'own-hub');
 
             // ── The home section ──
+            await load(); // not connected again (the step above was connecting)
             await showHome(mobile);
             let hm = await home();
             check(`${label}: home section under the launch cards: Coral Hub and Run your own hub (the Mobile QR code card left it, #11414: the QR code is in Settings, by the API key)`, hm.shown && hm.below && JSON.stringify(hm.items) === '["Coral Hub","Run your own hub"]', JSON.stringify(hm));
             await click('#editions-home [data-editions="home-hub"]');
+            await until(`(m => !!m && m.style.display !== 'none')(document.getElementById('editions-modal'))`, 'the screen from the home card'); // a fresh page builds it on the first click
             check(`${label}: home Coral Hub opens Connect to Coral Hub`, ((await screen()) || {}).title === 'Connect to Coral Hub');
             await click('#editions-modal [data-editions="skip"]');
             await click('#editions-home [data-editions="home-own"]');

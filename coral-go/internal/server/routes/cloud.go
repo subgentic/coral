@@ -35,6 +35,12 @@ type CloudHandler struct {
 	// hubShare is the Share dialog's view of Coral Hub sharing (#16109), set by NewHubDropbox; nil: not offered.
 	hubShare func(ctx context.Context, digest string, data []byte) map[string]any
 
+	// remotePull is the Hub's computers and proxy for sharing another computer's file (task #27545), set by SetRemotePull; nil: not offered.
+	// stage keeps the pulled files until their share (made once, under the data folder).
+	remotePull  *RemotePull
+	stage       *remoteStaging
+	stagingOnce sync.Once
+
 	// OfferAtLaunch is config.OffersCloudConnect (#3459), set by the server.
 	OfferAtLaunch bool
 

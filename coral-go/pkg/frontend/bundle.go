@@ -253,6 +253,20 @@ func BuildBundle(static fs.FS, indexHTML []byte) (*Bundle, error) {
 		b.Files[name] = data
 	}
 	b.Lazy, b.LazySkipped = lazyCovered, lazySkipped
+	if split, err := lazyPartition(static, lazy); err == nil {
+		hints := homeHints(static, split)
+		js, mp, err := withPreloads("app.js", b.Files["app.js"], b.Files["app.js.map"], map[string][]string{"app.js": hints})
+		if err == nil {
+			js, mp, err = withGroups(js, mp, split, b.Files)
+		}
+		if err != nil {
+			return nil, err
+		}
+		b.Files["app.js"] = js
+		if len(mp) > 0 {
+			b.Files["app.js.map"] = mp
+		}
+	}
 
 	// 4. The stylesheets, in the shell's order, as one file.
 	if links := StylesheetsInShell(indexHTML); len(links) > 0 {

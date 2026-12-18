@@ -8,6 +8,7 @@ package main
 //	{"verb":"user","text":...}                         a person's turn; id = the entry's uuid
 //	{"verb":"tool","name":...,"command":...,"output":...,"is_error":true,"delay_ms":500}  a tool call, then its result; id = the tool_use id
 //	{"verb":"busy","seconds":30} | {"verb":"idle"}     MOCK_BUSY, and the Escape that ends it (or dismisses a menu)
+//	{"verb":"upload","file":"/abs/path"}               coral-agent artifact upload as this agent (it holds the session token the route needs); id = the coral://artifacts/<digest> link
 //	{"verb":"ask","kind":"question|question-text|permission|dialog","name":...}  the menu and its hooks; id = the tool_use id of the built-in menus
 
 import (
@@ -15,7 +16,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -33,6 +36,7 @@ type controlCommand struct {
 	DelayMS int     `json:"delay_ms"`
 	Seconds float64 `json:"seconds"`
 	Kind    string  `json:"kind"`
+	File    string  `json:"file"`
 }
 
 type controlReply struct {
@@ -144,8 +148,43 @@ func runControl(c controlCommand, tr *transcript) (string, error) {
 		return "", withBox(func(b *inputBox, submit func(string)) { b.feed([]byte{0x1b}, submit) })
 	case "ask":
 		return askControl(c)
+	case "upload":
+		return uploadControl(c.File)
 	}
 	return "", fmt.Errorf("unknown verb %q", c.Verb)
+}
+
+var artifactLink = regexp.MustCompile(`coral://artifacts/[0-9a-f]{64}`)
+
+// uploadControl uploads a file with the agent's own tool, so the server sees the agent's session token (the upload route takes no other caller), and returns the link it prints. The tool is the
+// one on PATH, or the one beside this program (a test run builds them into one folder).
+func uploadControl(file string) (string, error) {
+	if !filepath.IsAbs(file) {
+		return "", errors.New("upload needs the absolute path of a file")
+	}
+	if st, err := os.Stat(file); err != nil || st.IsDir() {
+		return "", fmt.Errorf("upload: %s is not a file", file)
+	}
+	tool, err := exec.LookPath("coral-agent")
+	if err != nil {
+		self, serr := os.Executable()
+		if serr != nil {
+			return "", errors.New("upload: coral-agent is not on PATH")
+		}
+		tool = filepath.Join(filepath.Dir(self), "coral-agent")
+		if _, serr := os.Stat(tool); serr != nil {
+			return "", errors.New("upload: coral-agent is not on PATH or beside the mock")
+		}
+	}
+	out, err := exec.Command(tool, "artifact", "upload", file).CombinedOutput()
+	if link := artifactLink.FindString(string(out)); link != "" {
+		return link, nil
+	}
+	msg := strings.TrimSpace(string(out))
+	if len(msg) > 300 {
+		msg = msg[:300]
+	}
+	return "", fmt.Errorf("upload failed (%v): %s", err, msg)
 }
 
 // askControl types the control line for a menu, so its hooks are those a typed line gives.

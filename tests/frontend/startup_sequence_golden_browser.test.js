@@ -7,6 +7,9 @@ const path = require('node:path');
 const { connect } = require('./agent_view_harness');
 const { compareGolden } = require('./helpers/builder_golden');
 const BASE = require('./test_base').BASE;
+const { ranJs } = require('./helpers/bundle_files');
+// Since the page split (#27297, #27550) most lazy modules are served inside a merged file, so a module's own URL is never requested: wait until each has run.
+const ranAll = names => `Promise.all(${JSON.stringify(names)}.map(n => ${ranJs('${n}').replace("'./${n}'", "'./' + n")})).then(a => a.every(Boolean))`;
 const GOLDEN = path.join(__dirname, 'fixtures', 'startup_sequence_golden.json');
 
 const RECORDER = `(() => {
@@ -65,9 +68,9 @@ const RECORDER = `(() => {
         await Emulation.setDeviceMetricsOverride({ width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
         await waitFor(`window.__coralReady && window.__coralReady.parts && ['liveList', 'liveListLoaded', 'feed', 'history', 'settings'].every(k => window.__coralReady.parts[k])`, 'the page to be ready', 20000); // the five required parts: the two optional ones (inboxListDrawn, hubFrameLoaded) stay false on this page (#12124)
-        await waitFor(`performance.getEntriesByType('resource').some(e => /\\/launch_disclosure\\.js/.test(e.name))`, 'the launch notice module, requested after the first paint', 20000); // the golden keeps it in the list: it is waited for, not dropped, so a slow first paint does not move the list
-        await waitFor(`['status_groups.js', 'hub_indicator.js', 'operator_here.js', 'settings_remote_status.js'].every(n => performance.getEntriesByType('resource').some(e => new URL(e.name).pathname.endsWith('/' + n)))`, 'the other modules the first draw and the start tasks ask for', 20000); // #21634: status_groups.js is asked for by the first list draw, a millisecond after launch_disclosure.js on a fast run; the snapshot was taken between the two and the golden lost it. They are all waited for too.
-        await waitFor(`['data_table_modes.js', 'inbox_row.js', 'goal_task_words.js', 'goal_short.js', 'team_label_link.js', 'agent_link.js', 'more_menu.js'].every(n => performance.getEntriesByType('resource').some(e => new URL(e.name).pathname.endsWith('/' + n)))`, 'the list row modules data_table.js fetches after start', 20000); // task #24716: data_table_modes.js is fetched a tick after start, then inbox_row.js and its imports; the stripped build on CI took the list before agent_link.js was in (task #24744), so the golden waits for the whole chain
+        await waitFor(ranAll(['launch_disclosure.js']), 'the launch notice module, requested after the first paint', 20000); // the golden keeps it in the list: it is waited for, not dropped, so a slow first paint does not move the list
+        await waitFor(ranAll(['status_groups.js', 'hub_indicator.js', 'operator_here.js', 'settings_remote_status.js']), 'the other modules the first draw and the start tasks ask for', 20000); // #21634: status_groups.js is asked for by the first list draw, a millisecond after launch_disclosure.js on a fast run; the snapshot was taken between the two and the golden lost it. They are all waited for too.
+        await waitFor(ranAll(['data_table_modes.js', 'inbox_row.js', 'goal_task_words.js', 'goal_short.js', 'team_label_link.js', 'agent_link.js', 'more_menu.js']), 'the list row modules data_table.js fetches after start', 20000); // task #24716: data_table_modes.js is fetched a tick after start, then inbox_row.js and its imports; the stripped build on CI took the list before agent_link.js was in (task #24744), so the golden waits for the whole chain
         const got = await ev(`(() => {
             const log = window.__boot, text = a => a.join('\\n');
             const i1 = log.findIndex(l => l.startsWith('DOMContentLoaded handler') && l.endsWith('starts')), appStart = log.findIndex((l, i) => i >= i1 && /^fetch|^listen document:|^listen window:/.test(l));
@@ -87,7 +90,7 @@ const RECORDER = `(() => {
         cases['3 window hooks the page defined (sorted)'] = got.hooks.join('\n');
         cases['4 modules requested (sorted, the bundle folder is named by its content hash)'] = got.modules.map(m => m.replace(/^bb\/[0-9a-f]+\//, 'bb/<hash>/')).join('\n');
         await ev(`window.__boot.runIdle?.(); true`);
-        await waitFor(`performance.getEntriesByType('resource').some(e => { const u = new URL(e.name); return u.pathname.endsWith('/review_counts.js'); })`, 'the deferred review-count module', 10000);
+        await waitFor(ranAll(['review_counts.js']), 'the deferred review-count module', 10000);
         await waitFor(`performance.getEntriesByType('resource').some(e => { const u = new URL(e.name); return u.pathname === '/api/team-artifacts' && u.searchParams.get('waiting') === '1'; })`, 'the idle badge count request', 10000);
         const problems = compareGolden(GOLDEN, cases, 'The order the dashboard starts in (before the DOMContentLoaded handlers, the handler span in order, the window hooks, the modules requested), for startup_sequence_golden_browser.test.js. CORAL_UPDATE_GOLDEN=1 rewrites it.');
         if (problems.length) { console.error(problems.join('\n')); process.exitCode = 1; }

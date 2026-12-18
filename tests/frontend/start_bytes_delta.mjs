@@ -81,7 +81,20 @@ export const ACCEPTED_START_CSS = 106343;
 // v2.1.50 gather, #27376 (85b60c4518, Send announced before transport acceptance): +47, measured 397085 (go1.26.11); since 397061: #27247 -40, #27240 -63, #27320 -5, #27362 +85, #27376 +47; #27128, #27273, #27101, #27252, #27260, #27173, #27345, #27356, #27296 and #27324 add 0. Start CSS 105526.
 // Task #27504: Orchestrator approved +47 gz start JS (2026-12-17 15:42Z) for ordering Browse after the lazy Open folder dialog initializes.
 // Against 35ec08be04: 397074 -> 397121 (go1.26.11); start CSS 105523 -> 105523. Remove once main carries it.
-export const ACCEPTED_START_APP = 397121;
+// Task #27517: Orchestrator approved +35 gz start JS (2026-12-17 16:11Z) to preserve a computer menu through redraw before native toggle fires.
+// Against 3e72406597: 397121 -> 397156 (go1.26.11); start CSS 105523 unchanged. Remove once main carries it.
+// Task #27527: Orchestrator approved +40 gz start JS (2026-12-17 17:01Z) for synchronous computer-menu closing before redraw.
+// Against ecca51ad73: 397156 -> 397196 (go1.26.11); start CSS 105523 unchanged. Remove once main carries it.
+// Task #27505: Orchestrator approved +28 gz start JS (2026-12-17 18:32Z) for data_table.js's long press: a lift after 450 ms runs it when the timer is late.
+// Against 31c3e1b8c4: 397121 -> 397149 (go1.26.11); start CSS 105523 -> 105523. Remove once main carries it.
+// Task #27554: Orchestrator approved +117 gz start JS and +9 gz start CSS (2026-12-17 20:06Z) for the file preview's Copy text icon: its copy runs in the press (Safari), so it loads at start.
+// Against 03d62a94c8: 397121 -> 397238 (go1.26.11); start CSS 105523 -> 105532 (under ACCEPTED_START_CSS). Remove once main carries it.
+// Task #27563 (Needs you on a busy board): Orchestrator approved +31 gz start JS (2026-12-17 23:01Z) for caching each question's duplicate key in operator_asks.js (1280 new questions under
+// CPU x4: worst 463-764 ms without it, 397-617 ms with it); measured 397152 on v2.1.50 (go1.26.11); start CSS 105523 unchanged.
+// Task #27434 (page split v2): Orchestrator approved on 2026-12-17 17:21Z raising for the module-to-file map in app.js and the loader that runs a merged module on first use: 395793 (538d5d7738) -> 397978 (+2185, go1.26.11). Start CSS unchanged at 105616; page totals are 1 to 94% smaller.
+// Rebased onto ci/v2150 03d62a94c8 (task #27550): re-measured 397121 -> 399285 (+2164, go1.26.11), inside the approved +2185. Start CSS 105523 -> 105523.
+// Rebased onto release/v2151 4e682ebec1 (task #27695): re-measured 397596 -> 399690 (+2094, go1.26.11), inside the approved +2185. Start CSS 105465 unchanged.
+export const ACCEPTED_START_APP = 399690;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

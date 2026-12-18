@@ -62,11 +62,13 @@ type BoardHealthMonitor struct {
 	landing    *LandingWatch              // the landing alert's view of the repositories (git_poller.go feeds it); nil: the alert has nothing to read
 	devPending map[string][]deviationSaid // per board: the deviation findings the check composed last, said once it is delivered (board_health_deviation.go)
 	// claudeLimit is the limit of a Claude agent, from its transcript (the notice only); nil: none is read.
-	claudeLimit func(ctx context.Context, a AgentInfo, now time.Time) (resets time.Duration, blocked bool)
-	defuse      func(ctx context.Context, project, text string) string                          // stored text a notice quotes, made unable to mention anyone (the board handler's noticeText); set by SetNoticeFns
-	postNotice  func(ctx context.Context, project, sender, text string) (*board.Message, error) // the one place that posts defused text (the board handler's postNotice); set by SetNoticeFns
-	limitHits   map[string]time.Time                                                            // project|session: the last scan that saw this agent blocked by a usage limit, so a hit is posted once (health_limit_notice.go)
-	offShown    map[string][]offBooksShown                                                      // per board: the off-the-books occurrences the check composed last, said once it is delivered (board_health_offbooks.go)
+	claudeLimit    func(ctx context.Context, a AgentInfo, now time.Time) (resets time.Duration, blocked bool)
+	defuse         func(ctx context.Context, project, text string) string                          // stored text a notice quotes, made unable to mention anyone (the board handler's noticeText); set by SetNoticeFns
+	postNotice     func(ctx context.Context, project, sender, text string) (*board.Message, error) // the one place that posts defused text (the board handler's postNotice); set by SetNoticeFns
+	limitHits      map[string]time.Time                                                            // project|session: the last scan that saw this agent blocked by a usage limit, so a hit is posted once (health_limit_notice.go)
+	operatorPrompt func(ctx context.Context, a AgentInfo) string                                   // the kind of Operator-only prompt open on an agent's screen, "" for none (health_operator_prompt.go); nil: none is read
+	promptOpen     map[string]operatorPromptOpen                                                   // project|session: the Needs you item open for an agent's prompt, so it is asked once and closed when the prompt goes
+	offShown       map[string][]offBooksShown                                                      // per board: the off-the-books occurrences the check composed last, said once it is delivered (board_health_offbooks.go)
 }
 
 func NewBoardHealthMonitor(store *board.Store, interval time.Duration, shared ...*jsonl.SessionReader) *BoardHealthMonitor {
@@ -85,6 +87,7 @@ func (m *BoardHealthMonitor) SetAgents(ts *store.TaskStore, rt AgentRuntime, dis
 	m.limit = screenLimit(rt)
 	m.claudeLimit = claudeTranscriptLimit(jsonl.NewSessionReader(m.transcriptReader))
 	m.refused = screenModelRefused(rt)
+	m.operatorPrompt = screenOperatorPrompt(rt)
 	m.deliver = func(ctx context.Context, a AgentInfo, _ string, text string) error {
 		_, err := deliverAutomated(ctx, rt, m.logger, naming.SessionName(a.AgentType, a.SessionID), a.AgentType, a.SessionID, typedHealth(text), "health check", false, false) // what reaches a terminal is the typed form (goal #7)
 		return err
@@ -135,6 +138,7 @@ func (m *BoardHealthMonitor) scan(ctx context.Context) {
 	_, _ = m.store.CloseAsksOfFinishedTasks(ctx) // questions about a finished task leave Needs you (#18714)
 	for _, p := range projects {
 		m.noticeLimitHits(ctx, p.Project, bySession, tick)
+		m.noticeOperatorPrompts(ctx, p.Project, bySession)
 		m.endWaitsOfEndedSessions(ctx, p.Project, bySession) // before the check reads the waits (task #25913)
 		m.checkProject(ctx, p.Project, bySession, tick)
 		m.sweepProject(ctx, p.Project, bySession, tick) // the stale-task sweep, on its own period (#14863)
@@ -464,6 +468,9 @@ func (m *BoardHealthMonitor) idleItems(ctx context.Context, subs []board.Subscri
 		}
 		if _, blocked := m.blockedByLimit(ctx, a); blocked {
 			continue // stopped by a usage limit (the roster says so): it does not need work, it cannot take it
+		}
+		if m.operatorPromptOf(ctx, a) != "" {
+			continue // held at a prompt only the Operator may answer (the roster says so)
 		}
 		idleNoWork[sub.SubscriberID] = true
 		items = append(items, teamhealth.Item{Rank: 2, Age: now.Sub(sig.Since), Agent: teamhealth.Name(sub.SubscriberID),

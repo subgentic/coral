@@ -5,6 +5,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
+const os = require('node:os');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -20,7 +21,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await install(); await coralReady(ev);
         const real = await ev(`(async()=>{
             const post=async(url,body,headers={'Content-Type':'application/json'})=>{const r=await fetch(url,{method:'POST',headers,body:typeof body==='string'?body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(JSON.stringify(data));return data};
-            const a=await post('/api/sessions/launch',{working_dir:'/tmp',agent_type:'terminal',display_name:'Saved regression fixture'});
+            const a=await post('/api/sessions/launch',{working_dir:${JSON.stringify(os.tmpdir())},agent_type:'terminal',display_name:'Saved regression fixture'});
             const name=a.session_name||a.name, sid=a.session_id;
             await post('/api/board/${team}/subscribe',{subscriber_id:'Saved regression fixture',job_title:'Fixture',session_name:name});
             const file=await post('/api/agent/artifacts?session_id='+encodeURIComponent(sid)+'&tag=for+review&question=Review+fixture','saved regression fixture',{'X-Artifact-Name':'real-saved-dismiss-26486.md','X-Artifact-Media-Type':'text/markdown'});

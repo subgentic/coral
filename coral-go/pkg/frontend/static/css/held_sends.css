@@ -9,3 +9,10 @@
 .composer-queued-text[role=button]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (pointer: coarse) { .composer-queued-text[role=button] { min-height: 44px; display: inline-flex; align-items: center; } }
 @media (pointer: coarse) { .composer-queued-cancel { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; } }
+
+/* Only a visible bar reserves space; empty chats keep session/mobile padding. */
+.capture-wrapper.chat-mode #live-history-messages.live-history-center.held-bar-visible { --held-edge: 12px; --held-slot: 44px; padding-bottom: calc(var(--held-edge) + max(var(--held-slot), var(--held-bar-height))); }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .capture-wrapper.chat-mode #live-history-messages.live-history-center.held-bar-visible { --held-edge: 16px; }
+}
+@media (max-height: 500px) { .capture-wrapper.chat-mode #live-history-messages.live-history-center.held-bar-visible { --held-slot: 0px; } }

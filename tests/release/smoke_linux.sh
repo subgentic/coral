@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# smoke_linux.sh: the release smoke of a Linux tarball, like smoke_macos.sh (#5306).
+# smoke_linux.sh: the release smoke of a Linux tarball (#5306).
 #
 #   tests/release/smoke_linux.sh dist/coral-linux-amd64-1.4.130.tar.gz --version 1.4.130
 #   tests/release/smoke_linux.sh coral-linux-arm64-1.4.130.tar.gz [--version V] [--keep]
 #
 # release.yml runs it on each architecture's own native runner right after the tarball is made, so the file that is published is the file that
 # is tested. It unpacks the tarball into a fresh folder and runs the shipped binaries in a fresh HOME and data folder (never ~/.coral), on a random
-# port, with CORAL_CLOUD_URL=off and a stand-in agent CLI (smoke_macos/standin_cli.py, shared with the macOS smoke) instead of a real one. Nothing is
+# port, with CORAL_CLOUD_URL=off and a stand-in agent CLI (smoke_macos/standin_cli.py, shared with update_real.sh) instead of a real one. Nothing is
 # sent anywhere. Every process is stopped by the PID this script recorded; the folder is removed by its own path (--keep leaves it).
 #
 #   1 package    the tarball unpacks inside its folder (no absolute or .. names), holds every program of tests/release/commands.txt, each executable

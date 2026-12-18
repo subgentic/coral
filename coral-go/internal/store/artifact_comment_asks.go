@@ -378,3 +378,9 @@ func (s *SessionStore) ReleaseHeldAsks(ctx context.Context, ids []int64, now tim
 	}
 	return n, nil
 }
+
+// ReplaceHeldBody preserves other comments appended to the same ask and the original hold deadline.
+func (s *SessionStore) ReplaceHeldBody(ctx context.Context, askID int64, old, body string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE artifact_comment_asks SET queued_msg=replace(queued_msg, ?, ?) WHERE id=? AND queued_at IS NOT NULL`, old, body, askID)
+	return err
+}

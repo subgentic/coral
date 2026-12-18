@@ -28,7 +28,7 @@ go build -o bin/coral-coordination-report ./cmd/coral-coordination-report
 | `--until` | string | `""` | Filter events created at or before this RFC3339 timestamp |
 | `--format` | string | `markdown` | Output format: `markdown`, `json`, or `text` |
 | `--output` | string | `""` (stdout) | Output file destination path |
-| `--server` | string | `http://localhost:8420` | Coral HTTP server endpoint |
+| `--server` | string | Coral client URL configuration | Coral HTTP server endpoint; uses the shared client URL lookup (`CORAL_URL`, `CORAL_HOST`/`CORAL_PORT`, or the running Coral record) |
 | `--db` | string | `""` | Path to `messageboard.db` for direct read-only SQLite access |
 | `--threshold` | string | `15m` | Duration threshold for active-without-progress heuristic |
 

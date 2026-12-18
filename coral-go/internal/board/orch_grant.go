@@ -28,6 +28,14 @@ const (
 	MaxOrchMaxPerHour = 100
 	MaxOrchMaxLive    = 50
 	MaxOrchIdleMin    = 120
+	// DefaultOrchMaxTeams and MaxOrchMaxTeams: the teams the seat may have started and not archived at once (#27311, "Start new teams").
+	DefaultOrchMaxTeams = 2
+	MaxOrchMaxTeams     = 5
+	// The defaults of the automations guardrails, and the bound a number setting takes (a day).
+	DefaultAutomationsMax         = 10
+	DefaultAutomationsMinInterval = 5
+	MaxAutomationsMax             = 1000
+	MaxAutomationsMinInterval     = 1440
 )
 
 // Lifecycle kinds in the log.
@@ -44,19 +52,33 @@ type OrchGrant struct {
 	Project     string `json:"project"`
 	Enabled     bool   `json:"enabled"`
 	StopEnabled bool   `json:"stop_enabled"` // separate switch for stop, off by default (#17348)
-	SeatSession string `json:"seat_session,omitempty"`
-	MaxPerHour  int    `json:"max_per_hour"`
-	MaxLive     int    `json:"max_live"`
-	IdleMin     int    `json:"idle_minutes"`
-	SetBy       string `json:"set_by,omitempty"`
-	SetAt       string `json:"set_at,omitempty"`
+	// TeamsEnabled is the switch for starting new teams (#27311): off by default, on upgrade and for every new team (no seed sets it), and only ever on while Enabled is on.
+	TeamsEnabled bool `json:"teams_enabled"`
+	MaxTeams     int  `json:"max_teams"` // teams started by this board and not archived at once, 1 to MaxOrchMaxTeams
+	// ResourcesEnabled lets the seat set a resource's runner fact and prelude and approve or deny its cleanup line, which were the Operator's alone (task #27682, the Operator 2026-12-18:
+	// "you should also be able to set all of the resource queue stuff up"). ON by default, for every team (the Operator's call); it needs the main switch and counts for the seat only.
+	ResourcesEnabled bool `json:"resources_enabled"`
+	// AutomationsEnabled lets the seat make and manage its own team's scheduled jobs and workflows (#27679); off by default, and it counts only while Enabled is on.
+	AutomationsEnabled bool `json:"automations_enabled"`
+	// The guardrails of the switch above are settings, not rules (#27679, the Operator): how many automations the seat may hold (0: no limit), the least minutes between two runs of one it makes (0: none),
+	// and whether a shell step it adds waits for the Operator's approval of its exact text (off: the seat may put shell steps in its own team's workflows).
+	AutomationsMax                int    `json:"automations_max"`
+	AutomationsMinIntervalMin     int    `json:"automations_min_interval"`
+	AutomationsShellNeedsApproval bool   `json:"automations_shell_needs_approval"`
+	SeatSession                   string `json:"seat_session,omitempty"`
+	MaxPerHour                    int    `json:"max_per_hour"`
+	MaxLive                       int    `json:"max_live"`
+	IdleMin                       int    `json:"idle_minutes"`
+	SetBy                         string `json:"set_by,omitempty"`
+	SetAt                         string `json:"set_at,omitempty"`
 }
 
 // ErrOrchGrantInvalid: a value outside its bounds, or a switch turned on with no seat.
 var ErrOrchGrantInvalid = errors.New("the grant is not valid")
 
 func defaultOrchGrant(project string) OrchGrant {
-	return OrchGrant{Project: project, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin}
+	return OrchGrant{Project: project, ResourcesEnabled: true, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin, MaxTeams: DefaultOrchMaxTeams,
+		AutomationsMax: DefaultAutomationsMax, AutomationsMinIntervalMin: DefaultAutomationsMinInterval, AutomationsShellNeedsApproval: true}
 }
 
 func (s *Store) ensureOrchSchema(ctx context.Context) error {
@@ -82,6 +104,14 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 			at      TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_board_lifecycle_project ON board_lifecycle_log(project, at)`,
+		// Which team started which (#27311): one row per team an Orchestrator started. A team has one parent. The row is the record of who started it and what the parent's cap counts.
+		`CREATE TABLE IF NOT EXISTS board_team_child (
+			child        TEXT PRIMARY KEY,
+			parent       TEXT NOT NULL,
+			seat_session TEXT NOT NULL DEFAULT '',
+			at           TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_board_team_child_parent ON board_team_child(parent)`,
 		// The manager's private mark on an artifact (#11457): a guide never reads it, whatever board it is on. Keyed by the artifact's digest alone: the mark follows the content.
 		// A clash between two people's directions on one target (#11457, S6): the ask Coral put to the Operator for it. While that ask is open, the same target is not filed again.
 		`CREATE TABLE IF NOT EXISTS board_clashes (
@@ -108,6 +138,19 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN stop_enabled INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		log.Printf("board: ALTER board_orch_grant ADD stop_enabled: %v", err)
 	}
+	for _, col := range []string{
+		`ALTER TABLE board_orch_grant ADD COLUMN teams_enabled INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE board_orch_grant ADD COLUMN max_teams INTEGER NOT NULL DEFAULT 2`,
+		`ALTER TABLE board_orch_grant ADD COLUMN automations_enabled INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE board_orch_grant ADD COLUMN automations_max INTEGER NOT NULL DEFAULT 10`,
+		`ALTER TABLE board_orch_grant ADD COLUMN automations_min_interval INTEGER NOT NULL DEFAULT 5`,
+		`ALTER TABLE board_orch_grant ADD COLUMN automations_shell_approval INTEGER NOT NULL DEFAULT 1`,
+		`ALTER TABLE board_orch_grant ADD COLUMN resources_enabled INTEGER NOT NULL DEFAULT 1`,
+	} {
+		if _, err := s.db.ExecContext(ctx, col); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			log.Printf("board: %s: %v", col, err)
+		}
+	}
 	return nil
 }
 
@@ -116,23 +159,35 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, error) {
 	g := defaultOrchGrant(project)
 	var row struct {
-		Enabled     int    `db:"enabled"`
-		StopEnabled int    `db:"stop_enabled"`
-		SeatSession string `db:"seat_session"`
-		MaxPerHour  int    `db:"max_per_hour"`
-		MaxLive     int    `db:"max_live"`
-		IdleMin     int    `db:"idle_min"`
-		SetBy       string `db:"set_by"`
-		SetAt       string `db:"set_at"`
+		Enabled            int    `db:"enabled"`
+		StopEnabled        int    `db:"stop_enabled"`
+		TeamsEnabled       int    `db:"teams_enabled"`
+		MaxTeams           int    `db:"max_teams"`
+		AutomationsEnabled int    `db:"automations_enabled"`
+		AutoMax            int    `db:"automations_max"`
+		AutoMinInterval    int    `db:"automations_min_interval"`
+		AutoShellApproval  int    `db:"automations_shell_approval"`
+		Resources          int    `db:"resources_enabled"`
+		SeatSession        string `db:"seat_session"`
+		MaxPerHour         int    `db:"max_per_hour"`
+		MaxLive            int    `db:"max_live"`
+		IdleMin            int    `db:"idle_min"`
+		SetBy              string `db:"set_by"`
+		SetAt              string `db:"set_at"`
 	}
-	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
+	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, teams_enabled, max_teams, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, nil
 	}
 	if err != nil {
 		return g, err
 	}
-	g.Enabled, g.StopEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.StopEnabled != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
+	g.TeamsEnabled, g.MaxTeams = row.TeamsEnabled != 0 && row.Enabled != 0, row.MaxTeams // never on without the main switch, whatever a row says
+	if g.MaxTeams < 1 || g.MaxTeams > MaxOrchMaxTeams {
+		g.MaxTeams = DefaultOrchMaxTeams
+	}
+	g.AutomationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, g.AutomationsShellNeedsApproval = row.AutomationsEnabled != 0, row.AutoMax, row.AutoMinInterval, row.AutoShellApproval != 0
+	g.Enabled, g.StopEnabled, g.ResourcesEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.StopEnabled != 0, row.Resources != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
 	return g, nil
 }
 
@@ -141,6 +196,15 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	g.SeatSession = strings.TrimSpace(g.SeatSession)
 	if g.MaxPerHour < 1 || g.MaxPerHour > MaxOrchMaxPerHour || g.MaxLive < 1 || g.MaxLive > MaxOrchMaxLive || g.IdleMin < 1 || g.IdleMin > MaxOrchIdleMin {
 		return fmt.Errorf("%w: caps out of range", ErrOrchGrantInvalid)
+	}
+	if g.MaxTeams == 0 {
+		g.MaxTeams = DefaultOrchMaxTeams
+	}
+	if g.MaxTeams < 1 || g.MaxTeams > MaxOrchMaxTeams {
+		return fmt.Errorf("%w: teams at once out of range", ErrOrchGrantInvalid)
+	}
+	if g.AutomationsMax < 0 || g.AutomationsMax > MaxAutomationsMax || g.AutomationsMinIntervalMin < 0 || g.AutomationsMinIntervalMin > MaxAutomationsMinInterval {
+		return fmt.Errorf("%w: automations limits out of range", ErrOrchGrantInvalid)
 	}
 	if g.Enabled && g.SeatSession == "" {
 		return fmt.Errorf("%w: a seat is required to turn it on", ErrOrchGrantInvalid)
@@ -153,9 +217,25 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	if g.StopEnabled {
 		stopEnabled = 1
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
-		g.Project, enabled, stopEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
+	resources := 0
+	if g.ResourcesEnabled {
+		resources = 1
+	}
+	teamsEnabled := 0
+	if g.TeamsEnabled && g.Enabled { // starting teams needs the main switch: with it off the switch is stored off
+		teamsEnabled = 1
+	}
+	automationsEnabled := 0
+	if g.AutomationsEnabled {
+		automationsEnabled = 1
+	}
+	shellApproval := 0
+	if g.AutomationsShellNeedsApproval {
+		shellApproval = 1
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, teams_enabled, max_teams, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, teams_enabled = excluded.teams_enabled, max_teams = excluded.max_teams, automations_enabled = excluded.automations_enabled, automations_max = excluded.automations_max, automations_min_interval = excluded.automations_min_interval, automations_shell_approval = excluded.automations_shell_approval, resources_enabled = excluded.resources_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
+		g.Project, enabled, stopEnabled, teamsEnabled, g.MaxTeams, automationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, shellApproval, resources, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
 	return err
 }
 
@@ -200,7 +280,7 @@ func (s *Store) SeedOrchGrantOff(ctx context.Context, project string) error {
 	if project == "" {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, 0, 0, '', ?, ?, ?, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, 0, 0, 0, '', ?, ?, ?, ?, ?)
 		ON CONFLICT(project) DO NOTHING`, project, DefaultOrchMaxPerHour, DefaultOrchMaxLive, DefaultOrchIdleMin, NotOperatorLaunchSetBy, nowUTC())
 	return err
 }
@@ -306,4 +386,84 @@ func (s *Store) LifecycleLog(ctx context.Context, project string, limit int) ([]
 	var rows []LifecycleEntry
 	err := s.reader().SelectContext(ctx, &rows, `SELECT id, project, kind, actor, target, status, note, at FROM board_lifecycle_log WHERE project = ? ORDER BY id DESC LIMIT ?`, project, limit)
 	return rows, err
+}
+
+// The record of which team started which (#27311). A team an Orchestrator starts has ONE parent, written in the same statement that reserves the parent's slot, so two requests at once cannot both pass the cap.
+var (
+	// ErrTeamLimit: the parent already has its limit of teams it started that are not archived.
+	ErrTeamLimit = errors.New("this team has already started as many teams as the Operator allows")
+	// ErrTeamChildExists: the team already has a parent (or is itself recorded); a team is started once.
+	ErrTeamChildExists = errors.New("that team was already started by a team")
+)
+
+// TeamChild is one row: child was started by parent, from the session seat_session.
+type TeamChild struct {
+	Child       string `db:"child" json:"child"`
+	Parent      string `db:"parent" json:"parent"`
+	SeatSession string `db:"seat_session" json:"seat_session,omitempty"`
+	At          string `db:"at" json:"at"`
+}
+
+// ReserveTeamChild records that parent starts child, only while parent has fewer than max teams it started that are not archived: the count and the write are ONE statement. An archived child frees its slot; a
+// removed child's row is deleted with it. The slot is held until ReleaseTeamChild (the launch failed before any agent started) or for good.
+func (s *Store) ReserveTeamChild(ctx context.Context, parent, child, seatSession string, max int) error {
+	parent, child = strings.TrimSpace(parent), strings.TrimSpace(child)
+	if parent == "" || child == "" || parent == child || max < 1 {
+		return fmt.Errorf("%w: a parent, a different child and a limit of one or more are needed", ErrOrchGrantInvalid)
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO board_team_child (child, parent, seat_session, at)
+		SELECT ?, ?, ?, ?
+		WHERE (SELECT COUNT(*) FROM board_team_child WHERE parent = ? AND child NOT IN (SELECT project FROM board_settings WHERE key = 'archived' AND value = 'true')) < ?
+		ON CONFLICT(child) DO NOTHING`, child, parent, seatSession, nowUTC(), parent, max)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		var exists int
+		if err := s.reader().GetContext(ctx, &exists, `SELECT COUNT(*) FROM board_team_child WHERE child = ?`, child); err == nil && exists > 0 {
+			return ErrTeamChildExists
+		}
+		return ErrTeamLimit
+	}
+	return nil
+}
+
+// ReleaseTeamChild frees a slot reserved for child: the launch failed before it made anything.
+func (s *Store) ReleaseTeamChild(ctx context.Context, child string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM board_team_child WHERE child = ?`, child)
+	return err
+}
+
+// TeamParent is the team that started child; ok is false for a team the Operator made.
+func (s *Store) TeamParent(ctx context.Context, child string) (parent string, ok bool, err error) {
+	err = s.reader().GetContext(ctx, &parent, `SELECT parent FROM board_team_child WHERE child = ?`, child)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return parent, err == nil, err
+}
+
+// TeamChildrenSince are the linked teams started at or after since, oldest first, archived ones left out.
+func (s *Store) TeamChildrenSince(ctx context.Context, since time.Time) ([]TeamChild, error) {
+	var rows []TeamChild
+	err := s.reader().SelectContext(ctx, &rows, `SELECT child, parent, seat_session, at FROM board_team_child
+		WHERE at >= ? AND child NOT IN (SELECT project FROM board_settings WHERE key = 'archived' AND value = 'true') ORDER BY at, child`, since.UTC().Format(timefmt.Layout))
+	return rows, err
+}
+
+// TeamChildren are the teams parent started, oldest first, archived ones included.
+func (s *Store) TeamChildren(ctx context.Context, parent string) ([]TeamChild, error) {
+	var rows []TeamChild
+	err := s.reader().SelectContext(ctx, &rows, `SELECT child, parent, seat_session, at FROM board_team_child WHERE parent = ? ORDER BY at, child`, parent)
+	return rows, err
+}
+
+// OrchSeatMayDefineResources reports whether sessionID is the seat of project's grant with the main switch and the resources switch on (task #27682): the one session that may set a resource's runner
+// fact and prelude and decide its cleanup line besides the Operator. Fail closed: no row, no seat, a switch off or a read error all answer false.
+func (s *Store) OrchSeatMayDefineResources(ctx context.Context, project, sessionID string) bool {
+	if project == "" || strings.TrimSpace(sessionID) == "" {
+		return false
+	}
+	g, err := s.GetOrchGrant(ctx, project)
+	return err == nil && g.Enabled && g.ResourcesEnabled && g.SeatSession != "" && g.SeatSession == sessionID
 }

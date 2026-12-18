@@ -20,8 +20,8 @@ async function readGoalLimited(run) {
 }
 const views = new WeakMap();
 const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
-// a phone's Sort and Group: the key ("Sort: ") goes when the row is too narrow (css @container atc-row), the value stays, the name is whole (task #27475)
-const keyed = (key, value, run, cls) => { /* the key, then the value: a phone's row puts the value first (order) and lays it out right to left, so the key is the one that drops to the clipped second line when the row has no room for it (task #27475) */ const b = button('', run, cls + ' atc-keyed'); const box = el('span', 'atc-in'); box.append(el('span', 'atc-key', key), el('span', 'atc-val', value)); b.append(box); b.setAttribute('aria-label', key + value); b.title = key + value; return b; };
+// On phones the value comes first in a reversed flex row. When space runs out, the key wraps to a clipped second line. The accessible name stays whole (#27475).
+const keyed = (key, value, run, cls) => { const b = button('', run, cls + ' atc-keyed'); const box = el('span', 'atc-in'); box.append(el('span', 'atc-key', key), el('span', 'atc-val', value)); b.append(box); b.setAttribute('aria-label', key + value); b.title = key + value; return b; };
 const status = (words, review = 'To review') => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:review,tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
 const sizeWords = n => { const b = Number(n); return n == null || !Number.isFinite(b) ? '' : b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`; }; // inbox mock v4: 48 KB, 1.2 MB (task #22620)
 const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.test(item.media_type || '') ? 'image' : /csv|spreadsheet/.test(item.media_type || '') ? 'table' : 'doc';
@@ -122,11 +122,13 @@ function wirePress(v) {
     const cancel=()=>{clearTimeout(timer);timer=null;from=null;};
     v.list.addEventListener('pointerdown',e=>{
         cancel();if(e.pointerType!=='touch'||!isPhoneLayout()||e.target.closest('[data-ir-own], [data-ir-ctl]:not([data-ir-ctl=open])'))return;
-        const row=e.target.closest('.ir-row[data-key]');if(!row)return;from={x:e.clientX,y:e.clientY};
-        timer=setTimeout(()=>{timer=null;if(!row.isConnected||!v.list.contains(row))return;v.press?.(row.dataset.key);
+        const row=e.target.closest('.ir-row[data-key]');if(!row)return;
+        const hold=()=>{timer=null;if(!row.isConnected||!v.list.contains(row))return;v.press?.(row.dataset.key);
             const mute=e=>{e.preventDefault();e.stopImmediatePropagation();};document.addEventListener('click',mute,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',mute,true),800);
-        },450);
+        };
+        from={x:e.clientX,y:e.clientY,at:e.timeStamp,hold};timer=setTimeout(hold,450);
     });
+    v.list.addEventListener('pointerup',e=>{if(timer&&from&&e.timeStamp-from.at>=450){clearTimeout(timer);from.hold();}});// a finger held 450 ms is a long press even when the timer is late: a loaded phone can run it after the lift (task #27505)
     v.list.addEventListener('pointermove',e=>{if(from&&Math.hypot(e.clientX-from.x,e.clientY-from.y)>8)cancel();});
     v.list.addEventListener('pointerup',cancel);v.list.addEventListener('pointercancel',cancel);
 }

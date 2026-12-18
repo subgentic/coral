@@ -15,14 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The real upgrade from the previous release, on a native Linux runner (tests/release/upgrade_linux.sh sets these from the two release tarballs):
+// The real upgrade from the previous release, on a native Linux runner (set these by hand from the two release tarballs; update_real_linux.sh is the chain CI runs):
 // the previous release is unpacked into a folder of its own, the new release's tarball goes through the real Build (strict unpack), the real ELF
 // and machine checks and the real new coral's --version, then the real atomic exchange and the rollback. Skipped without them. Coral is not
 // started (a CI runner has no service for it).
 func TestRealLinuxUpgradeFromThePreviousRelease(t *testing.T) {
 	oldTar, newTar, version := os.Getenv("CORAL_APPLY_OLD_TARBALL"), os.Getenv("CORAL_APPLY_NEW_TARBALL"), os.Getenv("CORAL_APPLY_NEW_VERSION")
 	if oldTar == "" || newTar == "" || version == "" {
-		t.Skip("set CORAL_APPLY_OLD_TARBALL, CORAL_APPLY_NEW_TARBALL and CORAL_APPLY_NEW_VERSION (tests/release/upgrade_linux.sh)")
+		t.Skip("set CORAL_APPLY_OLD_TARBALL, CORAL_APPLY_NEW_TARBALL and CORAL_APPLY_NEW_VERSION to the two release tarballs")
 	}
 	if runtime.GOOS != "linux" {
 		t.Skip("a Linux test")

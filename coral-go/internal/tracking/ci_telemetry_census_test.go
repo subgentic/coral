@@ -46,7 +46,7 @@ func truthy(v string) bool {
 
 // startsCoral matches a command that runs a Coral executable or a Coral-starting runner. It is applied
 // per non-comment line, so a reference in a comment or a string does not count.
-var startsCoral = regexp.MustCompile(`coral-tray|coral-board|coral-agent|launch-coral|(\./|/|\$[A-Za-z_{][A-Za-z_}]*/)coral([ "']|$)|--encryption-self-test|run_cdp_suites|operator_cli_smoke|smoke_standard|smoke_windows|run_agent_tasks|go run \./cmd/coral`)
+var startsCoral = regexp.MustCompile(`coral-tray|coral-board|coral-agent|launch-coral|(\./|/|\$[A-Za-z_{][A-Za-z_}]*/)coral([ "']|$)|--encryption-self-test|run_cdp_suites|smoke_standard|smoke_windows|run_agent_tasks|go run \./cmd/coral`)
 
 // notAStarter are files that match startsCoral but do not start a Coral that could send: each is here
 // with the reason. The census checks every OTHER matching file; a new starter is not allowlisted, so it
@@ -74,6 +74,7 @@ var notAStarter = map[string]string{
 	// The real-machine egress check for `coral machine` droplets: it matches startsCoral only through "install -d /etc/coral" (a folder), runs nftables and curl as a throwaway user, and starts no Coral at all.
 	"tools/machine-egress-check.sh":           "checks a droplet's nftables egress block with curl as a non-root user; it creates /etc/coral as a folder and starts no Coral",
 	"tools/make_windows_icon.py":              "icon generator",
+	"tools/devops/notes-commit.sh":            "makes the release notes commit; it then runs file-flake-tasks.sh, which files flake tasks with coral-board task add (task #27573); the text names coral-board (it matches startsCoral); starts no Coral",
 	"tools/devops/windows-suite-durations.py": "reads windows-tests run logs (saved with gh) and prints the median time of each CDP suite; the name run_cdp_suites is in its text; it runs no process and starts no Coral",
 
 	// Reads run_cdp_suites.mjs as text to check that it takes each suite's limit from suite_timeout.mjs; runs no process at all.
@@ -88,8 +89,6 @@ var notAStarter = map[string]string{
 	"tests/pi/pi_delivery_e2e.mjs":         "runs real Pi with the hook program against a stand-in Coral (its own HTTP server); the notice it asserts names the coral-board command (it matches startsCoral); starts no Coral",
 
 	// The release screenshot runner's board client (#11216): it runs the coral-board and coral-agent CLIs (which name a Coral in the match) against the run's own server, which run.sh starts with CORAL_TELEMETRY_DISABLED=1 (and seed.mjs puts in every child's environment); a CLI sends nothing itself.
-	"tests/release/screens/publish.mjs": "runs coral-board and coral-agent against the run's own server (started with CORAL_TELEMETRY_DISABLED=1 by run.sh); a CLI call sends no telemetry",
-	"tests/release/screens/stubs.mjs":   "the run's stand-in CLIs and the coral-board/coral-agent calls it makes against the run's own server (started with CORAL_TELEMETRY_DISABLED=1 by run.sh); starts no sender of its own",
 
 	// Checks the words of the phone dialog; the text "/coral setup-code/" is a regular expression it asserts is absent, not a command.
 	"tests/frontend/mobile_words.test.mjs": "imports mobile_words.js and checks its strings; '/coral setup-code/' is a regex pattern in an assertion (it matches startsCoral), starts no Coral",

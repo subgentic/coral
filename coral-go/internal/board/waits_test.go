@@ -146,29 +146,6 @@ func TestResolveMatchingTaskWaits(t *testing.T) {
 	assert.Equal(t, "resolved", matched[0].Status)
 }
 
-func TestResolveMatchingCommitWaits(t *testing.T) {
-	tmp := t.TempDir()
-	s, err := NewStoreWithKey(filepath.Join(tmp, "board.db"), "")
-	require.NoError(t, err)
-	defer s.Close()
-	ctx := context.Background()
-
-	// Register wait for commit 45cc813d
-	_, err = s.RegisterWait(ctx, "proj", "Music SFX director", "sess-music", "commit", "45cc813d", "waiting for landing", time.Hour)
-	require.NoError(t, err)
-
-	// Unrelated commit does not match
-	matched, err := s.ResolveMatchingCommitWaits(ctx, "proj", "abcdef123456")
-	require.NoError(t, err)
-	assert.Empty(t, matched)
-
-	// Matching commit (even full 40-char SHA) matches
-	matched, err = s.ResolveMatchingCommitWaits(ctx, "proj", "45cc813d9876543210fedcba")
-	require.NoError(t, err)
-	require.Len(t, matched, 1)
-	assert.Equal(t, "resolved", matched[0].Status)
-}
-
 func TestRegisteredWait_Expiration(t *testing.T) {
 	tmp := t.TempDir()
 	s, err := NewStoreWithKey(filepath.Join(tmp, "board.db"), "")

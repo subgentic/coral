@@ -453,11 +453,13 @@ func TestGoalSeqMovesOnGoalAndLinkedTaskChangesOnly(t *testing.T) {
 	moved("a goal edit")
 	plain, err := s.CreateTask(ctx, "team", "plain", "", "medium", "Lead")
 	require.NoError(t, err)
+	moved("a task with no goal made: the no-goal count")
 	_, err = s.ClaimTask(ctx, "team", "Dev", plain.ID)
 	require.NoError(t, err)
+	still("a task with no goal claimed: the count is the same")
 	_, err = s.CompleteTask(ctx, "team", plain.ID, "Dev", nil)
 	require.NoError(t, err)
-	still("a task with no goal changes without moving it")
+	moved("a task with no goal completed: the no-goal count")
 	linked, err := s.CreateTaskWithOpts(ctx, "team", "linked", "", "medium", "Lead", &CreateTaskOpts{GoalID: &g.ID})
 	require.NoError(t, err)
 	moved("a task made under the goal")
@@ -508,6 +510,7 @@ func TestGoalsSchemaIsIdempotentAndUpgradesAnOldDatabase(t *testing.T) {
 	for _, ddl := range []string{
 		`DROP TRIGGER board_goal_record_task_move`, `DROP TRIGGER board_goal_departed_board_refresh`, `DROP TABLE board_goal_task_moves`, // reconstruct a genuinely pre-move-history database
 		`DROP TRIGGER board_tasks_goal_seq_insert`, `DROP TRIGGER board_tasks_goal_seq_state`, `DROP TRIGGER board_tasks_goal_seq_move`, `DROP TRIGGER board_tasks_goal_seq_delete`, // the task triggers, as #7355 split the update one
+		`DROP TRIGGER board_tasks_nogoal_seq_insert`, `DROP TRIGGER board_tasks_nogoal_seq_state`, `DROP TRIGGER board_tasks_nogoal_seq_delete`,
 		`DROP TRIGGER board_goals_seq_insert`, `DROP TRIGGER board_goals_seq_update`, `DROP TRIGGER board_goals_seq_closed`, `DROP TRIGGER board_goals_seq_reopened`, `DROP TRIGGER board_goals_seq_delete`, `DROP TRIGGER board_goals_uid_immutable`, `DROP TRIGGER boards_board_uid_immutable`,
 		`DROP INDEX idx_board_tasks_goal_status`, `DROP INDEX idx_boards_board_uid`, `DROP INDEX idx_board_goals_uid`, `DROP INDEX idx_board_goals_board`, `DROP INDEX idx_board_goal_events_board`,
 		// the goal-requests tables (#7361) are newer than this old database: it has none of them, and their triggers read board_goal_meta

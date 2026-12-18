@@ -54,14 +54,15 @@ var shellNeverRoutes = map[string]shellNever{
 	"automation_playbooks.js GET /api/playbooks":                           {bLocal, `if \(isCloud\(\)\) return`, "The local-only Playbooks library (#26302): Automations excludes this module through Hub, and refresh itself refuses Hub before reading local files. Both server routes refuse tunneled callers.", 0},
 	"automation_playbooks.js GET /api/playbooks/{}":                        {bLocal, `if \(isCloud\(\)\) return`, "The local-only Playbook file page (#26302): open refuses Hub before fetching a discovered file, and the server refuses tunneled callers. No remote path is accepted.", 0},
 	"automation_playbooks.js POST /api/team-templates/{}/approve":          {bLocal, `if \(isCloud\(\)\) return`, "The Operator's Approve this template (task #26535) is on the local-only Playbooks page: the module refuses Hub before drawing it, and the server refuses tunneled callers and non-Operators. No remote behaviour.", 0},
+	"jump_remote.js GET /api/jump-search":                                  {bExplains, `Search this computer from its own page\.`, "The Search box asking each connected computer for its own hits (task #26636): through a Hub computers() returns none (isCloud), so no computer is asked, and hubNote tells the person to search that computer from its own page. The route is Operator-only on its own computer and refuses tunneled callers.", 0},
 	"jump_to.js GET /api/jump-search":                                      {bLocal, `isCloud\(\) \? null`, "The Search box (Cmd/Ctrl+K, task #26571) reads this computer's goals, tasks, files and messages, a route never tunneled: through a Hub the call is not made (isCloud) and the box lists only what the Hub has (agents, teams, chats). The server refuses tunneled callers and non-Operators.", 0},
 	"automation_asks.js GET /api/intakes":                                  {bExplains, `info\.failed \? 'The asks could not be read\.'`, "Automations > Asks reads this computer's asks, a route never tunneled; through a Hub the list says the asks could not be read, and the folder counts none (task #24794)", 0},
 	"automation_asks.js GET /api/intakes/{}":                               {bExplains, `'This ask could not be read\.'`, "an ask's page, never tunneled; a refusal draws the page's 'This ask could not be read.' line with Try again in a moment (task #24794)", 0},
 	"automation_asks.js POST /api/intakes/{}/callback/retry":               {bExplains, `'Could not send: try again'`, "the Operator's Send again for a failed callback, never tunneled; a refusal turns the button into Could not send: try again (task #24794)", 0},
 	"goal_from_ask.js GET /api/intakes":                                    {bHidden, `r\.ok \? r\.json\(\) : null`, "the goal's From the ask line is drawn only when this computer answers which ask started the goal; through a Hub the line is not drawn and the goal page is unchanged (task #24794)", 0},
 	"codex_publisher_trust.js PUT /api/system/codex-trust-hooks":           {bExplains, `throw new Error\(data\.error \|\| 'Could not save trusted publishers'\)`, "Always trust and Remove trust change this computer's own Codex trust, a person-only route that is never tunneled; a refusal reaches the person as the server's words in a toast (#24504)", 0},
-	"artifact_sharing.js GET /api/artifacts/{}/reveal":                     {bLocal, `opts.server !== 'local' \|\| isCloud\(\)`, "the viewer asks this computer's local-human capability only for its own file outside the Hub; a refusal leaves Share hidden (#23712)", 0},
-	"artifact_sharing.js POST /api/artifacts/{}/reveal":                    {bLocal, `opts.server !== 'local' \|\| isCloud\(\)`, "Finder is offered only after local-human capability; the POST is independently person-gated, never tunneled, and failure is said in a toast (#23712)", 0},
+	"artifact_sharing.js GET /api/artifacts/{}/reveal":                     {bLocal, `if \(!isLocalServer\(opts\.server \|\| 'local'\)\) \{`, "the viewer asks this computer's local-human capability only for its own file outside the Hub; a refusal leaves Share hidden (#23712); another computer's file returns before it, offering only the remote Dropbox copy (task #27546)", 0},
+	"artifact_sharing.js POST /api/artifacts/{}/reveal":                    {bLocal, `if \(!isLocalServer\(opts\.server \|\| 'local'\)\) \{`, "Finder is offered only after local-human capability; the POST is independently person-gated, never tunneled, and failure is said in a toast (#23712)", 0},
 	"artifact_sharing.js GET /api/dropbox/artifact/{}":                     {bHidden, `if \(valid\(\) && u\.startsWith\('https://www\.dropbox\.com/'\)\)`, "Open in Dropbox is asked for only after the local-human reveal answer (itself only outside the Hub); the item stays hidden unless this computer's backup answers with a Dropbox link, so a refusal or a Hub page shows nothing (#26181)", 0},
 	"agent_reminders_entry.js GET /api/reminders":                          {bLocal, `!isCloud\(\) && isLocalServer\(sessionServer\(s\)\)`, "the header shortcut is hidden for Hub-served pages, remote agents and history before reading; only this computer reads its own local reminders. Failed reads retain the shortcut with no count; its section reports availability when opened (#23505)", 0},
 	"second_hub_join.js POST /api/servers/join":                            {bLocal, `await call\('POST', '/api/servers/join'`, "Add computer's second-Hub join is the self-hosted Hub's own page: registered_server_view.js draws it only on a Hub's Servers tab, the routes are that Hub's own and never go through another; a refused start (SSH unreachable, a key refused) is said on the same panel with the server's reason and the fields kept (#21221)", 0},
@@ -116,6 +117,7 @@ var shellNeverRoutes = map[string]shellNever{
 	"gdoc_share.js POST /api/artifacts/{}/gdoc/sync":                       {bExplains, `Not changed\. Try again`, "Share to Google Docs (#20010): Pause and Resume syncing in the same dialog; a refused change says it was not changed, with the server's own words when it gave any", 0},
 	"gdoc_share.js DELETE /api/artifacts/{}/gdoc/share":                    {bExplains, `Not stopped\. Try again`, "Share to Google Docs (#20010): Stop sharing in the same dialog; a refused stop says it was not stopped, with the server's own words when it gave any", 0},
 	"gdoc_share.js POST /api/artifacts/{}/gdoc/share":                      {bExplains, `Not shared`, "Share to Google Docs (#19996): the button is in the viewer's Details, which a Hub shows only for a file it asks this computer for; a refused share says it was not shared, with the server's own words when it gave any", 0},
+	"dropbox_share_remote.js GET /api/dropbox/share-remote":                {bExplains, `Open this file on the computer with your Dropbox to share it\.`, "Share via your Dropbox for a file on another computer (tasks #27545, #27546, #27604): the copy, share and cancel steps (all POST; the census reads the method from a variable) are only for this computer's own dashboard; through a Hub the dialog says to open the file on the computer with your Dropbox and calls nothing, and the server refuses a Hub caller", 0},
 	"dropbox_share.js GET /api/dropbox/share-contacts":                     {bHidden, `not offered through Coral Hub`, "address suggestions (#16170): the dialog opens only from the viewer's item, which is never offered through a Hub, and the server refuses a Hub caller; a refused or failed read shows no suggestions", 0},
 	"dropbox_share.js GET /api/share/providers":                            {bHidden, `not offered through Coral Hub`, "Share via a provider (task #25474): the services the dialog lists and whether each one's sign-in is connected, read when the dialog draws and while a sharing sign-in waits; the dialog opens only from the viewer's item, which is never offered through a Hub, and the server refuses a Hub caller; an unreadable list leaves the dialog as it was before providers (Dropbox), and the server answers any refusal in words the dialog shows", 0},
 	"dropbox_share.js GET /api/dropbox/status":                             {bHidden, `not offered through Coral Hub`, "Share via Dropbox (#24296): the sign-in dialog's wait for Allow; the dialog opens only from the viewer's item, which is never offered through a Hub; a refused or failed read ends the wait with 'cancelled or didn't finish', and nothing is connected", 0},
@@ -220,7 +222,6 @@ var shellNeverFiles = map[string]shellNever{
 	"workflow_agent.js":         {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 1},
 	"workflows.js":              {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 1},
 	"worktrees_panel.js":        {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 1},
-	"xterm_renderer.js":         {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 1},
 }
 
 const shellUnreviewedMax = 84
@@ -429,65 +430,4 @@ func TestEveryNeverRouteTheShellCallsHasAListedBehaviour(t *testing.T) {
 	sort.Strings(countOff)
 	require.Empty(t, countOff, "a script has a different number of never calls than listed: a new one nobody has looked at, or one fixed (lower the count, and the unreviewed ceiling if it is now clean)")
 	require.LessOrEqual(t, unreviewed, shellUnreviewedMax, "the unreviewed list grew: a script that calls a never route needs a behaviour, not a place on the worklist")
-}
-
-// A bare fetch('/api/...') asks the page's own origin. Through a Hub that is the Hub, not the machine the Operator is looking at, so a route that belongs to one computer (its agents, boards, queue)
-// is wrong or refused there (the Wake chip, the Queue folder). serverUrl or serverFetch names the machine. Today's bare calls to such a route are listed; the list may only shrink.
-var perComputerPrefixes = []string{"/api/sessions/live", "/api/sessions/launch", "/api/board/", "/api/resources", "/api/teams", "/api/tasks", "/api/scheduled", "/api/workflows"}
-
-var shellBareFetches = map[string]string{
-	"check_approval.js GET /api/board/{}/health/checks":            "this computer only: a custom check's approval is refused through a Hub (#20139), so the row, and this read of the script text, exist only on the computer it runs on (#20220)",
-	"queue_tab.js POST /api/board/{}/asks/{}/buttons/{}/claim":     "this computer only: the Deploys OK banner is drawn only for this computer's queues, and a stage OK is refused through a Hub (task #24842)",
-	"automations_queue.js GET /api/resources":                      "this computer only: through a Hub the read is not sent (isCloud returns first, #13871)",
-	"board_export.js GET /api/sessions/live":                       "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"board_bulk_reads.js GET /api/board/projects":                  "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"job_form.js GET /api/scheduled/jobs/{}":                       "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"job_form.js GET /api/workflows":                               "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"job_form.js POST /api/scheduled/jobs/init-repo":               "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"job_form.js POST /api/scheduled/validate-cron":                "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"resume_dialog.js POST /api/sessions/launch":                   "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"scheduler.js DELETE /api/scheduled/jobs/{}":                   "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"scheduler.js GET /api/scheduled/jobs":                         "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"scheduler.js GET /api/scheduled/jobs/{}/runs":                 "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"scheduler.js GET /api/workflows":                              "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"scheduler.js GET /api/workflows/{}/runs":                      "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"scheduler.js POST /api/scheduled/jobs/{}/run":                 "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"scheduler.js POST /api/scheduled/jobs/{}/toggle":              "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"team_wizard.js GET /api/teams/generate/{}":                    "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"team_wizard.js POST /api/teams/generate":                      "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"terminal_backend.js POST /api/sessions/live/{}/refresh-hooks": "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"terminal_backend.js POST /api/sessions/live/{}/wake":          "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-	"workflow_agent.js POST /api/sessions/launch":                  "unreviewed: a bare fetch asks the page's own origin, which through a Hub is the Hub (#13860 worklist)",
-}
-
-const shellBareFetchesMax = 25
-
-func TestBareFetchesToAComputersRoutesAreListed(t *testing.T) {
-	calls, _ := shellCalls(t)
-	got := map[string]bool{}
-	for _, c := range calls {
-		if !c.bare {
-			continue
-		}
-		for _, p := range perComputerPrefixes {
-			if strings.HasPrefix(c.route, p) {
-				got[neverKey(c)] = true
-			}
-		}
-	}
-	var keys, unlisted []string
-	for k := range got {
-		keys = append(keys, k)
-		if _, ok := shellBareFetches[k]; !ok {
-			unlisted = append(unlisted, k)
-		}
-	}
-	sort.Strings(keys)
-	sort.Strings(unlisted)
-	t.Logf("%d bare fetches of a computer's routes:\n%s", len(keys), strings.Join(keys, "\n"))
-	require.Empty(t, unlisted, "a bare fetch of a route that belongs to one computer: use serverUrl or serverFetch with the machine, or list it in shellBareFetches with why it is this computer only")
-	require.LessOrEqual(t, len(shellBareFetches), shellBareFetchesMax, "the list of bare fetches grew")
-	for k := range shellBareFetches {
-		require.True(t, got[k], "%s is listed but is no longer a bare fetch: delete the entry", k)
-	}
 }

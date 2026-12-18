@@ -36,7 +36,7 @@ export function refreshProposals(force = false) {
             // they were; every one of them tells the Inbox it is not everything (#13841). The warning is cleared only after the body was checked.
             const settled = await Promise.all(sources.map(async server => {
                 try {
-                    const r = await serverFetch(server, '/api/proposals?state=pending,approving,expired');
+                    const r = await serverFetch(server, '/api/proposals?state=pending,approving,expired', { signal: AbortSignal.timeout(15000) });
                     if (!r.ok) { readOutcome('proposals', server, false, (r.status === 401 || r.status === 403) && r, (await responseUpdateError(r, server))?.message || ''); return r.status === 401 || r.status === 403 ? { server, rows: [], refused: true } : { server, keep: true }; } // access was taken away (401, 403): no rows, and the note says so (#13454, #13841); a missing route (404), a server error, a failure or a bad body keeps the rows
                     const got = (await r.json()).proposals;
                     if (!Array.isArray(got)) { readOutcome('proposals', server, false); return { server, keep: true }; }

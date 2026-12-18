@@ -70,16 +70,7 @@ jobs:
           done
           ../tests/release/verify_standard_bundle.sh ../dist/linux "$ARCH"
 
-      - name: Smoke test package on Ubuntu 22.04
-        env:
-          ARCH: ${{ inputs.arch }}
-        run: |
-          set -euo pipefail
-          package="$PWD/dist/linux"
-          docker run --rm --network none --platform "linux/$ARCH" -v "$package:/pkg:ro" ubuntu:22.04 /pkg/coral -h
-          docker run --rm --network none --platform "linux/$ARCH" -v "$package:/pkg:ro" ubuntu:22.04 /pkg/launch-coral -h
-          docker run --rm --network none --platform "linux/$ARCH" -v "$package:/pkg:ro" ubuntu:22.04 /pkg/coral-board workflow --help
-
+      # As release.yml: the scratch smoke runs launch-coral -h and coral-board workflow --help too (the Ubuntu 22.04 -h step was removed by task #27579).
       - name: Verify server and board commands without shared libraries
         run: python3 tests/release/smoke_standard_linux.py dist/linux ${{ inputs.arch }}
 

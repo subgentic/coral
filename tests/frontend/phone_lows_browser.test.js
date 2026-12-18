@@ -26,12 +26,10 @@ const S = `(window.__coralStatic || '/static/')`;
             const tg = await ev(r('.chat-system-toggle')), pill = await ev(r('.chat-system'));
             assert.ok(tg && tg.w >= 44 && tg.h >= 44, `${fs}: "Show all of this reminder" is a 44 px target: ` + JSON.stringify(tg));
             assert.ok(pill && pill.h <= 56 * (fs / 16), `${fs}: the reminder's line is no taller for it: ` + JSON.stringify(pill));
-            // (2) the Model and thinking sheet leaves the composer on screen
+            // (2) the Model and thinking sheet leaves the composer on screen (opened from agent header ⋯ menu, #27640)
             await ev(`import(${S} + 'model_chip.js').then(m => m.updateModelChip({ session_id: 'low-a-id', name: 'low-a', agent_type: 'claude', model: 'claude-sonnet-5-5', sleeping: false, archived: false }, 'local')).then(() => true)`);
-            await waitFor(`(document.querySelector('.mobile-send-options-btn') || { getClientRects: () => [] }).getClientRects().length > 0`, `${fs}: the send chevron`, 10000);
-            await ev(`document.querySelector('.mobile-send-options-btn').click(); true`);
-            await waitFor(`!!document.querySelector('.mobile-send-menu [data-on-click="send-menu-options"]') && document.querySelector('.mobile-send-menu [data-on-click="send-menu-options"]').getClientRects().length > 0`, `${fs}: the chevron menu`, 5000);
-            await ev(`document.querySelector('.mobile-send-menu [data-on-click="send-menu-options"]').click(); true`);
+            await waitFor(`!!document.getElementById('phone-agent-more-btn') && document.getElementById('phone-agent-more-btn').getClientRects().length > 0`, `${fs}: the agent header ⋯ button`, 10000);
+            await require('./helpers/agent_phone_menu')(ev, waitFor).action('send-menu-options');
             await waitFor(`!document.getElementById('options-chip-menu').hidden`, `${fs}: the options sheet`, 5000);
             await ev(`document.querySelector('#options-chip-menu [data-options-open="model"]').click(); true`);
             await waitFor(`!document.getElementById('model-chip-menu').hidden && document.getElementById('model-chip-menu').getClientRects().length > 0`, `${fs}: the model sheet`, 5000);

@@ -9,8 +9,8 @@ export function ticksAfter(idle) {
     return Math.min(2 ** (idle - QUICK_POLLS), MAX_WAIT_FACTOR);
 }
 
-/** What puts a backed-off poll back to every second: the person acts (a key, a click, focus), the tab becomes visible again (a long hide left it at 10 s, #9124), the agent page comes back. */
-export const WAKE_EVENTS = ['keydown', 'pointerdown', 'focus', 'visibilitychange', 'coral:agent-view-shown'];
+/** What puts a backed-off poll back to every second: the person acts (a key, a click, focus), the tab becomes visible again (a long hide left it at 10 s, #9124), the agent page comes back, the open agent's row moves (#27521). */
+export const WAKE_EVENTS = ['keydown', 'pointerdown', 'focus', 'visibilitychange', 'coral:agent-view-shown', 'coral:agent-feed-moved'];
 
 /** The ticker of a backing-off poll: call tick() on every base tick; it runs step() (which resolves true when the poll found something new) only when its wait is over, and any of WAKE_EVENTS on `target` puts it back to
  *  every tick. stop() removes the listeners. */

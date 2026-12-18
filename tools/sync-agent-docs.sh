@@ -19,11 +19,12 @@ fi
 rm -rf "$DST"
 mkdir -p "$DST"
 count=0
-for f in "$SRC"/*; do
-    [ -f "$f" ] || continue
+while IFS= read -r -d '' f; do
+    rel="${f#"$SRC"/}"
+    mkdir -p "$DST/$(dirname "$rel")"
     case "$f" in
-        *.md) gzip -9 -n -c "$f" > "$DST/$(basename "$f").gz"; count=$((count + 1)) ;;
-        *)    cp "$f" "$DST/" ;;
+        *.md) gzip -9 -n -c "$f" > "$DST/$rel.gz"; count=$((count + 1)) ;;
+        *) cp "$f" "$DST/$rel" ;;
     esac
-done
+done < <(find "$SRC" -type f -print0)
 echo "Synced agent_docs → static/agent_docs ($count files, gzipped)"

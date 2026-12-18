@@ -1,23 +1,31 @@
 # What the redactor recognises
 
-Coral removes secrets from a board reply, a stream or an event before it leaves this computer for a Coral Hub viewer, and from the lines of `coral.log`
-(Settings > Coral Hub and remote access, "Hide tokens from view-only hub users"). The replacement is `[redacted token]`. Three sources of rules run together,
-so a library update cannot take Coral's own away, and the text is checked a chunk at a time with a time budget: text that could not be checked in time is
-never passed on as it is.
+Coral redacts matching secrets from `coral.log` and from eligible Coral Hub
+replies and streams when the viewer's effective tier is View and **Hide tokens
+from view-only hub users** is on (the default). Effective tier is the lower of
+the viewer's tier and this computer's maximum mode. Interact and Launch viewers
+are not covered by that output-redaction switch. Artifact downloads are exempt:
+their bytes are served unchanged.
+
+The replacement is `[redacted token]`. Three rule sources run together. Scans
+have time budgets and refuse unchecked text when they run out. This is pattern
+matching, not proof that a file contains no secrets. Review content before sharing.
 
 1. **betterleaks' embedded rules** (pinned: `RulesVersion` in `internal/secrets`, today betterleaks v1.9.0): provider tokens and keys in their own formats,
    private keys, and generic rules for a value assigned to a secret-looking name. **Many of these rules only redact a value that looks random enough**
    (see the table below). A value under a rule's entropy threshold stays showing, however well the pattern matched.
-2. **Coral's own provider rules** (`internal/secrets/extra.go`): Anthropic and OpenAI keys of any length, AWS access key ids, bearer, basic and JWT values,
+2. **Coral's own provider rules** (`internal/secrets/extra.go`): Anthropic and OpenAI key shapes with explicit minimum lengths, AWS access key ids, bearer, basic and JWT values,
    the `aws_secret_access_key` value, the password of a URL's credentials (the part after the user name and its colon). A PEM private key is redacted from its header line to its end line (the library's rule drops a block whose base64 holds "false" in any case, #5158).
 3. **Coral's keyword rules** (`internal/secrets/keyword_rules.go`, #5132, #5141): **the value after a recognised keyword is redacted whatever its entropy.**
-   The keyword is the evidence, so the value need not look random. **These run only for Coral Hub** (the cloud tunnel's redactor, `secrets.HubRedactor`): they
-   cost redaction speed (about three times the time on text dense in names such as key and token), so every local caller (`coral.log` lines, events, saved
-   views, the board) keeps rules 1 and 2 only (`secrets.Redactor`).
+   The keyword is the evidence, so the value need not look random. The tunnel uses these through `secrets.HubRedactor`. Ordinary local output
+   redaction uses rules 1 and 2 (`secrets.Redactor`). Features that explicitly
+   call `secrets.CredentialRedactor`, including Chief credential checks,
+   knowledge checks and shared-chat exports, also use keyword rules locally;
+   those checks do not follow the Hub keyword opt-out.
 
 ## Where the hub's rules (the keyword rules too) apply
 
-- Everything the cloud tunnel sends (replies, streams, terminal frames): `secrets.HubRedactor`.
+- Eligible View replies, streams and terminal frames while output redaction is on: `secrets.HubRedactor`. Artifact downloads are exempt. Interact and Launch output may be unredacted.
 - A request that came through the tunnel, for the text it cuts or keeps before the reply is redacted: a chat page's trimmed tool fields (`?trim=N`) and a saved
   message's snippet (`requestRedactor`). Local requests keep the local rules.
 - What a hub viewer matches a team-artifact query on (`shownText`): it must be what the reply shows.
@@ -26,20 +34,17 @@ never passed on as it is.
 
 The local callers (`coral.log`, events, the board, saved views of local requests) keep `secrets.Redactor`: they cannot reach a hub viewer without the reply's own redaction.
 
-## What the keyword rules cost
+## How keyword checks are bounded
 
-They are regular expressions, so they only run where a name could be: `internal/secrets/keyword_gate.go` finds each `=`, `:`, `%3D` or full-width separator
-whose word before it ends like a name (key, token, secret, password, ...), and each `--flag` of that kind, and gives the rules that name and its value
-(its line to the end of the value), not the text around. `keyword_gate_test.go` holds the result byte-equal to running the rules over all of the text,
-and `TestKeywordPlacesAreTight` holds the places to a few percent of ordinary text. Through the hub that costs about 10 percent of the speed of the base rules on
-source-code-heavy terminal text and on transcript JSON (Mac, `Redactor` against `HubRedactor`), and about 8 percent on a 2 MiB reply; text that is nothing but names
-costs more (about a third of the base speed).
+`internal/secrets/keyword_gate.go` narrows scanning to likely keyword/value
+locations. The gate tests compare its output with scanning the whole text.
+`internal/secrets/secrets.go` gives ordinary scans a three-second budget and
+`coral.log` lines a 250 ms budget. A budget refusal is not a clean scan.
 
 ## Turning the keyword rules off
 
-They are on whenever Coral is connected to Coral Hub. Two switches, both local: the setting `hub_redact_keywords` (Settings > Coral Hub and remote access, or `PUT /api/settings`
-with `{"hub_redact_keywords": false}`; read on every reply) and the environment variable `CORAL_REDACT_KEYWORDS=off` (also `0`, `no`, `false`; read at every
-reply). Off, the hub's redactor is rules 1 and 2 only, and so is the scan of what is sent to another Coral. Coral Hub cannot change either: `PUT /api/settings` is never reachable through the tunnel.
+The Hub keyword rules are on by default. Their switch changes the rule set,
+not which viewer tiers receive output redaction. Two switches, both local: the setting `hub_redact_keywords` (via `PUT /api/settings` with `{"hub_redact_keywords": false}` or `coral-board settings set`; no Settings UI toggle; read on every reply) and the environment variable `CORAL_REDACT_KEYWORDS=off` (also `0`, `no`, `false`; read at every reply). Off, the hub's redactor is rules 1 and 2 only, and so is the scan of what is sent to another Coral. Coral Hub cannot change either: `PUT /api/settings` is never reachable through the tunnel.
 
 ## The keyword rules
 
@@ -47,7 +52,7 @@ reply). Off, the hub's redactor is rules 1 and 2 only, and so is the scan of wha
 |---|---|---|
 | a key, token or secret named by its keyword | `api_key=`, `apikey:`, `x-api-key:`, `access_token=`, `GITHUB_TOKEN=`, `client_secret=`, `aws_secret_access_key =`, `"token": "..."`, any prefix (`DEPLOY_TOKEN`) | 16 or more characters (`token`, `key`, `access_key`, `api_secret`, ...), 8 or more after `secret` |
 | a password | `password=`, `passwd:`, `DB_PASSWORD=`, `--password=`, `"passphrase": "..."` | 8 or more characters; it may hold `&`, `;` and `,` (the value runs to a space or a quote) |
-| a key in a URL's query string | `?api_key=...`, `&key=...&`, `?token=`, `&sig=`, `&secret=` | 8 or more characters, up to `&` or a space |
+| a key in a URL's query string | `?api_key=...`, `&key=...&`, `?token=`, `&sig=`, `&secret=` | 12 or more characters for the query-string rule, up to `&` or a space; a separate named-value rule may also match |
 | an upper-case environment variable | `export STRIPE_KEY=...`, a line `SSH_KEY=...` of an env dump | 16 or more characters |
 | curl with credentials | `curl -u` or `curl --user` with a user name, a colon and a password | the password, 4 or more characters (a variable or a `<placeholder>` is left) |
 | an Authorization header | `Authorization: Bearer <token>`, `Authorization: token <token>`, `Authorization: Basic <base64>` | 12 or more characters (bearer, token), whatever they look like |
@@ -68,7 +73,7 @@ The tradeoffs are on purpose, to keep ordinary text readable:
 
 - A **name** follows `_` or `-` or starts the word, and is never inside one: `DB_PASSWORD`, `x-api-key` and `api_key` match; `mytoken`, `secretary` and `tokens=5` do not.
 - A **short value** is left alone: `token=abc` and `password=` in prose, and **a password of 7 characters or fewer** after `password=`, are not redacted by these rules
-  (betterleaks may still). Keys and tokens are longer than 16 characters in every provider's format.
+  (betterleaks may still). Do not rely on minimum lengths as a guarantee about provider credentials.
 - After an **unquoted `:`** or a bare space after a name (not after a `--flag`), a value made only of letters is kept unless it is 16 or more characters (a word such as "required" after "password:" reads as prose); after `=` or a quote any value is redacted.
 - A value that is a **variable or a template** (`$TOKEN`, `${TOKEN}`, `{{ token }}`, `<token>`, `%(token)s`) or **one repeated character** (`****`) is not a value and is left showing.
 

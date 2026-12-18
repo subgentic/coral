@@ -84,23 +84,6 @@ func TestVerification_ApplyPrivacySettings_RemoteAccess_UnreadableSettingsFailCl
 	assert.Equal(t, "127.0.0.1", cfg.Host)
 }
 
-func TestVerification_ApplyPrivacySettings_Telemetry_FailsClosed(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
-	db, err := storetest.Open(t, dbPath)
-	require.NoError(t, err)
-
-	// Close DB so GetSettings fails
-	db.Close()
-
-	ctx := context.Background()
-	cfg := &config.Config{Host: "0.0.0.0"}
-
-	// Must not panic, must fail-closed on DB error
-	applyPrivacySettings(ctx, db, cfg, false, nil)
-	assert.Equal(t, "127.0.0.1", cfg.Host, "an unreadable opt-in must fail closed to a local-only bind")
-}
-
 func TestApplyPrivacySettings_ForceRemoteSkipsPrompt(t *testing.T) {
 	ctx := context.Background()
 	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "test.db"))

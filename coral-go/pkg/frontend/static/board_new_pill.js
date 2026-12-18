@@ -1,5 +1,7 @@
 /* The new-message pill and what a screen reader is told of arrivals (moved out of message_board.js, #8399; no behaviour change). */
 import { bs } from './board_state.js';
+import { importOnce } from './import_once.js';
+const { renderNewPill: paintPill } = await importOnce('./board_pill_button.js');
 
 // What arrives while the board is at the bottom is said once, politely, to a screen reader (the pill below does that for a board read higher up): who, and the start
 // of what they wrote; several at once are a count and the latest. Nothing for the task queue's own lines, a system post, or what the Operator posted themselves.
@@ -26,14 +28,7 @@ export function noteUnseenMessages(n) {
     renderNewPill();
 }
 
-function renderNewPill() {
-    const pill = document.getElementById('mb-new-pill');
-    if (!pill) return;
-    // The live region stays displayed and only its text changes (a region hidden and shown with its text can go unannounced).
-    const btn = pill.querySelector('button');
-    btn.textContent = bs._unseen > 0 ? `${bs._unseen} new message${bs._unseen === 1 ? '' : 's'}, jump to latest` : '';
-    btn.hidden = bs._unseen <= 0;
-}
+function renderNewPill() { paintPill(document.getElementById('mb-new-pill'), bs._unseen); }
 
 export function clearNewPill() { bs._unseen = 0; renderNewPill(); }
 

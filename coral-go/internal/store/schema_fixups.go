@@ -36,6 +36,10 @@ var columnMigrations = []struct {
 	{"dropbox_connection", "retention_since", "TEXT"},
 	{"dropbox_connection", "retention_last_pass", "TEXT"},
 	{"dropbox_outbox", "account_id", "TEXT"},
+	{"dropbox_shares", "remote_server", "TEXT NOT NULL DEFAULT ''"}, // task #27545: a share of another computer's file
+	{"dropbox_shares", "remote_ref", "TEXT NOT NULL DEFAULT ''"},
+	{"dropbox_audit", "remote_server", "TEXT NOT NULL DEFAULT ''"},
+	{"dropbox_audit", "remote_ref", "TEXT NOT NULL DEFAULT ''"},
 	{"dropbox_outbox", "size", "INTEGER NOT NULL DEFAULT 0"},
 	{"dropbox_outbox", "delete_job", "TEXT"},
 	{"dropbox_connection", "list_cursor", "TEXT"},                        // Dropbox stage 5a (#14714)

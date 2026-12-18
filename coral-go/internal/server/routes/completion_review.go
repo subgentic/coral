@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -75,7 +76,8 @@ func (h *BoardHandler) SubmitCompletionReview(w http.ResponseWriter, r *http.Req
 	}
 	// #3725: the task goes to the team's orchestrator, who completes or delegates it; the
 	// author's slot is free at once. A team with no orchestrator completes it here.
-	ctx := r.Context()
+	// The evidence is recorded: the hand-over is not ended by the caller hanging up. A client that timed out between the two left the task with evidence and no review, and every resubmit refused (#27363).
+	ctx := context.WithoutCancel(r.Context())
 	author := body.SubscriberID
 	if task.AssignedTo != nil && *task.AssignedTo != "" {
 		author = *task.AssignedTo

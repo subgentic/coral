@@ -435,7 +435,9 @@ func TestClaimTask(t *testing.T) {
 	assert.Nil(t, task)
 }
 
-func TestTaskActivityTouchAndIdleTasks(t *testing.T) {
+// TouchActiveTask stamps the agent's in-progress task with activity (the stall timer's clock). It was tested through idleTasks,
+// which no production code reads since #4175; this keeps the live half (#27571).
+func TestTouchActiveTaskRecordsActivity(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 	_, err := s.CreateTask(ctx, "proj", "Long-running work", "", "medium", "alice")
@@ -447,14 +449,10 @@ func TestTaskActivityTouchAndIdleTasks(t *testing.T) {
 	old := time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339)
 	_, err = s.db.ExecContext(ctx, "UPDATE board_tasks SET last_activity_at = ? WHERE id = ?", old, claimed.ID)
 	require.NoError(t, err)
-	idle, err := s.idleTasks(ctx, "proj", time.Now().UTC().Add(-time.Hour))
-	require.NoError(t, err)
-	require.Len(t, idle, 1)
-
 	require.NoError(t, s.TouchActiveTask(ctx, "proj", "bob"))
-	idle, err = s.idleTasks(ctx, "proj", time.Now().UTC().Add(-time.Hour))
-	require.NoError(t, err)
-	require.Empty(t, idle)
+	var activity string
+	require.NoError(t, s.reader().GetContext(ctx, &activity, "SELECT last_activity_at FROM board_tasks WHERE id = ?", claimed.ID))
+	assert.Greater(t, activity, old, "the touch moves the task's activity forward")
 }
 
 func TestClaimTask_PriorityOrder(t *testing.T) {

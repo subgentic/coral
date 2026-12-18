@@ -45,6 +45,7 @@ func main() {
 	// A person running it in their own terminal (no agent session) signs with the
 	// command-line token instead, as the local Operator (strict local auth, #3418).
 	cliauth.InstallOperatorSigning()
+	installStackDump()     // kill -USR1 <pid> writes the goroutine stacks to the run logs folder and goes on (task #27645)
 	installWithheldNoter() // a withheld token exits refused (5), whichever request met it (Security's #260 pass)
 	os.Args, rawOutput = clitext.TakeRaw(os.Args)
 	if len(os.Args) < 2 {
@@ -349,7 +350,7 @@ Commands:
                                agent of this board as a fresh session with its launch settings
   settings set <key> <value>   The Operator only: save one Coral setting (the server
                                checks the key and value). Not for an agent's terminal
-  wait [--from <agent>] [--task <id>] [--commit <hash>] [--operator <question>]
+  wait [--from <agent>] [--task <id>] [--operator <question>]
        [--reason <text>]
        [--timeout <dur>] [--status] [--cancel] [--block]
                                Park work and wait for an event. Coral will wake
@@ -392,7 +393,7 @@ Output:
 Environment:
   CORAL_URL   Coral's address (default: the one the running Coral recorded,
               else http://localhost:{{PORT}}, this platform's port)
-  CORAL_PORT  Server port (overrides CORAL_URL)
+  CORAL_PORT  Server port (used only when CORAL_URL is not set)
 
 Windows:
   Windows PowerShell 5.1 drops the double quotes inside a native program's argument.

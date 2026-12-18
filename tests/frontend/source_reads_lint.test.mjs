@@ -48,8 +48,10 @@ export function sourceReads(text) {
   if (!roots.length) return null;
   const named = [...new Set([...text.matchAll(FILE)].map(m => m[2]).filter(n => !/^(?:\.\.\/)*(?:fixtures|helpers)\//.test(n) && !n.startsWith('node:')))];
   const files = new Set();
-  for (const n of named) { const p = n.replace(/^(?:\.\.\/)+/, '').replace(/^\.\//, ''); if (p.startsWith('coral-go/')) files.add(p); else { const r = resolveBase(p.split('/').pop()); if (r) files.add(r); } }
-  for (const r of roots) { if (/\.[a-z]+$/.test(r)) files.add(r); }
+  // a name built at run time (templates/cloud/${page}.html) never equals a changed file: it is the folder it sits in (task #27579)
+  const placeholder = p => p.includes('${') ? p.slice(0, p.lastIndexOf('/', p.indexOf('${'))) + '/**' : p;
+  for (const n of named) { const p = n.replace(/^(?:\.\.\/)+/, '').replace(/^\.\//, ''); if (p.startsWith('coral-go/')) files.add(placeholder(p)); else { const r = resolveBase(p.split('/').pop()); if (r) files.add(r); } }
+  for (const r of roots) { if (/\.[a-z]+$/.test(r)) files.add(placeholder(r)); }
   if (files.size) return [...files].sort();
   return roots.filter(r => r !== 'coral-go' && r !== 'coral-go/').map(r => r.replace(/\/$/, '') + '/**').concat(roots.some(r => r === 'coral-go' || r === 'coral-go/') ? ['coral-go/**'] : []).sort();
 }
@@ -89,6 +91,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const f of Object.keys(listed)) if (!now[f]) problems.push(`${f} is in source_readers.json but no longer reads coral-go/ source (or is gone): node source_reads_lint.test.mjs --update`);
   if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
   // the matcher itself
+  assert.deepEqual(sourceReads("const t = fs.readFileSync(path.join(here, `../../coral-go/pkg/frontend/templates/cloud/${page}.html`), 'utf8');"), ['coral-go/pkg/frontend/templates/cloud/**'], 'a name built at run time is its folder');
   assert.deepEqual(sourceReads(`const t = fs.readFileSync(path.join(here, '../../coral-go/pkg/frontend/static/app.js'), 'utf8');`), ['coral-go/pkg/frontend/static/app.js'], 'a read of a coral-go file');
   assert.deepEqual(sourceReads(`const d = fs.readdirSync(path.join(here, '../../coral-go/pkg/frontend/static'));`), ['coral-go/pkg/frontend/static/**'], 'a folder walk lists the folder');
   assert.deepEqual(sourceReads(`const r = path.join(here, '..', '..', 'coral-go', 'pkg', 'frontend', 'static'); fs.readdirSync(r);`), ['coral-go/pkg/frontend/static/**'], 'a path written as separate arguments names its folder, not all of coral-go (#25343)');

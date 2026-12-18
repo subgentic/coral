@@ -76,7 +76,12 @@ export function setArtifactSearch(text) {
 
 let pageHost = null;
 let shownCount = null;
-const hooks = () => ({ onShown: (shown, total, more) => { shownCount = `${shown}${more ? '+' : ''} shown${Number.isFinite(total) && total !== shown ? ` of ${total}` : ''}`; const c = document.querySelector('#group-table-view .inbox-folder-head .session-group-count'); setText(c, shownCount); }, detailHost: pageHost && pageHost.querySelector('.inbox-detail-pane'), onCount: n => { count = n; countAt = Date.now(); onCount(); const head = document.querySelector('#group-table-view .inbox-folder-head'); if (head) { let c = head.querySelector('.session-group-count'); if (!c) { c = document.createElement('span'); c.className = 'session-group-count'; head.append(c); } setText(c, shownCount || String(n)); head.dataset.words = `Artifacts|${shownCount || n}`; } } }); // the head's count follows the list's answer, drawn the first time it comes
+// The list's first rows on this page (task #27259): the Inbox holds the other folders' counts until then, so their reads do not take the main thread and the request lanes before Artifacts paints.
+let listDrawn = false;
+const drawnWaiters = [];
+/** Resolves once the Artifacts list has drawn its first rows, or after ms. */
+export const whenListDrawn = ms => listDrawn ? Promise.resolve() : new Promise(done => { drawnWaiters.push(done); setTimeout(done, ms); });
+const hooks = () => ({ onShown: (shown, total, more) => { if (!listDrawn) { listDrawn = true; drawnWaiters.splice(0).forEach(done => done()); } shownCount = `${shown}${more ? '+' : ''} shown${Number.isFinite(total) && total !== shown ? ` of ${total}` : ''}`; const c = document.querySelector('#group-table-view .inbox-folder-head .session-group-count'); setText(c, shownCount); }, detailHost: pageHost && pageHost.querySelector('.inbox-detail-pane'), onCount: n => { count = n; countAt = Date.now(); onCount(); const head = document.querySelector('#group-table-view .inbox-folder-head'); if (head) { let c = head.querySelector('.session-group-count'); if (!c) { c = document.createElement('span'); c.className = 'session-group-count'; head.append(c); } setText(c, shownCount || String(n)); head.dataset.words = `Artifacts|${shownCount || n}`; } } }); // the head's count follows the list's answer, drawn the first time it comes
 
 let folderBar = null;
 /** The folder's toolbar (the shared one every Inbox folder has): the search, the Filters icon beside it (Team, Type, Origin, Uploaded by, Kept only, dates, Sort), the chips of what is on. The list uses this bar as its own. */

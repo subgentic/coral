@@ -11,6 +11,7 @@ const { coralReady } = require('./helpers/wait');
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; const fs = require('node:fs'); fs.mkdirSync(d, { recursive: true }); await sleep(350); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }; // sleep-ok: a picture waits for the paint
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('docs-audience', 'agent');" }); // This suite checks the existing Agent content/search contract.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 820, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`localStorage.setItem('coral-sidebar-groups-docs', '[]'); true`); // both groups open, as for a reader who opened For developers: a first-time reader has it folded (docs_first_look_browser, #11401)
@@ -33,7 +34,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelector('#docs-nav-list [data-doc="how-do-i"]')`, 'the whole list again', 8000);
         await shot('docs-groups-1280');
         await ev(`document.querySelector('#docs-nav-list [data-doc="how-do-i"]').click(); true`);
-        await waitFor(`/Add a team member/.test(document.getElementById('docs-content').textContent) && /Mobile QR code/.test(document.getElementById('docs-content').textContent)`, 'the topic', 8000);
+        await waitFor(`/Add a team member/.test(document.getElementById('docs-content').textContent) && /Mobile QR/.test(document.getElementById('docs-content').textContent)`, 'the topic', 8000);
         const heads = await ev(`[...document.querySelectorAll('#docs-content h2')].map(h => h.textContent.trim())`);
         check('How do I... answers the four first questions with click steps', ['Add a team member', 'Change the default model', 'Open Coral on your phone'].every(h => heads.includes(h)) && heads.some(h => /sleep/i.test(h)), JSON.stringify(heads));
     } finally { await client.close(); }

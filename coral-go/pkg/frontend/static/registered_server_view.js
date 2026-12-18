@@ -1,3 +1,4 @@
+const { computerBatch } = await importOnce('./computer_batch.js');
 const { liveServer: liveOf, buildServersTable } = await importOnce('./server_table.js');
 const { signedDevicesEl, forgetSignedDevices, signedSortValue, SIGNED_LABEL } = await importOnce('./signed_devices.js'); // the computer's trusted-device switch, on the row and the page (task #25487)
 const { startCell } = await importOnce('./computer_start.js'); // New agent, New team, New terminal on a computer's page (#20388; not in the list rows, #20747)
@@ -159,11 +160,33 @@ const seenWords = (s, live) => (isLocal(s) || isOnline(s, live) ? 'now' : format
 const seenValue = (s, live) => (isLocal(s) || isOnline(s, live) ? Number.MAX_SAFE_INTEGER : (Date.parse(s.last_seen) || 0));
 
 /** This hub and the registered servers as one data_table (Server, Status, Agents): the sort is kept across redraws and every row has the id the tab's focus handling looks for. */
+const batch = computerBatch(async (action, item, progress) => {
+    if (action !== 'reconnect') {
+        const { runBatchPlan } = await importOnce('./server_ssh_setup.js');
+        return runBatchPlan(action, item, progress);
+    }
+    const resp = await reconnect(item.id);
+    const body = await readBody(resp);
+    if (!resp.ok) throw Error(describeServerError(resp.status, body));
+    if (body.status !== 'online') {
+        const down = sshDown({ transport: item.managed ? 'ssh' : '', ...body }, body.status);
+        if (down?.managed) throw Error(down.cause === 'ssh' ? "Can't reach over SSH. Check it is on and on the network." : "Coral isn't running there. Use Start Coral.");
+        throw Error(body.last_error || statusMeta(body.status).label);
+    }
+});
+
 function serversTable(local, remotes) {
+    batch.prepare(remotes.map(s => {
+        const live = liveOf(s);
+        return { id: s.id, name: s.label || s.id, version: serverVersion(live), target: state.localVersion,
+            managed: s.transport === 'ssh' && !s.ssh_connected, down: sshDown(s, live.status || s.status),
+            status: statusMeta(live.status || s.status).label, agents: serverAgentCount(live), seen: seenWords(s, live) };
+    }));
+
     const rows = [local, ...remotes];
     const live = s => (isLocal(s) ? { id: 'local', status: 'online' } : liveOf(s));
     return buildServersTable(DT, {
-        label: 'Registered computers', state: _dt, rows, oneLine: true, resize: true, rowKey: s => (isLocal(s) ? 'local' : s.id), rowName: s => s.label || s.id,
+        decorateHead: batch.header, decorate: batch.row, label: 'Registered computers', state: _dt, rows, oneLine: true, resize: true, rowKey: s => (isLocal(s) ? 'local' : s.id), rowName: s => s.label || s.id,
         columns: [ // one line a row (Goal #79, UI/UX's order #9679): Server, Tags, Status, Agents, Needs you, Last seen, Version; a narrow list drops Version, then Tags and Last seen, then Agents (dropAt, #8931); Needs you and the name's warning never go; under 16 rem (a phone at 200% text) Status leaves and its dot moves before the name
             { key: 'server', label: 'Computer', primary: true, width: 'grow', sort: true, sortValue: s => (s.label || s.id || '').toLowerCase(), cell: s => serverCell(s, live(s)), title: s => s.label || s.id },
             { key: 'tags', label: 'Tags', width: '11rem', dropAt: 62, cell: tagsCell },
@@ -449,18 +472,21 @@ function render(opts) {
             ${_loadError ? `<div class="servers-form-error" role="alert">${escapeHtml(_loadError)}</div>` : ''}
             ${body}`;
     const tableNode = markup.includes('servers-table-slot') ? serversTable(local, remotes) : null;
-    if (drawnSame(markup + (tableNode ? tableNode.outerHTML : ''), poll, m)) return; // the same list: its nodes, and the control the person is on, stay
+    // a computer's page asks for its trusted-device switch on every draw, as a row does (once a minute, signed_devices.js), and what it says is part of what is compared: with nothing
+    // else new, the page's own On or Off changing still draws it (QA Engineer on 1e42b21a75, task #27169: asked after the comparison, it was never asked again)
+    const signedNode = page && markup.includes('data-signed-host') ? signedDevicesEl(page.id, isOnline(page, liveOf(page))) : null;
+    if (drawnSame(markup + (tableNode ? tableNode.outerHTML : '') + (signedNode ? signedNode.outerHTML : ''), poll, m)) return; // the same list: its nodes, and the control the person is on, stay
     m.innerHTML = markup;
     fillWarnings(m);
-    const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && page) signedHost.replaceWith(signedDevicesEl(page.id, isOnline(page, liveOf(page)))); // On, Off or Unavailable (task #25487)
+    const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && signedNode) signedHost.replaceWith(signedNode); // On, Off or Unavailable (task #25487)
     const startHost = m.querySelector('[data-start-host]'); if (startHost && page) { const down = sshDown(page, liveOf(page).status || page.status); startHost.append(startCell(page.id, page.label || page.id, DT.el, down ? { reason: sshDownStartReason(down) } : {})); } // the page's own starts, as the row's (mock #20111); an SSH computer that is down says why they are off (task #26560)
     const slot = m.querySelector('#servers-table-slot');
-    if (slot && tableNode) slot.replaceWith(tableNode);
+    if (slot && tableNode) { slot.replaceWith(tableNode); batch.mount(tableNode); }
     const title = document.getElementById('servers-tab-title');
     if (title) title.hidden = !!(_open && page); // a server's page has its back link, "← Servers", for the title
     const view = document.getElementById('servers-view'); if (view) view.classList.toggle('servers-view-page', !!(_open && page)); if (view) view.toggleAttribute('data-phone-item', !!(_open && page)); /* a computer's page is a drill-down on a phone: its own bar, no nav (#11239 slice D) */ // a class, not a :has() rule: the view fills its height when a page is open
     restoreFocus();
-    if (keep) {
+    if (keep && !m.contains(document.activeElement)) {
         const r = document.getElementById(keep.row);
         const again = r && (keep.action ? r.querySelector(`[data-action="${keep.action}"]`) : null);
         if (again) again.focus(); else if (r) r.focus();
@@ -523,11 +549,12 @@ async function onClick(e) {
 }
 
 /** Test, or Reconnect (a Test that also restarts the hub's connection to the server): the toast says the status and, when it is not online, the hub's reason. */
+const reconnect = id => fetch(`/api/servers/${encodeURIComponent(id)}/reconnect`, { method: 'POST' });
 async function doTest(id, verb = 'test') {
     const failed = verb === 'reconnect' ? 'Reconnect failed: could not reach the hub.' : 'Test failed: could not reach the hub.';
     _busyVerb = verb; setBusy(id, true); render();
     try {
-        const resp = await (verb === 'reconnect' ? fetch(`/api/servers/${encodeURIComponent(id)}/reconnect`, { method: 'POST' }) : fetch(`/api/servers/${encodeURIComponent(id)}/test`, { method: 'POST' })); // both routes written out: the Hub shell census reads them
+        const resp = await (verb === 'reconnect' ? reconnect(id) : fetch(`/api/servers/${encodeURIComponent(id)}/test`, { method: 'POST' })); // both routes written out: the Hub shell census reads them
         const body = await readBody(resp);
         if (!resp.ok) {
             _loadError = describeServerError(resp.status, body);

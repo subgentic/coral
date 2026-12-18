@@ -37,7 +37,7 @@ export async function initJoinKeys() {
     const host = el('section', null, 'hub-join'); host.id = 'hub-join-keys'; anchor.append(host);
     document.addEventListener('coral:settings-closed', () => { host.replaceChildren(); host.remove(); }, { once: true });
     if (!local()) {
-        host.append(el('h3', 'Keys for a self-hosted Hub'), line('Manage self-hosted Hub keys at the computer: open its dashboard, then Settings → Coral Hub and remote access → Advanced → Keys for a self-hosted Hub.'));
+        host.append(el('h5', 'Keys for a self-hosted Hub'), line('Manage self-hosted Hub keys at the computer: open its dashboard, then Settings → Coral Hub and remote access → Advanced → Keys for a self-hosted Hub.'));
         return;
     }
     const steps = (created = false) => {
@@ -46,7 +46,7 @@ export async function initJoinKeys() {
         return list;
     };
     let keys = [], busy = false;
-    const title = () => { host.replaceChildren(el('h3', 'Keys for a self-hosted Hub'), line('Create a separate key for each Hub you run. A key lets that Hub request a connection to this computer. You still choose its access and approve the connection here.')); };
+    const title = () => { host.replaceChildren(el('h5', 'Keys for a self-hosted Hub'), line('Create a separate key for each Hub you run. A key lets that Hub request a connection to this computer. You still choose its access and approve the connection here.')); };
     const error = e => { const n = line(e.message); n.setAttribute('role', 'alert'); host.append(n); };
     async function load() {
         title(); host.append(line('Loading keys…'));
@@ -61,13 +61,13 @@ export async function initJoinKeys() {
         if (!keys.length) host.append(line('No keys yet. Create one for your first self-hosted Hub.'));
         if (create.disabled) host.append(line('You have 8 live keys. Revoke one before creating another.'));
         for (const k of keys) {
-            const row = el('div', null, 'hub-join-key'); const meta = line(`Created ${new Date(k.created_at).toLocaleString()} · Last used ${k.last_used_at ? new Date(k.last_used_at).toLocaleString() : 'Never'}`); meta.className = 'hub-join-meta'; const words = el('div'); words.append(el('h4', k.name), meta); row.append(words, button('Revoke', () => confirm(k))); host.append(row);
+            const row = el('div', null, 'hub-join-key'); const meta = line(`Created ${new Date(k.created_at).toLocaleString()} · Last used ${k.last_used_at ? new Date(k.last_used_at).toLocaleString() : 'Never'}`); meta.className = 'hub-join-meta'; const words = el('div'); words.append(el('h6', k.name), meta); row.append(words, button('Revoke', () => confirm(k))); host.append(row);
         }
         const guide = el('details'); guide.open = true;
         guide.append(el('summary', 'Connect your self-hosted Hub'), steps(), line('These keys are separate from this computer’s general API key. Keep each key in the Hub it was made for; it works until you revoke it.')); host.append(guide);
     }
     function confirm(k) {
-        title(); host.append(el('h4', `Revoke ${k.name}’s key?`), line('It can no longer request a connection. Any connection request it left waiting will end. Existing Hub connections stay connected.'));
+        title(); host.append(el('h6', `Revoke ${k.name}’s key?`), line('It can no longer request a connection. Any connection request it left waiting will end. Existing Hub connections stay connected.'));
         const yes = button('Revoke key', async () => {
             if (busy) return; busy = true; yes.disabled = true;
             try { await request('link-keys/' + encodeURIComponent(k.id), 'DELETE'); keys = keys.filter(x => x.id !== k.id); list(`${k.name} revoked.`); }
@@ -77,13 +77,13 @@ export async function initJoinKeys() {
     }
     function createForm() {
         title(); const form = el('form'), label = el('label', 'Hub name · Required · 40 characters max'), input = el('input'); input.required = true; input.maxLength = 40; input.placeholder = 'e.g. Home Hub'; label.append(input);
-        const submit = el('button', 'Create key', 'btn btn-primary'); submit.type = 'submit'; form.append(el('h4', 'Create key'), label, line('Use a unique name so you can recognize and revoke this Hub’s key later. Keys have no expiry.'), submit, button('Cancel', () => list())); host.append(form); input.focus();
+        const submit = el('button', 'Create key', 'btn btn-primary'); submit.type = 'submit'; form.append(el('h6', 'Create key'), label, line('Use a unique name so you can recognize and revoke this Hub’s key later. Keys have no expiry.'), submit, button('Cancel', () => list())); host.append(form); input.focus();
         form.addEventListener('submit', async event => {
             event.preventDefault(); if (busy || !input.value.trim()) return; busy = true; form.querySelectorAll('button').forEach(b => b.disabled = true);
             try {
                 const made = await request('link-keys', 'POST', { name: input.value.trim() });
                 keys.push({ id: made.id, name: made.name, created_at: new Date().toISOString() });
-                host.replaceChildren(el('p', 'Join key created', 'hub-join-state'), el('h3', 'Copy this key now'));
+                host.replaceChildren(el('p', 'Join key created', 'hub-join-state'), el('h5', 'Copy this key now'));
                 const identity = el('dl', null, 'facts hub-join-facts');
                 for (const [key, value] of [['Key name', made.name], ['Computer', computer()]]) { const row = el('div', null, 'facts-row'); row.append(el('dt', key), el('dd', value)); identity.append(row); }
                 host.append(identity, line(`Paste it into Add computer on ${made.name}, your self-hosted Hub. You cannot view it again after closing this panel.`));

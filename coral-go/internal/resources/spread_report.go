@@ -85,9 +85,14 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 	r := SpreadReport{Since: since, Until: now, WaitAfterS: 120}
 	def := map[string]resourcequeue.Resource{}
 	holders := map[string]int{}
+	counted := map[int64]bool{} // a hold is listed by its pool and by the machine it is on: it is one hold (#27704)
 	for _, st := range all {
 		def[st.Resource.Key] = st.Resource
 		for _, h := range st.Holders {
+			if counted[h.ID] {
+				continue
+			}
+			counted[h.ID] = true
 			b := h.Member
 			if b == "" {
 				b = st.Resource.Key
@@ -117,6 +122,35 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 		}
 	}
 
+	// Each change carries both sides, so the first one in the window also
+	// describes capacity before it. Current definitions are only the fallback
+	// for resources with no recorded changes (including older history files).
+	capacities := map[string][]resourcequeue.Event{}
+	for _, e := range evs {
+		if e.Kind == "capacity" {
+			capacities[e.Resource] = append(capacities[e.Resource], e)
+		}
+	}
+	for k := range capacities {
+		sort.SliceStable(capacities[k], func(i, j int) bool { return capacities[k][i].At.Before(capacities[k][j].At) })
+	}
+	capacityAt := func(k string, at time.Time) int {
+		n := def[k].Slots
+		if def[k].Drained {
+			n = 0
+		}
+		changes := capacities[k]
+		if len(changes) > 0 {
+			n = changes[0].PreviousCapacity
+		}
+		for _, e := range changes {
+			if e.At.After(at) {
+				break
+			}
+			n = e.Capacity
+		}
+		return n
+	}
 	busy := map[string][]span{}        // box -> the times a slot was held
 	sick := map[string][]span{}        // box -> the times a setup fault closed it
 	faults := map[string][]time.Time{} // agent -> the times its run had a setup fault
@@ -144,8 +178,13 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 			busy[b] = append(busy[b], span{e.At.Add(-e.Held), e.At})
 		}
 	}
+	spanned := map[int64]bool{}
 	for _, st := range all {
 		for _, h := range st.Holders {
+			if spanned[h.ID] {
+				continue
+			}
+			spanned[h.ID] = true
 			b := h.Member
 			if b == "" {
 				b = st.Resource.Key
@@ -160,7 +199,7 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 	}
 
 	// the boxes that could have run the work of an entry waiting on resource k: a pool's members, or (a plain resource) the other members of the pools it belongs to
-	candidates := func(k string, hook bool) []string {
+	candidates := func(k string, hook, live bool) []string {
 		cands := map[string]bool{}
 		var needs []string
 		for _, m := range def[k].Members {
@@ -184,7 +223,7 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 		var out []string
 		for c := range cands {
 			d, ok := def[c]
-			if !ok || len(d.Members) > 0 || d.Slots <= 0 || !resourcequeue.Meets(d.Facts, needs) {
+			if !ok || (live && d.Drained) || len(d.Members) > 0 || d.Slots <= 0 || !resourcequeue.Meets(d.Facts, needs) {
 				continue
 			}
 			if hook && d.Where != resourcequeue.WhereHere && d.Facts[resourcequeue.RunnerFact] != "yes" {
@@ -205,9 +244,14 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 		return n
 	}
 	// freeBox: a capable, healthy box with a slot free for spreadFreeFor straight, somewhere inside [from, to]
-	freeBox := func(k string, hook bool, from, to time.Time) string {
-		for _, c := range candidates(k, hook) {
+	freeBox := func(k string, hook bool, from, to time.Time, live bool) string {
+		for _, c := range candidates(k, hook, live) {
 			pts := []time.Time{from, to}
+			for _, e := range capacities[c] {
+				if e.At.After(from) && e.At.Before(to) {
+					pts = append(pts, e.At)
+				}
+			}
 			for _, s := range busy[c] {
 				for _, t := range []time.Time{s.from, s.to} {
 					if t.After(from) && t.Before(to) {
@@ -235,7 +279,7 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 						healthy = false
 					}
 				}
-				if healthy && occ(c, a, z) < def[c].Slots {
+				if healthy && occ(c, a, z) < capacityAt(c, mid) {
 					return c
 				}
 			}
@@ -247,16 +291,16 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 		if (e.Kind != "granted" && e.Kind != "cancelled" && e.Kind != "kicked") || waited < SpreadLongWait || (e.Kind != "granted" && e.Held > 0) {
 			continue
 		}
-		if f := freeBox(e.Resource, e.Via == "hook", e.At.Add(-waited), e.At); f != "" {
+		if f := freeBox(e.Resource, e.Via == "hook", e.At.Add(-waited), e.At, false); f != "" {
 			r.LongWaits = append(r.LongWaits, SpreadWait{Resource: e.Resource, WaitedS: int64(waited.Seconds()), FreeBox: f, Ended: true})
 		}
 	}
 	for _, st := range all {
 		for _, e := range st.Queue {
-			if e.Enqueued.IsZero() || now.Sub(e.Enqueued) < SpreadLongWait {
+			if e.Resource != st.Resource.Key || e.Enqueued.IsZero() || now.Sub(e.Enqueued) < SpreadLongWait {
 				continue
 			}
-			if f := freeBox(st.Resource.Key, e.Via == "hook", e.Enqueued, now); f != "" {
+			if f := freeBox(st.Resource.Key, e.Via == "hook", e.Enqueued, now, true); f != "" {
 				r.LongWaits = append(r.LongWaits, SpreadWait{Resource: st.Resource.Key, WaitedS: int64(now.Sub(e.Enqueued).Seconds()), FreeBox: f})
 			}
 		}

@@ -13,13 +13,9 @@ This page covers a headless Linux server (such as an Ubuntu VPS) where no deskto
 
 ## Server sizing
 
-As a rough sizing guide, Coral itself idles at roughly **115 MB** of RAM, while each active Claude Code session is a Node.js process that uses roughly **200–500 MB** of RAM (and is kept alive across restarts when you use `tmux`, or until idle sleep parks it):
-
-| Server RAM | Concurrent active agents | Notes |
-|---|---|---|
-| **2 GB** | **2–3 agents** | Good for a solo pair (for example `Orchestrator` + `Builder` + `Checker`), especially with automatic idle sleep enabled. |
-| **4 GB** | **~6 agents** | Comfortable for a mid-size team or a 3-role template plus review and build tools. |
-| **8 GB+** | **10+ agents** | Recommended for a full 7-role Coding Team running tests and builds in parallel worktrees. |
+Size the server for the agent CLIs, builds and test processes you will run.
+Coral has no fixed RAM-to-agent ratio. Measure the workload on the target
+computer before increasing concurrency.
 
 ## 1. Create a service user (do not run as root)
 
@@ -59,10 +55,10 @@ rm -rf "$d"
 
 ### Install an agent CLI where the service user finds it
 
-Coral drives the coding agent CLIs installed on the server (`claude`, `codex`, `agy`, `pi`); it does not install or sign in to them for you.
+Coral drives the coding agent CLIs installed on the server (`claude`, `codex`, `agy`, `pi`, `opencode`, `hermes`); it does not install or sign in to them for you.
 
 - **How Coral finds a CLI on Linux:** When checking or launching an agent, Coral looks in:
-  1. The custom path set in **Settings > Providers** (`cli_path_claude`, `cli_path_codex`, `cli_path_agy`, `cli_path_pi` via `PUT /api/settings`).
+  1. The custom path set in **Settings > Providers** (`cli_path_claude`, `cli_path_codex`, `cli_path_agy`, `cli_path_pi`, `cli_path_opencode`, `cli_path_hermes` via `PUT /api/settings`).
   2. The `PATH` of the `coral` server process (`exec.LookPath`). On Linux, Coral keeps the exact `PATH` systemd gives it (the login-shell `PATH` widening in `internal/loginpath` runs on macOS only).
   3. Fixed common install locations for the service user: `/usr/local/bin/<binary>`, `/home/coral/.local/bin/<binary>`, `/snap/bin/<binary>`, `/home/coral/.nvm/versions/node/*/bin/<binary>`, and `/home/coral/.claude/local/claude`.
 - **Node.js for npm-installed CLIs (`claude`, `codex`, `pi`):** These CLIs start with `#!/usr/bin/env node`. Keep `node`'s directory (such as `/usr/bin` or `/usr/local/bin`) on `PATH` in the systemd unit, or beside the CLI binary in a directory that is not writable by other users.
@@ -383,7 +379,7 @@ Typical `200` response:
 New agents default to **Auto** permission mode (they run commands and edit files without stopping at every prompt, using each CLI's own safety checks). Coral includes a one-time first-launch notice (`GET /api/launch-disclosure`, acknowledged via `POST /api/launch-disclosure/ack {"id": "<id>"}`):
 
 - **API-key and CLI launches never block on this notice:** A `POST /api/sessions/launch` authenticated with `Authorization: Bearer $(coral api-key)` (or a command-line signature, or an explicit `"permission_mode": "default"`) **succeeds immediately** without needing `POST /api/launch-disclosure/ack`; Coral includes the `launch_disclosure` object in the `200` JSON response so the caller can read it. Only a browser launch from the dashboard's own dialog (authenticated by a dashboard session cookie before the person has clicked **I've read this** / **Dismiss** / **Continue launch**) returns `409` `launch_disclosure_required`.
-- **An installing or deploying agent must NEVER call `POST /api/launch-disclosure/ack` on the user's behalf:** Like the Terms of Service, the permission disclosure is a notice for the human Operator. If you are an agent setting up Coral or launching a test session, either launch with the API key (which does not require acknowledging the disclosure) or pass `"permission_mode": "default"`, and show the `launch_disclosure.text` notice to the person so they can read and acknowledge it themselves in the dashboard.
+- **An installing or deploying agent must NEVER call `POST /api/launch-disclosure/ack` on the user's behalf:** Like the Terms of Service, the permission disclosure is a notice for the human Operator. If you are an agent setting up Coral or launching a test session, use your own session token and an authorized launch path, and show the `launch_disclosure.text` notice to the person so they can read and acknowledge it themselves in the dashboard.
 
 For full request fields, permission modes, team launches (`POST /api/sessions/launch-team`), terminal control (`POST /api/sessions/live/{name}/send` and `/keys`), and WebSocket streams:
 
@@ -411,20 +407,20 @@ Keep Coral bound to `--host 127.0.0.1` and allow only the ports you use in your 
   sudo ufw enable
   ```
 
-### Require credentials on loopback (`require_auth_on_loopback`) and turn off usage analytics (`telemetry_enabled`)
+### Require credentials on loopback and control usage analytics
 
 You can set Coral's settings from the command line as the `coral` service user with **`coral-board settings set <key> <value>`** (which signs `PUT /api/settings` with `/home/coral/.coral/cli-token`), or with `curl` and the API key (`PUT /api/settings`):
 
 | Setting | Key in `PUT /api/settings` | Default | Values | Effect |
 |---|---|---|---|---|
 | **Require credentials on loopback** | `require_auth_on_loopback` | `"false"` | `"true"` / `"false"` (or JSON `true` / `false`) | Applies immediately. Even direct loopback requests without forwarding headers must present a valid credential. |
-| **Usage analytics** | `telemetry_enabled` | `"true"` | `"false"` / `"true"` (or JSON `false` / `true`) | Applies immediately. Turns off anonymous usage telemetry (same as **Settings > Security and privacy > Usage analytics**). You can also set `Environment=CORAL_TELEMETRY_DISABLED=1` in `coral.service` to disable telemetry at startup regardless of the database setting ([telemetry.md](telemetry.md)). |
+| **Usage analytics** | `telemetry_consent` | unset (sends nothing) | `"yes"` / `"no"` | Applies immediately. Only `yes` enables usage telemetry; `no` disables it. The legacy `telemetry_enabled` off saves `no`; writing it on is not consent. You can also set `Environment=CORAL_TELEMETRY_DISABLED=1` in `coral.service` to disable telemetry at startup regardless of the database setting ([telemetry.md](telemetry.md)). |
 
 Set both from a shell on the server with `coral-board settings set`:
 
 ```bash
 sudo -u coral -i coral-board settings set require_auth_on_loopback true
-sudo -u coral -i coral-board settings set telemetry_enabled false
+sudo -u coral -i coral-board settings set telemetry_consent no
 ```
 
 Or in one `PUT /api/settings` call with the API key:
@@ -434,7 +430,7 @@ sudo -u coral -i bash -c '
   curl -s -X PUT http://127.0.0.1:8420/api/settings \
     -H "Authorization: Bearer $(coral api-key)" \
     -H "Content-Type: application/json" \
-    -d "{\"require_auth_on_loopback\":true,\"telemetry_enabled\":false}"
+    -d "{\"require_auth_on_loopback\":true,\"telemetry_consent\":\"no\"}"
 '
 # {"ok":true}
 ```
@@ -454,7 +450,7 @@ Coral rotates its own logs inside `<data dir>` (`/home/coral/.coral`) automatica
 
 - **`coral.log`** (`/home/coral/.coral/coral.log`): Rotated by size at **20 MB**, keeping **5 older copies** (`coral.log.1` through `coral.log.5`, ~120 MB max). Secrets and the user's home path are redacted automatically before lines are written.
 - **Agent terminal logs** (`/home/coral/.coral/logs/<agent>_coral_<id>.log`): Kept until you delete them so you can inspect or resume past sessions. Clean up ended agents' logs from **Settings > Storage and backup > Terminal logs**, or remove old files in `/home/coral/.coral/logs/`.
-- **Artifact storage**: Prune old stored diffs or objects from the command line with `sudo -u coral -i coral artifacts prune --older-than 14d --dry-run` (add `--yes` to delete), or set **Artifact store limit (GiB)** (`artifact_store_max_bytes`) and **Automatic cleanup (days)** (`artifact_retention_days`) in Settings.
+- **Artifact storage**: Prune old stored diffs or objects from the command line with `sudo -u coral -i coral artifacts prune --older-than 14d --dry-run` (add `--yes` to delete), or configure **Artifact store limit** (`artifact_store_max_bytes`) and **Free space** (**Older than**, **Prune every hour**) in **Settings > Storage and backup**.
 
 ### Backing up and restoring the data directory
 

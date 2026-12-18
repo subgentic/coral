@@ -12,6 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const css = path.resolve(here, '../../coral-go/pkg/frontend/static/css');
 
 export const TOOLBARS = {
+    'batch-bar': 'selected computers and the actions available on them (#27318)',
     'goal-review-toolbar': 'the inline goal decision actions use the shared toolbar spacing (#21846)',
     'ac-draft-bar': 'the full-width document review action row (#21185), using the shared toolbar spacing',
     'toolbar': 'the one toolbar row (layout.css) every instance below carries',

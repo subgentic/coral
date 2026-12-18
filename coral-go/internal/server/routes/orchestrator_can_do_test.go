@@ -35,7 +35,8 @@ func TestTheCanDoSectionForEachSetting(t *testing.T) {
 
 	// Launch on: the exact command with this team's real folder, board, type and model, and the role and the job left for the Orchestrator.
 	lines = orchestratorCanDo(on)
-	require.Len(t, lines, 3, "launch, stop (its off text: ask the Operator), then sleep and start")
+	require.Len(t, lines, 4, "launch, stop (its off text: ask the Operator), sleep and start, then automations (its off text: propose or ask, #27679)")
+	assert.Contains(t, lines[3], "Automations:")
 	assert.Contains(t, lines[0], `run coral-agent launch /work/team --name "<Role>" --type claude --model haiku --prompt "<its job>" --board b-123.`)
 	assert.Contains(t, lines[0], "Keep the type and model shown")
 	// Its permissions (task #23378): the options, in one short sentence, and that more than the Orchestrator's own is refused.
@@ -245,10 +246,11 @@ func TestTheCanDoSectionNamesStopAndTheReviewerPool(t *testing.T) {
 	assert.Contains(t, line, "bare coral-board task claim")
 
 	all := orchestratorCanDo(teamAbilities{MayLaunch: true, MayStop: true, Pool: []string{"QA Engineer 2"}, BoardID: "b", Dir: "/w", AgentType: "claude"})
-	require.Len(t, all, 4)
+	require.Len(t, all, 5)
 	assert.Contains(t, all[1], "coral-board stop")
 	assert.Contains(t, all[2], "coral-board sleep")
-	assert.Contains(t, all[3], "QA Engineer 2")
+	assert.Contains(t, all[3], "Automations:")
+	assert.Contains(t, all[4], "QA Engineer 2")
 }
 
 // The prompt's section follows the team's stop switch and pool as they are now, and flipping the stop switch on a running team tells the Orchestrator seat once.
@@ -353,4 +355,19 @@ func TestThePromptCarriesTheLinesTheEvalsFoundMissing(t *testing.T) {
 	assert.Contains(t, launch, "Only the Operator starts or renames a team", "#19724, #27222: an agent neither starts nor renames a team")
 	assert.Contains(t, launch, "archived or sleeping member, do not start it on your own", "C7: a held name is a question for the Operator, not a launch")
 	assert.Contains(t, launch, "start that member or to pick another name")
+}
+
+// #27314: the seat is told how to start a linked team only while its switch and the main one are on, and the launch line then no longer sends it to the Operator for a new team.
+func TestTheCanDoSectionNamesTheTeamCommandOnlyWithTheSwitchOn(t *testing.T) {
+	on := canDoSection(orchestratorCanDo(teamAbilities{MayLaunch: true, MayTeams: true, MaxTeams: 3, BoardID: orchBoard, Dir: "/w", AgentType: "claude"}))
+	assert.Contains(t, on, "coral-agent team launch <dir>")
+	assert.Contains(t, on, "At most 3 teams")
+	assert.NotContains(t, on, "when a new team is needed, ask the Operator")
+	for name, a := range map[string]teamAbilities{
+		"the switch off":      {MayLaunch: true, BoardID: orchBoard, Dir: "/w", AgentType: "claude"},
+		"the main switch off": {MayTeams: true, MaxTeams: 2, BoardID: orchBoard},
+	} {
+		assert.NotContains(t, canDoSection(orchestratorCanDo(a)), "coral-agent team launch", name)
+	}
+	assert.Contains(t, teamsChangedLine(teamAbilities{MayLaunch: true}), "turned this off")
 }
