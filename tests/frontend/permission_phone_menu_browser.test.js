@@ -1,5 +1,6 @@
 // #26416: real isolated mock permission; default focus and every phone option.
 'use strict';
+if(process.platform==='win32'){console.log('SKIPPED: ready mock wrapper requires POSIX');process.exit(0);} // as inbox_real_prompt and info_real_agent (task #27603)
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const CDP=require('./helpers/cdp');const {BASE}=require('./test_base');const {readyMock}=require('./helpers/ready_mock_agent');
 (async()=>{

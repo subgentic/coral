@@ -10,7 +10,7 @@
     .phone-teams-toggle button[aria-pressed="true"]::before { content: ''; position: absolute; inset: 8px 0; z-index: -1; border-radius: inherit; background: var(--accent-dim); }
     #mobile-agent-list[data-phone-teams] .phone-menu-btn, #mobile-agent-list[data-phone-teams] .phone-account-btn { flex: none; width: 44px; min-width: 44px; height: 44px; }
     .phone-teams-tools { display: flex; margin-left: auto; }
-    .phone-teams-tools button { width: 44px; height: 44px; padding: 0; border: 0 solid transparent; background: none; color: var(--text-secondary); font-size: var(--fs-2xl); }
+    .phone-teams-tools button { width: 44px; height: 44px; padding: 0; border: 0 solid transparent; background: none; color: var(--text-secondary); font-size: var(--fs-2xl); line-height: 1; } /* line-height 1: the + and the search icon keep a line box inside the 44 px button at large text (Windows fonts' normal line-height ran it to 53 px, task #27603) */
     .phone-teams-tools .material-icons { font-size: var(--fs-lg); line-height: 1; }
     .phone-teams-tools button:last-child { color: var(--text-primary); background: none; height: 44px; margin: 0; } /* a bare + (task #26888) */
     #mobile-agent-list[data-phone-teams="teams"] .phone-menu-btn[data-waiting] .material-icons::after { display: none; } /* the Inbox tab says it (the mock; #19082) */
