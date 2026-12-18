@@ -44,7 +44,6 @@ const { coralReady, framesJs } = require('./helpers/wait');
                     host.remove();
                     return result;
                 })()`);
-                console.log('COUNT_REDRAW ' + JSON.stringify(redraw));
                 check(redraw.key === 'goals' && redraw.replaced && redraw.count === '999999999', 'count-only redraw replaces buttons while Goals stays open: ' + JSON.stringify(redraw));
                 check(redraw.before.width > 0 && redraw.after.width > 0, 'count redraw measures a rendered phone strip: ' + JSON.stringify(redraw));
                 check(redraw.after.left >= 0 && redraw.after.right <= redraw.after.width + 2,
