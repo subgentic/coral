@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	mrand "math/rand/v2"
+
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
 	"github.com/subgentic/coral/internal/heavy"
@@ -58,11 +60,15 @@ var resourcePoll = 3 * time.Second
 // waitNoProgress is how long a claim --wait may see its place in line stay the same before it gives up (#26607: a wait whose claim was gone sat 6 hours). A test shortens it.
 var waitNoProgress = 2 * time.Hour
 
-// waitPollAfter is the pause before the next look when the place has not changed for `same` looks: the poll slows down to five times its base, so a long wait is not a tight loop.
+// waitPollAfter is the pause before the next look when the place has not changed for `same` looks: the poll slows down to five times its base, so a long wait is not a tight loop. Up to a
+// fifth more is added at random (task #27645), so waiters that started together do not all ask the server in the same instant.
 func waitPollAfter(same int) time.Duration {
 	d := resourcePoll + resourcePoll*time.Duration(same)/10
 	if max := 5 * resourcePoll; d > max {
 		d = max
+	}
+	if j := int64(d / 5); j > 0 {
+		d += time.Duration(mrand.Int64N(j))
 	}
 	return d
 }
