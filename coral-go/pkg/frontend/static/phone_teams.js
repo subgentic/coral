@@ -169,6 +169,12 @@ export function syncPhoneTeams() {
     }
     syncPhoneTeamHeader(state.currentSession);
 }
+async function openAgent(s) {
+    if (!s) return;
+    const m = await importOnce('./sessions.js');
+    await m.selectLiveSession(s.name, s.agent_type, s.session_id, sessionServer(s));
+    syncPhoneTeamHeader(s);
+}
 async function openPage(t, tab='messages') {
     closeSheet();
     const m = await importOnce('./team_page.js');
