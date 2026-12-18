@@ -55,8 +55,8 @@ type OrchGrant struct {
 	// TeamsEnabled is the switch for starting new teams (#27311): off by default, on upgrade and for every new team (no seed sets it), and only ever on while Enabled is on.
 	TeamsEnabled bool `json:"teams_enabled"`
 	MaxTeams     int  `json:"max_teams"` // teams started by this board and not archived at once, 1 to MaxOrchMaxTeams
-	// ResourcesEnabled lets the seat set a resource's runner fact and prelude and approve or deny its cleanup line, which were the Operator's alone (task #27682, the Operator 2026-12-18:
-	// "you should also be able to set all of the resource queue stuff up"). ON by default, for every team (the Operator's call); it needs the main switch and counts for the seat only.
+	// ResourcesEnabled lets the seat set a resource's runner fact, prelude and cleanup line, which were the Operator's alone (task #27682, the Operator 2026-12-18:
+	// "you should also be able to set all of the resource queue stuff up"); approving or denying another Orchestrator's cleanup proposal stays the Operator's (task #27767). ON by default, for every team (the Operator's call); it needs the main switch and counts for the seat only.
 	ResourcesEnabled bool `json:"resources_enabled"`
 	// AutomationsEnabled lets the seat make and manage its own team's scheduled jobs and workflows (#27679); off by default, and it counts only while Enabled is on.
 	AutomationsEnabled bool `json:"automations_enabled"`
@@ -459,7 +459,7 @@ func (s *Store) TeamChildren(ctx context.Context, parent string) ([]TeamChild, e
 }
 
 // OrchSeatMayDefineResources reports whether sessionID is the seat of project's grant with the main switch and the resources switch on (task #27682): the one session that may set a resource's runner
-// fact and prelude and decide its cleanup line besides the Operator. Fail closed: no row, no seat, a switch off or a read error all answer false.
+// fact, prelude and cleanup line besides the Operator (deciding another Orchestrator's cleanup proposal stays the Operator's, task #27767). Fail closed: no row, no seat, a switch off or a read error all answer false.
 func (s *Store) OrchSeatMayDefineResources(ctx context.Context, project, sessionID string) bool {
 	if project == "" || strings.TrimSpace(sessionID) == "" {
 		return false
