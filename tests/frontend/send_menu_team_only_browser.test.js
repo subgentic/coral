@@ -11,8 +11,12 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [], check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
     const shot = require('./helpers/browser_shot')(Page);
-    const itemsJs = `(() => { const vis = e => e.getClientRects().length > 0; const chevron = [...document.querySelectorAll('#command-toolbar [data-on-click="cmd-send-menu"], .mobile-send-options-btn')].find(vis); if (!chevron) return null; chevron.click();
-        const menu = [...chevron.parentElement.querySelectorAll('.send-btn-menu')].find(m => getComputedStyle(m).display !== 'none'); return menu ? [...menu.querySelectorAll('.send-menu-item')].filter(vis).map(i => i.textContent.replace(/\\s+/g, ' ').trim()) : []; })()`;
+    const openMore = async (tag) => {
+        const id = await ev(`(() => { const vis = e => e.getClientRects().length > 0; const btn = [document.getElementById('phone-agent-more-btn'), document.getElementById('agent-header-more-btn')].find(e => e && vis(e)); if (!btn) return null; btn.click(); return btn.id; })()`);
+        if (!id) return null;
+        await waitFor(`!document.getElementById(${JSON.stringify(id + '-menu')})?.hidden`, `${tag}: header ⋯ menu opens`, 5000);
+        return ev(`[...document.getElementById(${JSON.stringify(id + '-menu')}).querySelectorAll('button[role^="menuitem"]')].filter(e => e.getClientRects().length > 0).map(i => i.textContent.replace(/\\s+/g, ' ').trim())`);
+    };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile] of [['1440', 1440, 900, false], ['390', 390, 844, true]]) {
@@ -24,15 +28,16 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`${themeJs(theme)}; true`);
                 for (const [name, onTeam] of [['solo', false], ['mate', true]]) {
                     await ev(`window.selectLiveSession(${JSON.stringify(name)}, 'claude', ${JSON.stringify(name + '-id')}, 'local'); true`);
-                    await waitFor(`(() => { const c = [...document.querySelectorAll('#command-toolbar [data-on-click="cmd-send-menu"], .mobile-send-options-btn')].find(e => e.getClientRects().length); return !!c; })()`, `${label} ${theme} ${name}: the Send options button`, 10000);
-                    const items = await ev(itemsJs);
-                    await shot(`send-menu-${label}-${theme}-${name}`);
+                    await waitFor(`(() => { const c = [document.getElementById('phone-agent-more-btn'), document.getElementById('agent-header-more-btn')].find(e => e && e.getClientRects().length); return !!c; })()`, `${label} ${theme} ${name}: the agent header ⋯ button`, 10000);
                     const tag = `${label} ${theme} ${name}`;
+                    const items = await openMore(tag);
+                    await shot(`send-menu-${label}-${theme}-${name}`);
                     check(`${tag}: the menu opens with entries`, Array.isArray(items) && items.length > 0, JSON.stringify(items));
                     const team = (items || []).some(t => /remind about team messages/i.test(t)), proto = (items || []).some(t => /message-board instructions/i.test(t));
                     check(`${tag}: the team reminder is ${onTeam ? 'offered' : 'not offered'}`, team === onTeam, JSON.stringify(items));
-                    check(`${tag}: the board protocol is ${onTeam && !mobile ? 'offered' : 'not offered'}`, proto === (onTeam && !mobile), JSON.stringify(items)); // the phone's menu has no board protocol entry
-                    await ev(`window.closeSendMenu && window.closeSendMenu(); true`);
+                    check(`${tag}: the board protocol is ${onTeam ? 'offered' : 'not offered'}`, proto === onTeam, JSON.stringify(items));
+                    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
+                    await waitFor(`!document.querySelector('#phone-agent-more-btn-menu:not([hidden]), #agent-header-more-btn-menu:not([hidden])')`, `${tag}: header ⋯ closes`, 3000);
                 }
             }
         }

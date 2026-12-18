@@ -1,23 +1,58 @@
-/* The phone workspace keeps its actions in one header; desktop uses the original controls. */
+/* The phone workspace keeps its actions in one header; desktop uses the original controls plus its header ⋯ menu for the moved send options (#27640). */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { state } from './state.js';
+import { sessionTeamKey } from './server_base.js';
+import { sendCommandWithTeam, resendInputPrompt, sendBoardProtocol } from './controls.js';
 const [{ moreMenu }] = await Promise.all([importOnce('./more_menu.js'), loadStyles('phone_agent_chrome.css')]);
 const byId = id => document.getElementById(id);
-const sendAction = action => [...document.querySelectorAll('.mobile-send-menu [data-on-click]')].find(button => button.dataset.onClick === action);
+const openDetails = () => { const button = byId('agent-bar-more'); if (!button) return; button.setAttribute('aria-expanded', String(!!byId('agent-phone-details')?.open)); button.click(); };
+const openTeamFiles = () => { const team = sessionTeamKey(state.currentSession); if (team) importOnce('./team_page.js').then(m => m.openTeamPage(team, { tab: 'artifacts' })); };
 const header = document.querySelector('#live-session-view .terminal-header');
+const dotsIcon = () => byId('agent-bar-more')?.innerHTML || '⋯';
+
+if (header && !byId('agent-header-more-btn')) {
+    const desktopActions = [
+        ['send-menu-team', 'Send and remind about team messages', () => sendCommandWithTeam(), () => !!(state.currentSession && state.currentSession.board_project)],
+        ['send-menu-resend', 'Send starting instructions again', () => resendInputPrompt(), () => state.currentSession?.type === 'live'],
+        ['send-menu-protocol', 'Send message-board instructions', () => sendBoardProtocol(), () => !!(state.currentSession && state.currentSession.board_project)],
+        ['details', 'Agent details', openDetails, () => innerWidth <= 1100 && innerHeight > 500 && !byId('agent-phone-details')?.hidden],
+    ];
+    const dWrap = moreMenu('agent-header-more-btn', desktopActions.map(([, label, run]) => ({ label, run })), { wrapClass: 'agent-header-more', menuClass: 'agent-header-more-menu', label: 'More agent actions', restoreFocus: true });
+    const dToggle = dWrap.firstElementChild;
+    dToggle.className = 'btn btn-quiet btn-icon btn-xs terminal-header-btn agent-header-more-btn';
+    dToggle.innerHTML = dotsIcon();
+    dToggle.setAttribute('aria-label', 'More agent actions');
+    dToggle.title = 'More agent actions';
+    const dButtons = [...dWrap.lastElementChild.querySelectorAll('button[role^="menuitem"]')];
+    desktopActions.forEach(([id], i) => { dButtons[i].dataset.headerAction = id; });
+    dToggle.addEventListener('click', () => {
+        desktopActions.forEach(([, , , shown], i) => { dButtons[i].hidden = !shown(); });
+    }, true);
+    header.setAttribute('data-agent-more', '1');
+    header.querySelector('.terminal-header-actions')?.append(dWrap);
+}
+
 if (header && !document.body.classList.contains('popout-mode') && !byId('phone-agent-more-btn')) {
     const sources = [
         ['chat-find-btn', 'Find'], ['terminal-copy-screen-btn', 'Copy screen'], // Your messages (in More on a phone, task #26796) is held out of v2.1.48 with the header toggle (task #26820)
         ['notice-pause-btn', 'Pause'], ['agent-reminders-open', 'Reminder'],
         ['live-view-switch-menu', 'Switch view'],
     ];
-    const extras = [['send-menu-options', 'Model and thinking'], ['send-menu-keys', 'Keys'], ['send-menu-team', 'Send and remind about team messages'], ['chat-team-files', 'Add files to team…']];
+    const extras = [
+        ['send-menu-options', 'Model and thinking', () => setTimeout(() => byId('options-chip')?.click(), 0), () => !byId('model-chip-bar')?.hidden],
+        ['send-menu-keys', 'Keys', () => setTimeout(() => byId('keys-chip')?.click(), 0), () => header.dataset.phoneMode === 'terminal'],
+        ['send-menu-team', 'Send and remind about team messages', () => sendCommandWithTeam(), () => !!(state.currentSession && state.currentSession.board_project)],
+        ['send-menu-resend', 'Send starting instructions again', () => resendInputPrompt(), () => state.currentSession?.type === 'live'],
+        ['send-menu-protocol', 'Send message-board instructions', () => sendBoardProtocol(), () => !!(state.currentSession && state.currentSession.board_project)],
+        ['chat-team-files', 'Add files to team…', openTeamFiles, () => !!sessionTeamKey(state.currentSession)],
+    ];
     const items = sources.map(([id, label]) => ({ label, run: () => byId(id)?.click() }));
-    items.push(...extras.map(([action, label]) => ({ label, run: () => sendAction(action)?.click() })));
-    items.push({ label: 'Agent details', run: () => { const button = byId('agent-bar-more'); button.setAttribute('aria-expanded', String(!!byId('agent-phone-details')?.open)); button.click(); } });
+    items.push(...extras.map(([, label, run]) => ({ label, run })));
+    items.push({ label: 'Agent details', run: openDetails });
     const wrap = moreMenu('phone-agent-more-btn', items, { wrapClass: 'phone-agent-more', menuClass: 'phone-agent-menu', label: 'Agent actions', restoreFocus: true });
     const toggle = wrap.firstElementChild;
-    toggle.innerHTML = byId('agent-bar-more')?.innerHTML || '⋯';
+    toggle.innerHTML = dotsIcon();
     toggle.setAttribute('aria-label', 'More agent actions');
     header.querySelector('.terminal-header-actions').append(wrap);
     const menuButtons = [...wrap.lastElementChild.querySelectorAll('button[role^="menuitem"]')];
@@ -61,7 +96,7 @@ if (header && !document.body.classList.contains('popout-mode') && !byId('phone-a
             if (id === 'chat-mine-btn') { button.hidden = !source || header.dataset.phoneMode !== 'chat'; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', source?.getAttribute('aria-pressed') || 'false'); }
             if (id === 'notice-pause-btn') { button.textContent = source?.getAttribute('aria-label') || label; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', source?.getAttribute('aria-pressed') || 'false'); }
         });
-        extras.forEach(([action], i) => { const source = sendAction(action); buttons[sources.length + i].hidden = !source || source.hidden || (action === 'send-menu-keys' && header.dataset.phoneMode !== 'terminal'); });
+        extras.forEach(([, , , shown], i) => { buttons[sources.length + i].hidden = !shown(); });
         buttons.at(-1).hidden = !!byId('agent-phone-details')?.hidden;
         sync();
     }, true);

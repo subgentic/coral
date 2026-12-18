@@ -20,7 +20,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), focused: document.activeElement === b, findW: fr && Math.round(fr.width), findH: fr && Math.round(fr.height),
             findColor: find && getComputedStyle(find).color, afterWindow: !!win && !!(win.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING),
             // the other icons of the row that are drawn (not the ⋯ or the More menu's switch): every one ends left of it and comes before it in the page, so Tab meets it last
-            others: [...b.parentElement.children].filter(e => e !== b && !e.matches('.agent-bar-more, .live-view-switch-menu') && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0).map(e => ({ id: e.id || e.className, right: Math.round(e.getBoundingClientRect().right), before: !!(e.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) })),
+            others: [...b.parentElement.children].filter(e => e !== b && !e.matches('.agent-bar-more, .agent-header-more, .live-view-switch-menu') && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0).map(e => ({ id: e.id || e.className, right: Math.round(e.getBoundingClientRect().right), before: !!(e.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) })),
             left: Math.round(r.left), top: Math.round(r.top) }; })()`);
     const key = async (k, code, vk, text) => { await Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, text }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
     const open = async (w, h, mobile, type) => {

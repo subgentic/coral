@@ -47,8 +47,7 @@ const { coralReady } = require('./helpers/wait');
             focusBorder: cs(pane).borderTopColor, accent: cs(document.documentElement).getPropertyValue('--accent').trim(),
             hscroll: document.documentElement.scrollWidth > innerWidth + 1, winH: innerHeight,
             order: [...pane.querySelectorAll('textarea, .attach-image-btn, .btn-send')].map(e => e.id || e.className.split(' ').pop()),
-            agentLabel: document.querySelector('#command-pane .attach-image-btn').getAttribute('aria-label'),
-            agentIcon: document.querySelector('#command-pane .attach-image-btn .material-icons').outerHTML,
+            agentHasAttachIcon: !!document.querySelector('#command-pane .attach-image-btn'),
             icon: chip.querySelector('.material-icons').outerHTML,
             noteHidden: pane.querySelector('.ac-images-hint').hidden,
         };
@@ -64,7 +63,8 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(m.ta.b <= m.send.t + 1, `${where}: Send stays below the text`);
         assert.ok(m.pane.r - m.chip.r < 24 && m.chip.t >= m.ta.t - 1 && m.chip.t < m.ta.b, `${where}: image control is in the text editor right corner`);
         assert.equal(m.chipLabel,'Attach an image to the team board',`${where}: board-specific label approved by Orchestrator`);
-        assert.equal(m.icon,m.agentIcon,`${where}: same picture glyph as agent chat`);
+        assert.equal(m.agentHasAttachIcon, false, `${where}: agent composer removed its separate image icon (#27640) while team board chat kept its own`);
+        assert.ok(m.icon.includes('image'), `${where}: board composer keeps the picture glyph`);
         assert.ok(m.noteHidden,`${where}: privacy note waits for a picture`);
         if(where.startsWith('phone')) assert.ok(m.chip.w>=44 && m.chip.h>=44,`${where}: picture target44px`);
         assert.ok(m.pane.r - m.send.r < 24 && m.send.b <= m.pane.b, `${where}: Send is at the bottom right of the card`);

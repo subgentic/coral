@@ -146,3 +146,17 @@ function pickLocal(input, item) {
 
 // The first trigger was typed before this module loaded; read the current field, not the old event.
 export const refreshSkillMention = input => onInput({ target: input });
+
+export function openSkillPicker() {
+    const input = document.getElementById('command-input');
+    if (!input || input.disabled) return;
+    if (!list.el) initSkillMention();
+    _dismissed = -1;
+    const s = input.selectionStart ?? input.value.length, e = input.selectionEnd ?? s;
+    const pre = input.value.slice(0, s), ins = /(?:^|\s)\$$/.test(pre) ? '' : (pre && !/\s$/.test(pre) ? ' $' : '$');
+    input.value = pre + ins + input.value.slice(e);
+    input.selectionStart = input.selectionEnd = s + ins.length;
+    input.focus();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    refreshSkillMention(input);
+}

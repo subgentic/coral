@@ -51,20 +51,22 @@ async function httpJson(method, p, body, headers = {}) {
             await ev(`window.selectLiveSession(${JSON.stringify(name)}, 'claude', ${JSON.stringify(sid)}, 'local'); true`);
             await waitFor(`!!window.T && T.state.currentSession && T.state.currentSession.session_id === ${JSON.stringify(sid)}`, 'the agent is open', { timeout: 15000 });
 
-            // 1. the button: there, named, a real size, and only the right one is shown
-            const btn = await ev(`(() => { const b = document.querySelector('.attach-image-btn'); const r = b.getBoundingClientRect(), cs = getComputedStyle(b); const ta = document.getElementById('command-input').getBoundingClientRect(); const tcs = getComputedStyle(document.getElementById('command-input'));
+            // 1. no separate attach-image button inside #command-pane (#27640); the + menu offers Add Image and keeps the hidden multi-file picker
+            const btn = await ev(`(() => { const b = [...document.querySelectorAll('#command-pane [data-on-click="cmd-send-menu"]')].find(e => e.getClientRects().length); const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
                 const input = document.getElementById('attach-image-input');
-                return { shown: r.width > 0 && cs.display !== 'none' && cs.visibility !== 'hidden', name: b.getAttribute('aria-label'), title: b.title, w: Math.round(r.width), h: Math.round(r.height), insideBox: r.left >= ta.left && r.right <= ta.right && r.bottom <= ta.bottom + 1 && r.top >= ta.top, topRight: r.top - ta.top <= 12 && ta.right - r.right <= 12,
-                    padRight: parseFloat(tcs.paddingRight), clear: r.left >= ta.right - parseFloat(tcs.paddingRight) - 1, accept: input.accept, multiple: input.multiple, hidden: input.hidden, inTab: input.tabIndex, count: document.querySelectorAll('[data-on-click=attach-image]').length }; })()`);
-            check(`${tag}: one attach button, named and with a tooltip that say images and @ for files (#10504), in the top-right corner of the text box (#6347) and clear of its text`, btn.shown && btn.count === 1 && btn.name === 'Attach an image; type @ for a file in this folder' && btn.title === 'Attach an image; type @ for a file in this folder' && btn.insideBox && btn.topRight && btn.clear, JSON.stringify(btn));
-            check(`${tag}: it is ${mobile ? '44 px (a touch screen)' : '32 px (a mouse)'}`, mobile ? btn.w >= 44 && btn.h >= 44 : btn.w === 32 && btn.h === 32, `${btn.w}x${btn.h}`);
+                return { shown: r.width > 0 && cs.display !== 'none' && cs.visibility !== 'hidden', name: b.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height),
+                    separateIcon: document.querySelectorAll('#command-pane .attach-image-btn').length,
+                    accept: input.accept, multiple: input.multiple, hidden: input.hidden, inTab: input.tabIndex,
+                    menuCount: document.querySelectorAll('#command-pane [data-on-click=attach-image]').length }; })()`);
+            check(`${tag}: no separate image button inside #command-pane; the + button is named "Add to message" and offers Add Image`, btn.shown && btn.separateIcon === 0 && btn.name === 'Add to message' && btn.menuCount >= 1, JSON.stringify(btn));
+            check(`${tag}: the + button is ${mobile ? '44 px (a touch screen)' : 'desktop size (a mouse)'}`, mobile ? btn.w >= 44 && btn.h >= 44 : btn.w >= 28 && btn.h >= 32, `${btn.w}x${btn.h}`);
             check(`${tag}: the picker takes several pictures, is hidden from the page and offers no SVG or HEIC`, btn.multiple && btn.hidden && btn.inTab === -1 && !/svg|heic|heif/i.test(btn.accept) && /image\/jpeg/.test(btn.accept), btn.accept);
 
             // 2. picking two files: both go up, one after the other, with the session; the strip shows both
             const mk = (nameJs, w2, h2, type) => `(async () => { const c = document.createElement('canvas'); c.width = ${w2}; c.height = ${h2}; const x = c.getContext('2d'); x.fillStyle = '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, ${w2}, ${h2}); x.fillStyle = '#fff'; x.fillRect(${Math.floor(Math.random() * 10)}, 0, 7, ${h2});
                 const b = await new Promise(r => c.toBlob(r, ${JSON.stringify(type)})); return new File([b], ${nameJs}, { type: ${JSON.stringify(type)} }); })()`;
-            // the change listener is bound on the first press of the button: press it once (its picker is stopped, no dialog opens), as a person does before choosing
-            await ev(`(() => { const i = document.getElementById('attach-image-input'); const stop = e => e.preventDefault(); i.addEventListener('click', stop, { once: true }); document.querySelector('.attach-image-btn').click(); return true; })()`);
+            // open the + menu and click Add Image (its picker is stopped, no dialog opens), as a person does before choosing
+            await ev(`(() => { const i = document.getElementById('attach-image-input'); const stop = e => e.preventDefault(); i.addEventListener('click', stop, { once: true }); const trigger = [...document.querySelectorAll('#command-pane [data-on-click="cmd-send-menu"]')].find(e => e.getClientRects().length); trigger.click(); trigger.parentElement.querySelector('[data-on-click="attach-image"]').click(); return true; })()`);
             const pick = files => ev(`(async () => { const fs = await Promise.all([${files.join(',')}]); const dt = new DataTransfer(); fs.forEach(f => dt.items.add(f)); const input = document.getElementById('attach-image-input'); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); return fs.length; })()`);
             await pick([mk(`'one.png'`, 40, 30, 'image/png'), mk(`'two.jpg'`, 41, 31, 'image/jpeg')]);
             await waitFor(`window.__rec.ups.length === 2 && document.querySelectorAll('#image-attachments .ac-thumb-ready').length === 2`, `${tag}: both pictures are attached`, { timeout: 15000 });
@@ -131,10 +133,10 @@ async function httpJson(method, p, body, headers = {}) {
             }
             await ev(`window.__upMode = 'real'; document.querySelectorAll('.toast').forEach(t => t.remove()); import(${S} + 'image_composer.js').then(m => m.clearAttachments()); true`);
 
-            // 7. the button opens the picker (a click on a hidden input is the browser's own: here it is counted)
+            // 7. choosing Add Image from the + menu opens the picker (a click on a hidden input is the browser's own: here it is counted)
             await ev(`window.__clicks = 0; document.getElementById('attach-image-input').addEventListener('click', e => { window.__clicks++; e.preventDefault(); }); true`);
-            await ev(`document.querySelector('.attach-image-btn').click(); true`);
-            check(`${tag}: pressing the button opens the picker`, (await ev(`window.__clicks`)) === 1);
+            await ev(`(() => { const trigger = [...document.querySelectorAll('#command-pane [data-on-click="cmd-send-menu"]')].find(e => e.getClientRects().length); trigger.click(); trigger.parentElement.querySelector('[data-on-click="attach-image"]').click(); return true; })()`);
+            check(`${tag}: choosing Add Image opens the picker`, (await ev(`window.__clicks`)) === 1);
 
             // 9. pictures of the composer (CORAL_SCREENSHOT_DIR=<dir>): empty, with a picture attached, and dimmed as the hub shows it to an account that may not launch; dark and light
             const dir = process.env.CORAL_SCREENSHOT_DIR;

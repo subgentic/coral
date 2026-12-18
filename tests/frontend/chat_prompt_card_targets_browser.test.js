@@ -19,13 +19,13 @@ const { coralReady } = require('./helpers/wait');
             await ev(`import((window.__coralStatic || '/static/') + 'settings_core.js').then(m => m.applyTheme('${theme}')).then(() => true)`);
             await ev(`window.__m.add('ct-a', 'A', 4, { sleeping: false }); true`); await select('ct-a');
             await ev(viewModeJs('chat'));
-            await waitFor(`!!document.querySelector('.attach-image-btn')?.checkVisibility()`, `${tag}: the composer`, 10000);
+            await waitFor(`!![...document.querySelectorAll('#command-pane [data-on-click="cmd-send-menu"]')].find(e => e.checkVisibility())`, `${tag}: the composer`, 10000);
             await ev(`window.__row = { session_id: 'ct-id', name: 'claude-ct-id', display_name: 'Agent 1', agent_type: 'claude', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to run: npm test', waiting_since: new Date().toISOString(), status: 'idle', server: 'local' };
                 window.__host = document.createElement('div'); window.__host.id = 'ct-host'; window.__host.style.cssText = 'position:fixed;left:0;right:0;bottom:120px;z-index:9999;background:var(--bg-primary)'; document.body.append(window.__host);
                 import((window.__coralStatic || '/static/') + 'needs_input_card.js').then(m => { m.syncNeedsInputCard(window.__host, window.__row); return true; })`);
             await waitFor(`!!document.querySelector('#ct-host [data-on-click="terminal-view-open"]')`, `${tag}: the card`, 8000);
-            const sizes = await ev(`(() => { const box = e => { if (!e) return null; const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }; return { terminal: box(document.querySelector('#ct-host [data-on-click="terminal-view-open"]')), dismiss: box(document.querySelector('#ct-host [data-on-click="dismiss-wait"]')), image: box(document.querySelector('.attach-image-btn')) }; })()`);
-            if (phone) for (const k of ['terminal', 'dismiss', 'image']) { const s = sizes[k]; if (!s || s.w < 44 || s.h < 44) problems.push(`${tag}: ${k} is ${s ? s.w + 'x' + s.h : 'missing'}, not a 44 px target`); }
+            const sizes = await ev(`(() => { const box = e => { if (!e) return null; const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }; const addBtn = [...document.querySelectorAll('#command-pane [data-on-click="cmd-send-menu"]')].find(e => e.checkVisibility()); return { terminal: box(document.querySelector('#ct-host [data-on-click="terminal-view-open"]')), dismiss: box(document.querySelector('#ct-host [data-on-click="dismiss-wait"]')), add: box(addBtn) }; })()`);
+            if (phone) for (const k of ['terminal', 'dismiss', 'add']) { const s = sizes[k]; if (!s || s.w < 44 || s.h < 44) problems.push(`${tag}: ${k} is ${s ? s.w + 'x' + s.h : 'missing'}, not a 44 px target`); }
             else if (!sizes.terminal || !sizes.dismiss) problems.push(`${tag}: the card's controls are missing: ${JSON.stringify(sizes)}`);
             await shot(`chat-targets-${tag}`);
             await ev(`document.getElementById('ct-host').remove(); true`);

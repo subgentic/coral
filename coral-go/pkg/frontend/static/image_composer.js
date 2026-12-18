@@ -3,7 +3,7 @@
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
-import { sessionServer, sessionTeamKey } from './server_base.js';
+import { sessionServer } from './server_base.js';
 import { blockedReason } from './hub_access.js';
 import { prepareImage, PICKER_ACCEPT } from './image_attach.js';
 import { sleepingBlocked } from './control_runtime.js';
@@ -135,26 +135,24 @@ function hasImageFiles(e) {
 
 /** The Add image button (#6088): opens the file picker (a phone offers Photo Library, Take Photo and Browse). Launch tier through Coral Hub, as the upload route is: a refused account is told why. This runs
  *  straight from the tap, with nothing awaited before the click, or a phone would not open the picker. */
-export function openImagePicker() {
+function openPicker(id, accept) {
     const session = state.currentSession;
-    if (!session || session.type !== "live") return;
-    if (sleepingBlocked()) return;
+    if (!session || session.type !== "live" || sleepingBlocked()) return;
     const why = blockedReason(sessionServer(session), "launch");
     if (why) { showToast(why, true); return; }
-    const input = document.getElementById("attach-image-input");
+    const input = document.getElementById(id);
     if (!input) return;
-    input.accept = PICKER_ACCEPT;
+    if (accept) input.accept = accept;
     input.click();
 }
+export const openImagePicker = () => openPicker("attach-image-input", PICKER_ACCEPT);
+export const openFilePicker = () => openPicker("attach-file-input");
 
 // The input's change is an action on the input itself (data-on-change in the template), not a listener the button's first press adds: a file given to the input any other way (a file chooser that is not
 // the button's, a drag from the OS, a test) is taken the same (#10512). The files are taken before the input is cleared, so the same photo can be chosen again.
 registerActions({
-    'chat-team-files': async () => {
-        const team = sessionTeamKey(state.currentSession);
-        if (team) { window.closeSendMenu(); await (await importOnce('./team_page.js')).openTeamPage(team, { tab: 'artifacts' }); }
-    },
     'attach-image-picked': el => { const files = [...(el.files || [])]; el.value = ''; if (files.length) uploadPickedImages(files); },
+    'attach-file-picked': el => { const files = [...(el.files || [])]; el.value = ''; if (files.length) importOnce('./chat_picture_upload.js').then(m => m.uploadPickedFiles(files, state.currentSession)); },
 });
 
 /** Pictures chosen in the picker go up one after another, not at once (a phone on a slow connection, and the hub's limit on parallel requests); each is made smaller first when it is a big photo. */
@@ -172,11 +170,11 @@ export async function postImage(file, targetSession, retry) {
     return (await importOnce('./image_upload.js')).postImage(file, targetSession, retry);
 }
 
-export async function uploadAndInsertImage(file, session = state.currentSession) {
+export async function uploadAndInsertImage(file, session = state.currentSession, opts = {}) {
     const sid = session?.session_id; if (!sid) return false;
-    const p = importOnce('./chat_picture_upload.js').then(m => m.uploadAndInsertImage(file, session));
+    const p = importOnce('./chat_picture_upload.js').then(m => m.uploadAndInsertImage(file, session, opts));
     const list = activeUploadPromisesBySession.get(sid) || []; list.push(p); activeUploadPromisesBySession.set(sid, list);
-    try { return await p; } catch { showToast('Picture could not be added. Try again.', true); return false; } finally {
+    try { return await p; } catch { showToast(opts.isFile ? 'File could not be added. Try again.' : 'Picture could not be added. Try again.', true); return false; } finally {
         const rest = (activeUploadPromisesBySession.get(sid) || []).filter(it => it !== p);
         if (rest.length) activeUploadPromisesBySession.set(sid, rest); else activeUploadPromisesBySession.delete(sid);
         if (state.currentSession?.session_id === sid) renderAttachments(session);
@@ -187,7 +185,6 @@ const NOT_IMAGES = "Only images can be attached here.";
 let lastDropNotice = 0;
 
 export function renderAttachments(session = state.currentSession) {
-    for (const otherFiles of document.querySelectorAll('.composer-other-files')) otherFiles.hidden = !sessionTeamKey(session);
     const container = document.getElementById("image-attachments");
     if (!container) return;
 
@@ -197,8 +194,8 @@ export function renderAttachments(session = state.currentSession) {
     if (!pictureView) { importOnce('./picture_tray.js').then(m => { pictureView = m; renderAttachments(); }, () => showToast('Picture preview could not load. Your draft is kept.', true)); return; }
     const items = [...list.map(a => ({ ...a, state: 'ready' })), ...drafts];
     try { pictureView.drawPictureTray(container, items, {
-        open: i => window.open(items[i].previewUrl, '_blank', 'noopener'),
-        remove: i => { if (i < list.length) removeAttachment(i, session); else { const d = drafts.splice(i - list.length, 1)[0]; URL.revokeObjectURL(d.previewUrl); if (!drafts.length) uploadDrafts.delete(session.session_id); renderAttachments(session); } },
+        open: i => { if (!items[i].isFile && items[i].previewUrl) window.open(items[i].previewUrl, '_blank', 'noopener'); },
+        remove: i => { if (i < list.length) removeAttachment(i, session); else { const d = drafts.splice(i - list.length, 1)[0]; if (d.previewUrl) URL.revokeObjectURL(d.previewUrl); if (!drafts.length) uploadDrafts.delete(session.session_id); renderAttachments(session); } },
         retry: i => importOnce('./chat_picture_upload.js').then(m => m.retryDraft(items[i], session)),
     }); } catch (e) {
         console.error('Image attached but could not be shown:', e);
