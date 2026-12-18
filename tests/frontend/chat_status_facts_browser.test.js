@@ -28,6 +28,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
             // the agent's background shells, as the route answers them (two running, one ended)
             await ev(`(() => { window.__jobs = [{ id: 1, command: 'go test -race ./internal/webhook/...', status: 'running', started_at: new Date(Date.now() - 100000).toISOString() }, { id: 2, command: 'vite --host 127.0.0.1 --port 4173', status: 'running', started_at: new Date(Date.now() - 840000).toISOString() }, { id: 3, command: 'sleep 1', status: 'stopped', exit_code: 0, started_at: new Date(Date.now() - 900000).toISOString(), ended_at: new Date(Date.now() - 800000).toISOString() }];
+                const priorUsage = window.fetch.bind(window); window.fetch = (u, o) => String(u).includes('/api/token-usage/turns?') ? Promise.resolve(new Response(JSON.stringify(window.__tokenTurns || { turns: [{ num_turns: 1, input_tokens: 321, output_tokens: 654, cache_read_tokens: 987, cache_write_tokens: 123 }] }))) : String(u).includes('/api/token-usage?session_id=') ? Promise.resolve(new Response(JSON.stringify(window.__tokenTotals || { totals: { num_sessions: 1, input_tokens: 12345, output_tokens: 23456, cache_read_tokens: 34567, cache_write_tokens: 45678 } }))) : priorUsage(u,o);
                 const prev = window.fetch.bind(window); window.__jobReads = 0; window.fetch = (u, o) => /\\/background-jobs\\?/.test(String(u)) ? (window.__jobReads++, Promise.resolve(new Response(JSON.stringify({ jobs: window.__jobs, quality: 'full' }), { headers: { 'content-type': 'application/json' } }))) : prev(u, o); return true; })()`);
             await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('sl', 'sl', 150, { sleeping: false }); true`);
             await ev(`window.selectLiveSession('sl', 'claude', 'sl-id', 'local'); true`);
@@ -57,6 +58,29 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             if (f.pop.role !== 'dialog' || !/Context window · 62%/.test(f.pop.title) || !/124k \/ 200k tokens/.test(f.pop.text) || !/Insert \/compact/.test(f.pop.text) || !/Open Info/.test(f.pop.text)) problems.push(`${at}the breakdown says: ${JSON.stringify(f.pop)}`);
             if (f.chatH !== chatH || f.h !== 44) problems.push(`${at}the popover moved the chat or the bar: ${JSON.stringify({ chatH: f.chatH, h: f.h })}`);
             await shot(`chat-facts-${w}-${theme}-ctx-popover`);
+            await waitFor(`document.querySelector('.chat-status-pop')?.textContent.includes('Session total')`, at + 'token usage breakdown', 5000);
+            const breakdown = await ev(`document.querySelector('.chat-status-pop').textContent`);
+            for (const text of ['Last turn', 'Session total', 'Input', 'Output', 'Cache read', 'Cache write', '321', '654', '987', '123', '12,345', '23,456', '34,567', '45,678']) if (!breakdown.includes(text)) problems.push(`${at}missing token detail ${text}`);
+            await shot(`chat-facts-${w}-${theme}-token-breakdown`);
+            // A provider without cache creation must not inherit the normalized
+            // zero; an hourly rollup is not the last turn.
+            await ev(`document.querySelector('.chat-status-ctx').click(); window.__tokenTurns = { turns: [{ num_turns: 2, input_tokens: 999 }] }; window.__tokenTotals = { totals: { num_sessions: 1, input_tokens: 7, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0 } }; true`);
+            await facts(62, { agent_type: 'codex' });
+            await ev(`document.querySelector('.chat-status-ctx').click(); true`);
+            await waitFor(`document.querySelector('.chat-status-token-usage')?.textContent.includes('Session total')`, at + 'partial provider usage', 5000);
+            const partial = await ev(`({ text: document.querySelector('.chat-status-token-usage').textContent, labels: [...document.querySelectorAll('.chat-status-token-usage dt')].map(n => n.textContent), values: [...document.querySelectorAll('.chat-status-token-usage dd')].map(n => n.textContent) })`);
+            assert.deepEqual(partial.labels, ['Input', 'Output'], at + 'unknown cache fields omitted');
+            assert.deepEqual(partial.values, ['7', '0'], at + 'measured input/output retained');
+            assert.ok(!partial.text.includes('Last turn'), at + 'rollup is not a last turn');
+            await ev(`document.querySelector('.chat-status-ctx').click(); window.__tokenTurns = { turns: [] }; window.__tokenTotals = { totals: { num_sessions: 0, input_tokens: 0, output_tokens: 0 } }; true`);
+            await facts(62, { agent_type: 'terminal' });
+            await ev(`document.querySelector('.chat-status-ctx').click(); true`);
+            await ev(`(async () => { await ${frames}; return true; })()`);
+            assert.equal(await ev(`document.querySelector('.chat-status-token-usage').textContent`), '', at + 'no fabricated zero usage');
+            await ev(`document.querySelector('.chat-status-ctx').click(); delete window.__tokenTurns; delete window.__tokenTotals; true`);
+            await facts(62);
+            await ev(`document.querySelector('.chat-status-ctx').click(); true`);
+
             await ev(`[...document.querySelectorAll('#chat-status-bar .btn')].find(b => /compact/.test(b.textContent)).click(); true`);
             const box = await ev(`({ value: document.getElementById('command-input').value, open: !!document.querySelector('#chat-status-bar .chat-status-pop'), active: document.activeElement.id })`);
             if (box.value !== '/compact' || box.open || box.active !== 'command-input') problems.push(`${at}Insert /compact: ${JSON.stringify(box)}`);

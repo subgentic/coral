@@ -57,6 +57,8 @@ function ctxPop(s) {
         pop.append(el('h4', 'chat-status-pop-title', pct >= 100 ? 'Context window · full' : `Context window · ${Math.round(pct)}%`));
         if (win) { const used = Math.round(win * Math.min(pct, 100) / 100), model = modelName(s.agent_type, s.model, sessionServer(s)); pop.append(el('p', 'chat-status-pop-line', `${formatTokens(used)} / ${formatTokens(win)} tokens${model ? ` (${model})` : ''}`)); }
         pop.append(el('p', 'chat-status-pop-line chat-status-pop-quiet', headroom(pct)));
+        const breakdown = el('div', 'chat-status-token-usage'); pop.append(breakdown);
+        loadTokenBreakdown(breakdown, s);
         const row = el('div', 'chat-status-pop-actions'), ins = el('button', 'btn btn-small', 'Insert /compact'); ins.type = 'button';
         ins.addEventListener('click', () => { const box = document.getElementById('command-input'); closePop(); if (!box) return; box.value = '/compact'; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); }); // the person sends it: nothing is sent from here
         row.append(ins, infoLink()); pop.append(row);
@@ -120,4 +122,39 @@ export function syncFacts(bar, session) {
     bar._shellRead = read;
     read(); bar._shellTimer = pollEvery(() => { if (!bar.isConnected) { clearInterval(bar._shellTimer); return; } read(); }, 30000, { agentView: true }); // interval-ok: one slow read of the open agent's background shells, stopped when the bar is gone
     bar._shellTimer?.unref?.(); // a Node test process (jsdom) must not be held open by this read; a browser's timer id is a number
+}
+
+
+// Read on opening, not on the status bar's beat. Late replies belong to this
+// dialog node only and cannot populate a different agent's popover.
+async function loadTokenBreakdown(target, session) {
+    const sid = session.session_id;
+    if (!sid) return;
+    const read = async path => {
+        try { const r = await serverFetch(sessionServer(session), path); return r.ok ? await r.json() : null; } catch { return null; }
+    };
+    const id = encodeURIComponent(sid);
+    const [usage, recent] = await Promise.all([
+        read(`/api/token-usage?session_id=${id}`),
+        read(`/api/token-usage/turns?session_id=${id}&order=time&limit=1`)
+    ]);
+    if (!target.isConnected) return;
+    const section = (title, data) => {
+        if (!data) return;
+        const rows = [['input_tokens', 'Input'], ['output_tokens', 'Output'], ['cache_read_tokens', 'Cache read (cache in)'], ['cache_write_tokens', 'Cache write (cache out)']];
+        const list = el('dl', 'chat-status-token-list');
+        for (const [key, label] of rows) {
+            const n = data[key];
+            if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) continue;
+            // Non-Claude providers do not all report cache creation. Their
+            // normalized zero is not proof that they measured that field.
+            if (key.startsWith('cache_') && session.agent_type !== 'claude' && n === 0) continue;
+            list.append(el('dt', '', label), el('dd', '', n.toLocaleString('en-US')));
+        }
+        if (!list.children.length) return;
+        target.append(el('h5', 'chat-status-token-title', title), list);
+    };
+    const last = recent?.turns?.[0];
+    if (last?.num_turns === 1) section('Last turn', last);
+    if (usage?.totals?.num_sessions > 0) section('Session total', usage.totals);
 }
