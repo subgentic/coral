@@ -1,6 +1,6 @@
 // A sidebar group header counts the agents it shows as rows (task #22328, the Operator from a shot: "No task 54" over 6 rows and "48 sleeping agents"; "Lets just count only the awake agents").
 // Agents folded into the "N sleeping agents" line are not counted; one asleep with a chip that needs a hand (here Ended) is a row and is counted. The fold line keeps its own count. Team, Task and
-// Status and Computer headers, at 1280 and 390 px. And an Ended agent's mark is a plain grey ring, not the dotted one (it read as a spinner). Drives Chrome over CDP through agent_view_harness.js.
+// Status and Computer headers, at 1280 and 390 px. Asleep agents show moons even when an Ended chip keeps the row visible. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -44,15 +44,16 @@ const { framesJs } = require('./helpers/wait');
             const total = hs.reduce((n, x) => n + (x[1] || 0), 0);
             assert.equal(total, 2, `${w} Status: the headers count the awake agent and the Ended one, not the four asleep ` + JSON.stringify(hs));
 
-            // the Ended agent's mark: a solid grey ring; an agent asleep keeps the dotted one
+            // Sleeping in a team is a moon, including a row kept visible by its Ended chip (#27635).
             await draw(true, false);
-            const marks = await ev(`(() => { const st = id => { const d = document.querySelector('${list} .session-group-item[data-session-id="' + id + '"] .session-dot'); const cs = getComputedStyle(d); return { style: cs.borderTopStyle, width: cs.borderTopWidth, anim: cs.animationName, shown: cs.visibility !== 'hidden' }; };
+            const marks = await ev(`(() => { const st = id => { const d = document.querySelector('${list} .session-group-item[data-session-id="' + id + '"] .session-dot'); const cs = getComputedStyle(d); return { moon: getComputedStyle(d, '::before').content.includes('☾'), border: cs.borderTopWidth, anim: cs.animationName, shown: cs.visibility !== 'hidden' }; };
                 return { ended: st('ended-one-id'), awake: st('awake-one-id') }; })()`);
-            assert.deepEqual(marks.ended, { style: 'solid', width: mobile ? '3px' : '2px', anim: 'none', shown: true }, /* a phone card's dot has a 3 px solid edge in the card's colour, on the avatar's corner (task #24652) */ `${w}: the Ended mark is a plain ring that does not move ` + JSON.stringify(marks));
+            assert.deepEqual(marks.ended, { moon: true, border: '0px', anim: 'none', shown: true }, `${w}: Ended has a stationary moon`);
+            assert.deepEqual(marks.awake, { moon: false, border: '0px', anim: 'none', shown: true }, `${w}: awake and idle leaves the slot empty`);
             await ev(`(() => { const b = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row) .row-btn, ${list} .sleeping-summary-row:not(.archived-summary-row)'); b.click(); return true; })()`);
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')`, `${w}: the asleep rows open`, 6000);
-            const napStyle = await ev(`getComputedStyle(document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')).borderTopStyle`);
-            assert.equal(napStyle, 'dotted', `${w}: an agent asleep keeps the dotted ring`);
+            const napStyle = await ev(`getComputedStyle(document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot'), '::before').content`);
+            assert.match(napStyle, /☾/, `${w}: an agent asleep has a moon`);
             // the Computer box: a computer's header counts its agents awake too (the Orchestrator on task #22328: every header matches)
             await ev(`(() => { T.state.hub = true; T.state.servers = [{ id: 'srv-b', label: 'bench', status: 'online', update: 'current' }]; localStorage.setItem('coral-group-computer', 'true'); localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'false');
                 const m = window.__m; for (const id of Object.keys(m.agents)) delete m.agents[id];

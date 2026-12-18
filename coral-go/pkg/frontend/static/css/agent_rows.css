@@ -1,4 +1,4 @@
-/* The agent list's rows (#22105, the Operator's approved sidebar mock v2): one row shape on every width. A mark for the agent's state at the left (filled green working, green ring awake and
+/* The agent list's rows (#22105, the Operator's approved sidebar mock v2): one row shape on every width. A mark for the agent's state at the left (filled blue working, green ring awake and
    waiting, amber needs you, dotted grey ring asleep); the name; under it the task, #N (the one link) and the title cut at the edge; at the right the time, which a hover or focus swaps for "⋯"
    (a phone shows both, the ⋯ 44 by 44). Quiet group headings and team line, "queued" a grey tag, archived agents in one fold. Not at start: status_groups.js loads it before the list's first draw. */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item { position: relative; display: block; min-height: 0; margin: 0; padding: 6px 8px 6px var(--sb-name) !important; border: 0; border-radius: var(--radius-md); box-shadow: none; }
@@ -28,7 +28,7 @@
 /* the mark: always there, in its own room before the name at every width (task #22747) */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot[class*="mk-"] { display: block; position: absolute; left: var(--sb-dot); top: 12px; width: 9px; height: 9px; margin: 0; border: 0; border-radius: 50%; box-sizing: border-box; background: transparent; box-shadow: none; animation: none; opacity: 1; visibility: visible; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot[class*="mk-"]::before { content: none; }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-work { background: var(--success); }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-work { background: var(--working); animation: pulse-working 1.5s ease-in-out infinite; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-idle { border: 2px solid var(--success); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-need { background: var(--warning); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-sleep { border: 2px dotted var(--text-muted); }
@@ -108,7 +108,7 @@
     }
 }
 /* The phone's cards (task #24652, the Operator's approved proposal of task #24650; the cards of #11096/#11116 as in 38479549ea): at 600 px and narrower each agent is a soft card, a 48 px avatar in the team's
-   colour with the state as a dot on its corner (green working, amber needs you, grey waiting, a grey ring asleep), the name, the time at the right, a two-line preview of the last message, then the model line with
+   colour with the state as a dot on its corner (blue working, amber needs you, grey waiting, a grey ring asleep), the name, the time at the right, a two-line preview of the last message, then the model line with
    the task's #N (the one link) and "queued". The "N need you / N working" chips are over the list. Wider screens keep the rows above: their markup has no avatar or preview (phone_cards.js is loaded at 600 px and narrower only). */
 .session-avatar, .session-preview, .task-line-queued, .phone-chips { display: none; } /* the card's parts, drawn at 600 px and narrower only (a phone turned wide keeps them until its next draw) */
 @media (max-width: 600px) {
@@ -169,4 +169,13 @@
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] > li:not(.list-row-current) { display: none; } /* an id, as the row rule above: it out-ranks the row's display: block */
 @media (max-width: 767px), (pointer: coarse) {
     #mobile-session-list .session-group-item .row-pin-mark { display: none; } /* the phone has the ⋯ menu (task #27667) */
+}
+
+/* Team headings already describe task ownership. Leave the idle slot transparent
+   for its tooltip and accessible name. Solo rows keep their rings. */
+:is(#live-sessions-list, #mobile-session-list) :is(.desktop-team-agents, .session-team-group) .session-group-item.list-row .session-dot:is(.mk-idle, .mk-sleep) { background: transparent; border: 0; }
+:is(#live-sessions-list, #mobile-session-list) :is(.desktop-team-agents, .session-team-group) .session-group-item .session-dot.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-secondary); font-size: 14px; line-height: 16px; }
+@media (forced-colors: active) {
+    :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot:is(.mk-work, .mk-need) { background: CanvasText; }
+    :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-need { border-radius: 0; transform: rotate(45deg); }
 }

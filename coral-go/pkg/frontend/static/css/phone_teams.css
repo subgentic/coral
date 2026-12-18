@@ -98,8 +98,13 @@
 @media (max-width: 639px) {
     #mobile-agent-list[data-phone-teams] { font-family: var(--font-system); }
     #mobile-agent-list[data-phone-teams] .phone-chips { display: none; }
-    .phone-team-sheet-agent .phone-solo-avatar { background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
+    .phone-team-sheet-agent .phone-solo-avatar { position: relative; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
     .phone-team-sheet.has-needs .phone-team-sheet-tiles [data-tab="needs"] { border-color: var(--warning); }
+    .phone-agent-mark { position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; }
+    .phone-agent-mark.mk-work, .phone-agent-mark.mk-need { box-shadow: 0 0 0 2px var(--bg-primary); }
+    .phone-agent-mark.mk-work { background: var(--working); animation: pulse-working 1.5s ease-in-out infinite; }
+    .phone-agent-mark.mk-need { background: var(--warning); }
+    .phone-agent-mark.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-primary); background: var(--bg-primary); border-radius: 50%; font-size: 14px; line-height: 16px; }
     .phone-team-sheet-agent.is-current .phone-team-agent-state { padding: 3px 8px; border: 1px solid var(--accent); border-radius: var(--radius-xl); }
 }
 
@@ -137,6 +142,8 @@
 @media (forced-colors: active) {
     .phone-team-row, .phone-solo-row, .phone-team-expand, .phone-team-agents { border-bottom-color: CanvasText; }
     .phone-team-expand { color: ButtonText; }
+    .phone-agent-mark.mk-work { background: CanvasText; }
+    .phone-agent-mark.mk-need { background: CanvasText; border-radius: 0; transform: rotate(45deg); }
     .phone-team-needs-text { color: Highlight; }
     .pt-working-count, .pt-muted-seg { color: CanvasText; }
     .phone-teams-toggle button[aria-pressed="true"]::before { background: none; outline: 2px solid Highlight; outline-offset: -2px; }
