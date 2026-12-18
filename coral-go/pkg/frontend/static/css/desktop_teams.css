@@ -24,7 +24,8 @@
  .desktop-team-pulse .pt-sep { opacity: .55; margin: 0 3px; }
  .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; }
  .desktop-team-row:not(.is-asleep) > .desktop-team-line:hover, .desktop-team-line:focus-within { background: var(--bg-hover); }
- .desktop-team-row.is-selected > .desktop-team-line { background: var(--bg-tertiary); }
+ /* Only the row under the pointer lights (Operator, task #27802): the selected team's header stays flat; the selected agent keeps its blue edge. */
+ .desktop-team-row.is-selected > .desktop-team-line:not(:hover, :focus-within) { background: none; }
  .desktop-team-line1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
  .desktop-team-line button { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
  .desktop-team-toggle { display: flex; align-items: baseline; gap: 5px; flex: 0 1 auto; min-width: 0; padding: 0; text-align: left; white-space: nowrap; }
@@ -49,7 +50,7 @@
  .desktop-team-line small { display: block; color: var(--text-muted); font-size: var(--fs-meta); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
  .desktop-team-menu-page { font-weight: var(--fw-strong); color: var(--link-text); }
  .desktop-team-menu-page .material-icons { font-size: var(--fs-lg); vertical-align: -2px; }
- #live-sessions-list .desktop-team-row:hover { box-shadow: none; }
+ #live-sessions-list .desktop-team-row:hover { box-shadow: none; background: none; } /* the generic .list-row:hover filled the whole open team (header, rows and bars) */
  /* The agents under a team (task #27667, Calm Tree): no left rail, the mark in a 10 px gutter and the text from 28 px; a name 13 px / 500 (600 when selected or needing you); the model is not on the row; the selected row is a neutral card with a 2.5 px accent bar; the group headings are plain uppercase words over a hairline. */
  #live-sessions-list .desktop-team-agents { margin-top: 2px; padding: 0; display: flex; flex-direction: column; gap: 1px; border: 0; }
  #live-sessions-list .desktop-team-agents .session-group-item { border-radius: var(--radius-md); min-height: 0; }
@@ -58,7 +59,7 @@
  #live-sessions-list .desktop-team-agents .session-group-item .session-model { display: none; }
  #live-sessions-list .desktop-team-agents .session-group-item :is(.session-task-line, .session-line2) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
  #live-sessions-list .desktop-team-agents .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
- #live-sessions-list .desktop-team-agents .session-group-item.active, #live-sessions-list .desktop-team-agents .session-group-item.active:hover { background: var(--bg-tertiary); }
+ #live-sessions-list .desktop-team-agents .session-group-item.active { background: none; }
  #live-sessions-list .desktop-team-agents .session-group-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) { margin: 5px 0 0; padding: 0; border-top: 1px solid var(--border-subtle, var(--border)); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle { gap: 6px; padding: 7px 8px 4px 10px; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }

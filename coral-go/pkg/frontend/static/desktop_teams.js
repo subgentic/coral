@@ -87,7 +87,7 @@ export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTe
 registerActions({
     'desktop-teams-retry':()=>{activityFailed=false;syncDesktopTeams();},
     'desktop-team-view':el=>{browserLocal.set(KEY,el.dataset.desktopView);redrawLiveList();},
-    'desktop-team-open':el=>{const k=el.dataset.team;folds.has(k)?folds.delete(k):folds.add(k);loadedModule('./active_teams.js')?.clearSlept?.(k);syncDesktopTeams();}, // the team's name opens and closes its agents; only the icon opens the Team page (task #27667). Same action name: team_order.js finds the row by it
+    'desktop-team-open':el=>{const k=el.dataset.team,t=teams.get(k);folds.add(k);loadedModule('./active_teams.js')?.clearSlept?.(k);syncDesktopTeams();const a=t&&(t.lead||t.agents.find(s=>!s.sleeping));if(a)return window.selectLiveSession?.(a.name,a.agent_type,a.session_id||'',sessionServer(a));}, // the team's name expands the team and opens its Orchestrator by role (else the first awake agent), not the row order or a pin (task #27802); the chevron alone folds. Only the icon opens the Team page (task #27667). Same action name: team_order.js finds the row by it
     'desktop-team-fold':el=>{const k=el.dataset.team;folds.has(k)?folds.delete(k):folds.add(k);syncDesktopTeams();},
     'desktop-team-page':el=>{loadedModule('./active_teams.js')?.clearSlept?.(el.dataset.team);return openPage(el.dataset.team);},
     'desktop-team-needs':()=>current&&openPage(current.key,'needs')
