@@ -25,7 +25,7 @@ const BASE = require('./test_base').BASE;
         assert.equal(await ev(`document.getElementById('settings-default-thinking-claude').getAttribute('aria-label')`), 'Claude default thinking');
         console.log('3. Terminal: the backend choices are named tmux and pty, in a radiogroup');
         await open('terminal');
-        const tb = await ev(`(() => { const e = document.getElementById('tb-choice'); const by = e && e.getAttribute('aria-labelledby'); return { tag: e && e.tagName, name: by ? document.getElementById(by).textContent.trim() : (e.labels[0] || {}).textContent ? e.labels[0].textContent.trim().replace(/\\s+/g, ' ') : null, radios: document.querySelectorAll('input[type=radio]').length }; })()`);
+        const tb = await ev(`(() => { const e = document.getElementById('tb-choice'); const by = e && e.getAttribute('aria-labelledby'); return { tag: e && e.tagName, name: by ? document.getElementById(by).textContent.trim() : (e.labels[0] || {}).textContent ? e.labels[0].textContent.trim().replace(/\\s+/g, ' ') : null, radios: document.querySelectorAll('#settings-pane-terminal input[type=radio]').length }; })()`);
         assert.deepEqual(tb, { tag: 'SELECT', name: 'Terminal backend', radios: 0 }, 'the terminal backend is a select named by its label (#9490: no radio buttons)');
         console.log('4. Coral Hub and remote access: headings h4, then h5 sections, h6 below; no jumps');
         await open('network');
@@ -49,7 +49,7 @@ const BASE = require('./test_base').BASE;
         const gen = await ev(`(() => { const i = document.getElementById('settings-check-updates'); const row = i.closest('.sv-row') || i.closest('.settings-row') || i.closest('dd') || i.parentElement.parentElement; const lab = document.getElementById(i.getAttribute('aria-labelledby') || ''); return { label: lab ? lab.textContent.replace(/\\s+/g, ' ').trim() : '', row: row.textContent.replace(/\\s+/g, ' ').trim() }; })()`);
         assert.ok(gen.row.startsWith('Tell me when a new version is out'), 'the switch is named for what it does: ' + JSON.stringify(gen));
         assert.match(gen.row, /Shows a notice in this browser\./, 'the visible line describes the browser notice');
-        assert.equal(await ev(`document.getElementById('settings-check-updates').closest('.sv-row').querySelector('a.sv-learn').getAttribute('href')`), '/docs/settings-system');
+        assert.equal(await ev(`document.getElementById('settings-check-updates').closest('.sv-row').querySelector('a.sv-learn').getAttribute('href')`), '/docs/settings-system?audience=agent');
         assert.match(await ev(`fetch('/api/agent-docs/settings-system').then(r=>r.json()).then(d=>d.content)`), /Downloading and installing are under Updates/, 'Docs retains where the rest is');
         console.log('PASS Settings names and heading order');
     } finally { await client.close(); }

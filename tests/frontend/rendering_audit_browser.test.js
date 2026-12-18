@@ -246,12 +246,12 @@ const PAYLOAD = [
                 js: !!c.querySelector('a[href^="javascript:"]'), imgs: [...c.querySelectorAll('img')].map(i => i.getAttribute('src')),
                 buttons: c.querySelectorAll('button').length, blocked: [...c.querySelectorAll('.blocked-link')].map(s => s.textContent),
                 dataOn: [...c.querySelectorAll('*')].flatMap(e => [...e.attributes].map(a => a.name)).filter(n => n.startsWith('data-on-')) }; })()`);
-        check('Docs: a link to another doc is a router link to its page', JSON.stringify(doc.links.filter(l => l[2])) === JSON.stringify([['the board', '/docs/board', true], ['auth', '/docs/auth', true]]), JSON.stringify(doc.links));
+        check('Docs: a link to another doc is a router link to its page', JSON.stringify(doc.links.filter(l => l[2])) === JSON.stringify([['the board', '/docs/board?audience=agent', true], ['auth', '/docs/auth?audience=agent', true]]), JSON.stringify(doc.links));
         check('Docs: a web link stays a link, a javascript: link is text, no javascript: href anywhere',
             doc.links.some(l => l[1] === 'https://example.test/') && !doc.js && doc.blocked.some(t => t.includes('bad')), JSON.stringify(doc));
         check('#3645 Docs: no data-on-* from a doc survives', doc.dataOn.length === 0, JSON.stringify(doc.dataOn));
         check('Docs: a remote image never loads, and no button renders', doc.imgs.every(s => !s || !/^https?:/.test(s)) && doc.buttons === 0, JSON.stringify(doc));
-        await ev(`document.querySelector('#docs-content a[href="/docs/auth"]').click(); true`);
+        await ev(`document.querySelector('#docs-content a[href="/docs/auth?audience=agent"]').click(); true`);
         await waitFor(`location.pathname === '/docs/auth'`, 'the doc link opens that doc through the router', { timeout: 8000, soft: true });
         check('Docs: clicking a doc link opens that doc in the dashboard', await ev(`location.pathname`) === '/docs/auth', await ev(`location.pathname`));
     } catch (e) {
