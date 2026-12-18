@@ -121,6 +121,7 @@ type Status struct {
 	Resource Resource
 	Now      time.Time
 	Holders  []Entry // granted, oldest first
+	Held     int     // slots in use: for a pool, its own claims and every hold on its members (a member claimed by name too), each once (#27704); the Holders list stays the resource's own
 	Queue    []Entry // waiting, in the order they will be granted
 }
 
@@ -218,7 +219,7 @@ const (
 	DefaultAwayGrace   = 10 * time.Minute // how long a place is kept for an agent whose wait ended without a turn (#13706)
 	DefaultMaxPerAgent = 3
 	DefaultAgeStep     = 3 * time.Minute // 10 points in about 30 minutes of waiting: one rank step of the board's task priorities (0, 10, 20, 30), so nothing starves behind a steady stream of the next class up
-	DefaultAgeCap      = 10
+	DefaultAgeCap      = 30              // three rank steps: a waiter that has waited 90 minutes outranks a newcomer of any class, so a steady stream of a higher class cannot hold it back for ever (#27704; 10 stopped a priority-10 waiter at rank 20, behind every priority-30 claim)
 )
 
 // Persister keeps the state between runs.
@@ -1396,18 +1397,29 @@ func (q *Queue) resultOf(e *Entry) Result {
 
 func (q *Queue) status(r *Resource) Status {
 	st := Status{Resource: *r, Now: q.now()}
+	members := map[string]bool{}
 	if len(r.Members) > 0 { // a pool reads as the sum of its members' slots
 		for _, m := range r.Members {
+			members[m] = true
 			if mr := q.res[m]; mr != nil {
 				st.Resource.Slots += mr.Slots
 			}
 		}
 	}
 	for _, e := range q.entries {
-		if !e.Waiting() && (e.Resource == r.Key || e.Member == r.Key) { // a member's holders include the pool's holds on it
+		if e.Waiting() {
+			continue
+		}
+		if members[e.Resource] || members[e.Member] { // a hold on a member of this pool, a claim of the member by name too: in use, though it is not this pool's own entry (#27704: a full pool read "0 of 6 held")
+			st.Held++
+		}
+		if e.Resource == r.Key || e.Member == r.Key { // a member's holders include the pool's holds on it
 			c := *e
 			c.Handouts = q.handoutsOf(e)
 			st.Holders = append(st.Holders, c)
+			if !members[e.Resource] && !members[e.Member] {
+				st.Held++ // a plain resource: its holders; a pool's own claim on no member that is listed
+			}
 		}
 	}
 	sort.Slice(st.Holders, func(i, j int) bool { return st.Holders[i].Granted.Before(st.Holders[j].Granted) })

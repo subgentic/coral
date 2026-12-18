@@ -85,9 +85,14 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 	r := SpreadReport{Since: since, Until: now, WaitAfterS: 120}
 	def := map[string]resourcequeue.Resource{}
 	holders := map[string]int{}
+	counted := map[int64]bool{} // a hold is listed by its pool and by the machine it is on: it is one hold (#27704)
 	for _, st := range all {
 		def[st.Resource.Key] = st.Resource
 		for _, h := range st.Holders {
+			if counted[h.ID] {
+				continue
+			}
+			counted[h.ID] = true
 			b := h.Member
 			if b == "" {
 				b = st.Resource.Key
@@ -144,8 +149,13 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 			busy[b] = append(busy[b], span{e.At.Add(-e.Held), e.At})
 		}
 	}
+	spanned := map[int64]bool{}
 	for _, st := range all {
 		for _, h := range st.Holders {
+			if spanned[h.ID] {
+				continue
+			}
+			spanned[h.ID] = true
 			b := h.Member
 			if b == "" {
 				b = st.Resource.Key
