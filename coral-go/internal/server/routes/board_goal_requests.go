@@ -118,7 +118,7 @@ func (h *BoardHandler) PostGoalRequest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	recipients, refused := h.crossTeamRecipients(ctx, body.FromBoard, target, "")
+	recipients, refused := h.crossTeamRecipients(ctx, body.FromBoard, target, "", false)
 	if refused != nil {
 		refused(w)
 		return
