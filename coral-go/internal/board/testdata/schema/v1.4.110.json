@@ -1561,6 +1561,24 @@
       "type": "trigger"
     },
     {
+      "name": "board_tasks_nogoal_seq_delete",
+      "sql": "CREATE TRIGGER board_tasks_nogoal_seq_delete AFTER DELETE ON board_tasks WHEN OLD.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending') AND OLD.goal_id IS NULL AND NOT EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=OLD.board_id AND m.task_id=OLD.id)\n\t\t\tBEGIN UPDATE board_goal_meta SET seq = seq + 1, updated_at = (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z') WHERE board_id = OLD.board_id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_tasks_nogoal_seq_insert",
+      "sql": "CREATE TRIGGER board_tasks_nogoal_seq_insert AFTER INSERT ON board_tasks WHEN NEW.goal_id IS NULL AND NEW.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending')\n\t\t\tBEGIN UPDATE board_goal_meta SET seq = seq + 1, updated_at = (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z') WHERE board_id = NEW.board_id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_tasks_nogoal_seq_state",
+      "sql": "CREATE TRIGGER board_tasks_nogoal_seq_state AFTER UPDATE OF status ON board_tasks\n            WHEN OLD.goal_id IS NULL AND (OLD.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending')) IS NOT (NEW.status IN ('pending', 'in_progress', 'blocked', 'draft', 'review_pending')) AND NEW.goal_id IS NULL AND NOT EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=NEW.board_id AND m.task_id=NEW.id)\n\t\t\tBEGIN UPDATE board_goal_meta SET seq = seq + 1, updated_at = (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z') WHERE board_id = NEW.board_id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
       "name": "boards_board_uid_immutable",
       "sql": "CREATE TRIGGER boards_board_uid_immutable BEFORE UPDATE OF board_uid ON boards WHEN OLD.board_uid IS NOT NULL AND NEW.board_uid IS NOT OLD.board_uid\n\t\t\tBEGIN SELECT RAISE(ABORT, 'a board uid is never changed'); END",
       "tbl_name": "boards",
