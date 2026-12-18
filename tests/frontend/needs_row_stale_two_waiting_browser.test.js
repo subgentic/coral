@@ -1,4 +1,5 @@
 // #22094: ledger selectors; all original live-update, no-toast, navigation and literal-text safety assertions retained.
+// #14452: the Inbox folder opened WITHOUT showing the tab first (selectInboxTab alone, as a future caller might) still redraws when an agent stops waiting: openInboxGroup mounts the hooks itself. (was needs_row_stale_no_tab_switch_browser; the second variant here, task #27570)
 // Minimal repro for the Needs you redraw question (#14408, goal #226): two agents wait; one stops waiting (state right, needsYou false, badge 2 -> 1); its row should leave the table, but stays for 12 s+ in this harness (a direct refreshGroupTable('hub-inbox') removes it). No pointer, no answer. EXPECTED TO FAIL until the redraw is understood. 1280 px.
 // (POST .../answer-prompt, with the number and the label), the row says Answered and goes when the agent stops waiting, and the agent is not opened. A question with a multi-select has no buttons. Keyboard (Tab, Enter)
 // and a 44 px target at 390. 1280 and 390 px, isolated dev server; the agents are mocked, the chat reply and the answer are stubbed.
@@ -14,7 +15,7 @@ const { coralReady } = require('./helpers/wait');
     const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
-        for (const [w, h, mobile] of [[1280, 900, false]]) { // a resting pointer is a desktop thing
+        for (const [w, h, mobile, tabFirst] of [[1280, 900, false, true], [1280, 900, false, false]]) { // a resting pointer is a desktop thing; tabFirst false: the folder opened WITHOUT showing the tab first (was needs_row_stale_no_tab_switch_browser, #14452, task #27570)
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev);
@@ -28,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`(window.__qaState && window.__qaState.liveSessions || []).length === 2`, `${w}: the two agents`, 8000);
             await ev(`window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent === '2'`, `${w}: two waiting`, 8000);
-            await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`); // as the real entries do (app_actions, phone_drawer, goal_view, saved): the Inbox tab is shown first, which mounts its hooks (#14447)
+            await ev(`${tabFirst ? "window.switchNavTab('hub-inbox'); " : ''}import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`); // as the real entries do (app_actions, phone_drawer, goal_view, saved): the Inbox tab is shown first, which mounts its hooks (#14447)
             await waitFor(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' && document.querySelectorAll('#group-table-view .inbox-answer').length === 4`, `${w}: both rows' two choices`, 12000);
             await new Promise(r => setTimeout(r, 600)); // sleep-ok: the buttons are armed (the table has settled) before a press
             const rowOf = name => `[...document.querySelectorAll('#group-table-view .nl-row')].find(tr => tr.textContent.includes('${name}'))`; // the rows of the agents named qa and qb (neither name is part of the other)
@@ -39,7 +40,7 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(took < 3500, `${w}: the answered row left as soon as the agent stopped waiting, under a resting pointer (took ${took} ms; a hold is up to 10 s)`);
             assert.ok(await ev(`!!${rowOf('qb')}`), `${w}: the other waiting agent's row stays`);
             await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 });
-            console.log('variant_norest_noanswer: ok');
+            console.log(`variant_norest_noanswer${tabFirst ? '' : ' (no tab switch first)'}: ok`);
         }
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

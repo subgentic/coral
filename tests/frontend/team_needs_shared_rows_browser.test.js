@@ -1,3 +1,4 @@
+// #15324 (walk 21 M3): at 960 px (and 390) the team's Needs you table keeps the page's gutter like the other tabs (was team_needs_gutter_browser, task #27570).
 // Task #23121 (Operator, 2026-11-30): the team page's Needs you draws the shared Inbox row library (.ir-row in an .ir-list, an .ir-table at 1280), the same rows as the main Needs you filtered to this team, and no boxed cards of its own. 1280 and 390, with shots.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
@@ -13,7 +14,7 @@ const BASE = require('./test_base').BASE;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.setItem('coral-inbox-needs-filters',JSON.stringify({agent:'Inbox person'}));"});
-        for (const width of [1280, 390]) {
+        for (const width of [1280, 960, 390]) { // 960: the gutter only (was team_needs_gutter_browser, merged here: the same seed and page, task #27570)
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await installTeam(ev);
             await seed(ev, team);
@@ -24,6 +25,11 @@ const BASE = require('./test_base').BASE;
             await ev(`window.__tp.allTabs().find(t => window.__tp.tabLabel(t) === 'Needs you').click(); true`);
             await waitFor(`document.querySelector('#team-panel-needs:not([hidden])')`, 'needs panel');
             await waitFor(`document.querySelector('#team-panel-needs')?.textContent.includes('Team waiting agent')`, 'row');
+            if (width !== 1280) { // the Needs you table keeps the page's gutter (#15324, walk 21 M3; #17243 at 390)
+                const gm = await ev(`(() => { const p = document.querySelector('#team-panel-needs'), t = p.querySelector('.ir-list, .ir-table, .dt-box, .dt-table, table'), b = t.getBoundingClientRect(), pr = p.getBoundingClientRect(); const page = p.querySelector('.goals-table-page'); const cs = page && getComputedStyle(page); return { vw: innerWidth, panelL: Math.round(pr.left), panelR: Math.round(pr.right), tblL: Math.round(b.left), tblR: Math.round(b.right), pagePad: cs && cs.paddingLeft + ' ' + cs.paddingRight, cls: t.className, pageCls: page && page.className }; })()`);
+                assert.ok(gm.tblL >= (width <= 480 ? 12 : 16) && gm.tblR <= gm.vw - (width <= 480 ? 12 : 16), 'the Needs you table keeps a gutter at ' + width + ' px (#15324, walk 21 M3; #17243, walk 57 F6 at 390): ' + JSON.stringify(gm));
+            }
+            if (width === 960) continue;
             const dir = process.env.CORAL_SCREENSHOT_DIR; if (dir) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${process.env.CORAL_SHOT_TAG || 'after'}-team-needs-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             const m = await ev(`(() => { const p = document.querySelector('#team-panel-needs'), rows = [...p.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length); return { rows: rows.length, list: !!p.querySelector('.ir-list'), nl: rows.filter(r => r.classList.contains('nl-row')).length, cards: p.querySelectorAll('.dt-box, .inbox-kind-row, .inbox-review-card, table').length, sideways: document.documentElement.scrollWidth > innerWidth + 1, text: rows.map(r => r.querySelector('.ir-name')?.textContent || '').slice(0, 3) }; })()`);
             let mainHead = null;

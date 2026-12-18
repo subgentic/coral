@@ -121,6 +121,15 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             }
             await shot(`header-terminal-switch-${w}-landscape`);
         }
+        // A terminal without a transcript has no Chat view to switch to (review follow-up; from chat_status_switch_browser, task #27570).
+        for (const w of [1280, 390]) {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile: w < 640 });
+            await ev(`T.state.liveSessions.push({ session_id: 'plain-terminal', name: 'Plain terminal', agent_type: 'terminal', server: 'local', status: 'idle' }); window.selectLiveSession('Plain terminal', 'terminal', 'plain-terminal', 'local'); true`);
+            await waitFor(`T.state.currentSession?.session_id === 'plain-terminal' && !document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'plain terminal selected');
+            await ev(frames);
+            if (await ev(`!!document.querySelector('#chat-status-bar .chat-status-terminal')?.getClientRects().length`)) problems.push(`${w}: a plain terminal exposes a Chat status switch without a transcript`);
+            await shot(`header-terminal-switch-${w}-plain-terminal`);
+        }
     } finally { await client.close(); }
     if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
     console.log('PASS chat status line: in the message box column at 1280, 1680 and 390; idle says nothing, working says Working…, 44 px both; Terminal on hover, Tab or a tap; Chat leads back from the terminal where the reader was');

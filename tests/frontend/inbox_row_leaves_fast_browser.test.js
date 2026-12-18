@@ -1,6 +1,6 @@
 // Task #24040: an answered row leaves at once (under 150 ms from the click) although the pointer stays on it. Real mouse press and release on the row's choice; the server clears the agent's wait while it answers, so the feed's update lands 30 ms before the answer's response does (as the real route does).
 // Before: the feed's update that removes the row came under the resting pointer and was held (up to 2 s), so the row stayed after the button greyed and the toast showed (Beta Tester, task #24000).
-// The press-guard suites (needs_no_jump_on_hover, needs_hover_leave, inbox_answer_live_update) cover the other side: an unrelated redraw does not slide a row under the pointer.
+// The press-guard suites (needs_full_width's hover part, needs_hover_leave, inbox_answer_live_update) cover the other side: an unrelated redraw does not slide a row under the pointer.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
