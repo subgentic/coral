@@ -93,31 +93,39 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 Date.now = () => Number(c.dataset.turn) + ${secs} * 1000;
                 m.syncStatusBar(c, st.currentSession);
                 const b = document.getElementById('chat-status-bar'), q = cls => b.querySelector('.chat-status-' + cls);
-                const time = q('meta'), label = q('label'), step = q('step');
-                const r = time.getBoundingClientRect(), l = label.getBoundingClientRect();
-                return { time: time.textContent.trim(), tooltip: time.title, ctx: q('ctx').hidden ? '' : q('ctx').textContent,
-                    after: r.left >= l.right && r.left - l.right < 10 && r.right <= step.getBoundingClientRect().left + 1,
-                    said: q('said').textContent, width: r.width };
+                const label = q('label'), tip = b.querySelector('#chat-status-time-tip'), lr = label.getBoundingClientRect();
+                return { lineText: q('text').textContent.trim(), tipText: tip?.textContent.trim() || '', tipVisible: !!tip && !tip.hidden && tip.getClientRects().length > 0,
+                    ctx: q('ctx').hidden ? '' : q('ctx').textContent, said: q('said').textContent,
+                    labelCenter: { x: Math.round(lr.left + lr.width / 2), y: Math.round(lr.top + lr.height / 2) }, labelWidth: lr.width };
             })()`);
-            const early = await atTime(4), start = await atTime(5), timed = await atTime(21);
-            if (early.time || start.time !== '5 s' || timed.time !== '21 s' || !timed.after || timed.tooltip !== '4 steps' || timed.ctx !== 'ctx 62%' || timed.said !== early.said)
-                problems.push(at + 'clock, step tooltip or context ' + JSON.stringify({ early, start, timed }));
+            const early = await atTime(4);
+            if (/\b4 s\b/.test(early.lineText) || early.tipVisible || early.ctx !== 'ctx 62%')
+                problems.push(at + 'at rest before hover/tap: ' + JSON.stringify(early));
+            if (!mobile) await Input.dispatchMouseEvent({ type: 'mouseMoved', x: early.labelCenter.x, y: early.labelCenter.y });
+            else { await Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x: early.labelCenter.x, y: early.labelCenter.y, id: 1 }] }); await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); }
+            await ev(frames);
+            const start = await atTime(5), timed = await atTime(21);
+            if (!start.tipVisible || start.tipText !== '5 s · 4 steps' || !timed.tipVisible || timed.tipText !== '21 s · 4 steps' || /\b21 s\b/.test(timed.lineText) || timed.ctx !== 'ctx 62%' || timed.said !== early.said)
+                problems.push(at + 'time tooltip or context ' + JSON.stringify({ early, start, timed }));
             if (SHOTS) {
-                const clip = await ev(`(() => { const r = document.getElementById('chat-status-bar').getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height, scale:2 }; })()`);
+                const clip = await ev(`(() => { const r = document.getElementById('chat-status-bar').getBoundingClientRect(); return { x:r.x, y:Math.max(0, r.y - 36), width:r.width, height:r.height + 36, scale:2 }; })()`);
                 fs.writeFileSync(`${SHOTS}/line-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({format:'png', clip})).data, 'base64'));
             }
+            if (!mobile) await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 5 });
+            else { await Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x: 5, y: 5, id: 1 }] }); await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); }
+            await ev(frames);
             const long = await ev(`(() => {
-                const b = document.getElementById('chat-status-bar'), step = b.querySelector('.chat-status-step'), time = b.querySelector('.chat-status-meta');
+                const b = document.getElementById('chat-status-bar'), step = b.querySelector('.chat-status-step'), label = b.querySelector('.chat-status-label');
                 const original = step.textContent;
                 step.textContent = original.repeat(50);
                 const clip = [step, step.parentElement].find(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis');
-                const r = time.getBoundingClientRect(), ctx = b.querySelector('.chat-status-ctx');
-                const ok = !!clip && r.width >= ${timed.width} && r.right <= b.querySelector('.chat-status-text').getBoundingClientRect().right + 1 &&
-                    document.elementFromPoint(r.right - 2, r.top + r.height / 2) === time && ctx.getBoundingClientRect().right <= innerWidth;
+                const r = label.getBoundingClientRect(), ctx = b.querySelector('.chat-status-ctx');
+                const ok = !!clip && r.width >= ${timed.labelWidth} - 1 && r.right <= b.querySelector('.chat-status-text').getBoundingClientRect().right + 1 &&
+                    ctx.getBoundingClientRect().right <= innerWidth;
                 step.textContent = original;
                 return ok;
             })()`);
-            if (!long) problems.push(at + 'long step does not ellipsize with the time visible');
+            if (!long) problems.push(at + 'long step does not ellipsize with Working… and ctx visible');
             await restoreClock();
             if (await dist() > 2) problems.push(`${at}working, pinned: ${await dist()} px short of the bottom`);
             await shot(`chat-status-${w}-${theme}-working`);
