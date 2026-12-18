@@ -31,8 +31,9 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
         await Fetch.enable({ patterns: [{ urlPattern: `*/api/artifacts/cccccccc*`, requestStage: 'Request' }] });
         await api(`/api/board/${B}/subscribe`, { subscriber_id: 'Writer', job_title: 'Writer' });
         for (let i = 0; i < 40; i++) await api(`/api/board/${B}/messages`, { subscriber_id: 'Writer', content: `Post ${i}: ${'the next slice is ready for the gate. '.repeat(1 + (i % 3))}${i % 4 === 0 ? `\n\n![shot ${i}](coral://artifacts/${HEX(i)})` : ''}` });
-        for (const [w, h, mobile, dock] of [[390, 844, true, 390], [1280, 900, false, 420]]) for (const view of ['chat', 'table']) {
-            const what = `${w} ${view}${view === 'table' ? ', an opened row above' : ''}`;
+        for (const [w, h, mobile, dock] of [[390, 844, true, 390], [1280, 900, false, 420]]) for (const scenario of ['chat', 'table', 'clipped', 'resize']) {
+            const view = scenario === 'table' ? 'table' : 'chat';
+            const what = `${w} ${scenario}${view === 'table' ? ', an opened row above' : ''}`;
             hold = true;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
@@ -47,6 +48,33 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
                 await ev(framesJs(5));
             }
             await ev(`(() => { const s = document.querySelector('${MSGS}'); s.scrollTop = Math.round((s.scrollHeight - s.clientHeight) * 0.5); return true; })()`); await ev(framesJs(5));
+            if (scenario === 'clipped') {
+                // Leave the start of the post above the viewport, with its unloaded picture still in view.
+                await ev(`(() => {
+                    const s = document.querySelector('${MSGS}'), r = ${PICS}[5].closest('.mb-message');
+                    s.scrollTop += r.getBoundingClientRect().top - s.getBoundingClientRect().top + 32;
+                    return true;
+                })()`);
+                await ev(framesJs(5));
+                check(await ev(`(() => {
+                    const top = document.querySelector('${MSGS}').getBoundingClientRect().top, img = ${PICS}[5];
+                    const r = img.closest('.mb-message').getBoundingClientRect();
+                    return r.top < top && r.bottom > top && !img.complete;
+                })()`), `${what}: the clipped post has a pending picture`);
+            }
+            if (scenario === 'resize') {
+                // Only text rows rewrap. The picture rows alone cannot signal this panel resize.
+                await ev(`(() => {
+                    for (const img of ${PICS}) img.closest('.mb-message').style.width = '240px';
+                    return true;
+                })()`);
+                await ev(framesJs(5));
+                const prior = await reading();
+                await ev(`document.getElementById('agentic-panel-board').style.width = '${dock - 85}px'`);
+                await ev(framesJs(5));
+                const moved = await at(prior.id);
+                check(Math.abs(moved.y + moved.st - prior.y - prior.st) > 2, `${what}: text rewrapped before the pictures arrived`, { prior, moved });
+            }
             const before = await reading();
             const pics = await ev(`(() => { const s = document.querySelector('${MSGS}').getBoundingClientRect().top; const p = ${PICS}; return { all: p.length, above: p.filter(i => i.getClientRects().length && i.getBoundingClientRect().top < s).length, loaded: p.filter(i => i.complete && i.naturalWidth).length, held: ${held.length} }; })()`);
             if (!before || before.st < 200) { problems.push(`${what}: the panel did not scroll ${JSON.stringify(before)}`); continue; }
