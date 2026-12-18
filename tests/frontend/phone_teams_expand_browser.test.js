@@ -20,6 +20,7 @@ const {removeBoards}=require('./helpers/board_cleanup');
   await shot('phone-teams-expand-closed-390');
   // The expand button: its own 44 px target at the row's right edge, folded, named for the team.
   assert.ok(await ev(`!!${expand}`),'each team row has its own expand button');
+  assert.match(await ev(`document.querySelector('.phone-team-row').getAttribute('aria-label')`),/^Expand .+, (Idle|\d+ (needs you|working|asleep))/,'the row\'s name says its signal for a screen reader');
   const geo=await ev(`(()=>{const b=${expand},r=b.getBoundingClientRect(),row=b.closest('.phone-team-line').querySelector('.phone-team-row').getBoundingClientRect();return {w:r.width,h:r.height,right:r.right,rowRight:row.right,inner:innerWidth,nested:!!b.closest('.phone-team-row')}})()`);
   assert.ok(geo.w>=44&&geo.h>=44,'expand target is at least 44 px: '+JSON.stringify(geo));
   assert.ok(geo.right>=geo.inner-1&&geo.rowRight<=geo.right-43,'the button sits at the row right edge: '+JSON.stringify(geo));
@@ -61,9 +62,12 @@ const {removeBoards}=require('./helpers/board_cleanup');
   assert.equal(await ev(`${expand}.getAttribute('aria-expanded')`),'false');
   assert.equal(await ev(`document.activeElement===${expand}`),true,'focus stays on the button after collapse');
   assert.equal(await ev(`localStorage.getItem('coral-phone-team-open:${TEAM}')`),null);
-  // The rest of the row still opens the Orchestrator.
+  // Task #27667: the name opens the agents too; only the icon opens the Team page.
   await ev(`document.querySelector('.phone-team-row[data-team-key="${TEAM}"]').click();true`);
-  await waitFor(`T.state.currentSession?.display_name==='Orchestrator'&&!!document.querySelector('[data-phone-team-roster]')`,'row tap opens the Orchestrator',5000);
-  console.log('phone_teams_expand_browser: 44 px expand button, inline agents with asleep fold, focus, persistence, agent tap and row tap ok');
+  await waitFor(`${inline}.length===3`,'the name opens the agents again',5000);
+  assert.equal(await ev(`!!document.querySelector('#team-page-view')?.getClientRects().length`),false,'the name does not open the Team page');
+  await ev(`document.querySelector('.phone-team-open-page[data-team-key="${TEAM}"]').click();true`);
+  await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length`,'the icon opens the Team page',5000);
+  console.log('phone_teams_expand_browser: 44 px expand button, inline agents with asleep fold, focus, persistence, agent tap, name toggle and the Team page icon ok');
  }finally{await removeBoards(ev,[TEAM,'coral-windows-team']);await client.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

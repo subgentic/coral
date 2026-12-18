@@ -214,6 +214,7 @@ data-on-click="job-run-now" data-job-id="${Number(job.id)}">Run now</button></di
         <p class="item-meta sched-status-line">${escapeHtml(status)}</p>
         ${savedLine}
         ${job.description ? `<p class="sched-desc">${escapeHtml(jobDescription(job))}</p>` : ''}
+        ${job.made_by_team ? `<p class="sched-desc">Made by the Orchestrator (${escapeHtml(job.made_by_team)}). You can edit or delete it.</p>` : ''}
         <dl class="facts sched-facts">
             <dt>Schedule</dt><dd title="${escapeAttr(job.cron_expr)}">${escapeHtml(cronWords(job.cron_expr))}${escapeHtml(zoneNote(job.timezone))}</dd>
             ${job.enabled

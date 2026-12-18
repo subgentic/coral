@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const {connect} = require('./agent_view_harness');
 const {coralReady,framesJs} = require('./helpers/wait');
+const {loopMs,scaledBudget} = require('./helpers/box_slowdown');
 const BASE = require('./test_base').BASE;
 const MOCK = `(() => {
  const real=window.fetch.bind(window), goals=Array.from({length:312},(_,i)=>({id:i+1,board_id:'perf-team-'+i%8,title:'Performance goal '+(i+1),outcome:'A useful result for the person',state:'active',driver:'Orchestrator',updated_at:'2026-12-16T10:00:00Z',rollup:{done:1,active:1,blocked:1,queued:1}}));
@@ -29,18 +30,26 @@ const MOCK = `(() => {
  await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-head').length===312&&!document.querySelector('.goal-decision-tracker[aria-busy]')`,'312 complete rows',60000);
  await ev(`(()=>{const r=document.querySelectorAll('.goal-decision-head')[40];let s=r.parentElement;while(s&&!(s.scrollHeight>s.clientHeight&&/auto|scroll/.test(getComputedStyle(s).overflowY)))s=s.parentElement;if(s)s.scrollTop=r.offsetTop;window.__busyScroll=s;window.__busyKeptRow=r;return true;})()`);
  assert.ok(await ev(`window.__busyScroll?.scrollTop>0`),'the busy list is scrolled up from its first row');
+ await ev(`window.__busyFolder=document.querySelector('#inbox-nav-list .view-list-item[data-key="goals"]');!!window.__busyFolder`)||assert.fail('the Goals folder button is drawn');
+ // a warm-up feed the budget does not count: a shard's first run lands in the startup burst of every shard's Coral and Chrome (373 to 508 ms on frontier's 8-shard stress, task #27652)
+ const feed=n=>ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');state.coralWs={readyState:1,close(){}};for(let i=0;i<${n};i++){window.__busyRev=(window.__busyRev||0)+1;state.inboxRev={...state.inboxRev,goals:'busy-'+window.__busyRev};state.onInboxRev();await new Promise(r=>setTimeout(r,1250));/* sleep-ok: sustained busy feed, a goal revision every 1.25 s (four for the warm-up, twenty measured) */}return true;})()`);
+ await feed(4);
+ await waitFor(`document.querySelectorAll('.goal-decision-head').length===312&&!document.querySelector('.goal-decision-tracker[aria-busy]')`,'warm-up refresh completes',30000);
  for(let run=1;run<=3;run++) {
+ const loopBefore=await loopMs(ev); // the box's slowdown before and after the run, outside its window (task #27652)
  const begin=await ev(`performance.now()`), requests=await ev(`window.__goalPerf.requests.length`);
- await ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');state.coralWs={readyState:1,close(){}};for(let i=0;i<20;i++){window.__busyRev=(window.__busyRev||0)+1;state.inboxRev={...state.inboxRev,goals:'busy-'+window.__busyRev};state.onInboxRev();await new Promise(r=>setTimeout(r,1250));/* sleep-ok: sustained busy feed, twenty goal revisions over 25 seconds */}return true;})()`);
+ await feed(20);
  await waitFor(`document.querySelectorAll('.goal-decision-head').length===312&&!document.querySelector('.goal-decision-tracker[aria-busy]')`,'busy refresh completes',30000);
  const data=await ev(`(()=>{const p=window.__goalPerf;return {long:p.long.filter(t=>t.start>=${begin}),reads:p.requests.slice(${requests}).filter(r=>r.path==='/api/goals').length,rows:document.querySelectorAll('.goal-decision-head').length};})()`);
  assert.ok(await ev(`window.__busyKeptRow.isConnected`),'an unchanged goal keeps its row during busy updates');
+ assert.ok(await ev(`window.__busyFolder.isConnected`),'the folder list with the same folders and counts is not built again on each goals read (task #27652)');
  assert.ok(data.reads>=4,'busy feed causes repeated paginated goals reads');
- measurements.push({width,run,maxTask:Math.max(0,...data.long.map(t=>t.duration)),...data});
- console.log('BUSY_SAMPLE '+JSON.stringify({width,run,maxTask:measurements.at(-1).maxTask,reads:data.reads,rows:data.rows}));
+ const box=scaledBudget(200,(loopBefore+await loopMs(ev))/2);
+ measurements.push({width,run,maxTask:Math.max(0,...data.long.map(t=>t.duration)),budget:box.budget,...data});
+ console.log('BUSY_SAMPLE '+JSON.stringify({width,run,maxTask:measurements.at(-1).maxTask,reads:data.reads,rows:data.rows,box}));
  }
  }
  console.log('BUSY '+JSON.stringify(measurements));
- assert.ok(measurements.every(r=>r.maxTask<=200),'Goals rendering never blocks over 200ms');
+ assert.ok(measurements.every(r=>r.maxTask<=r.budget),`Goals rendering never blocks over 200ms, scaled by the box's measured slowdown (1x to 2x): ${JSON.stringify(measurements.map(r=>({maxTask:r.maxTask,budget:r.budget})))}`);
  }finally{await Emulation.setCPUThrottlingRate({rate:1});await client.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

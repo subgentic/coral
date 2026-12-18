@@ -1,16 +1,15 @@
-// Task #24436 (the Operator on v2.1.29: "sleeping agents are still shifting down on hover"): under the mouse a sidebar row shows Wake (or Sleep) and its ⋯ in
+// Task #24436 (the Operator on v2.1.29: "sleeping agents are still shifting down on hover"): under the mouse a sidebar row shows its ⋯ (Wake and Sleep live in More, #27723) in
 // place of the time; the row's own layout must not move. Task #24015 (agent_row_lines_overlap_browser) checks that no two lines overlap; this suite checks that
 // nothing moves: for a sleeping row in the "N sleeping agents, K after Coral restarted" fold (selected and not), a sleeping row drawn as a row, and an awake row,
 // the row's height and the boxes of its mark, name, model line and task line are the same at rest and under the mouse, with Show model on and off, at 1280 and on
 // a 390 phone, dark and light. Drives Chrome over CDP through agent_view_harness.js; WebKit is not driven here (no Coral.app or webview from an agent shell).
-const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
-const { framesJs } = require('./helpers/wait');
+const { framesJs, coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const found = [];
-    let measured = 0;
+    let measured = 0, geometryFailures = 0;
     const shot = require('./helpers/browser_shot')(Page);
     const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Review diff', model: 'claude-opus-5-5', effort: 'high', branch: 'main', repo_name: 'coral', working_directory: '/work/coral-project', context_pct: 10, working: false, waiting_for_input: false, not_started: false, stuck: false, sleeping: true, awaiting_user: false, done: false, board_project: 'sleepy-team', board_unread: 0, staleness_seconds: 3600 }, o);
     // One team with an awake orchestrator and six sleeping workers: more than three asleep fold into the summary row; three of them came back asleep after a restart.
@@ -39,7 +38,7 @@ const { framesJs } = require('./helpers/wait');
                     const at = `${w}${mobile ? ' phone' : ''}, Show model ${model === 'true' ? 'on' : 'off'}, ${theme}`;
                     await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', '${model}'); } catch (e) {}` });
                     await Emulation.setDeviceMetricsOverride({ width: w, height: mobile ? 844 : 900, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: false });
-                    await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+                    await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
                     await ev(`document.documentElement.dataset.theme = '${theme}'; true`);
                     for (const selected of ['s1', null]) {
                         await ev(`(() => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = ${selected ? `{ type: 'live', name: 'coral-go', agent_type: 'claude', session_id: '${selected}' }` : 'null'}; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
@@ -50,7 +49,9 @@ const { framesJs } = require('./helpers/wait');
                         if (!/after Coral restarted/.test(label)) found.push(`${at}: the fold says what came back asleep (${JSON.stringify(label)})`);
                         for (const id of ['s1', 's4', 's5', 'b1', 'a1']) {
                             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: w - 5, y: 5 }); await ev(framesJs(2));
-                            const p = await ev(`(() => { const e = document.querySelector('${list} .session-group-item[data-session-id="${id}"]'); if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+                            await ev(`document.querySelector('${list} .session-group-item[data-session-id="${id}"]')?.scrollIntoView({ block: 'center' }); true`);
+                            await ev(framesJs(2));
+                            const p = await ev(`(() => { const e = document.querySelector('${list} .session-group-item[data-session-id="${id}"]'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
                             if (!p) { found.push(`${at}: row ${id} is missing`); continue; }
                             await ev(framesJs(2));
                             const rest = await boxes(list, id);
@@ -58,12 +59,15 @@ const { framesJs } = require('./helpers/wait');
                             const hover = await boxes(list, id), shows = await ev(`(() => { const li = document.querySelector('${list} .session-group-item[data-session-id="${id}"]'); return { hovered: li.matches(':hover'), wake: [...li.querySelectorAll('.session-name-row > .btn')].some(b => b.getClientRects().length), kebab: !!li.querySelector('.sidebar-kebab-wrapper')?.getClientRects().length }; })()`);
                             measured++;
                             if (!shows.hovered) found.push(`${at}${selected ? ', s1 selected' : ''}: ${id} is not under the mouse`);
-                            if (!mobile && id !== 'a1' && !shows.wake) found.push(`${at}${selected ? ', s1 selected' : ''}: ${id} shows Wake under the mouse`);
+                            if (shows.wake) found.push(`${at}${selected ? ', s1 selected' : ''}: ${id} exposes an inline Wake/Sleep button; those actions belong in More`);
                             if (!mobile && !shows.kebab) found.push(`${at}${selected ? ', s1 selected' : ''}: ${id} shows its ⋯ under the mouse`);
                             if (id === 's1' && selected && !mobile && model === 'true') await shot(`hover-still-${theme}-${w}`);
                             for (const k of new Set([...Object.keys(rest), ...Object.keys(hover)])) {
-                                const pick = v => v && (k === 'name' ? [v[0], v[1], v[3]] : v); // the name keeps its place and height; its width gives way to Wake and ⋯ where the time was
-                                if (JSON.stringify(pick(rest[k])) !== JSON.stringify(pick(hover[k]))) found.push(`${at}${selected ? ', s1 selected' : ''}: ${id}'s ${k} moves under the mouse: rest ${JSON.stringify(rest[k])}, hover ${JSON.stringify(hover[k])}`);
+                                // More overlays the time; even the name's width must stay fixed (#27723).
+                                if (JSON.stringify(rest[k]) !== JSON.stringify(hover[k])) {
+                                    geometryFailures++;
+                                    found.push(`${at}${selected ? ', s1 selected' : ''}: ${id}'s ${k} moves under the mouse: rest ${JSON.stringify(rest[k])}, hover ${JSON.stringify(hover[k])}`);
+                                }
                             }
                         }
                         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: w - 5, y: 5 });
@@ -76,7 +80,7 @@ const { framesJs } = require('./helpers/wait');
         for (const [w, mobile] of [[390, true], [1024, false]]) {
             const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
-            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(() => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = null; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
             if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
             const touch = `(() => { const li = document.querySelector('${list} .session-group-item[data-session-id="s1"]'); if (!li) return { coarse: matchMedia('(pointer: coarse)').matches, row: false };
@@ -88,7 +92,7 @@ const { framesJs } = require('./helpers/wait');
             if (!t.kebab || t.kebab[0] < 44 || t.kebab[1] < 44) found.push(`${w} touch: the ⋯ that holds Wake is a 44 px target ${JSON.stringify(t.kebab)}`);
         }
         await Emulation.setTouchEmulationEnabled({ enabled: false });
-        if (found.length) { console.log(found.map(f => 'FAIL ' + f).join('\n')); throw new Error(found.length + ' rows move under the mouse'); }
+        if (found.length) { console.log(found.map(f => 'FAIL ' + f).join('\n')); throw new Error(`${found.length} assertion failures; ${geometryFailures} geometry changes across ${measured} hovers`); }
         console.log(`PASS ${measured} hovers, and on touch no row button under 44 px (Wake in the 44 px ⋯): a sleeping row in the fold (selected and not), a sleeping row and an awake row keep their height, mark, name, model and task boxes under the mouse, Show model on and off, 1280 and 390, dark and light`);
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e.stack || e.message); process.exit(1); });

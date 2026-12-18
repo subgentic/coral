@@ -6,7 +6,22 @@ A few fields (`team.reuse`, `close_out`, `tasks.move.evidence` kinds `artifact` 
 
 ## The team a playbook starts
 
-`team.template` names the team: any built-in template (`coding-team`, `consumer-research`, `dungeon-master`, `overnight-run`, `builder-and-reviewer`, `bug-sweep`, `docs-and-tests-catch-up`, `research-and-write-up`: the New team dialog's own list) or a template you saved on this computer. Write the template's name or its slug (`Bug sweep` and `bug-sweep` are the same). A saved template wins over a built-in one of the same name, as it does in the dialog's picker. A name Coral does not have makes the file invalid, and the problem lists the names it does have.
+`team.template` names the team: any built-in template (`coding-team`, `consumer-research`, `dungeon-master`, `overnight-run`, `builder-and-reviewer`, `bug-sweep`, `docs-and-tests-catch-up`, `research-and-write-up`: the New team dialog's own list) or a template you saved on this computer (or an approved agent-made template; see below). Write the template's name or its slug (`Bug sweep` and `bug-sweep` are the same). A saved template wins over a built-in one of the same name, as it does in the dialog's picker. If `team.template` names a template this computer does not have, the file fails validation: **Automations > Playbooks** shows it as **Does not load** with the reason listing the built-in and saved templates available on this computer.
+
+- **Making a one-member (or custom) template as the Operator.** To run a single-agent playbook (such as an on-call PagerDuty responder), start or configure a one-member team (for example with just an `Orchestrator`), open the team's **⋯** menu (or **More** on the team page), and choose **Save as template** (for example naming it `pagerduty-solo`). Once saved, a playbook can reference `team.template: pagerduty-solo` immediately (no restart needed).
+
+```yaml
+# ~/.coral/playbooks/pagerduty.yaml (requires a saved "pagerduty-solo" template)
+name: pagerduty
+intake:
+  source: pagerduty
+  match:
+    severity: [critical, high]
+team:
+  template: pagerduty-solo
+  dir: /path/to/service-repo
+  brief: "Investigate alert {{id}}: {{title}} ({{link}}). Details: {{text}}"
+```
 
 - **Orchestrator and members.** The member named `Orchestrator` (else the first member) gets the ask's brief and runs under the team-leading prompt below; the other members keep their template definitions.
 - **Built-in and saved member capabilities.** Built-in templates carry explicit `capabilities` on members (replacing `also_allow`). Any built-in member that names none gets Coral's shipped set (`file_read`, `file_write`, `shell`, `web_access`, `agent_spawn`); the Coding Team's four developer roles (`Lead Developer`, `DevOps Engineer`, `Frontend Dev`, `Backend Dev`) also include `git_write`, so they can commit and push. A saved template member keeps the capabilities it was saved with.
@@ -52,7 +67,7 @@ When a playbook start seeds at least one role, Coral automatically sets the boar
 
 - **Team page (`Agents > Workers`).** The worker dialog's **Tool permissions** load and save the worker's `capabilities` (omitting them when they match the shipped defaults). Narrowed workers display `Can use <labels>; never <labels>` (or `No tools`) on their row, and editing a worker preserves its role.
 - **Team settings.** Includes the toggle **The Orchestrator starts only this team's workers** (`roles_only`), Operator-only on this computer.
-- **Save as template.** Saving a team as a template preserves the team's approved workers in the saved template.
+- **Save as template.** From a team's **⋯** menu, **Save as template** saves the team (including single-member teams and any approved workers) as a reusable template for New team and `team.template` in playbooks.
 
 ## Where a playbook lives
 
@@ -260,7 +275,7 @@ The **Operator alone** can waive one rule on one task with a reason (up to 500 c
 
 ```bash
 coral-board task waive <task> \
-  --rule reviewers|evidence:pull_request|evidence:commit|task.body|task.acceptance|task.worktree \
+  --rule reviewers|evidence:pull_request|evidence:commit|task.body|task.acceptance|task.worktree|ask.operator \
   --reason "why"
 ```
 

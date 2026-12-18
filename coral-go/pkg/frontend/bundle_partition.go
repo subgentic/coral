@@ -68,6 +68,23 @@ func awaitedModules(src string) []string {
 	return out
 }
 
+// SourceTree is a static tree that keeps the source it was made from: a release embeds the dashboard minified (internal/stripstatic), and the scans below read
+// lines, columns and indents, which minifying takes away. The split is read from the source, so a release and a source build start with the same files (task #27737).
+type SourceTree interface {
+	fs.FS
+	SourceFS() fs.FS
+}
+
+// sourceOf is the tree the split is read from: the source behind a minified tree, else the tree itself.
+func sourceOf(static fs.FS) fs.FS {
+	if t, ok := static.(SourceTree); ok {
+		if src := t.SourceFS(); src != nil {
+			return src
+		}
+	}
+	return static
+}
+
 // partition is the computed split: the merged files and, for every module a page lists, the pages that list it.
 type partition struct {
 	groups []LazyGroup
@@ -87,6 +104,7 @@ func (p partition) fileOf(m string) string {
 // lazyPartition splits the lazy modules by page label. A member runs when it is first imported, so their order in a file does not matter and a file imports
 // no other: importOnce loads the file of each module asked for.
 func lazyPartition(static fs.FS, lazy []string) (partition, error) {
+	static = sourceOf(static)
 	p := partition{label: map[string][]string{}}
 	isLazy := map[string]bool{}
 	for _, m := range lazy {
@@ -162,6 +180,7 @@ var inboxColdModules = []string{"team_tasks_rows.js", "selection_bar.js", "backl
 // stylesheets of what it waits for while it is evaluated. A module imported later, on a use, is left out: the page that never uses it must not fetch it. They
 // are asked for when the entry is (bundle_lazy.go), not when the file that holds it arrives: a merged file also holds other pages' entries.
 func pagePreloads(static fs.FS, p partition) map[string][]string {
+	static = sourceOf(static)
 	roots := map[string][]string{"team_artifacts_page.js": nil}
 	for _, entry := range pageEntries {
 		roots[entry] = nil
@@ -212,6 +231,7 @@ func pagePreloads(static fs.FS, p partition) map[string][]string {
 // homeHints are the files the Home page runs on a cold open (the modules labelled "home") and their stylesheets. Home has no entry module of its own to hold them,
 // so app.js asks for them at its first line: otherwise each merged file is found only when the one before it has run, and Home waits for the whole chain (task #27267).
 func homeHints(static fs.FS, p partition) []string {
+	static = sourceOf(static)
 	hints := map[string]bool{}
 	for _, m := range sortedKeys(p.label) {
 		if !slices.Contains(p.label[m], "home") {

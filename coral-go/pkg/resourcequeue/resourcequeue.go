@@ -35,6 +35,7 @@ var (
 
 // Resource is a thing with slots.
 type Resource struct {
+	Drained bool   // no new grants; existing holds and renewals continue
 	Key     string // the name: unique in one Queue ("mac-heavy"; a server-qualified id is the caller's business)
 	Slots   int    // how many may hold it at once
 	Machine string // where it is, for people to read; not interpreted
@@ -143,20 +144,22 @@ type Config struct {
 
 // Event is one change in a queue, for the record of its use (#13671): who, which resource, how long it waited or held. It carries no command and no note.
 type Event struct {
-	At       time.Time
-	Kind     string // enqueued, granted, released, cancelled (left the line), kicked (a person removed it), expired (the lease ran out), gone (the agent's session ended), renewed
-	Resource string
-	Agent    string
-	Session  string // the session the place was claimed from (#27179), "" when not known
-	Task     int
-	Entry    int64
-	Via      string
-	Pattern  string
-	Wait     time.Duration // granted: time in line; cancelled and kicked while waiting: time waited
-	Held     time.Duration // released, kicked, expired and gone while holding: time held
-	Why      string        // #14222: on an end event, why the hold or place ended: released (the agent), call ended, idle, lease (ran out), gone (the session ended), cap, kicked (a person), away (a kept place nobody came back to), left, resource removed. "" for the other kinds
-	Renews   int           // on an end event: how many times the hold's lease was renewed
-	Member   string        // task #24213: on a pool entry's events, the machine it was granted ("" while waiting); on "unhealthy", the machine a setup fault closed
+	Capacity         int // capacity events: effective slots after the change (zero while drained)
+	PreviousCapacity int // effective slots immediately before the change
+	At               time.Time
+	Kind             string // enqueued, granted, released, cancelled (left the line), kicked (a person removed it), expired (the lease ran out), gone (the agent's session ended), renewed
+	Resource         string
+	Agent            string
+	Session          string // the session the place was claimed from (#27179), "" when not known
+	Task             int
+	Entry            int64
+	Via              string
+	Pattern          string
+	Wait             time.Duration // granted: time in line; cancelled and kicked while waiting: time waited
+	Held             time.Duration // released, kicked, expired and gone while holding: time held
+	Why              string        // #14222: on an end event, why the hold or place ended: released (the agent), call ended, idle, lease (ran out), gone (the session ended), cap, kicked (a person), away (a kept place nobody came back to), left, resource removed. "" for the other kinds
+	Renews           int           // on an end event: how many times the hold's lease was renewed
+	Member           string        // task #24213: on a pool entry's events, the machine it was granted ("" while waiting); on "unhealthy", the machine a setup fault closed
 }
 
 // note records an event of e, to be told to the sink after the lock is let go.
@@ -505,10 +508,19 @@ func (q *Queue) Define(r Resource) error {
 			cp.Handouts = old.Handouts
 		}
 	}
+	if old := q.res[r.Key]; old != nil && (old.Slots != cp.Slots || old.Drained != cp.Drained) && q.cfg.OnEvent != nil {
+		capacity := func(r *Resource) int {
+			if r.Drained {
+				return 0
+			}
+			return r.Slots
+		}
+		q.pend = append(q.pend, Event{At: q.now(), Kind: "capacity", Resource: r.Key, Capacity: capacity(&cp), PreviousCapacity: capacity(old)})
+	}
 	q.res[r.Key] = &cp
 	granted := q.fill(r.Key)
 	err := q.save()
-	q.mu.Unlock()
+	q.unlockEmit()
 	q.notify(granted)
 	return err
 }
@@ -1360,7 +1372,7 @@ func (q *Queue) bestWaiter(m string) *Entry {
 // fill grants free slots to the waiting. Slots are the members' (a plain resource is its own member): for key, or for the members of key when it is a pool, a free slot goes to bestWaiter. It returns the entries it granted.
 func (q *Queue) fill(key string) []Entry {
 	r, ok := q.res[key]
-	if !ok {
+	if !ok || r.Drained {
 		return nil
 	}
 	var granted []Entry
@@ -1372,7 +1384,7 @@ func (q *Queue) fill(key string) []Entry {
 		var got *Entry
 		for _, m := range members {
 			mr := q.res[m]
-			if mr == nil || len(mr.Members) > 0 || q.held(m) >= mr.Slots {
+			if mr == nil || mr.Drained || len(mr.Members) > 0 || q.held(m) >= mr.Slots {
 				continue
 			}
 			if e := q.bestWaiter(m); e != nil {

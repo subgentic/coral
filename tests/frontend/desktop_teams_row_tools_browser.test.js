@@ -27,21 +27,19 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').focus(), true`); // the tools show on a row holding the focus (task #26605, mock Option 1)
             await waitFor(`Number(getComputedStyle(document.querySelector('.desktop-team-tools .group-kebab-btn')).opacity) === 1`, at + 'the row shows its tools', 4000);
             await ev(framesJs(3));
-            const p = await ev(`(() => { const r = e => e.getBoundingClientRect(), row = document.querySelector('.desktop-team-row'), open = row.querySelector('[data-on-click="desktop-team-open"]'), name = open.querySelector('strong');
-                const icon = row.querySelector('.desktop-team-tools .sidebar-kebab-btn'), glyph = icon.querySelector('svg'), fold = row.querySelector('.desktop-team-fold'), summary = open.querySelector('small:not(.desktop-team-model):not(.desktop-team-pulse)');
-                const mid = b => (b.top + b.bottom) / 2, n = r(name), g = r(glyph), i = r(icon), s = r(summary), o = r(open);
-                return { nameMid: Math.round(mid(n)), glyphMid: Math.round(mid(g)), nameRight: Math.round(n.right), iconLeft: Math.round(i.left), summaryRight: Math.round(s.right), summaryTop: Math.round(s.top), iconBottomGlyph: Math.round(g.bottom), openRight: Math.round(o.right),
-                    text: summary.textContent, foldLeft: Math.round(r(fold).left), area: (${TOUCH_AREA})(icon) }; })()`);
+            const p = await ev(`(() => { const r = e => e.getBoundingClientRect(), row = document.querySelector('.desktop-team-row'), name = row.querySelector('.desktop-team-toggle strong');
+                const icon = row.querySelector('.desktop-team-tools .sidebar-kebab-btn'), glyph = icon.querySelector('svg'), fold = row.querySelector('.desktop-team-fold'), pulse = row.querySelector('.desktop-team-pulse'), page = row.querySelector('.desktop-team-open-page');
+                const mid = b => (b.top + b.bottom) / 2, n = r(name), g = r(glyph), i = r(icon), s = r(pulse), pg = r(page);
+                return { nameMid: Math.round(mid(n)), glyphMid: Math.round(mid(g)), nameRight: Math.round(n.right), pageLeft: Math.round(pg.left), iconLeft: Math.round(i.left), pulseTop: Math.round(s.top), iconBottomGlyph: Math.round(g.bottom), foldLeft: Math.round(r(fold).left), foldMid: Math.round(mid(r(fold))), area: (${TOUCH_AREA})(icon) }; })()`);
             if (width === 1280 && !side) await shot('desktop-teams-row-tools-1280');
             assert.ok(Math.abs(p.glyphMid - p.nameMid) <= 3, at + 'the team menu (⋯) is level with the team name, on its line ' + JSON.stringify(p));
-            assert.ok(p.nameRight <= p.iconLeft, at + 'the name stops before the icons ' + JSON.stringify(p));
-            assert.ok(p.summaryTop >= p.iconBottomGlyph - 1, at + 'the context line starts under the icons\' line ' + JSON.stringify(p));
-            assert.ok(p.summaryRight > p.iconLeft + 20, at + 'the context line runs on beneath the icons, the row\'s full width, not stopped at them ' + JSON.stringify(p));
+            assert.ok(Math.abs(p.foldMid - p.glyphMid) <= 1, at + '⋯ and the chevron share one baseline ' + JSON.stringify(p));
+            assert.ok(p.nameRight <= p.pageLeft + 1 && p.pageLeft < p.iconLeft, at + 'the name, then the Open team page icon, then the icons at the right ' + JSON.stringify(p));
+            assert.ok(p.pulseTop >= p.iconBottomGlyph - 1, at + 'the signal line is under the name line ' + JSON.stringify(p));
             assert.ok(p.iconLeft < p.foldLeft, at + '⋯ is left of the chevron ' + JSON.stringify(p));
-            assert.ok(p.area.w >= 43.5 && p.area.h >= 43.5, at + '⋯ is a 44 px target ' + JSON.stringify(p));
-            // keyboard order: the row, then the team menu, then the chevron (the people icon is gone: Open team page is the menu's first item, task #26605)
-            const order = await ev(`[...document.querySelector('.desktop-team-line').querySelectorAll(':scope > button, .desktop-team-tools > button, .desktop-team-tools .sidebar-kebab-btn')].map(b => b.dataset.onClick)`);
-            assert.deepEqual(order, ['desktop-team-open', 'kebab-toggle', 'desktop-team-fold'], at + 'Tab order ' + JSON.stringify(order));
+            assert.ok(p.area.w >= 21.5 && p.area.h >= 23.5, at + '⋯ is a 22 x 24 px target (the approved list, task #27667) ' + JSON.stringify(p));
+            const order = await ev(`[...document.querySelector('.desktop-team-line1').querySelectorAll(':scope > button, .desktop-team-tools > button, .desktop-team-tools .sidebar-kebab-btn')].map(b => b.dataset.onClick)`);
+            assert.deepEqual(order, ['desktop-team-open', 'desktop-team-page', 'kebab-toggle', 'desktop-team-fold'], at + 'Tab order ' + JSON.stringify(order));
         }
     } finally { await client.close(); }
     console.log('PASS desktop Teams row: the icons on the name line, the lines under it full width (1280, 310 px sidebar)');

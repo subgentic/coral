@@ -34,18 +34,25 @@
     .phone-team-agents strong, .phone-team-agents small { display: block; }
     .phone-team-agents small { color: var(--text-muted); font-size: var(--fs-base); }
     .phone-team-agents .phone-team-agents-asleep { min-height: 44px; width: 100%; justify-content: flex-start; text-align: left; color: var(--text-secondary); }
+    /* Task #27667 (the approved Calm Tree list): the name and the awake count open and close the agents; the open_in_new icon alone opens the Team page; line 2 is the signal only (no summary). */
+    .phone-team-top strong { font-size: var(--fs-title); font-weight: var(--fw-strong); min-width: 0; }
+    .phone-team-pulse .phone-team-needs-text { font-size: inherit; }
+    .phone-team-awake { flex: none; color: var(--text-muted); font-size: var(--fs-meta); }
+    .phone-team-open-page { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: var(--bg-primary); color: var(--text-muted); }
+    .phone-team-line.needs-you .phone-team-open-page { background: color-mix(in srgb, var(--warning) 6%, var(--bg-primary)); }
+    .phone-team-open-page:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; color: var(--accent); }
     .phone-team-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
     .phone-team-needs-text { flex: none; white-space: nowrap; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--warning-text); }
-    .pt-working-count { color: var(--success-text); font-weight: var(--fw-strong); }
+    .pt-working-count { color: var(--working, var(--accent)); font-weight: var(--fw-strong); }
+    .pt-needs-inline { font-weight: var(--fw-strong); color: var(--warning-text); }
     .pt-muted-seg { color: var(--text-muted); }
     .pt-sep { color: var(--text-muted); opacity: 0.7; }
     .phone-solo-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team sheet's agent rows keep their initial tile */
     .phone-team-avatar { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team chat header's tile (the Teams list drops it) */
     .phone-team-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    .phone-team-copy strong { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: 20px; overflow-wrap: anywhere; }
+    .phone-team-copy strong { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: var(--lh-heading); overflow-wrap: anywhere; }
     .phone-team-row.needs-you .phone-team-copy strong { font-weight: var(--fw-strong); }
-    .phone-team-summary { font-size: var(--fs-md); line-height: 18px; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .phone-team-pulse { color: var(--text-muted); font-size: var(--fs-sm); margin-top: 4px; }
+    .phone-team-pulse { color: var(--text-muted); font-size: var(--fs-meta); line-height: var(--lh-ui); margin-top: 0; }
     .phone-team-chat #terminal-header-identity, .phone-team-chat #terminal-status-dot { display: none; }
     .phone-team-chat #phone-team-chat-identity { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); text-align: left; font: inherit; }
     #phone-team-chat-identity .phone-team-avatar { width: 30px; height: 30px; font-size: var(--fs-base); border-radius: var(--radius-lg); }
@@ -91,8 +98,13 @@
 @media (max-width: 639px) {
     #mobile-agent-list[data-phone-teams] { font-family: var(--font-system); }
     #mobile-agent-list[data-phone-teams] .phone-chips { display: none; }
-    .phone-team-sheet-agent .phone-solo-avatar { background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
+    .phone-team-sheet-agent .phone-solo-avatar { position: relative; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
     .phone-team-sheet.has-needs .phone-team-sheet-tiles [data-tab="needs"] { border-color: var(--warning); }
+    .phone-agent-mark { position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; }
+    .phone-agent-mark.mk-work, .phone-agent-mark.mk-need { box-shadow: 0 0 0 2px var(--bg-primary); }
+    .phone-agent-mark.mk-work { background: var(--working); animation: pulse-working 1.5s ease-in-out infinite; }
+    .phone-agent-mark.mk-need { background: var(--warning); }
+    .phone-agent-mark.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-primary); background: var(--bg-primary); border-radius: 50%; font-size: var(--fs-lg); line-height: 16px; }
     .phone-team-sheet-agent.is-current .phone-team-agent-state { padding: 3px 8px; border: 1px solid var(--accent); border-radius: var(--radius-xl); }
 }
 
@@ -130,6 +142,8 @@
 @media (forced-colors: active) {
     .phone-team-row, .phone-solo-row, .phone-team-expand, .phone-team-agents { border-bottom-color: CanvasText; }
     .phone-team-expand { color: ButtonText; }
+    .phone-agent-mark.mk-work { background: CanvasText; }
+    .phone-agent-mark.mk-need { background: CanvasText; border-radius: 0; transform: rotate(45deg); }
     .phone-team-needs-text { color: Highlight; }
     .pt-working-count, .pt-muted-seg { color: CanvasText; }
     .phone-teams-toggle button[aria-pressed="true"]::before { background: none; outline: 2px solid Highlight; outline-offset: -2px; }
@@ -137,11 +151,10 @@
 /* A team's pinned agents under its row on the phone's Teams page (task #27639): rows indented to the team name's edge, the row look (44 px on touch, hover, focus ring) .list-row's; a tap opens the agent. */
 @media (max-width: 639px) {
     .phone-teams-list .team-pins { display: flex; flex-direction: column; margin-top: -1px; padding: 0 0 4px; border-bottom: 1px solid var(--border); background: var(--bg-primary); }
-    .phone-teams-list .team-pin-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 16px 0 34px; border: 0; color: var(--text-primary); font: inherit; font-size: var(--fs-md); text-align: left; }
-    .phone-teams-list .team-pin-icon { flex: none; color: var(--text-muted); }
+    .phone-teams-list .team-pin-row { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; width: 100%; min-height: 46px; padding: 6px 16px 6px 28px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-lg); font-weight: var(--fw-medium); text-align: left; } /* two lines, at least 46 px; no resting pin icon (task #27667) */
     .phone-teams-list .team-pin-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .phone-teams-list .team-pin-state { flex: none; color: var(--text-muted); font-size: var(--fs-sm); }
-    .phone-teams-list .team-pin-state.working { color: var(--success-text); }
+    .phone-teams-list .team-pin-state { color: var(--text-muted); font-size: var(--fs-meta); line-height: 16px; font-weight: var(--fw-regular); }
+    .phone-teams-list .team-pin-state.working { color: var(--working, var(--accent)); }
     .phone-teams-list .team-pin-state.needs { color: var(--warning-text); font-weight: var(--fw-strong); }
 }
 @media (forced-colors: active) { .team-pin-state.working, .team-pin-state.needs { color: CanvasText; } }

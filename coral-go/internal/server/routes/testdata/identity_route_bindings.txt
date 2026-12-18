@@ -6,6 +6,8 @@ DELETE /api/board/remotes | board-unchecked | operator-only
 DELETE /api/board/{project} | board-claims | operator-only
 DELETE /api/board/{project}/archive | board-claims | operator-only
 DELETE /api/board/{project}/artifacts/{id}/review | board-claims | operator-only
+DELETE /api/board/{project}/automation-jobs/{id} | board-claims +token-session
+DELETE /api/board/{project}/automation-workflows/{id} | board-claims +token-session
 DELETE /api/board/{project}/automations/{name} | board-claims +token-session
 DELETE /api/board/{project}/cross-team-links | board-claims +token-session | operator-only
 DELETE /api/board/{project}/glossary/{id} | board-claims | operator-only
@@ -61,6 +63,12 @@ GET /api/board/{project} | board-claims
 GET /api/board/{project}/artifacts | board-claims +token-session
 GET /api/board/{project}/artifacts/{digest}/edit | board-claims | operator-only
 GET /api/board/{project}/artifacts/{digest}/edit/send | board-claims +token-session | operator-only
+GET /api/board/{project}/automation-jobs | board-claims +token-session
+GET /api/board/{project}/automation-jobs/{id} | board-claims +token-session
+GET /api/board/{project}/automation-jobs/{id}/runs | board-claims +token-session
+GET /api/board/{project}/automation-workflows | board-claims +token-session
+GET /api/board/{project}/automation-workflows/{id} | board-claims +token-session
+GET /api/board/{project}/automation-workflows/{id}/runs | board-claims +token-session
 GET /api/board/{project}/automations | board-claims +token-session
 GET /api/board/{project}/automations/{name} | board-claims +token-session
 GET /api/board/{project}/branches | board-claims +token-session
@@ -127,6 +135,8 @@ GET /api/needs-you | token-session | operator-only
 GET /api/operator-asks | token-session | operator-only
 GET /api/reminders | token-session
 GET /api/reminders/{reminderID} | token-session
+GET /api/resources | token-session
+GET /api/resources/{name} | token-session
 GET /api/review-drafts/counts | token-session
 GET /api/session-artifacts | token-session
 GET /api/sessions/history | unbound | operator-only
@@ -232,6 +242,11 @@ POST /api/board/{project}/asks/{messageID}/answer | board-claims +token-session 
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim | board-claims +token-session | operator-only
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle | board-claims | operator-only
 POST /api/board/{project}/asks/{messageID}/close | board-claims
+POST /api/board/{project}/automation-jobs | board-claims +token-session
+POST /api/board/{project}/automation-jobs/{id}/run | board-claims +token-session
+POST /api/board/{project}/automation-jobs/{id}/toggle | board-claims +token-session
+POST /api/board/{project}/automation-workflows | board-claims +token-session
+POST /api/board/{project}/automation-workflows/{id}/run | board-claims +token-session
 POST /api/board/{project}/automation/post | board-claims | operator-only
 POST /api/board/{project}/automations | board-claims +token-session
 POST /api/board/{project}/automations/{name}/disable | board-claims +token-session
@@ -369,6 +384,8 @@ POST /api/teams/detail/{name}/daily-knowledge/revert | token-session | operator-
 PUT /api/agent/ui/{id} | token-bound
 PUT /api/board/{project}/artifacts/{id}/review | board-claims | operator-only
 PUT /api/board/{project}/artifacts/{id}/tags | board-claims | operator-only
+PUT /api/board/{project}/automation-jobs/{id} | board-claims +token-session
+PUT /api/board/{project}/automation-workflows/{id} | board-claims +token-session
 PUT /api/board/{project}/automations/{name} | board-claims +token-session
 PUT /api/board/{project}/glossary/{id} | board-claims
 PUT /api/board/{project}/guide-roster | board-claims | operator-only
@@ -382,6 +399,7 @@ PUT /api/board/{project}/tasks/{taskID}/goal | board-claims
 PUT /api/board/{project}/workers/{name} | board-claims | operator-only
 PUT /api/board/{project}/working-mode | board-claims | operator-only
 PUT /api/board/{project}/working-mode/presets/{presetID} | board-claims | operator-only
+PUT /api/resources/{name} | token-session
 PUT /api/scheduled/jobs/{jobID} | token-session | operator-only
 PUT /api/sessions/history/{sessionID}/notes | unbound | operator-only
 PUT /api/sessions/live/{name}/display-name | unbound | operator-only

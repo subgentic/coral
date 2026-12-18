@@ -73,11 +73,13 @@ func (h *ScheduleHandler) ListJobs(w http.ResponseWriter, r *http.Request) {
 		// enabled, with a next fire time, accumulating failures nobody sees.
 		ConsecutiveFailures int `json:"consecutive_failures"`
 	}
+	madeBy, _ := h.sched.GrantedMadeBy(r.Context(), store.GrantedJob) // the jobs a team's Orchestrator made itself (#27679); a failed read leaves them unlabelled
 	enriched := make([]enrichedJob, 0, len(jobs))
 	for _, job := range jobs {
 		if job.JobType == "check" {
 			continue
 		}
+		job.MadeByTeam = madeBy[job.ID]
 		ej := enrichedJob{ScheduledJob: job}
 		lastRun, err := h.sched.GetLastRunForJob(r.Context(), job.ID)
 		if err == nil {

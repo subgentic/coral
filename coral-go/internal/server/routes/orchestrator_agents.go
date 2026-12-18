@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,12 +49,20 @@ type orchGrantBody struct {
 	Enabled     bool `json:"enabled"`
 	StopEnabled bool `json:"stop_enabled"`
 	// TeamsEnabled and MaxTeams (#27311): a save that leaves them out keeps what the team has (an older page or script does not know them).
-	TeamsEnabled *bool  `json:"teams_enabled"`
-	MaxTeams     int    `json:"max_teams"`
-	SeatSession  string `json:"seat_session"`
-	MaxPerHour   int    `json:"max_per_hour"`
-	MaxLive      int    `json:"max_live"`
-	IdleMinutes  int    `json:"idle_minutes"`
+	TeamsEnabled *bool `json:"teams_enabled"`
+	MaxTeams     int   `json:"max_teams"`
+	// ResourcesEnabled is a pointer so a client that does not know the setting (an older page) keeps what is saved instead of turning it off (task #27682).
+	ResourcesEnabled *bool `json:"resources_enabled"`
+	// AutomationsEnabled is a pointer: a caller that does not send it (an older page) leaves the setting as it is, where a plain false would switch it off (#27679).
+	AutomationsEnabled *bool `json:"automations_enabled"`
+	// The guardrails of the automations switch (#27679), pointers for the same reason: how many (0: no limit), the least minutes between runs (0: none), and whether a shell step waits for approval.
+	AutomationsMax                *int   `json:"automations_max"`
+	AutomationsMinInterval        *int   `json:"automations_min_interval"`
+	AutomationsShellNeedsApproval *bool  `json:"automations_shell_needs_approval"`
+	SeatSession                   string `json:"seat_session"`
+	MaxPerHour                    int    `json:"max_per_hour"`
+	MaxLive                       int    `json:"max_live"`
+	IdleMinutes                   int    `json:"idle_minutes"`
 }
 
 // OrchestratorGrant answers GET and PUT /api/board/{project}/orchestrator-grant.
@@ -98,6 +107,10 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	g := board.OrchGrant{Project: project, Enabled: body.Enabled, StopEnabled: body.StopEnabled, SeatSession: strings.TrimSpace(body.SeatSession), MaxPerHour: body.MaxPerHour, MaxLive: body.MaxLive, IdleMin: body.IdleMinutes}
+	g.ResourcesEnabled = cur.ResourcesEnabled
+	if body.ResourcesEnabled != nil {
+		g.ResourcesEnabled = *body.ResourcesEnabled
+	}
 	g.TeamsEnabled, g.MaxTeams = cur.TeamsEnabled, body.MaxTeams
 	if body.TeamsEnabled != nil {
 		g.TeamsEnabled = *body.TeamsEnabled
@@ -110,6 +123,20 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 	if g.TeamsEnabled && !g.Enabled {
 		errBadRequest(w, "turn on the main switch before the Orchestrator may start new teams")
 		return
+	}
+	g.AutomationsEnabled = cur.AutomationsEnabled
+	if body.AutomationsEnabled != nil {
+		g.AutomationsEnabled = *body.AutomationsEnabled
+	}
+	g.AutomationsMax, g.AutomationsMinIntervalMin, g.AutomationsShellNeedsApproval = cur.AutomationsMax, cur.AutomationsMinIntervalMin, cur.AutomationsShellNeedsApproval
+	if body.AutomationsMax != nil {
+		g.AutomationsMax = *body.AutomationsMax
+	}
+	if body.AutomationsMinInterval != nil {
+		g.AutomationsMinIntervalMin = *body.AutomationsMinInterval
+	}
+	if body.AutomationsShellNeedsApproval != nil {
+		g.AutomationsShellNeedsApproval = *body.AutomationsShellNeedsApproval
 	}
 	if g.MaxPerHour == 0 {
 		g.MaxPerHour = cur.MaxPerHour
@@ -137,7 +164,7 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	noteSettingsChange(h.bs, r, project, orchGrantShown(cur), orchGrantShown(g)) // what the Orchestrator is told changed (#13173)
-	if cur.Enabled != g.Enabled || cur.StopEnabled != g.StopEnabled || cur.TeamsEnabled != g.TeamsEnabled || cur.MaxTeams != g.MaxTeams || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
+	if cur.Enabled != g.Enabled || cur.StopEnabled != g.StopEnabled || cur.ResourcesEnabled != g.ResourcesEnabled || cur.AutomationsEnabled != g.AutomationsEnabled || cur.AutomationsMax != g.AutomationsMax || cur.AutomationsMinIntervalMin != g.AutomationsMinIntervalMin || cur.AutomationsShellNeedsApproval != g.AutomationsShellNeedsApproval || cur.TeamsEnabled != g.TeamsEnabled || cur.MaxTeams != g.MaxTeams || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
 		if id, err := h.bs.ReserveLifecycle(r.Context(), project, "grant", "Operator", h.orchGrantWords(r.Context(), g), nil); err == nil {
 			_ = h.bs.FinishLifecycle(r.Context(), id, "ok", "")
 		}
@@ -157,6 +184,9 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 	if cur.Enabled && g.Enabled && (cur.TeamsEnabled != g.TeamsEnabled || (g.TeamsEnabled && cur.MaxTeams != g.MaxTeams)) { // "Start new teams" changed while the main switch stays on (#27314)
 		h.tellSeatOfChange(r.Context(), project, g.SeatSession, teamsChangedLine, func(a *teamAbilities) { a.MayLaunch, a.MayTeams, a.MaxTeams = true, g.TeamsEnabled, g.MaxTeams })
 	}
+	if g.Enabled && cur.Enabled == g.Enabled && (cur.AutomationsEnabled != g.AutomationsEnabled || g.AutomationsEnabled && automationsLimitsChanged(cur, g)) { // the automations switch or its limits changed while the main one stays on (#27679)
+		h.tellSeatOfChange(r.Context(), project, g.SeatSession, automationsAbility, func(a *teamAbilities) { a.MayLaunch = true; a.setAutomations(g) })
+	}
 	saved, _ := h.bs.GetOrchGrant(r.Context(), project)
 	writeJSON(w, http.StatusOK, saved)
 }
@@ -172,6 +202,14 @@ func (h *SessionsHandler) orchGrantWords(ctx context.Context, g board.OrchGrant)
 	}
 	if g.TeamsEnabled {
 		words += fmt.Sprintf(", new teams on (%d at once)", g.MaxTeams)
+	}
+	if g.AutomationsEnabled {
+		words += fmt.Sprintf(", automations on (max %s, every %s, shell approval %s)", limitWords(g.AutomationsMax, ""), limitWords(g.AutomationsMinIntervalMin, " min"), onOff(g.AutomationsShellNeedsApproval))
+	}
+	if g.ResourcesEnabled {
+		words += ", resources on"
+	} else {
+		words += ", resources off"
 	}
 	if g.SeatSession != "" {
 		seat := "a session that is gone"
@@ -822,7 +860,7 @@ func launcherWords(name string) string {
 
 // orchGrantShown is a grant as the settings notice compares it: its settings, not who set it or when.
 func orchGrantShown(g board.OrchGrant) map[string]any {
-	return map[string]any{"orchestrator_grant.enabled": g.Enabled, "orchestrator_grant.stop_enabled": g.StopEnabled, "orchestrator_grant.teams_enabled": g.TeamsEnabled, "orchestrator_grant.max_teams": g.MaxTeams, "orchestrator_grant.seat_session": g.SeatSession, "orchestrator_grant.max_per_hour": g.MaxPerHour, "orchestrator_grant.max_live": g.MaxLive, "orchestrator_grant.idle_minutes": g.IdleMin}
+	return map[string]any{"orchestrator_grant.enabled": g.Enabled, "orchestrator_grant.stop_enabled": g.StopEnabled, "orchestrator_grant.resources_enabled": g.ResourcesEnabled, "orchestrator_grant.automations_enabled": g.AutomationsEnabled, "orchestrator_grant.automations_max": g.AutomationsMax, "orchestrator_grant.automations_min_interval": g.AutomationsMinIntervalMin, "orchestrator_grant.automations_shell_needs_approval": g.AutomationsShellNeedsApproval, "orchestrator_grant.teams_enabled": g.TeamsEnabled, "orchestrator_grant.max_teams": g.MaxTeams, "orchestrator_grant.seat_session": g.SeatSession, "orchestrator_grant.max_per_hour": g.MaxPerHour, "orchestrator_grant.max_live": g.MaxLive, "orchestrator_grant.idle_minutes": g.IdleMin}
 }
 
 // launchedByOperator says a launch is the Operator's own (#13891): a person at the dashboard, the command line or an API key, or the Coral Hub owner. Never an agent's token or session, and never a Hub
@@ -871,4 +909,24 @@ func (h *SessionsHandler) accountingBoard(r *http.Request, named, server string)
 		return named
 	}
 	return ""
+}
+
+// automationsLimitsChanged says whether a guardrail of the automations switch changed.
+func automationsLimitsChanged(a, b board.OrchGrant) bool {
+	return a.AutomationsMax != b.AutomationsMax || a.AutomationsMinIntervalMin != b.AutomationsMinIntervalMin || a.AutomationsShellNeedsApproval != b.AutomationsShellNeedsApproval
+}
+
+// limitWords is a limit in a log line: its number and unit, or "no limit" for 0.
+func limitWords(n int, unit string) string {
+	if n == 0 {
+		return "no limit"
+	}
+	return strconv.Itoa(n) + unit
+}
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
 }

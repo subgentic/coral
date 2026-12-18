@@ -1,6 +1,6 @@
 /* The chat's live status line (task #26640, the Operator's Option B of task #26626's mock: "no jumping in chat").
- * One fixed 44 px line docked above the message box, outside the scrolling chat. Working, it shows the pulsing dots, the step the agent is on, the time and the
- * step count; not working, a quiet state ("Ready · Last turn: 6 steps (24 s)"). It is the same height in every state, so a turn starting, growing or ending never
+ * One fixed 44 px line docked above the message box, outside the scrolling chat. Working, it shows the pulsing dots, elapsed time and current step.
+ * The time’s tooltip gives the step count. It is the same height in every state, so a turn starting, growing or ending never
  * changes the chat's height. While the agent works, the turn's steps stay out of the chat (no group that grows or rolls up under the reader): they show when the
  * turn ends, or above a reply the agent writes mid-turn. No terminal tail (the Operator: "we already have the online information"): Terminal opens the agent's
  * own terminal. A screen reader hears the line on a step change only, politely; the time and the dots are hidden from it. */
@@ -63,8 +63,7 @@ function barFor(container) {
     bar.className = 'chat-status-bar';
     bar.tabIndex = -1; // a tap on the line (a phone has no hover) shows its Terminal button (task #26742)
     bar.innerHTML = `<span class="chat-status-dot" aria-hidden="true"><i></i><i></i><i></i></span>`
-        + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-step"></span></span>`
-        + `<span class="chat-status-meta" aria-hidden="true"></span>`
+        + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-meta" aria-hidden="true"></span><span class="chat-status-step"></span></span>`
         // the facts (task #26754, mock v3): context use and running shells, quiet text; each a button for its small popover (chat_status_facts.js draws them)
         + `<span class="chat-status-facts"><button type="button" class="chat-status-stat chat-status-shells" aria-haspopup="dialog" aria-expanded="false" hidden></button><button type="button" class="chat-status-stat chat-status-ctx" aria-haspopup="dialog" aria-expanded="false" hidden></button></span>`
         // one switch in one place, both ways (the Operator, task #26742: "if people click terminal, they won't know how to get back"): Terminal in the chat, Chat in the terminal
@@ -106,15 +105,15 @@ function draw(bar, container, session) {
     if (working) bar._turn = { since, steps, secs };
     else bar._turn = null;
     bar.dataset.state = working ? 'working' : 'idle';
-    // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working…" with the step, the time and the step count
+    // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working…" with the time then the step
     const waits = !working && bar._waits ? bar._waits(session) : ''; // parked on an explicit wait (a task, a commit, a board message): "Waiting · task #42"; idle with none says nothing
     const label = working ? 'Working…' : waits ? 'Waiting' : '', detail = working ? step : waits;
-    const meta = working ? [secs >= 5 ? elapsedText(secs) : '', steps || ''].filter(Boolean).join(' · ') : ''; // quiet digits from 5 s (#6058), then the step count
+    const meta = working && secs >= 5 ? ` ${elapsedText(secs)}` : '';
     const set = (sel, text) => { const el = bar.querySelector(sel); if (el.textContent !== text) el.textContent = text; };
     set('.chat-status-label', label);
     set('.chat-status-step', detail ? ` · ${detail}` : '');
     set('.chat-status-meta', meta);
-    bar.querySelector('.chat-status-meta').title = steps ? `${steps} step${steps === 1 ? '' : 's'}` : '';
+    bar.querySelector('.chat-status-meta').title = meta && steps ? `${steps} step${steps === 1 ? '' : 's'}` : '';
     // said on a change of step, never on the clock; not when the turn ends (chat_announce.js says the reply then)
     const said = working ? (step ? `Working: ${step}` : 'Working') : waits ? `Waiting: ${waits}` : ''; // emptied when it ends (an empty region says nothing), so the next turn's Working is said again
     if (bar._said !== said) { bar._said = said; set('.chat-status-said', said); }

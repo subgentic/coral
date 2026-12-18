@@ -221,7 +221,16 @@ const eachRow = (html, list, f) => { const by = new Map(list.map(s => [escapeAtt
  * open, the workers follow and end with "6 done today", which opens the team's archived workers. saved: the team's agents in their saved order; draw: draws some of them as the card always did; row: draws one agent's row (an archived agent has no place in draw's lists).
  * A small team (under WORKERS_MIN workers) is drawn whole. */
 const isOrch = s => /orchestrator/i.test(s.display_name || s.board_job_title || '');
+/** Plain terminals (task #27669) are not agents: they leave On a task / No task / Sleeping and are their own Terminals group, last. An asleep or archived one (its shell is gone; Coral never sleeps a terminal) is not listed. */
+export const isTerminal = s => s?.agent_type === 'terminal';
+export function terminalGroup(list, scope, rows) {
+    const t = list.filter(s => isTerminal(s) && !s.sleeping && !s.archived);
+    if (!t.length) return '';
+    const key = `t:${scope}:term`, folded = isFolded(key), drawn = folded ? t.filter(isOpen) : t;
+    return subHead(key, 'Terminals', t.length, folded) + (drawn.length ? rows(drawn).replace(/<li /g, '<li data-in="1" ') : '');
+}
 export function teamList(saved, board, drawList, row) {
+    if (saved.some(isTerminal)) { const agents = saved.filter(s => !isTerminal(s)); return (agents.length ? teamList(agents, board, drawList, row) : '') + terminalGroup(saved, board, l => l.map(row).join('')); }
     // a folded "N sleeping agents" line (more than three asleep, session_rows.js) keeps the open agent's row under it (task #26402): one reached by a jump is in the list
     const drawRows = l => { const nap = l.filter(s => !inView(s)), o = nap.find(isOpen); return drawList(l) + (o && nap.length > 3 && read(`coral-sleeping-expanded:${board}`, '') !== 'true' ? drawList([o]) : ''); };
     const task = groupBy().task, draw = l => eachRow(drawRows(l), l, (h, s) => withTaskLine(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line

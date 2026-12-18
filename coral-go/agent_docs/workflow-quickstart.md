@@ -87,7 +87,7 @@ curl http://localhost:8420/api/workflows/runs/44 \
   -H "Authorization: Bearer $(coral api-key)"
 ```
 
-The response shows the overall run status and a `steps` array with per-step `status`, `stdout`, `stderr`, `started_at`, and `finished_at`. Poll this endpoint until the status is `completed`, `failed`, or `killed`.
+The response shows the overall run status and a `steps` array with per-step `status`, `exit_code`, `output_tail`, `error_tail`, `note`, `files`, `started_at`, and `finished_at`. Poll this endpoint until the status is `completed`, `quiet`, `failed`, or `killed`.
 
 You can also trigger and monitor workflows by name:
 
@@ -207,4 +207,4 @@ Workflows like this can be [scheduled](scheduled-jobs.md) to run automatically o
 - [Workflows](workflows.md) — Full API reference with all fields, error codes, and run management
 - [Hooks](hooks.md) — Add lifecycle hooks for notifications and custom behavior
 - [Scheduled Jobs](scheduled-jobs.md) — Run workflows automatically on a cron schedule
-- Try the **Build with Agent** button in the Workflows folder of Automations — an AI assistant that helps you create workflows through conversation
+- Try the **Build with agent** button in the Workflows folder of Automations — an AI assistant that helps you create workflows through conversation

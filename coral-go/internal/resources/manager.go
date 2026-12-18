@@ -114,8 +114,17 @@ func (m *Manager) ClaimPolling(ctx context.Context, resource, agent, note string
 }
 
 // ClaimRun is ClaimPolling for one `claim --run` (#21790): runID is that command's own, so a second run of the same agent shares the entry and the first one's end does not give it back.
-func (m *Manager) ClaimRun(ctx context.Context, resource, agent, note, runID string, runPID int) (resourcequeue.Result, error) {
-	return m.claim(ctx, resource, resourcequeue.Claimant{Agent: agent, Note: note, Polls: true, RunID: runID, RunPID: runPID})
+func (m *Manager) ClaimRun(ctx context.Context, resource, agent, note, runID string, runPID int, pattern ...string) (resourcequeue.Result, error) {
+	matched := ""
+	if runID != "" && len(pattern) == 1 {
+		for _, configured := range RunPatterns(resource, m.q.All()) {
+			if configured == pattern[0] {
+				matched = configured
+				break
+			}
+		}
+	}
+	return m.claim(ctx, resource, resourcequeue.Claimant{Agent: agent, Note: note, Polls: true, RunID: runID, RunPID: runPID, Pattern: matched})
 }
 
 // ClaimAuto is the shell hook's claim (#13645): the same as Claim, marked as the hook's own with the pattern that fired (the record keeps the pattern, never the command).

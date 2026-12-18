@@ -27,10 +27,11 @@ const { connect } = require('./agent_view_harness');
         const t = row.querySelector(':scope > .session-time'), tb = t && seen(t) ? t.getBoundingClientRect() : null;
         const inner = [...li.querySelectorAll('.session-info *')].filter(e => seen(e) && e.getBoundingClientRect().width > 0 && !e.closest('.session-tooltip, .menu, [role=menu]'));
         const low = Math.max(...inner.map(e => e.getBoundingClientRect().bottom));
-        const onLine1 = [...row.children].filter(e => e !== l && seen(e) && getComputedStyle(e).position !== 'absolute' && Math.abs(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2 - (lb.top + lb.height / 2)) < 6);
+        const onLine1 = [...row.children].filter(e => e !== l && e.getClientRects().length && getComputedStyle(e).position !== 'absolute' && Math.abs(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2 - (lb.top + lb.height / 2)) < 6);
         const next = onLine1.filter(e => e.getBoundingClientRect().left >= lb.right - 1).sort((x, y) => x.getBoundingClientRect().left - y.getBoundingClientRect().left)[0], room = next ? next.getBoundingClientRect().left - parseFloat(getComputedStyle(next).marginLeft) - 6 - lb.right : rb.right - lb.right; // the free space after the name on its line: the next item's edge less its margin and the row's 6 px gap
         return { id: '${id}', text: l.textContent.trim(), shown: Math.round(lb.width), need: Math.round(Math.min(ch8, whole)), whole: Math.round(whole), ctl, rowH: Math.round(b.height),
             padBelow: Math.round(b.bottom - low), time: tb ? { text: t.textContent.trim(), line1: Math.abs(tb.top + tb.height / 2 - (lb.top + lb.height / 2)) < 6, insideRight: tb.right <= rb.right + 1 } : null, spare: Math.round(room),
+            
             chipBelow: (c => c ? c.getBoundingClientRect().top >= lb.bottom - 1 : null)(li.querySelector('.session-held-chip')) }; })()`);
     const check = (at, r, how, mobile) => {
         const say = ' ' + JSON.stringify(r);
@@ -55,10 +56,16 @@ const { connect } = require('./agent_view_harness');
             await shot(`name-room-${tag}`);
             for (const id of ROWS.map(r => r.session_id)) {
                 check(at, await read(L, id), 'at rest', mobile); // a phone's row has no chip to wrap (no pills, #10691) and keeps its own spacer
-                if (mobile) continue; // a phone has no hover: its rows show Wake at rest, checked above
+                if (mobile) continue; // a phone has no hover; Wake is in its More menu too
                 const p = await ev(`(() => { const b = document.querySelector('${L} .session-group-item[data-session-id="${id}"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 8 }; })()`);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await new Promise(res => setTimeout(res, 150)); // sleep-ok: the hover's buttons draw
                 check(at, await read(L, id), 'under the mouse');
+                if (id === 'h1') {
+                    const measured = await read(L, id);
+                    const mutant = { ...measured, shown: Math.max(measured.need, measured.whole - 2), spare: 40 };
+                    assert.throws(() => check(at, mutant, 'under the mouse'), /cut name.*uses the room left/, 'reject a cut hovered name with 40 px spare');
+                    console.log('PASS mutant: hovered cut name with 40 px spare is rejected');
+                }
                 if (id === 'e1') await shot(`name-room-${tag}-hover-ended`);
             }
             if (!mobile) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 900, y: 700 });

@@ -36,6 +36,12 @@ require_cosign() {
   [ "$got" = "$pin" ] || die "the cosign on PATH ($p, sha256 $got) is not the pinned cosign-$plat ($pin): run tools/devops/install-cosign.sh and put its folder first on PATH"
   echo "cosign: $p matches the pin ($plat)"
 }
+# require_current_tools: the release scripts (tools/, tests/release/) of THIS tree must equal origin/main's. The shared checkout's files go stale (it is bare for
+# commits and its tree lags main), and an old verify-release.sh reported 6 FAIL rows on a good v2.1.51 (task #27761): run from a worktree of origin/main.
+require_current_tools() {
+  git fetch -q origin main || die "git fetch origin main failed"
+  git diff --quiet origin/main -- tools tests/release || die "this tree's tools/ or tests/release/ differ from origin/main (stale checkout?): run from a worktree of origin/main (git worktree add --detach <dir> origin/main)"
+}
 # scan_patch FILE: refuse a patch that carries personal data or binaries (placeholder paths like /Users/someone are fine).
 scan_patch() {
   local hits

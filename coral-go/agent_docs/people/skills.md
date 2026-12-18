@@ -12,7 +12,7 @@ Open Skills to browse available instructions. Read what a skill asks an agent to
 
 ## Make it available to an agent
 
-Choose Use with an agent, select a running agent, then ask that agent to use the skill. You can also choose skills while starting an agent or team.
+Choose Use in a team, select a team or member, and press Attach and tell agents to share the skill with them. You can also add a skill from the chat composer (+ → Add Skill or typing $) or while starting an agent or team.
 
 ![Skills library showing approved example instructions](img/skills-screen.webp)
 

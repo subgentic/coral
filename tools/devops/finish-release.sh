@@ -7,6 +7,7 @@
 set -o pipefail
 V=${1:?usage: finish-release.sh VER}; R=$(git rev-parse --show-toplevel); cd "$R" || exit 1
 . "$R/tools/devops/lib.sh"; require_cosign || exit 1
+require_current_tools || exit 1
 git fetch -q origin --tags
 B=$(mktemp /tmp/body.XXXX)
 git show "v$V:RELEASE_NOTES.md" | awk -v h="## v$V " 'index($0,h)==1{f=1;next} f&&/^## v[0-9]/{exit} f' | awk 'NF{p=1} p' > "$B"

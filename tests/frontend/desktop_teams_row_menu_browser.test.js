@@ -32,13 +32,12 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
                 if (!btn) return { missing: true, tools: [...row.querySelectorAll('.desktop-team-line button')].map(b => b.dataset.onClick) };
                 const svg = r(btn.querySelector('svg')), n = r(name), mid = b => (b.top + b.bottom) / 2;
                 return { label: btn.getAttribute('aria-label'), area: (${TOUCH_AREA})(btn), level: Math.round(mid(svg) - mid(n)), visible: getComputedStyle(btn).opacity !== '0' && getComputedStyle(btn).visibility !== 'hidden',
-                    order: [...row.querySelectorAll('.desktop-team-line > button, .desktop-team-tools button.sidebar-kebab-btn, .desktop-team-tools > button')].map(b => b.dataset.onClick), nameRight: Math.round(n.right), toolsLeft: Math.round(r(row.querySelector('.desktop-team-tools')).left),
-                    why: { opacity: getComputedStyle(btn).opacity, visibility: getComputedStyle(btn).visibility, focused: document.activeElement?.id || document.activeElement?.dataset?.onClick || document.activeElement?.tagName, focusWithin: row.matches(':focus-within'), hover: row.matches(':hover'), pageFocus: document.hasFocus(), rowSame: row.isConnected } }; })()`);
+                    order: [...row.querySelectorAll('.desktop-team-line1 > button, .desktop-team-tools button.sidebar-kebab-btn, .desktop-team-tools > button')].map(b => b.dataset.onClick), nameRight: Math.round(n.right), toolsLeft: Math.round(r(row.querySelector('.desktop-team-tools')).left) }; })()`);
             assert.ok(!p.missing, at + 'the row has the team menu button ' + JSON.stringify(p));
             assert.equal(p.label, 'Team actions for coral-go-team', at + 'its name ' + JSON.stringify(p));
-            assert.ok(p.area.w >= 43.5 && p.area.h >= 43.5, at + 'a 44 px target ' + JSON.stringify(p));
+            assert.ok(p.area.w >= 21.5 && p.area.h >= 23.5, at + 'a 22 x 24 px target (the approved Calm Tree list, task #27667) ' + JSON.stringify(p));
             assert.ok(p.visible && Math.abs(p.level) <= 3, at + 'shown, on the name line ' + JSON.stringify(p));
-            assert.deepEqual(p.order, ['desktop-team-open', 'kebab-toggle', 'desktop-team-fold'], at + 'Tab order: row, menu, chevron (Open team page is in the menu, task #26605) ' + JSON.stringify(p));
+            assert.deepEqual(p.order, ['desktop-team-open', 'desktop-team-page', 'kebab-toggle', 'desktop-team-fold'], at + 'Tab order: name, Open team page icon, menu, chevron (task #27667) ' + JSON.stringify(p));
             assert.ok(p.nameRight <= p.toolsLeft, at + 'the name stops before the icons ' + JSON.stringify(p));
             // from the keyboard: focus the button, Enter opens the menu with the Agents view's items and handlers
             await ev(`document.querySelector('.desktop-team-tools .sidebar-kebab-btn').focus(), true`);

@@ -144,7 +144,7 @@ Returns a specific command template with parsed frontmatter and body.
 
 ## Error Handling
 
-All endpoints return HTTP 200 even on GitHub API failures, with an `error` field in the response:
+Category and list endpoints (`GET /api/templates/agents`, `.../agents/{category}`, `.../commands`, `.../commands/{category}`) return HTTP 200 even on GitHub API failures, with an `error` field in the response so the UI can still render an empty list. Single-template endpoints (`.../agents/{category}/{name}` and `.../commands/{category}/{name}`) return `400` (invalid path), `404` (not found), or `502` (upstream GitHub error):
 
 ```json
 {

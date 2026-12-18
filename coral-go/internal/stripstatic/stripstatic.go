@@ -265,6 +265,10 @@ type layered struct {
 	repl map[string][]byte
 }
 
+// SourceFS is the source the stripped files were made from: the bundle reads its per-page split from it (frontend.SourceTree, task #27737), so a release starts with
+// the same files as a source build.
+func (l layered) SourceFS() fs.FS { return l.base }
+
 func (l layered) Open(name string) (fs.File, error) {
 	if data, ok := l.repl[name]; ok {
 		f, err := l.base.Open(name)

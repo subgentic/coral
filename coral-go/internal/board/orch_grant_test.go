@@ -225,3 +225,33 @@ func TestTheSeatMovesOnlyFromTheSessionItWas(t *testing.T) {
 	moved, _ = s.MoveOrchSeat(ctx, "nobody", "old", "new", "x")
 	assert.False(t, moved)
 }
+
+// #27679: the automations switch is off unless the Operator writes it on, is kept with the grant, and an older database (no column) gains it without losing a row.
+func TestTheAutomationsSwitchIsOffByDefaultAndSurvivesAnUpgrade(t *testing.T) {
+	s := orchStore(t)
+	ctx := context.Background()
+	g, err := s.GetOrchGrant(ctx, "team")
+	require.NoError(t, err)
+	assert.False(t, g.AutomationsEnabled, "no grant: off")
+
+	require.NoError(t, s.SetOrchGrant(ctx, OrchGrant{Project: "team", Enabled: true, AutomationsEnabled: true, SeatSession: "sess", MaxPerHour: 3, MaxLive: 4, IdleMin: 7}, "Operator"))
+	g, err = s.GetOrchGrant(ctx, "team")
+	require.NoError(t, err)
+	assert.True(t, g.AutomationsEnabled)
+
+	seeded, err := s.SeedOrchGrant(ctx, "fresh", "sess-2")
+	require.NoError(t, err)
+	require.True(t, seeded)
+	g, err = s.GetOrchGrant(ctx, "fresh")
+	require.NoError(t, err)
+	assert.False(t, g.AutomationsEnabled, "a team's launch seeds the grant with automations off")
+
+	// an old database: the column is not there; the schema step adds it as off, and the row stays
+	_, err = s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant DROP COLUMN automations_enabled`)
+	require.NoError(t, err)
+	require.NoError(t, s.ensureOrchSchema(ctx))
+	g, err = s.GetOrchGrant(ctx, "team")
+	require.NoError(t, err)
+	assert.True(t, g.Enabled, "the old row is kept")
+	assert.False(t, g.AutomationsEnabled, "and the new switch is off")
+}

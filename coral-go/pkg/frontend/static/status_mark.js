@@ -2,14 +2,14 @@
  * (it reads the same with colours off: forced-colors keeps the six shapes apart).
  *
  *   state      shape            colour   for
- *   working    filled dot       green    an agent in a turn, a task in progress, a job running
+ *   working    filled dot       blue     an agent in a turn, a task in progress, a job running
  *   waiting    filled triangle  amber    needs you, blocked on the Operator
  *   idle       hollow dot       grey     idle agent, queued task, proposed goal
  *   sleeping   moon             grey     sleeping agent, a job turned off
  *   done       check            grey     done task, passed run, approved skill
  *   failed     cross            red      failed run, error, terminal gone
  *
- * Blue is never a status. The words are sentence case; a caller passes its own word when the state has a more exact one ("Passed", "Stopped", "Waiting to start"), the default is the state's own.
+ * Blue means Working. The words are sentence case; a caller passes its own word when the state has a more exact one ("Passed", "Stopped", "Waiting to start"), the default is the state's own.
  * Its rules are in css/status_mark.css, loaded with this module (not at start). Other lists adopt it in their own tasks: statusMark(state, word) returns a node to put in a cell. */
 import { loadStyles } from './lazy_styles.js';
 

@@ -33,7 +33,7 @@ One JSON object per line on stdout, at most 20 lines and 16 KB; stderr is droppe
 - `level`: `info` or `warn`.
 - A run takes 20 seconds by default and at most 60. A script that fails is reported as one fixed line; its own words are not used.
 
-Environment: only `PATH`, `HOME`, `TMPDIR`, `LANG` and three Coral variables: `CORAL_BOARD_URL`, `CORAL_BOARD` and `CORAL_CHECK_TOKEN`. Send the token as the `X-Coral-Check-Token` header.
+Environment: only `PATH`, `HOME`, `TMPDIR`, `LANG` (plus `TEMP`, `USERPROFILE`, `SYSTEMROOT` on Windows, when set) and three Coral variables: `CORAL_BOARD_URL`, `CORAL_BOARD` and `CORAL_CHECK_TOKEN`. Send the token as the `X-Coral-Check-Token` header.
 
 ## What a script may call
 

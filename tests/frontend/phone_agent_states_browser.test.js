@@ -27,7 +27,7 @@ const { connect } = require('./agent_view_harness');
         await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
         await waitFor(`!!document.querySelector('.phone-solo-row[data-session-id="s5"]')`, '390: the phone\'s solo cards', 6000);
         const card = id => `(() => { const b = document.querySelector('.phone-solo-row[data-session-id="${id}"]'); if (!b) return null; const q = b.getBoundingClientRect(), p = b.querySelector('.phone-team-pulse'); return { pulse: p.textContent.trim(), working: !!p.querySelector('.pt-working-count'), h: Math.round(q.height), w: Math.round(q.width) }; })()`;
-        const c = {}; for (const id of ['s1', 's2', 's3', 's4', 's5']) c[id] = await ev(card(id));
+        const c = await ev('({' + ['s1', 's2', 's3', 's4', 's5'].map(id => id + ': ' + card(id)).join(',') + '})'); // all five in one read: the list's thin scrollbar can appear between two reads and take 3 px of every card's width (the A1 team rows are taller, task #27667)
         assert.equal(c.s1.pulse, '! Needs input · Question · claude', `an agent asking a question says so, not Ready (and not Working): ${JSON.stringify(c.s1)}`);
         assert.equal(c.s1.working, false, 'an asking agent does not wear the working colour');
         assert.equal(c.s2.pulse, '! Needs input · Permission · claude', `a permission prompt says so: ${JSON.stringify(c.s2)}`);
