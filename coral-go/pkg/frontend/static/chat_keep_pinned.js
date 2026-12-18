@@ -141,12 +141,13 @@ export function keepChatPinned(container) {
  *  as soon as it is drawn (a chat built in slices, or one whose older pages must load first, is waited for, for a few seconds). A reader at the end is not remembered: the chat opens at the end. */
 const WAIT_MS = 8000;
 function readingPlace(container) {
-    const seen = new Map(); // session_id -> { key, off }
+    const seen = new Map(); // session_id -> { id, key, off }
     let last = '', pending = '', until = 0, frame = 0;
     const keyOf = el => el.textContent.replace(/^You(?=\S)/, '').slice(0, 80); // its words (a message's label is drawn after it): the same message is a new element when the chat is drawn again
+    const idOf = el => el.dataset.msgKey ? `${el.dataset.msgKey} ${el.dataset.said}` : ''; // two messages can start alike: the id first, the words only where there is none (task #27365)
     const sid = () => state.currentSession?.session_id || '';
     const visible = () => container.clientHeight > 0;
-    const anchor = () => { const top = container.getBoundingClientRect().top; for (const el of container.children) { if (el.matches(".work-group, .work-rollup, .load-more-btn")) continue; const r = el.getBoundingClientRect(); if (r.height && r.bottom > top) return { key: keyOf(el), off: r.top - top }; } return null; };
+    const anchor = () => { const top = container.getBoundingClientRect().top; for (const el of container.children) { if (el.matches(".work-group, .work-rollup, .load-more-btn")) continue; const r = el.getBoundingClientRect(); if (r.height && r.bottom > top) return { id: idOf(el), key: keyOf(el), off: r.top - top }; } return null; };
     const arm = id => { if (id && seen.has(id)) { pending = id; until = Date.now() + WAIT_MS; } };
     for (const type of ['keydown', 'wheel', 'pointerdown', 'touchstart']) document.addEventListener(type, () => { pending = ''; }, { capture: true, passive: true }); // the reader's own move wins over a place not yet put back
     return {
@@ -164,8 +165,10 @@ function readingPlace(container) {
             if (pending !== id) return;
             const a = seen.get(id);
             if (!a || Date.now() >= until) { pending = ''; return; }
-            const el = [...container.children].find(e => keyOf(e) === a.key);
-            if (!el) { container.querySelector(".load-more-btn")?.click(); return; } // an older page than the one drawn: load it; the next change of the chat looks again
+            const rows = [...container.children], more = container.querySelector(".load-more-btn");
+            let el = a.id && rows.find(e => idOf(e) === a.id);
+            if (!el && !(a.id && more)) el = rows.find(e => keyOf(e) === a.key); // with an id, the words are tried only once every page is drawn
+            if (!el) { more?.click(); return; } // an older page than the one drawn: load it; the next change of the chat looks again
             if (!el.getClientRects().length) return;
             state.autoScroll = false;
             container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top - a.off;
