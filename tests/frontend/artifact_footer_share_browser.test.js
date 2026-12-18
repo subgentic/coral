@@ -96,10 +96,10 @@ const WORLD = `(() => {
   await waitFor(`${share}.getAttribute('aria-expanded')==='true'`,'download menu');
   await ev(`document.getElementById(${share}.getAttribute('aria-controls')).querySelector('[data-share=download]').click();true`);
   await waitFor(`window.__saved.includes('alpha-report.md')`,'Download saves original file name');
-  // Through a linked computer the universal actions remain; local Finder/Dropbox/Docs are not offered.
+  // Through a linked computer the universal actions remain, and Dropbox shares a copy made here (task #27546); local Finder/Docs are not offered.
   await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'artifact_sharing.js');const real=window.fetch;window.__remoteReads=[];window.fetch=(u,o)=>{if(String(u).includes('/api/remote/other/api/artifacts/')){window.__remoteReads.push(String(u));return Promise.resolve(new Response('remote bytes'));}return real(u,o);};${foot}.replaceChildren(m.artifactFooterShare({hex:'e'.repeat(64),url:'/api/remote/other/api/artifacts/'+'e'.repeat(64),server:'other',filename:'remote.txt'}));return true;})()`);
   await ev(`${share}.click();true`);await waitFor(`${share}.getAttribute('aria-expanded')==='true'`,'remote Share menu');
-  assert.deepEqual(await ev(`[...document.getElementById(${share}.getAttribute('aria-controls')).querySelectorAll('[role=menuitem]')].filter(b=>!b.hidden).map(b=>b.textContent.trim())`),['Copy link','Download']);
+  assert.deepEqual(await ev(`[...document.getElementById(${share}.getAttribute('aria-controls')).querySelectorAll('[role=menuitem]')].filter(b=>!b.hidden).map(b=>b.dataset.share)`),['dropbox','copy','download'],'a remote file: Share via Dropbox (a copy made here, task #27546), Copy link, Download; no Finder or Docs');
   await ev(`document.getElementById(${share}.getAttribute('aria-controls')).querySelector('[data-share=download]').click();true`);
   await waitFor(`window.__saved.includes('remote.txt')`,'remote download saves bytes');
   assert.ok((await ev(`window.__remoteReads`)).every(u=>u.includes('/api/remote/other/api/artifacts/')));
