@@ -55,7 +55,7 @@ type teamArtifactTeamRef struct {
 // versions=newest, so the Inbox's sidebar said 21,117 for 647 files).
 func filesOrVersions(tq *teamArtifactQuery, items []teamArtifact) int {
 	if tq != nil && tq.collapse {
-		return len(collapseVersions(items))
+		return fileCount(items)
 	}
 	return len(items)
 }
