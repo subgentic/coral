@@ -62,12 +62,12 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), agentsCount, at + 'the team count is the Agents view card\'s count (the asleep are not counted)');
             assert.deepEqual(g.rows, agentsView, at + 'the open team lists the Agents view card\'s rows, in its order');
 
-            // the team row: no time, the model line, the pulse; its tools are the team menu and the chevron (task #26605)
-            const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.querySelectorAll(':scope > button, :scope > .desktop-team-tools > button')].map(c => c.dataset.onClick) }; })()`);
+            // the team row (task #27667, Calm Tree A1): no time, no summary or model line, only the signal line; line 1 is the name (it opens and closes the agents), the Open team page icon, the menu and the chevron
+            const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.querySelectorAll('.desktop-team-line1 button')].map(c => c.dataset.onClick) }; })()`);
             assert.equal(line.times, 0, at + 'the team row has no time ' + JSON.stringify(line));
-            assert.match(line.smalls.at(-1), /^(1 working · 6 ready|1 needs you · 1 working) · 4 asleep$/, at + 'the pulse counts awake idle agents as ready (Waiting One becomes "1 needs you" once the Needs you count arrives) and says how many are asleep ' + JSON.stringify(line));
-            assert.ok(line.smalls.some(x => /Opus 5\.5/.test(x)), at + "the Orchestrator's model is on the team row " + JSON.stringify(line));
-            assert.deepEqual(line.order, ['desktop-team-open', 'desktop-team-fold'], at + 'the row\'s own buttons: the row and the chevron, no people icon (task #26605: Open team page is the team menu\'s first item) ' + JSON.stringify(line));
+            assert.equal(line.smalls.length, 1, at + 'the header has the signal line only: no summary, no model ' + JSON.stringify(line));
+            assert.match(line.smalls[0], /^(1 needs you · )?1 working$/, at + 'the signal line says what needs you and what is working, not "ready" or "asleep" counts (Waiting One becomes "1 needs you" once the Needs you count arrives) ' + JSON.stringify(line));
+            assert.deepEqual(line.order, ['desktop-team-open', 'desktop-team-page', 'kebab-toggle', 'desktop-team-fold'], at + 'line 1: the name, the Open team page icon, the menu, the chevron ' + JSON.stringify(line));
             const item = await ev(`(() => { const b = document.querySelector('.desktop-team-row .sidebar-kebab-menu [data-on-click="desktop-team-page"]'); return b ? { text: b.textContent.replace(/\\s+/g, ' ').trim(), first: b === b.parentElement.firstElementChild } : null; })()`);
             assert.ok(item && /Open team page$/.test(item.text) && item.first, at + 'Open team page is the team menu\'s first item ' + JSON.stringify(item));
 

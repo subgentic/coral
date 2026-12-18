@@ -20,7 +20,9 @@ const BASE=require('./test_base').BASE;
    await waitFor(`document.querySelectorAll('.desktop-team-row').length===1`,'one team row');
    assert.equal(await ev(`document.querySelectorAll('#live-sessions-list > .session-group-item').length`),1);
    await shot('desktop-teams-'+width);
-   await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click();true`);
+   await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click();true`); // the name opens the team's agents (task #27667); an agent's row opens its chat
+   await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'the name opens the team\'s agents');
+   await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li=>/Orchestrator/.test(li.textContent)).querySelector('button, [data-on-click]').click();true`);
    await waitFor(`!!document.querySelector('#terminal-header-identity')?.getClientRects().length&&document.querySelector('#terminal-header-identity').textContent.includes('Orchestrator')`,'the regular agent header names the Orchestrator');
    await waitFor(`!!document.querySelector('#chat-status-bar .chat-status-terminal')?.getClientRects().length`,'the lazy chat status bar mounts its Terminal switch (#26753)');
    const regularBar=`(()=>({identity:!!document.querySelector('#desktop-team-identity'),actions:!!document.querySelector('.desktop-team-header-actions'),chat:document.body.classList.contains('desktop-team-chat'),find:!!document.querySelector('#chat-find-btn')?.getClientRects().length,terminal:!!document.querySelector('#chat-status-bar .chat-status-terminal')?.getClientRects().length}))()`;
@@ -30,11 +32,10 @@ const BASE=require('./test_base').BASE;
    await ev(`(async()=>{const original=window.fetch;window.fetch=(url,opts)=>String(url).includes('/api/team-artifacts?')?Promise.resolve(new Response(JSON.stringify({total:1,artifacts:[]}),{status:200,headers:{'Content-Type':'application/json'}})):original(url,opts);const m=await import((window.__coralStatic||'/static/')+'inbox_sidebar.js');await m.refreshTeamNeedsCount('desktop-team',true);await m.refreshTeamNeedsCount('desktop-team',true);return true})()`); // the first call can hand back the sidebar's refresh already in flight to the real server (0); the second, forced, reads the stub (red under load, task #26436)
    await waitFor(`document.querySelector('#desktop-team-needs')?.textContent.includes('1 item waiting on you')`,'review count refresh updates the needs bar');
    assert.ok(await ev(`(()=>{const r=document.querySelector('.desktop-team-row');return !r.textContent.includes('needs you')&&!r.classList.contains('needs-you')&&!r.querySelector('.desktop-team-dot.needs')})()`),'a file in review does not mark the team row (task #27118)');
-   await ev(`document.querySelector('.desktop-team-fold').click();true`);
    await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'an open team lists the Agents view rows (task #26436)');
    await ev(`document.querySelector('.desktop-team-fold').focus();T.render.renderLiveSessions(T.state.liveSessions);true`);
    assert.equal(await ev(`document.activeElement?.className`),'desktop-team-fold','redraw retains focused fold');
-   for(const entry of ['.desktop-team-row > .desktop-team-page','.desktop-team-tools .sidebar-kebab-menu [data-on-click=desktop-team-page]']){ // the roster's Team page, and the team menu's first item (task #26605: the people icon is gone)
+   for(const entry of ['.desktop-team-row .desktop-team-open-page','.desktop-team-tools .sidebar-kebab-menu [data-on-click=desktop-team-page]']){ // the header's Open team page icon, and the team menu's first item (task #26605: the people icon is gone)
     if(entry.includes('kebab'))await ev(`document.querySelector('.desktop-team-tools .sidebar-kebab-btn').click();true`);
     await ev(`document.querySelector(${JSON.stringify(entry)}).click();true`);
     await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length&&T.state.selectedTeam==='desktop-team'`,'Team page entry '+entry);

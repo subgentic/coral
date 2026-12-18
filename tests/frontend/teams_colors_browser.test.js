@@ -69,18 +69,19 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         await ev(needsMock); await ev(seed); await ev(readAsks);
         await ev(`document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); true`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 3 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, '1280: three team rows', 8000);
-        await waitFor(`!!document.querySelector('.desktop-team-row.needs-you')`, '1280: a team that needs you', 8000);
+        await waitFor(`!!document.querySelector('.desktop-team-row .pt-needs-inline')`, '1280: a team that needs you', 8000);
+        // Task #27667 (the approved Calm Tree list): the desktop team row has no dot, rail or tint; its second line is amber "N needs you" (unseen only) and blue "M working", with Idle or "N asleep" when neither
         const D = await ev(`(() => { const tok = ${tokenJs};
-            const one = li => { const cs = getComputedStyle(li), dot = li.querySelector('.desktop-team-dot'), dcs = getComputedStyle(dot), nt = li.querySelector('.pt-needs-inline'), wk = li.querySelector('.pt-working-count');
-                return { name: li.querySelector('strong').textContent, needs: li.classList.contains('needs-you'), rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, radius: cs.borderTopLeftRadius, bg: cs.backgroundColor, dot: [dot.getBoundingClientRect().width, dcs.backgroundColor, dcs.borderTopColor],
+            const one = li => { const cs = getComputedStyle(li), nt = li.querySelector('.pt-needs-inline'), wk = li.querySelector('.pt-working-count');
+                return { name: li.querySelector('strong').textContent, needs: !!nt, rail: cs.borderLeftWidth, bg: cs.backgroundColor, dots: li.querySelectorAll('.desktop-team-dot').length,
                     needsText: nt ? { text: nt.textContent, color: getComputedStyle(nt).color } : null, working: wk ? { text: wk.textContent, color: getComputedStyle(wk).color } : null, muted: [...li.querySelectorAll('.desktop-team-pulse .pt-muted-seg')].map(e => getComputedStyle(e).color), pulse: li.querySelector('.desktop-team-pulse').textContent }; };
-            return { rows: [...document.querySelectorAll('.desktop-team-row')].map(one), warning: tok('--warning'), warningText: tok('--warning-text'), success: tok('--success'), successText: tok('--success-text'), muted: tok('--text-muted') }; })()`);
+            return { rows: [...document.querySelectorAll('.desktop-team-row')].map(one), warningText: tok('--warning-text'), working: tok('--working'), muted: tok('--text-muted') }; })()`);
         const dn = D.rows.filter(r => r.needs), dw = D.rows.filter(r => r.working), di = D.rows.filter(r => !r.needs && !r.working);
         assert.equal(dn.length, 1, '1280: one team needs you ' + JSON.stringify(D.rows)); assert.equal(dw.length, 1, '1280: one team is working');
-        assert.equal(dn[0].rail, `3px ${D.warning}`, '1280: a 3 px amber rail'); assert.equal(dn[0].needsText.color, D.warningText, '1280: amber "N needs you"'); assert.match(dn[0].pulse, /^\d+ needs you · \d+ working · \d+ asleep$|^\d+ needs you · \d+ working$/, '1280: needs you leads the line ' + dn[0].pulse);
-        assert.equal(dw[0].working.color, D.successText, '1280: the working count is green'); assert.equal(dw[0].dot[1], D.success, '1280: a green dot');
-        for (const r of D.rows) { assert.equal(r.radius, '0px', `1280 ${r.name}: flat, no rounded box`); assert.ok(r.muted.every(c => c === D.muted), `1280 ${r.name}: the other counts are grey ${JSON.stringify(r.muted)} vs ${D.muted}`); }
-        for (const r of di) { assert.equal(r.dot[1], 'rgba(0, 0, 0, 0)', `1280 ${r.name}: an idle ring, not filled`); assert.equal(r.dot[2], D.muted, `1280 ${r.name}: a grey ring, not green`); assert.equal(r.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', `1280 ${r.name}: no rail`); }
-        console.log('PASS teams_colors: flat rows, an 8 px dot, amber only for needs you, green only for working, the rest grey (390 and 1280)');
+        assert.equal(dn[0].needsText.color, D.warningText, '1280: amber "N needs you"'); assert.match(dn[0].pulse, /^\d+ needs you( · \d+ working)?$/, '1280: needs you leads the signal line ' + dn[0].pulse);
+        assert.equal(dw[0].working.color, D.working, '1280: the working count is the working blue'); assert.match(dw[0].pulse, /^(\d+ needs you · )?\d+ working$/, '1280: the signal line has no ready or asleep counts ' + dw[0].pulse);
+        for (const r of D.rows) { assert.equal(r.dots, 0, `1280 ${r.name}: no status dot`); assert.equal(r.rail, '0px', `1280 ${r.name}: no rail`); assert.equal(r.bg, 'rgba(0, 0, 0, 0)', `1280 ${r.name}: no tint`); }
+        for (const r of di) assert.match(r.pulse, /^(Idle|\d+ asleep)$/, `1280 ${r.name}: Idle, or how many are asleep ` + r.pulse);
+        console.log('PASS teams_colors: 390: flat rows, an 8 px dot, amber for needs you, green for working; 1280: no dot, amber needs you, blue working, Idle');
     } finally { await removeBoards(ev, ['coral-go-team', 'coral-windows-team', 'coral-docs-team']); await client.close(); }
 })().catch(e => { console.log(e && e.stack || e); process.exitCode = 1; });

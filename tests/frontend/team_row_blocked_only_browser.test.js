@@ -46,7 +46,7 @@ const BASE = require('./test_base').BASE;
             const row = phone ? '.phone-team-row' : '.desktop-team-row';
             const read = `(() => Object.fromEntries([...document.querySelectorAll('${row}')].map(r => {
                 const name = ['review-team', 'ask-team'].find(t => r.textContent.includes(t));
-                return [name, {bar: r.classList.contains('needs-you'), dot: !!r.querySelector('${phone ? '.phone-team-dot.needs' : '.desktop-team-dot.needs'}'), words: /needs you/.test(r.textContent)}];
+                return [name, {words: /needs you/.test(r.textContent)}];
             })))()`;
             await waitFor(`document.querySelectorAll('${row}').length === 2`, 'two team rows at ' + width, 5000);
             // The review count has arrived once the team page's own count says 1.
@@ -54,8 +54,8 @@ const BASE = require('./test_base').BASE;
             await waitFor(`${read}['ask-team']?.words`, 'the ask lights its team at ' + width, 5000);
             const rows = await ev(read);
             await shot('team-row-blocked-' + width);
-            assert.deepEqual(rows['ask-team'], {bar: true, dot: true, words: true}, 'an open question marks the row at ' + width);
-            assert.deepEqual(rows['review-team'], {bar: false, dot: false, words: false}, 'a file in review does not mark the row at ' + width);
+            assert.deepEqual(rows['ask-team'], {words: true}, 'an open question marks the row at ' + width);
+            assert.deepEqual(rows['review-team'], {words: false}, 'a file in review does not mark the row at ' + width);
         }
         console.log('PASS: a team row marks Needs you only for a blocked agent');
     } finally {
