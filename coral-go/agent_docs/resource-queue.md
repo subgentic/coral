@@ -157,3 +157,7 @@ python3 tools/devops/gather_check.py --branch drp-2150-gather --task <release ta
 
 `--dry-run` prints the suites and packages and runs nothing. A first run far behind the head lists many suites: pass the head after the last gate as `--base`.
 
+
+## Draining a computer
+
+The Operator or a registered Orchestrator can pause new grants with `coral-board resource define <name> --slots N --drain`, keeping the existing slot count N. Active holders keep their leases and may renew or release them. Direct and pool claims wait; pools can still use other computers. `resource list` shows DRAINED. Resume with the same definition and `--undrain`. Leaving both flags out keeps the stored drain state. For a pool, use `--pool a,b` instead of `--slots N`; draining a pool stops its claims while direct member claims continue.

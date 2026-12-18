@@ -96,6 +96,7 @@ type resourceView struct {
 	Dirty           []dirtyView `json:"dirty,omitempty"`
 	Name            string      `json:"name"`
 	Slots           int         `json:"slots"`
+	Drained         bool        `json:"drained,omitempty"`
 	Machine         string      `json:"machine,omitempty"`
 	Where           string      `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
 	MaxLease        int         `json:"max_lease_seconds"`
@@ -137,7 +138,7 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	for _, d := range st.Resource.Dirty {
 		dirty = append(dirty, dirtyView{Slot: d.Slot, Failed: d.Failed, Why: d.Why})
 	}
-	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Held: st.Held, Holders: []entryView{}, Queue: []entryView{}}
+	v := resourceView{Drained: st.Resource.Drained, Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Held: st.Held, Holders: []entryView{}, Queue: []entryView{}}
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
@@ -504,6 +505,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Slots     int      `json:"slots"`
+		Drained   *bool    `json:"drained"`
 		Machine   string   `json:"machine"`
 		Where     string   `json:"where"` // here or remote (#14354)
 		MaxLeaseS int      `json:"max_lease_seconds"`
@@ -541,6 +543,10 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 	// `runner` in the facts (a box that may be sent runs by the shell hook by itself) and the box's `prelude` (shell text its runs start with) are the Operator's alone, at this computer: never an Orchestrator,
 	// never a request that came through the Hub (Security's MUSTs on steps 1 and 4, tasks #24198 and #24199). An Orchestrator who redefines the box keeps the values it has; asking to change one is refused.
 	old, _ := h.M.Queue().Status(name)
+	drained := old.Resource.Drained
+	if body.Drained != nil {
+		drained = *body.Drained
+	}
 	operatorHere := func() bool { return operatorAtThisComputer(r) }
 	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] && !operatorHere() {
 		if _, left := body.Facts[resourcequeue.RunnerFact]; left || old.Resource.Facts[resourcequeue.RunnerFact] == "" {
@@ -564,7 +570,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		routekit.ErrBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
 		return
 	}
-	if err := h.M.Queue().Define(resourcequeue.Resource{Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
+	if err := h.M.Queue().Define(resourcequeue.Resource{Drained: drained, Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -573,6 +579,9 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 			h.fail(w, err)
 			return
 		}
+	}
+	if drained != old.Resource.Drained {
+		h.announceDrain(r, name, drained)
 	}
 	st, _ := h.M.Queue().Status(name)
 	one := []resourceView{viewStatus(st)}
@@ -887,4 +896,30 @@ func (h *ResourcesHandler) Register(r chi.Router) {
 	r.Delete("/api/resources/{name}", h.Remove)
 	r.Post("/api/resources/entries/{id}/move", h.Move)
 	r.Delete("/api/resources/entries/{id}", h.Cancel)
+}
+
+// announceDrain attributes the notice to the verified session's subscription, never a board or name supplied in the body.
+func (h *ResourcesHandler) announceDrain(r *http.Request, box string, drained bool) {
+	actor := routekit.CallerActor(r)
+	who, project := "Operator", ""
+	if actor.Kind == routekit.ActorToken && h.Board != nil {
+		sub, err := h.Board.GetSubscriptionBySessionName(r.Context(), actor.Session)
+		if err != nil || sub == nil {
+			return
+		}
+		who, project = sub.SubscriberID, sub.Project
+	}
+	action := "undrained"
+	if drained {
+		action = "drained"
+	}
+	slog.Info("resource drain changed", "who", who, "board", project, "resource", box, "drained", drained)
+	// The Operator has no board subscription. Its changes remain in the system log.
+	if project == "" || h.Board == nil {
+		return
+	}
+	text := "[Coral] " + who + " " + action + " resource " + box + "."
+	if _, err := h.Board.PostSystemDefusedMessage(r.Context(), project, "Coral", text, nil); err != nil {
+		slog.Warn("resource drain notice not posted", "board", project, "error", err)
+	}
 }

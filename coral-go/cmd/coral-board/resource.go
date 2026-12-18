@@ -42,7 +42,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
   resource release <name>                         Give the slot back, or leave the line
   resource renew <name>                           A full lease from now
-  resource define <name> (--slots N | --pool a,b) [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... [--overflow-for a,b] --description "what it runs, how to reach it, its rules"
+  resource define <name> (--slots N | --pool a,b) [--drain | --undrain] [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... [--overflow-for a,b] --description "what it runs, how to reach it, its rules"
                                                   The Operator or an Orchestrator: make or change a resource
   resource setup <box>... [--pool NAME] [--dry-run]
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
@@ -166,6 +166,7 @@ type resEntry struct {
 type resView struct {
 	Name     string   `json:"name"`
 	Slots    int      `json:"slots"`
+	Drained  bool     `json:"drained"`
 	Machine  string   `json:"machine"`
 	Where    string   `json:"where"` // here or remote; empty says nothing (#14354)
 	MaxLease int      `json:"max_lease_seconds"`
@@ -328,6 +329,9 @@ func claimHowTo(name string) {
 }
 
 func printResource(v resView, me string) {
+	if v.Drained {
+		fmt.Println("DRAINED: no new grants; active holds finish")
+	}
 	where := ""
 	if v.Machine != "" {
 		where = " on " + v.Machine
@@ -806,6 +810,8 @@ func resourceSimple(what string, rest []string) {
 func resourceDefine(rest []string) {
 	name := resourceName(rest, "define")
 	fs := flag.NewFlagSet("resource-define", flag.ContinueOnError)
+	drain := fs.Bool("drain", false, "stop new grants; active holds finish")
+	undrain := fs.Bool("undrain", false, "resume new grants")
 	slots := fs.Int("slots", 0, "how many may hold it at once")
 	machine := fs.String("machine", "", "where it is, for people to read")
 	here := fs.Bool("here", false, "a run through it happens on the machine this Coral is on (coral-board heavy run)")
@@ -826,6 +832,11 @@ func resourceDefine(rest []string) {
 	var match listFlag
 	fs.Var(&match, "match", `a shell command that claims it by itself, such as "go test ./..." (repeat for more; the hook, off without one)`)
 	clihelp.ParseFlags(fs, rest[1:], func() string { return resourceUsageText })
+	if *drain && *undrain {
+		fmt.Fprintln(os.Stderr, "--drain or --undrain, not both")
+		exitFn(1)
+		return
+	}
 	if *here && *remote {
 		fmt.Fprintln(os.Stderr, "--here or --remote, not both")
 		exitFn(1)
@@ -842,6 +853,9 @@ func resourceDefine(rest []string) {
 		return
 	}
 	body := map[string]any{"slots": *slots, "machine": *machine, "max_lease_seconds": int(lease.Seconds())}
+	if *drain || *undrain {
+		body["drained"] = *drain
+	}
 	if *here {
 		body["where"] = "here"
 	} else if *remote {
