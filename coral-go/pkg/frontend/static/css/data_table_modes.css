@@ -202,6 +202,6 @@
     .batch-table.dt-mode-normal .dt-table .batch-picked { border-color: var(--accent); }
     .batch-table.dt-mode-normal .dt-table .dt-row:not(.batch-local) > td:not(.ir-native-title):not([data-key=needs]), .batch-table.dt-mode-normal .dt-row::after { display: none; }
     .batch-table.dt-mode-normal .batch-local, .batch-table.batch-job.dt-mode-normal .dt-table .dt-row { padding-left: 12px; }
-    .batch-table.dt-mode-normal .batch-info > .dt-primary { min-height: 0; font-weight: var(--fw-strong); }
+    .batch-table.dt-mode-normal .batch-info > .dt-primary { min-height: var(--table-touch); font-weight: var(--fw-strong); }
     .batch-table:not(.dt-mode-normal) .batch-check { width: 24px; min-height: 24px; }
 }
