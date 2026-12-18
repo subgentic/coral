@@ -72,3 +72,14 @@
  .desktop-team-row.is-selected, .desktop-team-choice [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
  .desktop-team-choice [aria-pressed="true"]:focus-visible { outline-width: 4px; } /* The selected edge outranks the focus ring: thicker says both (#27160). */
 }
+/* A folded team's pinned agents, one short row each under the team row (task #27639): the pin, the name, the state word; a click opens the agent. The row look (height, radius, hover, focus ring) is .list-row's; indented to the team name's edge. */
+@media (min-width: 640px) {
+ .desktop-team-row .team-pins { list-style: none; margin: 0 0 4px; padding: 0 0 0 16px; }
+ .desktop-team-row .team-pins > li { display: block; padding: 0; }
+ .desktop-team-row .team-pin-row { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; border: 0; color: var(--text-primary); font: inherit; font-size: var(--fs-md); text-align: left; }
+ .desktop-team-row .team-pin-icon { flex: none; color: var(--text-muted); }
+ .desktop-team-row .team-pin-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .desktop-team-row .team-pin-state { flex: none; color: var(--text-muted); font-size: var(--fs-sm); }
+ .desktop-team-row .team-pin-state.working { color: var(--success-text); }
+ .desktop-team-row .team-pin-state.needs { color: var(--warning-text); font-weight: var(--fw-strong); }
+}
