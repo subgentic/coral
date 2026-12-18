@@ -27,8 +27,8 @@ function gloss(node, ctx, selector) { const k = `${ctx.server}|${ctx.board}`; if
 /** Puts kids in parent in this order, moving only what is out of place: a kept row stays where it is (a node taken out and put back is laid out again). */
 function place(parent, kids) { const want = new Set(kids); for (const c of [...parent.childNodes]) if (!want.has(c)) c.remove(); let at = parent.firstChild; for (const k of kids) { if (k === at) at = at.nextSibling; else { delete k.dataset?.laid; parent.insertBefore(k, at); } } } // a row put back is drawn in full before it is skipped again (markLaid): one read at once would see a guessed height
 /** Marks the rows drawn in full once (a frame after they are put on the page), so needs_ledger.css skips them while out of view with their real height kept (task #27563). A row skipped
- *  is not drawn again when the page around it changes, so its height and colours would stay as they were: a new width, Row size, theme or text size draws every row in full again and marks
- *  it again (the gate's inbox_goal_compact_children and needs_group_head_muted saw the old ones). */
+ *  is not drawn again when the page around it changes, so its height and colours would stay as they were: a new width, Row size, theme or text size (rowLook) draws every row in full again
+ *  and marks it again (the gate's inbox_goal_compact_children and needs_group_head_muted saw the old ones). */
 const laying = new WeakMap(), laidWidth = new WeakMap();
 function markLaid(root) { // each call waits its own frames, so a change made while an earlier wait runs is drawn in full before any row is marked; and past the colour transitions of a row's buttons
     // (base.css eases them over 0.15 s): a row skipped mid-transition keeps the colour it had then until it is in view again (needs_group_head_muted read a task title still in the dark theme's grey)
@@ -36,8 +36,17 @@ function markLaid(root) { // each call waits its own frames, so a change made wh
     requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (laying.get(root) !== turn) return; laying.delete(root); for (const r of root.querySelectorAll('.ir-row:not([data-laid])')) r.dataset.laid = ''; }, 400)));
 }
 function relay(root) { for (const r of root.querySelectorAll('.ir-row[data-laid]')) delete r.dataset.laid; markLaid(root); }
-const relayAll = () => { for (const root of document.querySelectorAll('.needs-ledger')) relay(root); };
-new MutationObserver(relayAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size', 'data-theme', 'class', 'style'] });
+/** What on html and body changes how a row looks: the theme, Row size, large text, and html's own style (a theme's colours, the text size) less what a phone's viewport writes
+ *  there whenever its keyboard opens or its URL bar moves (mobile.js): that changes no row, and clearing the marks on it drew every row in full again (task #27612). */
+const VIEWPORT_VAR = /^--(visual-viewport-|vv-d[xy]$|top-bar-height$)/;
+function rowLook() {
+    const html = document.documentElement, st = html.style, own = [];
+    for (let i = 0; i < st.length; i++) if (!VIEWPORT_VAR.test(st[i])) own.push(`${st[i]}:${st.getPropertyValue(st[i])}`);
+    return [html.dataset.theme, html.dataset.rowSize, document.body.classList.contains('large-text'), own.join(';')].join('|');
+}
+let lastLook = rowLook();
+const relayAll = () => { const look = rowLook(); if (look === lastLook) return; lastLook = look; for (const root of document.querySelectorAll('.needs-ledger')) relay(root); };
+new MutationObserver(relayAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size', 'data-theme', 'style'] });
 new MutationObserver(relayAll).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
 const safe = s => markHidden(String(s || ''), { strict: true });
