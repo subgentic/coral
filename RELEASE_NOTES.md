@@ -1,5 +1,87 @@
 # Release Notes
 
+## v2.1.51 — Launch a linked team from an Orchestrator, Share a remote file to Dropbox, Cmd+K across computers, reading places that hold, a Docs person view, a leaner gate
+
+Task numbers in brackets. Built on v2.1.50. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Teams and agents
+
+- **An Orchestrator can start a linked team**: `coral-agent team launch` starts a new team linked to its own, the Orchestrator's seat can start new teams, and the launched pair is a cross-team link with a Needs you notice, a board line and "Started by" (#27311, #27312, #27313, #27314, #27315, #27481). Teams are started at once when Start new teams is on (#27311).
+- **A Health check sends an agent held at an Operator-only prompt to Needs you**, including the sign-in prompt (#27280).
+- **Sleeping teams** are held above the open agent and the open agent's sleeping team is resolved (#27159).
+- **The Teams list**: a team that needs you is marked by its "N needs you" words only (no status dot, amber bar or background), and its Needs you row counts only unseen items, with seen items listed dimmed (#27629, #27631). A team's pinned agents show under its row (#27639).
+
+#### Computers, Hub and Dropbox
+
+- **Share via Dropbox works for a file on another computer**: Coral pulls the file through the Hub and shares it from your own Dropbox, and the dialog says the team and link expiry as for a local file (#27545, #27546, #27604, #27611).
+- **Cmd+K searches connected computers** in a Computers scope, with a time and size limit per computer and a Retry row (#26636, #27627).
+- **Computers page**: an open dropdown holds through every press or opening key and a closed one stops holding the polls; a computer's page asks for its trusted-device switch on every draw (#27169). The Computers buttons keep the table's touch height on a phone (#27714).
+- **Computers: reconnect, upgrade or start Coral on several computers in sequence** (#27318). The Update action is sized for touch (#27318). Computer menus stay open through a redraw (#27517, #27527).
+- **Open folder** starts its dialog before Browse and does not send on Enter while Open is off (#27504, #27190).
+- **Analytics**: the picker layout clears when access is owner-only, and the computer menu stays inside the wrapped header (#27414, #27509).
+- **Remote handoffs keep the matched resource pool** (#27447).
+
+#### Chat and the Board
+
+- **Chat reading place** is found by message id, words only as the fallback, and a clamped reader stays in place while a Send jump is recorded (#27365, #27426).
+- **Sending**: chat sends are dispatched before the composer and scroll lay out, the send handler loads when the first chat opens, a second send while one is pending is explained, and a sent picture moves from Sending to Sent without a refetch or a jump (#27470, #27480, #27451, #27519). Desktop chat pictures clear with the text and a refused send is restored (#27520).
+- **A quiet agent's next output shows at once** and a working agent's chat is read every second; Stop keeps the composer's one row; a queued message stops saying it waits once the agent stopped without taking it; a question card reads for its choices when drawn (#27521).
+- **Board text stays steady** while pictures load below it, in a clipped post and in the panel (#27113, #27462, #27466). The side panel Board shows incoming posts with a jump to latest (#27299). A saved team post is drawn before the messages are refetched (#27469).
+- **The message box focus ring** is on the pill, not on the field (#27167). Artifact comment edits stay visible and deliver the revised text (#27666).
+- **Upload accepts any file type** under the existing limits (#27640). The chat Send options move to a + menu (#27640).
+- **Terminal**: an ended session says "Session ended" again, not "Lost connection" (#27586).
+
+#### Lists and Needs you
+
+- **Needs you on a busy board** skips rows out of view once drawn, keeps one date formatter and caches duplicate keys (#27563); a partly visible row holds through incoming questions and touch scrolls (#27393); a kept row follows whether its agent is running (#27239); Answer returns the keyboard to the question's row or its neighbour (#27551). A phone's viewport change keeps the rows' marks (#27612).
+- **Goals**: a task with no goal moves the goals counter, and a redraw keeps the keyboard on the Tasks with no goal row (#27536, #27514, #27528).
+- **Preview**: a copy icon copies a file's whole raw text, a pin icon marks preview tabs and the tab reveal during a resize stays in the horizontal strip (#27554, #27325, #27630). Opening Info from the status line works on a phone (#27442).
+- **Inbox**: Waiting on you reads "Waiting on you [13]" (#27641). The not-in-review hint shows only for an in-progress or pending task (#27363).
+
+#### Phone
+
+- **Teams: tap a team to see its agents**, and the list keeps its order across feed refreshes (#27625, #27626). A swipe that starts on a sideways-scrolling table or code block never changes agent (#27443). A page reloaded on Terminal can go back to Chat (#27418).
+- **Long press** selects the row even when the timer runs late (#27505). Upload stays visible on empty team Artifacts tabs (#27533). Queued Coral notices do not repeat their waiting label (#27458).
+- Docs controls follow the keyboard order and the phone Docs bar comes first.
+
+#### Docs and help
+
+- **Docs offer a Person and an Agent view for each topic**, with person pages and topic-specific pictures for the reference topics, and the agent pages brought up to the current contracts (#27326, #27333, #27334, #27335, #27336, #27337, #27338, #27355, #27367, #27368, #27450).
+- `coral-agent` and `coral-board` help say the server URL order correctly (#27349, #27357).
+- **Mock API**: slices 2 and 3 of the chat jump test API (#27256, #27257).
+
+### Under the hood
+
+- **Each page loads its lazy modules as a few merged files**, each module still running on its first import, with the startup hints and a start allowance re-measured for it (#27191, #27267, #27297, #27434, #27550).
+- **The resource queue**: long waiters can overtake with an aging cap, a pool counts each hold once, live waiters are counted under their claimed resource, and macOS available memory is read and unknown samples are told apart (#27704).
+
+- Static tree budget raised to 11,105,280 bytes for this release; the gather is on `release/v2151`.
+- Resource reads no longer run `ps` or fsync, and renew on every poll no more (#27680). A slow-request log names the route, ms, bytes and status, rate-limited per route (#27649). The upload cache weighs records by real size with a 256 MiB budget (#27664).
+- `coral-board` waits jitter their claim, a SIGUSR1 stack dump recovers from a panic, and waits refuse a type nothing resolves (#27645, #27599). Submit-review can retry or replace an un-handed submit (#27363).
+- Team artifacts rebuild merges new uploads into the sorted list (#27649).
+
+### Test and gate fixes in this release
+
+- The gate: browser tests in 20 parts split by measured time, a retry pass needs no new gate, the Go tests run `-short` with the slow ones nightly, the routes package runs once, and the dev/fts5 leg runs only the packages the tags change (#27573, #27634, #27572). Release scripts' self-tests run beside the builds (#27579).
+- Test audit (goal #460): removed duplicate and stale Go and browser tests and merged overlapping suites that booted the same page; waits baselines and source-reader rules updated (#27570, #27571, #27579, #27576).
+- The test rules: a go test of a Go reader's package covers that reader (#27671). Digests of v2.1.49 and v2.1.50 are pinned and pre-tag steps fail without a pin (#27534).
+- Windows tests fixed on v2.1.50 (#27603, #27620). Four seeded-oracle tests run at full size under `-short`. Suites that were hand-run in v2.1.50 (keyboard_focus_return, needs_busy_perf, teams_colors) are back in the gate (#27551, #27563, #27568).
+- Census reviews: safefs joins of the remote Dropbox share and of team launch, the httputil limit census, the Hub shell census, the startup golden, the routes_query regeneration.
+
+### Held back (moved to v2.1.52)
+
+- The Queue tab's resource group views (#27181, #27575; a 390 px chip fell off-screen), agent name chips and pins staying still on hover (#27636), the Team page showing another agent's post as it lands (#27468), and the team chat catch-up cursor fix (#27513), with the second #27469 commit: reverted from this release.
+
+### Known issues
+
+- phone_account_drawer failed once in a trial run and passed on retry; the gate's retry pass reports it and a flake task is filed.
+- Release builds load one more merged file at first paint than a development build does, from the page split (#27737, fixed in the next release). Nothing breaks.
+- windows-tests on this release is red in its `test:cloud (windows-latest)` job; it is tracked under goal #157.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.51 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+
 ## v2.1.50 — Lists that keep your place, steadier chat and Board, Sleep team progress, Open folder on remote computers, faster large previews, phone fixes
 
 Task numbers in brackets. Built on v2.1.49. A prerelease until the Operator approves it.
