@@ -17,7 +17,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         const seed = `(() => { const m = window.__m; for (const id of Object.keys(m.agents)) delete m.agents[id];
             for (const team of ['coral-go-team', 'coral-windows-team', 'coral-docs-team']) for (const [i, name] of ['Orchestrator', 'Lead Dev', 'DevOps'].entries()) m.add(team + i, name, 3, { board_project: team, display_name: name, board_is_orchestrator: i === 0, sleeping: false });
             m.add('solo', 'Solo Research', 3, { display_name: 'Solo Research', sleeping: false });
-            T.state.liveSessions = Object.values(m.agents).map(a => ({ ...m.entry(a), working: /windows-team0$/.test(a.name), summary: 'Doing a thing for ' + (a.board_project || 'nobody') }));
+            T.state.liveSessions = Object.values(m.agents).map(a => ({ ...m.entry(a), working: /windows-team0$/.test(a.name), board_task: /windows-team0$/.test(a.name) ? { id: 1, title: 'A task' } : null, summary: 'Doing a thing for ' + (a.board_project || 'nobody') }));
             T.render.renderLiveSessions(T.state.liveSessions); return true; })()`;
 
         // ---- phone 390
@@ -78,8 +78,8 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
             return { rows: [...document.querySelectorAll('.desktop-team-row')].map(one), warningText: tok('--warning-text'), working: tok('--working'), muted: tok('--text-muted') }; })()`);
         const dn = D.rows.filter(r => r.needs), dw = D.rows.filter(r => r.working), di = D.rows.filter(r => !r.needs && !r.working);
         assert.equal(dn.length, 1, '1280: one team needs you ' + JSON.stringify(D.rows)); assert.equal(dw.length, 1, '1280: one team is working');
-        assert.equal(dn[0].needsText.color, D.warningText, '1280: amber "N needs you"'); assert.match(dn[0].pulse, /^\d+ needs you( · \d+ working)?$/, '1280: needs you leads the signal line ' + dn[0].pulse);
-        assert.equal(dw[0].working.color, D.working, '1280: the working count is the working blue'); assert.match(dw[0].pulse, /^(\d+ needs you · )?\d+ working$/, '1280: the signal line has no ready or asleep counts ' + dw[0].pulse);
+        assert.equal(dn[0].needsText.color, D.warningText, '1280: amber "N needs you"'); assert.match(dn[0].pulse, /^\d+ needs you( · \d+ on a task)?$/, '1280: needs you leads the signal line ' + dn[0].pulse);
+        assert.equal(dw[0].working.color, D.working, '1280: the working count is the working blue'); assert.match(dw[0].pulse, /^(\d+ needs you · )?\d+ on a task$/, '1280: the signal line has no ready or asleep counts ' + dw[0].pulse);
         for (const r of D.rows) { assert.equal(r.dots, 0, `1280 ${r.name}: no status dot`); assert.equal(r.rail, '0px', `1280 ${r.name}: no rail`); assert.equal(r.bg, 'rgba(0, 0, 0, 0)', `1280 ${r.name}: no tint`); }
         for (const r of di) assert.match(r.pulse, /^(Idle|\d+ asleep)$/, `1280 ${r.name}: Idle, or how many are asleep ` + r.pulse);
         console.log('PASS teams_colors: 390: flat rows, an 8 px dot, amber for needs you, green for working; 1280: no dot, amber needs you, blue working, Idle');
