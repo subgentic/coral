@@ -198,11 +198,9 @@
 1	desktop_teams.js	_renderGroups(solo,false,false,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="
 1	desktop_teams.js	cls
 1	desktop_teams.js	d
-1	desktop_teams.js	dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!bl
 1	desktop_teams.js	kebab(t)
 1	desktop_teams.js	members(t)
 1	desktop_teams.js	open?CHEV_DOWN:CHEV_RIGHT
-1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul><button type="button" class="desktop
 1	desktop_teams.js	picked.map(([k])=>row(byKey.get(k))).join('')
 1	desktop_teams.js	picked.row||''
 1	desktop_teams.js	pulseHtml(t)
@@ -338,18 +336,12 @@
 1	phone_teams.js	d
 2	phone_teams.js	expanded ? asleep.map(sheetAgentRow).join('') : ''
 1	phone_teams.js	fold
-1	phone_teams.js	lead
 1	phone_teams.js	open ? CHEV_DOWN : CHEV_RIGHT
 1	phone_teams.js	open ? teamAgents(t) : ''
 1	phone_teams.js	pulse(t)
 1	phone_teams.js	pulseHtml(t)
 1	phone_teams.js	shownSolo.map(soloRow).join('')
-1	phone_teams.js	shownTeams.map(t => row(t) + pinsUnder(t)).join('')
-1	phone_teams.js	t.asleep
 1	phone_teams.js	t.awake
-2	phone_teams.js	t.needs
-1	phone_teams.js	t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''
-1	phone_teams.js	t.ready
 2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
 2	phone_teams.js	visible.map(sheetAgentRow).join('')
