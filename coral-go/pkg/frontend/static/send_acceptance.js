@@ -34,9 +34,20 @@ export function createSendAcceptance(session, input, text, command, at, defer) {
         acceptDraft();
         addPendingMessage(sid, command, at, { sending: true, defer, announce: false });
     };
-    // A known question queues the send below the box. Shell keystrokes have
-    // their own two-frame acknowledgement in controls.js.
-    if (!defer && session.agent_type !== 'terminal') acceptedPending();
+    // Start the transport before clearing the input (autosize) or measuring the chat.
+    // The provisional bubble pins the pane. A known question has no bubble to do it.
+    // Keep rendering errors out of the transport's refusal path.
+    const dispatched = () => queueMicrotask(() => {
+        if (session.agent_type === 'terminal') return;
+        if (state.currentSession?.session_id === sid) {
+            state.autoScroll = true;
+            if (defer) {
+                const pane = document.getElementById('live-history-messages');
+                if (pane) pane.scrollTop = pane.scrollHeight;
+            }
+        }
+        if (!defer) acceptedPending();
+    });
     const waitForSocket = (accepted, id, settle) => new Promise(done => {
         const onHeld = e => {
             if (e.detail?.sessionId !== sid || e.detail?.id !== id) return;
@@ -54,6 +65,7 @@ export function createSendAcceptance(session, input, text, command, at, defer) {
             else restoreDraft();
             settle(ok); done();
         });
+        dispatched();
     });
-    return { acceptDraft, acceptedPending, waitForSocket, restoreDraft };
+    return { acceptDraft, acceptedPending, dispatched, waitForSocket, restoreDraft };
 }
