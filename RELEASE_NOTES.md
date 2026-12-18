@@ -1,5 +1,50 @@
 # Release Notes
 
+## v2.1.52 — The Orchestrator can run its team's automations and resources, a calmer Teams list with a Terminals group, team chat that shows posts as they land, Inbox icon buttons
+
+Task numbers in brackets. Built on v2.1.51. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Teams and agents
+
+- **The Operator can let the Orchestrator make and manage its team's automations** (Team settings, the Orchestrator grant), and with the resources switch on, the Orchestrator's seat can set a resource's runner fact, prelude and cleanup, each change posts a `[Coral]` notice on the board (#27679, #27682). Approving or denying a resource cleanup stays the Operator's (#27767).
+- **The Teams list has the approved calm look**: one compact line per team, the folder chevron in the team chevron's place, no status dots on solo rows, and the signal in the row's name for a screen reader (#27667). Working agents are marked blue, idle marks are cleared, the moon scales with text, and the Working pulse keeps still under reduced motion (#27635). With the keyboard, Up from a team's first agent reaches the team row again (#27779). On phones at large text sizes, team names and the activity line no longer overlap (#27780).
+- **Waking a sleeping agent is now More (⋯) then Wake**, on phones too; row actions overlay the row without taking the name's or chips' room (#27723).
+- **Plain terminals have their own Terminals group, last**; an asleep terminal is not listed or counted (#27669).
+
+#### Chat and the Board
+
+- **The Team page shows another agent's post as it lands**, not at the next 10 s poll; your saved post is drawn before the box clears, and the catch-up cursor is cleared when a board loads (#27732, #27468, #27513).
+- **The chat status line keeps the elapsed time beside Working** and shows live chat context (#27685). The time under your own message sits beside its buttons, not under the menu (#27677).
+
+#### Inbox and Needs you
+
+- **Mark read / Mark unread and Dismiss are icon buttons** on Inbox rows (#27668).
+- **Inbox Goals**: a busy refresh draws once, the folder list is not rebuilt when nothing changed, flags are re-checked only for names a change can turn, and keep-place measures only the rows it looks up (#27652, #27772).
+
+#### Docs
+
+- **A docs audit** brought the onboarding, dashboard, board, tasks, teams, playbooks, automations, sessions, server, auth, Hub and settings pages up to date with the app (#26434). The resource queue page says to read a `claim --run`'s exit code before a pipe hides it (#27784).
+
+### Under the hood
+
+- **The resource queue**: drain a resource so new grants wait while the active holds finish, with a `[Coral]` notice on the caller's board (#27731); spread reports replay historical capacity (#27753) and count `claim --run` jobs by their configured pattern name (#27754).
+- **A release (stripped) build starts with the same files as a source build**: the per-page bundle partition is read from the source (#27737).
+- Release scripts `after-release.sh` and `finish-release.sh` refuse a tree whose `tools/` differ from origin/main (#27761).
+
+### Test and gate fixes in this release
+
+- The Inbox Goals load suite no longer counts its first cold run toward the budget; later cold runs are still measured, and the busy suites' long-task budget scales with the box's measured slowdown (#27772).
+- phone_account_drawer opens the Inbox at Goals (#27742); needs_order_stable and orchestrator_grant wait for the state they assert instead of fixed frames or pauses (#27751, #27760); source_readers lists inbox_review_read (#27768). agent_state and ended_one_word check the solo rings, the Working pulse and the team Asleep moon separately (#27781). agent_row_hover_still checks Wake in More (⋯) instead of an inline Wake under the mouse (#27793).
+- Tests updated for this release's changes: the Terminals heading, the Mobile QR wording in the docs, the session-token resource routes in the route-binding review list, and a hidden console for git in a Windows test.
+
+### Known issues
+
+- The Queue tab's resource group views (#27181, #27575) are still held back.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.52 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+
 ## v2.1.51 — Launch a linked team from an Orchestrator, Share a remote file to Dropbox, Cmd+K across computers, reading places that hold, a Docs person view, a leaner gate
 
 Task numbers in brackets. Built on v2.1.50. A prerelease until the Operator approves it.
