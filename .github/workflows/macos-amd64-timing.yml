@@ -1,0 +1,63 @@
+name: macOS amd64 build timing (task 27759, throwaway)
+
+# Measurement only, on a throwaway branch: times every program's go build for darwin/amd64, once natively on the Intel runner (what release.yml does) and once
+# cross-compiled on the arm64 runner. No secrets, no uploads, nothing published.
+on:
+  push:
+    branches: [devops-27759-timing]
+
+permissions:
+  contents: read
+
+env:
+  CORAL_TELEMETRY_DISABLED: "1"
+
+jobs:
+  amd64:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: native on macos-15-intel
+            runner: macos-15-intel
+          - name: cross on macos-15 (arm64)
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go-macos
+        with:
+          cache: restore
+      - name: Sync agent docs
+        run: bash tools/sync-agent-docs.sh
+      - name: Time every program (darwin/amd64)
+        working-directory: coral-go
+        run: |
+          set -euo pipefail
+          uname -m
+          COMMANDS=$(grep -v -E '^\s*(#|$)' ../tests/release/commands.txt)
+          GUI_COMMANDS=$(grep -v -E '^\s*(#|$)' ../tests/release/gui_commands.txt)
+          LDFLAGS="-s -w -X github.com/subgentic/coral/internal/config.Version=0.0.0-timing"
+          OVERLAY="$(go run ./tools/strip-static)"
+          trap 'go run ./tools/strip-static -clean "$OVERLAY"' EXIT
+          mkdir -p ../dist/macos-amd64
+          t0=$(date +%s)
+          for cmd in $COMMANDS; do
+            s=$(date +%s)
+            CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -overlay "$OVERLAY" -tags fts5 -ldflags "$LDFLAGS" -o "../dist/macos-amd64/$cmd" "./cmd/$cmd/"
+            echo "TIME cgo0 $cmd $(( $(date +%s) - s )) s"
+          done
+          t1=$(date +%s); echo "TIME cgo0 TOTAL $(( t1 - t0 )) s"
+          for cmd in $GUI_COMMANDS; do
+            s=$(date +%s)
+            MACOSX_DEPLOYMENT_TARGET=13.0 CGO_ENABLED=1 CGO_CFLAGS="-mmacosx-version-min=13.0" CGO_LDFLAGS="-mmacosx-version-min=13.0" GOOS=darwin GOARCH=amd64 go build -trimpath -overlay "$OVERLAY" -tags "webview,fts5" -ldflags "$LDFLAGS" -o "../dist/macos-amd64/$cmd" "./cmd/$cmd/"
+            echo "TIME gui $cmd $(( $(date +%s) - s )) s"
+          done
+          echo "TIME gui TOTAL $(( $(date +%s) - t1 )) s"
+          for cmd in $GUI_COMMANDS; do
+            echo "== $cmd"; lipo -info "../dist/macos-amd64/$cmd"; otool -L "../dist/macos-amd64/$cmd"; vtool -show-build "../dist/macos-amd64/$cmd" | grep -E 'platform|minos|sdk'
+          done
