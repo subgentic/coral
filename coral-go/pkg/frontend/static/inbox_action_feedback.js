@@ -4,7 +4,7 @@ const pending = new Map();
 const keyOf = node => node?.dataset.needsKey || node?.dataset.key;
 function paint(node, entry) {
     if (entry.native || !node || node.querySelector(':scope > .inbox-action-status:not(.inbox-action-error)')) return;
-    node.style.setProperty('--inbox-action-height', `${node.getBoundingClientRect().height + 48}px`);
+    node.style.setProperty('--inbox-action-height', `${node.getBoundingClientRect().height}px`); // the row keeps its height: the words float over it (task #27812)
     node.querySelectorAll(':scope > .inbox-action-error').forEach(n => n.remove());
     node.classList.add('inbox-action-pending');
     node.setAttribute('aria-busy', 'true');
