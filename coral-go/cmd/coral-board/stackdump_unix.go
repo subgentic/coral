@@ -10,6 +10,8 @@ import (
 	"runtime/pprof"
 	"syscall"
 	"time"
+
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // installStackDump makes `kill -USR1 <pid>` write every goroutine's stack to a file in the run logs folder and go on running (task #27645: a claim --run that sat at 150% CPU for 40 min
@@ -21,6 +23,7 @@ func installStackDump() {
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, syscall.SIGUSR1)
 	go func() {
+		defer safego.Recover("coral-board/stackdump")
 		for range ch {
 			path, err := writeStackDump(runLogDir())
 			if err != nil {
