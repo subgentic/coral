@@ -12,6 +12,7 @@ const DOC_IMAGE = /^docs-img\/([a-z0-9][a-z0-9-]*\.png)$/;
 // marked instance, so chat and board rendering keep their options. null when marked is missing.
 const DOC_LINK = /^([A-Za-z0-9][A-Za-z0-9_-]*)\.md(?:#\S*)?$/;
 
+const PERSON_IMAGE = /^img\/([a-z0-9][a-z0-9_-]*\.(?:svg|webp))$/;
 let _docsMarked = null;
 
 export function renderDocsMarkdown(md) {
@@ -21,6 +22,8 @@ export function renderDocsMarkdown(md) {
             walkTokens(token) {
                 if (token.type === 'image') {
                     const img = DOC_IMAGE.exec(token.href || '');
+                    const person = PERSON_IMAGE.exec(token.href || '');
+                    if (person) token.href = new URL(`./agent_docs/people/img/${person[1]}`, import.meta.url).pathname;
                     if (img) token.href = new URL(`./docs-img/${img[1]}`, import.meta.url).pathname; // inherits a versioned static prefix, as cm_util.js's stylesheet does
                     return;
                 }

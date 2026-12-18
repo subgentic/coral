@@ -144,7 +144,7 @@ function registerRouteHandlers() {
     route('queue', async () => { switchNavTab('queue', { fromHistory: true }); }); // the Queue tab (#16030)
     route('docs', async r => {
         switchNavTab('docs', { fromHistory: true });
-        (await loadDocs()).openDoc(r.id || null);
+        (await loadDocs()).openDoc(r.id || null, r.audience || null);
     });
 
     // Servers is the hub's tab (known once the list has loaded); a Coral without one goes home.

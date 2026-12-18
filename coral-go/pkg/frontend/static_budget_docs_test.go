@@ -73,12 +73,19 @@ func TestTheUnsyncedDocsEstimateMatchesTheSyncedGzip(t *testing.T) {
 		}
 	}
 	est := rest
-	entries, _ := os.ReadDir(filepath.Join("..", "..", "agent_docs"))
-	for _, e := range entries {
-		if b, err := os.ReadFile(filepath.Join("..", "..", "agent_docs", e.Name())); err == nil && strings.HasSuffix(e.Name(), ".md") {
-			est += gzippedSize(b)
+	filepath.WalkDir(filepath.Join("..", "..", "agent_docs"), func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
 		}
-	}
+		if b, err := os.ReadFile(p); err == nil {
+			if strings.HasSuffix(p, ".md") {
+				est += gzippedSize(b)
+			} else {
+				est += int64(len(b))
+			}
+		}
+		return nil
+	})
 	// to within a KiB, or 2% of the docs' size: Go's own gzip at its best level is a different compressor from the gzip -9 that tools/sync-agent-docs.sh runs, and a newer Go compresses these docs
 	// about 0.8% smaller than gzip -9 does (Go 1.27.3: 2,611 bytes under 315,105), which is no change in what ships.
 	tol := max(int64(1024), docs/50)

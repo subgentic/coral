@@ -10,7 +10,16 @@
             <button type="button" class="btn btn-small" id="docs-copy-agent-line" data-on-click="docs-copy-agent-line" title="Copies one line you can paste to an agent so it can read these docs">
                 <span class="material-icons" aria-hidden="true">content_copy</span> Copy docs line for agents
             </button>
+            <!-- Material Icons: person and smart_toy, the same family as the vendored icon font.
+                 https://github.com/google/material-design-icons/tree/master/src/social/person
+                 https://github.com/google/material-design-icons/tree/master/src/action/smart_toy -->
+            <fieldset class="docs-audience" id="docs-audience" hidden aria-describedby="docs-audience-note">
+                <legend class="sr-only">Documentation audience</legend>
+                <label title="Person view"><input class="sr-only" type="radio" name="docs-audience" value="person" aria-label="Person view" checked><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span></label>
+                <label title="Agent view"><input class="sr-only" type="radio" name="docs-audience" value="agent" aria-label="Agent view"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false" aria-hidden="true"><path d="M20,9V7c0-1.1-0.9-2-2-2h-3c0-1.66-1.34-3-3-3S9,3.34,9,5H6C4.9,5,4,5.9,4,7v2c-1.66,0-3,1.34-3,3c0,1.66,1.34,3,3,3v4c0,1.1,0.9,2,2,2h12c1.1,0,2-0.9,2-2v-4c1.66,0,3-1.34,3-3C23,10.34,21.66,9,20,9z M7.5,11.5C7.5,10.67,8.17,10,9,10s1.5,0.67,1.5,1.5S9.83,13,9,13S7.5,12.33,7.5,11.5z M16,17H8v-2h8V17z M15,13c-0.83,0-1.5-0.67-1.5-1.5S14.17,10,15,10s1.5,0.67,1.5,1.5S15.83,13,15,13z"/></svg></span></label>
+            </fieldset>
         </div>
+        <p class="docs-toolbar-hint" id="docs-audience-note" hidden></p>
         <p class="docs-toolbar-hint">Paste it to an agent: it reads these docs with <code>coral-agent docs</code>.</p>
         <p id="docs-status" class="sr-only" role="status" aria-live="polite"></p>
         <article class="docs-content prose prose-doc" id="docs-content"></article>
