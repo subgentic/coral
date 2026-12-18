@@ -70,4 +70,5 @@
  .pt-needs-inline { color: Highlight; }
  .pt-working-count, .desktop-team-pulse .pt-muted-seg { color: CanvasText; }
  .desktop-team-row.is-selected, .desktop-team-choice [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+ .desktop-team-choice [aria-pressed="true"]:focus-visible { outline-width: 4px; } /* The selected edge outranks the focus ring: thicker says both (#27160). */
 }
