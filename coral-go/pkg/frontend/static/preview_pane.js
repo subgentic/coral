@@ -3,7 +3,7 @@
 import './phone_layout.js';
 import { state } from './state.js';
 import { registerUnsavedWork } from './update_banner.js';
-import { escapeHtml, escapeAttr, showToast, isImagePath, isMediaPath, renderImagePanes, renderMediaPanes, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside } from './utils.js';
+import { escapeHtml, escapeAttr, showToast, copyText, isImagePath, isMediaPath, renderImagePanes, renderMediaPanes, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside } from './utils.js';
 import { getLangFromPath } from './cm_util.js';
 import { loadCodeMirror, showVendorLoading, showVendorLoadError } from './vendor_loader.js';
 import './draggable.js';
@@ -171,6 +171,8 @@ function _renderToolbar(tab) {
         _modeBtn('preview', 'visibility', 'Preview', tab),
         binary ? '' : _modeBtn('edit', 'edit', 'Edit', tab),
         !binary && tab.mode === 'edit' ? `<button class="inline-preview-save" data-action="save">Save</button>` : '',
+        // Copy text (task #27554): the file's whole raw text, its source; none for a picture, media, a PDF or a binary file
+        binary || tab.binary || /\.pdf$/i.test(tab.filepath) ? '' : `<button class="btn btn-quiet btn-icon btn-xs inline-preview-mode-btn preview-copy-text" data-action="copy-text" aria-label="Copy text" title="Copy text"><span class="material-icons" aria-hidden="true">content_copy</span></button>`,
         // Share (task #24297, the approved mock): Dropbox, the file manager, Copy path, Copy artifact URL (the link icon, #10269) and Download (#17632) are its menu, filled by preview_file_share.js
         `<button class="btn btn-quiet btn-icon btn-xs inline-preview-mode-btn" data-action="share-menu" title="Share" aria-haspopup="menu" aria-expanded="false" aria-controls="preview-file-share-menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5.5 5 8 2.5 10.5 5M4 7.5V13h8V7.5"/></svg></button>`,
     ].join('');
@@ -188,6 +190,10 @@ function _onToolbarClick(e) {
         _renderToolbar(tab);
     } else if (btn.dataset.action === 'unshare') tab.unshare?.(() => closeTab(tab.id));
     else if (btn.dataset.action === 'save') saveTab(tab, btn);
+    else if (btn.dataset.action === 'copy-text') { // the text the tab holds (the editor keeps it as it goes) is copied in the press; a file too large to preview is read whole first
+        const t = tab.content, copy = typeof t === 'string' ? copyText(t) : importOnce('./preview_file_share.js').then(m => m.fileText(tab)).then(copyText);
+        importOnce('./copied_note.js').then(m => m.showCopied(btn, copy));
+    }
     else if (btn.dataset.action === 'share-menu') { e.stopPropagation(); importOnce('./preview_file_share.js').then(m => m.toggleShareMenu(btn, tab)); } // a click elsewhere closes a menu: this one is not elsewhere
 }
 
@@ -508,7 +514,7 @@ async function _render(tab) {
             const resp = await retryOnce(() => fetch(_fileUrl('file-content', tab.filepath)));
             const data = await resp.json();
             if (!current()) return;
-            if (data.error) { _setBody(`<div class="preview-pane-error">${escapeHtml(data.error)}</div>`); return; }
+            if (data.error) { if (data.binary) { tab.binary = true; _renderToolbar(tab); } _setBody(`<div class="preview-pane-error">${escapeHtml(data.error)}</div>`); return; }
             tab.content = data.content || '';
             tab.savedContent = tab.content;
         } catch {

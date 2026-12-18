@@ -87,7 +87,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Against ecca51ad73: 397156 -> 397196 (go1.26.11); start CSS 105523 unchanged. Remove once main carries it.
 // Task #27505: Orchestrator approved +28 gz start JS (2026-12-17 18:32Z) for data_table.js's long press: a lift after 450 ms runs it when the timer is late.
 // Against 31c3e1b8c4: 397121 -> 397149 (go1.26.11); start CSS 105523 -> 105523. Remove once main carries it.
-export const ACCEPTED_START_APP = 397196;
+// Task #27554: Orchestrator approved +117 gz start JS and +9 gz start CSS (2026-12-17 20:06Z) for the file preview's Copy text icon: its copy runs in the press (Safari), so it loads at start.
+// Against 03d62a94c8: 397121 -> 397238 (go1.26.11); start CSS 105523 -> 105532 (under ACCEPTED_START_CSS). Remove once main carries it.
+export const ACCEPTED_START_APP = 397238;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

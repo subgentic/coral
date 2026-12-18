@@ -49,6 +49,16 @@ async function fullPath(tab, s) {
     return root.replace(/[\\/]+$/, '') + sep + (sep === '\\' ? fp.replace(/\//g, '\\') : fp);
 }
 
+/** Copy text (task #27554) for a file the preview could not read (too large to preview): its whole text from the download route, which has a cap of its own. A text the tab holds is
+ *  copied by the toolbar itself, in the press (Safari keeps the click only until the first wait). */
+export async function fileText(tab) {
+    const r = await fetch(serverUrl(`/api/sessions/live/${encodeURIComponent(agentName())}/file-content?${apiQs(tab.filepath)}&download=1`, currentServer()));
+    if (!r.ok) throw new Error(String(r.status));
+    const t = await r.text();
+    if (t.slice(0, 8000).includes('\0')) throw new Error('binary');
+    return t;
+}
+
 async function reveal(filepath, s) {
     try {
         const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/reveal-file`, {
