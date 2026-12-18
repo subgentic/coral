@@ -27,6 +27,9 @@ const _mk1 = "<line x1=\"4\" y1=\"4\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"
 
 // Drag-and-drop state
 let _draggedSid = null;
+let _nameTitles = false;
+/** Rows drawn inside fn show a cut agent name in full on hover: the Teams view's (task #27817, beta report M2); the Agents view's rows stay as they were. */
+export function withNameTitles(fn) { _nameTitles = true; try { return fn(); } finally { _nameTitles = false; } }
 
 // The text of each row's action menu, by the row's identity: drawn into the row when its menu opens (openRowMenu) and not before, so a list of 100 agents holds one menu's elements instead
 // of a hundred. Every render sets each shown row's again (an agent whose state changed has a new row, which closes its menu as before); the oldest go past a thousand.
@@ -302,7 +305,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
         <div class="session-info">${phoneCards()?.cardHtml(s, identity, groupName) || ''}
             <div class="session-name-row">
                 <span class="session-dot ${dotClass} ${markClass}${ctxHigh ? ' ctx-high' : ''}" role="img" aria-label="${escapeAttr(markWord)}" title="${escapeAttr(markWord)}"></span>
-                <span class="session-label list-row-title${nameTail ? ' session-label-split' : ''}"><span class="session-label-name${s.agent_type === 'terminal' ? ' is-terminal' : ''}"${agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''}>${nameTail ? `<span class="sln-head">${escapeHtml(nameHead)}</span><span class="sln-tail">${escapeHtml(nameTail)}</span>` : escapeHtml(displayLabel)}</span>${nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typeTag}${dirChip}`}</span>${autoAcceptChip(s)}${terminalGoneChip(s)}${hooksMissingChip(s)}${piHooksChip(s)}
+                <span class="session-label list-row-title${nameTail ? ' session-label-split' : ''}"><span class="session-label-name${s.agent_type === 'terminal' ? ' is-terminal' : ''}"${_nameTitles ? ` title="${escapeAttr(displayLabel)}"` : ''}${agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''}>${nameTail ? `<span class="sln-head">${escapeHtml(nameHead)}</span><span class="sln-tail">${escapeHtml(nameTail)}</span>` : escapeHtml(displayLabel)}</span>${nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typeTag}${dirChip}`}</span>${autoAcceptChip(s)}${terminalGoneChip(s)}${hooksMissingChip(s)}${piHooksChip(s)}
                 <span class="session-name-spacer"></span>
                 <span class="session-time" aria-hidden="true">${escapeHtml(_shortAgo(s.staleness_seconds))}</span>
                 ${stale ? '' : heldChip + restartBtn + wakeBtn + sleepBtn + removeBtn}

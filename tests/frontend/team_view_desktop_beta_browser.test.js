@@ -32,6 +32,10 @@ const LONG_TEAM = 'platform-observability-and-release-engineering-team', LONG_AG
         for (const theme of ['dark', 'light']) {
             await setTheme(ev, theme); await ev(framesJs(3));
             const at = `1280 ${theme}`;
+            // M2: a cut team name and a cut agent name have the full name as a tooltip.
+            const names = await ev(`(() => { const team = [...document.querySelectorAll('.desktop-team-head strong')].find(s => s.textContent === '${LONG_TEAM}'), agent = [...document.querySelectorAll('.desktop-team-agents .session-label-name')].find(s => /^Principal/.test(s.textContent)); return { team: team && [team.title, team.scrollWidth > team.clientWidth], agent: agent && [agent.title, (h => h.scrollWidth > h.clientWidth)(agent.querySelector('.sln-head') || agent)] }; })()`);
+            assert.deepEqual(names.team, [LONG_TEAM, true], `${at}: the cut team name has its full name as a tooltip ` + JSON.stringify(names));
+            assert.deepEqual(names.agent, [LONG_AGENT, true], `${at}: the cut agent name has its full name as a tooltip ` + JSON.stringify(names));
             // M3: the team menu has Sleep team (a moon) and Wake team (a sun); every label starts at one edge and none is cut.
             await ev(`document.querySelector('.desktop-team-row .group-kebab-btn').click(); true`);
             await waitFor(`!!document.querySelector('.sidebar-kebab-menu[style*="display: block"] [data-mode="wake"]')`, `${at}: the team menu with Sleep team and Wake team`, 4000);
