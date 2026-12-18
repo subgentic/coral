@@ -141,10 +141,11 @@ function pressToSelect(list, st, byKey, pick, start) {
     const stop = () => { clearTimeout(timer); timer = 0; from = null; };
     list.addEventListener('pointerdown', e => {
         const row = e.target.closest?.('.ir-row[data-task-id]'); if (e.pointerType !== 'touch' || !row || e.target.closest('.ir-sel')) return;
-        from = { x: e.clientX, y: e.clientY };
-        timer = setTimeout(() => { timer = 0; const t = byKey.get(row.dataset.rowKey); if (!t) return; if (!list.classList.contains('ir-selecting')) { start(); st.mailSelect = true; } pick(t, true); navigator.vibrate?.(8);
-            const mute = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', mute, true); }; document.addEventListener('click', mute, true); setTimeout(() => document.removeEventListener('click', mute, true), 800); }, 450);
+        const hold = () => { timer = 0; const t = byKey.get(row.dataset.rowKey); if (!t) return; if (!list.classList.contains('ir-selecting')) { start(); st.mailSelect = true; } pick(t, true); navigator.vibrate?.(8);
+            const mute = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', mute, true); }; document.addEventListener('click', mute, true); setTimeout(() => document.removeEventListener('click', mute, true), 800); };
+        from = { x: e.clientX, y: e.clientY, at: e.timeStamp, hold }; timer = setTimeout(hold, 450);
     });
+    list.addEventListener('pointerup', e => { if (timer && from && e.timeStamp - from.at >= 450) { clearTimeout(timer); from.hold(); } }); // a finger held 450 ms is a long press even when the timer is late: a loaded phone can run it after the lift (task #27505)
     list.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) stop(); });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) list.addEventListener(type, stop);
     list.addEventListener('contextmenu', e => { if (timer || list.classList.contains('ir-selecting')) e.preventDefault(); });

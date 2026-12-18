@@ -85,6 +85,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Against 3e72406597: 397121 -> 397156 (go1.26.11); start CSS 105523 unchanged. Remove once main carries it.
 // Task #27527: Orchestrator approved +40 gz start JS (2026-12-17 17:01Z) for synchronous computer-menu closing before redraw.
 // Against ecca51ad73: 397156 -> 397196 (go1.26.11); start CSS 105523 unchanged. Remove once main carries it.
+// Task #27505: Orchestrator approved +28 gz start JS (2026-12-17 18:32Z) for data_table.js's long press: a lift after 450 ms runs it when the timer is late.
+// Against 31c3e1b8c4: 397121 -> 397149 (go1.26.11); start CSS 105523 -> 105523. Remove once main carries it.
 export const ACCEPTED_START_APP = 397196;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {

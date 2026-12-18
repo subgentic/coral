@@ -127,9 +127,10 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         list.addEventListener('pointerdown', e => {
             const row = e.target.closest('.goal-decision-head'), g = goals.find(g => String(g.id) === row?.dataset.goalId);
             if (e.pointerType !== 'touch' || !g || selection.of(g).disabled) return;
-            origin = { x: e.clientX, y: e.clientY };
-            timer = setTimeout(() => { const mute = ev => { ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('click', mute, true); }; document.addEventListener('click', mute, true); setTimeout(() => document.removeEventListener('click', mute, true), 800); selection.of(g).onChange(true, e); navigator.vibrate?.(8); }, 450);
+            const hold = () => { timer = 0; const mute = ev => { ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('click', mute, true); }; document.addEventListener('click', mute, true); setTimeout(() => document.removeEventListener('click', mute, true), 800); selection.of(g).onChange(true, e); navigator.vibrate?.(8); };
+            origin = { x: e.clientX, y: e.clientY, at: e.timeStamp, hold }; timer = setTimeout(hold, 450);
         });
+        list.addEventListener('pointerup', e => { if (timer && origin && e.timeStamp - origin.at >= 450) { clearTimeout(timer); origin.hold(); } }); // a finger held 450 ms is a long press even when the timer is late: a loaded phone can run it after the lift (task #27505)
         list.addEventListener('pointermove', e => { if (origin && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) stop(); });
         for (const type of ['pointerup', 'pointercancel', 'pointerleave']) list.addEventListener(type, stop);
         // A selection redraw replaces this list before the touch ends: suppress that one click on its replacement too.

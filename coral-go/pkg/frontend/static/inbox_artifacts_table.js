@@ -122,11 +122,13 @@ function wirePress(v) {
     const cancel=()=>{clearTimeout(timer);timer=null;from=null;};
     v.list.addEventListener('pointerdown',e=>{
         cancel();if(e.pointerType!=='touch'||!isPhoneLayout()||e.target.closest('[data-ir-own], [data-ir-ctl]:not([data-ir-ctl=open])'))return;
-        const row=e.target.closest('.ir-row[data-key]');if(!row)return;from={x:e.clientX,y:e.clientY};
-        timer=setTimeout(()=>{timer=null;if(!row.isConnected||!v.list.contains(row))return;v.press?.(row.dataset.key);
+        const row=e.target.closest('.ir-row[data-key]');if(!row)return;
+        const hold=()=>{timer=null;if(!row.isConnected||!v.list.contains(row))return;v.press?.(row.dataset.key);
             const mute=e=>{e.preventDefault();e.stopImmediatePropagation();};document.addEventListener('click',mute,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',mute,true),800);
-        },450);
+        };
+        from={x:e.clientX,y:e.clientY,at:e.timeStamp,hold};timer=setTimeout(hold,450);
     });
+    v.list.addEventListener('pointerup',e=>{if(timer&&from&&e.timeStamp-from.at>=450){clearTimeout(timer);from.hold();}});// a finger held 450 ms is a long press even when the timer is late: a loaded phone can run it after the lift (task #27505)
     v.list.addEventListener('pointermove',e=>{if(from&&Math.hypot(e.clientX-from.x,e.clientY-from.y)>8)cancel();});
     v.list.addEventListener('pointerup',cancel);v.list.addEventListener('pointercancel',cancel);
 }
