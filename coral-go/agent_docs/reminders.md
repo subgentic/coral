@@ -7,7 +7,11 @@ coral-board remind add "Check the soak run" --in 2h
 coral-board remind add "Stand-up notes" --weekdays 09:00 --tz Europe/Berlin
 coral-board remind add "Weekly catch-up" --weekly "Mon 09:00" --tz Europe/Berlin
 coral-board remind add "Look at CI" --every 15m
-coral-board remind list | show <id> | done <id> | cancel <id>
+coral-board remind list
+coral-board remind show <id>
+coral-board remind edit <id> "<new text>" --in 2h
+coral-board remind done <id>
+coral-board remind cancel <id>
 ```
 
 Times: `--in 2h`, `--at 2026-11-18 09:00` (one time, at most 364 days ahead), `--every 5m|15m|30m|60m`, `--daily HH:mm`, `--weekdays HH:mm`, `--weekly "Mon 09:00"` (one day a week, `Mon` to `Sun`, then `HH:mm`; uses `--tz` or this computer's time zone, and a week the clocks change still fires at that local time on the wall. If Coral was off when a weekly slot came due, it fires once when Coral starts again).
@@ -34,3 +38,9 @@ A persona (a built-in one, or one saved in the New agent panel; saved ones are t
 ## From the Operator
 
 An agent's page (Team, Agents) has a Reminders section: its reminders with Cancel, and a form (**Instruction**, **Schedule**, **Repeat every**, **Day**, **Date and time** / **Time**, **Save reminder**) that adds a one-time reminder (**Once**) or a repeating one (**Repeat** every `5 minutes`, `15 minutes`, `30 minutes` or `Hour`; **Daily**; **Weekdays**; or **Weekly** on **Day** `Monday` to `Sunday` at **Time** in this computer's time zone). It is not available through Coral Hub.
+
+## Edit and API
+
+`coral-board remind edit <id>` changes only the supplied text or schedule options. The reminder number and history stay. Editing uses the same permission as cancelling: an agent cannot edit a reminder the Operator or Orchestrator set for it. The refusal is `403 not_yours_to_edit`. Use `done` to acknowledge it.
+
+The local API is `GET|POST /api/reminders`, `GET|PATCH|DELETE /api/reminders/{id}`, and `POST /api/reminders/{id}/done`. An edit is a PATCH; it is not a new reminder. Caller identity and team restrictions still apply.

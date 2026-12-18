@@ -1,5 +1,7 @@
 # Multi-Server Hub API
 
+This page covers a Coral server running in local multi-server hub mode. Keep that distinct from the hosted Coral Hub link flow described later on this page.
+
 A Coral server started with `--hub` (or `CORAL_HUB=1`) can register other standalone Coral servers (remotes), show their agents in its dashboard and proxy calls to them. Without hub mode none of these routes exist (404). `GET /api/health` reports `"hub": true|false`.
 
 ## Turning hub mode on from Settings

@@ -24,3 +24,5 @@ The word: up to 40 characters. The meaning: one line, up to 140. The note: up to
 ## The API
 
 `GET /api/board/{project}/glossary` returns `words` and `marks` (each word's term and other forms, lowercased unless it matches capitals) with a `version` and an ETag, so a page reads it once and revalidates. `GET /api/board/{project}/glossary/{id}` reads one. `POST` adds. `PUT .../{id}` edits. `DELETE .../{id}` and `POST .../{id}/seen` are the Operator's. `POST .../glossary/ask` is the Operator's "What does this mean?": it posts one message asking the author of a post to add the word. Through Coral Hub only the owner reaches these routes.
+
+A team glossary holds at most 500 words. Store refusals include `409 already_in_glossary` (with `existing`), `409 glossary_full`, `403 built_in`, and `403 operator_edited`. Read the existing entry rather than repeating an add after a conflict.

@@ -1,5 +1,7 @@
 # Themes API
 
+This API describes theme storage and changes. A theme name is data, not a path to open outside the themes folder.
+
 Coral supports custom color themes stored as JSON files in `~/.coral/themes/`. Three bundled themes (GhostV3, Obsidian, Dark) are auto-seeded on first startup.
 
 Theme names are sanitized to alphanumeric characters, hyphens, underscores, and spaces.

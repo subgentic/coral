@@ -1,5 +1,7 @@
 # Cross-team Messaging
 
+A received request does not grant shared-task planning rights or change your current assignment. Use the server-provided reply command and the permissions below.
+
 An Orchestrator (or the Operator) can message another team's Orchestrator. Since 1.4.154, the board's messaging and file switches are **on by default as kill switches for teams on other computers**. They grant no permission by themselves: **the Coral Hub team link is the permission**, and an owner's explicit off stays off.
 
 | Destination | What admits a message or file |
