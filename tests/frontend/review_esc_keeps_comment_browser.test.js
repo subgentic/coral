@@ -1,6 +1,6 @@
 // Esc in a comment box keeps what was typed (task #26952, beta walk #26630 M2: "Esc in the Needs you comment box closes the review window and throws away the typed text"). On a real file for review, at 1280 and 390,
-// for each box a person can type in (the whole document, a passage, a reply, an edit, What should change?): the first Esc leaves the box with its words, the second closes the window, and the file opened again shows the
-// words in that box. Another file opened in between does not show them. Cancel still drops them.
+// for new text (the whole document, a passage, a reply, What should change?): the first Esc leaves the box with its words, the second closes the window, and the file opened again shows the
+// words in that box. Another file opened in between does not show them. Cancel still drops them. For published comments, Escape cancels the edit (#27666).
 // Task #26985: the form is called "Your words are kept" only while the focus is on it; and the words of an edit or a reply whose comment was deleted meanwhile come back as a new comment, with a note, and can be saved.
 const os = require('node:os');
 const { connect } = require('./agent_view_harness');
@@ -57,6 +57,16 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 if (!(await waitFor(`!!${box} && ${box}.getClientRects().length > 0`, at + ': the box', 5000).then(() => true, () => false))) { check(false, `${at}: the box opens`); continue; }
                 await ev(`${box}.focus(); ${box}.select(); true`); await Input.insertText({ text: words }); await ev(framesJs(3));
                 await esc();
+                if (kind === 'edit') {
+                    check(await ev(`!!${V} && !${box} && ${V}.querySelector('.ac-card .ac-body')?.innerText === 'Is Friday firm?'`), `${at}: Escape restores the published comment`);
+                    check(await ev(`document.activeElement.matches('.ac-card [aria-label^="Edit comment"]')`), `${at}: focus returns to Edit`);
+                    await ev(`${V}.querySelector('.artifact-viewer-close').click(); true`);
+                    await open(hex); await k.start();
+                    check(await ev(`${box}?.value === 'Is Friday firm?'`), `${at}: the cancelled edit does not come back`);
+                    await press('.ac-card .ac-cancel');
+                    await press('.artifact-viewer-close');
+                    continue;
+                }
                 check(await ev(`!!${V} && ${box}?.value === ${JSON.stringify(words)}`), `${at}: the first Esc keeps the window and the words`);
                 check(await ev(`document.activeElement !== ${box} && !!${V}?.contains(document.activeElement)`), `${at}: the first Esc leaves the box, and the focus stays in the window`);
                 const name = `${box}?.closest('form')?.getAttribute('aria-label')`;
@@ -87,7 +97,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const list = await api('GET', `/api/artifacts/${hex}/comments?board=${B}`), target = list.body.comments.find(c => !c.deleted && c.body === 'Is Friday firm?');
                 await open(hex); await k.start(); await waitFor(`!!${box}`, at + ': the box', 5000);
                 await ev(`${box}.focus(); ${box}.select(); true`); await Input.insertText({ text: words }); await ev(framesJs(3));
-                for (let i = 0; i < 3 && await ev(`!!${V}`); i++) await esc();
+                // Closing the viewer keeps a pending edit. Escape inside its box explicitly cancels it.
+                if (kind === 'edit') await press('.artifact-viewer-close');
+                else for (let i = 0; i < 3 && await ev(`!!${V}`); i++) await esc();
                 const gone = await api('DELETE', `/api/artifacts/${hex}/comments/${target.id}?board=${B}`); check(gone.status < 300, `${at}: deleted (${gone.status})`);
                 await open(hex);
                 check(await waitFor(`${fresh}?.value === ${JSON.stringify(words)} && ${fresh}.getClientRects().length > 0`, at + ': back', 5000).then(() => true, () => false), `${at}: the words are back as a new comment`);
