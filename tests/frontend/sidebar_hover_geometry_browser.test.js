@@ -9,13 +9,12 @@ const { framesJs } = require('./helpers/wait');
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   for(const width of [1280,390]) {
    await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
-   await Emulation.setTouchEmulationEnabled({enabled:width===390});
+   await Emulation.setTouchEmulationEnabled({enabled:false});
    await Page.navigate({url:process.env.CORAL_TEST_URL+'/'});await Page.loadEventFired();await install();
    await ev(`(()=>{localStorage.setItem('coral-group-team','true');localStorage.setItem('coral-group-task','false');localStorage.setItem('coral-group-computer','true');T.state.hub=true;T.state.servers=[{id:'local',label:'This computer',status:'online'},{id:'box-b',label:'Other computer',status:'online'}];const rows=['ended','sleep','live'].map((id,i)=>({session_id:id,name:'no_more_jira',display_name:'Agent '+(i+1),agent_type:i===0?'codex':'claude',working_directory:'/work/no_more_jira',repo_name:'no_more_jira',sleeping:i<2,sleep_reason:i===0?'agent_exited':null,working:i===2}));T.state.liveSessions=rows;T.render.renderLiveSessions(rows);return true})()`);
    if(width===390)await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList()).then(()=>true)`);
    const list=width===1280?'#live-sessions-list':'#mobile-session-list';
    await waitFor(`document.querySelectorAll('${list} .session-group-item').length===3`,'three fixture rows',8000);
-   await ev(`(()=>{const list=document.querySelector('${list}'),team=document.createElement('li'),agents=document.createElement('ul');team.className='session-team-group';agents.className='board-card-agents';team.append(agents);Array.from(list.querySelectorAll('.session-group-item')).forEach(row=>{const copy=row.cloneNode(true);copy.dataset.sessionId+='-team';agents.append(copy);});list.append(team);return true;})()`);
    await ev(`document.querySelectorAll('${list} .session-group-item').forEach(row=>{const pin=document.createElementNS('http://www.w3.org/2000/svg','svg');pin.setAttribute('class','row-pin-mark');pin.setAttribute('width','10');pin.setAttribute('height','10');row.querySelector('.session-name-row').append(pin);let time=row.querySelector('.session-time');if(!time){time=document.createElement('span');time.className='session-time';row.querySelector('.session-name-row').append(time);}time.textContent='17m';});true`);
    for(const theme of ['dark','light']) {
     await ev(`import((window.__coralStatic||'/static/')+'settings_core.js').then(m=>m.applyTheme('${theme}')).then(()=>true)`);

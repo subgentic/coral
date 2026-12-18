@@ -5,7 +5,7 @@
 :is(#live-sessions-list, #mobile-session-list) .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item.active, :is(#live-sessions-list, #mobile-session-list) .session-group-item.active:hover { background: color-mix(in srgb, var(--accent-dim) 20%, transparent); box-shadow: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .drag-grip, :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-status-line { display: none; }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-height: 21px; padding-inline-end: 16px; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-height: 21px; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-lg); font-weight: var(--fw-medium); line-height: 21px; color: var(--agent-name-rest); } /* a name at rest is quiet (the Operator 17:13Z, task #22179): only the selected row and an agent that needs you are bold */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label-name:not([style]), :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label .sln-head, :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-label .sln-tail { color: inherit; font-weight: inherit; }
 /* the status mark sits one small step (6 px) in from the team's chevron and the name the same step in from the team's name (task #23884): --sb-name and --sb-dot from the list's edge, the touch values for the 44 px chevron */
@@ -40,7 +40,7 @@
 #live-sessions-list .session-name-row[data-kids~="k-status-queued"] .session-label.session-label-split { display: block; text-overflow: ellipsis; }
 #live-sessions-list .session-name-row[data-kids~="k-status-queued"] .session-label-split :is(.session-label-name, .sln-head, .sln-tail, .session-label-tags) { display: inline; overflow: visible; white-space: nowrap; }
 :is(#live-sessions-list, #mobile-session-list) .session-name-row[data-kids~="k-status-queued"] > .session-name-spacer { display: none; }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { position: absolute; inset-inline-end: 42px; top: 12px; flex: none; margin: 0; color: var(--text-muted); opacity: 0.75; } /* a pinned agent (task #23895): a small pin after the name */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { flex: none; margin-inline-start: 5px; color: var(--text-muted); opacity: 0.75; } /* a pinned agent (task #23895): a small pin after the name */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .status-queued { margin-inline-start: auto; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper { display: block; flex: none; opacity: 0; pointer-events: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 26px; height: 22px; min-width: 0; border-radius: var(--radius-sm); opacity: 1; color: var(--text-primary); background: var(--bg-tertiary); }
@@ -173,6 +173,8 @@
     #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip { display: inline-flex; }
 }
 /* The pin owns a fixed slot even when this row has no pin (#27636). */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row { padding-inline-end: 16px; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { position: absolute; inset-inline-end: 42px; top: 12px; margin: 0; }
 @media (max-width: 767px), (pointer: coarse) {
     #mobile-session-list .session-group-item .row-pin-mark { inset-inline-end: 22px; top: 18px; }
 }
