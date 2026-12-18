@@ -5,7 +5,6 @@ import { fitTerminal } from './xterm_renderer.js';
 import { trapTab } from './dialog_focus.js';
 import { pushOverlay, popOverlay } from './overlay_history.js';
 import { browserLocal } from './safe_storage.js';
-import { revealSideways } from './reveal_sideways.js';
 
 export function createPreviewLayout({ getTabs, isTaskPreview, isChatArtifact, getLastOpenedPath, onReturn, _onToolbarClick }) {
 
@@ -190,7 +189,13 @@ export function createPreviewLayout({ getTabs, isTaskPreview, isChatArtifact, ge
     // Reveal after those changes too, not only when moving the pane between columns.
     function revealActiveTab() {
         const tab = document.querySelector('#preview-tabs .preview-tab.active');
-        if (tab?.getClientRects().length) revealSideways(tab); // a title arrives late (#8941): the strip moves, nothing above it does (#12357)
+        if (!tab?.getClientRects().length) return;
+        // Resize can run while typing. Move only the tab strip, without asking
+        // the browser to scroll any of the preview's ancestors (#27630).
+        const strip = tab.parentElement;
+        const view = strip.getBoundingClientRect(), item = tab.getBoundingClientRect();
+        if (item.left < view.left) strip.scrollLeft += item.left - view.left;
+        else if (item.right > view.right) strip.scrollLeft += item.right - view.right;
     }
 
     /** Move the pane between the side panel (bottom) and its own column, then show it if it has tabs. */
