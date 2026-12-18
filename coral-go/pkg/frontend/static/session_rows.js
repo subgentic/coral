@@ -19,7 +19,7 @@ import { hooksMissingChip, piHooksChip } from './hooks_missing.js';
 import { browserLocal } from './safe_storage.js';
 import { syncDisplayPanels } from './display_panel.js';
 import { setChecked, setHidden } from './dom_write.js';
-import { SVGO } from './svg_open.js';
+import { SVGO, WAKE_ICON } from './svg_open.js';
 import { wasStopped } from './stopped_agents.js';
 const _mk0 = "<path d=\"M3 3h10M3 6.5h10M3 10h6\"/><path d=\"M11.5 11.5l2 2\"/></svg>\n                Edit instructions\n            </button>";
 const _mk2 = "<line x1=\"4\" y1=\"4\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"4\" x2=\"4\" y2=\"12\"/></svg>\n                Stop agent\n            </button>";
@@ -91,7 +91,7 @@ function _rowMenuContent(s, sid) {
                 Open agent tab
             </a>
             <button class="menu-item overflow-menu-item" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}" data-mode="wake" title="Continues the conversation">
-                ${SVGO.o0}<path d="M12 3a6 6 0 1 0 0 10 5 5 0 0 1 0-10z"/></svg>
+                ${SVGO.o0}${WAKE_ICON}</svg>
                 Wake
             </button>
             <button class="menu-item overflow-menu-item" data-on-click="agent-restart-same" title="Starts a fresh conversation; the instructions are sent again" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}">

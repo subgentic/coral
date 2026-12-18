@@ -4,6 +4,7 @@
 import { importOnce } from './import_once.js';
 import { redrawLiveList } from './list_hooks.js';
 import { escapeAttr } from './utils.js';
+import { SVGO } from './svg_open.js';
 import { registerActions, textOf } from './actions.js';
 import { onOperatorAsksChanged, refreshOperatorAsks } from './operator_asks.js';
 
@@ -23,5 +24,5 @@ export function menuItem(team) {
     teams.add(team);
     const n = count ? count(team).value : 0;
     if (!(n > 0)) return '';
-    return `<button class="menu-item overflow-menu-item team-needs-item" data-on-click="team-needs-open" data-board="${escapeAttr(team)}">Needs you <span class="menu-item-hint">${Number(n)}</span></button>`;
+    return `<button class="menu-item overflow-menu-item team-needs-item" data-on-click="team-needs-open" data-board="${escapeAttr(team)}">${SVGO.o0}<circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11h.01"/></svg>Needs you <span class="menu-item-hint">${Number(n)}</span></button>`;
 }

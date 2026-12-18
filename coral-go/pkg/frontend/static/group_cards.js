@@ -35,7 +35,7 @@ export function quickPick(entries) {
  *  "Sleep N terminal-gone agents" row with it: task #26671). active_teams.js reads the same test. */
 export const asleepOnly = list => list.every(s => s.sleeping && !isGoneAsleep(s)) && !list.some(s => Number(s.board_unread) > 0);
 import { _pinMatchesFilter } from './list_filter_match.js';
-import { SVGO } from './svg_open.js';
+import { SVGO, SLEEP_ICON, WAKE_ICON } from './svg_open.js';
 const _mk0 = "<line x1=\"4\" y1=\"4\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"4\" x2=\"4\" y2=\"12\"/></svg>\n                    Stop all\n                </button>";
 const _mk1 = "<rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"1.5\"/><polyline points=\"5 7 7 9 5 11\"/><line x1=\"9\" y1=\"11\" x2=\"11\" y2=\"11\"/></svg>\n                    <span class=\"menu-item-text\">Add Terminal<span class=\"menu-item-hint\">Opens a shell in this folder</span></span>\n                </button>\n                <hr class=\"overflow-menu-divider\">\n                ";
 const _mk2 = "<path d=\"M8 13V3\"/><path d=\"M4 9l4 4 4-4\"/></svg>\n                    Move Down\n                </button>\n                ";
@@ -58,7 +58,7 @@ export function teamKebab(boardName, boardSessions, label = 'More actions for ')
                     Add Agent
                 </button>
                 <button class="menu-item overflow-menu-item" data-on-click="team-sleep" data-board="${escapeAttr(boardName)}" data-mode="${escapeAttr(sleepAction)}">
-                    ${SVGO.o0}<path d="M12 3a6 6 0 1 0 0 10 5 5 0 0 1 0-10z"/></svg>
+                    ${SVGO.o0}${sleepAction === 'wake' ? WAKE_ICON : SLEEP_ICON}</svg>
                     ${sleepLabel}
                 </button>
                 <button class="menu-item overflow-menu-item" data-on-click="team-reset" data-board="${escapeAttr(boardName)}">
@@ -69,7 +69,7 @@ export function teamKebab(boardName, boardSessions, label = 'More actions for ')
                     ${SVGO.o0}<path d="M3 3h8l2 2v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M6 3v3h4V3"/><rect x="5" y="9" width="6" height="3"/></svg>
                     Save as template
                 </button>
-                <button class="menu-item overflow-menu-item" type="button" data-on-click="team-menu-more" aria-expanded="false" aria-controls="${escapeAttr(kebabId('team', boardName))}-more">More</button>
+                <button class="menu-item overflow-menu-item" type="button" data-on-click="team-menu-more" aria-expanded="false" aria-controls="${escapeAttr(kebabId('team', boardName))}-more">${SVGO.o0}<path d="M4 6l4 4 4-4"/></svg>More</button>
                 <div id="${escapeAttr(kebabId('team', boardName))}-more" class="team-menu-more" role="group" aria-label="More for ${escapeAttr(keyLabel(boardName))}" hidden>
                 <button class="menu-item overflow-menu-item" data-on-click="team-availability" data-board="${escapeAttr(boardName)}">${SVGO.o5}<circle cx="9" cy="7" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6M21 21v-2a6 6 0 0 0-4-5.65"/></svg>Team view</button>
                 <button class="menu-item overflow-menu-item" data-on-click="team-add-terminal" data-board="${escapeAttr(boardName)}" data-dir="${escapeAttr(boardWorkDir)}">

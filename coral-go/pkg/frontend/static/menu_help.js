@@ -4,6 +4,7 @@
 import { loadStyles } from './lazy_styles.js';
 import { state } from './state.js';
 import { inTeam } from './server_base.js';
+import { SLEEP_ICON, WAKE_ICON } from './svg_open.js';
 
 await loadStyles('menu_help.css'); // before any line is drawn: a line without its sheet would show as plain text
 
@@ -41,6 +42,7 @@ function bothSleepItems(menu) {
     const other = it.cloneNode(true);
     other.dataset.mode = wake ? 'sleep' : 'wake';
     other.lastChild.textContent = ` ${wake ? 'Sleep' : 'Wake'} team`;
+    const icon = other.querySelector('svg'); if (icon) icon.innerHTML = wake ? SLEEP_ICON : WAKE_ICON; // a sun on Wake, the moon on Sleep (task #27817)
     it.after(other);
 }
 
