@@ -25,14 +25,20 @@ const bodyIdOf = key => { let id = bodyIds.get(key); if (!id) { if (bodyIds.size
 /** A row's or head's glossary words, drawn again only when what they are read for changed (a row kept from the draw before may have been drawn before its team was known). */
 function gloss(node, ctx, selector) { const k = `${ctx.server}|${ctx.board}`; if (glossed.get(node) === k) return; glossed.set(node, k); importOnce('./glossary.js').then(g => g.decorateGlossary(node, ctx, { selector })).catch(() => {}); }
 /** Puts kids in parent in this order, moving only what is out of place: a kept row stays where it is (a node taken out and put back is laid out again). */
-function place(parent, kids) { const want = new Set(kids); for (const c of [...parent.childNodes]) if (!want.has(c)) c.remove(); let at = parent.firstChild; for (const k of kids) { if (k === at) at = at.nextSibling; else parent.insertBefore(k, at); } }
-/** Marks the rows drawn in full once (a frame after they are put on the page), so needs_ledger.css skips them while out of view with their real height kept (task #27563). A new width
- *  wraps the rows anew: they are drawn in full again and marked again. */
-const laying = new WeakSet(), laidWidth = new WeakMap();
-function markLaid(root) {
-    if (laying.has(root)) return; laying.add(root);
-    requestAnimationFrame(() => requestAnimationFrame(() => { laying.delete(root); for (const r of root.querySelectorAll('.ir-row:not([data-laid])')) r.dataset.laid = ''; }));
+function place(parent, kids) { const want = new Set(kids); for (const c of [...parent.childNodes]) if (!want.has(c)) c.remove(); let at = parent.firstChild; for (const k of kids) { if (k === at) at = at.nextSibling; else { delete k.dataset?.laid; parent.insertBefore(k, at); } } } // a row put back is drawn in full before it is skipped again (markLaid): one read at once would see a guessed height
+/** Marks the rows drawn in full once (a frame after they are put on the page), so needs_ledger.css skips them while out of view with their real height kept (task #27563). A row skipped
+ *  is not drawn again when the page around it changes, so its height and colours would stay as they were: a new width, Row size, theme or text size draws every row in full again and marks
+ *  it again (the gate's inbox_goal_compact_children and needs_group_head_muted saw the old ones). */
+const laying = new WeakMap(), laidWidth = new WeakMap();
+function markLaid(root) { // each call waits its own frames, so a change made while an earlier wait runs is drawn in full before any row is marked; and past the colour transitions of a row's buttons
+    // (base.css eases them over 0.15 s): a row skipped mid-transition keeps the colour it had then until it is in view again (needs_group_head_muted read a task title still in the dark theme's grey)
+    const turn = {}; laying.set(root, turn);
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (laying.get(root) !== turn) return; laying.delete(root); for (const r of root.querySelectorAll('.ir-row:not([data-laid])')) r.dataset.laid = ''; }, 400)));
 }
+function relay(root) { for (const r of root.querySelectorAll('.ir-row[data-laid]')) delete r.dataset.laid; markLaid(root); }
+const relayAll = () => { for (const root of document.querySelectorAll('.needs-ledger')) relay(root); };
+new MutationObserver(relayAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size', 'data-theme', 'class', 'style'] });
+new MutationObserver(relayAll).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
 const safe = s => markHidden(String(s || ''), { strict: true });
 const button = (label, cls, run) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(e); }); return b; };
@@ -411,7 +417,7 @@ export function needsLedger(cfg) {
     }
     if (reuse) place(list, [...[...list.children].filter(n => n.classList.contains('ir-head')), ...nodes]); else swapRows(list, nodes); // in place: the focus and the place stay on the rows that stay
     markLaid(root);
-    if (!reuse) new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width), was = laidWidth.get(root); laidWidth.set(root, w); if (was === undefined || was === w) return; for (const r of root.querySelectorAll('.ir-row[data-laid]')) delete r.dataset.laid; markLaid(root); }).observe(root);
+    if (!reuse) new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width), was = laidWidth.get(root); laidWidth.set(root, w); if (was !== undefined && was !== w) relay(root); }).observe(root);
     root._nl.key = e => { if (e.key === 'Escape' && !e.defaultPrevented && state.selected.size && !e.target.closest('input:not(.check),textarea,details[open]')) { e.preventDefault(); api.clear(); } }; if (!reuse) root.addEventListener('keydown', e => root._nl.key(e));
     api.setLoading = loading => {
         if (cfg.loading === loading) return;
