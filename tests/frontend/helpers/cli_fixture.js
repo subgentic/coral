@@ -20,4 +20,7 @@ function cliFixture(dir, name, version = '2.1.31') {
     fs.writeFileSync(file, `#!/bin/sh\necho '${line}'\n`, { mode: 0o755 });
     return file;
 }
-module.exports = { cliFixture, cliFixtureDir };
+/** Removes the fixtures' folder. On Windows a .cmd that Coral's --version check just ran can stay locked for a moment, and a plain rmSync threw EBUSY
+ * out of a suite's cleanup (settings_stale_save, windows-tests run 50219418531, task #27620): it tries again for up to 2 s. */
+const removeFixtureDir = dir => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+module.exports = { cliFixture, cliFixtureDir, removeFixtureDir };
