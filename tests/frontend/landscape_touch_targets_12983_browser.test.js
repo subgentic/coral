@@ -52,7 +52,7 @@ if (process.platform === 'win32') { console.log('landscape_touch_targets_12983_b
             r = await reach(['.eff-seg-btn']); check(`${tag}: Analytics' All filter is reached`, r.every(x => x.tall && x.wide), JSON.stringify(r));
             await visit('/agents', `!!document.querySelector('.sidebar-kebab-btn')`);
             r = await reach(['.sidebar-kebab-btn']); check(`${tag}: the agent list's kebab is reached`, r.length >= 1 && r.every(x => x.tall && x.wide), JSON.stringify(r));
-            await visit('/inbox/needs', `true`); await ev(`window.showSettingsModal(); true`); await waitFor(`!!document.querySelector('#settings-modal .settings-tab')`, 'Settings panes', { timeout: 10000 }).catch(() => {}); await new Promise(r2 => setTimeout(r2, 700)); // sleep-ok: the dialog opens in steps
+            await visit('/inbox/needs', `true`); await ev(`window.showSettingsModal(); true`); await waitFor(`[...document.querySelectorAll('#settings-modal .settings-tab')].filter(b => b.getClientRects().length).length >= 8`, 'Settings panes drawn and shown', { timeout: 30000 }); // the dialog opens in steps: wait for its panes, not a fixed time and not a timeout that is swallowed (#27883)
             r = await reach(['#settings-modal .settings-tab']); check(`${tag}: Settings' pane buttons are reached`, r.length >= 8 && r.every(x => x.tall && x.wide), JSON.stringify(r.filter(x => !x.tall || !x.wide).slice(0, 4)));
         }
         // a mouse keeps the desktop sizes
