@@ -26,10 +26,22 @@ const { framesJs, coralReady } = require('./helpers/wait');
         })()`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && !/Loading/.test(document.querySelector('.desktop-team-pulse')?.textContent || 'Loading')`, 'the team row with counts', 6000);
 
-        // A screen reader hears the team's signal in the toggle's name, and the chevron is out of the tab order (the same action as the name).
-        const names = await ev(`({ toggle: document.querySelector('.desktop-team-toggle').getAttribute('aria-label'), chevron: [document.querySelector('.desktop-team-fold').getAttribute('aria-hidden'), document.querySelector('.desktop-team-fold').tabIndex] })`);
-        assert.match(names.toggle, /^(Collapse|Expand) atlas-team, 1 on a task$/, 'the name toggle says the team\'s signal ' + JSON.stringify(names));
-        assert.deepEqual(names.chevron, ['true', -1], 'the chevron is not a second tab stop ' + JSON.stringify(names));
+        // The name says what it does ("Open <team>, <signal>", no expanded state: it opens the Orchestrator); the chevron is a real control that folds the team, named and with its state (QA2 on task #27802).
+        const names = await ev(`({ toggle: document.querySelector('.desktop-team-toggle').getAttribute('aria-label'), toggleExpanded: document.querySelector('.desktop-team-toggle').hasAttribute('aria-expanded'), chevron: [document.querySelector('.desktop-team-fold').getAttribute('aria-hidden'), document.querySelector('.desktop-team-fold').tabIndex, document.querySelector('.desktop-team-fold').getAttribute('aria-label'), document.querySelector('.desktop-team-fold').getAttribute('aria-expanded')] })`);
+        assert.equal(names.toggle, 'Open atlas-team, 1 on a task', 'the name says what it does and the team\'s signal ' + JSON.stringify(names));
+        assert.equal(names.toggleExpanded, false, 'the name carries no expanded state ' + JSON.stringify(names));
+        assert.deepEqual(names.chevron, [null, 0, 'Expand atlas-team', 'false'], 'the chevron is a Tab stop with its name and state ' + JSON.stringify(names));
+        // The keyboard folds the team: focus the chevron, Enter opens, Enter folds, Enter opens it again.
+        await ev(`document.querySelector('.desktop-team-fold').focus(); true`);
+        const enter = type => client.Input.dispatchKeyEvent(type === 'down' ? { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' } : { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+        await enter('down'); await enter('up');
+        await waitFor(`!!document.querySelector('.desktop-team-agents') && document.querySelector('.desktop-team-fold').getAttribute('aria-label') === 'Collapse atlas-team'`, 'Enter on the chevron opens the team', 4000);
+        await ev(`document.querySelector('.desktop-team-fold').focus(); true`);
+        await enter('down'); await enter('up');
+        await waitFor(`!document.querySelector('.desktop-team-agents') && document.querySelector('.desktop-team-fold').getAttribute('aria-label') === 'Expand atlas-team'`, 'Enter on the chevron folds the team', 4000);
+        await ev(`document.querySelector('.desktop-team-fold').focus(); true`);
+        await enter('down'); await enter('up');
+        await waitFor(`!!document.querySelector('.desktop-team-agents')`, 'Enter on the chevron opens it again', 4000);
         // A folded team: its pinned agent is one compact line under the row, no pin icon.
         if (await ev(`!!document.querySelector('.desktop-team-agents')`)) { await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(); true`); }
         await waitFor(`!!document.querySelector('.desktop-team-row .team-pin-row')`, 'the folded team shows its pinned agent (pins.js loads on demand)', 5000);

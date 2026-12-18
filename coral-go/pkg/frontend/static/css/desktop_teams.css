@@ -60,7 +60,7 @@
  #live-sessions-list .desktop-team-agents .session-group-item .session-model { display: none; }
  #live-sessions-list .desktop-team-agents .session-group-item :is(.session-task-line, .session-line2) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
  #live-sessions-list .desktop-team-agents .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
- #live-sessions-list .desktop-team-agents .session-group-item.active { background: none; }
+ #live-sessions-list .desktop-team-agents .session-group-item.active:not(:hover) { background: none; }
  #live-sessions-list .desktop-team-agents .session-group-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) { margin: 5px 0 0; padding: 0; border-top: 1px solid var(--border-subtle, var(--border)); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle { gap: 6px; padding: 7px 8px 4px 10px; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }

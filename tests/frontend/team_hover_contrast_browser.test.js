@@ -27,7 +27,7 @@ const { setTheme, auditRegion } = require('./helpers/contrast');
         const at = async sel => { const b = await ev(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: b.x, y: b.y }); await ev(framesJs(4)); };
         for (const theme of ['dark', 'light']) {
             await setTheme(ev, theme);
-            for (const [what, sel] of [['rest', null], ['a hovered agent row', '.desktop-team-agents .session-group-item:not(.active)'], ['the hovered team header', '.desktop-team-line']]) {
+            for (const [what, sel] of [['rest', null], ['a hovered agent row', '.desktop-team-agents .session-group-item:not(.active)'], ['the hovered team header', '.desktop-team-line'], ['the selected agent under the pointer', '.desktop-team-agents .session-group-item.active']]) {
                 if (sel) await at(sel); else { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 900, y: 600 }); await ev(framesJs(3)); }
                 const r = await auditRegion(ev, ['#live-sessions-list']);
                 const bad = r.fails.filter(f => !f.what);
