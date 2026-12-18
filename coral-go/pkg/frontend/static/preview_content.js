@@ -1,5 +1,6 @@
 /* Render preview text, Markdown, and sandboxed HTML without owning tabs. */
 import { escapeHtml, DOMPURIFY_CONFIG, sanitizeHtml, keepFragmentsInside } from './utils.js';
+import { renderJSONPreview } from './preview_json.js';
 import { getLangFromPath } from './cm_util.js';
 import { loadHighlight } from './vendor_loader.js';
 import { importOnce } from './import_once.js';
@@ -17,6 +18,7 @@ export function _renderContentView(body, content, filepath, line, interpretHtml)
     }
 
     const lang = getLangFromPath(filepath);
+    if (lang === 'json' && renderJSONPreview(body, content)) return;
 
     if (lang === 'markdown' && typeof marked !== 'undefined') {
         // A workspace file can be agent-written: its links follow the file policy (#3542).
