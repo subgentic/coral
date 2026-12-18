@@ -669,6 +669,13 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			machine = definition.Machine
 		}
 	}
+	if where == "" && machine != "" { // #27841: a slot on a named machine whose resource does not say where it runs (a redefine had dropped it) ran the command on THIS computer: the run is refused, as heavy run refuses it
+		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
+		fmt.Printf("%s is on %s but does not say where it runs (here or remote), so nothing was run and the slot is given back (a run never falls back to this computer). Ask the Operator or an Orchestrator to define it: coral-board resource define <name> --slots N --here or --remote.\n", plainText(name), plainText(machine))
+		notQueued("the resource does not say where it runs, nothing ran")
+		exitFn(2)
+		return
+	}
 	remote := where == resourcequeue.WhereRemote // a resource defined remote sends the run there, as heavy run does (#20221); one that says here, or nothing, runs here as before
 	if remote && heavyMacOnly.MatchString(command) {
 		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
@@ -814,12 +821,12 @@ func resourceDefine(rest []string) {
 	drain := fs.Bool("drain", false, "stop new grants; active holds finish")
 	undrain := fs.Bool("undrain", false, "resume new grants")
 	slots := fs.Int("slots", 0, "how many may hold it at once")
-	machine := fs.String("machine", "", "where it is, for people to read")
+	machine := fs.String("machine", "", `where it is, for people to read ("none" clears it)`)
 	here := fs.Bool("here", false, "a run through it happens on the machine this Coral is on (coral-board heavy run)")
 	remote := fs.Bool("remote", false, "a run through it happens on another machine, through the ssh alias coral-heavy-<machine> (coral-board heavy run)")
 	lease := fs.Duration("lease", 0, "how long a claim lasts unless renewed (default 30m)")
 	pool := fs.String("pool", "", "a pool: comma-separated resources whose slots it hands out, the least used box that meets --needs first (no --slots)")
-	allow := fs.String("allow", "", "comma-separated agents that may claim it (default: everyone)")
+	allow := fs.String("allow", "", `comma-separated agents that may claim it (default: everyone; "none" clears it)`)
 	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh epoch) and its rules: a few lines of plain text; required for a new resource")
 	weight := fs.Int("weight", 0, "its share when a pool spreads work: the cores lent to tests (default 1)")
 	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's and the Orchestrator seat's run at once, another Orchestrator's waits for an approval; "none" clears it`)
@@ -831,7 +838,7 @@ func resourceDefine(rest []string) {
 	var handouts listFlag
 	fs.Var(&handouts, "handout", `what a slot hands its holder (repeat): port=range:8450-8489/10 (parts of 10, one per slot), folder=template:/tmp/ts-{slot}, seat=list:a,b,c`)
 	var match listFlag
-	fs.Var(&match, "match", `a shell command that claims it by itself, such as "go test ./..." (repeat for more; the hook, off without one)`)
+	fs.Var(&match, "match", `a shell command that claims it by itself, such as "go test ./..." (repeat for more; the hook, off without one; "none" alone clears them)`)
 	clihelp.ParseFlags(fs, rest[1:], func() string { return resourceUsageText })
 	if *drain && *undrain {
 		fmt.Fprintln(os.Stderr, "--drain or --undrain, not both")
