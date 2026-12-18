@@ -50,9 +50,9 @@
     .phone-solo-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team sheet's agent rows keep their initial tile */
     .phone-team-avatar { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team chat header's tile (the Teams list drops it) */
     .phone-team-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    .phone-team-copy strong { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: 20px; overflow-wrap: anywhere; }
+    .phone-team-copy strong { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: var(--lh-heading); overflow-wrap: anywhere; }
     .phone-team-row.needs-you .phone-team-copy strong { font-weight: var(--fw-strong); }
-    .phone-team-pulse { color: var(--text-muted); font-size: var(--fs-meta); line-height: 16px; margin-top: 0; }
+    .phone-team-pulse { color: var(--text-muted); font-size: var(--fs-meta); line-height: var(--lh-ui); margin-top: 0; }
     .phone-team-chat #terminal-header-identity, .phone-team-chat #terminal-status-dot { display: none; }
     .phone-team-chat #phone-team-chat-identity { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); text-align: left; font: inherit; }
     #phone-team-chat-identity .phone-team-avatar { width: 30px; height: 30px; font-size: var(--fs-base); border-radius: var(--radius-lg); }

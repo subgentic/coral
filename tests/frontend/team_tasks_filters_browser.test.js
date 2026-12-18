@@ -2,7 +2,7 @@
 // select of the team's members, the fields two to a line (one on a phone), and every filter that is on a removable chip on the toolbar line. Walked at 1280 and 390 px against a real board on the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { install: installTP, seed, openTeam, goTab, scenarios } = require('./helpers/team_page');
+const { install: installTP, seed, openTeam, goTab, scenarios, post } = require('./helpers/team_page');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
 
@@ -26,6 +26,8 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
             await seed(ev, TEAM);
+            // Opening the team subscribes the Operator; seed that member before either viewport reads choices.
+            await post(ev, `/api/board/${TEAM}/subscribe`, { subscriber_id: 'Operator', job_title: 'Operator' });
             if (mobile) await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`);
             await ev(`localStorage.removeItem('coral-list-bar-open:team-tasks:${TEAM}'); true`); // the panel opens as the first time
             await openTeam(ev, waitFor, TEAM).catch(() => {});
@@ -67,7 +69,7 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
                 const opts = await ev(`[...document.querySelectorAll('${panel} #tk-goal option')].map(o => o.textContent + (o.parentElement.tagName === 'OPTGROUP' ? ' [' + o.parentElement.label + ']' : ''))`);
                 assert.deepEqual(opts, ['Any goal', 'No goal (1)', `${G2} (1) [Open goals]`, `${G1} (3) [Open goals]`], JSON.stringify(opts));
                 const agents = await ev(`[...document.querySelectorAll('${panel} #tk-assignee option')].map(o => o.textContent)`);
-                assert.deepEqual(agents, ['Any agent', 'Backend Dev', 'Orchestrator'], 'the team members: ' + JSON.stringify(agents));
+                assert.deepEqual(agents, ['Any agent', 'Backend Dev', 'Operator', 'Orchestrator'], 'the team members: ' + JSON.stringify(agents));
             });
             await shot(`tasks-filters-open-${label}`);
             await S.run(`${label}: the fields sit two to a line (one on a phone), so the panel is short`, async () => {
