@@ -15,21 +15,19 @@ import (
 
 func captureSlowLog(t *testing.T) *bytes.Buffer {
 	t.Helper()
-	oldT, oldE := slowRequestThreshold, slowLogEvery
-	slowRequestThreshold, slowLogEvery = time.Millisecond, time.Hour
-	slowLog.Lock()
-	slowLog.last, slowLog.skipped = map[string]time.Time{}, map[string]int{}
-	slowLog.Unlock()
+	oldT := slowRequestThreshold
+	slowRequestThreshold = time.Millisecond
 	var buf bytes.Buffer
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn})))
-	t.Cleanup(func() { slowRequestThreshold, slowLogEvery = oldT, oldE; slog.SetDefault(prev) })
+	t.Cleanup(func() { slowRequestThreshold = oldT; slog.SetDefault(prev) })
 	return &buf
 }
 
-func slowRouter() http.Handler {
+// slowRouter logs through its own limiter (one line an hour for each route), so no test shares another's table.
+func slowRouter(lim *slowLimiter) http.Handler {
 	r := chi.NewRouter()
-	r.Use(DebugRequestLogger)
+	r.Use(requestLogger(lim))
 	slow := func(w http.ResponseWriter, _ *http.Request) {
 		time.Sleep(5 * time.Millisecond)
 		_, _ = w.Write([]byte("0123456789"))
@@ -42,7 +40,7 @@ func slowRouter() http.Handler {
 
 func TestDebugRequestLogger_LogsSlowAPIRequests(t *testing.T) {
 	buf := captureSlowLog(t)
-	h := slowRouter()
+	h := slowRouter(newSlowLimiter(time.Hour))
 	for _, tc := range []struct {
 		path   string
 		logged bool
@@ -60,7 +58,7 @@ func TestDebugRequestLogger_LogsSlowAPIRequests(t *testing.T) {
 // The line names the route pattern, the bytes and the status, and nothing the caller typed: no id, no query value.
 func TestSlowRequestLogNamesTheRouteNotTheQuery(t *testing.T) {
 	buf := captureSlowLog(t)
-	slowRouter().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/tasks/7?q=secret-words&api_key=abc", nil))
+	slowRouter(newSlowLimiter(time.Hour)).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/tasks/7?q=secret-words&api_key=abc", nil))
 	line := buf.String()
 	assert.Contains(t, line, "route=/api/tasks/{id}")
 	assert.Contains(t, line, "bytes=10")
@@ -73,13 +71,14 @@ func TestSlowRequestLogNamesTheRouteNotTheQuery(t *testing.T) {
 // One route writes one line in each window, and the next line says how many it left out.
 func TestSlowRequestLogIsRateLimitedPerRoute(t *testing.T) {
 	buf := captureSlowLog(t)
-	h := slowRouter()
+	lim := newSlowLimiter(time.Hour)
+	h := slowRouter(lim)
 	for i := 0; i < 4; i++ {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/tasks/7", nil))
 	}
 	assert.Equal(t, 1, strings.Count(buf.String(), "slow request"))
 	now := time.Now()
-	due, left := slowLogDue("/api/tasks/{id}", now.Add(2*time.Hour))
+	due, left := lim.due("/api/tasks/{id}", now.Add(2*time.Hour))
 	assert.True(t, due)
 	assert.Equal(t, 3, left)
 }
@@ -88,7 +87,7 @@ func TestSlowRequestLogIsRateLimitedPerRoute(t *testing.T) {
 func TestSlowRequestLogKeepsFlush(t *testing.T) {
 	captureSlowLog(t)
 	r := chi.NewRouter()
-	r.Use(DebugRequestLogger)
+	r.Use(requestLogger(newSlowLimiter(time.Hour)))
 	flushed := false
 	r.Get("/api/x", func(w http.ResponseWriter, _ *http.Request) { _, flushed = w.(http.Flusher) })
 	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/x", nil))
