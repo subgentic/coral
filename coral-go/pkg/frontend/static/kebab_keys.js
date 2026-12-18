@@ -3,7 +3,7 @@ import { menuMove } from './menu_keys.js';
 import { closeSidebarKebabs } from './sidebar_menus.js';
 import { importOnce, loadedModule } from './import_once.js';
 
-await importOnce('./pins.js').catch(console.error); // Pin / Unpin goes into an agent row's menu as it opens (task #23895)
+const pinMenu = await importOnce('./pins.js').catch(console.error); // Pin / Unpin goes into an agent row's menu as it opens (task #23895)
 await importOnce('./team_order.js').catch(console.error); // boundary disabled states on Move Up / Move Down (task #26577)
 await importOnce('./menu_help.js').catch(console.error); // size the first menu with its help sheet before it becomes a pointer target (#19188)
 
@@ -18,7 +18,7 @@ document.addEventListener('keydown', e => {
 
 /** Position the opening only after its help has its final size. Cancelled openings never reach here. */
 export function placeSidebarMenu(btn, menu, event) {
-    loadedModule('./pins.js')?.addPin(btn, menu);
+    pinMenu?.addPin(btn, menu);
     loadedModule('./team_order.js')?.syncMoveButtons(menu);
     // Measured hidden; the tablet drawer (#15258) transforms and clips, so its box is the window
     for (const it of menu.querySelectorAll('.overflow-menu-item')) if (!it.hasAttribute('role')) it.setAttribute('role', 'menuitem');
