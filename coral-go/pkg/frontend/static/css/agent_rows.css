@@ -40,7 +40,7 @@
 #live-sessions-list .session-name-row[data-kids~="k-status-queued"] .session-label.session-label-split { display: block; text-overflow: ellipsis; }
 #live-sessions-list .session-name-row[data-kids~="k-status-queued"] .session-label-split :is(.session-label-name, .sln-head, .sln-tail, .session-label-tags) { display: inline; overflow: visible; white-space: nowrap; }
 :is(#live-sessions-list, #mobile-session-list) .session-name-row[data-kids~="k-status-queued"] > .session-name-spacer { display: none; }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { position: absolute; inset-inline-end: 58px; top: 12px; flex: none; margin: 0; color: var(--accent); opacity: 0; pointer-events: none; } /* a pinned agent (task #23895): a small pin after the name */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { position: absolute; inset-inline-end: 42px; top: 12px; flex: none; margin: 0; color: var(--accent); opacity: 0; pointer-events: none; } /* a pinned agent (task #23895): a small pin after the name */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within) .row-pin-mark { opacity: 1; } /* task #27667 (the approved Calm Tree list): no resting pin; the time shows at rest, and under the mouse the blue pin of a pinned agent shows beside the ⋯ in its place (Unpin is in the ⋯ menu) */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .status-queued { margin-inline-start: auto; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper { display: block; flex: none; opacity: 0; pointer-events: none; visibility: hidden; } /* hidden at rest, so the reserved ⋯ is not a tab stop on every row; the row's focus or hover shows it (task #27667) */
@@ -167,6 +167,12 @@
 /* A folded team keeps the open agent's row (task #26402): one reached by a jump (search, a link, the URL) is in the list; the team's other rows stay folded. data-kids is has_flags.js's (F3), not a :has() */
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] { display: block; }
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] > li:not(.list-row-current) { display: none; } /* an id, as the row rule above: it out-ranks the row's display: block */
+/* #27723: actions overlay the time; Wake stays in More, as the approved A1 mock. */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .btn[data-mode="wake"][data-mode="wake"] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    #live-sessions-list .session-group-item .sidebar-kebab-wrapper { position: absolute; inset-inline-end: 8px; top: 6px; }
+    #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip { display: inline-flex; }
+}
 @media (max-width: 767px), (pointer: coarse) {
     #mobile-session-list .session-group-item .row-pin-mark { display: none; } /* the phone has the ⋯ menu (task #27667) */
 }

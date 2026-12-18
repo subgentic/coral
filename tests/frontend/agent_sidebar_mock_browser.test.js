@@ -82,7 +82,7 @@ const { setTheme } = require('./helpers/contrast');
    // the phone's "N need you" / "N working" chips came back with the cards the Operator approved in task #24650 (built in task #24652); the sidebar has none
    assert.equal(await ev(`document.querySelectorAll('${mobile ? '' : '[data-phone-chip], '}.sidebar-header[data-header="agents"] [data-group-toggle], .mobile-list-header [data-group-toggle]').length`), 0, `${width}: no ${mobile ? '' : 'status pills and no '}expand/collapse-all (the Orchestrator's calls 2 and 3)`);
    // 5. the time and "⋯": a hover swaps them on a wide screen; a phone shows both, the ⋯ 44 by 44, rows 48 high
-   const rt = n => ev(`(() => { const r = ${R(n)}, t = r.querySelector('.session-time'), k = r.querySelector('.sidebar-kebab-btn'), kr = k.getBoundingClientRect(); return { time: t.getClientRects().length > 0, more: k.getClientRects().length > 0, w: Math.round(kr.width), h: Math.round(kr.height), row: Math.round(r.getBoundingClientRect().height) }; })()`);
+   const rt = n => ev(`(() => { const r = ${R(n)}, t = r.querySelector('.session-time'), k = r.querySelector('.sidebar-kebab-btn'), kr = k.getBoundingClientRect(); return { time: t.getClientRects().length > 0 && getComputedStyle(t).visibility !== 'hidden', more: k.getClientRects().length > 0 && getComputedStyle(k).visibility !== 'hidden' && getComputedStyle(k.closest('.sidebar-kebab-wrapper')).opacity !== '0', w: Math.round(kr.width), h: Math.round(kr.height), row: Math.round(r.getBoundingClientRect().height) }; })()`);
    if (mobile) {
     const a = await rt('Reviewer');
     assert.ok(a.time && a.more && a.w >= 44 && a.h >= 44 && a.row >= 48, `390: time and ⋯ on every row, 44 by 44, rows 48 high ` + JSON.stringify(a));
