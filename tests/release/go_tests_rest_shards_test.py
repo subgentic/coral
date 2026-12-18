@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / '.github/workflows/go-tests.yml'
 MODULE = 'github.com/subgentic/coral/'
 TAGGED = re.compile(r'^//go:build .*\b(dev|fts5)\b', re.M)
+WEBVIEW_ONLY = re.compile(r'^//go:build (?!.*\|\|)(?:.*&& *)?webview\b', re.M)
 DECLARED = re.compile(r'^(?:const|var|func|type) +([A-Z]\w*)|^\t([A-Z]\w*)(?: +[\w.]+)? *=', re.M)
 
 
@@ -27,7 +28,8 @@ def matrix_shards(tagname):
 
 def changed_by_tags(files):
     """The packages (folders) the dev and fts5 tags change, from {path: source}: they hold a file whose build constraint names
-    either tag, or use an exported name such a file declares (config's exported funcs that read one count as such names)."""
+    either tag, or use an exported name such a file declares (config's exported funcs that read one count as such names).
+    A package whose non-test files all need the webview tag is left out: go list never lists it on Linux (cmd/coral-app)."""
     code = {p: re.sub(r'(?m)^\s*//(?!go:build).*$', '', t) for p, t in files.items()}
     folder = lambda p: p.rsplit('/', 1)[0]
     tagged = {p for p, t in code.items() if TAGGED.search(t)}
@@ -46,7 +48,11 @@ def changed_by_tags(files):
     for pkg, found in names.items():
         use = re.compile(r'\b%s\.(%s)\b' % (pkg.rsplit('/', 1)[-1], '|'.join(sorted(found))))
         changed |= {folder(p) for p, t in code.items() if '"%s%s"' % (MODULE, pkg) in t and use.search(t)}
-    return changed
+    sources = {}
+    for p, t in code.items():
+        if not p.endswith('_test.go'):
+            sources.setdefault(folder(p), []).append(t)
+    return {pkg for pkg in changed if not (sources.get(pkg) and all(WEBVIEW_ONLY.search(t) for t in sources[pkg]))}
 
 
 def module_sources():
@@ -98,6 +104,18 @@ class RestShardCoverage(unittest.TestCase):
             'internal/comment/x.go': imp + '// config.Loose\n',
             'internal/plain/x.go': '//go:build !windows\n\npackage plain\n'})
         self.assertEqual(changed_by_tags(files), {'internal/config', 'internal/new', 'internal/reads', 'internal/calls'})
+
+    def test_the_derivation_skips_a_package_only_the_webview_tag_builds(self):
+        imp = 'import "%sinternal/config"\n' % MODULE
+        files = {'internal/config/a_dev.go': '//go:build dev\n\npackage config\n\nconst Loose = true\n',
+                 'cmd/app/a.go': '//go:build webview\n\npackage main\n' + imp + 'var _ = config.Loose\n',
+                 'cmd/app/b.go': '//go:build webview && !darwin\n\npackage main\n',
+                 'cmd/app/c_test.go': '//go:build windows\n\npackage main\n',
+                 'cmd/half/a.go': '//go:build webview\n\npackage main\n' + imp + 'var _ = config.Loose\n',
+                 'cmd/half/b.go': 'package main\n',
+                 'cmd/either/a.go': '//go:build webview || linux\n\npackage main\n' + imp + 'var _ = config.Loose\n',
+                 'cmd/not/a.go': '//go:build !webview\n\npackage main\n' + imp + 'var _ = config.Loose\n'}
+        self.assertEqual(changed_by_tags(files), {'internal/config', 'cmd/half', 'cmd/either', 'cmd/not'})
 
     def test_tunnel_and_pty_keep_plain_go_test(self):
         text = WORKFLOW.read_text()
