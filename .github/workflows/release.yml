@@ -538,9 +538,13 @@ jobs:
           name: coral-macos-arm64-slices
           path: dist/macos-arm64
 
+  # The x86_64 programs are CROSS-compiled on the arm64 runner (task #27759): Go targets x86_64 itself (and adds -arch x86_64 to clang for the cgo GUI programs), so the
+  # slow macos-15-intel runner is no longer on the critical path (the build was 373 s there and 91 s on arm64). Measured on a dryrun: lipo -info x86_64, the same otool -L
+  # frameworks and minos 13.0 as the native build. The x86_64 tmux payload and its smoke still run on the Intel runner (tmux-macos-amd64), in parallel; the x86_64 server
+  # tarball built from these programs is started on an Intel runner by smoke-macos-server (amd64).
   build-macos-amd64:
     needs: [resolve]
-    runs-on: macos-15-intel
+    runs-on: macos-15
     environment: release # the release secrets live in this environment only: tags v* and the owner's approval (#5522)
     permissions:
       contents: read
@@ -555,7 +559,7 @@ jobs:
           cache: restore
       - name: Sync agent docs
         run: bash tools/sync-agent-docs.sh
-      - name: Build amd64 binaries
+      - name: Build amd64 binaries (cross-compiled on arm64)
         working-directory: coral-go
         env:
           POSTHOG_PROJECT_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
@@ -567,6 +571,7 @@ jobs:
           GUI_COMMANDS: ${{ needs.resolve.outputs.gui_commands }}
         run: |
           set -euo pipefail
+          [ "$(uname -m)" = arm64 ] || { echo "::error::the amd64 programs are cross-compiled on the arm64 runner"; exit 1; }
           # A prod-tier build (the tags are exactly fts5) with no analytics key would send no install events and the release would still be green (#15071).
           [ "$BUILD_TAGS" != "fts5" ] || [ -n "$POSTHOG_PROJECT_KEY" ] || { echo "::error::vars.POSTHOG_PROJECT_KEY is empty: a prod-tier build would send no install events"; exit 1; }
           LDFLAGS="-s -w -X github.com/subgentic/coral/internal/config.PostHogKey=${POSTHOG_PROJECT_KEY} -X github.com/subgentic/coral/internal/config.Version=${VERSION} -X github.com/subgentic/coral/internal/config.DropboxDefaultAppKey=${DROPBOX_APP_KEY} -X github.com/subgentic/coral/internal/config.DropboxShareAppKey=${DROPBOX_SHARE_APP_KEY}"
@@ -580,6 +585,46 @@ jobs:
           for cmd in $GUI_COMMANDS; do
             MACOSX_DEPLOYMENT_TARGET=13.0 CGO_ENABLED=1 CGO_CFLAGS="-mmacosx-version-min=13.0" CGO_LDFLAGS="-mmacosx-version-min=13.0" GOOS=darwin GOARCH=amd64 go build -trimpath -overlay "$OVERLAY" -tags "webview,$BUILD_TAGS" -ldflags "$LDFLAGS" -o "../dist/macos-amd64/$cmd" "./cmd/$cmd/"
           done
+      - name: Third-party notices (x86_64)
+        env:
+          COMMANDS: ${{ needs.resolve.outputs.commands }}
+          GUI_COMMANDS: ${{ needs.resolve.outputs.gui_commands }}
+        run: |
+          set -euo pipefail
+          (cd coral-go && go mod download)
+          bins=(); for cmd in $COMMANDS $GUI_COMMANDS; do bins+=("dist/macos-amd64/$cmd"); done
+          bash installers/third-party-notices.sh --macos dist/macos-amd64/licenses "${bins[@]}"
+          bash tests/release/verify_notices.sh dist/macos-amd64/licenses "${bins[@]}"
+      - name: Check every program is x86_64
+        env:
+          COMMANDS: ${{ needs.resolve.outputs.commands }}
+          GUI_COMMANDS: ${{ needs.resolve.outputs.gui_commands }}
+        run: |
+          set -euo pipefail
+          # lipo -info of every program says x86_64 (a cross-build that came out arm64 would fail the universal merge later, but fail here with the reason)
+          for cmd in $COMMANDS $GUI_COMMANDS; do lipo -info "dist/macos-amd64/$cmd" | grep -q 'is architecture: x86_64$' || { echo "::error::$cmd is not an x86_64 binary"; lipo -info "dist/macos-amd64/$cmd"; exit 1; }; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coral-macos-amd64-slices
+          path: dist/macos-amd64
+
+  # The x86_64 tmux payload and its smoke test need an Intel Mac, so they run here, beside the cross-build (task #27759); build-macos merges both slices.
+  tmux-macos-amd64:
+    needs: [resolve]
+    runs-on: macos-15-intel
+    environment: release # same environment as the other macOS jobs
+    permissions:
+      contents: read
+      attestations: read # the cached tmux payload's attestation (bundled-tmux)
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go-macos
+        with:
+          cache: restore
+      - name: Sync agent docs
+        run: bash tools/sync-agent-docs.sh
       # Restored from main's cache when its inputs are unchanged, else built; checked either way (#4126).
       - uses: ./.github/actions/bundled-tmux
         with:
@@ -591,23 +636,39 @@ jobs:
           CORAL_BUNDLED_TMUX_BIN: ${{ github.workspace }}/dist/macos-amd64/tmux-payload/bin/tmux
           CORAL_BUNDLED_TMUX_TERMINFO: ${{ github.workspace }}/dist/macos-amd64/tmux-payload/terminfo
         run: go test ./internal/tmux -run '^TestBundledPayloadSmoke$' -count=1
-      - name: Third-party notices (x86_64)
-        env:
-          COMMANDS: ${{ needs.resolve.outputs.commands }}
-          GUI_COMMANDS: ${{ needs.resolve.outputs.gui_commands }}
-        run: |
-          set -euo pipefail
-          (cd coral-go && go mod download)
-          bins=(); for cmd in $COMMANDS $GUI_COMMANDS; do bins+=("dist/macos-amd64/$cmd"); done
-          bash installers/third-party-notices.sh --macos dist/macos-amd64/licenses "${bins[@]}"
-          bash tests/release/verify_notices.sh dist/macos-amd64/licenses "${bins[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coral-macos-amd64-tmux
+          path: dist/macos-amd64/tmux-payload
+
+  # The cross-built x86_64 programs, the ones that go into the DMG, are RUN on an Intel Mac before anything is signed (task #27759): coral reports this version and every CLI
+  # program starts. The tray and the webview app are not started here (they need a desktop); their x86_64 slice is checked by lipo in the build job and run by the DMG smoke.
+  smoke-macos-amd64-binaries:
+    needs: [resolve, build-macos-amd64]
+    runs-on: macos-15-intel
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coral-macos-amd64-slices
           path: dist/macos-amd64
+      - name: Run the cross-built x86_64 programs
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          COMMANDS: ${{ needs.resolve.outputs.commands }}
+        run: |
+          set -euo pipefail
+          [ "$(uname -m)" = x86_64 ] || { echo "::error::this smoke must run on the Intel runner"; exit 1; }
+          chmod +x dist/macos-amd64/*
+          got="$(dist/macos-amd64/coral --version)"; echo "$got"
+          case "$got" in *"$VERSION"*) ;; *) echo "::error::coral --version says '$got', not $VERSION"; exit 1 ;; esac
+          for cmd in $COMMANDS; do
+            file dist/macos-amd64/$cmd | grep -q x86_64 || { echo "::error::$cmd is not x86_64"; exit 1; }
+          done
 
   build-macos:
-    needs: [resolve, build-macos-arm64, build-macos-amd64]
+    needs: [resolve, build-macos-arm64, build-macos-amd64, tmux-macos-amd64, smoke-macos-amd64-binaries]
     runs-on: macos-15
     environment: release # the release secrets live in this environment only: tags v* and the owner's approval (#5522)
     steps:
@@ -639,6 +700,10 @@ jobs:
         with:
           name: coral-macos-amd64-slices
           path: dist/macos-amd64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coral-macos-amd64-tmux
+          path: dist/macos-amd64/tmux-payload
       - name: Merge and verify universal binaries
         working-directory: coral-go
         env:
