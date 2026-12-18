@@ -220,15 +220,16 @@ function moveDocTool(node, parent, before = null) {
 }
 function restoreDocTools() {
     if (!phoneTools) return;
-    const { field, note, copy, toolbar } = phoneTools;
+    const { field, note, copy, help, toolbar } = phoneTools;
     moveDocTool(field, toolbar);
     moveDocTool(copy, toolbar, field);
     moveDocTool(note, toolbar.parentElement, toolbar.nextSibling);
+    moveDocTool(help, toolbar.parentElement, note.nextSibling);
 }
 function keepPhoneBack(content) {
     if (phoneBack) return;
     phoneBack = document.getElementById('docs-phone-back');
-    phoneTools = { field: document.getElementById('docs-audience'), note: document.getElementById('docs-audience-note'), copy: document.getElementById('docs-copy-agent-line'), toolbar: document.querySelector('#docs-page .docs-toolbar') };
+    phoneTools = { field: document.getElementById('docs-audience'), note: document.getElementById('docs-audience-note'), copy: document.getElementById('docs-copy-agent-line'), help: document.querySelector('.docs-toolbar-hint:not(#docs-audience-note)'), toolbar: document.querySelector('#docs-page .docs-toolbar') };
     window.matchMedia(PHONE_QUERY).addEventListener('change', () => {
         restoreDocTools();
         document.getElementById('docs-back')?.after(phoneBack);
@@ -248,6 +249,7 @@ function titleRow(content) {
     moveDocTool(phoneTools.field, row);
     moveDocTool(phoneTools.note, content, row.nextSibling);
     moveDocTool(phoneTools.copy, content.parentElement, content.nextSibling);
+    moveDocTool(phoneTools.help, content.parentElement, phoneTools.copy.nextSibling);
 }
 
 /** On a phone the list is the page and an open document is the screen after it (data-phone-item, docs.css). */
