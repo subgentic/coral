@@ -334,10 +334,14 @@
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	asleepHtml
 1	phone_teams.js	asleepRow
-1	phone_teams.js	attrs(t)
+4	phone_teams.js	attrs(t)
 2	phone_teams.js	avatar(t.name)
-1	phone_teams.js	expanded ? asleep.map(sheetAgentRow).join('') : ''
+1	phone_teams.js	d
+2	phone_teams.js	expanded ? asleep.map(sheetAgentRow).join('') : ''
+1	phone_teams.js	fold
 1	phone_teams.js	lead
+1	phone_teams.js	open ? CHEV_DOWN : CHEV_RIGHT
+1	phone_teams.js	open ? teamAgents(t) : ''
 1	phone_teams.js	pulse(t)
 1	phone_teams.js	pulseHtml(t)
 1	phone_teams.js	shownSolo.map(soloRow).join('')
@@ -349,7 +353,7 @@
 1	phone_teams.js	t.ready
 2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
-1	phone_teams.js	visible.map(sheetAgentRow).join('')
+2	phone_teams.js	visible.map(sheetAgentRow).join('')
 1	pins.js	SVGO.o0
 1	preview_content.js	content
 1	preview_content.js	lang
