@@ -48,7 +48,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
   resource remove <name>                          The Operator or an Orchestrator
   resource clean <name>                           Run the cleanup again for slots still closed after a failed one
-  resource approve-cleanup <name>                 The Operator, at this computer: approve the cleanup text an Orchestrator proposed (shown first); deny-cleanup drops it
+  resource approve-cleanup <name>                 The Operator, at this computer, or the team's Orchestrator seat: approve the cleanup text an Orchestrator proposed (shown first); deny-cleanup drops it
   resource move <entry-id> first|up|down          The Operator or an Orchestrator: reorder the line
   resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry
   resource spread [--since 4h] [--json]            Where the test commands ran, waits over 5 minutes while a capable box was free, and fallbacks after a setup fault
@@ -821,8 +821,8 @@ func resourceDefine(rest []string) {
 	allow := fs.String("allow", "", "comma-separated agents that may claim it (default: everyone)")
 	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh epoch) and its rules: a few lines of plain text; required for a new resource")
 	weight := fs.Int("weight", 0, "its share when a pool spreads work: the cores lent to tests (default 1)")
-	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's runs at once, an Orchestrator's waits for the Operator's approval; "none" clears it`)
-	prelude := fs.String("prelude", "", `the Operator only, at this computer: shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
+	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's and the Orchestrator seat's run at once, another Orchestrator's waits for an approval; "none" clears it`)
+	prelude := fs.String("prelude", "", `the Operator at this computer, or the team's Orchestrator seat (Team settings: Orchestrator may set up resources): shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
 	overflow := fs.String("overflow-for", "", `comma-separated resources whose waiting claimants are told this one has a free slot (a box run by hand); "none" clears it`)
 	var facts, needs listFlag
 	fs.Var(&facts, "facts", `what the box can run, name=value (repeat for more): os=linux, go=1.26, cores=16`)
