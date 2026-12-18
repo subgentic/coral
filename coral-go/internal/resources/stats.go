@@ -26,6 +26,7 @@ type Stats struct {
 	State        string  `json:"state"` // ok | unreachable | no_stats (ssh connected but the box has no Unix tools, such as Windows) | unavailable (no way to read it yet)
 	LoadPerCore  float64 `json:"load_per_core,omitempty"`
 	CPUCount     int     `json:"cpu_count,omitempty"`
+	MemoryKnown  bool    `json:"memory_known,omitempty"`
 	MemAvailMB   int64   `json:"mem_available_mb,omitempty"`
 	DiskFreeGB   float64 `json:"disk_free_gb,omitempty"`
 	SampledAtUTC string  `json:"sampled_at,omitempty"`
@@ -36,7 +37,11 @@ type Stats struct {
 func (s Stats) Words() string {
 	switch s.State {
 	case "ok":
-		return fmt.Sprintf("up; load %.2f per core on %d cores; %d MB memory free; %.0f GB disk free", s.LoadPerCore, s.CPUCount, s.MemAvailMB, s.DiskFreeGB)
+		memory := "memory n/a"
+		if s.MemoryKnown || s.MemAvailMB > 0 {
+			memory = fmt.Sprintf("%d MB memory free", s.MemAvailMB)
+		}
+		return fmt.Sprintf("up; load %.2f per core on %d cores; %s; %.0f GB disk free", s.LoadPerCore, s.CPUCount, memory, s.DiskFreeGB)
 	case "unreachable":
 		return "unreachable (ssh failed or timed out)"
 	case NoStats:
@@ -57,9 +62,10 @@ type RemoteExit struct{ Code int }
 func (e *RemoteExit) Error() string { return fmt.Sprintf("the remote command exited %d", e.Code) }
 
 // statsScript is the whole command a remote machine is asked to run: fixed text, read-only, with no input from anywhere.
-const statsScript = `uptime; echo '---'; (nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null); echo '---'; df -k . | tail -1; echo '---'; free -m 2>/dev/null | sed -n 2p; echo '---'; ps xo pid=,ppid=,etime=,pcpu=,command= 2>/dev/null | cut -c1-160`
+const statsScript = `uptime; echo '---'; (nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null); echo '---'; df -k . | tail -1; echo '---'; (if command -v free >/dev/null 2>&1; then free -m 2>/dev/null | sed -n 2p; else vm_stat 2>/dev/null; fi); echo '---'; ps xo pid=,ppid=,etime=,pcpu=,command= 2>/dev/null | cut -c1-160`
 
 var (
+	vmPageSize = regexp.MustCompile(`page size of ([0-9]+) bytes`)
 	loadRe     = regexp.MustCompile(`load averages?: *([0-9.]+)`)
 	sshAliasRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 	nonSlugRe  = regexp.MustCompile(`[^a-z0-9]+`)
@@ -87,9 +93,30 @@ func ParseRemoteStats(out string) Stats {
 		}
 	}
 	if len(parts) > 3 {
-		if f := strings.Fields(parts[3]); len(f) >= 7 {
-			if mb, err := strconv.ParseInt(f[len(f)-1], 10, 64); err == nil {
+		memory := strings.TrimSpace(parts[3])
+		if f := strings.Fields(memory); len(f) >= 7 && f[0] == "Mem:" {
+			if mb, err := strconv.ParseInt(f[len(f)-1], 10, 64); err == nil && mb >= 0 {
 				st.MemAvailMB = mb
+				st.MemoryKnown = true
+			}
+		} else if m := vmPageSize.FindStringSubmatch(memory); m != nil {
+			pageSize, _ := strconv.ParseInt(m[1], 10, 64)
+			var pages int64
+			found := 0
+			for _, line := range strings.Split(memory, "\n") {
+				for _, key := range []string{"Pages free:", "Pages inactive:", "Pages speculative:"} {
+					if strings.HasPrefix(line, key) {
+						n, err := strconv.ParseInt(strings.TrimSuffix(strings.TrimSpace(strings.TrimPrefix(line, key)), "."), 10, 64)
+						if err == nil && n >= 0 {
+							pages += n
+							found++
+						}
+					}
+				}
+			}
+			if pageSize > 0 && found == 3 {
+				st.MemAvailMB = pages * pageSize / (1 << 20)
+				st.MemoryKnown = true
 			}
 		}
 	}
@@ -280,6 +307,7 @@ func localStats() Stats {
 	}
 	if v, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		st.MemAvailMB = int64(v.Available >> 20)
+		st.MemoryKnown = true
 	}
 	if u, err := disk.UsageWithContext(ctx, "/"); err == nil {
 		st.DiskFreeGB = float64(u.Free) / (1 << 30)
@@ -312,7 +340,7 @@ func (b *StatsBoard) Closed(machine, where string) bool {
 	case "unreachable":
 		return true
 	case "ok":
-		return st.MemAvailMB > 0 && st.MemAvailMB < 1024 || st.DiskFreeGB > 0 && st.DiskFreeGB < 2
+		return (st.MemoryKnown || st.MemAvailMB > 0) && st.MemAvailMB < 1024 || st.DiskFreeGB > 0 && st.DiskFreeGB < 2
 	}
 	return false
 }

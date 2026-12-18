@@ -90,3 +90,15 @@ func TestFactsAndNeedsAreChecked(t *testing.T) {
 	assert.False(t, Meets(map[string]string{}, []string{"cores>=8"}), "a missing fact is not met")
 	assert.True(t, Meets(map[string]string{}, []string{"os!=windows"}), "!= asks only that it is not that value")
 }
+
+// #27681: weight already represents machine size; slots only limit concurrency.
+func TestSpreadCountsMachineSizeOnce(t *testing.T) {
+	q, c := spreadQueue(t, Config{})
+	require.NoError(t, q.Define(Resource{Key: "large", Slots: 3, Weight: 18}))
+	require.NoError(t, q.Define(Resource{Key: "small", Slots: 2, Weight: 8}))
+	q.spans = map[string][]span{
+		"large": {{from: c.t.Add(-240 * time.Second), to: c.t}},
+		"small": {{from: c.t.Add(-90 * time.Second), to: c.t}},
+	}
+	assert.Equal(t, []string{"small", "large"}, q.byUse([]string{"large", "small"}), "240/18 exceeds 90/8: the small box has less use for its size")
+}

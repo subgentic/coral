@@ -10,7 +10,7 @@ import (
 )
 
 // Spread and capability (#17586, goal #246): a pool hands a claim to the ELIGIBLE member with the lowest recent use, not the first free one in listed order. A member is eligible when it meets every need of the
-// claim (the pool's Needs, copied onto the entry) and no health veto closes it. Use is busy slot-seconds in the last UseWindow over slots times weight, so a box that has done little work for its size goes first;
+// claim (the pool's Needs, copied onto the entry) and no health veto closes it. Use is busy slot-seconds in the last UseWindow over weight, so a box that has done little work for its size goes first;
 // ties go to the one granted longest ago. The record of use lives in memory: after a restart every box starts level, which is fair, not wrong.
 
 // RunnerFact is the fact the Operator sets (runner=yes) on a box that may take runs the shell hook sends there by itself; without it only the agent's own explicit claim reaches the box.
@@ -126,7 +126,7 @@ func (q *Queue) record(m string, e *Entry) {
 	q.spans[m] = append(kept, span{e.Granted, now})
 }
 
-// useOf is member m's busy slot-seconds in the window (finished holds and the ones going on) over slots times weight.
+// useOf is member m's busy slot-seconds in the window (finished holds and the ones going on) over weight.
 func (q *Queue) useOf(m string) float64 {
 	mr := q.res[m]
 	if mr == nil {
@@ -154,7 +154,7 @@ func (q *Queue) useOf(m string) float64 {
 			}
 		}
 	}
-	return busy / float64(mr.Slots*mr.weight())
+	return busy / float64(mr.weight())
 }
 
 // lastGrant is when member m was last given to anyone (zero: never in the window).

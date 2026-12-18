@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -157,4 +158,21 @@ func TestAWindowsBoxWhoseShellExits255IsUpNotUnreachable(t *testing.T) {
 	}
 	assert.Equal(t, "unreachable", slow.remoteStats("frontier").State, "a read that timed out is unreachable")
 	assert.Equal(t, 1, slowRan, "and is not probed again")
+}
+
+func TestMacMemoryAndUnknownMemory(t *testing.T) {
+	prefix := "load averages: 2.00 1.00 1.00\n---\n8\n---\n/dev/disk1 100000000 20000000 80000000 20% /\n---\n"
+	for _, pageSize := range []int{4096, 16384} {
+		out := prefix + fmt.Sprintf("Mach Virtual Memory Statistics: (page size of %d bytes)\nPages free: 10000.\nPages inactive: 20000.\nPages speculative: 1000.\nPages wired down: 999999.\n", pageSize)
+		st := ParseRemoteStats(out)
+		assert.Equal(t, int64(31000*pageSize/(1<<20)), st.MemAvailMB)
+		assert.True(t, (&StatsBoard{cache: map[string]Stats{"remote:mini": st}}).Closed("mini", "remote"), "actual low memory closes the pool")
+	}
+	unknown := ParseRemoteStats(prefix)
+	assert.Contains(t, unknown.Words(), "memory n/a")
+	assert.False(t, (&StatsBoard{cache: map[string]Stats{"remote:mini": unknown}}).Closed("mini", "remote"))
+	zero := ParseRemoteStats(prefix + "Mem: 1000 1000 0 0 0 0\n")
+	assert.Contains(t, zero.Words(), "0 MB memory free")
+	assert.True(t, (&StatsBoard{cache: map[string]Stats{"remote:mini": zero}}).Closed("mini", "remote"), "known zero is not unknown")
+	assert.Contains(t, statsScript, "vm_stat")
 }
