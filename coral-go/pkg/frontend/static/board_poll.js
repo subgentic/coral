@@ -12,14 +12,14 @@ const { loadBoardSubscribers } = await importOnce('./board_members.js'); // a pa
 let pollTimer = null;
 
 let _pollInFlight = false;
-let postedVersion = 0, refreshPosted = false, postedRead = null;
+let postedVersion = 0, refreshPosted = false;
 
 // The saved POST answer is already a board row. A later read reconciles gaps and
 // counts; it must also run when an older poll was already waiting on the network.
 export function showPostedMessage(project, message) {
     if (bs.currentProject !== project || bs._loadedProject !== project || !Number.isFinite(message?.id)) return false;
     const last = bs._allMessages.at(-1);
-    if (!postedRead || postedRead.project !== project) postedRead = { project, afterId: last?.id || 0 };
+    if (bs._postedRead?.project !== project) bs._postedRead = { project, afterId: last?.id || 0 };
     const had = bs._allMessages.length;
     bs._allMessages = mergeMessages(bs._allMessages, [message]);
     const added = bs._allMessages.length - had;
@@ -41,7 +41,7 @@ export async function _pollNewMessages() {
     if (!project || bs._loadedProject !== project || _pollInFlight) return;
     _pollInFlight = true;
     const version = postedVersion;
-    const catchup = postedRead?.project === project ? postedRead : null;
+    const catchup = bs._postedRead?.project === project ? bs._postedRead : null;
     refreshPosted = false;
     try {
         // A saved POST may be newer than unseen intervening rows. Read from the
@@ -49,6 +49,7 @@ export async function _pollNewMessages() {
         const lastId = catchup ? catchup.afterId : (bs._allMessages.at(-1)?.id || 0);
         const result = await fetchMessages(project, PAGE_SIZE, { after_id: lastId });
         if (bs.currentProject !== project || bs._loadedProject !== project || version !== postedVersion) return;
+        if (catchup && bs._postedRead !== catchup) return; // the board loaded again while this read was out: its cursor was for the old page (task #27513)
         // With after_id every returned row is new, even if deletes kept the total flat.
         const fresh = result.messages.filter(m => m.id > lastId);
         if (fresh.length < PAGE_SIZE) {
@@ -63,7 +64,7 @@ export async function _pollNewMessages() {
             if (fresh.length === PAGE_SIZE) {
                 catchup.afterId = fresh.at(-1).id;
                 refreshPosted = true; // more than one page may precede the saved POST
-            } else postedRead = null;
+            } else bs._postedRead = null;
         }
         const totalChanged = bs._totalMessages !== result.total;
         bs._totalMessages = result.total;
