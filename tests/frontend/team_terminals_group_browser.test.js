@@ -31,7 +31,7 @@ const sessions = [
             await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); localStorage.setItem('coral-phone-agents-view', 'teams'); localStorage.setItem('coral-sleeping-expanded:' + ${JSON.stringify(TEAM)}, 'true'); window.switchNavTab(${mobile ? "'home'" : "'agents'"}); return true; })()`);
             await ev(`window._coralSetLiveSessions(${JSON.stringify(sessions)}); true`);
             await waitFor(`document.querySelectorAll('${ROW}').length === 1`, `${at}: the team row`, 10000);
-            await waitFor(`/\\b1 asleep/.test(document.querySelector('${ROW}').textContent)`, `${at}: the team counts its one asleep agent, not the gone terminal`, 5000); // the counts arrive after the row (Loading counts…)
+            await waitFor(`!/Loading counts/.test(document.querySelector('${ROW}').textContent)`, `${at}: the team's counts are drawn`, 5000); // the counts arrive after the row (Loading counts…); the row's second line says only needs you, working, Idle or all-asleep (the approved Calm Tree list, task #27667), so the one asleep agent, not the gone terminal, is checked in the Sleeping fold's label and the roster below
             let seen;
             if (!mobile) {
                 await ev(`document.querySelector('.desktop-team-fold').click(); true`);
@@ -46,7 +46,9 @@ const sessions = [
                 assert.ok(seen.last, `${at}: Terminals is the last group, after Sleeping (${seen.heads})`);
                 assert.equal(seen.sleepLabel, `Sleeping 1 in ${TEAM}`, `${at}: Sleeping holds the asleep agent only`);
             } else {
-                await ev(`document.querySelector('.phone-team-row').click(); true`);
+                await ev(`document.querySelector('.phone-team-row').click(); true`); // the row opens and closes the team's agents (the approved Calm Tree list, task #27667); a team agent's row opens the team chat
+                await waitFor(`!!document.querySelector('.phone-team-agents button')`, `${at}: the open team lists its agents`, 5000);
+                await ev(`document.querySelector('.phone-team-agents button').click(); true`);
                 await waitFor(`!!document.querySelector('[data-phone-team-roster]')`, `${at}: the team chat`, 5000);
                 assert.equal(await ev(`document.querySelector('[data-phone-team-roster]').getAttribute('aria-label')`), 'Team roster, 4 agents', `${at}: the roster counts agents, not terminals`);
                 await ev(`document.querySelector('[data-phone-team-roster]').click(); true`);

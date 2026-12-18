@@ -42,7 +42,7 @@ const itemRoot = () => {
 const control = row => row.querySelector('.dt-primary') || [...row.querySelectorAll('button, a[href]')].find(b => !b.disabled && !b.classList.contains('dt-star') && shown(b)) || null;
 
 /** Every row the agent list shows, top to bottom: team rows (their main button), folder headers, agent rows, and the asleep folds' toggles. A row missing here is a place Up and Down cannot reach: the keyboard stuck on an asleep agent under a collapsed team (task #26588). */
-const LIST_STOPS = 'li.desktop-team-row > .desktop-team-line > button:first-child, li.session-group-header, li.session-group-item[data-session-id], li.sleeping-summary-row:not(.sleep-gone-row) > button, li.teams-show-all.teams-asleep-row > button';
+const LIST_STOPS = 'li.desktop-team-row > .desktop-team-line > .desktop-team-line1 > button:first-child, li.session-group-header, li.session-group-item[data-session-id], li.sleeping-summary-row:not(.sleep-gone-row) > button, li.teams-show-all.teams-asleep-row > button';
 /** The five areas, in the order F6 walks them. root: the element the name and the line are drawn along; stops: what the keyboard lands on, in order; unit: the box the ring is drawn on. */
 const AREAS = [
     { id: 'top', name: () => 'Top tabs', row: true, root: () => (shown($('nav-tab-agents')) ? document.querySelector('.top-nav-tabs') : null), stops: () => vis('.top-nav-tabs .top-nav-tab') },
