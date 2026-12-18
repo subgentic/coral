@@ -1,7 +1,7 @@
 name: cdp-gate
 # The full CDP set (tests/frontend/run_cdp_suites.mjs) on GitHub-hosted runners, so a release gate doesn't
 # depend on one machine (#4383: epoch dropped three gates on 2026-10-17). Twelve parts of the default-mode suites
-# (--part K/12, each suite in exactly one part, on the default terminal backend, the built-in terminal), the sequences, the strict phase, the prod-tier phase (--prod-tier, #15407: the strict suites on a build without the dev tag) and the tmux phase (--tmux, #6064: the suites that drive tmux itself and a cross-check set) run as separate jobs; each
+# (--part K/20, each suite in exactly one part, on the default terminal backend, the built-in terminal), the sequences, the strict phase, the prod-tier phase (--prod-tier, #15407: the strict suites on a build without the dev tag) and the tmux phase (--tmux, #6064: the suites that drive tmux itself and a cross-check set) run as separate jobs; each
 # uploads its results.json and Coral logs, and one summary job is the check. One retry per suite. A suite that passes only on its
 # retry (FLAKY) is reported and gets a flake task but does not fail the gate (task #27573, goal #460: a retry pass needs no new gate;
 # --allow-flaky below); a suite that fails both attempts fails its part, and stays red even if a re-run of the part passes it.
@@ -58,18 +58,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: "part 1/12", args: "--part 1/12" }
-          - { name: "part 2/12", args: "--part 2/12" }
-          - { name: "part 3/12", args: "--part 3/12" }
-          - { name: "part 4/12", args: "--part 4/12" }
-          - { name: "part 5/12", args: "--part 5/12" }
-          - { name: "part 6/12", args: "--part 6/12" }
-          - { name: "part 7/12", args: "--part 7/12" }
-          - { name: "part 8/12", args: "--part 8/12" }
-          - { name: "part 9/12", args: "--part 9/12" }
-          - { name: "part 10/12", args: "--part 10/12" }
-          - { name: "part 11/12", args: "--part 11/12" }
-          - { name: "part 12/12", args: "--part 12/12" }
+          - { name: "part 1/20", args: "--part 1/20" }
+          - { name: "part 2/20", args: "--part 2/20" }
+          - { name: "part 3/20", args: "--part 3/20" }
+          - { name: "part 4/20", args: "--part 4/20" }
+          - { name: "part 5/20", args: "--part 5/20" }
+          - { name: "part 6/20", args: "--part 6/20" }
+          - { name: "part 7/20", args: "--part 7/20" }
+          - { name: "part 8/20", args: "--part 8/20" }
+          - { name: "part 9/20", args: "--part 9/20" }
+          - { name: "part 10/20", args: "--part 10/20" }
+          - { name: "part 11/20", args: "--part 11/20" }
+          - { name: "part 12/20", args: "--part 12/20" }
+          - { name: "part 13/20", args: "--part 13/20" }
+          - { name: "part 14/20", args: "--part 14/20" }
+          - { name: "part 15/20", args: "--part 15/20" }
+          - { name: "part 16/20", args: "--part 16/20" }
+          - { name: "part 17/20", args: "--part 17/20" }
+          - { name: "part 18/20", args: "--part 18/20" }
+          - { name: "part 19/20", args: "--part 19/20" }
+          - { name: "part 20/20", args: "--part 20/20" }
           - { name: "sequences", args: "--sequences" }
           - { name: "strict", args: "--strict" }
           - { name: "tmux", args: "--tmux" }
@@ -240,10 +248,10 @@ jobs:
                   if block is not None:
                       if not line.strip() or line.startswith('results:'): block = None
                       elif len(block) < 6: block.append(line)
-          # Part balance (task #25460): the parts are fixed in tests/frontend/gate_parts.json (task #27573; cut once by recorded time, new suites by name hash), so their suite times should stay close.
+          # Part balance (task #25460): the parts are fixed in tests/frontend/gate_parts.json (task #27573; cut by measured time, task #27634; new suites by name hash), so their suite times should stay close.
           # Each default-mode part's suite time (every attempt's seconds, setup not counted) is printed, and a part over 1.3 times the average fails the gate: make a new split
-          # (node tests/frontend/update_gate_parts.mjs --rebalance <this run's cdp-<n>-a1/results.json>) and run the gate on it. DEFAULT_PARTS is the number of "part K/N" entries at the top of the matrix.
-          DEFAULT_PARTS = 12
+          # (node tests/frontend/update_gate_parts.mjs --rebalance --parts 20 <this run's cdp-<n>-a1/results.json>) and run the gate on it. DEFAULT_PARTS is the number of "part K/N" entries at the top of the matrix.
+          DEFAULT_PARTS = 20  # task #27634: was 12; the slowest part set the gate time (29.5 min of 12)
           times = {}
           for d in dirs:
               m = re.fullmatch(r'parts/cdp-(\d+)-a\d+', d)
@@ -255,7 +263,7 @@ jobs:
           green = os.environ['PARTS_RESULT'] == 'success' and os.environ['STRIPPED_RESULT'] in ('success', 'skipped') and bool(rows) and not (failed or blocking or ends or over)  # no results read is not green; a non-blocking FLAKY suite is reported, not red (#27573)
           lines = [("green: " if green else "NOT green: ") + f"{passed}/{len(rows)} suites passed" + (f", {len(flaky)} FLAKY" if flaky else "") + (f" ({len(blocking)} failed both attempts first)" if blocking else "") + (f", {len(failed)} FAILED" if failed else "") + (f", {len(ends)} end-check failure(s)" if ends else "") + f"; parts: {os.environ['PARTS_RESULT']}"]
           if times: lines.append("part suite times (s): " + " ".join(f"{k}:{t:.0f}" for k, t in sorted(times.items())) + f"; average {avg:.0f}, longest {max(times.values()):.0f} ({max(times.values()) / avg:.2f}x)" if avg else "part suite times: none read")
-          if over: lines.append("UNBALANCED (a part over 1.3x the average suite time; the parts are fixed in tests/frontend/gate_parts.json, task #27573: node tests/frontend/update_gate_parts.mjs --rebalance <this run's cdp-*-a1/results.json>, then a gate run on it): part " + ", part ".join(map(str, over)))
+          if over: lines.append("UNBALANCED (a part over 1.3x the average suite time; the parts are fixed in tests/frontend/gate_parts.json, task #27573: node tests/frontend/update_gate_parts.mjs --rebalance --parts 20 <this run's cdp-*-a1/results.json>, then a gate run on it): part " + ", part ".join(map(str, over)))
           if flaky: lines.append("FLAKY (passed only on a second try; does not fail the gate; file the flake tasks: tools/devops/file-flake-tasks.sh " + os.environ['GITHUB_RUN_ID'] + "): " + ", ".join(flaky))
           if blocking: lines.append("FAILED BOTH ATTEMPTS, then passed on a re-run of the part (fails the gate): " + ", ".join(blocking))
           if failed: lines.append("FAILED: " + ", ".join(failed))

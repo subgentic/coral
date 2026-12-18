@@ -116,6 +116,42 @@ console.log('suite_order: ok');
         const yml = fs.readFileSync(path.join(import.meta.dirname, '..', '..', '.github', 'workflows', 'cdp-gate.yml'), 'utf8');
         const matrixParts = (yml.match(/name: "part \d+\/(\d+)"/g) || []).length;
         assert.equal(m.parts, matrixParts, `gate_parts.json is for ${m.parts} parts and cdp-gate.yml has ${matrixParts}`);
+        const dp = /DEFAULT_PARTS = (\d+)/.exec(yml);
+        assert.ok(dp && Number(dp[1]) === matrixParts, `cdp-gate.yml's summary DEFAULT_PARTS (${dp && dp[1]}) is its ${matrixParts} matrix parts, or the balance guard skips parts or reads other jobs as parts`);
     }
 }
 console.log('suite_order fixed parts: ok');
+
+// update_gate_parts.mjs --rebalance (task #27634): a new split by each suite's measured time, median over the given runs, and into another
+// number of parts than the runs had. Written to a temp file with --out, so the real gate_parts.json is not touched.
+{
+    const { execFileSync } = await import('node:child_process');
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-rebalance-'));
+    const script = path.join(import.meta.dirname, 'update_gate_parts.mjs');
+    const run = (...a) => execFileSync(process.execPath, [script, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const put = (runName, idx, rows) => { const f = path.join(d, runName, `cdp-${idx}-a1`, 'results.json'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(rows)); return f; };
+    const row = (test, secs, status = 'pass') => ({ test, status, secs: String(secs), attempts: [{ status, secs: String(secs) }] });
+    try {
+        // Two 2-part runs. big is 100 s, 300 s and (median) 100 s; small ones 10 s. A third index (2) is the sequences job: left out.
+        const r1 = [put('r1', 0, [row('big.test.js', 100), row('s1.test.js', 10)]), put('r1', 1, [row('s2.test.js', 10), row('s3.test.js', 10), row('s4.test.js', 10)]), put('r1', 2, [row('seq.test.js', 999)])];
+        const r2 = [put('r2', 0, [row('s1.test.js', 10), row('s2.test.js', 10)]), put('r2', 1, [row('big.test.js', 300), row('s3.test.js', 10), row('s4.test.js', 10)])];
+        const r3 = [put('r3', 0, [row('big.test.js', 100), row('s3.test.js', 10)]), put('r3', 1, [row('s1.test.js', 10), row('s2.test.js', 10), row('s4.test.js', 10)])];
+        const out = path.join(d, 'out.json');
+        run('--rebalance', '--parts', '3', '--from-parts', '2', '--out', out, ...r1, ...r2, ...r3);
+        const m = loadGateParts(out);
+        assert.ok(m && m.parts === 3, 'a 3-part manifest from 2-part runs');
+        assert.deepEqual(Object.keys(m.suites).sort(), ['big.test.js', 's1.test.js', 's2.test.js', 's3.test.js', 's4.test.js'], 'every default-mode suite, and not the sequences job');
+        const others = Object.keys(m.suites).filter(t => t !== 'big.test.js');
+        assert.ok(others.every(t => m.suites[t] !== m.suites['big.test.js']), 'big (median 100 s) has a part to itself: 4 x 10 s fill the other two');
+        // A suite that failed its first attempt is not measured from that run: a 180 s timeout does not count as its time.
+        const r4 = [put('r4', 0, [row('big.test.js', 5), row('s1.test.js', 180, 'fail')]), put('r4', 1, [row('s2.test.js', 5), row('s3.test.js', 5), row('s4.test.js', 5)])];
+        const said = run('--rebalance', '--parts', '2', '--from-parts', '2', '--out', out, ...r4);
+        assert.match(said, /measured 4 of 5 suites/, said);
+        // Freezing reads one run of the same number of parts: mixing runs, or another --from-parts, is refused.
+        assert.throws(() => run('--parts', '2', '--out', out, ...r1, ...r2), /ran in part/);
+        assert.throws(() => run('--parts', '3', '--from-parts', '2', '--out', out, ...r1), /usage/);
+        run('--parts', '2', '--out', out, ...r1);
+        assert.deepEqual(loadGateParts(out).suites, { 'big.test.js': 1, 's1.test.js': 1, 's2.test.js': 2, 's3.test.js': 2, 's4.test.js': 2 }, 'freeze keeps the run\'s own split');
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+    console.log('update_gate_parts rebalance: ok');
+}
