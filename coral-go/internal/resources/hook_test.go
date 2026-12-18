@@ -154,7 +154,7 @@ func TestACallThatReturnsWhileItsWorkRunsKeepsTheSlotUntilTheWorkIsGone(t *testi
 	g.mu.Unlock()
 	g.h.After("s-a", "call-1") // the Bash call itself has returned
 	assert.Equal(t, []string{"Agent A"}, g.holders(), "the slot is not freed while the work runs")
-	g.add(10 * time.Minute)
+	g.add(20 * time.Minute) // 10 of the 30 minutes left: under half, so the sweep renews (a lease with more than half left is left alone, #27680)
 	assert.Equal(t, []string{"Agent A"}, g.holders(), "and its lease is renewed, not lost")
 	st, _ := g.m.Queue().Status("mac-heavy")
 	assert.True(t, st.Holders[0].Lease.After(g.clock().Add(20*time.Minute)), "renewed to a full lease")
