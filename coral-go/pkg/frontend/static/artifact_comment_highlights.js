@@ -1,4 +1,5 @@
 // The highlights: where each comment's quote sits in the drawn text, and the CSS highlights that light it (split out of attachComments, #8379).
+import { originalJSONPreview } from './preview_json.js';
 import { importOnce } from './import_once.js';
 const { locateQuote, indexText } = await importOnce('./artifact_anchor.js');
 
@@ -7,10 +8,25 @@ export function createHighlights({ st, dialog, body, panel, threads, groupOf, re
     const textNodes = () => { const out = []; const w = document.createTreeWalker(body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n); return out; };
     // The index of the drawn text, kept while the text nodes are the ones it was made from (a megabyte takes a while to index, #5255); drawn again when any node was replaced, added, removed or changed in length.
     let docIx = null;
+    let originalIx = null;
     function docIndex() {
         const nodes = textNodes();
         if (docIx && docIx.nodes.length === nodes.length && nodes.every((n, i) => n === docIx.nodes[i] && n.nodeValue.length === docIx.lens[i])) return docIx.ix;
         docIx = { nodes, lens: nodes.map(n => n.nodeValue.length), ix: indexText(nodes) };
+        originalIx = null;
+        const json = originalJSONPreview(body);
+        if (json) {
+            const walker = document.createTreeWalker(json.code, NodeFilter.SHOW_TEXT), parts = [];
+            let length = 0;
+            while (walker.nextNode()) { const node = walker.currentNode; parts.push({ node, start: length }); length += node.nodeValue.length; }
+            const raw = indexText([{ nodeValue: json.raw }]);
+            originalIx = { text: raw.text, at(i) {
+                const offset = json.offsets[raw.at(i).offset];
+                let lo = 0, hi = parts.length - 1;
+                while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (parts[mid].start <= offset) lo = mid; else hi = mid - 1; }
+                return { node: parts[lo].node, offset: offset - parts[lo].start };
+            } };
+        }
         return docIx.ix;
     }
     // Where each comment's quote sits now. Needed when the comments or the document change, not when a comment is made current.
@@ -20,9 +36,10 @@ export function createHighlights({ st, dialog, body, panel, threads, groupOf, re
         const ix = docIndex();
         for (const { c } of threads()) {
             if (c.deleted || !c.anchor || c.anchor.whole || c.anchor.path || groupOf(c) !== 'main') continue; // an anchor with a path is on an agent's diff (#12536): the diff view says when its lines are gone
-            const hit = locateQuote(ix.text, c.anchor);
+            let positions = ix, hit = locateQuote(ix.text, c.anchor);
+            if (!hit && originalIx) { positions = originalIx; hit = locateQuote(originalIx.text, c.anchor); }
             if (!hit) { st.orphan.add(c.id); continue; }
-            const first = ix.at(hit.start), last = ix.at(hit.end - 1);
+            const first = positions.at(hit.start), last = positions.at(hit.end - 1);
             const r = document.createRange();
             r.setStart(first.node, first.offset);
             r.setEnd(last.node, last.offset + 1);
@@ -54,5 +71,5 @@ export function createHighlights({ st, dialog, body, panel, threads, groupOf, re
         highlight();
         render();
     }
-    return { locate, hover, paint, forget: () => { docIx = null; } };
+    return { locate, hover, paint, forget: () => { docIx = null; originalIx = null; } };
 }

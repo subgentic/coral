@@ -1,5 +1,6 @@
 /* Coral artifact rendering for the preview pane (manifests, reports, media, sandboxed HTML) */
 
+import { renderJSONPreview } from './preview_json.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
 import { CORAL_ARTIFACT_URI_RE, resolveArtifactSource, manifestDownload } from './artifact_address.js'; // the two the preview pane needs at once live there (start); the renderer below loads on first use (#17351)
@@ -389,7 +390,8 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             } else {
                 // The shared renderer chooses a language from the extension;
                 // artifact display names such as acceptance_report have none.
-                ctx.renderContent(body, content, isMarkdown ? 'artifact.md' : artifactPath, source.server); // the file's server: a reference in it names a file on that computer (#12373)
+                ctx.renderContent(body, content, isMarkdown ? 'artifact.md' : artifactPath, source.server);
+                if (!isMarkdown && isJSON) renderJSONPreview(body, content); // the file's server: a reference in it names a file on that computer (#12373)
                 if (isMarkdown) importOnce('./preview_find.js').catch(() => {});
             }
         }
