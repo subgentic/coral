@@ -51,6 +51,7 @@ async function controlMenu(row) {
 }
 export function rowKey(e, { letters, area, onJump }) {
     const key = e.key.toLowerCase(), t = e.target;
+    if (!(t instanceof Element)) return false; // a keydown aimed at the document (synthetic, or some focus states) is no row's key (task #27441)
     if (e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
     if (key === 'escape' && area) { const list = t.closest('.ir-list, .dt-box'); const checked = list && [...list.querySelectorAll('input[type="checkbox"]:checked')]; if (checked?.length) { e.preventDefault(); checked.forEach(b => b.click()); return true; } }
     if (letters && key === 'g') { prefix = Date.now(); e.preventDefault(); announce('Go to: I Inbox, A Agents, U Automations, S Skills, Q Queues, N Analytics, D Docs.'); return true; }
