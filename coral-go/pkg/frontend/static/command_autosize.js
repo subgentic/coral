@@ -80,6 +80,7 @@ export function autosizeCommandInput() {
     }
     input.style.height = textHeight(input) + "px"; // with the border a border-box height includes: without it the box was 2 px short of its text
     if (input.offsetHeight === before) return;
+    if (input.offsetHeight > before) chat?._keepGapNow?.();
     if (!chat) fitTerminal(); // the terminal area changed size; refit xterm to it
 }
 

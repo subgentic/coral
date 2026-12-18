@@ -22,7 +22,7 @@ export function keepGap(scroller, box) {
     }, { passive: true });
     // A jump made in code (Send goes to the latest post, #27242) is taken as the reader's place now: its scroll event can come after the box changed height and, not at the bottom, be ignored, so the old place came back.
     scroller._keepGapJumped = () => { h = scroller.clientHeight; hb = box.offsetHeight; top = scroller.scrollTop; pinned = scroller.scrollHeight - top - h < 2; };
-    scroller._keepGap = new ResizeObserver(() => {
+    const apply = () => {
         const n = scroller.clientHeight, nb = box.offsetHeight, nw = scroller.clientWidth;
         // a new width reflows every message and the box: the place kept at the old width means nothing now, and the chat's pin keeps the reader's place across it (task #27252)
         if (nw !== w) { if (nw) { w = nw; h = n; hb = nb; top = scroller.scrollTop; pinned = scroller.scrollHeight - top - n < 2; } return; }
@@ -36,7 +36,9 @@ export function keepGap(scroller, box) {
         else top = scroller.scrollTop; // not moved: where it is now, in the new height
         h = n; hb = nb;
         if (isPhoneLayout()) top = scroller.scrollTop;
-    });
+    };
+    scroller._keepGapNow = apply; // the box calls it in the same task it sets its new height, so the chat moves in that frame, not the next (#27805)
+    scroller._keepGap = new ResizeObserver(apply);
     scroller._keepGap.observe(scroller); scroller._keepGap.observe(box);
 }
 keepGap(document.getElementById('live-history-messages'), document.getElementById('command-input')); // the agent chat: loaded the first time its box changes size in chat mode (command_autosize.js)
