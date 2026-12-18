@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/subgentic/coral/internal/background"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/consoletest"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
 )
@@ -51,7 +51,7 @@ func newGrantRig(t *testing.T) *grantRig {
 	require.NoError(t, err)
 	for _, dir := range []string{repo, other} {
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "first"}} {
-			cmd := exec.Command("git", args...)
+			cmd := consoletest.HiddenCommand("git", args...)
 			cmd.Dir = dir
 			out, err := cmd.CombinedOutput()
 			require.NoError(t, err, string(out))

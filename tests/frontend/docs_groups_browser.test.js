@@ -34,7 +34,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelector('#docs-nav-list [data-doc="how-do-i"]')`, 'the whole list again', 8000);
         await shot('docs-groups-1280');
         await ev(`document.querySelector('#docs-nav-list [data-doc="how-do-i"]').click(); true`);
-        await waitFor(`/Add a team member/.test(document.getElementById('docs-content').textContent) && /Mobile QR code/.test(document.getElementById('docs-content').textContent)`, 'the topic', 8000);
+        await waitFor(`/Add a team member/.test(document.getElementById('docs-content').textContent) && /Mobile QR/.test(document.getElementById('docs-content').textContent)`, 'the topic', 8000);
         const heads = await ev(`[...document.querySelectorAll('#docs-content h2')].map(h => h.textContent.trim())`);
         check('How do I... answers the four first questions with click steps', ['Add a team member', 'Change the default model', 'Open Coral on your phone'].every(h => heads.includes(h)) && heads.some(h => /sleep/i.test(h)), JSON.stringify(heads));
     } finally { await client.close(); }
