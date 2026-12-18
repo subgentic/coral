@@ -7,7 +7,7 @@ import { loadHighlight } from './vendor_loader.js';
 import { note, currentRoute } from './nav.js';
 import { registerGroupSource, groupHeaderHtml, isGroupFolded, unfoldGroup, syncPaneGroupToggle, refreshGroupTable, openFirstGroupTable, setBackLink } from './sidebar_groups.js';
 import { onViewShown } from './view_switch.js';
-import { isPhoneLayout } from './phone_layout.js';
+import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 import { foldWayBack } from './way_back.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
@@ -209,10 +209,34 @@ export async function showDocsTab() {
 
 /** A phone's way back is on the title's line (#7751, the way every page has it, #7734): the button moves in front of the document's own heading, which is its title, and the pair share a row (way_back.js).
  *  The page redraws the document by replacing everything in it, which takes the button with it: it goes back to the toolbar then (a wide screen's, where css hides it). */
-let phoneBack = null;
+let phoneBack = null, phoneTools = null;
+// Keep DOM order and keyboard order together. Moving a focused native radio
+// between the toolbar and the phone bar must not drop its keyboard focus.
+function moveDocTool(node, parent, before = null) {
+    if (node.parentNode === parent && node.nextSibling === before) return;
+    const focus = node.contains(document.activeElement) ? document.activeElement : null;
+    parent.insertBefore(node, before);
+    focus?.focus({ preventScroll: true });
+}
+function restoreDocTools() {
+    if (!phoneTools) return;
+    const { field, note, copy, toolbar } = phoneTools;
+    moveDocTool(field, toolbar);
+    moveDocTool(copy, toolbar, field);
+    moveDocTool(note, toolbar.parentElement, toolbar.nextSibling);
+}
 function keepPhoneBack(content) {
     if (phoneBack) return;
     phoneBack = document.getElementById('docs-phone-back');
+    phoneTools = { field: document.getElementById('docs-audience'), note: document.getElementById('docs-audience-note'), copy: document.getElementById('docs-copy-agent-line'), toolbar: document.querySelector('#docs-page .docs-toolbar') };
+    window.matchMedia(PHONE_QUERY).addEventListener('change', () => {
+        restoreDocTools();
+        document.getElementById('docs-back')?.after(phoneBack);
+        const row = content.querySelector('.phone-title-row');
+        if (row) row.replaceWith(...row.childNodes);
+        titleRow(content);
+        syncPhonePage();
+    });
     new MutationObserver(() => { if (phoneBack && !phoneBack.isConnected) document.getElementById('docs-back')?.after(phoneBack); }).observe(content, { childList: true });
 }
 function titleRow(content) {
@@ -220,6 +244,10 @@ function titleRow(content) {
     const title = content.querySelector('h1');
     if (!phoneBack || !isPhoneLayout() || !title || title.parentElement !== content) return;
     title.before(phoneBack); foldWayBack(content, '#docs-phone-back', 'h1');
+    const row = title.parentElement;
+    moveDocTool(phoneTools.field, row);
+    moveDocTool(phoneTools.note, content, row.nextSibling);
+    moveDocTool(phoneTools.copy, content.parentElement, content.nextSibling);
 }
 
 /** On a phone the list is the page and an open document is the screen after it (data-phone-item, docs.css). */
@@ -367,6 +395,7 @@ export async function selectDoc(name, { noteRoute = true, focusHeading = false, 
     if (!content) return;
 
     document.getElementById('docs-view').scrollTop = 0;
+    restoreDocTools(); // these persistent controls must survive replacing the article
     content.innerHTML = emptyHtml('Loading\u2026');
 
     const doc = await fetchDocContent(name, mode);
