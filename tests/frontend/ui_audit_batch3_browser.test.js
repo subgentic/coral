@@ -35,7 +35,7 @@ const { coralReady } = require('./helpers/wait');
                 const more = await ev(`fetch('/api/agent-docs/settings-system').then(r=>r.text())`);
                 assert.match(more, /any other program running as you, can find that socket/, 'the access warning stays whole in Docs');
                 assert.match(more, /macOS: with pty/); assert.match(more, /Linux: with pty/);
-                assert.equal(await ev(`${RADIO_ROW}.querySelector('a.sv-learn').getAttribute('href')`), '/docs/settings-system');
+                assert.equal(await ev(`${RADIO_ROW}.querySelector('a.sv-learn').getAttribute('href')`), '/docs/settings-system?audience=agent'); // Learn more opens the Agent view of the topic (1d52a7e0f7, docs_answer.js)
                 const wake = await ev(`(() => { const a = document.getElementById('tb-autowake-on').closest('.sv-row'); if (a.hidden) return null; const c = document.getElementById('tb-autowake-on').getBoundingClientRect(), r = a.getBoundingClientRect(); return { fromEdge: Math.round(r.right - c.right), first: a.firstElementChild.tagName === 'DIV' && /Wake agents/.test(a.firstElementChild.textContent) ? 'SPAN' : a.firstElementChild.tagName }; })()`);
                 if (wake) assert.ok(wake.fromEdge < 12 && wake.first === 'SPAN', 'Wake agents after a restart: the label first, its switch at the far end like every other row (#7636): ' + JSON.stringify(wake));
                 await shot('terminal-short', w);
