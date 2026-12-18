@@ -27,7 +27,7 @@
 .chat-status-bar:focus { outline: none; }
 .chat-status-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-status-label { font-weight: var(--fw-strong); color: var(--text-primary); }
-.chat-status-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.chat-status-meta { font-variant-numeric: tabular-nums; }
 /* The switch, one place both ways (task #26742, Option A v2): in the chat ">_ Terminal" always shows as quiet text, a bordered button on hover, keyboard focus or a tap,
    with no shift (its border is there, transparent, at rest); in the terminal "Chat" the same way (the Operator 09:11Z, on the review file), always shown: the way back. The page's 32 px control (44 on touch), the 28 px face drawn inside. */
 :is(.chat-status-terminal, .desktop-team-page) { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; min-width: 32px; margin: 0; padding: 0;
@@ -43,6 +43,13 @@
     .chat-status-bar { gap: 6px; }
     .chat-status-face { padding: 0 7px; gap: 4px; }
     :is(.chat-status-terminal, .desktop-team-page) { min-height: 44px; min-width: 44px; }
+}
+
+/* Keep the clock and both facts visible on narrow chats. Only the trailing step is clipped. */
+@media (max-width: 480px) {
+    .chat-status-bar[data-state="working"] { gap: 4px; padding-inline: 6px; }
+    .chat-status-bar[data-state="working"] .chat-status-stat { padding-inline: 3px; font-size: var(--fs-sm); }
+    .chat-status-bar[data-state="working"] .chat-status-face { padding-inline: 3px; }
 }
 
 /* Working: three pulsing dots; not working, nothing */

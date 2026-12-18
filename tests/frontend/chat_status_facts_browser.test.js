@@ -15,7 +15,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
     const problems = [];
     const shot = async n => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(`${SHOTS}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     // the session's facts, then the bar drawn again from them
-    const facts = (pct, extra = {}) => ev(`(async () => { const st = (await import(${S} + 'state.js')).state; Object.assign(st.currentSession, { context_pct: ${pct}, context_window: 200000, model: 'claude-sonnet-4', agent_type: 'claude', name: 'sl' }, ${JSON.stringify(extra)}); (await import(${S} + 'chat_status_bar.js')).syncStatusBar(${C}, st.currentSession); await ${frames}; return true; })()`);
+    const facts = (pct, extra = {}) => ev(`(async () => { const st = (await import(${S} + 'state.js')).state; st.liveSessions = [{ ...st.currentSession, context_pct: ${pct}, context_window: 200000, model: 'claude-sonnet-4', agent_type: 'claude', name: 'sl', ...${JSON.stringify(extra)} }]; (await import(${S} + 'chat_status_bar.js')).syncStatusBar(${C}, st.currentSession); await ${frames}; return true; })()`);
     const read = () => ev(`(() => { const b = document.getElementById('chat-status-bar'), c = ${C}; if (!b) return null; const vis = e => e && !e.hidden && e.getClientRects().length > 0, box = e => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; };
         const ctx = b.querySelector('.chat-status-ctx'), sh = b.querySelector('.chat-status-shells'), t = b.querySelector('.chat-status-terminal'), pop = b.querySelector('.chat-status-pop');
         return { h: Math.round(b.getBoundingClientRect().height), chatH: c.clientHeight, ctx: vis(ctx) ? { text: ctx.textContent, level: ctx.dataset.level, ...box(ctx), color: getComputedStyle(ctx).color } : null, shells: vis(sh) ? { text: sh.textContent, ...box(sh) } : null,
@@ -87,6 +87,13 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 if (pct === 86) await shot(`chat-facts-${w}-${theme}-warn`);
             }
             if (new Set(Object.values(colours)).size !== 3) problems.push(`${at}ok, warn and full are not three colours: ${JSON.stringify(colours)}`);
+            // Usage may clear and the agent type may arrive after selection.
+            await ev(`T.state.currentSession.agent_type = null; true`);
+            await facts(null, {agent_type: null});
+            f = await read();
+            if (f.ctx || f.shells) problems.push(at + 'the previous facts stayed after the session data cleared');
+            await facts(62);
+            await waitFor(`!document.querySelector('#chat-status-bar .chat-status-shells').hidden`, at + 'shells read when Claude becomes known', 5000);
             // the shells end: the fact goes, nothing else moves
             await ev(`window.__jobs = window.__jobs.map(j => ({ ...j, status: 'stopped', exit_code: 0, ended_at: new Date().toISOString() })); true`);
             await ev(`(async () => { const st = (await import(${S} + 'state.js')).state, b = document.getElementById('chat-status-bar'); clearInterval(b._shellTimer); b._shellKey = null; (await import(${S} + 'chat_status_bar.js')).syncStatusBar(${C}, st.currentSession); return true; })()`);

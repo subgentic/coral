@@ -2,7 +2,7 @@
  * "N shells" (the agent's running background shells; none, nothing; a tap lists them with a link to the Info tab) and "Waiting · <what>" while the agent is parked on a wait. Quiet text at rest.
  * Every word from the agent is a text node; the popover is one small dialog under the bar's own button, closed by Escape, a tap outside, or the same button. */
 import { state } from './state.js';
-import { serverFetch, currentServer } from './server_base.js';
+import { serverFetch, sessionServer } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { modelName } from './model_labels.js';
 import { getCachedAgentAvailability } from './team_availability.js';
@@ -51,11 +51,11 @@ function openPop(button, title, build) {
 }
 const infoLink = () => { const b = el('button', 'chat-status-pop-link', 'Open Info →'); b.type = 'button'; b.addEventListener('click', () => { closePop(); window.switchAgenticTab?.('info', 'top'); }); return b; };
 
-function ctxPop(bar) {
-    const s = state.currentSession || {}, pct = Number(s.context_pct), win = Number(s.context_window) || 0;
+function ctxPop(s) {
+    const pct = Number(s.context_pct), win = Number(s.context_window) || 0;
     return pop => {
         pop.append(el('h4', 'chat-status-pop-title', pct >= 100 ? 'Context window · full' : `Context window · ${Math.round(pct)}%`));
-        if (win) { const used = Math.round(win * Math.min(pct, 100) / 100), model = modelName(s.agent_type, s.model, currentServer()); pop.append(el('p', 'chat-status-pop-line', `${formatTokens(used)} / ${formatTokens(win)} tokens${model ? ` (${model})` : ''}`)); }
+        if (win) { const used = Math.round(win * Math.min(pct, 100) / 100), model = modelName(s.agent_type, s.model, sessionServer(s)); pop.append(el('p', 'chat-status-pop-line', `${formatTokens(used)} / ${formatTokens(win)} tokens${model ? ` (${model})` : ''}`)); }
         pop.append(el('p', 'chat-status-pop-line chat-status-pop-quiet', headroom(pct)));
         const row = el('div', 'chat-status-pop-actions'), ins = el('button', 'btn btn-small', 'Insert /compact'); ins.type = 'button';
         ins.addEventListener('click', () => { const box = document.getElementById('command-input'); closePop(); if (!box) return; box.value = '/compact'; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); }); // the person sends it: nothing is sent from here
@@ -85,24 +85,29 @@ function setFact(button, text, level) {
 /** Draw the facts of `session` into `bar`'s `.chat-status-facts` (the buttons are made by the bar). Called on every sync of the bar. */
 export function syncFacts(bar, session) {
     const ctx = bar.querySelector('.chat-status-ctx'), shells = bar.querySelector('.chat-status-shells');
-    const pct = session && session.context_pct, known = pct !== null && pct !== undefined && Number.isFinite(Number(pct));
+    // The selected chat holds identity. The list carries live usage, including explicit nulls after /compact.
+    const sid = session?.session_id, server = sessionServer(session);
+    const row = sid && state.liveSessions?.find(s => s.session_id === sid && sessionServer(s) === server);
+    const usage = row && 'context_pct' in row ? row : session;
+    const pct = usage?.context_pct, known = pct !== null && pct !== undefined && Number.isFinite(Number(pct));
     setFact(ctx, known ? ctxWords(Number(pct)) : '', known ? ctxLevel(Number(pct)) : '');
-    if (known) ctx.onclick = () => openPop(ctx, 'Context window', ctxPop(bar));
-    const jobs = bar._jobs || [], n = jobs.filter(running).length;
+    if (known) ctx.onclick = () => openPop(ctx, 'Context window', ctxPop(usage));
+    const type = row?.agent_type || session?.agent_type, name = row?.name || session?.name;
+    const key = JSON.stringify([server, sid, type, name]);
+    const n = bar._shellKey === key ? (bar._jobs || []).filter(running).length : 0;
     setFact(shells, n ? `${n} shell${n === 1 ? '' : 's'}` : '');
     shells.onclick = () => { openPop(shells, 'Background shells', shellsPop(bar._jobs || [])); if (popFor === shells) bar._shellRead?.(true); }; // a tap reads the shells once more, so it shows a shell that started or ended since the 30 s beat (task #26858)
     // the beat that reads the shells: only for the sessions whose route exists (a claude, codex or agy agent, on this computer or another), one read every 30 s while the chat shows (6 s made an idle page 10 requests a minute, over the idle-requests guard, task #26851)
-    const sid = session?.session_id, key = `${sid}`;
     if (bar._shellKey === key) return;
     clearInterval(bar._shellTimer); bar._shellKey = key; bar._jobs = []; bar._shellRead = null; closePop();
-    if (!sid || !SHELL_TYPES.includes(session.agent_type)) return; // a computer reached through Coral Hub or a registered remote answers the same route (task #26976)
+    if (!sid || !name || !SHELL_TYPES.includes(type)) return; // a computer reached through Coral Hub or a registered remote answers the same route (task #26976)
     let busy = false, again = false; // one read at a time for this agent; a tap while one is out reads once more after it, so its answer is from after the tap
     const read = async (tap = false) => {
         if (busy) { again ||= tap; return; }
         if (!bar.isConnected || bar._shellKey !== key || document.hidden) return;
         busy = true;
         try {
-            const r = await serverFetch(currentServer(), `/api/sessions/live/${encodeURIComponent(session.name)}/background-jobs?session_id=${encodeURIComponent(sid)}`), answer = r.ok ? await r.json() : null;
+            const r = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(name)}/background-jobs?session_id=${encodeURIComponent(sid)}`), answer = r.ok ? await r.json() : null;
             if (bar._shellKey !== key || !Array.isArray(answer?.jobs)) return;
             bar._jobs = answer.jobs.filter(j => Number.isSafeInteger(j.id) && j.id > 0);
             const btn = bar.querySelector('.chat-status-shells'), live = bar._jobs.filter(running), ids = live.map(j => j.id).join();
