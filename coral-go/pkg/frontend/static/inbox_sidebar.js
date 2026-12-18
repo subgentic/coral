@@ -1137,7 +1137,7 @@ function refreshGoals(force = true) {
     if (_goalsReading) return _goalsReading; // one in flight: whoever asks during it gets it
     if (!force && (document.hidden || isPaused() || state.inboxFresh(['goals', 'skills'], _goalsAt, goalsGap()))) return null; // the goals read takes the waiting skills too (readGoals)
     _goalsAt = Date.now();
-    _goalsReading = readGoals().then(ok => { _goalsFails = ok ? 0 : Math.min(_goalsFails + 1, 8); }, () => { _goalsFails = Math.min(_goalsFails + 1, 8); }).then(() => { if (_goalsFails) state.inboxFailed?.(['goals', 'skills']); }).finally(() => { _goalsReading = null; if (group === 'goals') renderInboxNav(true); });
+    _goalsReading = readGoals().then(ok => { _goalsFails = ok ? 0 : Math.min(_goalsFails + 1, 8); }, () => { _goalsFails = Math.min(_goalsFails + 1, 8); }).then(() => { if (_goalsFails) state.inboxFailed?.(['goals', 'skills']); }).finally(() => { _goalsReading = null; if (group === 'goals' && _goalsFails) renderInboxNav(true); }); // a read that went through drew at its end (readGoals); only a failed one draws again, for its failed state: two draws in one task were a 200 ms task on Windows CI (task #27652)
     return _goalsReading;
 }
 document.addEventListener('coral:team-removed', e => { // Remove team: its closed-goal rows and goals leave the Inbox now, not at the next read, which would list a Reopen for a team that is gone (#16895)
