@@ -30,7 +30,8 @@ function activityReady() {
 const KEY='coral-desktop-agent-view', folds=new Set();
 // The fold's chevron is drawn the size of the menu's dots (MORE_DOTS_SVG), so the two sit on one line (the Operator on task #26605: the text › sat lower than ⋯)
 const chev=d=>`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`,CHEV_RIGHT=chev('M9 5l7 7-7 7'),CHEV_DOWN=chev('M5 9l7 7 7-7');
-let teams=new Map(), shown=[], current=null, renderedHTML=null, revealedMember=null;
+let teams=new Map(), shown=[], current=null, renderedHTML=null, revealedMember=null, quietMember=null; // quietMember: the selection a team click or a fold made, which the reveal must not answer by opening its team (task #27870)
+const memberOf=s=>s?.type==='live'&&!state.selectedTeam&&!state.atWelcome?sessionServer(s)+':'+s.session_id:null; // the selected agent the reveal has seen
 const attention=new Map(), pendingAttention=new Set();
 const blocked=key=>loadedModule('./inbox_sidebar.js')?.teamBlockedCount(key)||0; // the row's bar and words: only what an agent is blocked on (task #27118); the header bar keeps the tab's count
 function refreshAttention(){for(const t of teams.values()){if(pendingAttention.has(t.key)||Date.now()-(attention.get(t.key)?.at||0)<30000)continue;pendingAttention.add(t.key);importOnce('./inbox_sidebar.js').then(m=>m.refreshTeamNeedsCount(t.key)).then(count=>{attention.set(t.key,{...count,at:Date.now()});if(enabled())syncDesktopTeams();}).catch(()=>attention.set(t.key,{at:Date.now(),value:0})).finally(()=>pendingAttention.delete(t.key));}}
@@ -74,8 +75,8 @@ export function syncDesktopTeams(rows=shown){shown=rows;const place=document.que
      const error='<li class="notice notice-error" role="alert">Could not load team counts. <button type="button" class="btn btn-small" data-on-click="desktop-teams-retry">Retry</button></li>';if(list.innerHTML!==error)list.innerHTML=error;renderedHTML=null;syncHeader(null);
      return true;
  }const compare=getListComparator();if(compare)rows=[...rows].sort(compare);build(rows);
- const selected=state.currentSession, memberId=selected?.type==='live'&&!state.selectedTeam&&!state.atWelcome?sessionServer(selected)+':'+selected.session_id:null;
- if(memberId!==revealedMember){revealedMember=memberId;const key=selected&&sessionTeamKey(selected);if(memberId&&!orch(selected)&&teams.has(key))folds.add(key);} // a jump opens its team; shared status_groups reveals and scrolls the selected row
+ const selected=state.currentSession, memberId=memberOf(selected);
+ if(memberId!==revealedMember){revealedMember=memberId;const key=selected&&sessionTeamKey(selected),quiet=memberId&&memberId===quietMember;if(quiet)quietMember=null;if(memberId&&!quiet&&!orch(selected)&&teams.has(key))folds.add(key);} // a jump opens its team (search, a notification); a team click and a fold mark their own selection as seen first, so they never re-open it (task #27870); shared status_groups reveals and scrolls the selected row
  refreshAttention();
  const AT=loadedModule('./active_teams.js');if(!AT)importOnce('./active_teams.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{}); // the Agents list's own active-teams rule: the teams of only asleep agents are one folded Asleep row (task #26576)
  const draw=own=>{
@@ -94,8 +95,8 @@ export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTe
 registerActions({
     'desktop-teams-retry':()=>{activityFailed=false;syncDesktopTeams();},
     'desktop-team-view':el=>{browserLocal.set(KEY,el.dataset.desktopView);redrawLiveList();},
-    'desktop-team-open':el=>{const k=el.dataset.team,t=teams.get(k);loadedModule('./active_teams.js')?.clearSlept?.(k);syncDesktopTeams();const a=t&&(t.lead||t.agents.find(s=>!s.sleeping));if(a)return window.selectLiveSession?.(a.name,a.agent_type,a.session_id||'',sessionServer(a));}, // the team's name expands the team and opens its Orchestrator by role (else the first awake agent), not the row order or a pin (task #27802); the chevron alone folds. Only the icon opens the Team page (task #27667). Same action name: team_order.js finds the row by it
-    'desktop-team-fold':el=>{const k=el.dataset.team;folds.has(k)?folds.delete(k):folds.add(k);syncDesktopTeams();},
+    'desktop-team-open':el=>{const k=el.dataset.team,t=teams.get(k);loadedModule('./active_teams.js')?.clearSlept?.(k);syncDesktopTeams();const a=t&&(t.lead||t.agents.find(s=>!s.sleeping));if(a){quietMember=sessionServer(a)+':'+a.session_id;return window.selectLiveSession?.(a.name,a.agent_type,a.session_id||'',sessionServer(a));}}, // the team's name opens its Orchestrator by role (else the first awake agent) and never expands the team, a team with no Orchestrator included (#27857, task #27870 R1b), not the row order or a pin (task #27802); the chevron alone folds. Only the icon opens the Team page (task #27667). Same action name: team_order.js finds the row by it
+    'desktop-team-fold':el=>{const k=el.dataset.team,m=memberOf(state.currentSession);if(m!==revealedMember)quietMember=m;folds.has(k)?folds.delete(k):folds.add(k);syncDesktopTeams();}, // a fold sticks: a selection the reveal has not seen yet must not re-open the team on this redraw (task #27870 R1a)
     'desktop-team-page':el=>{loadedModule('./active_teams.js')?.clearSlept?.(el.dataset.team);return openPage(el.dataset.team);},
     'desktop-team-needs':()=>current&&openPage(current.key,'needs')
 });
