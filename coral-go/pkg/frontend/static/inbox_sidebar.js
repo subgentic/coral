@@ -586,12 +586,12 @@ function inboxNeedsToolbar() {
         for (const [key, label, n] of [['you', 'Waiting on you', mine], ['agent', 'Waiting on an agent', theirs]]) {
             const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && loading ? 'Loading…' : key === 'you' && moreReviews ? `${n}+` : String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); // Keep the label exact and separate the count in plain text as well as in the flex layout.
             b.append(DT.el('span', 'inbox-needs-tab-label', label), ' ', count);
+            if (!(key === 'you' && loading)) b.setAttribute('aria-label', `${label}, ${count.textContent} ${n === 1 ? 'item' : 'items'}`); // the badge alone says the count; the name says what it counts
             b.addEventListener('click', () => setNeedsTab(key)); bar.append(b);
         }
         (node.querySelector(':scope > .list-bar-search-row') || node).prepend(bar); // on the heading's line, as the mock draws it; the heading itself stays for a screen reader
     }
 
-    if (!loading && mine) node.querySelector('[data-needs-tab="you"]').append(' total');
     if (needsFilters.team && !activeNeedsTeam) { const n = DT.el('p', 'goals-note inbox-filter-note', `Filtered by team: ${needsFilters.team} `), c = DT.el('button', 'btn', 'Clear'); c.type = 'button'; c.setAttribute('aria-label', `Clear the team filter: ${needsFilters.team}`); c.addEventListener('click', () => { needsFilters = { ...needsFilters, team: '', server: '' }; persistNeedsFilters(); renderInboxNav(true); }); n.append(c); node.append(n); } /* a team filter kept from last time says so above the list (walk 15 M2, #15259) */
     if (!node.querySelector('.inbox-copy-for-agent')) {
         node.querySelectorAll('.needs-more').forEach(e => e.remove());

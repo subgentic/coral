@@ -55,8 +55,9 @@ const BASE = require('./test_base').BASE;
                         total:host.querySelector('[data-needs-tab=you]')?.textContent, overflow:host.scrollWidth-host.clientWidth };
                 })()`);
                 if ((selector === '#team-panel-needs' && !state.status?.includes('1 unread, 13 in the list')) || state.count !== 1 || !state.highlighted || state.label !== 'Unread' || !state.first?.includes('Harbor launch plan') ||
-                    !state.total?.includes('13 total') || state.overflow > 1 || (width === 1280 && !state.summary?.includes('1 unread')))
+                    !state.total?.includes('13') || /total/.test(state.total) || state.overflow > 1 || (width === 1280 && !state.summary?.includes('1 unread')))
                     failures.push({ width, selector, state });
+                const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/needs-tab-${selector.replace(/\W+/g, '')}-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } // the Waiting on you tab, for the before/after shots (#27641)
             };
             await check('#team-panel-needs');
             await ev(`(async()=>{window.switchNavTab('hub-inbox'); await (await import((window.__coralStatic||'/static/')+'inbox_tab.js')).selectInboxTab('needs'); return true;})()`);
