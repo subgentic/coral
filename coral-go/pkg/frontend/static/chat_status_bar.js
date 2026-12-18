@@ -1,6 +1,6 @@
 /* The chat's live status line (task #26640, the Operator's Option B of task #26626's mock: "no jumping in chat").
- * One fixed 44 px line docked above the message box, outside the scrolling chat. Working, it shows the pulsing dots, elapsed time and current step.
- * The time’s tooltip gives the step count. It is the same height in every state, so a turn starting, growing or ending never
+ * One fixed 44 px line docked above the message box, outside the scrolling chat. Working, it shows the pulsing dots, "Working…" and the current step.
+ * Hovering, focusing or tapping "Working…" shows the live elapsed time (and step count) in a tooltip. It is the same height in every state, so a turn starting, growing or ending never
  * changes the chat's height. While the agent works, the turn's steps stay out of the chat (no group that grows or rolls up under the reader): they show when the
  * turn ends, or above a reply the agent writes mid-turn. No terminal tail (the Operator: "we already have the online information"): Terminal opens the agent's
  * own terminal. A screen reader hears the line on a step change only, politely; the time and the dots are hidden from it. */
@@ -61,27 +61,48 @@ function barFor(container) {
     bar = document.createElement('div');
     bar.id = 'chat-status-bar';
     bar.className = 'chat-status-bar';
-    bar.tabIndex = -1; // a tap on the line (a phone has no hover) shows its Terminal button (task #26742)
     bar.innerHTML = `<span class="chat-status-dot" aria-hidden="true"><i></i><i></i><i></i></span>`
-        + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-meta" aria-hidden="true"></span><span class="chat-status-step"></span></span>`
+        + `<span class="chat-status-text"><button type="button" class="chat-status-label" aria-describedby="chat-status-time-tip" aria-expanded="false" hidden></button><b class="chat-status-wait-label" aria-hidden="true" hidden></b><span class="chat-status-step" aria-hidden="true"></span></span>`
+        + `<span id="chat-status-time-tip" class="chat-status-time-tip" role="tooltip" hidden></span>`
         // the facts (task #26754, mock v3): context use and running shells, quiet text; each a button for its small popover (chat_status_facts.js draws them)
         + `<span class="chat-status-facts"><button type="button" class="chat-status-stat chat-status-shells" aria-haspopup="dialog" aria-expanded="false" hidden></button><button type="button" class="chat-status-stat chat-status-ctx" aria-haspopup="dialog" aria-expanded="false" hidden></button></span>`
         // one switch in one place, both ways (the Operator, task #26742: "if people click terminal, they won't know how to get back"): Terminal in the chat, Chat in the terminal
         + `<button type="button" class="chat-status-terminal" data-coral-hook="live-view-switch" data-on-click="terminal-view-open" aria-pressed="false"><span class="chat-status-face chat-status-to-terminal"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 5 6.5 8 3.5 11"/><line x1="8" y1="11" x2="12.5" y2="11"/></svg>Terminal</span><span class="chat-status-face chat-status-to-chat"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</span></button>`
         + `<span class="chat-status-said sr-only" role="status" aria-live="polite" aria-atomic="true"></span>`;
     container.after(bar); // under the chat, in its column: the chat's own height is what never changes
+    const labelBtn = bar.querySelector('.chat-status-label'), tip = bar.querySelector('#chat-status-time-tip');
+    let tipHover = false, tipFocus = false, tipPinned = false, tipDismissed = false, pointerDownOnLabel = false;
+    const outsideTip = e => { if (!labelBtn.contains(e.target) && !tip.contains(e.target)) { tipPinned = false; tipFocus = false; tipDismissed = false; syncTip(); } };
+    const onTipKey = e => { if (e.key === 'Escape' && !tip.hidden) { e.stopPropagation(); tipDismissed = true; tipPinned = false; tipFocus = false; syncTip(); } };
+    const syncTip = (working = bar.dataset.state === 'working') => {
+        if (!working) { tipHover = false; tipFocus = false; tipPinned = false; tipDismissed = false; }
+        const open = working && !tipDismissed && (tipHover || tipFocus || tipPinned);
+        tip.hidden = !open;
+        labelBtn.setAttribute('aria-expanded', String(open));
+        document.removeEventListener('pointerdown', outsideTip, true);
+        document.removeEventListener('keydown', onTipKey, true);
+        if (open) { document.addEventListener('pointerdown', outsideTip, true); document.addEventListener('keydown', onTipKey, true); }
+    };
+    const onEnter = e => { if (e.pointerType !== 'touch') { tipHover = true; tipDismissed = false; syncTip(); } };
+    const onLeave = e => { if (e.pointerType !== 'touch') { tipHover = !!(e.relatedTarget && (labelBtn.contains(e.relatedTarget) || tip.contains(e.relatedTarget))); if (!tipHover) tipDismissed = false; syncTip(); } };
+    labelBtn.addEventListener('pointerenter', onEnter); labelBtn.addEventListener('pointerleave', onLeave);
+    tip.addEventListener('pointerenter', onEnter); tip.addEventListener('pointerleave', onLeave);
+    labelBtn.addEventListener('pointerdown', () => { pointerDownOnLabel = true; });
+    labelBtn.addEventListener('pointerup', () => { setTimeout(() => { pointerDownOnLabel = false; }, 0); });
+    labelBtn.addEventListener('pointercancel', () => { pointerDownOnLabel = false; });
+    labelBtn.addEventListener('focus', () => { if (!pointerDownOnLabel) { tipFocus = true; tipDismissed = false; syncTip(); } });
+    labelBtn.addEventListener('blur', () => { tipFocus = false; tipDismissed = false; syncTip(); });
+    labelBtn.addEventListener('click', () => { pointerDownOnLabel = false; tipPinned = !tipPinned; tipDismissed = !tipPinned && tipHover; if (!tipPinned) tipFocus = false; syncTip(); });
+    bar._syncTip = syncTip;
     const wrapper = document.getElementById('capture-wrapper');
     const pressed = () => {
         const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode');
         const b = bar.querySelector('.chat-status-terminal');
         b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal';
-        if (b.getAttribute('aria-pressed') !== String(term) && document.activeElement === bar) bar.blur();
         b.setAttribute('aria-pressed', String(term));
         b.setAttribute('data-on-click', term ? 'chat-status-switch' : 'terminal-view-open');
         setTerminalToggleHint(b, term ? 'Chat view: read and send messages' : 'Terminal view: what the agent sees, live');
     };
-    // A click in WebKit (the Mac app, a phone) leaves the focus on the line, not the button; the line's :focus draws the face as a button, so once the view has
-    // changed the line lets it go, or the new face stays highlighted at rest (task #26825). The keyboard's focus on the button itself stays.
     pressed();
     // Terminal is the prompt cards' terminal-view-open (the keyboard goes into the terminal, its leave key said); the chat's place is kept first, as the chat hides
     bar.addEventListener('click', e => { const c = document.getElementById('live-history-messages'); if (e.target.closest('[data-on-click="terminal-view-open"]') && c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll }; });
@@ -105,15 +126,19 @@ function draw(bar, container, session) {
     if (working) bar._turn = { since, steps, secs };
     else bar._turn = null;
     bar.dataset.state = working ? 'working' : 'idle';
-    // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working…" with the time then the step
+    // not working, the line says nothing (the Operator, task #26742: "We don't need the task assigned idle"); working, "Working… · <step>" with live elapsed time in the tooltip on hover/focus/tap (task #27820)
     const waits = !working && bar._waits ? bar._waits(session) : ''; // parked on an explicit wait (a task, a commit, a board message): "Waiting · task #42"; idle with none says nothing
-    const label = working ? 'Working…' : waits ? 'Waiting' : '', detail = working ? step : waits;
-    const meta = working && secs >= 5 ? ` ${elapsedText(secs)}` : '';
+    const detail = working ? step : waits;
     const set = (sel, text) => { const el = bar.querySelector(sel); if (el.textContent !== text) el.textContent = text; };
-    set('.chat-status-label', label);
+    const labelBtn = bar.querySelector('.chat-status-label'), waitEl = bar.querySelector('.chat-status-wait-label');
+    labelBtn.hidden = !working;
+    set('.chat-status-label', working ? 'Working…' : '');
+    waitEl.hidden = !waits;
+    set('.chat-status-wait-label', waits ? 'Waiting' : '');
     set('.chat-status-step', detail ? ` · ${detail}` : '');
-    set('.chat-status-meta', meta);
-    bar.querySelector('.chat-status-meta').title = meta && steps ? `${steps} step${steps === 1 ? '' : 's'}` : '';
+    const tipText = working ? (steps ? `${elapsedText(secs)} · ${steps} step${steps === 1 ? '' : 's'}` : elapsedText(secs)) : '';
+    set('#chat-status-time-tip', tipText);
+    bar._syncTip?.(working);
     // said on a change of step, never on the clock; not when the turn ends (chat_announce.js says the reply then)
     const said = working ? (step ? `Working: ${step}` : 'Working') : waits ? `Waiting: ${waits}` : ''; // emptied when it ends (an empty region says nothing), so the next turn's Working is said again
     if (bar._said !== said) { bar._said = said; set('.chat-status-said', said); }
