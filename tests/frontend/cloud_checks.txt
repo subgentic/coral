@@ -537,3 +537,4 @@ node restart_watch.test.mjs
 
 node permission_default_focus.test.mjs
 node inbox_approval_menu.test.mjs
+node test_branch_plan.test.mjs
