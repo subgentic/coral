@@ -32,6 +32,13 @@ const LONG_TEAM = 'platform-observability-and-release-engineering-team', LONG_AG
         for (const theme of ['dark', 'light']) {
             await setTheme(ev, theme); await ev(framesJs(3));
             const at = `1280 ${theme}`;
+            // M1: the view switch is over the list, outside Group and filter, Teams first; it shows which view is on.
+            const sw = await ev(`(() => { const c = document.querySelector('.desktop-team-choice'), list = document.querySelector('#live-sessions-list'); if (!c) return null; return { inPanel: !!c.closest('#display-panel'), shown: !!c.getClientRects().length, above: c.getBoundingClientRect().bottom <= list.getBoundingClientRect().top + 1, order: [...c.querySelectorAll('button')].map(b => b.textContent.trim()), pressed: c.querySelector('[aria-pressed="true"]')?.textContent.trim(), h: Math.round(c.querySelector('button').getBoundingClientRect().height) }; })()`);
+            assert.ok(sw, `${at}: a view switch`);
+            assert.deepEqual([sw.inPanel, sw.shown, sw.above], [false, true, true], `${at}: the switch shows over the list, not in Group and filter ` + JSON.stringify(sw));
+            assert.deepEqual(sw.order, ['Teams', 'Agents'], `${at}: Teams first, as on the phone`);
+            assert.equal(sw.pressed, 'Teams', `${at}: the Teams view is the pressed one`);
+            assert.ok(sw.h >= 24, `${at}: the buttons are 24 px targets or more (${sw.h})`);
             // M2: a cut team name and a cut agent name have the full name as a tooltip.
             const names = await ev(`(() => { const team = [...document.querySelectorAll('.desktop-team-head strong')].find(s => s.textContent === '${LONG_TEAM}'), agent = [...document.querySelectorAll('.desktop-team-agents .session-label-name')].find(s => /^Principal/.test(s.textContent)); return { team: team && [team.title, team.scrollWidth > team.clientWidth], agent: agent && [agent.title, (h => h.scrollWidth > h.clientWidth)(agent.querySelector('.sln-head') || agent)] }; })()`);
             assert.deepEqual(names.team, [LONG_TEAM, true], `${at}: the cut team name has its full name as a tooltip ` + JSON.stringify(names));
