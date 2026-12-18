@@ -719,6 +719,9 @@ type uploadDirCache struct {
 	retainedBytes int64 // conservative retained-size estimate, not process RSS
 	maxDirs       int   // zero uses the production limit; smaller limits for unit tests
 	maxBytes      int64
+	lastLog       time.Time // when the cache last said it let a folder go (upload_cache_budget.go)
+	refusedSince  int
+	evictedSince  int
 }
 
 type uploadDirEntry struct {
