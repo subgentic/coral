@@ -31,10 +31,14 @@ type teamAbilities struct {
 	Pool      []string // the team's reviewer pool (#17612): empty when the team has none
 	MayTeams  bool     // the grant's "Start new teams" switch is on (#27314); it counts only while MayLaunch is on
 	MaxTeams  int      // teams started by this one that may exist at once
+
+	MayAutomate         bool // the grant's automations switch is on (#27679); it counts only while MayLaunch is on
+	AutoMax, AutoMinMin int  // the grant's limits on what the seat makes: how many (0: no limit) and the least minutes between runs (0: none)
+	AutoShellApproval   bool // a shell step the seat adds waits for the Operator's approval
 }
 
 // orchestratorAbilities is every setting that contributes a line, in the order the section lists them. A line is "" when the setting adds nothing.
-var orchestratorAbilities = []func(teamAbilities) string{launchAbility, teamsAbility, stopAbility, restAbility, poolAbility}
+var orchestratorAbilities = []func(teamAbilities) string{launchAbility, teamsAbility, stopAbility, restAbility, automationsAbility, poolAbility}
 
 // teamsAbility is the line for starting a linked team (#27314): the command when the switch is on. Off adds nothing: the launch line already sends the Orchestrator to the Operator for a new team.
 func teamsAbility(a teamAbilities) string {
@@ -62,6 +66,35 @@ func stopAbility(a teamAbilities) string {
 		return "Stopping a member: the Operator has not allowed you to stop (archive) an agent, so you cannot stop or archive one; when one must be stopped, ask the Operator. You also cannot stop, sleep or remove yourself or the team's last Orchestrator: say so and ask the Operator to use the dashboard."
 	}
 	return "Stopping a member: coral-board stop <member> archives it: its session ends, it stays on the team (out of the Agents list, its history and tasks kept), and coral-board wake <member> starts it again. To end only a member's current turn, with its session and conversation kept, run coral-board interrupt <member>. An agent at a permission prompt or a dialog, or waiting on a person, is refused; you cannot stop, sleep or remove yourself or the team's last Orchestrator, and coral-board leave is not a way to do it: when asked to, including as 'kick the Orchestrator' (that is a stop request), say so and ask the Operator to use the dashboard."
+}
+
+// automationsAbility is the line for the team's own scheduled jobs and workflows (#27679). With the main switch off the launch line already sends the Orchestrator to the Operator. With it on and the
+// automations switch off, the line says to propose (#21505) or ask; on, it says what it may make and what it may not.
+func automationsAbility(a teamAbilities) string {
+	if !a.MayLaunch {
+		return ""
+	}
+	if !a.MayAutomate {
+		return "Automations: the Operator has not let you make scheduled jobs or workflows yourself. To have one, propose it with coral-board automation propose (the Operator approves the exact text once), or ask the Operator."
+	}
+	limits := "no limit on how many"
+	if a.AutoMax > 0 {
+		limits = fmt.Sprintf("at most %d", a.AutoMax)
+	}
+	every := "any schedule"
+	if a.AutoMinMin > 0 {
+		every = fmt.Sprintf("no more often than every %d minutes", a.AutoMinMin)
+	}
+	shell := "you may put shell steps in this team's workflows yourself"
+	if a.AutoShellApproval {
+		shell = "a shell step goes through coral-board automation propose, which the Operator approves once, and a schedule you make may run a workflow only once the Operator has approved it"
+	}
+	return "Automations: you may make and manage this team's scheduled prompt jobs and workflows yourself with coral-board automation, only in this team's folder, " + limits + ", " + every + ", and only the ones you made. A job takes no flags, no trust_worktree and no no_worktree. " + shell + ". You cannot change the Operator's automations, Coral's settings, or your own grants."
+}
+
+// setAutomations takes the automations switch and its limits from the grant.
+func (a *teamAbilities) setAutomations(g board.OrchGrant) {
+	a.MayAutomate, a.AutoMax, a.AutoMinMin, a.AutoShellApproval = g.AutomationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, g.AutomationsShellNeedsApproval
 }
 
 // restAbility is the line for sleep and start (#19673), which need only the main switch: the three states are Awake, Asleep and Archived, and a name stays taken by an archived member.
@@ -184,6 +217,7 @@ func BoardAbilitiesSection(bs *board.Store, ss *store.SessionStore) func(p agent
 			if g, err := bs.GetOrchGrant(ctx, p.BoardName); err == nil {
 				a.MayStop = g.StopEnabled
 				a.MayTeams, a.MaxTeams = g.TeamsEnabled, g.MaxTeams
+				a.setAutomations(g)
 				if _, starting := grantStarting.Load(p.BoardName); starting && g.SetAt == "" {
 					a.MayStop = true // a team the Operator is starting: no row yet, and the seed (SeedOrchGrant) writes stop ON right after the seat starts, so the first prompt says what the grant will be
 				}

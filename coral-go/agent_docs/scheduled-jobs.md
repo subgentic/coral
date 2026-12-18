@@ -14,6 +14,8 @@ A run refused because the job's agent CLI (Claude, Codex or Pi) is signed out is
 For one-off launches, see the [Jobs API](jobs.md). For reusable multi-step automations, see the [Workflows API](workflows.md).
 
 > **Every `/api/scheduled/…` route is the Operator's, reads included** (list, get, a job's runs, recent runs, validate-cron, and create, change, delete, toggle): the dashboard, an API key or the Operator's signed command line. An agent's session token gets 403 `forbidden_for_agent`. A job's prompt and flags are the Operator's and may hold a credential.
+>
+> A team's Orchestrator makes its own prompt jobs, and jobs that run a workflow, through `coral-board automation job` when the Operator allows it: see [Making automations yourself](workflows.md#making-automations-yourself-when-the-operator-allows-it). They show in this list with `made_by_team` (the team), and the Automations page says "Made by the Orchestrator (team)".
 
 ---
 
