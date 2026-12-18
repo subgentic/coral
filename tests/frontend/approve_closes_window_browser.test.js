@@ -1,7 +1,7 @@
 // Task #26936 (the Operator on v2.1.49: "I'm seeing the approve not always close the review window"): Approve in a review window closes it within 300 ms of the server's answer, for a one-version file and a
 // six-version file, at 1280 and 390. Before, the window stayed open showing Approved.
 const { connect } = require('./agent_view_harness');
-const { removeBoards, killSessions } = require('./helpers/board_cleanup');
+const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const makeProbe = require('./helpers/approve_probe');
@@ -25,7 +25,7 @@ const makeProbe = require('./helpers/approve_probe');
             }
         }
     } finally {
-        if (probe) await killSessions(ev, [{ id: probe.sid, name: probe.sname, type: 'terminal' }]).catch(() => {});
+        if (probe) await probe.stop().catch(() => {});
         await removeBoards(ev, [B]).catch(() => {}); await client.close();
     }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }

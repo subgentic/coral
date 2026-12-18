@@ -1,7 +1,7 @@
 // Task #26936 (the Operator: "it takes a while to be removed from the row after being approved"): the approved file's Needs you row is gone within 300 ms of Approve from the row's own More menu, with the real
 // pointer resting on the row (the case where the list held its redraw for about 2 s) and with it elsewhere, for a one-version and a six-version file, at 1280 and 390, with no wait for a list refetch.
 const { connect } = require('./agent_view_harness');
-const { removeBoards, killSessions } = require('./helpers/board_cleanup');
+const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const makeProbe = require('./helpers/approve_probe');
@@ -25,7 +25,7 @@ const makeProbe = require('./helpers/approve_probe');
             }
         }
     } finally {
-        if (probe) await killSessions(ev, [{ id: probe.sid, name: probe.sname, type: 'terminal' }]).catch(() => {});
+        if (probe) await probe.stop().catch(() => {});
         await removeBoards(ev, [B]).catch(() => {}); await client.close();
     }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
