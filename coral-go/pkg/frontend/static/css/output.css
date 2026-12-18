@@ -334,7 +334,7 @@ body.panel-dragging .preview-pane {
 }
 
 /* Same state table as the agent rows (render.js SESSION_STATES) */
-.terminal-status-dot.working   { background: var(--success); }
+.terminal-status-dot.working   { background: var(--working); }
 .terminal-status-dot.waiting   { background: var(--warning); }
 .terminal-status-dot.stuck     { background: var(--error); }
 .terminal-status-dot.your-turn { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-primary); }

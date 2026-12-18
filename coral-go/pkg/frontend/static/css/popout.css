@@ -47,7 +47,7 @@ body.popout-mode .terminal-session-label {
     color: var(--text-muted);
 }
 
-.terminal-state-pill[data-state="working"]      { background: rgba(var(--fx-green-rgb), 0.15); color: var(--success); }
+.terminal-state-pill[data-state="working"]      { background: color-mix(in srgb, var(--working) 15%, transparent); color: var(--working); }
 .terminal-state-pill[data-state="waiting"],
 .terminal-state-pill[data-state="check"]        { background: rgba(var(--fx-amber-rgb), 0.18); color: var(--warning); }
 .terminal-state-pill[data-state="stuck"],
