@@ -1,8 +1,9 @@
 // tools/devops/test-branch.sh picks the tests a branch touches (task #27659): the pure parts of the plan, on made-up inputs (no git, no go, no Chrome).
 import assert from 'node:assert/strict';
+import { execFileSync } from './helpers/child_process.js';
 import {
   globRe, importsOf, resolveImport, goTestFuncs, routesOf, goFuncsDefined, routeMatches, templateTokens, chunk, changedLines, insideFunctions,
-  planGo, planCdp, planNode, importClosures, grepSuites, noisyLimit, GENERIC, ALWAYS, changedBaseLines, lineMover, innermost,
+  planGo, planCdp, planNode, importClosures, grepSuites, noisyLimit, GENERIC, ALWAYS, changedBaseLines, lineMover, innermost, shq, revArg,
 } from '../../tools/devops/test_branch.mjs';
 import { buildMap, expand, writeMap } from '../../tools/devops/update_cdp_file_map.mjs';
 import { repoPathOf, apiPathOf, ranBeyondTopLevel } from './helpers/file_map_recorder.mjs';
@@ -238,6 +239,17 @@ t('the map: suite lists read back', () => {
 t('long commands are split', () => {
   assert.deepEqual(chunk(['aaaa', 'bbbb', 'cccc'], 15).map(g => g.length), [1, 1, 1]);
   assert.deepEqual(chunk(['a', 'b'], 100), [['a', 'b']]);
+});
+
+t('a name goes to the shell as one word, and a revision never as an option', () => {
+  const sh = cmd => execFileSync('sh', ['-c', cmd], { encoding: 'utf8' });
+  for (const name of ["a b.test.mjs", "it's.test.mjs", 'x$(touch y).test.mjs', 'q"`;|&.mjs']) {
+    assert.equal(sh(`printf %s ${shq(name)}`), name, `one word: ${name}`);
+    // the node part quotes twice: the for list holds the command, sh -c runs it
+    assert.equal(sh(`for c in ${shq(`printf %s ${shq(name)}`)}; do sh -c "$c"; done`), name, `through the loop: ${name}`);
+  }
+  assert.throws(() => revArg('--output=x'), /does not start with "-"/);
+  assert.equal(revArg('origin/main'), 'origin/main');
 });
 
 console.log(`test_branch_plan: ${n} checks passed`);

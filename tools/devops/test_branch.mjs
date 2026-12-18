@@ -222,7 +222,10 @@ export function chunk(cmds, max = MAX_COMMAND) {
 // ---------- git ----------
 
 function git(args, opts = {}) { return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 29, ...opts }); }
-function revArg(x) { if (typeof x === 'string' && x.startsWith('-')) throw new Error(`refusing "${x}": a revision does not start with "-"`); return x; }
+/** shq quotes one word for sh: a file name with a space, a quote or a $ stays one argument and runs nothing. */
+export function shq(x) { return `'${String(x).replace(/'/g, `'\\''`)}'`; }
+
+export function revArg(x) { if (typeof x === 'string' && x.startsWith('-')) throw new Error(`refusing "${x}": a revision does not start with "-"`); return x; }
 
 /** What the branch changed since its fork point from base: { forkPoint, files: [paths, deleted ones too], diff: `git diff -U0` text }. */
 export function branchChanges(base, head) {
@@ -538,9 +541,9 @@ export function commands(plan) {
     for (const g of chunk(names, MAX_COMMAND - 300)) out.go.push(`cd coral-go && go test -count=1 -run '^(${g.join('|')})$' ./${dir.replace(/^coral-go\//, '')}`);
   }
   const cdp = plan.cdp.list().map(s => path.posix.basename(s));
-  for (const g of chunk(cdp, MAX_COMMAND - 300)) out.cdp.push(`[ -f /ci-pool/coral-tools/env.sh ] && . /ci-pool/coral-tools/env.sh; cd tests/frontend && CORAL_TELEMETRY_DISABLED=1 node run_cdp_suites.mjs --retries 0 --only ${g.join(',')}`);
-  const node = ['npm run -s lint:undef', 'node vendor_manifest.mjs', 'git rev-parse --git-dir >/dev/null 2>&1 && node start_bytes_delta.mjs || echo "start_bytes_delta: skipped, no git history in this copy"', ...plan.node.list().map(s => `node ${path.posix.basename(s)}`)];
-  for (const g of chunk(node, MAX_COMMAND - 300)) out.node.push(`[ -f /ci-pool/coral-tools/env.sh ] && . /ci-pool/coral-tools/env.sh; cd tests/frontend && rc=0; for c in ${g.map(x => `'${x}'`).join(' ')}; do sh -c "$c" || { echo "FAILED: $c"; rc=1; }; done; exit $rc`);
+  for (const g of chunk(cdp, MAX_COMMAND - 300)) out.cdp.push(`[ -f /ci-pool/coral-tools/env.sh ] && . /ci-pool/coral-tools/env.sh; cd tests/frontend && CORAL_TELEMETRY_DISABLED=1 node run_cdp_suites.mjs --retries 0 --only ${shq(g.join(','))}`);
+  const node = ['npm run -s lint:undef', 'node vendor_manifest.mjs', 'git rev-parse --git-dir >/dev/null 2>&1 && node start_bytes_delta.mjs || echo "start_bytes_delta: skipped, no git history in this copy"', ...plan.node.list().map(s => `node ${shq(path.posix.basename(s))}`)];
+  for (const g of chunk(node, MAX_COMMAND - 300)) out.node.push(`[ -f /ci-pool/coral-tools/env.sh ] && . /ci-pool/coral-tools/env.sh; cd tests/frontend && rc=0; for c in ${g.map(shq).join(' ')}; do sh -c "$c" || { echo "FAILED: $c"; rc=1; }; done; exit $rc`);
   return out;
 }
 
