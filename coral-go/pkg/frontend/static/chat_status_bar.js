@@ -10,9 +10,24 @@ import { state } from './state.js';
 import { setTerminalToggleHint } from './terminal_leave_key.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
+import { pendingBySession, syncPendingBubbles } from './pending_messages.js';
 import { setLiveViewMode } from './live_view_mode.js';
 
 await loadStyles('chat_status_bar.css');
+
+// A queued message whose agent stopped and never took it (Escape in the terminal puts it back in the terminal's box, so no transcript entry comes) stops saying it waits for the agent (#27521).
+const STOPPED_MS = 5000; // an agent between two turns takes its queue well within this
+let stoppedTimer = 0;
+function watchQueued(container, sessionId) {
+    const queued = () => (pendingBySession.get(sessionId) || []).filter(p => p.queued && !p.sending);
+    if (container.dataset.turn || container.querySelector(':scope > .chat-needs-input') || !queued().length) { clearTimeout(stoppedTimer); stoppedTimer = 0; return; }
+    stoppedTimer ||= setTimeout(() => {
+        stoppedTimer = 0;
+        if (state.currentSession?.session_id !== sessionId) return;
+        for (const p of queued()) { p.queued = false; p.unconfirmed = true; }
+        syncPendingBubbles(container, sessionId);
+    }, STOPPED_MS);
+}
 
 const isWork = el => !!el && (el.classList.contains('work-group') || el.classList.contains('work-rollup'));
 
@@ -131,6 +146,7 @@ export function syncStatusBar(container, session, bare = false) {
     if (!bar._facts && !bare) { // bare: the line drawn for Terminal's Chat switch reads no facts until the chat shows (task #27418)
         bar._facts = {}; importOnce('./chat_status_facts.js').then(m => { bar._facts = m; bar._waits = m.waitingWhat; draw(bar, container, state.currentSession || session); }).catch(() => { bar._facts = null; }); }
     draw(bar, container, session);
+    watchQueued(container, session.session_id);
     clearInterval(bar._tick);
     if (container.dataset.turn) bar._tick = setInterval(() => { // interval-ok: one second of the status line while a turn runs; cleared on the next sync and when the turn ends
         if (!container.isConnected || !container.dataset.turn) { clearInterval(bar._tick); return; }

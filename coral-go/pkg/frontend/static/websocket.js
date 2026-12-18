@@ -373,7 +373,7 @@ function _pushFeedNotifications(data) {
 }
 
 /** The agent being viewed: its header, status, branch, model and sleeping view follow the feed. */
-let _viewedRowSig = ''; // the open agent's last feed row, serialized (task #25540)
+let _viewedAge, _viewedRowSig = ''; // the open agent's last feed row, serialized (task #25540)
 function _syncViewedSession(data) {
     // Update status/summary/branch if we're viewing a live session
     if (state.currentSession && state.currentSession.type === "live") {
@@ -391,7 +391,8 @@ function _syncViewedSession(data) {
         if (s) {
             // Task #25540: the open agent's row moved (its state, summary, files, a wait): the capture poll's slow beat goes back to 3 s (capture.js).
             const sig = JSON.stringify({ ...s, staleness_seconds: 0, display_activity_hint_at: 0 }); // not the clocks: they move on every frame
-            if (sig !== _viewedRowSig) { if (_viewedRowSig) document.dispatchEvent(new CustomEvent('coral:agent-feed-moved')); _viewedRowSig = sig; }
+            // Its age dropping counts as moving too: it has written (#27521).
+            if (_viewedAge > (_viewedAge = s.staleness_seconds) || sig !== _viewedRowSig) { if (_viewedRowSig) document.dispatchEvent(new CustomEvent('coral:agent-feed-moved')); _viewedRowSig = sig; }
             // Keep state in sync with backend (handles restarts
             // where session_id or name may change).
             // Only update session_id if we matched by session_id (not
