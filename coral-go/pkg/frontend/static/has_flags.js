@@ -289,17 +289,43 @@ const FOREIGN = '.amd-pm, [contenteditable]';
 const foreign = el => !!el.closest(FOREIGN);
 const OWN = new Set(['data-kids', 'data-deep']); // what this module writes: never a reason to flag again
 export function flagElement(fam, el) { if (!foreign(el)) flagNames(fam, el); }
-function flagNames(fam, el) {
+// affected(sel), when given, says which selectors a change can have turned; every other name keeps what the element has now (task #27652: a goal row's error line removed
+// under .ir-list ran all of F3's 20 descendant searches over the 312-row list, 10 ms at CPU x4, twice on each Goals read)
+function flagNames(fam, el, affected) {
     const kids = [], deep = [];
+    const had = affected && new Set([...(el.getAttribute('data-kids') || '').split(' '), ...(el.getAttribute('data-deep') || '').split(' ')]);
     for (const f of FAMILIES) {
         if (f !== fam && !el.matches(f.at)) continue; // an element in two families gets both families' names
-        for (const [name, sel] of Object.entries(f.kids)) { try { if (el.querySelector(':scope > ' + sel)) kids.push(name); } catch { /* a selector this browser cannot read */ } }
-        for (const [name, sel] of Object.entries(f.deep)) { try { if (el.querySelector(sel)) deep.push(name); } catch { /* as above */ } }
+        for (const [name, sel] of Object.entries(f.kids)) { if (affected && !affected(sel)) { if (had.has(name)) kids.push(name); continue; } try { if (el.querySelector(':scope > ' + sel)) kids.push(name); } catch { /* a selector this browser cannot read */ } }
+        for (const [name, sel] of Object.entries(f.deep)) { if (affected && !affected(sel)) { if (had.has(name)) deep.push(name); continue; } try { if (el.querySelector(sel)) deep.push(name); } catch { /* as above */ } }
     }
     put(el, 'data-kids', kids); put(el, 'data-deep', deep);
 }
 // The last compound of each selector, or null when a name can change with no element of it added or removed (:empty, sibling and position rules).
-const keysOf = fam => { const all = [...Object.values(fam.kids), ...Object.values(fam.deep)]; if (all.some(s => /:empty|:nth|:first|:last|:only|:has|[~+]/.test(s))) return null; return all.flatMap(s => { const o = []; let d = 0, cur = ''; for (const c of s + ',') { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (!d && c === ',') { o.push(cur.trim()); cur = ''; } else if (!d && (c === ' ' || c === '>')) cur = ''; else cur += c; } return o.filter(Boolean); }); };
+const POSITIONAL = /:empty|:nth|:first|:last|:only|:has|[~+]/;
+const lastCompounds = s => { const o = []; let d = 0, cur = ''; for (const c of s + ',') { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (!d && c === ',') { o.push(cur.trim()); cur = ''; } else if (!d && (c === ' ' || c === '>')) cur = ''; else cur += c; } return o.filter(Boolean); };
+const keysOf = fam => { const all = [...Object.values(fam.kids), ...Object.values(fam.deep)]; if (all.some(s => POSITIONAL.test(s))) return null; return all.flatMap(lastCompounds); };
+// What can turn one selector's answer under an element when nodes are added or removed at a target: an added or removed node that is or holds its last compound; for :empty and
+// position rules also the target itself or a child of it that is that compound without them (a :has or a sibling rule: always).
+const without = k => k.replace(/:not\(:empty\)|:empty|:(?:nth-child|nth-of-type|nth-last-child|nth-last-of-type)\([^)]*\)|:(?:first|last|only)-(?:child|of-type)/g, '') || '*';
+const tests = new Map();
+const testOf = sel => {
+    let x = tests.get(sel); if (x) return x;
+    const keys = lastCompounds(sel), pos = POSITIONAL.test(sel), always = /:has|[~+]/.test(sel), bases = pos ? keys.map(without) : [];
+    x = { keys, pos, always, bases }; tests.set(sel, x); return x;
+};
+const hits = (n, k) => { try { return n.matches(k) || !!n.querySelector(k); } catch { return true; } };
+/** affected(sel) for the changes under one element: the added and removed nodes, and the targets they were added to or removed from. */
+function affectedBy(nodes, targets) {
+    const memo = new Map();
+    return sel => {
+        if (memo.has(sel)) return memo.get(sel);
+        const { keys, pos, always, bases } = testOf(sel);
+        let yes = always || nodes.some(n => keys.some(k => hits(n, k)));
+        if (!yes && pos) yes = targets.some(t => bases.some(b => { try { return t.matches(b) || [...t.children].some(c => c.matches(b)); } catch { return true; } }));
+        memo.set(sel, yes); return yes;
+    };
+}
 // Selector dependencies are static; share their parsed form across row roots.
 const dependencies = new Map(FAMILIES.map(fam => {
     const selectors = [fam.at, ...Object.values(fam.kids), ...Object.values(fam.deep)].join(' ');
@@ -312,7 +338,7 @@ function watchRoot(fam, root) {
     const w = watched.get(fam) || watched.set(fam, new WeakSet()).get(fam); if (w.has(root)) return; w.add(root);
     const { keys, classNames } = dependencies.get(fam);
     new MutationObserver(records => {
-        const seen = new Set();
+        const changes = new Map(); // each element to flag: null (any name can have turned: an attribute) or the added/removed nodes and their targets
         for (const r of records) {
             if (r.type === 'attributes' && OWN.has(r.attributeName)) continue;
             if (r.type === 'attributes' && r.oldValue === r.target.getAttribute(r.attributeName)) continue; // repeated dataset/hidden setters do not change a selector's answer
@@ -323,9 +349,16 @@ function watchRoot(fam, root) {
             if (keys && r.type === 'childList' && ![...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && keys.some(k => n.matches(k) || n.querySelector(k)))) continue; // older chat turns cannot change body's names: skip them (task #25535)
             const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
             if (t && foreign(t)) continue;
-            for (let a = t && t.closest(fam.at); a && !seen.has(a); a = a.parentElement && a.parentElement.closest(fam.at)) { seen.add(a); flagElement(fam, a); }
+            const nodes = r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].filter(n => n.nodeType === 1) : null; // text nodes count only for their parent's :empty (the target)
+            for (let a = t && t.closest(fam.at); a; a = a.parentElement && a.parentElement.closest(fam.at)) {
+                if (!changes.has(a)) changes.set(a, { nodes: [], targets: [] });
+                const c = changes.get(a); if (!c) continue;
+                if (!nodes) { changes.set(a, null); continue; }
+                c.nodes.push(...nodes); if (t) c.targets.push(t);
+            }
             // an added node is flagged by the page's own observer below (scan: every family, the whole added tree), not here a second time (task #27105: a Needs you redraw of 230 rows flagged each row twice)
         }
+        for (const [a, c] of changes) if (!foreign(a)) flagNames(fam, a, c && affectedBy(c.nodes, c.targets));
     }).observe(root, fam.attrs ? { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: fam.attrs } : { childList: true, subtree: true, attributes: true, attributeOldValue: true }); // a page-level family (body) hears only the attributes its selectors read (task #25535)
 }
 /** Several families can match one element: each has its own names, and an element's two attributes are the union of what its families set (flagNames). Each family watches the element from its root. */
