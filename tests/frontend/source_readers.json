@@ -574,6 +574,9 @@
       "coral-go/pkg/frontend/static/inbox_sidebar.js",
       "coral-go/pkg/frontend/static/team_artifacts_page.js"
     ],
+    "inbox_review_read_browser.test.js": [
+      "coral-go/pkg/frontend/static/inbox_row.js"
+    ],
     "inbox_row_mock.test.mjs": [
       "coral-go/pkg/frontend/static/css/inbox_row.css",
       "coral-go/pkg/frontend/static/inbox_row.js"
