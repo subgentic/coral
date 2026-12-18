@@ -86,7 +86,8 @@ function pulseHtml(t) {
     if (!teamActivityText) return esc(pulse(t));
     // Task #27667 (the approved Calm Tree list): line 2 is the signal only: what needs you (amber) and what is working (blue); a calm team says Idle, a sleeping one how many are asleep.
     const parts = [];
-    if (t.needs) parts.push(`<span class="pt-needs-inline">${t.needs} needs you</span>`);
+    const needs = t.needs || t.agents.filter(a => !a.sleeping && SESSION_STATES[sessionStateInfo(a).key]?.attention).length; // a member asking counts even before the Needs you count arrives
+    if (needs) parts.push(`<span class="pt-needs-inline">${needs} needs you</span>`);
     if (t.working) parts.push(`<span class="pt-working-count">${t.working} working</span>`);
     if (!parts.length) parts.push(`<span class="pt-muted-seg">${t.awake ? 'Idle' : t.asleep + ' asleep'}</span>`);
     return parts.join(' <span class="pt-sep" aria-hidden="true">·</span> ');
