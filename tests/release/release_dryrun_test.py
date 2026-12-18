@@ -16,6 +16,9 @@ DRYRUN_ONLY = {
     # origin/main, which a tag build does not check out, so they belong in the dry run only (#27494).
     "tests/release/land_main_test.sh": "tests tools/devops/land-main.sh, which reads origin/main",
     "tests/release/cask_test.sh": "tests tools/devops/cask.sh, which reads origin/main",
+    # pin-check.sh and pre-tag-steps.sh are DevOps tools run before a tag (#27534): they check the batch's digest row for the previous tag.
+    "tests/release/pin_check_test.sh": "tests tools/devops/pin-check.sh, a pre-tag DevOps tool",
+    "tests/release/pre_tag_steps_pin_test.sh": "tests the NO-PIN check of tools/devops/pre-tag-steps.sh, a pre-tag DevOps tool",
 }
 CHECK = re.compile(r"^\s*(?:bash|python3(?: -I)?) (tests/release/[\w.]+)")
 
