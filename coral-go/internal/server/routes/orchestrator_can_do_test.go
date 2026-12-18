@@ -35,7 +35,8 @@ func TestTheCanDoSectionForEachSetting(t *testing.T) {
 
 	// Launch on: the exact command with this team's real folder, board, type and model, and the role and the job left for the Orchestrator.
 	lines = orchestratorCanDo(on)
-	require.Len(t, lines, 3, "launch, stop (its off text: ask the Operator), then sleep and start")
+	require.Len(t, lines, 4, "launch, stop (its off text: ask the Operator), sleep and start, then automations (its off text: propose or ask, #27679)")
+	assert.Contains(t, lines[3], "Automations:")
 	assert.Contains(t, lines[0], `run coral-agent launch /work/team --name "<Role>" --type claude --model haiku --prompt "<its job>" --board b-123.`)
 	assert.Contains(t, lines[0], "Keep the type and model shown")
 	// Its permissions (task #23378): the options, in one short sentence, and that more than the Orchestrator's own is refused.
@@ -245,10 +246,11 @@ func TestTheCanDoSectionNamesStopAndTheReviewerPool(t *testing.T) {
 	assert.Contains(t, line, "bare coral-board task claim")
 
 	all := orchestratorCanDo(teamAbilities{MayLaunch: true, MayStop: true, Pool: []string{"QA Engineer 2"}, BoardID: "b", Dir: "/w", AgentType: "claude"})
-	require.Len(t, all, 4)
+	require.Len(t, all, 5)
 	assert.Contains(t, all[1], "coral-board stop")
 	assert.Contains(t, all[2], "coral-board sleep")
-	assert.Contains(t, all[3], "QA Engineer 2")
+	assert.Contains(t, all[3], "Automations:")
+	assert.Contains(t, all[4], "QA Engineer 2")
 }
 
 // The prompt's section follows the team's stop switch and pool as they are now, and flipping the stop switch on a running team tells the Orchestrator seat once.

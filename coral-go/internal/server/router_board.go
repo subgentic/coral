@@ -490,6 +490,14 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automations/{name}/disable", boardHandler.DisableAutomationRoute) // off; there is no route that turns one on
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automations/{name}/run", boardHandler.RunAutomationRoute)         // one test run of an approved one
 	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/automations/{name}", boardHandler.DeleteAutomationRoute)
+	r.Get("/api/board/{project}/automation-jobs", boardHandler.GrantedJobs)
+	r.Get("/api/board/{project}/automation-jobs/{id}", boardHandler.GrantedJob)
+	r.Get("/api/board/{project}/automation-jobs/{id}/runs", boardHandler.GrantedJobRuns)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automation-jobs", boardHandler.CreateGrantedJob)
+	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/automation-jobs/{id}", boardHandler.ChangeGrantedJob)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automation-jobs/{id}/toggle", boardHandler.ToggleGrantedJob)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automation-jobs/{id}/run", boardHandler.RunGrantedJob)
+	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/automation-jobs/{id}", boardHandler.DeleteGrantedJob)
 	r.Get("/api/board/{project}/automation-workflows", boardHandler.GrantedWorkflows)
 	r.Get("/api/board/{project}/automation-workflows/{id}", boardHandler.GrantedWorkflow)
 	r.Get("/api/board/{project}/automation-workflows/{id}/runs", boardHandler.GrantedWorkflowRuns)

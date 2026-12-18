@@ -129,7 +129,8 @@ func grantedFloor(g board.OrchGrant) time.Duration {
 
 // grantedNote says one line on the team's board, from Coral, of what the Orchestrator did to its automations.
 func (h *BoardHandler) grantedNote(ctx context.Context, project, text string) {
-	if _, err := h.bs.PostSystemMessage(ctx, project, "Coral", "[Coral] "+text, nil); err != nil {
+	// The names in the text were written by the Orchestrator: defuse them so a name cannot tag a member.
+	if _, err := h.postNotice(ctx, project, h.noticeText(ctx, project, "[Coral] "+text), "Coral"); err != nil {
 		slog.Warn("automation line not posted", "board", project, "error", err)
 	}
 }
