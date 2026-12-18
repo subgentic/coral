@@ -32,7 +32,7 @@ type Workflow struct {
 	Board string `db:"-" json:"board"`
 	// Granted is the team whose Orchestrator made this workflow itself under the Operator's automations switch (#27679); "" for every other workflow. It is read from the side table granted_automations.
 	// A shell step of such a workflow gets the same allow-listed environment as a team's proposed one; nothing else about it is gated.
-	Granted string `db:"-" json:"granted,omitempty"`
+	Granted string `db:"-" json:"made_by_team,omitempty"`
 	// Team, ProposedBy, ApprovedHash, ApprovedFiles, ApprovedSnapshot and ApprovedAt: a workflow a team's Orchestrator proposed (#21505), read from the side table team_workflows. Team is that team ("" for every other
 	// workflow); nothing of it runs unless ApprovedHash is the hash of what it is now (background.ApprovalOf). ApprovedFiles is the repo files that hash covers, each with its bytes' SHA-256, as JSON;
 	// ApprovedSnapshot is what was approved, kept to say what changed since.
