@@ -110,6 +110,16 @@ const { expandGoals } = require('./helpers/needs_ledger');
                 await ev(`document.querySelector('.artifact-viewer-close')?.click();true`);
                 assert.ok(writes3 === before3 + 1, 'one write for the open, however many places render the artifact: ' + (writes3 - before3));
                 // Keep file 3's acknowledged read and team tags on the fixture server.
+                // Gmail's marks (task #27668): on the row's hover group Save, Mark read or Mark unread and Dismiss are icon buttons, in that order, then the ⋯; the words are the name and the tooltip, not the button's text
+                const marks = (name) => ev(`(() => { const r = ${row(name)}; return [...r.querySelectorAll('.ir-hover > button')].map(b => ({ name: (b.getAttribute('aria-label') || '').split(':')[0], title: b.title, text: b.textContent.trim(), svg: !!b.querySelector('svg'), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) })); })()`);
+                if (width === 1280) {
+                    const read1 = await marks('Read me 1.txt'), fresh2 = await marks('Read me 2.txt');
+                    assert.deepEqual(read1.slice(0, 3).map(b => b.name), ['Save for later', 'Mark unread', 'Dismiss'], 'a read file: Save, Mark unread, Dismiss: ' + JSON.stringify(read1));
+                    assert.deepEqual(fresh2.slice(0, 3).map(b => b.name), ['Save for later', 'Mark read', 'Dismiss'], 'an unread file: Save, Mark read, Dismiss: ' + JSON.stringify(fresh2));
+                    for (const b of [...read1.slice(0, 3), ...fresh2.slice(0, 3)]) assert.ok(b.svg && b.text === '' && b.title.startsWith(b.name) && b.w >= 28 && b.h >= 28, 'an icon button with the words as its name and tooltip: ' + JSON.stringify(b));
+                    assert.equal(fresh2.at(-1).name, 'More actions', 'the ⋯ stays last');
+                }
+                { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { const at = await ev(`(() => { const r = ${row('Read me 2.txt')}; const b = r.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: at.x, y: at.y }); await ev(`new Promise(r => setTimeout(r, 60))`); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/row-actions-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } } // the hover group, for the before/after shots (#27668)
                 // mark unread: it counts again
                 await click('Read me 1.txt','Mark unread');
                 await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent==='2'`,'the badge counts it again (the viewer-opened item stays read)');

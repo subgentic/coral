@@ -201,7 +201,7 @@ export function needsLedger(cfg) {
         const q = s => row.querySelector(s), add = (s, c) => q(s)?.classList.add(c);
         add(':scope > .ir-main', 'nl-body'); add(':scope > .ir-side', 'nl-side'); add('.ir-title', 'nl-title'); add('.ir-context', 'nl-meta'); add('.ir-time', 'nl-when'); add('.ir-ver', 'nl-version'); add('.ir-hover', 'nl-hover-actions'); add('.ir-more', 'nl-more-toggle');
         if (fresh) add('.ir-status > .chip', 'nl-new');
-        if (m.file) { add('.ir-name', 'nl-file-open'); add('.ir-hover > .btn-icon:not(.ir-more)', 'nl-save-later'); }
+        if (m.file) { add('.ir-name', 'nl-file-open'); add('.ir-hover > .btn-icon[aria-label^="Save for later"]', 'nl-save-later'); }
         const box = q('[data-ir-ctl=select]'); if (box) { box.classList.add('check', 'nl-check'); if (!box.parentElement.matches('label')) { const hit = document.createElement('label'); hit.className = 'nl-check-hit nl-row-hit'; box.replaceWith(hit); hit.append(box); } } /* the box sits in a label: on a touch screen the label is its 44 px target (needs_select_phone, touch_needs_tablet) */
         return box;
     }
@@ -248,7 +248,7 @@ export function needsLedger(cfg) {
         let hover, more;
         if (file) {
             const save = cfg.saveLater?.(row), able = l => { const x = bulkActions.find(b => b.label === l); return x && !x.hidden?.([row]) && !x.disabled?.([row]) ? x : null; }, read = fresh ? able('Mark read') : able('Mark unread');
-            hover = [...(save ? [{ label: 'Save for later', icon: 'bookmark', run: () => saveFile(row, save) }] : []), ...(read ? [{ label: fresh ? 'Mark read' : 'Mark unread', run: () => read.run([row]) }] : []), ...all.filter(x => x.label === 'Dismiss')];
+            hover = [...(save ? [{ label: 'Save for later', icon: 'bookmark', run: () => saveFile(row, save) }] : []), ...(read ? [{ label: fresh ? 'Mark read' : 'Mark unread', icon: fresh ? 'mailread' : 'mailunread', run: () => read.run([row]) }] : []), ...all.filter(x => x.label === 'Dismiss').map(x => ({ ...x, icon: 'dismiss' }))]; // Gmail's marks: icons with the words in the name and tooltip (task #27668)
             more = [...(cfg.decideFile?.(row) || []), ...all.filter(x => x.label === 'Open file' || x.label === 'Dismiss')]; // and the file's decisions, Approve and Request changes, as its review view has them (task #26694)
         } else {
             const SHORT = { 'Answered in chat': 'In chat', 'Open terminal': 'Terminal', 'Open question': 'Answer' }; // the mock's hover words; the ⋯ keeps the whole name
