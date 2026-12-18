@@ -375,7 +375,7 @@ export function openDoc(name, requestedAudience = null) {
 }
 
 export async function selectDoc(name, { noteRoute = true, focusHeading = false, requestedAudience = null } = {}) {
-    const changingAudience = !!document.activeElement?.closest?.('#docs-audience');
+    const changingAudience = name === selectedDoc && !!document.activeElement?.closest?.('#docs-audience');
     const acted = !changingAudience && (focusHeading || isPhoneLayout() || !!document.activeElement?.closest?.('#docs-content')); // a person chose this page from a link, or on a phone from the list that is gone once it opens: they are told where they landed (#7162); a wide screen's sidebar keeps its focus
     const previousAudience = explicitAudience || audience;
     explicitAudience = ['agent', 'person'].includes(requestedAudience) ? requestedAudience : null;
