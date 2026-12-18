@@ -11,7 +11,7 @@ const { framesJs } = require('./helpers/wait');
    await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
    await Emulation.setTouchEmulationEnabled({enabled:false});
    await Page.navigate({url:process.env.CORAL_TEST_URL+'/'});await Page.loadEventFired();await install();
-   await ev(`(()=>{localStorage.setItem('coral-group-team','true');localStorage.setItem('coral-group-task','false');localStorage.setItem('coral-group-computer','true');T.state.hub=true;T.state.servers=[{id:'local',label:'This computer',status:'online'},{id:'box-b',label:'Other computer',status:'online'}];const rows=['ended','sleep','live'].map((id,i)=>({session_id:id,name:'no_more_jira',display_name:'Agent '+(i+1),agent_type:i===0?'codex':'claude',working_directory:'/work/no_more_jira',repo_name:'no_more_jira',sleeping:i<2,sleep_reason:i===0?'agent_exited':null,working:i===2}));T.state.liveSessions=rows;T.render.renderLiveSessions(rows);return true})()`);
+   await ev(`(()=>{localStorage.setItem('coral-group-team','true');localStorage.setItem('coral-group-task','false');localStorage.setItem('coral-group-computer','true');T.state.hub=true;T.state.servers=[{id:'local',label:'This computer',status:'online'},{id:'box-b',label:'Other computer',status:'online'}];const rows=['ended','sleep','live'].map((id,i)=>({session_id:id,name:'no_more_jira',display_name:'Agent '+(i+1),agent_type:i===0?'codex':'claude',working_directory:'/work/no_more_jira',repo_name:'no_more_jira',sleeping:i<2,sleep_reason:i===0?'agent_exited':null,working:i===2,board_unread:i===2?2:0,skipped_send:i===2?{why:'a prompt is open',what:'nudge'}:null}));T.state.liveSessions=rows;T.render.renderLiveSessions(rows);return true})()`);
    if(width===390)await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList()).then(()=>true)`);
    const list=width===1280?'#live-sessions-list':'#mobile-session-list';
    await waitFor(`document.querySelectorAll('${list} .session-group-item').length===3`,'three fixture rows',8000);
@@ -27,6 +27,7 @@ const { framesJs } = require('./helpers/wait');
      if(!r.w||!r.h)continue;
      await client.Input.dispatchMouseEvent({type:'mouseMoved',x:r.x,y:r.y});await ev(framesJs(3));
      if(await ev(`document.querySelector('[data-hover-probe="${i}"]')?.dataset.sessionId==='ended'`))await shot(`sidebar-hover-ended-${width}-${theme}`);
+     if(width===1280)assert.ok(await ev(`Array.from(document.querySelectorAll('${list} .session-group-item')).every(row=>{const p=row.querySelector('.row-pin-mark').getBoundingClientRect(),k=row.querySelector('.sidebar-kebab-btn').getBoundingClientRect();return p.right<=k.left||p.bottom<=k.top||k.bottom<=p.top;})`),'pin and More never overlap');
      const after=await geometry();if(JSON.stringify(after)!==JSON.stringify(before))failures.push({width,theme,target:i,before,after});
     }
     await shot(`sidebar-hover-${width}-${theme}`);
