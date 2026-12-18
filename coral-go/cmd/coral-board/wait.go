@@ -70,14 +70,18 @@ func parseWaitArgs(args []string, project string) (waitArgs, string) {
 			return w, fmt.Sprintf("--timeout needs a duration such as 30m or 2h, got %q", w.timeout)
 		}
 	}
+	if w.commit != "" {
+		// A commit wait never ended: nothing tells Coral a commit landed (#27599), so the server refuses it too.
+		return w, "--commit is no longer a wait: Coral cannot see a commit land, so it would wait until the timeout. Wait on the task that lands it (--task <id>) or on who lands it (--from <name>)"
+	}
 	targets := 0
-	for _, t := range []string{w.from, w.task, w.commit, w.operator} {
+	for _, t := range []string{w.from, w.task, w.operator} {
 		if t != "" {
 			targets++
 		}
 	}
 	if targets > 1 {
-		return w, "choose only one of --from, --task, --commit, or --operator"
+		return w, "choose only one of --from, --task, or --operator"
 	}
 	if (w.status || w.cancel) && (targets > 0 || w.reason != "" || w.block) {
 		return w, "--status and --cancel cannot be combined with wait registration options"
@@ -88,7 +92,7 @@ func parseWaitArgs(args []string, project string) (waitArgs, string) {
 	return w, ""
 }
 
-// target is what the wait is for: a message (from someone, or any), a task, a commit, or the Operator's reply. An
+// target is what the wait is for: a message (from someone, or any), a task, or the Operator's reply. An
 // Operator question is the wait's reason; Coral lists it in the orchestrator's check until the Operator posts.
 func (w waitArgs) target() (waitType, targetID, reason string) {
 	switch {
@@ -96,8 +100,6 @@ func (w waitArgs) target() (waitType, targetID, reason string) {
 		return "message", w.from, w.reason
 	case w.task != "":
 		return "task", w.task, w.reason
-	case w.commit != "":
-		return "commit", w.commit, w.reason
 	case w.operator != "":
 		return "operator", "Operator", w.operator
 	}

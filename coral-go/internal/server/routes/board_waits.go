@@ -5,6 +5,7 @@ package routes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -39,6 +40,15 @@ func (h *BoardHandler) RegisterWait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if refuseTextTooLarge(w, "reason_too_large", "a wait's reason", len(body.Reason), maxWaitReasonBytes) {
+		return
+	}
+	switch body.WaitType {
+	case "", "message", "task", "any", board.WaitOperator:
+	default:
+		// Only these end: a commit wait ("commit", the CLI's old --commit) never did, since nothing tells Coral a commit landed
+		// (#27599; the last caller of the commit resolver went in #8098), so the agent stayed parked until the timeout.
+		msg := fmt.Sprintf("a %q wait would never end: Coral cannot see when that happens. Wait on a message (coral-board wait, or --from <name>), a task (--task <id>) or the Operator (--operator <question>); to wait for a commit to land, wait on the task or on who lands it", body.WaitType)
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"message": msg, "code": "wait_type_unsupported", "not_saved": true})
 		return
 	}
 	if body.WaitType == board.WaitOperator {

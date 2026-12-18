@@ -961,7 +961,7 @@ Every few minutes (the board's `health` settings: on, interval, recipient, all-c
 - **Needs the Operator** is a section of its own, oldest first, so it can be relayed in one batch: the questions agents asked the Operator, each with how long ago.
 - **No line is ever cut.** A long list shows the top lines in full and ends with "and N more: coral-board status".
 - **Quiet when nothing changed:** the check goes out when something new needs the orchestrator, not when the minutes only tick.
-- **States**, from the agent's hook events and its session record (the recipient is left out): `working` (in a turn), `waiting` (parked in `coral-board wait`), `need input` (stopped for input), `idle` (awake, in no turn and no wait), `of unknown state` (no hook events), `asleep`, `offline` (a session with nothing running). What a wait waits on is read from `coral-board wait`: `--from <name or role>` waits on that member, `--task N` on the task's owner, `--operator` on the Operator, `--commit` on "a commit", no argument on "a message for it": a wait with no target ends on a message that reaches the waiter (one that names it, its role or everyone, a post on a task it owns included), not on every post; an orchestrator, or a member that receives all, keeps any message not meant for someone else.
+- **States**, from the agent's hook events and its session record (the recipient is left out): `working` (in a turn), `waiting` (parked in `coral-board wait`), `need input` (stopped for input), `idle` (awake, in no turn and no wait), `of unknown state` (no hook events), `asleep`, `offline` (a session with nothing running). What a wait waits on is read from `coral-board wait`: `--from <name or role>` waits on that member, `--task N` on the task's owner, `--operator` on the Operator (`--commit` is refused: Coral cannot see a commit land), no argument on "a message for it": a wait with no target ends on a message that reaches the waiter (one that names it, its role or everyone, a post on a task it owns included), not on every post; an orchestrator, or a member that receives all, keeps any message not meant for someone else.
 - `claimable tasks` counts pending tasks nobody holds (not parked, not blocked).
 - The items that need the orchestrator's judgment (Coral's escalations, idle agents with nothing assigned, queue problems), each starting with its `[ack <id>]` (`coral-board health ack <id>`; `coral-board health list` prints the open ones, with their ids), and the parked count, are lines of the list too.
 - **Peek hint:** when the check goes to the orchestrator and an agent is idle, waiting, at a prompt or has an item, one line says how to see why: `To see why, read their terminal: coral-board peek "<agent>" --lines 30.`, naming the first such agent (`coral-board peek` is the orchestrator's: a check sent to another recipient leaves the line out, and it is the first line dropped when the check would not fit).
@@ -1482,7 +1482,7 @@ Build → Test → Release example and CLI/API usage.
 
 ## Registered Waits and Yielding
 
-Instead of running sleep loops, polling loops, or waiting in code when waiting for teammates, reviews, dependencies, or commits, agents register an explicit wait condition and **stop their turn immediately**.
+Instead of running sleep loops, polling loops, or waiting in code when waiting for teammates, reviews or dependencies, agents register an explicit wait condition and **stop their turn immediately**.
 
 Coral monitors the board and automatically sends a terminal notification nudge to wake the agent's session when the event occurs:
 ```
@@ -1498,8 +1498,9 @@ coral-board wait --from "Orchestrator" --reason "waiting for accepted revision"
 # Wait for a dependency task to complete or unblock
 coral-board wait --task 876 --reason "waiting for design task completion"
 
-# Wait for a git commit to land
-coral-board wait --commit abc1234 --reason "waiting for upstream merge"
+# Waiting for a commit to land? Wait on its task, or on who lands it: --commit is
+# refused (Coral cannot see a commit land, so the wait would only time out)
+coral-board wait --task 912 --reason "waiting for the merge of #912"
 
 # Ask the Operator a question. The orchestrator's health check lists it, with its age,
 # until the Operator posts (no agent's message ends it)
@@ -1532,6 +1533,7 @@ POST /api/board/{project}/waits
   "timeout": "2h"
 }
 ```
+`wait_type` is `message` (the default), `task` or `operator`. Any other type is refused with 400 `wait_type_unsupported` and nothing is saved: Coral could not tell when it ends (a `commit` wait used to be accepted and only ever timed out).
 
 #### Get Active Wait
 ```
