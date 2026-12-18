@@ -171,8 +171,8 @@ async function run() {
   // Chat mode: the command bar keeps just Cancel (Esc) and Send
   const bar = () => ev(`Array.from(document.querySelectorAll('#command-toolbar button')).filter(b => b.offsetParent !== null && !b.closest('.send-btn-menu') && b.id !== 'model-chip' && !b.closest('#model-chip-bar')).map(b => (b.innerText || b.getAttribute('aria-label') || '').trim())`);
   const chatBar = await bar();
-  // an idle agent has nothing to stop (#7065): the chat bar is Send and its options (#7063); Stop (Cancel) is drawn while the agent works, asks or is stuck
-  check('in chat mode, idle, the command bar shows only Send and Send options', JSON.stringify(chatBar) === JSON.stringify(['Send command', 'Send options']), JSON.stringify(chatBar));
+  // an idle agent has nothing to stop (#7065): the chat bar is Send and Add to message (#27640); Stop (Cancel) is drawn while the agent works, asks or is stuck
+  check('in chat mode, idle, the command bar shows only Send and Add to message', JSON.stringify(chatBar) === JSON.stringify(['Send command', 'Add to message']), JSON.stringify(chatBar));
   await ev(`document.getElementById('command-pane').dataset.canStop = 'true'; true`);
   const workingBar = await bar();
   check('in chat mode, while the agent works, the command bar keeps just Cancel (Esc) and Send', workingBar.some(t => /^(Cancel|stop)$/i.test(t)) && !workingBar.includes('Esc') && workingBar.length <= 4 && !workingBar.some(t => /Bash|Undo|\u2191|\u2193/.test(t)), JSON.stringify(workingBar));
