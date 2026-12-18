@@ -410,6 +410,16 @@ func ValidPrelude(p string) error {
 // Define makes a resource, or changes the slots, machine, lease and allowed list of one that exists. More slots grant the waiting at once; fewer never take a slot from a holder (the holds run out).
 func (q *Queue) Define(r Resource) error {
 	pool := len(r.Members) > 0
+	clearMachine, clearAllowed, clearMatch := r.Machine == ClearWord, len(r.Allowed) == 1 && r.Allowed[0] == ClearWord, len(r.Match) == 1 && r.Match[0] == ClearWord
+	if clearMachine {
+		r.Machine = ""
+	}
+	if clearAllowed {
+		r.Allowed = nil
+	}
+	if clearMatch {
+		r.Match = nil
+	}
 	if r.Where != "" && r.Where != WhereHere && r.Where != WhereRemote {
 		return ErrBadResource
 	}
@@ -479,6 +489,23 @@ func (q *Queue) Define(r Resource) error {
 	}
 	cp.Dirty = nil
 	if old, ok := q.res[r.Key]; ok { // a redefine that leaves these out keeps them (#17560, #17586)
+		// #27841: a redefine that names only some fields (--slots alone) changes only those: where the box is and how a run reaches it, the lease, who may claim and what claims it by itself were dropped, and the pools
+		// then sent runs to a box that no longer said where it runs. "none" clears machine, allow and match; a lease is changed by giving one; where is changed by --here or --remote.
+		if r.Machine == "" && !clearMachine {
+			cp.Machine = old.Machine
+		}
+		if r.Where == "" {
+			cp.Where = old.Where
+		}
+		if r.MaxLease == 0 {
+			cp.MaxLease = old.MaxLease
+		}
+		if len(r.Allowed) == 0 && !clearAllowed {
+			cp.Allowed = append([]string(nil), old.Allowed...)
+		}
+		if len(r.Match) == 0 && !clearMatch {
+			cp.Match = append([]string(nil), old.Match...)
+		}
 		if r.Prelude == "" {
 			cp.Prelude = old.Prelude
 		}
@@ -530,6 +557,9 @@ const (
 	WhereHere   = "here"
 	WhereRemote = "remote"
 )
+
+// ClearWord is "none": alone as the machine, or alone in Allowed or Match, it clears that field on a redefine, which otherwise keeps what it is not given (#27841).
+const ClearWord = "none"
 
 // OverflowNone, alone in OverflowFor, clears the list on a redefine.
 const OverflowNone = "none"
