@@ -57,7 +57,7 @@ const { coralReady } = require('./helpers/wait');
         }
         const off = await ev(`(() => { const go = document.getElementById('launch-agent-go'), w = document.querySelector('#launch-cli-slot [data-blocks-launch]'); const links = [...w.querySelectorAll('p')].map(p => p.textContent.slice(0, 12));
             go.click(); window.launchSession(); return { disabled: go.disabled, describedBy: go.getAttribute('aria-describedby') === w.id, order: links, launches: window.__launches.length, dialog: !!document.querySelector('body > .modal:not([id]) [data-action="recheck"]') }; })()`);
-        assert.deepEqual(off, { disabled: true, describedBy: true, order: ['Install it f', 'In your term'], launches: 0, dialog: false });
+        assert.deepEqual(off, { disabled: true, describedBy: true, order: process.platform === 'win32' ? ['Install it f', 'In your term', 'Run this in '] : ['Install it f', 'In your term'], launches: 0, dialog: false });
         const formLayout = await ev(`(() => { const w = document.querySelector('#launch-cli-slot [data-blocks-launch]'); const link = w.querySelector('.cli-install-link'); const fold = w.querySelector('details.cli-advanced-fold'); return { linkFirst: !!link && !!fold && !!(link.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING), foldClosed: !!fold && !fold.open, cmdInFold: !!fold && !!fold.querySelector('code') }; })()`);
         assert.deepEqual(formLayout, { linkFirst: true, foldClosed: true, cmdInFold: true }, 'install link before Advanced; command inside the closed fold');
         await ev(`window.__found = true; document.querySelector('#launch-cli-slot .acf-cli-warning button').click(); true`);

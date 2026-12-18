@@ -697,7 +697,11 @@ func TestIntakeAGoalClosedWithNoCallbackStillGetsItsSummaryAndSleep(t *testing.T
 func TestALaunchTeamBodyCannotMarkATeamAsLedOnItsOwn(t *testing.T) {
 	// The launch looks for the claude CLI on the PATH: a stub that exits at once stands in for it (one that kept running would outlive the test and trip the goroutine leak check), so the test does not depend on the runner having one (#25218).
 	stub := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(stub, "claude"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	if runtime.GOOS == "windows" { // the PATH lookup finds only a name with a PATHEXT extension there (task #27603), as newIntakeEnvOfAgents' claude.cmd
+		require.NoError(t, os.WriteFile(filepath.Join(stub, "claude.cmd"), []byte("@exit /b 0\r\n"), 0o755))
+	} else {
+		require.NoError(t, os.WriteFile(filepath.Join(stub, "claude"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	}
 	t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
 	e := newIntakeEnv(t)
 	ctx := context.Background()
