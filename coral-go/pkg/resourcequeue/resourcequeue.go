@@ -774,6 +774,26 @@ func (q *Queue) Renew(key, agent string) (Entry, error) {
 	return *e, q.save()
 }
 
+// RenewIfLow is Renew for a caller that asks often (a sweep, a claim, a wait poll): a lease with more than half its term left is not extended, because each renewal is a write and an fsync (#27814, after #27680). It
+// reports whether the lease was extended. A lease under half, or one with no end, is renewed as Renew does, so a hold never runs out earlier than it did.
+func (q *Queue) RenewIfLow(key, agent string) (Entry, bool, error) {
+	q.mu.Lock()
+	defer q.unlockEmit()
+	if _, ok := q.res[key]; !ok {
+		return Entry{}, false, ErrNoResource
+	}
+	e := q.entryFor(key, agent)
+	if e == nil || e.Waiting() {
+		return Entry{}, false, ErrNotHolder
+	}
+	if term := q.leaseOf(e, q.res[e.Resource]); !e.Lease.IsZero() && e.Lease.Sub(q.now()) > term/2 {
+		return *e, false, nil
+	}
+	e.Lease = q.now().Add(q.leaseOf(e, q.res[e.Resource]))
+	e.Renews++
+	return *e, true, q.save()
+}
+
 // MaxStage is the longest run stage kept, in runes.
 const MaxStage = 120
 
