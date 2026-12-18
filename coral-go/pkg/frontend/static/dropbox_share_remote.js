@@ -13,7 +13,7 @@ export async function remoteStep(f, opts, ui) {
     dialog.addEventListener('close', onClose);
     const error = body => ({
         remote_offline: `${label} is offline or could not send the file. Nothing was shared.`,
-        too_large: `The file is over ${Math.round(Number(body.max || 65 * 1024 * 1024) / 1024 / 1024)} MiB. Nothing was copied.`,
+        too_large: `This file is over the ${Math.round(Number(body.max || 65 * 1024 * 1024) / 1024 / 1024)} MiB limit. Nothing was copied.`,
         changed: 'The file changed or did not match the copy shown. Nothing was shared. Copy it again.',
         expired: 'This copy expired after 10 minutes. Copy the file again before sharing.',
         private: 'A private file is not shared.',
@@ -30,8 +30,11 @@ export async function remoteStep(f, opts, ui) {
         if (!current()) { cancel(); return; }
         if (res.body.code === 'not_connected') { f.body.replaceChildren(); connectView(f, 'the file from ' + label, start); return; }
         if (res.status !== 200 || !pull) {
-            f.body.replaceChildren(mk('p', 'field-error', error(res.body)));
-            f.acts.replaceChildren(btn('Cancel', 'btn', close), btn('Copy again', 'btn btn-primary', start));
+            f.body.replaceChildren();
+            sayIt(f.say, error(res.body));
+            const retry = btn('Copy again', 'btn btn-primary', start);
+            f.acts.replaceChildren(btn('Cancel', 'btn', close), retry);
+            retry.focus();
             return;
         }
         const providers = (await loadProviders()).filter(p => p.id === 'dropbox');

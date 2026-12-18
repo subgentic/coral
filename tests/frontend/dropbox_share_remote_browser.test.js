@@ -56,7 +56,10 @@ const HEX = 'a'.repeat(64), SOURCE = '<img src=x onerror="window.__injected=1"> 
    await close();await ev(`window.__releasePull();window.__holdPull=false;true`);
    await waitFor(`window.__calls.filter(x=>x.step==='cancel').length>${beforeCancel}`,'late copy cancelled after close');
    for(const code of ['remote_offline','too_large','changed','private','private_unknown']) {
-    await ev(`window.__mode=${JSON.stringify(code)};true`);await direct();await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .modal-body .field-error')`,'pull refusal '+code);
+    await ev(`window.__mode=${JSON.stringify(code)};true`);await direct();await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] [role=alert]:not([hidden])')`,'pull refusal '+code);
+    assert.ok(await ev(`!document.querySelector('#dropbox-share-dialog [role=alert]').hidden&&document.querySelector('#dropbox-share-dialog [role=alert]').textContent.length>0`),'refusal announced');
+    assert.equal(await ev(`document.activeElement.textContent`),'Copy again','retry focused after refusal');
+    if(code==='too_large')assert.ok((await text()).includes('This file is over the 65 MiB limit'),'limit stated without unknown size');
     assert.ok(!(await text()).includes('Copying '),'refusal replaces copying');assert.equal(await ev(`!!document.querySelector('#dropbox-share-dialog img')`),false,'error text safe');await close();
    }
    await ev(`window.__mode='not_connected';true`);await direct();await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .modal-footer .btn-primary')`,'local connect');
