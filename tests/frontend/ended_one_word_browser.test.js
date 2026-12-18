@@ -1,6 +1,5 @@
-// #15777 (the Operator, from a shot): an agent whose CLI exited showed a moon, a red "Ended" chip, a "Sleeping" pill and "Sleep" in one row: three words for one state. Now its row says Ended
-// with the team’s Asleep moon (#27635) and no Sleeping pill. At a hover Restart, Wake and Sleep (the Operator's decision) take the chip's place (at the keyboard they show beside it, which keeps the focus); a touch screen keeps the chip, which restarts on a tap
-// (the menu has the rest). The chip's tooltip says why. Drives Chrome over CDP through agent_view_harness.js; run_cdp_suites.mjs finds CDP suites by that name.
+// #15777: an agent whose CLI exited has one visible word, Ended, with its team's Asleep moon (#27635).
+// Keyboard focus keeps the chip beside Restart and Sleep. Wake is in More (#27723).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -34,18 +33,32 @@ const BASE = require('./test_base').BASE;
             assert.ok(!all.includes('Sleeping'), `${width}: no Sleeping pill on an ended row: ${JSON.stringify(all)}`);
             assert.deepEqual(r.shownWords, ['Ended'], `${width}: at rest the row says one word, Ended: ${JSON.stringify(r.words)}`);
             assert.equal(r.words.find(w => w.text === 'Ended').title, 'Its program exited; Restart starts it again', `${width}: the tooltip says why`);
+            for (const action of ['Restart', 'Sleep']) assert.ok(all.includes(action), `${width}: the row includes ${action}`);
             assert.ok(r.dotShown && r.mark === 'Asleep' && r.moon === '"☾"', `${width}: the team row keeps its Asleep moon (#27635) ` + JSON.stringify(r));
-            assert.deepEqual(all.filter(w => w !== 'Ended').sort(), ['Restart', 'Sleep', 'Wake'], `${width}: the three actions are on the row: ${JSON.stringify(all)}`);
         }
         console.log('   ✓ an ended team row shows its moon and says Ended alone');
 
-        // At the keyboard the three actions show beside the chip.
+        // Keep focus on the chip when the adjacent actions appear.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
-        await ev(`document.querySelector('.session-group-item[data-session-id="ended-one-id"] .terminal-gone-chip').focus(); true`); // the keyboard reaches the row through its chip
-        await waitFor(`(() => { const li = document.querySelector('.session-group-item[data-session-id="ended-one-id"]'); const shown = [...li.querySelectorAll('.session-name-row > .btn, .terminal-gone-chip')].filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => e.textContent.trim()).sort().join('|'); return shown === 'Ended|Restart|Sleep|Wake'; })()`, 'Restart, Wake and Sleep beside the focused chip, which stays', 4000, `[...document.querySelectorAll('.session-group-item[data-session-id="ended-one-id"] .session-name-row > *')].map(e => e.textContent.trim() + ':' + (e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')).join('|')`);
-        console.log('   ✓ on focus Restart, Wake and Sleep show beside the chip, which keeps the focus');
+        const row = '#live-sessions-list .session-group-item[data-session-id="ended-one-id"]';
+        await ev(`document.querySelector('${row} .terminal-gone-chip').focus(); true`);
+        await waitFor(`(() => {
+            const li = document.querySelector('${row}');
+            const shown = [...li.querySelectorAll('.session-name-row > .btn, .terminal-gone-chip')]
+                .filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => e.textContent.trim()).sort();
+            return document.activeElement === li.querySelector('.terminal-gone-chip') && shown.join('|') === 'Ended|Restart|Sleep';
+        })()`, 'Restart and Sleep beside the focused Ended chip', 4000);
+        const more = `document.querySelector('${row} .sidebar-kebab-btn')`;
+        await ev(`${more}.focus(); true`);
+        const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+        await client.Input.dispatchKeyEvent({ ...enter, type: 'keyDown', text: '\r' });
+        await client.Input.dispatchKeyEvent({ ...enter, type: 'keyUp' });
+        await waitFor(`document.getElementById(${more}.getAttribute('aria-controls'))
+            ?.querySelector('button[data-mode="wake"][data-session-id="ended-one-id"]:enabled')
+            ?.checkVisibility({ visibilityProperty: true })`, 'Wake is available through the ended agent’s More menu', 4000);
+        console.log('   ✓ focus keeps Ended beside Restart and Sleep, with Wake in More');
         console.log('\nAll ended-one-word checks passed');
     } finally {
         await client.close();
