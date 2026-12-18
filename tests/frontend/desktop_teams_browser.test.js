@@ -22,7 +22,7 @@ const BASE=require('./test_base').BASE;
    await shot('desktop-teams-'+width);
    await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click();true`); // the name opens the team's agents (task #27667); an agent's row opens its chat
    await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'the name opens the team\'s agents');
-   await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li=>/Orchestrator/.test(li.textContent)).querySelector('[data-on-click="session-open"]').click();true`);
+   await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li=>/Orchestrator/.test(li.textContent)).click();true`);
    await waitFor(`!!document.querySelector('#terminal-header-identity')?.getClientRects().length&&document.querySelector('#terminal-header-identity').textContent.includes('Orchestrator')`,'the regular agent header names the Orchestrator');
    await waitFor(`!!document.querySelector('#chat-status-bar .chat-status-terminal')?.getClientRects().length`,'the lazy chat status bar mounts its Terminal switch (#26753)');
    const regularBar=`(()=>({identity:!!document.querySelector('#desktop-team-identity'),actions:!!document.querySelector('.desktop-team-header-actions'),chat:document.body.classList.contains('desktop-team-chat'),find:!!document.querySelector('#chat-find-btn')?.getClientRects().length,terminal:!!document.querySelector('#chat-status-bar .chat-status-terminal')?.getClientRects().length}))()`;

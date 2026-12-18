@@ -176,7 +176,7 @@ const makeSession = (overrides) => ({
         check(rest[0] !== hover[0] && rest[1] !== hover[1] && rest[2] !== hover[2] && hover[3] === '1px', 'Team page hover ' + JSON.stringify({rest,hover}));
         await shot('hover');
         await client.Input.dispatchMouseEvent({type:'mouseMoved',x:900,y:500});
-        await ev(`${card}.querySelector('.sleeping-summary-row button').focus()`);
+        await ev(`${card}.querySelector('.desktop-team-toggle').focus()`);
         await client.Input.dispatchKeyEvent({type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
         await client.Input.dispatchKeyEvent({type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
         await ev(`Promise.all(${card}.getAnimations({subtree:true}).filter(a => a.transitionProperty).map(a => a.finished))`);

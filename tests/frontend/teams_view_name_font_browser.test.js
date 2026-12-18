@@ -82,7 +82,7 @@ const { framesJs } = require('./helpers/wait');
         check('1280 desktop Teams (rest): team name is 600 and an agent name 500', deskRest.team.weight === '600' && deskRest.agent.weight === '500', JSON.stringify(deskRest));
 
         // Selected desktop state (Orchestrator open, matching Operator's screenshot)
-        await ev(`(() => { const row = [...document.querySelectorAll('.desktop-team-row')].find(r => r.querySelector('.desktop-team-head strong')?.textContent.trim() === 'coral-go-team'); [...row.querySelectorAll('.desktop-team-agents .session-group-item')].find(li => /Orchestrator/.test(li.textContent)).querySelector('[data-on-click="session-open"]').click(); return true; })()`);
+        await ev(`(() => { const row = [...document.querySelectorAll('.desktop-team-row')].find(r => r.querySelector('.desktop-team-head strong')?.textContent.trim() === 'coral-go-team'); [...row.querySelectorAll('.desktop-team-agents .session-group-item')].find(li => /Orchestrator/.test(li.textContent)).click(); return true; })()`);
         await waitFor(`T.state.currentSession?.display_name === 'Orchestrator' && T.state.currentSession?.board_project === 'coral-go-team'`, 'desktop Orchestrator opened', 6000);
         await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
         await waitFor(`!!document.querySelector('.desktop-team-row.is-selected .desktop-team-agents .session-group-item.active .session-label')`, 'desktop Orchestrator selected', 6000);

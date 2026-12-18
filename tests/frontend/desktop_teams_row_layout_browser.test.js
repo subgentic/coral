@@ -80,8 +80,10 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             await ev(`document.querySelector('.desktop-team-row .sidebar-kebab-menu [data-on-click="desktop-team-page"]').click(), true`);
             await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length && T.state.selectedTeam === 'coral-go-team'`, at + 'Open team page opens the Team page', 6000);
             assert.equal(await ev(`!!document.querySelector('#live-session-view')?.getClientRects().length`), false, at + 'and not the Orchestrator');
-            await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click(), true`);
-            await waitFor(`!!document.querySelector('#live-session-view')?.getClientRects().length && document.querySelector('#terminal-header-identity')?.textContent.includes('Orchestrator')`, at + 'a click on the team row still opens its Orchestrator', 6000);
+            await ev(`(() => { const r = document.querySelector('.desktop-team-row'); if (!r.querySelector('.desktop-team-agents')) r.querySelector('[data-on-click="desktop-team-open"]').click(); return true; })()`);
+            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item')`, at + 'the name opens the roster', 4000);
+            await ev(`[...document.querySelectorAll('.desktop-team-row .desktop-team-agents .session-group-item')].find(li => /Orchestrator/.test(li.textContent)).click(), true`);
+            await waitFor(`!!document.querySelector('#live-session-view')?.getClientRects().length && document.querySelector('#terminal-header-identity')?.textContent.includes('Orchestrator')`, at + 'the Orchestrator row still opens its chat', 6000);
         }
         console.log('desktop_teams_row_layout_browser: ok');
     } finally { try { client.close(); } catch {} }
