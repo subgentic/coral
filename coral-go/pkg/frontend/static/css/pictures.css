@@ -51,6 +51,9 @@
 .picture-tray { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .picture-tray .ac-thumb { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; width: auto; max-width: 100%; min-width: 0; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); }
 .picture-tray .ac-thumb-img { width: 64px; height: 60px; object-fit: contain; grid-row: auto; }
+.picture-tray .ac-thumb-is-file { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.picture-tray .ac-thumb-file { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-tertiary); color: var(--text-secondary); }
+.picture-tray .ac-thumb-uploading .ac-thumb-file { opacity: 0.6; }
 .picture-tray .picture-name { min-width: 0; max-width: 18ch; overflow-wrap: anywhere; font-size: var(--fs-sm, .8125rem); }
 .picture-tray .picture-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .picture-tray .picture-actions button { position: static; align-self: center; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); white-space: normal; margin: 0; min-width: 32px; min-height: 32px; padding: 4px 8px; }

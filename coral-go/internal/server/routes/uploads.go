@@ -31,7 +31,7 @@ var (
 	// uploadCoralDir is the data folder the artifact copy of an image goes to (#5284).
 	uploadCoralDir = ""
 
-	allowedExtensions = map[string]bool{
+	imageExtensions = map[string]bool{
 		".png": true, ".jpg": true, ".jpeg": true, ".gif": true,
 		".webp": true, ".bmp": true, ".tiff": true,
 		// SVG (#5284): accepted as a file for the agent only, never as an artifact and never served by GET /api/upload/{name} (thumbnailTypes), so it is not inline markup on the
@@ -46,7 +46,7 @@ var (
 		"image/webp":    ".webp",
 		"image/bmp":     ".bmp",
 		"image/tiff":    ".tiff",
-		"image/svg+xml": ".svg", // (#5284), see allowedExtensions
+		"image/svg+xml": ".svg", // (#5284), see imageExtensions
 	}
 
 	maxFileSize int64 = 20 * 1024 * 1024 // 20 MB
@@ -91,7 +91,9 @@ func InitUploadDir(coralDir string) {
 	uploadCoralDir = coralDir
 }
 
-// UploadFile handles POST /api/upload — upload an image and return its path.
+// UploadFile handles POST /api/upload — upload an image or file for the agent and return its path.
+// Non-image files share the same 20 MB cap, 0o600 mode, and MakeRoom eviction, are never stored as
+// shared image artifacts, and are never served inline by GET /api/upload/{name} (415).
 func UploadFile(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(maxFileSize); err != nil {
 		errBadRequest(w, "File too large or invalid multipart form")
@@ -135,14 +137,7 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, heicRefusal)
 		return
 	}
-	if ext == "" || !allowedExtensions[ext] {
-		allowed := make([]string, 0, len(allowedExtensions))
-		for k := range allowedExtensions {
-			allowed = append(allowed, k)
-		}
-		errBadRequest(w, fmt.Sprintf("Unsupported file type: %s. Allowed: %s", ext, strings.Join(allowed, ", ")))
-		return
-	}
+	isImage := ext != "" && imageExtensions[ext]
 
 	content, err := io.ReadAll(io.LimitReader(file, maxFileSize+1))
 	if err != nil {
@@ -177,16 +172,8 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Generate safe filename
-	isClipboard := filename == "" || strings.EqualFold(filename, "image.png") || strings.EqualFold(filename, "blob")
-	var safeName string
-	if isClipboard {
-		ts := time.Now().Format("20060102_150405")
-		safeName = fmt.Sprintf("screenshot_%s_%s%s", ts, shortHex(4), ext)
-	} else {
-		safeName = fmt.Sprintf("%s_%s", shortHex(8), filepath.Base(filename))
-	}
-	safeName = strings.ReplaceAll(safeName, " ", "_")
+	// Generate a safe basename inside uploadDir (random prefix, no separators/controls/trailing dots, capped at 255 bytes, safefs.CheckName verified).
+	safeName := safeUploadName(filename, ext, isImage)
 
 	// A JPEG, PNG or GIF loses its metadata (a phone photo's GPS) before it is saved: the agent's file and the artifact are the same bytes (#5284).
 	content = strippedUpload(content)
@@ -196,28 +183,35 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	kind := "file"
+	if isImage {
+		kind = "image"
+	}
 	reply := map[string]any{
 		"ok":       true,
+		"kind":     kind,
 		"path":     filepath.ToSlash(dest),
 		"filename": orDefault(filename, safeName),
 		"size":     len(content),
 	}
 	// The same image as an artifact (#5284), on the target agent's session record: the chat shows it from the artifact route, which Coral Hub serves. Whatever stops it is said in the reply;
-	// the upload itself has succeeded and the agent has its path.
+	// the upload itself has succeeded and the agent has its path. Non-image files stay on disk for the agent only and are never served inline or stored as image artifacts.
 	sid := r.FormValue("session_id")
 	if !safefs.IsSafeID(sid) {
 		sid = ""
 	}
 	via := hubViaOf(r) // the hub account (hub-user-<8 hex>), never a name or an email; the connector forwards it on this route only (#6088)
 	if via.Hub {
-		slog.Info("image uploaded through Coral Hub", "hub_user", via.User, "bytes", len(content))
+		slog.Info("file uploaded through Coral Hub", "hub_user", via.User, "bytes", len(content), "kind", kind)
 	}
-	if art, why, retryAt := shareUploadedImage(r.Context(), uploadCoralDir, sid, orDefault(filename, safeName), ext, content, via); art != nil {
-		reply["artifact"] = art
-	} else {
-		reply["artifact_error"] = why
-		if !retryAt.IsZero() {
-			reply["artifact_retry_at"] = retryAt.UTC().Format(time.RFC3339) // the dashboard says "try again at HH:MM" in the viewer's own time
+	if isImage {
+		if art, why, retryAt := shareUploadedImage(r.Context(), uploadCoralDir, sid, orDefault(filename, safeName), ext, content, via); art != nil {
+			reply["artifact"] = art
+		} else {
+			reply["artifact_error"] = why
+			if !retryAt.IsZero() {
+				reply["artifact_retry_at"] = retryAt.UTC().Format(time.RFC3339) // the dashboard says "try again at HH:MM" in the viewer's own time
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, reply)
@@ -347,6 +341,94 @@ func shortHex(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
 	return hex.EncodeToString(b)[:n]
+}
+
+// safeUploadName returns a single-element filename safe to join under uploadDir:
+// random prefix, no path separators or control characters, no trailing dot/space,
+// capped at maxUploadNameLen bytes, and validated by safefs.CheckName.
+func safeUploadName(filename, ext string, isImage bool) string {
+	isClipboard := filename == "" || strings.EqualFold(filename, "image.png") || strings.EqualFold(filename, "blob")
+	if isClipboard {
+		ts := time.Now().Format("20060102_150405")
+		prefix := "upload"
+		if isImage {
+			prefix = "screenshot"
+		}
+		name := fmt.Sprintf("%s_%s_%s%s", prefix, ts, shortHex(4), sanitizeUploadExt(ext))
+		if len(name) <= maxUploadNameLen && safefs.CheckName(name) == nil {
+			return name
+		}
+		return fmt.Sprintf("%s_%s_%s", prefix, ts, shortHex(4))
+	}
+	// Normalize both POSIX and Windows separators before taking the last segment.
+	norm := strings.ReplaceAll(filename, "\\", "/")
+	if idx := strings.LastIndex(norm, "/"); idx >= 0 {
+		norm = norm[idx+1:]
+	}
+	var b strings.Builder
+	b.Grow(len(norm))
+	for _, r := range norm {
+		switch {
+		case r < 0x20 || r == 0x7f || r == '/' || r == '\\':
+			continue
+		case r == ' ' || r == '<' || r == '>' || r == ':' || r == '"' || r == '|' || r == '?' || r == '*':
+			b.WriteByte('_')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	base := strings.TrimRight(b.String(), ". ")
+	if base == "" || base == "." || base == ".." {
+		base = "file" + sanitizeUploadExt(ext)
+	}
+	prefix := shortHex(8) + "_"
+	name := prefix + base
+	if len(name) > maxUploadNameLen {
+		cleanExt := sanitizeUploadExt(filepath.Ext(base))
+		if len(prefix)+len(cleanExt) >= maxUploadNameLen {
+			cleanExt = ""
+		}
+		keep := maxUploadNameLen - len(prefix) - len(cleanExt)
+		stem := strings.TrimRight(truncateUTF8Bytes(strings.TrimSuffix(base, filepath.Ext(base)), keep), ". ")
+		if stem == "" {
+			stem = "file"
+		}
+		name = prefix + stem + cleanExt
+	}
+	if len(name) > maxUploadNameLen || safefs.CheckName(name) != nil {
+		return prefix + "file" + sanitizeUploadExt(ext)
+	}
+	return name
+}
+
+func sanitizeUploadExt(ext string) string {
+	if ext == "" || !strings.HasPrefix(ext, ".") || len(ext) > 20 {
+		return ""
+	}
+	for i := 1; i < len(ext); i++ {
+		c := ext[i]
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return ""
+		}
+	}
+	if len(ext) == 1 {
+		return ""
+	}
+	return ext
+}
+
+func truncateUTF8Bytes(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if i > maxBytes {
+			break
+		}
+		n = i
+	}
+	return s[:n]
 }
 
 func orDefault(s, d string) string {

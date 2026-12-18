@@ -35,7 +35,7 @@ import { killLiveSession, dropKilledRows } from './kill_live.js';
 import { MODES, modeFromFooterText, pressesFor } from './mode_cycle.js';
 import { _getXtermModule, sleepingBlocked } from './control_runtime.js';
 import { notesKept } from './chat_notes_kept.js';
-import { hasFailedAttachments, activeUploadPromisesBySession, getPendingAttachments, clearAttachments, openImagePicker } from './image_composer.js';
+import { hasFailedAttachments, activeUploadPromisesBySession, getPendingAttachments, clearAttachments, openImagePicker, openFilePicker } from './image_composer.js';
 import { SVGO } from './svg_open.js';
 
 export { getPendingAttachments, initImageDrop, uploadAndInsertImage, renderAttachments, removeAttachment } from './image_composer.js';
@@ -267,90 +267,9 @@ function toastSent(command) {
     showToast(sentToastText(command), false, 4000, { silent: true });
 }
 
-const DEFAULT_TEAM_REMINDER_ORCHESTRATOR = "Remember to coordinate with your team and check the message board for updates";
-const DEFAULT_TEAM_REMINDER_WORKER = "Remember to work with your team";
-
-function _isOrchestratorSession(session) {
-    if (!session) return false;
-    const name = (session.display_name || "").toLowerCase();
-    const title = (session.board_job_title || "").toLowerCase();
-    return name.includes("orchestrator") || title.includes("orchestrator");
-}
-
-export async function sendCommandWithTeam() {
-    if (!state.currentSession || state.currentSession.type !== "live") {
-        showToast("No live session selected", true);
-        return;
-    }
-
-    if (sleepingBlocked() || await hubBlocked(state.currentSession)) return; // before the reminder is added to the draft
-    const input = document.getElementById("command-input");
-    const s = state.settings || {};
-    const isOrch = _isOrchestratorSession(state.currentSession);
-    const reminder = isOrch
-        ? (s.team_reminder_orchestrator || DEFAULT_TEAM_REMINDER_ORCHESTRATOR)
-        : (s.team_reminder_worker || DEFAULT_TEAM_REMINDER_WORKER);
-
-    const current = input.value.trim();
-    input.value = current ? `${current}\n\n${reminder}` : reminder;
-    await sendCommand();
-}
-
-const BOARD_PROTOCOL = `You have access to a shared message board for team communication. Use these commands:
-
-- coral-board post "<message>" [--to "agent1,agent2"] — Post a message (--to auto-prepends @mentions)
-- coral-board read — Read recent messages
-- coral-board read --all — Read all messages
-
-Guidelines:
-- Post status updates so the team knows what you're working on
-- When you have a new message, Coral will notify you
-- Keep messages concise and actionable
-- When done with a task, post your results to the board`;
-
-export async function sendBoardProtocol() {
-    if (!state.currentSession || state.currentSession.type !== "live") {
-        showToast("No live session selected", true);
-        return;
-    }
-    if (sleepingBlocked() || await hubBlocked(state.currentSession)) return; // before the protocol is added to the draft
-    const input = document.getElementById("command-input");
-    const current = input.value.trim();
-    input.value = current ? `${current}\n\n${BOARD_PROTOCOL}` : BOARD_PROTOCOL;
-    await sendCommand();
-}
-
-export async function resendInputPrompt() {
-    if (!state.currentSession || state.currentSession.type !== "live") {
-        showToast("No live session selected", true);
-        return;
-    }
-    if (sleepingBlocked() || await hubBlocked(state.currentSession)) return; // before the prompt replaces the draft
-    const s = state.currentSession;
-    const boardName = s.board_project || "";
-    if (!boardName) {
-        showToast("No board found for this session", true);
-        return;
-    }
-    const isOrch = _isOrchestratorSession(s);
-    let defaults = {};
-    try {
-        const res = await fetch("/api/settings/default-prompts");
-        defaults = await res.json();
-    } catch { /* use fallbacks below */ }
-    const settings = state.settings || {};
-    const promptTemplate = isOrch
-        ? (settings.default_prompt_orchestrator || defaults.default_prompt_orchestrator || "")
-        : (settings.default_prompt_worker || defaults.default_prompt_worker || "");
-    if (!promptTemplate) {
-        showToast("No default prompt configured", true);
-        return;
-    }
-    const prompt = promptTemplate.replace(/\{board_name\}/g, boardName);
-    const input = document.getElementById("command-input");
-    input.value = prompt;
-    await sendCommand();
-}
+export const sendCommandWithTeam = () => importOnce('./agent_send_extras.js').then(m => m.sendCommandWithTeam());
+export const sendBoardProtocol = () => importOnce('./agent_send_extras.js').then(m => m.sendBoardProtocol());
+export const resendInputPrompt = () => importOnce('./agent_send_extras.js').then(m => m.resendInputPrompt());
 
 const DEFAULT_MACROS = [
     { label: "🎨 Icon", command: "Pick an emoji that represents your role and set it with: coral-agent-icon set <emoji>" },
@@ -472,28 +391,14 @@ export function renderQuickActions() {
             ${navButtons}
             <div class="toolbar-send-split">
                 <button class="btn btn-primary btn-small btn-nav btn-send" data-coral-hook="send-button" data-on-click="cmd-send" data-tooltip="Sends your message to the agent" aria-label="Send command">${SVGO.o3}<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
-                <button class="btn btn-primary btn-icon btn-small btn-nav btn-send-dropdown" data-on-click="cmd-send-menu" aria-label="Send options" title="Send options" aria-haspopup="menu" aria-expanded="false">
-                    <svg width="8" height="8" viewBox="0 0 16 16" fill="currentColor"><path d="M4 6l4 4 4-4z"/></svg>
+                <button class="btn btn-primary btn-icon btn-small btn-nav btn-send-dropdown" data-on-click="cmd-send-menu" aria-label="Add to message" title="Add to message" aria-haspopup="menu" aria-expanded="false">
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
                 </button>
-                <div class="menu send-btn-menu" role="menu" aria-label="Send options" style="display:none">
-                    <button class="menu-item send-menu-item" role="menuitem" data-on-click="send-menu-send">
-                        ${SVGO.o3}<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                        <span class="send-menu-text">Send<span class="send-menu-note">Sends your message to the agent</span></span>
-                        <span class="send-menu-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
-                    </button>
-                    <button class="menu-item send-menu-item" role="menuitem" data-on-click="send-menu-team">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 0 1 4 4v2"/></svg>
-                        <span class="send-menu-text">Send and remind about team messages<span class="send-menu-note">Adds a reminder to use the team board, then sends</span></span>
-                    </button>
-                    <button class="menu-item send-menu-item" role="menuitem" data-on-click="send-menu-resend">
-                        ${SVGO.o3}<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-                        <span class="send-menu-text">Send starting instructions again<span class="send-menu-note">Sends the team's starting instructions again</span></span>
-                    </button>
-                    <button class="menu-item send-menu-item" role="menuitem" data-on-click="send-menu-protocol">
-                        ${SVGO.o3}<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
-                        <span class="send-menu-text">Send message-board instructions<span class="send-menu-note">Adds how to use the message board, then sends</span></span>
-                    </button>
-                    <button class="menu-item send-menu-item composer-other-files" role="menuitem" data-on-click="chat-team-files">Add files to team…</button>
+                <div class="menu send-btn-menu" role="menu" aria-label="Add to message" style="display:none">
+                    <button type="button" class="menu-item send-menu-item" role="menuitem" data-on-click="attach-image">${SVGO.o3}<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Add Image</span></button>
+                    <button type="button" class="menu-item send-menu-item" role="menuitem" data-on-click="composer-add-skill">${SVGO.o3}<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span>Add Skill</span></button>
+                    <button type="button" class="menu-item send-menu-item" role="menuitem" data-on-click="composer-add-reminder">${SVGO.o3}<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/></svg><span>Add Reminder</span></button>
+                    <button type="button" class="menu-item send-menu-item" role="menuitem" data-on-click="attach-file">${SVGO.o3}<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Add File</span></button>
                 </div>
             </div>
         </div>
@@ -830,12 +735,9 @@ registerActions({
     'macro-delete': el => { const i = indexOf(el.dataset.index); if (i !== null) deleteMacro(i); },
     'macro-show': () => showMacroModal(),
     'cmd-send': () => sendCommand({ nudge: true }),
-    'attach-image': () => openImagePicker(),
+    'attach-image': () => { window.closeSendMenu(); openImagePicker(); },
+    'attach-file': () => { window.closeSendMenu(); openFilePicker(); },
+    'composer-add-skill': () => { window.closeSendMenu(); if (!sleepingBlocked()) importOnce('./skill_mention.js').then(m => m.openSkillPicker()); },
+    'composer-add-reminder': () => { window.closeSendMenu(); importOnce('./info_tab.js').then(m => { if (!m.openReminders()) showToast('Reminders are available for local agents only.', true); }); },
     'cmd-send-menu': (el, event) => window.toggleSendMenu(el, event),
-    'send-menu-send': () => { sendCommand({ nudge: true }); window.closeSendMenu(); },
-    'send-menu-team': () => { sendCommandWithTeam(); window.closeSendMenu(); },
-    'send-menu-options': () => { window.closeSendMenu(); setTimeout(() => document.getElementById('options-chip')?.click(), 0); }, // after this click has passed the outside-click handlers that would close the sheet at once, // under 640 px the Model and thinking chip is not drawn: the chevron's menu opens its sheet (#9021)
-    'send-menu-keys': () => { window.closeSendMenu(); setTimeout(() => document.getElementById('keys-chip')?.click(), 0); }, // and the terminal's Keys
-    'send-menu-resend': () => { resendInputPrompt(); window.closeSendMenu(); },
-    'send-menu-protocol': () => { sendBoardProtocol(); window.closeSendMenu(); },
 });

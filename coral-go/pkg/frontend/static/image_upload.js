@@ -32,7 +32,7 @@ export async function postImage(file, targetSession, retry) {
         const said = await resp.clone().json().catch(() => null); // the hub's proxy names the limit it hit in "code" (#6190); it wins over the status
         const known = uploadCodeFailure(said && said.code) || uploadStatusFailure(resp.status);
         if (known) failed(known.text, known.retry);
-        else showToast(`Image not uploaded: ${await responseErrorText(resp, sessionServer(targetSession), `HTTP ${resp.status}`)}`, true);
+        else showToast(`${/^image\//i.test(file.type || '') ? 'Image' : 'File'} not uploaded: ${await responseErrorText(resp, sessionServer(targetSession), `HTTP ${resp.status}`)}`, true);
         return null;
     }
     const result = parseUploadReply(text);

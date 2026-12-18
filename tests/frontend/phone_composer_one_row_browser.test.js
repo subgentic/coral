@@ -45,16 +45,16 @@ const SHOTS = process.env.PHONE_COMPOSER_SHOTS;
         assert.equal(await shown('keys-chip'), false, 'Keys is not in the chat view');
         assert.ok(row.options.b - row.options.t >= 44, 'Options is a 44 px target');
 
-        console.log('Options opens a sheet with what each holds; a choice opens that menu; Escape goes back to Options');
-        const o = await ev(`(() => { const b = document.getElementById('options-chip'), i = document.querySelector('.mobile-send-menu [data-on-click=\"send-menu-options\"]'); return { name: b.textContent.trim(), popup: b.getAttribute('aria-haspopup'), expanded: b.getAttribute('aria-expanded'), item: i && i.textContent.replace(/\\s+/g, ' ').trim() }; })()`);
-        assert.equal(o.name, 'Model and thinking'); assert.equal(o.popup, 'menu'); assert.equal(o.expanded, 'false'); assert.match(o.item || '', /Model and thinking/, 'the chevron menu names it');
+        console.log('Composer + menu opens above row; header ⋯ > Model and thinking opens the sheet');
+        const o = await ev(`(() => { const b = document.getElementById('options-chip'), i = document.querySelector('#phone-agent-more-btn-menu [data-agent-action="send-menu-options"]'); return { name: b.textContent.trim(), popup: b.getAttribute('aria-haspopup'), expanded: b.getAttribute('aria-expanded'), item: i && i.textContent.replace(/\\s+/g, ' ').trim() }; })()`);
+        assert.equal(o.name, 'Model and thinking'); assert.equal(o.popup, 'menu'); assert.equal(o.expanded, 'false'); assert.match(o.item || '', /Model and thinking/, 'the header ⋯ menu names it');
         await ev(`document.querySelector('.mobile-send-options-btn').click(); true`);
-        await waitFor(`!!document.querySelector('.mobile-send-menu [data-on-click=\"send-menu-options\"]') && getComputedStyle(document.querySelector('.mobile-send-menu [data-on-click=\"send-menu-options\"]')).display !== 'none'`, 'the chevron menu with its Model and thinking item', 3000);
-        // #9570 (UI/UX's check of the batch shots): the open menu is the shared .menu surface and opens whole above the composer's row, and the chevron is Send's neighbour, two buttons 4 px apart (#10281; it was the left half of one split Send)
+        await waitFor(`getComputedStyle(document.querySelector('.mobile-send-menu')).display !== 'none'`, 'the + menu open', 3000);
+        // #9570: the open menu is the shared .menu surface and opens whole above the composer's row, and + is Send's neighbour, two buttons 4 px apart (#10281)
         const sm = await ev(`(() => { const m = document.querySelector('.mobile-send-menu'), c = getComputedStyle(m), r = m.getBoundingClientRect(), box = document.getElementById('command-input').getBoundingClientRect(), o = document.querySelector('.mobile-send-options-btn').getBoundingClientRect(), s = document.getElementById('mobile-send-btn').getBoundingClientRect(); return { filled: c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== 'transparent', border: parseFloat(c.borderTopWidth) > 0, surface: m.classList.contains('menu'), menuBottom: r.bottom, boxTop: box.top, seam: s.left - o.right, oh: o.height, sh: s.height, onScreen: r.left >= 0 && r.right <= innerWidth && r.top >= 0 }; })()`);
-        assert.ok(sm.surface && sm.filled && sm.border, 'the send options menu has the menu surface (a fill and a border): ' + JSON.stringify(sm));
+        assert.ok(sm.surface && sm.filled && sm.border, 'the + menu has the menu surface (a fill and a border): ' + JSON.stringify(sm));
         assert.ok(sm.menuBottom <= sm.boxTop + 0.5 && sm.onScreen, `it opens whole above the composer's row, on the screen: ${JSON.stringify(sm)}`);
-        assert.ok(sm.seam >= 4 && sm.seam <= 12 && Math.abs(sm.oh - sm.sh) < 1, `the chevron and Send are two buttons of one height with room between them, not one box whose halves touch (#10281; seam ${sm.seam}px): ${JSON.stringify(sm)}`);
+        assert.ok(sm.seam >= 4 && sm.seam <= 12 && Math.abs(sm.oh - sm.sh) < 1, `the + button and Send are two buttons of one height with room between them, not one box whose halves touch (#10281; seam ${sm.seam}px): ${JSON.stringify(sm)}`);
         if (SHOTS) { // the split Send at 390 px in each theme, the row and the menu open above it
             fs.mkdirSync(SHOTS, { recursive: true });
             const shoot = async name => fs.writeFileSync(`${SHOTS}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
@@ -66,11 +66,12 @@ const SHOTS = process.env.PHONE_COMPOSER_SHOTS;
                 await waitFor(`getComputedStyle(document.querySelector('.mobile-send-menu')).display === 'none' || document.querySelector('.mobile-send-menu').hidden`, 'the menu closed', 3000);
                 await shoot(`phone-send-row-390-${theme}`);
                 await ev(`document.querySelector('.mobile-send-options-btn').click(); true`);
-                await waitFor(`getComputedStyle(document.querySelector('.mobile-send-menu [data-on-click=\"send-menu-options\"]')).display !== 'none'`, 'the menu open again', 3000);
+                await waitFor(`getComputedStyle(document.querySelector('.mobile-send-menu')).display !== 'none'`, 'the menu open again', 3000);
             }
             await swapTheme(ev, 'dark'); // the theme the suite runs in
         }
-        await ev(`document.querySelector('.mobile-send-menu [data-on-click=\"send-menu-options\"]').click(); true`);
+        await ev(`window.closeSendMenu && window.closeSendMenu(); true`);
+        await require('./helpers/agent_phone_menu')(ev, waitFor).action('send-menu-options');
         await waitFor(`!document.getElementById('options-chip-menu').hidden`, 'the Options sheet', 3000);
         assert.equal(await ev(`document.getElementById('options-chip').getAttribute('aria-expanded')`), 'true');
         const sheet = await ev(`(() => { const m = document.getElementById('options-chip-menu'), r = m.getBoundingClientRect(); return { items: [...m.querySelectorAll('[role=menuitem]')].map(b => b.textContent.trim()), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, min: Math.min(...[...m.querySelectorAll('[role=menuitem]')].map(b => b.getBoundingClientRect().height)), focus: document.activeElement.dataset.optionsOpen }; })()`);

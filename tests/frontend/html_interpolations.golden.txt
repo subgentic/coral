@@ -175,7 +175,7 @@
 1	computer_order.js	button('down', 'Move down', at === ids.length - 1)
 1	computer_order.js	button('up', 'Move up', at === 0)
 3	controls.js	SVGO.o0
-4	controls.js	SVGO.o3
+5	controls.js	SVGO.o3
 1	controls.js	macroButtons
 1	controls.js	modeButtons
 1	controls.js	navButtons
