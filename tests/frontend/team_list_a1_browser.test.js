@@ -31,7 +31,8 @@ const { framesJs, coralReady } = require('./helpers/wait');
         assert.match(names.toggle, /^(Collapse|Expand) atlas-team, 1 working$/, 'the name toggle says the team\'s signal ' + JSON.stringify(names));
         assert.deepEqual(names.chevron, ['true', -1], 'the chevron is not a second tab stop ' + JSON.stringify(names));
         // A folded team: its pinned agent is one compact line under the row, no pin icon.
-        if (await ev(`!!document.querySelector('.desktop-team-agents')`)) { await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(); true`); await waitFor(`!!document.querySelector('.desktop-team-row .team-pin-row')`, 'the folded team shows its pinned agent', 5000); }
+        if (await ev(`!!document.querySelector('.desktop-team-agents')`)) { await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(); true`); }
+        await waitFor(`!!document.querySelector('.desktop-team-row .team-pin-row')`, 'the folded team shows its pinned agent (pins.js loads on demand)', 5000);
         const folded = await ev(`(() => { const p = document.querySelector('.desktop-team-row .team-pin-row'); if (!p) return null; const r = p.getBoundingClientRect(); return { h: Math.round(r.height), svg: p.querySelectorAll('svg').length, text: p.textContent.trim() }; })()`);
         assert.ok(folded && folded.h <= 28 && folded.svg === 0, 'a folded team\'s pinned agent is one compact line, no pin icon ' + JSON.stringify(folded));
         await ev(framesJs(3));
