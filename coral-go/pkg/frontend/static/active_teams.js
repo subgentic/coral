@@ -58,19 +58,28 @@ function keepOrder(ranked) {
     drawn = out.map(e => e[0]);
     return out;
 }
+// The phone's Teams list has no pointer to hold it (task #27626, the Operator: 'the teams are switching order on my phone'): it keeps the order it drew until the person
+// saves one (Move up / down) or a team moves between Active and Asleep. A team that is new goes after the ones in view; a reload ranks afresh.
+let steady = [];
+function keepSteady(ranked) {
+    const at = k => { const i = steady.indexOf(k); return i < 0 ? 1e6 : i; };
+    const out = steady.length ? [...ranked].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (at(a[0]) - at(b[0]))) : ranked;
+    for (const [k] of out) if (!steady.includes(k)) steady.push(k); // a team that drops out of view (a search, the Asleep fold) keeps its place for when it comes back
+    return out;
+}
 const letGo = () => setTimeout(() => { if (!held()) redrawLiveList(); }, 0); // what was held is applied once the person leaves
 document.addEventListener('mouseout', e => { const l = liveListEl(); if (l && l.contains(e.target) && !(e.relatedTarget && l.contains(e.relatedTarget))) letGo(); });
 document.addEventListener('focusout', e => { const l = liveListEl(); if (l && l.contains(e.target)) letGo(); });
 
 /** The entries ([key, sessions]) to draw: active first, newest message first when the person set no order; the array carries the row under it (.row). A team of only asleep agents is behind the Asleep row at any number of teams. */
-export function pick(entries) {
+export function pick(entries, { hold = false } = {}) {
     const open = state.selectedTeam || '', curSid = state.currentSession?.session_id || '', here = state.currentSession && sessionTeamKey(state.currentSession), ordered = _getGroupOrder().length > 0;
     for (const [k, snap] of slept) if (open !== snap.open || curSid !== snap.sid) slept.delete(k);
     const idle = entries.filter(([k, list]) => asleepOnly(list) && (slept.has(k) || (k !== open && k !== here)));
     let ranked = ordered
         ? [...entries].sort((a, b) => asleepOnly(a[1]) - asleepOnly(b[1]))
         : [...entries].sort((a, b) => (asleepOnly(a[1]) - asleepOnly(b[1])) || (entries.length <= FEW ? 0 : newest(b[1]) - newest(a[1]))); // up to FEW teams keep the order given, as v2.1.47 did: nothing to rank (task #26966, the v2.1.48 scroll walk)
-    if (!ordered) ranked = keepOrder(ranked); // a saved order (Move up / down) is the person's own
+    if (!ordered) ranked = hold ? keepSteady(ranked) : keepOrder(ranked); // a saved order (Move up / down) is the person's own
     const hide = !(showingAll() || searching()) && idle.length > 0, shown = hide ? ranked.filter(e => !idle.includes(e)) : ranked;
     shown.row = idle.length && !searching() ? row(hide, idle.length) : '';
     Object.assign(shown, { idle: searching() ? 0 : idle.length, hide }); // for a list that draws its own row (the phone drawer, #18744)

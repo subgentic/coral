@@ -10,6 +10,7 @@ import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { inView } from './session_rows.js';
 import { quickPick } from './group_cards.js';
+import { _sortGroups } from './list_order.js';
 
 // A team row's second line (task #27173): the newest message any of its agents sent or was sent (last_message of the live rows, which a computer reached through the Hub carries too), else the lead's goal.
 function teamPreview(lead, agents) {
@@ -147,8 +148,8 @@ export function syncPhoneTeams() {
     const matched=[...teams.values()].filter(t=>t.name.toLowerCase().includes(query)||t.agents.some(matches));
     const AT=loadedModule('./active_teams.js');
     if(!AT && matched.some(t=>t.agents.every(s=>s.sleeping))) importOnce('./active_teams.js').then(()=>{if(phone())syncPhoneTeams();},()=>{});
-    const entries=matched.map(t=>[t.key,t.agents]);
-    const picked=query ? Object.assign(entries,{idle:0,hide:false}) : (AT ? AT.pick(entries) : Object.assign(quickPick(entries),{idle:0,hide:false}));
+    const entries=_sortGroups(matched.map(t=>[t.key,t.agents])); // the saved order, else first seen: the feed's order changes on every refresh (task #27626), so it is not the list's
+    const picked=query ? Object.assign(entries,{idle:0,hide:false}) : (AT ? AT.pick(entries,{hold:true}) : Object.assign(quickPick(entries),{idle:0,hide:false}));
     const shownTeams=picked.map(([k])=>teams.get(k)).filter(Boolean);
     const asleepRow=picked.idle ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left;padding:0 16px" data-on-click="teams-show-all" aria-expanded="${escapeAttr(picked.hide?'false':'true')}">${esc(picked.hide?`${picked.idle} asleep team${picked.idle===1?'':'s'}`:'Hide asleep teams')}</button>` : '';
     const shownSolo=solo.filter(matches);
