@@ -44,7 +44,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
             assert.equal(r.left, 0, `390 ${r.name}: starts at the screen edge`); assert.equal(r.width, P.vw, `390 ${r.name}: is the screen's width`);
             assert.equal(r.radius, '0px', `390 ${r.name}: no rounded card`); assert.equal(r.bottom, '1px', `390 ${r.name}: a hairline divider`);
             assert.equal(r.avatar, 0, `390 ${r.name}: no avatar tile`); assert.equal(r.count, 0, `390 ${r.name}: no count pill`);
-            if (/solo/.test(r.kind || '') || !r.team) assert.deepEqual(r.dot.slice(0, 2), [8, 8], `390 ${r.name}: an 8 px status dot ` + JSON.stringify(r.dot)); else assert.equal(r.dot, null, `390 ${r.name}: a team row has no status dot (the approved Calm Tree list, task #27667)`);
+            assert.equal(r.dot, null, `390 ${r.name}: no status dot on a team or a solo row (tasks #27629, #27667)`);
             assert.ok(r.muted.every(c => c === P.muted), `390 ${r.name}: every non-working count is grey ${JSON.stringify(r.muted)} vs ${P.muted}`);
         }
         const needs = P.rows.filter(r => r.needs), working = P.rows.filter(r => r.working), idle = P.rows.filter(r => !r.needs && !r.working);

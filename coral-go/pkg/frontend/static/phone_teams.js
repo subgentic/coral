@@ -85,7 +85,6 @@ function pulseHtml(t) {
     if (!parts.length) parts.push(`<span class="pt-muted-seg">${t.awake ? 'Idle' : t.asleep + ' asleep'}</span>`);
     return parts.join(' <span class="pt-sep" aria-hidden="true">·</span> ');
 }
-const dotClass = (needs, st) => needs || st.attention ? 'needs' : st.working ? 'working' : 'idle'; // the solo rows' dot (the team rows have none, task #27667)
 function row(t) {
     const open = teamOpen(t.key);
     const label = `${open ? 'Collapse' : 'Expand'} ${t.name}`;
