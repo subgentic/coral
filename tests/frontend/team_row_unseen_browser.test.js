@@ -53,7 +53,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => { const k = T.state.liveSessions.find(s => s.board_project === 'review-team'); return m.teamNeedsCount(k.board_project).value === 1; })`, 'the review file is counted for the team page at ' + width, 5000);
             await waitFor(`${read}['ask-team']?.words`, 'the ask lights its team at ' + width, 5000);
             const rows = await ev(read);
-            assert.deepEqual(rows['ask-team'], {bar: true, words: true}, 'an unseen question marks the row at ' + width);
+            assert.deepEqual(rows['ask-team'], {bar: phone, words: true}, 'an unseen question marks the row (the phone keeps its amber mark; the desktop row has no bar, task #27667) at ' + width);
             // Open it (the Needs you list marks it seen): the row stops saying it, no reload.
             await ev(`(async () => { const base = window.__coralStatic || '/static/'; const m = await import(base + 'inbox_sidebar.js'), q = await import(base + 'needs_question_read.js'); for (const r of m.teamBlockedRows('ask-team')) q.markQuestionRead(r); return true; })()`);
             await waitFor(`!${read}['ask-team']?.words`, 'the seen question leaves the row at ' + width, 5000);
