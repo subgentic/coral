@@ -1,5 +1,5 @@
 // #15777 (the Operator, from a shot): an agent whose CLI exited showed a moon, a red "Ended" chip, a "Sleeping" pill and "Sleep" in one row: three words for one state. Now its row says Ended
-// and no moon and no Sleeping pill. At a hover Restart, Wake and Sleep (the Operator's decision) take the chip's place (at the keyboard they show beside it, which keeps the focus); a touch screen keeps the chip, which restarts on a tap
+// with the team’s Asleep moon (#27635) and no Sleeping pill. At a hover Restart, Wake and Sleep (the Operator's decision) take the chip's place (at the keyboard they show beside it, which keeps the focus); a touch screen keeps the chip, which restarts on a tap
 // (the menu has the rest). The chip's tooltip says why. Drives Chrome over CDP through agent_view_harness.js; run_cdp_suites.mjs finds CDP suites by that name.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -34,10 +34,10 @@ const BASE = require('./test_base').BASE;
             assert.ok(!all.includes('Sleeping'), `${width}: no Sleeping pill on an ended row: ${JSON.stringify(all)}`);
             assert.deepEqual(r.shownWords, ['Ended'], `${width}: at rest the row says one word, Ended: ${JSON.stringify(r.words)}`);
             assert.equal(r.words.find(w => w.text === 'Ended').title, 'Its program exited; Restart starts it again', `${width}: the tooltip says why`);
-            assert.ok(r.dotShown && r.mark === 'Asleep' && !/\u263E|☾/.test(r.moon), `${width}: the Asleep mark, no moon (#22105, the approved sidebar mock: one mark for every asleep agent) ` + JSON.stringify(r));
+            assert.ok(r.dotShown && r.mark === 'Asleep' && r.moon === '"☾"', `${width}: the team row keeps its Asleep moon (#27635) ` + JSON.stringify(r));
             assert.deepEqual(all.filter(w => w !== 'Ended').sort(), ['Restart', 'Sleep', 'Wake'], `${width}: the three actions are on the row: ${JSON.stringify(all)}`);
         }
-        console.log('   ✓ an ended row says Ended alone, with Restart as its one action');
+        console.log('   ✓ an ended team row shows its moon and says Ended alone');
 
         // At the keyboard the three actions show beside the chip.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
