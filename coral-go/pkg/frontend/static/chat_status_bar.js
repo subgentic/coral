@@ -107,6 +107,7 @@ function barFor(container) {
     // Terminal is the prompt cards' terminal-view-open (the keyboard goes into the terminal, its leave key said); the chat's place is kept first, as the chat hides
     bar.addEventListener('click', e => { const c = document.getElementById('live-history-messages'); if (e.target.closest('[data-on-click="terminal-view-open"]') && c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll }; });
     if (wrapper) new MutationObserver(pressed).observe(wrapper, { attributes: true, attributeFilter: ['class'] }); // every way into the terminal (the header's switch, a card, the menu) shows the same way back
+    if (wrapper && typeof ResizeObserver === 'function') new ResizeObserver(() => { const h = Math.round(bar.getBoundingClientRect().height); if (h > 0) wrapper.style.setProperty('--chat-status-h', `${h}px`); }).observe(bar);
     return bar;
 }
 

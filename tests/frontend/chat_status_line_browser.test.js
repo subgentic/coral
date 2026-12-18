@@ -120,12 +120,12 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 step.textContent = original.repeat(50);
                 const clip = [step, step.parentElement].find(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis');
                 const r = label.getBoundingClientRect(), ctx = b.querySelector('.chat-status-ctx');
-                const ok = !!clip && r.width >= ${timed.labelWidth} - 1 && r.right <= b.querySelector('.chat-status-text').getBoundingClientRect().right + 1 &&
+                const ok = !!clip && Math.abs(b.getBoundingClientRect().height - 44) <= 0.5 && r.width >= ${timed.labelWidth} - 1 && r.right <= b.querySelector('.chat-status-text').getBoundingClientRect().right + 1 &&
                     ctx.getBoundingClientRect().right <= innerWidth;
                 step.textContent = original;
                 return ok;
             })()`);
-            if (!long) problems.push(at + 'long step does not ellipsize with Working… and ctx visible');
+            if (!long) problems.push(at + 'long step does not ellipsize on one 44 px line with Working… and ctx visible');
             await restoreClock();
             if (await dist() > 2) problems.push(`${at}working, pinned: ${await dist()} px short of the bottom`);
             await shot(`chat-status-${w}-${theme}-working`);
@@ -169,6 +169,47 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             const after = await bar();
             if (after.state !== 'idle' || after.text !== '') problems.push(`${at}a turn that ended with a reply: the line says ${JSON.stringify(after.text)} (${after.state}), not nothing`);
             await shot(`chat-status-${w}-${theme}-idle-after`);
+
+            // Task #27873: at 200% text size, Working… stays unclipped and readable (bar wraps cleanly when narrow, Jump to latest clears the bar) and the hover/tap tooltip still works
+            await setWorking(true);
+            await atTime(21);
+            await ev(`document.documentElement.style.fontSize = '32px'; true`);
+            await waitFor(`(() => { const b = document.getElementById('chat-status-bar'), w = document.getElementById('capture-wrapper'); const r = b.getBoundingClientRect(), k = Math.round(r.top) + ':' + Math.round(r.height); const settled = b._r200 === k && parseInt(w.style.getPropertyValue('--chat-status-h') || '0', 10) >= Math.round(r.height) - 1; b._r200 = k; return settled; })()`, at + '200% status bar settled');
+            await ev(frames);
+            const t200 = await ev(`(() => {
+                const b = document.getElementById('chat-status-bar'), txt = b.querySelector('.chat-status-text'), lbl = b.querySelector('.chat-status-label');
+                const facts = b.querySelector('.chat-status-facts'), term = b.querySelector('.chat-status-terminal');
+                const jump = document.querySelector('#chat-jump-latest .chat-jump-latest-btn');
+                const tr = txt.getBoundingClientRect(), lr = lbl.getBoundingClientRect(), fr = facts.getBoundingClientRect(), mr = term.getBoundingClientRect();
+                const jr = jump && !jump.hidden && jump.getClientRects().length ? jump.getBoundingClientRect() : null;
+                const range = document.createRange(); range.selectNodeContents(lbl.firstChild);
+                const gr = range.getBoundingClientRect();
+                const cs = getComputedStyle(txt);
+                const clipsX = /(hidden|clip)/.test(cs.overflowX) && (gr.right > tr.right + 1 || gr.left < tr.left - 1);
+                const clipsY = /(hidden|clip)/.test(cs.overflowY) && (gr.bottom > tr.bottom + 1 || gr.top < tr.top - 1);
+                const overlaps = (a, c) => !!c && Math.min(a.right, c.right) - Math.max(a.left, c.left) > 3 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 3;
+                return {
+                    clipsX, clipsY,
+                    lblOff: lr.left < -1 || lr.right > innerWidth + 1,
+                    termOff: mr.left < -1 || mr.right > innerWidth + 1,
+                    overFacts: overlaps(lr, fr), overTerm: overlaps(lr, mr), overJump: overlaps(lr, jr),
+                    center: { x: Math.round(lr.left + lr.width / 2), y: Math.round(lr.top + lr.height / 2) },
+                };
+            })()`);
+            if (t200.clipsX || t200.clipsY || t200.lblOff || t200.termOff || t200.overFacts || t200.overTerm || t200.overJump)
+                problems.push(at + '200% text status bar layout issue: ' + JSON.stringify(t200));
+            if (!mobile) { await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 5 }); await Input.dispatchMouseEvent({ type: 'mouseMoved', x: t200.center.x, y: t200.center.y }); }
+            else { await Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x: t200.center.x, y: t200.center.y, id: 1 }] }); await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); }
+            await ev(frames);
+            const tip200 = await ev(`(() => { const tip = document.querySelector('#chat-status-bar #chat-status-time-tip'); return { vis: !!tip && !tip.hidden && tip.getClientRects().length > 0, text: tip?.textContent.trim() || '' }; })()`);
+            if (!tip200.vis || !/^21 s\b/.test(tip200.text)) problems.push(at + '200% text tooltip did not open: ' + JSON.stringify(tip200));
+            if (SHOTS) {
+                const clip = await ev(`(() => { const r = document.getElementById('chat-status-bar').getBoundingClientRect(); return { x: 0, y: Math.max(0, r.y - 60), width: innerWidth, height: Math.min(innerHeight - Math.max(0, r.y - 60), r.height + 68), scale: 2 }; })()`);
+                fs.writeFileSync(`${SHOTS}/line-200pct-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', clip })).data, 'base64'));
+            }
+            if (!mobile) await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 5 });
+            await restoreClock();
+            await ev(`document.documentElement.style.fontSize = ''; true`);
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'the chat or its status line moved:\n  ' + problems.join('\n  '));
