@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
 const { safePaused } = require('./helpers/paused');
+const { alone } = require('./helpers/bundle_files');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -16,6 +17,7 @@ const { safePaused } = require('./helpers/paused');
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         // The Inbox module is held until an agent's conversation is open (task #27581): on a busy computer it came 400 ms after the Inbox tap, when the person had gone on to Agents and opened an agent, and its Needs you table covered the conversation and drew the bar.
+        await Page.addScriptToEvaluateOnNewDocument({ source: alone('inbox_sidebar.js') }); // its own file, not the page's merged one (task #27434), so only it is held
         const { Fetch } = client, held = []; let holding = true;
         safePaused(client, ({ requestId }) => { if (holding) held.push(requestId); else return Fetch.continueRequest({ requestId }).catch(() => {}); });
         await Fetch.enable({ patterns: [{ urlPattern: '*inbox_sidebar.js*' }] });

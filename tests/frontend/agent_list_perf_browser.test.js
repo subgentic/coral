@@ -50,6 +50,8 @@ const { framesJs, coralReady } = require('./helpers/wait');
                 replaced += morph.morphStats.replaced - b.replaced; full += morph.morphStats.full - b.full;
             }
             // A burst of feed messages renders once. A module the draws above asked for first (merged files run each one on its first import, task #27434) lands and redraws before the count starts.
+            // Five computers: the list asked for computer_order.js (#27126), which redraws once as it runs; wait for it to have run, so the count below holds only the burst.
+            await (await import(st + 'import_once.js')).importOnce('./computer_order.js');
             await ${framesJs(4)};
             const before = window.__renders;
             for (let k = 0; k < 20; k++) ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'p-3', session_id: 'p-3', server: servers[3], summary: 'burst ' + k }] });
