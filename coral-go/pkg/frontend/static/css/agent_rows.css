@@ -181,7 +181,7 @@
 /* Team headings already describe task ownership. Leave the idle slot transparent
    for its tooltip and accessible name. Solo rows keep their rings. */
 :is(#live-sessions-list, #mobile-session-list) :is(.desktop-team-agents, .session-team-group) .session-group-item.list-row .session-dot:is(.mk-idle, .mk-sleep) { background: transparent; border: 0; }
-:is(#live-sessions-list, #mobile-session-list) :is(.desktop-team-agents, .session-team-group) .session-group-item .session-dot.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-secondary); font-size: 14px; line-height: 16px; }
+:is(#live-sessions-list, #mobile-session-list) :is(.desktop-team-agents, .session-team-group) .session-group-item .session-dot.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-secondary); font-size: var(--fs-lg); line-height: 16px; }
 @media (forced-colors: active) {
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot:is(.mk-work, .mk-need) { background: CanvasText; }
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-need { border-radius: 0; transform: rotate(45deg); }

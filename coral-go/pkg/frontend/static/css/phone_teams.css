@@ -110,7 +110,7 @@
     .phone-agent-mark.mk-work, .phone-agent-mark.mk-need { box-shadow: 0 0 0 2px var(--bg-primary); }
     .phone-agent-mark.mk-work { background: var(--working); animation: pulse-working 1.5s ease-in-out infinite; }
     .phone-agent-mark.mk-need { background: var(--warning); }
-    .phone-agent-mark.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-primary); background: var(--bg-primary); border-radius: 50%; font-size: 14px; line-height: 16px; }
+    .phone-agent-mark.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-primary); background: var(--bg-primary); border-radius: 50%; font-size: var(--fs-lg); line-height: 16px; }
     .phone-team-sheet-agent.is-current .phone-team-agent-state { padding: 3px 8px; border: 1px solid var(--accent); border-radius: var(--radius-xl); }
 }
 
