@@ -37,16 +37,18 @@ const { coralReady } = require('./helpers/wait');
             const held = await ev(`(() => { const a = document.activeElement; return { row: a.closest('.ir-row')?.dataset.taskId || null, is: a.matches('${ctl}'), what: a.tagName + ' ' + a.className + ' ' + (a.textContent || '').slice(0, 40) }; })()`);
             assert.ok(held.row === String(T) && held.is, `the keyboard stays on ${what} of task ${T}: ${JSON.stringify(held)}`);
         }
-        // The goals list: the 'Tasks with no goal' row has no goal id, so a redraw finds the row itself again in its own row (task #27514, UI Accessibility on 571bc52f7d).
+        // The goals list: the 'Tasks with no goal' row has no goal id, so a redraw finds the row itself again in its own row (task #27514, UI Accessibility on 571bc52f7d), also when the redraw changes its count, which is its text (task #27528, UI Accessibility on 72259dfe71).
         const nt = await api('POST', `/api/board/${B}/tasks`, { title: 'A task with no goal', body: 'x', created_by: 'orch', priority: 'medium', assigned_to: 'Operator' }); assert.ok(nt.status < 300, JSON.stringify(nt));
         await load(`/team/${B}/goals`);
         const NG = `#team-panel-goals .ir-row[data-row-key="no-goal"]`;
         await waitFor(`!!document.querySelector('${NG}')`, 'the Tasks with no goal row', 15000);
         await ev(`window.__old = document.querySelector('${NG}'); window.__old.focus(); true`);
         const focusedRow = await ev(`document.activeElement === window.__old`); assert.ok(focusedRow, 'the no-goal row takes the keyboard');
-        const t1 = Date.now(); assert.equal((await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'A second goal', outcome: 'o', done_when: 'd' })).status, 201);
-        await waitFor(`document.querySelector('#team-panel-goals')?.textContent.includes('A second goal')`, 'the goals list is drawn again with the new goal', 30000);
-        assert.ok(Date.now() - t1 < 15000, `the live feed draws the new goal, not the 30 s safety read: ${Date.now() - t1} ms`);
+        const before = await ev(`window.__old.textContent`); const t1 = Date.now();
+        const nt2 = await api('POST', `/api/board/${B}/tasks`, { title: 'A second task with no goal', body: 'x', created_by: 'orch', priority: 'medium', assigned_to: 'Operator' }); assert.ok(nt2.status < 300, JSON.stringify(nt2)); // the row's text is its count, so the redraw below changes it (task #27528)
+        assert.equal((await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'A second goal', outcome: 'o', done_when: 'd' })).status, 201); // a task with no goal does not move the goals counter; the new goal does, and its redraw carries the new count
+        await waitFor(`document.querySelector('#team-panel-goals')?.textContent.includes('A second goal') && (document.querySelector('${NG}')?.textContent ?? ${JSON.stringify(before)}) !== ${JSON.stringify(before)}`, 'the goals list is drawn again with the new goal and the new no-goal count', 30000);
+        assert.ok(Date.now() - t1 < 15000, `the live feed draws the new goal and count, not the 30 s safety read: ${Date.now() - t1} ms`);
         await waitFor(`!window.__old.isConnected`, 'the old no-goal row is gone', 5000);
         const ng = await ev(`(() => { const a = document.activeElement; return { key: a.dataset?.rowKey || a.closest('.ir-row')?.dataset.rowKey || null, row: a.matches('.ir-row'), what: a.tagName + ' ' + a.className + ' ' + (a.textContent || '').slice(0, 40) }; })()`);
         assert.ok(ng.key === 'no-goal' && ng.row, `the keyboard stays on the Tasks with no goal row: ${JSON.stringify(ng)}`);
