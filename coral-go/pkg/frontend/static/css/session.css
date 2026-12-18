@@ -1588,7 +1588,7 @@ button.server-update-badge { background: transparent; font: inherit; cursor: poi
 @media (max-width: 767px), (pointer: coarse) {
     .sidebar-header.sidebar-header, .mobile-list-header.mobile-list-header { --ctl-h: var(--control-touch-height, 44px); }
     .list-display-option { min-height: var(--control-touch-height, 44px); }
-    .server-details-update .server-update-badge { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); } /* the one Update control of a machine's menu (#5487) */
+    :is(a, button).server-update-badge { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); } /* every interactive Update badge, in a menu or the computer facts (#5487, #27473) */
 }
 @media (pointer: coarse) {
     .server-group-toggle, .server-open-btn, .list-display-option {
