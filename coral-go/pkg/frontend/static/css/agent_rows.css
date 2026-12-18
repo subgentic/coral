@@ -167,11 +167,10 @@
 /* A folded team keeps the open agent's row (task #26402): one reached by a jump (search, a link, the URL) is in the list; the team's other rows stay folded. data-kids is has_flags.js's (F3), not a :has() */
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] { display: block; }
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] > li:not(.list-row-current) { display: none; } /* an id, as the row rule above: it out-ranks the row's display: block */
-/* #27723: actions overlay the time slot instead of adding flex widths. */
+/* #27723: actions overlay the time; Wake stays in More, as the approved A1 mock. */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .btn[data-mode="wake"][data-mode="wake"] { display: none; }
 @media (hover: hover) and (pointer: fine) {
     #live-sessions-list .session-group-item .sidebar-kebab-wrapper { position: absolute; inset-inline-end: 8px; top: 6px; }
-    #live-sessions-list .session-group-item .session-name-row:not([data-kids~="k-btn-data-mode-restart"]) > .btn:is([data-mode="wake"], [data-mode="sleep"]) { position: absolute; inset-inline-end: 40px; top: 6px; display: inline-flex; visibility: hidden; }
-    #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row:not([data-kids~="k-btn-data-mode-restart"]) > .btn:is([data-mode="wake"], [data-mode="sleep"]) { visibility: visible; }
     #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip { display: inline-flex; }
 }
 @media (max-width: 767px), (pointer: coarse) {

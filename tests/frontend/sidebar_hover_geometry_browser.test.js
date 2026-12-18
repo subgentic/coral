@@ -26,8 +26,8 @@ const { framesJs } = require('./helpers/wait');
      const r=await ev(`(()=>{const e=document.querySelector('[data-hover-probe="${i}"]');const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height}})()`);
      if(!r.w||!r.h)continue;
      await client.Input.dispatchMouseEvent({type:'mouseMoved',x:r.x,y:r.y});await ev(framesJs(3));
-     if(await ev(`document.querySelector('[data-hover-probe="${i}"]')?.dataset.sessionId==='ended'`))await shot(`sidebar-hover-ended-${width}-${theme}`);
-     if(width===1280)assert.ok(await ev(`Array.from(document.querySelectorAll('${list} .session-group-item')).every(row=>{const p=row.querySelector('.row-pin-mark').getBoundingClientRect(),k=row.querySelector('.sidebar-kebab-btn').getBoundingClientRect();return p.right<=k.left||p.bottom<=k.top||k.bottom<=p.top;})`),'pin and More never overlap');
+     if(await ev(`document.querySelector('[data-hover-probe="${i}"]')?.dataset.sessionId==='sleep'`))await shot(`sidebar-hover-sleeping-${width}-${theme}`);
+     if(width===1280)assert.ok(await ev(`Array.from(document.querySelectorAll('${list} .session-group-item')).every(row=>{const p=row.querySelector('.row-pin-mark').getBoundingClientRect(),k=row.querySelector('.sidebar-kebab-btn').getBoundingClientRect();const w=row.querySelector('.session-name-row > [data-mode="wake"]'),b=w?.getBoundingClientRect();return (p.right<=k.left||p.bottom<=k.top||k.bottom<=p.top)&&(!b||!b.width||!b.height||p.right<=b.left||b.right<=p.left||p.bottom<=b.top||b.bottom<=p.top);})`),'pin and More never overlap');
      const after=await geometry();if(JSON.stringify(after)!==JSON.stringify(before))failures.push({width,theme,target:i,before,after});
     }
     await shot(`sidebar-hover-${width}-${theme}`);

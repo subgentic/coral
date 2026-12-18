@@ -1,5 +1,5 @@
 // A sleeping agent is a normal row (#10062, the desktop tester: after a restart the asleep Orchestrator was an italic "1 sleeping agent" line, not an agent): up to three asleep in a team stay rows, after the awake ones, with
-// the Asleep mark (a Sleeping chip until #22105), and a Wake button at a hover or the keyboard (always on touch; its name says whom it wakes). Four or more in one team fold into "N sleeping agents" as
+// the Asleep mark (a Sleeping chip until #22105), and Wake in More (the approved Calm Tree A1 mock, #27723). Four or more in one team fold into "N sleeping agents" as
 // before, so a team of nineteen asleep is not a wall of rows. 1280 px, a desktop sidebar.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -27,14 +27,14 @@ const row = (n, o) => Object.assign({ name: 'ag-' + n, session_id: uid(n), agent
         check(l.order.map(x => x.name).join() === 'Agent 2,Agent 1,Agent 3', 'the awake agent first, then the sleeping ones in their order: ' + JSON.stringify(l.order.map(x => x.name)));
         const asleep = l.order.filter(x => x.asleep);
         check(asleep.length === 2 && asleep.every(x => x.chip.join() === '' && x.mark === 'Asleep'), 'each asleep row has the Asleep mark and no chip (#22105, the approved sidebar mock): ' + JSON.stringify(asleep));
-        check(asleep.every(x => x.wake && /^Wake Agent \d/.test(x.wake.name) && x.wake.display === 'none'), 'and a Wake button named for the agent, in the chip\'s place only at a hover or the keyboard: ' + JSON.stringify(asleep.map(x => x.wake)));
+        check(asleep.every(x => x.wake && /^Wake Agent \d/.test(x.wake.name) && x.wake.display === 'none'), 'and a hidden inline Wake button named for the agent: ' + JSON.stringify(asleep.map(x => x.wake)));
         check(l.order.filter(x => !x.asleep).every(x => x.wake === null), 'an awake agent has no Wake button');
         await ev(`window.__woke = []; window.toggleAgentSleep = (...a) => { window.__woke.push(a.slice(0, 4)); return Promise.resolve(); }; true`);
         await ev(`document.querySelector('#live-sessions-list .session-group-item.sleeping').focus(); true`); await new Promise(r => setTimeout(r, 100)); // sleep-ok: focus-within applies
         const focused = await ev(`(() => { const li = document.querySelector('#live-sessions-list .session-group-item.sleeping'); const w = li.querySelector('.session-name-row > .btn[data-mode="wake"]'); return [getComputedStyle(w).display]; })()`);
-        check(focused[0] !== 'none', 'the keyboard on the row shows Wake: ' + JSON.stringify(focused));
+        check(focused[0] === 'none', 'Wake stays in More on a focused row: ' + JSON.stringify(focused));
         await shot('sleeping-rows-two');
-        await ev(`document.querySelector('#live-sessions-list .session-group-item.sleeping .session-name-row > .btn[data-mode="wake"]').click(); true`); await new Promise(r => setTimeout(r, 200)); // sleep-ok: the click's handlers run
+        await ev(`document.querySelector('#live-sessions-list .session-group-item.sleeping .sidebar-kebab-btn').focus(); true`); await client.Input.dispatchKeyEvent({type:'keyDown',key:'Enter',code:'Enter',text:'\r',windowsVirtualKeyCode:13}); await client.Input.dispatchKeyEvent({type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13}); await waitFor(`document.getElementById(document.querySelector('#live-sessions-list .session-group-item.sleeping .sidebar-kebab-btn').getAttribute('aria-controls'))?.querySelector('[data-mode="wake"]')?.checkVisibility({visibilityProperty:true})`, 'Wake in More',8000); await ev(`document.getElementById(document.querySelector('#live-sessions-list .session-group-item.sleeping .sidebar-kebab-btn').getAttribute('aria-controls'))?.querySelector('[data-mode="wake"]').focus(); true`); await client.Input.dispatchKeyEvent({type:'keyDown',key:'Enter',code:'Enter',text:'\r',windowsVirtualKeyCode:13}); await client.Input.dispatchKeyEvent({type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13}); await new Promise(r => setTimeout(r, 200)); // sleep-ok: the click's handlers run
         const woke = await ev(`window.__woke`);
         check(woke.length === 1 && woke[0][3] === 'wake', 'Wake wakes that agent: ' + JSON.stringify(woke));
         console.log('2. Five asleep: folded as before');
