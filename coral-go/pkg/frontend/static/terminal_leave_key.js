@@ -17,7 +17,7 @@ export const terminalToggleKey = 'Ctrl+`';
 export function setTerminalToggleHint(button, label) {
     const title = label + ' (' + terminalToggleKey + ')';
     if (button.title !== title) button.title = title;
-    if (!button.hasAttribute('aria-keyshortcuts')) button.setAttribute('aria-keyshortcuts', 'Control+Backquote');
+    if (!button.hasAttribute('aria-keyshortcuts')) button.setAttribute('aria-keyshortcuts', 'Control+`');
 }
 
 /** Whether a keydown is Ctrl+` (any layout: the key by its place), the shortcut list's "the agent's terminal, and back to its chat". In the terminal the page takes it, and the terminal does not send it to the agent (#10749). */
