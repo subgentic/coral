@@ -1016,7 +1016,7 @@
     },
     {
       "name": "board_orch_grant",
-      "sql": "CREATE TABLE board_orch_grant (\n\t\t\tproject      TEXT PRIMARY KEY,\n\t\t\tenabled      INTEGER NOT NULL DEFAULT 0,\n\t\t\tseat_session TEXT NOT NULL DEFAULT '',\n\t\t\tmax_per_hour INTEGER NOT NULL,\n\t\t\tmax_live     INTEGER NOT NULL,\n\t\t\tidle_min     INTEGER NOT NULL,\n\t\t\tset_by       TEXT NOT NULL DEFAULT '',\n\t\t\tset_at       TEXT NOT NULL DEFAULT ''\n\t\t, stop_enabled INTEGER NOT NULL DEFAULT 0)",
+      "sql": "CREATE TABLE board_orch_grant (\n\t\t\tproject      TEXT PRIMARY KEY,\n\t\t\tenabled      INTEGER NOT NULL DEFAULT 0,\n\t\t\tseat_session TEXT NOT NULL DEFAULT '',\n\t\t\tmax_per_hour INTEGER NOT NULL,\n\t\t\tmax_live     INTEGER NOT NULL,\n\t\t\tidle_min     INTEGER NOT NULL,\n\t\t\tset_by       TEXT NOT NULL DEFAULT '',\n\t\t\tset_at       TEXT NOT NULL DEFAULT ''\n\t\t, stop_enabled INTEGER NOT NULL DEFAULT 0, automations_enabled INTEGER NOT NULL DEFAULT 0, automations_max INTEGER NOT NULL DEFAULT 10, automations_min_interval INTEGER NOT NULL DEFAULT 5, automations_shell_approval INTEGER NOT NULL DEFAULT 1)",
       "tbl_name": "board_orch_grant",
       "type": "table"
     },
@@ -5678,6 +5678,42 @@
           "dflt_value": "0",
           "hidden": 0,
           "name": "stop_enabled",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 9,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "automations_enabled",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 10,
+          "dflt_value": "10",
+          "hidden": 0,
+          "name": "automations_max",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 11,
+          "dflt_value": "5",
+          "hidden": 0,
+          "name": "automations_min_interval",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 12,
+          "dflt_value": "1",
+          "hidden": 0,
+          "name": "automations_shell_approval",
           "notnull": 1,
           "pk": 0,
           "type": "INTEGER"
