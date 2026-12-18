@@ -16,16 +16,23 @@ const {H1,STUB} = require('./helpers/artifact_versions_stub');
    await waitFor(`!!T.state.liveSessions.find(s=>s.name==='walk59-mate')`,'team agent in list',10000);
    await ev(`fetch('/api/board/${team}/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Boss',job_title:'Orchestrator',session_name:'boss-${team}'})}).then(()=>true)`);
    await ev(`window.selectLiveSession('walk59-mate','claude','walk59-mate-id','local');true`);
-   await waitFor(`T.state.currentSession?.name==='walk59-mate'&&!![...document.querySelectorAll('[data-on-click="cmd-send-menu"]')].find(e=>e.getClientRects().length)&&!![document.getElementById('phone-agent-more-btn'),document.getElementById('agent-header-more-btn')].find(e=>e&&e.getClientRects().length)`,'chat composer and header ⋯ ready',10000);
+   await waitFor(`T.state.currentSession?.name==='walk59-mate'&&!![...document.querySelectorAll('[data-on-click="cmd-send-menu"]')].find(e=>e.getClientRects().length)&&!!document.getElementById('phone-agent-more-btn')&&(${width}>=640||!!document.getElementById('phone-agent-more-btn').getClientRects().length)`,'chat composer and header ⋯ ready',10000);
    await ev(`[...document.querySelectorAll('[data-on-click="cmd-send-menu"]')].find(e=>e.getClientRects().length).click();true`);
    await shot('walk59-chat-'+width);
    const hasAddFile=await ev(`!![...document.querySelectorAll('.send-menu-item')].find(e=>e.getClientRects().length&&e.textContent.trim()==='Add File')`);
    await ev(`window.closeSendMenu();true`);
-   const moreId = await ev(`(() => { const b=[document.getElementById('phone-agent-more-btn'),document.getElementById('agent-header-more-btn')].find(e=>e&&e.getClientRects().length); b.click(); return b.id; })()`);
-   await waitFor(`!document.getElementById(${JSON.stringify(moreId + '-menu')})?.hidden`, 'header ⋯ menu opens', 5000);
-   const words = await ev(`[...document.getElementById(${JSON.stringify(moreId + '-menu')}).querySelectorAll('button[role^="menuitem"]')].filter(e=>e.getClientRects().length).map(e=>e.textContent).join(' ')`);
-   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
-   await waitFor(`!!document.getElementById(${JSON.stringify(moreId + '-menu')})?.hidden`, 'header ⋯ menu closes', 3000);
+   // the send options are in the phone header's ⋯; a computer's header ⋯ is hidden for now (the Operator, task #27823), so at 1600 no header button offers them
+   let words='';
+   if(width<640){
+    await ev(`document.getElementById('phone-agent-more-btn').click();true`);
+    await waitFor(`!document.getElementById('phone-agent-more-btn-menu')?.hidden`, 'header ⋯ menu opens', 5000);
+    words = await ev(`[...document.getElementById('phone-agent-more-btn-menu').querySelectorAll('button[role^="menuitem"]')].filter(e=>e.getClientRects().length).map(e=>e.textContent).join(' ')`);
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
+    await waitFor(`!!document.getElementById('phone-agent-more-btn-menu')?.hidden`, 'header ⋯ menu closes', 3000);
+   }else{
+    const offered = await ev(`[...document.querySelectorAll('#live-session-view .terminal-header button')].filter(e=>e.getClientRects().length).map(e=>e.textContent+' '+(e.getAttribute('aria-label')||'')).filter(t=>/Send and remind|Send starting|message-board instructions|More agent actions/.test(t))`);
+    assert.deepEqual(offered,[],'1600: no header ⋯ and no send options on a computer (task #27823)');
+   }
    await ev(STUB);
    await ev(`import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(m=>m.openArtifactViewer('${H1}',{filename:'release-plan.md',createdAt:'2026-11-01T10:00:00Z'})).then(()=>true)`);
    await waitFor(`!!document.querySelector('#artifact-viewer .av-newer')`,'newest-version link',12000);
@@ -33,8 +40,7 @@ const {H1,STUB} = require('./helpers/artifact_versions_stub');
    await shot('walk59-snapshot-'+width);
    assert.ok(hasAddFile,'chat + menu offers Add File for arbitrary files');
    assert.ok(!/Team Reminder|Resend Prompt|Board Protocol/.test(words),words);
-   assert.match(words,/Send and remind about team messages/);
-   assert.match(words,/Send starting instructions again/);
+   if(width<640){assert.match(words,/Send and remind about team messages/);assert.match(words,/Send starting instructions again/);}
    const old=await ev(`document.querySelector('.artifact-viewer-snapshot')?.textContent`);
    assert.match(old,/Uploaded snapshot.*\d/);assert.match(old,/Source-file changes are not copied here/);
    await ev(`document.querySelector('#artifact-viewer .av-newer').click();true`);

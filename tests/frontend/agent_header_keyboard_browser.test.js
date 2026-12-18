@@ -30,7 +30,7 @@ const { axName } = require('./helpers/ax_tree');
             await ev(`document.querySelector('#live-session-view .terminal-header').scrollIntoView(); const first = [...document.querySelectorAll('#live-session-view .terminal-header [tabindex="0"], #live-session-view .terminal-header button')].find(e => e.getClientRects().length > 0); first.focus(); true`);
             const seq = [await act()]; for (let i = 0; i < 9; i++) { await key('Tab'); const a = await act(); seq.push(a); if (!a.inHeader) break; }
             const names = seq.filter(a => a.inHeader).map(a => a.id || a.label);
-            const idxId = names.indexOf('terminal-header-identity'), idxMore = names.indexOf(mobile ? 'phone-agent-more-btn' : 'agent-header-more-btn');
+            const idxId = names.indexOf('terminal-header-identity'), idxMore = names.indexOf(mobile ? 'phone-agent-more-btn' : 'agent-bar-more');
             check(idxId >= 0 && (!mobile || idxMore > idxId) && (mobile ? !names.some(n => /^live-view/.test(n)) : names.filter(n => /^live-view/.test(n)).join() === 'live-view-switch-icon'), `the name and header actions carry the one view-switch icon on a desktop (task #26822, the Operator 15:52Z) and none on a phone: ${JSON.stringify(names)}`);
             // the folder: a tip on the name's keyboard focus, dismissed with Escape, and said to a screen reader
             await key('Tab'); await ev(`document.getElementById('terminal-header-identity').focus(); true`); await new Promise(r => setTimeout(r, 120)); // sleep-ok: a Tab first, so the focus is a keyboard focus (focus-visible; only a navigation key arms the folder tip, #11391)
@@ -48,24 +48,13 @@ const { axName } = require('./helpers/ax_tree');
             check(await ev(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`), 'Enter on status Terminal shows the terminal');
             await ev(`document.querySelector('#chat-status-bar .chat-status-terminal').focus(); true`); await key(' ');
             check(await ev(`document.getElementById('capture-wrapper').classList.contains('chat-mode')`), 'Space on status Chat returns');
-            // Details at every width: offered inside the header ⋯ menu up to 1100 px (not wider)
-            const moreId = mobile ? 'phone-agent-more-btn' : 'agent-header-more-btn';
-            await waitFor(`!!document.getElementById(${JSON.stringify(moreId)}) && document.getElementById(${JSON.stringify(moreId)}).getClientRects().length > 0`, `${tag}: header ⋯`, 8000);
-            await ev(`document.getElementById(${JSON.stringify(moreId)}).click(); true`);
-            await waitFor(`!document.getElementById(${JSON.stringify(moreId + '-menu')})?.hidden`, `${tag}: header ⋯ menu opens`, 5000);
-            const detOffered = await ev(`(() => { const m = document.getElementById(${JSON.stringify(moreId + '-menu')}); const item = m && m.querySelector('[data-agent-action="details"], [data-header-action="details"]'); return !!item && !item.hidden; })()`);
-            await key('Escape');
-            await waitFor(`!!document.getElementById(${JSON.stringify(moreId + '-menu')})?.hidden`, `${tag}: header ⋯ menu closes`, 3000);
-            check(detOffered === await ev(`innerWidth <= 1100 && innerHeight > 500`), 'the Details are offered inside the header ⋯ menu up to 1100 px (#11056, #27640), and not wider');
-            if (detOffered && mobile) { await require('./helpers/agent_phone_menu')(ev,waitFor).action('details'); await waitFor(`document.getElementById('agent-phone-details').open`, 'phone details'); await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`); }
-            else if (detOffered) {
-                await ev(`document.getElementById('agent-phone-details').open = false; document.getElementById('agent-header-more-btn').focus(); true`);
-                await key('Enter'); await waitFor(`!document.getElementById('agent-header-more-btn-menu').hidden`, '1024: Enter opens header ⋯', 4000);
-                await ev(`document.querySelector('#agent-header-more-btn-menu [data-header-action="details"]').focus(); true`);
-                await key('Enter'); check(await ev(`document.getElementById('agent-phone-details').open`), 'Enter on Agent details opens Details');
-                const f0 = await ev(`(document.querySelector('#agent-phone-details .facts-row dd') || {}).textContent`); check(f0 === FOLDER, `the first fact is the folder (it is not in the header): ${JSON.stringify(f0)}`);
-                await key('Escape'); check(!(await ev(`document.getElementById('agent-phone-details').open`)), 'Escape closes Details');
-            }
+            // Details at every width
+            const det = await ev(`(() => { const d = document.getElementById('agent-phone-details'), m = document.getElementById(innerWidth < 640 ? 'phone-agent-more-btn' : 'agent-bar-more'); return d && !d.hidden && m && m.getClientRects().length > 0; })()`);
+            check(det === await ev(`innerWidth <= 1100 && innerHeight > 500`), 'the Details are one button in the header row up to 1100 px (⋯, #11056), and not offered wider');
+            // under 640 px the summary is hidden and ⋯ opens the Details (#11056): the keyboard goes through that button; wider, the summary is the control
+            const more = await ev(`getComputedStyle(document.getElementById('agent-bar-more')).display !== 'none'`);
+            if (det && mobile) { await require('./helpers/agent_phone_menu')(ev,waitFor).action('details'); await waitFor(`document.getElementById('agent-phone-details').open`, 'phone details'); await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`); }
+            else if (det) { await ev(`document.getElementById('agent-phone-details').open = false; document.getElementById('agent-bar-more').setAttribute('aria-expanded', 'false'); document.querySelector('#agent-bar-more').focus(); true`); await key('Enter'); check(await ev(`document.getElementById('agent-phone-details').open`), 'Enter opens Details'); await key(' '); check(!(await ev(`document.getElementById('agent-phone-details').open`)), 'Space closes it'); await ev(`document.getElementById('agent-phone-details').open = true; true`); const f0 = await ev(`(document.querySelector('#agent-phone-details .facts-row dd') || {}).textContent`); check(f0 === FOLDER, `the first fact is the folder (it is not in the header): ${JSON.stringify(f0)}`); await ev(`document.getElementById('agent-phone-details').open = false; true`); }
             // 200% text: the header does not run off, the toggle and the actions are on screen
             await ev(`document.documentElement.style.fontSize = '32px'; true`); await settle();
             const big = await ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header'), r = h.getBoundingClientRect(); const bad = [...h.querySelectorAll('button')].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.id || e.className); return { sw: h.scrollWidth, cw: h.clientWidth, deep: [...h.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.right + parseFloat(getComputedStyle(e).marginRight || 0) > h.getBoundingClientRect().right - 6 - 0.5 && r.width > 0; }).map(e => (e.id || String(e.className) || e.tagName).slice(0, 30) + ':' + Math.round(e.getBoundingClientRect().right) + '+' + getComputedStyle(e).marginRight).slice(0, 8), docsw: document.documentElement.scrollWidth, hscroll: h.scrollWidth > h.clientWidth + 1, offscreen: bad, headerRight: Math.round(r.right), vw: innerWidth, wide: [...h.children].concat([...h.querySelectorAll('.terminal-header-left > *, .terminal-header-actions > *')]).filter(e => e.getBoundingClientRect().right > h.getBoundingClientRect().right + 1).map(e => (e.id || e.className) + ':' + Math.round(e.getBoundingClientRect().right)) }; })()`);
