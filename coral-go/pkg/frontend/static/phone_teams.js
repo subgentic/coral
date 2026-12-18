@@ -78,7 +78,7 @@ function collect() {
     }
     return solo;
 }
-const pinsUnder = t => { const v = state.settings?.pinned_agents; if (!v || v === '[]') return ''; const m = loadedModule('./pins.js'); if (!m) { importOnce('./pins.js').then(() => { if (phone()) syncPhoneTeams(); }, () => {}); return ''; } return m.pinnedUnder(t.key, t.agents, t.name, true); }; // a team's pinned agents under its row (task #27639); pins.js only when something is pinned
+const pinsUnder = t => { const v = state.settings?.pinned_agents; if (!v || v === '[]' || teamOpen(t.key)) return ''; /* an open team lists its agents under the row already (task #27625): the pins would show them twice */ const m = loadedModule('./pins.js'); if (!m) { importOnce('./pins.js').then(() => { if (phone()) syncPhoneTeams(); }, () => {}); return ''; } return m.pinnedUnder(t.key, t.agents, t.name, true); }; // a team's pinned agents under its row (task #27639); pins.js only when something is pinned
 const pulse = t => teamActivityText ? teamActivityText(t, t.needs, true) : 'Loading counts…';
 const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
