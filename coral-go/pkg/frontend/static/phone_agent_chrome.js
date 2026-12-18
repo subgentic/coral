@@ -1,4 +1,4 @@
-/* The phone workspace keeps its actions in one header; desktop uses the original controls plus its header ⋯ menu for the moved send options (#27640). */
+/* The phone workspace keeps its actions in one header; desktop uses the original controls; its header ⋯ menu for the moved send options (#27640) is hidden for now (task #27823). */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { state } from './state.js';
@@ -11,7 +11,11 @@ const openTeamFiles = () => { const team = sessionTeamKey(state.currentSession);
 const header = document.querySelector('#live-session-view .terminal-header');
 const dotsIcon = () => byId('agent-bar-more')?.innerHTML || '⋯';
 
-if (header && !byId('agent-header-more-btn')) {
+// The desktop header ⋯ (More agent actions) is hidden for now (the Operator, 2026-12-18, task #27823): not drawn, so its three send options are off a computer's header and,
+// at 1100 px and below, the header's own Agent details button (#agent-bar-more, hidden while this menu exists) is offered again. Set it back to true to bring the menu back;
+// the handlers it calls (controls.js) and their routes stay. The phone header's ⋯ below is a different menu and is kept.
+const DESKTOP_HEADER_MORE = false;
+if (DESKTOP_HEADER_MORE && header && !byId('agent-header-more-btn')) {
     const desktopActions = [
         ['send-menu-team', 'Send and remind about team messages', () => sendCommandWithTeam(), () => !!(state.currentSession && state.currentSession.board_project)],
         ['send-menu-resend', 'Send starting instructions again', () => resendInputPrompt(), () => state.currentSession?.type === 'live'],

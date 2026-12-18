@@ -1,6 +1,6 @@
 // Task #27640: Chat composer "+" menu replaces expanded send options, removes the separate image icon,
 // wires Add Image / Add Skill / Add Reminder / Add File (including non-image file chip & send),
-// moves the 3 old send options into the agent header's ... menu on desktop & phone, and leaves team board chat untouched.
+// moves the 3 old send options into the phone header's ... menu (a computer's header ... is hidden for now, task #27823), and leaves team board chat untouched.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -156,20 +156,26 @@ const MOVED_ITEMS = [
             await ev(`document.querySelector('#image-attachments .image-attachment-remove').click(); true`);
             await waitFor(`document.querySelectorAll('#image-attachments .ac-thumb').length === 0`, `${tag}: file chip removed`, 4000);
 
-            // 6. Relocated 3 old send options live in the agent header's ... menu
-            const headerMoreSel = mobile ? '#phone-agent-more-btn' : '#agent-header-more-btn';
-            await waitFor(`!!document.querySelector('${headerMoreSel}') && document.querySelector('${headerMoreSel}').getClientRects().length > 0`, `${tag}: header ... button visible`, 8000);
-            await ev(`document.querySelector('${headerMoreSel}').click(); true`);
-            const headerMenuSel = mobile ? '#phone-agent-more-btn-menu' : '#agent-header-more-btn-menu';
-            await waitFor(`!document.querySelector('${headerMenuSel}').hidden`, `${tag}: header ... menu opens`, 5000);
-            const headerItems = await ev(`[...document.querySelectorAll('${headerMenuSel} button[role^="menuitem"]')].filter(b => !b.hidden).map(b => b.textContent.trim())`);
-            for (const label of MOVED_ITEMS) {
-                assert.ok(headerItems.includes(label), `${tag}: header ... menu must contain "${label}" (got ${JSON.stringify(headerItems)})`);
-            }
+            // 6. The 3 old send options: the phone header's ⋯ menu keeps them; a computer's header ⋯ (More agent actions) is hidden for now (the Operator, task #27823), so no
+            // header button offers them and the header keeps no ⋯ for them
             if (mobile) {
+                await waitFor(`!!document.querySelector('#phone-agent-more-btn') && document.querySelector('#phone-agent-more-btn').getClientRects().length > 0`, `${tag}: header ... button visible`, 8000);
+                await ev(`document.querySelector('#phone-agent-more-btn').click(); true`);
+                await waitFor(`!document.querySelector('#phone-agent-more-btn-menu').hidden`, `${tag}: header ... menu opens`, 5000);
+                const headerItems = await ev(`[...document.querySelectorAll('#phone-agent-more-btn-menu button[role^="menuitem"]')].filter(b => !b.hidden).map(b => b.textContent.trim())`);
+                for (const label of MOVED_ITEMS) {
+                    assert.ok(headerItems.includes(label), `${tag}: header ... menu must contain "${label}" (got ${JSON.stringify(headerItems)})`);
+                }
                 assert.ok(headerItems.includes('Model and thinking'), '390: phone header ... menu keeps Model and thinking');
+                await ev(`document.querySelector('#phone-agent-more-btn').click(); true`);
+            } else {
+                const desk = await ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header'), shown = e => !!e && e.getClientRects().length > 0;
+                    return { more: shown(document.getElementById('agent-header-more-btn')), flag: h.hasAttribute('data-agent-more'),
+                        labels: [...h.querySelectorAll('button')].filter(shown).map(b => (b.textContent + ' ' + (b.getAttribute('aria-label') || '')).trim()).filter(t => ${JSON.stringify(MOVED_ITEMS)}.some(m => t.includes(m)) || /More agent actions/.test(t)) }; })()`);
+                assert.equal(desk.more, false, `${tag}: no header ⋯ (More agent actions) on a computer (task #27823)`);
+                assert.equal(desk.flag, false, `${tag}: the header is not marked as having that menu`);
+                assert.deepEqual(desk.labels, [], `${tag}: no header button offers the moved send options or More agent actions`);
             }
-            await ev(`document.querySelector('${headerMoreSel}').click(); true`);
 
             console.log(`   ✓ ${tag} px`);
         }

@@ -1,5 +1,6 @@
 // The Send options menu offers "Send + Team Reminder" and "Send Board Protocol" only to an agent that is on a team (#16366, the Beta Tester's chat walk #16341 on v2.0.68: both were offered to an agent with no team). Desktop and phone, dark and light:
-// an agent with no team sees Send and Resend Prompt only; an agent on a team sees all four. Isolated dev server with the harness's mock agents.
+// an agent with no team sees Send and Resend Prompt only; an agent on a team sees all four. On a computer the header ⋯ that holds them is hidden for now (task #27823), so none is offered
+// there. Isolated dev server with the harness's mock agents.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -28,8 +29,15 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`${themeJs(theme)}; true`);
                 for (const [name, onTeam] of [['solo', false], ['mate', true]]) {
                     await ev(`window.selectLiveSession(${JSON.stringify(name)}, 'claude', ${JSON.stringify(name + '-id')}, 'local'); true`);
-                    await waitFor(`(() => { const c = [document.getElementById('phone-agent-more-btn'), document.getElementById('agent-header-more-btn')].find(e => e && e.getClientRects().length); return !!c; })()`, `${label} ${theme} ${name}: the agent header ⋯ button`, 10000);
                     const tag = `${label} ${theme} ${name}`;
+                    if (!mobile) { // a computer's header ⋯ (More agent actions) is hidden for now (the Operator, task #27823): no header button offers these entries to any agent
+                        await waitFor(`document.getElementById('terminal-header-label')?.textContent === ${JSON.stringify(name)} && !!document.getElementById('phone-agent-more-btn')`, `${tag}: the agent is open and its header menus are built`, 10000);
+                        const offered = await ev(`[...document.querySelectorAll('#live-session-view .terminal-header button')].filter(e => e.getClientRects().length > 0).map(e => (e.textContent + ' ' + (e.getAttribute('aria-label') || '')).replace(/\\s+/g, ' ').trim()).filter(t => /remind about team messages|message-board instructions|More agent actions/i.test(t))`);
+                        await shot(`send-menu-${label}-${theme}-${name}`);
+                        check(`${tag}: no header ⋯ and no team entries on a computer's header`, offered.length === 0, JSON.stringify(offered));
+                        continue;
+                    }
+                    await waitFor(`(() => { const c = document.getElementById('phone-agent-more-btn'); return !!c && c.getClientRects().length > 0; })()`, `${tag}: the agent header ⋯ button`, 10000);
                     const items = await openMore(tag);
                     await shot(`send-menu-${label}-${theme}-${name}`);
                     check(`${tag}: the menu opens with entries`, Array.isArray(items) && items.length > 0, JSON.stringify(items));
