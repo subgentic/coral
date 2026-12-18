@@ -38,6 +38,17 @@ const PRETTY = '{\n  "name": "Coral",\n  "enabled": true,\n  "attempts": 12,\n  
     const anchored=await ev(`(async()=>{const {createHighlights}=await import(${MOD}+'artifact_comment_highlights.js');const body=document.querySelector('.artifact-viewer-body'),st={data:{},ranges:new Map(),orphan:new Set()};const comments=[{c:{id:'old',anchor:{quote:'"name":"Coral","enabled":true'}}},{c:{id:'new',anchor:{quote:'"enabled": true'}}}];createHighlights({st,dialog:document.querySelector('#artifact-viewer'),body,panel:document.createElement('div'),threads:()=>comments,groupOf:()=> 'main',render:()=>{}}).locate();return {old:st.ranges.get('old')?.toString(),fresh:st.ranges.get('new')?.toString(),orphan:[...st.orphan]};})()`);
     assert.deepEqual(anchored.orphan,[],'legacy and formatted selections both anchor');
     assert.equal(anchored.fresh,'"enabled": true');assert.ok(anchored.old.includes('\n'));
+    // The real artifact-pane callback must not format before renderArtifact does.
+    await ev(`import(${MOD}+'artifact_viewer.js').then(v=>{v.closeArtifactViewer();window.__m.add('json-bot','A',4,{sleeping:false});return true;})`);
+    await waitFor(`(window.__qaState.liveSessions||[]).some(s=>s.name==='json-bot')`,'JSON agent ready',10000);
+    await ev(`window.selectLiveSession('json-bot','claude','json-bot-id','local');true`);
+    await waitFor(`document.getElementById('terminal-header-label')?.textContent==='json-bot'`,'JSON agent selected',10000);
+    await ev(`(async()=>{window.__jsonDraws=0;window.__jsonObserver=new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1&&n.matches('.json-preview'))window.__jsonDraws++;});window.__jsonObserver.observe(document.body,{childList:true,subtree:true});(await import(${MOD}+'preview_pane.js')).openArtifactTab('coral://artifacts/${H1}',{server:'local',filename:'settings.json',mediaType:'application/json'});return true;})()`);
+    await waitFor(`!!document.querySelector('#preview-body .json-preview code.hljs')`,'artifact pane formatted and highlighted',10000);
+    assert.equal(await ev(`window.__jsonDraws`),1,'artifact pane formats JSON once');
+    assert.equal(await ev(`document.querySelector('#preview-body .json-preview code').textContent`),PRETTY);
+    await ev(`window.__jsonObserver.disconnect();true`);
+
    }
   }
   assert.ok(results.every(t=>t===PRETTY),'one-line JSON should be indented (red on original renderer)');

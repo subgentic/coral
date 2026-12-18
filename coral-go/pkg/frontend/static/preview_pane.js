@@ -463,7 +463,7 @@ async function _render(tab) {
                     if (el.querySelector('pre')) importOnce('./chat_code_blocks.js').then(m => {
                         if (current()) m.addCodeCopyButtons(el, '.preview-pane-markdown pre');
                     });
-                } else _renderContentView(el, content, path, 0, false);
+                } else _renderContentView(el, content, path, 0, false, { formatJSON: false }); // renderArtifact owns JSON formatting; raw report/manifest views keep their source.
             },
             openEntry: (entry, server) => openArtifactTab(entry.uri, { server, fromChat: tab.fromChat, board: tab.options?.board, filename: entry.name, mediaType: entry.media_type }),
             typeResolved: ({ filename }) => {
