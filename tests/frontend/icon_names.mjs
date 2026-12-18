@@ -41,6 +41,8 @@ export function candidates(src, filename = '') {
     if (/\/static\/reef\//.test(filename.replaceAll('\\', '/'))) {
         src = [...src.matchAll(/(?:textContent\s*=\s*['"`][^'"`]*['"`]|<[^>]*class=['"][^'"]*material-icons[^'"]*['"][^>]*>[^<]*<)/g)].map(m => m[0]).join('\n');
     }
+    // Remote sharing's step is a protocol verb, never an icon ligature.
+    src = src.replace(/\bstep\s*:\s*(['"])share\1/g, 'step:');
     const found = new Set();
     for (const m of src.matchAll(/(['"`])([a-z0-9_]{1,40})\1/g)) found.add(m[2]);                  // 'close'
     for (const m of src.matchAll(/>\s*([a-z0-9_]{1,40})\s*</g)) found.add(m[1]);                   // <span class="material-icons">close</span>
