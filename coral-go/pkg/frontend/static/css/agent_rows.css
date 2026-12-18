@@ -42,10 +42,10 @@
 :is(#live-sessions-list, #mobile-session-list) .session-name-row[data-kids~="k-status-queued"] > .session-name-spacer { display: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { flex: none; margin-inline-start: 5px; color: var(--text-muted); opacity: 0.75; } /* a pinned agent (task #23895): a small pin after the name */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .status-queued { margin-inline-start: auto; }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper { display: none; flex: none; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper { display: block; flex: none; opacity: 0; pointer-events: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 26px; height: 22px; min-width: 0; border-radius: var(--radius-sm); opacity: 1; color: var(--text-primary); background: var(--bg-tertiary); }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .sidebar-kebab-wrapper { display: block; } /* and while its menu is open */
-:is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .session-time { display: none; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .sidebar-kebab-wrapper { opacity: 1; pointer-events: auto; } /* reserved at rest, including while its menu is open */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .session-time { visibility: hidden; }
 /* the task line: #N grey and underlined (the one link), the title cut at the row's edge; regular weight on the selected row too (.list-row-current makes the row strong: only its tint changes, the design check) */
 :is(#live-sessions-list, #mobile-session-list) :is(.session-task-line, .session-startup-line) { display: block; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); font-weight: var(--fw-regular); line-height: 18px; color: var(--text-secondary); }
 :is(#live-sessions-list, #mobile-session-list) .task-id-link { display: inline; margin: 0 5px 0 0; padding: 0; border: 0; background: none; font: inherit; color: var(--text-muted); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
@@ -75,8 +75,8 @@
     :is(#live-sessions-list, #mobile-session-list) .task-id-link::before { content: ''; position: absolute; width: 44px; height: 44px; margin: -23px 0 0 -8px; } /* the #N is a 44 px target on touch with no change in look (task #22179): a clear box from where the number starts, placed by the row (the task line's overflow would clip a box placed by the link), lifted to end at the row's bottom (the next row paints over anything below it) */
     :is(#live-sessions-list, #mobile-session-list) .session-group-item { min-height: 48px; padding-right: 0 !important; }
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: none; } /* Wake and Sleep are in the row's ⋯ (nothing rides on a hover here) */
-    :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper, :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within) .sidebar-kebab-wrapper { display: block; }
-    :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .session-time { display: inline; }
+    :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper, :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within) .sidebar-kebab-wrapper { display: block; opacity: 1; pointer-events: auto; }
+    :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .session-time { display: inline; visibility: visible; }
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 44px; height: 44px; margin: -11px 0; background: transparent; color: var(--text-primary); }
     :is(#live-sessions-list, #mobile-session-list) .session-team-group > .board-card-header .group-kebab-btn { opacity: 1; }
     :is(#live-sessions-list, #mobile-session-list) .board-card-agents .status-workers-sum > .row-btn { min-height: 44px; } /* the folded workers' line opens them (task #22409): a finger's target */
@@ -166,3 +166,15 @@
 /* A folded team keeps the open agent's row (task #26402): one reached by a jump (search, a link, the URL) is in the list; the team's other rows stay folded. data-kids is has_flags.js's (F3), not a :has() */
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] { display: block; }
 :is(#live-sessions-list, #mobile-session-list) .board-card-collapsed[data-kids~="k-list-row-current"] > li:not(.list-row-current) { display: none; } /* an id, as the row rule above: it out-ranks the row's display: block */
+/* #27636: revealing row actions preserves the name and every chip's box. */
+@media (hover: hover) and (pointer: fine) {
+    #live-sessions-list .session-group-item .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: inline-flex; visibility: hidden; }
+    #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { visibility: visible; }
+    #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip { display: inline-flex; }
+}
+/* The pin owns a fixed slot even when this row has no pin (#27636). */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row { padding-inline-end: 16px; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { position: absolute; inset-inline-end: 42px; top: 12px; margin: 0; }
+@media (max-width: 767px), (pointer: coarse) {
+    #mobile-session-list .session-group-item .row-pin-mark { inset-inline-end: 22px; top: 18px; }
+}
