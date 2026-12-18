@@ -75,7 +75,7 @@ const BASE = require('./test_base').BASE;
     assert.match(await lastToast(), /Nothing to save: no setting changed\./, 'an unchanged Save says there was nothing to save');
     console.log('PASS settings dialog opens fresh and saves only what changed');
   } finally {
-    require('node:fs').rmSync(fixtures, { recursive: true, force: true });
+    require('./helpers/cli_fixture').removeFixtureDir(fixtures);
     // Back to the shard's own values.
     try {
       await ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(${JSON.stringify({

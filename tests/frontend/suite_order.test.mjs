@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { durationsFile, loadDurations, orderLongestFirst, durationsFromResults, partsByDuration, fixedParts, hashPart, loadGateParts, manifestOf } from './suite_order.mjs';
+import { durationsFile, runDurations, loadDurations, orderLongestFirst, durationsFromResults, partsByDuration, fixedParts, hashPart, loadGateParts, manifestOf } from './suite_order.mjs';
 
 const tests = ['a.test.js', 'b.test.js', 'c.test.js', 'd.test.js', 'e.test.js', 'f.test.js'];
 assert.deepEqual(orderLongestFirst(tests, {}), tests, 'no durations: alphabetical');
@@ -27,6 +27,15 @@ assert.equal(durationsFile(dir, 'win32'), path.join(dir, 'suite_durations.window
 assert.equal(durationsFile(dir, 'linux'), path.join(dir, 'suite_durations.json'), 'Linux never reads the Windows file');
 assert.equal(durationsFile(dir, 'darwin'), path.join(dir, 'suite_durations.json'), 'the Mac never reads the Windows file');
 fs.unlinkSync(path.join(dir, 'suite_durations.windows.json'));
+// Task #27620: the Windows file lags the suites (refreshed 12-05, 1748 of about 2740), and a suite missing from it counted as the median (2.7 s), so
+// windows-tests part 7 got a 154 s suite and five more of 40 to 74 s 'for free' and hit its 45-min limit. On Windows a suite missing from the Windows
+// file takes its Linux time; one in both takes the Windows time; other platforms read only the shared file.
+fs.writeFileSync(path.join(dir, 'suite_durations.json'), JSON.stringify({ 'new.test.js': 150, 'both.test.js': 10 }));
+assert.deepEqual(runDurations(dir, 'win32'), { 'new.test.js': 150, 'both.test.js': 10 }, 'Windows without its own file: the shared times');
+fs.writeFileSync(path.join(dir, 'suite_durations.windows.json'), JSON.stringify({ 'both.test.js': 14, 'win.test.js': 3 }));
+assert.deepEqual(runDurations(dir, 'win32'), { 'new.test.js': 150, 'both.test.js': 14, 'win.test.js': 3 }, 'Windows: its own times, the Linux time for a suite missing from them');
+assert.deepEqual(runDurations(dir, 'linux'), { 'new.test.js': 150, 'both.test.js': 10 }, 'Linux reads only the shared file');
+fs.unlinkSync(path.join(dir, 'suite_durations.windows.json')); fs.unlinkSync(path.join(dir, 'suite_durations.json'));
 try {
     assert.deepEqual(loadDurations(path.join(dir, 'missing.json')), {}, 'a missing file is no durations');
     fs.writeFileSync(path.join(dir, 'bad.json'), '{not json'); assert.deepEqual(loadDurations(path.join(dir, 'bad.json')), {}, 'a broken file is no durations');

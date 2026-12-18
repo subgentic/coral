@@ -23,6 +23,17 @@ export function durationsFile(dir, platform = process.platform) {
     return platform === 'win32' && fs.existsSync(win) ? win : path.join(dir, 'suite_durations.json');
 }
 
+/**
+ * The durations a run splits and orders by (task #27620): on Windows its own file over the shared one, so a suite the Windows file does not have yet
+ * takes its Linux time, not the median (the Windows file lagged by about 1000 suites and part 7 of windows-tests got a 154 s suite counted as 2.7 s);
+ * on every other platform the shared file alone.
+ */
+export function runDurations(dir, platform = process.platform) {
+    const shared = loadDurations(path.join(dir, 'suite_durations.json'));
+    const file = durationsFile(dir, platform);
+    return file.endsWith('suite_durations.windows.json') ? { ...shared, ...loadDurations(file) } : shared;
+}
+
 /** `tests` longest first by `durations`; the order of `tests` itself (alphabetical) for ties. */
 export function orderLongestFirst(tests, durations) {
     const known = tests.map(t => durations[t]).filter(v => typeof v === 'number' && v >= 0).sort((a, b) => a - b);

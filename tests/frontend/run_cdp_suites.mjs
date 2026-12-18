@@ -101,7 +101,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onlyFromFile } from './helpers/cdp_args.mjs';
 import { classifySuites, problems } from './suites.mjs';
-import { durationsFile, fixedParts, loadDurations, loadGateParts, orderLongestFirst } from './suite_order.mjs';
+import { durationsFile, fixedParts, loadGateParts, orderLongestFirst, runDurations } from './suite_order.mjs';
 import { failingOutput } from './failing_output.mjs';
 import { suiteTimeoutS } from './suite_timeout.mjs';
 import { shardDirName } from './shard_dir.mjs';
@@ -635,7 +635,7 @@ for (const t of [...STRICT_SUITES, ...PROD_TIER_EXTRA]) if (!suites.cdp.includes
 for (const t of TMUX_SUITES) if (!suites.cdp.includes(t)) { console.error(`TMUX_SUITES names ${t}, which is not a CDP suite`); process.exit(2); }
 // Longest first, from the durations of a previous run (suite_durations.json; update_suite_durations.mjs writes it): shards take the next
 // suite from one queue, and a long suite left to the end of an alphabetical queue would leave the other shards idle (#3916).
-const suiteDurations = loadDurations(durationsFile(here));
+const suiteDurations = runDurations(here); // on Windows its own times over the Linux ones (task #27620)
 let tests = sequencesOnly ? [] : (strictOnly ? (prodTier ? [...STRICT_SUITES, ...PROD_TIER_EXTRA].filter(f => !(f in PROD_TIER_SKIPPED)) : STRICT_SUITES) : tmuxOnly ? TMUX_SUITES : [...suites.cdp, ...suites.server, ...(only ? Object.keys(suites.manual) : [])].filter(f => MAIN_BACKEND !== 'default' || !TMUX_ONLY_SUITES.includes(f)))
   .filter(f => !(f in GATE_SKIPPED)).filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
 for (const [n, why] of Object.entries(GATE_SKIPPED)) console.log(`skipped everywhere: ${n}: ${why}`);
@@ -664,7 +664,7 @@ if (shuffleSeed) { // mulberry32: the same seed gives the same order, so a failu
   for (let i = tests.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [tests[i], tests[j]] = [tests[j], tests[i]]; }
   console.log(`order: shuffled with seed ${shuffleSeed}`);
 }
-if (Object.keys(suiteDurations).length) console.log(`queue: longest first (${tests.filter(t => typeof suiteDurations[t] === 'number').length} of ${tests.length} suites have a recorded duration in suite_durations.json)`);
+if (Object.keys(suiteDurations).length) console.log(`queue: longest first (${tests.filter(t => typeof suiteDurations[t] === 'number').length} of ${tests.length} suites have a recorded duration in ${path.basename(durationsFile(here))}${process.platform === 'win32' && durationsFile(here) !== path.join(here, 'suite_durations.json') ? ' or suite_durations.json' : ''})`);
 // The strict phase's results are named 'strict: <suite>' (the default-mode run of a suite is separate).
 if (prodTier) for (const [n, why] of Object.entries(PROD_TIER_SKIPPED)) console.log(`skipped in the prod-tier shard: ${n}: ${why}`);
 let phase = strictOnly ? 'strict: ' : tmuxOnly ? 'tmux: ' : '';
