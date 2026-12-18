@@ -96,6 +96,7 @@ func cmdHeavy() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
+	pattern := matchedRunPattern(*pool, command)
 	runID := newRunID()               // this heavy run's own (#25008): another run of the same agent can share the entry, and this run's end gives back only its own share
 	logPath, stopLog := "", func() {} // the run's log (task #26109), started once the pool has granted a box
 	release := func() {
@@ -116,7 +117,7 @@ func cmdHeavy() {
 	attempt := 0
 retry:
 	for {
-		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "parent_pid": os.Getppid(), "run_id": runID, "run_pid": os.Getpid()})
+		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "pattern": pattern, "parent_pid": os.Getppid(), "run_id": runID, "run_pid": os.Getpid()})
 		if err != nil || (status != http.StatusOK && status != http.StatusAccepted) {
 			resourceFail("Could not claim "+*pool, err, status, data)
 			return

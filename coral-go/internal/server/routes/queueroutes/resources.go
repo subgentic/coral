@@ -304,6 +304,7 @@ func (h *ResourcesHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type agentBody struct {
+	Pattern      string  `json:"pattern,omitempty"` // a configured pattern name, checked by ClaimRun; never command text
 	SubscriberID string  `json:"subscriber_id"`
 	Note         string  `json:"note"`
 	KeepPlace    bool    `json:"keep_place,omitempty"` // release: a wait that ended without a turn (the CLI's --timeout): the place in line is kept for a grace, not dropped (#13706)
@@ -347,7 +348,7 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	runPID := localRunPID(r, body.RunPID)
-	res, err := h.M.ClaimRun(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), name, who, cleanText(body.Note, 200), cleanText(body.RunID, 64), runPID)
+	res, err := h.M.ClaimRun(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), name, who, cleanText(body.Note, 200), cleanText(body.RunID, 64), runPID, body.Pattern)
 	if err != nil {
 		h.fail(w, err)
 		return
