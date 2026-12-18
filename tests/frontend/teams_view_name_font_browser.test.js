@@ -94,6 +94,7 @@ const { framesJs } = require('./helpers/wait');
             const teamName = row.querySelector('.desktop-team-head strong');
             const agentName = row.querySelector('.desktop-team-agents .session-group-item.active .session-label');
             const tcs = getComputedStyle(teamName), acs = getComputedStyle(agentName);
+            const teamFont = { size: tcs.fontSize, weight: tcs.fontWeight }, agentFont = { size: acs.fontSize, weight: acs.fontWeight }; // read now: the fold clicks below redraw the row and detach these nodes
             const r = e => e.getBoundingClientRect(), mid = b => (b.top + b.bottom) / 2;
             const n = r(teamName);
             const foldIcon = r(row.querySelector('.desktop-team-tools .desktop-team-fold svg'));
@@ -120,8 +121,8 @@ const { framesJs } = require('./helpers/wait');
             };
             openRow.querySelector('[data-on-click="desktop-team-fold"]').click();
             return {
-                team: { size: tcs.fontSize, weight: tcs.fontWeight },
-                agent: { size: acs.fontSize, weight: acs.fontWeight },
+                team: teamFont,
+                agent: agentFont,
                 foldDelta: Math.round(Math.abs(mid(foldIcon) - mid(n))),
                 kebabDelta: Math.round(Math.abs(mid(kebab) - mid(n))),
                 long: { rest: restLong, open: openLong },
