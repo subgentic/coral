@@ -1,4 +1,3 @@
-// cdp-manual: the jump recorder misses its own 50px shove on the gate runners (red since it was added, #27257); fix in task #27708 (v2.1.52); run it by hand with --only coral_chat_jump
 // #27257, goal #457: the chat jump hunt (tasks 27232 at 1280 and 27233 at 390), re-run with nothing but coral_mock.mjs: a mock agent is made to say bursts, code, wide code, tables, images, mermaid and
 // long text, a person types in the composer meanwhile, board posts, tasks and queue reminders land, and jumpRecorder measures the pane, the composer and the read place every frame. Scrolled up, the row being read
 // must not move; at the bottom the pane and the composer must not move. The jumps the hunt found that are not fixed yet (a sent bubble, a tool row opened at the end, rotate and back) are not asserted here.
@@ -47,10 +46,11 @@ if (process.platform === 'win32') { console.log('SKIPPED: coral_mock starts POSI
 
             // Scrolled up mid-history, reading: nothing that arrives moves the row being read.
             await scrollUp();
-            // The recorder must see a jump: a 50 px block put above the row being read (the browser's own scroll anchoring off for the test) shoves it down by 50 (so a quiet result below means something).
-            const shove = await record(false, () => ev(`(() => { const c = ${pane}, d = document.createElement('div'); d.style.height = '50px'; d.id = 'jump-control'; c.style.overflowAnchor = 'none'; c.insertBefore(d, c.querySelector('.chat-bubble[data-msg-key]')); return true; })()`));
+            // The recorder must see a jump: shove the scrolled pane by 50 px (a child inserted above would be
+            // legitimately held in place by chat_keep_pinned's MutationObserver from #27341), so a quiet result below means something (#27708).
+            const shove = await record(false, () => ev(`(() => { const c = ${pane}; c.scrollTop -= 50; return true; })()`));
             assert.ok(shove.maxShift >= 40, `${width}px: the recorder missed a 50px shove (${shove.maxShift})`);
-            await ev(`document.getElementById('jump-control').remove(); ${pane}.style.overflowAnchor = ''; true`); await scrollUp();
+            await scrollUp();
             calm(await record(false, async () => { await mock.burst(R, 'a1', { count: 20, over: '2s', text: `${at} burst` }); await inChat(`${at} burst 20`); }), `${at} reading, a burst of 20 in 2 s`);
             calm(await record(false, () => rows(async () => { for (const sample of ['code', 'wide-code', 'table', 'mermaid', 'long']) await mock.say(R, 'a1', { sample }); return 5; }, `${at} the five samples`)), `${at} reading, code, wide code, a table, mermaid and long text`);
             calm(await record(false, async () => { await mock.say(R, 'a1', { sample: 'image' }); await waitFor(`[...document.querySelectorAll('img')].some(i => i.alt === 'a sample picture')`, `${at}: the picture is in the chat`, { timeout: 15000 }); }), `${at} reading, an image that loads late`);
