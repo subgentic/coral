@@ -354,7 +354,6 @@
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
 2	phone_teams.js	visible.map(sheetAgentRow).join('')
 1	pins.js	SVGO.o0
-1	pins.js	SVGO.o0.replace('<svg ', '<svg class="team-pin-icon" aria-hidden="true" ')
 2	pins.js	html
 1	pins.js	row
 1	preview_content.js	content

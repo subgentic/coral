@@ -60,7 +60,7 @@ export function pinnedUnder(team, agents, teamName, phone) {
     for (const s of pins) {
         const i = sessionStateInfo(s), name = resolveSessionIdentity(s) || s.display_name || s.name || 'Agent';
         const tone = i.attention ? 'needs' : i.key === 'working' || i.key === 'compacting' ? 'working' : '';
-        const row = `<button type="button" class="list-row team-pin-row" ${phone ? 'data-on-click="phone-solo-open"' : 'data-on-click="session-open"'} data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}">${SVGO.o0.replace('<svg ', '<svg class="team-pin-icon" aria-hidden="true" ')}<path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg><span class="team-pin-name">${escapeHtml(name)}</span><span class="team-pin-state ${escapeAttr(tone)}">${escapeHtml(i.label)}</span></button>`;
+        const row = `<button type="button" class="list-row team-pin-row" ${phone ? 'data-on-click="phone-solo-open"' : 'data-on-click="session-open"'} data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="team-pin-name">${escapeHtml(name)}</span><span class="team-pin-state ${escapeAttr(tone)}">${escapeHtml(i.label)}</span></button>`;
         html += phone ? row : `<li>${row}</li>`;
     }
     return phone ? `<div class="team-pins" role="group" aria-label="${escapeAttr(`Pinned in ${teamName}`)}">${html}</div>` : `<ul class="team-pins" aria-label="${escapeAttr(`Pinned in ${teamName}`)}">${html}</ul>`;
