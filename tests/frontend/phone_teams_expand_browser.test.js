@@ -61,9 +61,12 @@ const {removeBoards}=require('./helpers/board_cleanup');
   assert.equal(await ev(`${expand}.getAttribute('aria-expanded')`),'false');
   assert.equal(await ev(`document.activeElement===${expand}`),true,'focus stays on the button after collapse');
   assert.equal(await ev(`localStorage.getItem('coral-phone-team-open:${TEAM}')`),null);
-  // The rest of the row still opens the Orchestrator.
+  // Task #27667: the name opens the agents too; only the icon opens the Team page.
   await ev(`document.querySelector('.phone-team-row[data-team-key="${TEAM}"]').click();true`);
-  await waitFor(`T.state.currentSession?.display_name==='Orchestrator'&&!!document.querySelector('[data-phone-team-roster]')`,'row tap opens the Orchestrator',5000);
-  console.log('phone_teams_expand_browser: 44 px expand button, inline agents with asleep fold, focus, persistence, agent tap and row tap ok');
+  await waitFor(`${inline}.length===3`,'the name opens the agents again',5000);
+  assert.equal(await ev(`!!document.querySelector('#team-page-view')?.getClientRects().length`),false,'the name does not open the Team page');
+  await ev(`document.querySelector('.phone-team-open-page[data-team-key="${TEAM}"]').click();true`);
+  await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length`,'the icon opens the Team page',5000);
+  console.log('phone_teams_expand_browser: 44 px expand button, inline agents with asleep fold, focus, persistence, agent tap, name toggle and the Team page icon ok');
  }finally{await removeBoards(ev,[TEAM,'coral-windows-team']);await client.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
