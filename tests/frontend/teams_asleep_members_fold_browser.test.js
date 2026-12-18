@@ -138,9 +138,9 @@ const makeSession = (overrides) => ({
         check(r && r.rows.filter(x => x.asleep).length === 0 && r.rows.length === 3, '1280 local mixed: only 3 awake rows visible, got ' + JSON.stringify(r));
         check(r && r.fold && r.fold.text === 'Sleeping 2' && r.fold.exp === 'false', '1280 local mixed: 2 asleep members fold behind "Sleeping 2", got ' + JSON.stringify(r));
         // #27004: compare the actual text and count with the adjacent task headings.
-        const card = 'document.querySelector(".desktop-team-page[data-team=local-mixed]").closest(".desktop-team-row")';
+        const card = 'document.querySelector(".desktop-team-open-page[data-team=local-mixed]").closest(".desktop-team-row")';
         const pos = await ev(`(() => {
-            const row = ${card}, page = row.querySelector('.desktop-team-page');
+            const row = ${card}, page = row.querySelector('.desktop-team-open-page');
             row.scrollIntoView({block:'nearest'});
             const box = page.getBoundingClientRect(), rect = row.getBoundingClientRect();
             const heads = [...row.querySelectorAll('.status-sub button')].map(b => {
@@ -164,7 +164,7 @@ const makeSession = (overrides) => ({
             fs.writeFileSync(require('node:path').join(dir, 'fold-' + name + '.png'), Buffer.from(data,'base64'));
         };
         const face = `(() => {
-            const button = ${card}.querySelector('.desktop-team-page');
+            const button = ${card}.querySelector('.desktop-team-open-page');
             const s = getComputedStyle(button.firstElementChild || button);
             return [s.color,s.backgroundColor,s.borderTopColor,s.borderTopWidth];
         })()`;
@@ -180,7 +180,7 @@ const makeSession = (overrides) => ({
         await client.Input.dispatchKeyEvent({type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
         await client.Input.dispatchKeyEvent({type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
         await ev(`Promise.all(${card}.getAnimations({subtree:true}).filter(a => a.transitionProperty).map(a => a.finished))`);
-        check(await ev(`${card}.querySelector('.desktop-team-page').matches(':focus-visible')`) &&
+        check(await ev(`${card}.querySelector('.desktop-team-open-page').matches(':focus-visible')`) &&
             JSON.stringify(await ev(face)) === JSON.stringify(hover), 'Team page keyboard focus matches hover');
         await seed1280([...remoteAllAsleep, ...localMixed], { selectId: 'loc-s1' });
         await openRoster1280('local-mixed');

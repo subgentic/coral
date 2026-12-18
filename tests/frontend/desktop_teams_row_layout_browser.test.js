@@ -63,7 +63,7 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             assert.deepEqual(g.rows, agentsView, at + 'the open team lists the Agents view card\'s rows, in its order');
 
             // the team row (task #27667, Calm Tree A1): no time, no summary or model line, only the signal line; line 1 is the name (it opens and closes the agents), the Open team page icon, the menu and the chevron
-            const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.querySelectorAll('.desktop-team-line1 button')].map(c => c.dataset.onClick) }; })()`);
+            const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.querySelectorAll('.desktop-team-line1 button')].filter(b => !b.closest('.sidebar-kebab-menu')).map(c => c.dataset.onClick) }; })()`);
             assert.equal(line.times, 0, at + 'the team row has no time ' + JSON.stringify(line));
             assert.equal(line.smalls.length, 1, at + 'the header has the signal line only: no summary, no model ' + JSON.stringify(line));
             assert.match(line.smalls[0], /^(1 needs you · )?1 working$/, at + 'the signal line says what needs you and what is working, not "ready" or "asleep" counts (Waiting One becomes "1 needs you" once the Needs you count arrives) ' + JSON.stringify(line));
