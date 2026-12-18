@@ -1012,15 +1012,7 @@ func (c *uploadDirCache) merge(items []teamArtifact, coralDir string, sessions m
 	}
 	if added {
 		// Newest first; ties keep a stable order (by id) whatever the map order.
-		slices.SortStableFunc(items, func(a, b teamArtifact) int {
-			if a.CreatedAt != b.CreatedAt {
-				return strings.Compare(b.CreatedAt, a.CreatedAt)
-			}
-			if a.TaskID == 0 && b.TaskID == 0 {
-				return strings.Compare(a.ID, b.ID)
-			}
-			return 0
-		})
+		items = sortedNewestFirst(items)
 	}
 	return items
 }
@@ -1266,4 +1258,29 @@ func (h *BoardHandler) linkUploadGoals(ctx context.Context, project string, item
 			items[i].GoalID, items[i].GoalTitle = &gid, g.Title
 		}
 	}
+}
+
+// sortedNewestFirst puts items in merge's order: newest first, ties by id when neither row is a task's, otherwise as they were (stable). The order is found on positions and the rows are moved once, so
+// the sort swaps small integers and not the rows of 800 bytes each (task #27807: the rows' own stable sort was a sixth of a read on a wide install, and the sort a team's rebuild and the no-team files ran
+// each time).
+func sortedNewestFirst(items []teamArtifact) []teamArtifact {
+	pos := make([]int32, len(items))
+	for i := range pos {
+		pos[i] = int32(i)
+	}
+	slices.SortStableFunc(pos, func(x, y int32) int {
+		a, b := &items[x], &items[y]
+		if a.CreatedAt != b.CreatedAt {
+			return strings.Compare(b.CreatedAt, a.CreatedAt)
+		}
+		if a.TaskID == 0 && b.TaskID == 0 {
+			return strings.Compare(a.ID, b.ID)
+		}
+		return 0
+	})
+	out := make([]teamArtifact, len(items))
+	for n, i := range pos {
+		out[n] = items[i]
+	}
+	return out
 }
