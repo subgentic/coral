@@ -177,6 +177,9 @@ func enabledValue(v interface{}) bool {
 // DeleteScheduledJob deletes a job (cascades to runs via FK).
 func (s *ScheduleStore) DeleteScheduledJob(ctx context.Context, jobID int64) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM scheduled_jobs WHERE id = ?", jobID)
+	if err == nil {
+		err = s.ClearGranted(ctx, GrantedJob, jobID)
+	}
 	return err
 }
 

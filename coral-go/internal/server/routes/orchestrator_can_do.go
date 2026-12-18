@@ -22,14 +22,16 @@ import (
 
 // teamAbilities is the team's settings as they decide what its Orchestrator may do, with what its text needs to be exact: this team's board, folder, agent type and model.
 type teamAbilities struct {
-	MayLaunch   bool     // the Operator's grant of the team's Orchestrator is on (#11432): launching is held to the team's folder and caps and put on the team's board
-	MayStop     bool     // the grant's separate stop switch is on (#17348); it counts only while MayLaunch is on, as coral-board stop needs both
-	MayAutomate bool     // the grant's automations switch is on (#27679); it counts only while MayLaunch is on
-	BoardID     string   // the team's board id
-	Dir         string   // the team's folder
-	AgentType   string   // the seat's own agent type: the team's
-	Model       string   // the seat's own model ("" when it runs on its CLI's default): the team's
-	Pool        []string // the team's reviewer pool (#17612): empty when the team has none
+	MayLaunch           bool     // the Operator's grant of the team's Orchestrator is on (#11432): launching is held to the team's folder and caps and put on the team's board
+	MayStop             bool     // the grant's separate stop switch is on (#17348); it counts only while MayLaunch is on, as coral-board stop needs both
+	MayAutomate         bool     // the grant's automations switch is on (#27679); it counts only while MayLaunch is on
+	AutoMax, AutoMinMin int      // the grant\'s limits on what the seat makes: how many (0: no limit) and the least minutes between runs (0: none)
+	AutoShellApproval   bool     // a shell step the seat adds waits for the Operator\'s approval
+	BoardID             string   // the team's board id
+	Dir                 string   // the team's folder
+	AgentType           string   // the seat's own agent type: the team's
+	Model               string   // the seat's own model ("" when it runs on its CLI's default): the team's
+	Pool                []string // the team's reviewer pool (#17612): empty when the team has none
 }
 
 // orchestratorAbilities is every setting that contributes a line, in the order the section lists them. A line is "" when the setting adds nothing.
@@ -56,7 +58,24 @@ func automationsAbility(a teamAbilities) string {
 	if !a.MayAutomate {
 		return "Automations: the Operator has not let you make scheduled jobs or workflows yourself. To have one, propose it with coral-board automation propose (the Operator approves the exact text once), or ask the Operator."
 	}
-	return "Automations: you may make and manage this team's scheduled prompt jobs and agent-only workflows yourself with coral-board automation (job and workflow commands), only in this team's folder, at most 10, no more often than every 5 minutes, and only the ones you made. A job takes no flags, no trust_worktree and no no_worktree; a workflow has agent steps only. A shell step still goes through coral-board automation propose, which the Operator approves once; a schedule you make may run a workflow only once the Operator has approved it. You cannot change the Operator's automations, Coral's settings, or your own grants."
+	limits := "no limit on how many"
+	if a.AutoMax > 0 {
+		limits = fmt.Sprintf("at most %d", a.AutoMax)
+	}
+	every := "any schedule"
+	if a.AutoMinMin > 0 {
+		every = fmt.Sprintf("no more often than every %d minutes", a.AutoMinMin)
+	}
+	shell := "you may put shell steps in this team's workflows yourself"
+	if a.AutoShellApproval {
+		shell = "a shell step goes through coral-board automation propose, which the Operator approves once, and a schedule you make may run a workflow only once the Operator has approved it"
+	}
+	return "Automations: you may make and manage this team's scheduled prompt jobs and workflows yourself with coral-board automation, only in this team's folder, " + limits + ", " + every + ", and only the ones you made. A job takes no flags, no trust_worktree and no no_worktree. " + shell + ". You cannot change the Operator's automations, Coral's settings, or your own grants."
+}
+
+// setAutomations takes the automations switch and its limits from the grant.
+func (a *teamAbilities) setAutomations(g board.OrchGrant) {
+	a.MayAutomate, a.AutoMax, a.AutoMinMin, a.AutoShellApproval = g.AutomationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, g.AutomationsShellNeedsApproval
 }
 
 // restAbility is the line for sleep and start (#19673), which need only the main switch: the three states are Awake, Asleep and Archived, and a name stays taken by an archived member.
@@ -173,7 +192,8 @@ func BoardAbilitiesSection(bs *board.Store, ss *store.SessionStore) func(p agent
 		a := teamAbilities{MayLaunch: grantIsOn(ctx, bs, p.BoardName), BoardID: p.BoardName, Dir: p.WorkingDir, AgentType: agentType, Model: model}
 		if bs != nil && p.BoardName != "" { // the stop switch and the reviewer pool, as they are now (#17710); a team being started has no row yet: stop is what the seed will write, on
 			if g, err := bs.GetOrchGrant(ctx, p.BoardName); err == nil {
-				a.MayStop, a.MayAutomate = g.StopEnabled, g.AutomationsEnabled
+				a.MayStop = g.StopEnabled
+				a.setAutomations(g)
 				if _, starting := grantStarting.Load(p.BoardName); starting && g.SetAt == "" {
 					a.MayStop = true // a team the Operator is starting: no row yet, and the seed (SeedOrchGrant) writes stop ON right after the seat starts, so the first prompt says what the grant will be
 				}

@@ -1261,6 +1261,18 @@ CREATE TABLE IF NOT EXISTS workflow_boards (
     workflow_id INTEGER PRIMARY KEY REFERENCES workflows(id) ON DELETE CASCADE,
     board       TEXT NOT NULL
 );
+-- The scheduled jobs and workflows a team's Orchestrator made itself under the Operator's automations switch (#27679): which team and which session made each. A table of its own, not columns of
+-- scheduled_jobs and workflows: an older Coral reads those with SELECT * and refuses a column it does not know. Ids are AUTOINCREMENT, so a row of a deleted item never names a later one.
+CREATE TABLE IF NOT EXISTS granted_automations (
+    kind       TEXT NOT NULL CHECK (kind IN ('job', 'workflow')),
+    item_id    INTEGER NOT NULL,
+    board      TEXT NOT NULL,
+    made_by    TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (kind, item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_granted_automations_board ON granted_automations(board, kind);
+
 -- The workflows a team's Orchestrator proposed (#21505): who proposed it and what the Operator approved. A table of its own, not columns of workflows: an older Coral reads workflows with SELECT * and
 -- refuses a column it does not know.
 CREATE TABLE IF NOT EXISTS team_workflows (

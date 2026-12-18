@@ -369,6 +369,9 @@ func (s *WorkflowStore) UpdateWorkflow(ctx context.Context, id int64, fields map
 // DeleteWorkflow deletes a workflow (cascades to runs via FK).
 func (s *WorkflowStore) DeleteWorkflow(ctx context.Context, id int64) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM workflows WHERE id = ?", id)
+	if err == nil {
+		_, err = s.db.ExecContext(ctx, `DELETE FROM granted_automations WHERE kind = ? AND item_id = ?`, GrantedWorkflow, id)
+	}
 	return err
 }
 

@@ -47,9 +47,11 @@ const (
 )
 
 type automationDeps struct {
-	ws     *store.WorkflowStore
-	teams  *store.TeamStore
-	runner *background.WorkflowRunner
+	sched     *store.ScheduleStore     // the jobs an Orchestrator makes itself (#27679)
+	scheduler *background.JobScheduler // Run now of such a job
+	ws        *store.WorkflowStore
+	teams     *store.TeamStore
+	runner    *background.WorkflowRunner
 }
 
 // SetAutomations gives the automation routes the workflow store, the teams (each team's repo folder) and the runner (the test run, and the question it files again when an approved automation changed).
@@ -255,6 +257,11 @@ func (h *BoardHandler) buildTeamAutomation(ctx context.Context, project, who, na
 
 // checkAutomationSchedule refuses a cron expression that does not parse, a time zone that does not exist, and one that fires more often than the floor.
 func checkAutomationSchedule(expr, tz string) string {
+	return checkScheduleFloor(expr, tz, minAutomationEvery)
+}
+
+// checkScheduleFloor is checkAutomationSchedule with the floor given: the Operator-approved proposals use 15 minutes, what an Orchestrator makes itself under the automations switch 5 (#27679).
+func checkScheduleFloor(expr, tz string, floor time.Duration) string {
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
 		return "schedule.timezone: not a time zone name"
@@ -273,8 +280,8 @@ func checkAutomationSchedule(expr, tz string) string {
 		if next.IsZero() {
 			break
 		}
-		if next.Sub(prev) < minAutomationEvery {
-			return fmt.Sprintf("schedule.cron: it may fire at most every %d minutes", int(minAutomationEvery/time.Minute))
+		if next.Sub(prev) < floor {
+			return fmt.Sprintf("schedule.cron: it may fire at most every %d minutes", int(floor/time.Minute))
 		}
 		prev = next
 	}

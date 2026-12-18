@@ -28,6 +28,11 @@ const (
 	MaxOrchMaxPerHour = 100
 	MaxOrchMaxLive    = 50
 	MaxOrchIdleMin    = 120
+	// The defaults of the automations guardrails, and the bound a number setting takes (a day).
+	DefaultAutomationsMax         = 10
+	DefaultAutomationsMinInterval = 5
+	MaxAutomationsMax             = 1000
+	MaxAutomationsMinInterval     = 1440
 )
 
 // Lifecycle kinds in the log.
@@ -45,20 +50,26 @@ type OrchGrant struct {
 	Enabled     bool   `json:"enabled"`
 	StopEnabled bool   `json:"stop_enabled"` // separate switch for stop, off by default (#17348)
 	// AutomationsEnabled lets the seat make and manage its own team's scheduled jobs and workflows (#27679); off by default, and it counts only while Enabled is on.
-	AutomationsEnabled bool   `json:"automations_enabled"`
-	SeatSession        string `json:"seat_session,omitempty"`
-	MaxPerHour         int    `json:"max_per_hour"`
-	MaxLive            int    `json:"max_live"`
-	IdleMin            int    `json:"idle_minutes"`
-	SetBy              string `json:"set_by,omitempty"`
-	SetAt              string `json:"set_at,omitempty"`
+	AutomationsEnabled bool `json:"automations_enabled"`
+	// The guardrails of the switch above are settings, not rules (#27679, the Operator): how many automations the seat may hold (0: no limit), the least minutes between two runs of one it makes (0: none),
+	// and whether a shell step it adds waits for the Operator's approval of its exact text (off: the seat may put shell steps in its own team's workflows).
+	AutomationsMax                int    `json:"automations_max"`
+	AutomationsMinIntervalMin     int    `json:"automations_min_interval"`
+	AutomationsShellNeedsApproval bool   `json:"automations_shell_needs_approval"`
+	SeatSession                   string `json:"seat_session,omitempty"`
+	MaxPerHour                    int    `json:"max_per_hour"`
+	MaxLive                       int    `json:"max_live"`
+	IdleMin                       int    `json:"idle_minutes"`
+	SetBy                         string `json:"set_by,omitempty"`
+	SetAt                         string `json:"set_at,omitempty"`
 }
 
 // ErrOrchGrantInvalid: a value outside its bounds, or a switch turned on with no seat.
 var ErrOrchGrantInvalid = errors.New("the grant is not valid")
 
 func defaultOrchGrant(project string) OrchGrant {
-	return OrchGrant{Project: project, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin}
+	return OrchGrant{Project: project, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin,
+		AutomationsMax: DefaultAutomationsMax, AutomationsMinIntervalMin: DefaultAutomationsMinInterval, AutomationsShellNeedsApproval: true}
 }
 
 func (s *Store) ensureOrchSchema(ctx context.Context) error {
@@ -110,8 +121,10 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN stop_enabled INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		log.Printf("board: ALTER board_orch_grant ADD stop_enabled: %v", err)
 	}
-	if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN automations_enabled INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
-		log.Printf("board: ALTER board_orch_grant ADD automations_enabled: %v", err)
+	for _, col := range []string{"automations_enabled INTEGER NOT NULL DEFAULT 0", "automations_max INTEGER NOT NULL DEFAULT 10", "automations_min_interval INTEGER NOT NULL DEFAULT 5", "automations_shell_approval INTEGER NOT NULL DEFAULT 1"} {
+		if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN `+col); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			log.Printf("board: ALTER board_orch_grant ADD %s: %v", strings.Fields(col)[0], err)
+		}
 	}
 	return nil
 }
@@ -124,6 +137,9 @@ func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, er
 		Enabled            int    `db:"enabled"`
 		StopEnabled        int    `db:"stop_enabled"`
 		AutomationsEnabled int    `db:"automations_enabled"`
+		AutoMax            int    `db:"automations_max"`
+		AutoMinInterval    int    `db:"automations_min_interval"`
+		AutoShellApproval  int    `db:"automations_shell_approval"`
 		SeatSession        string `db:"seat_session"`
 		MaxPerHour         int    `db:"max_per_hour"`
 		MaxLive            int    `db:"max_live"`
@@ -131,14 +147,14 @@ func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, er
 		SetBy              string `db:"set_by"`
 		SetAt              string `db:"set_at"`
 	}
-	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, automations_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
+	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, nil
 	}
 	if err != nil {
 		return g, err
 	}
-	g.AutomationsEnabled = row.AutomationsEnabled != 0
+	g.AutomationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, g.AutomationsShellNeedsApproval = row.AutomationsEnabled != 0, row.AutoMax, row.AutoMinInterval, row.AutoShellApproval != 0
 	g.Enabled, g.StopEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.StopEnabled != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
 	return g, nil
 }
@@ -148,6 +164,9 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	g.SeatSession = strings.TrimSpace(g.SeatSession)
 	if g.MaxPerHour < 1 || g.MaxPerHour > MaxOrchMaxPerHour || g.MaxLive < 1 || g.MaxLive > MaxOrchMaxLive || g.IdleMin < 1 || g.IdleMin > MaxOrchIdleMin {
 		return fmt.Errorf("%w: caps out of range", ErrOrchGrantInvalid)
+	}
+	if g.AutomationsMax < 0 || g.AutomationsMax > MaxAutomationsMax || g.AutomationsMinIntervalMin < 0 || g.AutomationsMinIntervalMin > MaxAutomationsMinInterval {
+		return fmt.Errorf("%w: automations limits out of range", ErrOrchGrantInvalid)
 	}
 	if g.Enabled && g.SeatSession == "" {
 		return fmt.Errorf("%w: a seat is required to turn it on", ErrOrchGrantInvalid)
@@ -164,9 +183,13 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	if g.AutomationsEnabled {
 		automationsEnabled = 1
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, automations_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, automations_enabled = excluded.automations_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
-		g.Project, enabled, stopEnabled, automationsEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
+	shellApproval := 0
+	if g.AutomationsShellNeedsApproval {
+		shellApproval = 1
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, automations_enabled = excluded.automations_enabled, automations_max = excluded.automations_max, automations_min_interval = excluded.automations_min_interval, automations_shell_approval = excluded.automations_shell_approval, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
+		g.Project, enabled, stopEnabled, automationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, shellApproval, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
 	return err
 }
 
