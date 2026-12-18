@@ -180,6 +180,22 @@ function giveBack(sid, text) {
 }
 
 let lastShown = '';
+let measuredBox, barObserver;
+function reserveBar(box) {
+    if (measuredBox === box) return;
+    barObserver?.disconnect();
+    measuredBox = box;
+    barObserver = new ResizeObserver(() => {
+        const pane = document.getElementById('live-history-messages');
+        if (!pane) return;
+        const height = box.children.length ? box.getBoundingClientRect().height : 0;
+        const scrollTop = pane.scrollTop;
+        pane.style.setProperty('--held-bar-height', height + 'px');
+        pane.classList.toggle('held-bar-visible', height > 0);
+        pane.scrollTop = state.autoScroll ? pane.scrollHeight : scrollTop;
+    });
+    barObserver.observe(box);
+}
 /** Draw the open agent's queued lines in the region that is always in the page (#6611): one head line, a line per message, and what was last said. The region is never hidden (a region that
  *  appears with its words in the same moment is often not read): it is empty and zero-sized when nothing is queued. Lines are added and taken away one by one, not redrawn, so a reader hears
  *  what is new. Written only on a change (#5010's budget). */
@@ -187,6 +203,7 @@ export async function paint() {
     if (queued.size || delivered.size || said) await loadStyles('held_sends.css');
     const box = document.getElementById('composer-queued');
     if (!box) return;
+    reserveBar(box);
     const sid = state.currentSession && state.currentSession.session_id;
     const items = [...(delivered.get(sid)?.values() || []), ...(queued.get(sid)?.values() || [])].sort((a,b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
     const sig = sid + '|' + said + '|' + items.map(i => `${i.id}:${i.delivered ? 1 : 0}:${i.sending ? 1 : 0}:${i.mine ? 1 : 0}:${open.has(key(sid, i.id)) ? 1 : 0}:${i.text}`).join('\u0001');
@@ -209,8 +226,8 @@ export async function paint() {
         if (!el) {
             el = document.createElement('div'); el.className = 'composer-queued-item'; el.dataset.key = String(i.id);
             const t = document.createElement('span'); t.className = 'composer-queued-text'; el.append(t);
-            (after ? after.after(el) : box.prepend(el));
         }
+        if (el.previousElementSibling !== after) { if (after) after.after(el); else box.prepend(el); }
         const t = el.querySelector('.composer-queued-text');
         if (t.textContent !== text) t.textContent = text;
         // a line clipped to its first words opens on a tap or Enter/Space to the whole message, and closes the same way; a short one is plain text

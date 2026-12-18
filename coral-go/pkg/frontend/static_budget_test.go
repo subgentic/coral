@@ -65,6 +65,8 @@ const (
 	// task #26991: back_place.js (lazy) on drp-2149-gather puts the tree at 9,851,217 bytes (337 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
 	// #27393: Needs you touch and row anchoring on a352718c2b puts the tree at 9,917,788 bytes (348 over). Add 64 KiB rounded up under the standing policy. Startup caps stay unchanged.
 	// #27328 embeds the approved 49 Person pages and compressed pictures. Measured first tree: 10,920,034 bytes; plus 64 KiB, rounded to KiB. Start-JS/CSS caps stay unchanged.
+	// #27342: held-note clearance on the gathered base measures 9,919,088 bytes;
+	// add 64 KiB rounded under the standing policy (Orchestrator 2026-12-17).
 	staticBudget = 10_986_496
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10

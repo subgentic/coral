@@ -63,6 +63,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
     release();await sending;await frame();movedOnSend=Math.abs(pane.scrollHeight-pane.clientHeight-pane.scrollTop)<=1&&window.__qaState.autoScroll;
     h.syncQueuedFromRow({session_id:'place-id',held_messages:null});
     window.fetch=fetch; input.value='draft stays';input.focus();input.setSelectionRange(3,3);
+    // Queue changes preserve a reader's place; the earlier send deliberately enabled following.
+    window.__qaState.autoScroll=false;pane.scrollTop=900;
     await frame(); anchor=[...pane.children].find(r=>r.getBoundingClientRect().bottom>pane.getBoundingClientRect().top+40); before=read();
 
     for(let id=1;id<=3;id++){h.noteHeld('place-id',id,'held note '+id,100+id);await frame();samples.push(read());}
