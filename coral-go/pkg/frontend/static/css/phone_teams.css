@@ -151,3 +151,14 @@
     .pt-working-count, .pt-muted-seg { color: CanvasText; }
     .phone-teams-toggle button[aria-pressed="true"]::before { background: none; outline: 2px solid Highlight; outline-offset: -2px; }
 }
+/* A team's pinned agents under its row on the phone's Teams page (task #27639): rows indented to the team name's edge, the row look (44 px on touch, hover, focus ring) .list-row's; a tap opens the agent. */
+@media (max-width: 639px) {
+    .phone-teams-list .team-pins { display: flex; flex-direction: column; margin-top: -1px; padding: 0 0 4px; border-bottom: 1px solid var(--border); background: var(--bg-primary); }
+    .phone-teams-list .team-pin-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 16px 0 34px; border: 0; color: var(--text-primary); font: inherit; font-size: var(--fs-md); text-align: left; }
+    .phone-teams-list .team-pin-icon { flex: none; color: var(--text-muted); }
+    .phone-teams-list .team-pin-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .phone-teams-list .team-pin-state { flex: none; color: var(--text-muted); font-size: var(--fs-sm); }
+    .phone-teams-list .team-pin-state.working { color: var(--success-text); }
+    .phone-teams-list .team-pin-state.needs { color: var(--warning-text); font-weight: var(--fw-strong); }
+}
+@media (forced-colors: active) { .team-pin-state.working, .team-pin-state.needs { color: CanvasText; } }

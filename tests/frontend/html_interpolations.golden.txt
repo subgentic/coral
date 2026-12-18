@@ -344,7 +344,7 @@
 1	phone_teams.js	pulse(t)
 1	phone_teams.js	pulseHtml(t)
 1	phone_teams.js	shownSolo.map(soloRow).join('')
-1	phone_teams.js	shownTeams.map(row).join('')
+1	phone_teams.js	shownTeams.map(t => row(t) + pinsUnder(t)).join('')
 1	phone_teams.js	t.asleep
 1	phone_teams.js	t.awake
 2	phone_teams.js	t.needs
@@ -354,6 +354,9 @@
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
 2	phone_teams.js	visible.map(sheetAgentRow).join('')
 1	pins.js	SVGO.o0
+1	pins.js	SVGO.o0.replace('<svg ', '<svg class="team-pin-icon" aria-hidden="true" ')
+2	pins.js	html
+1	pins.js	row
 1	preview_content.js	content
 1	preview_content.js	lang
 1	preview_content.js	safe
