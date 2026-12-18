@@ -12,12 +12,12 @@ Open the selected agent’s Agent UI tab and describe the view you want. The pic
 
 ## Keep the right panel open
 
-Home lists the panels for that agent. Choose a panel to open its tab. Closing a tab hides that revision in your browser; it does not delete the published panel or its recorded events.
+Home lists the panels for that agent. Choose a panel to open it. Closing a panel returns you to Home; it does not delete the published panel or its recorded events.
 
 ![Agent UI with an unsent request for a welcome-page review checklist](img/agent-ui-screen.webp)
 
 ## Review what was published
 
-Check the result before relying on it. A new revision can appear again after you closed an earlier one. Switch agents deliberately: each agent has its own panel workspace.
+Check the result before relying on it. New revisions update the Home list and tab badge (or reload the panel if it is open). Switch agents deliberately: each agent has its own panel workspace.
 
 For the details, switch to Agent.

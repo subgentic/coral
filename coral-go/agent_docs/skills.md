@@ -4,9 +4,9 @@ Skills are reusable instructions that help an agent do a particular job, such as
 
 ## Use a skill in the dashboard
 
-Open **Skills**, choose an approved skill, then **Use with an agent**. Choose a running agent and make the skill available. Ask the agent to use it in your next message. You can also choose skills when launching a new agent or team.
+Open **Skills**, choose an approved skill, then **Use in a team**. Choose a team or an individual member and press **Attach and tell agents** to attach the skill and send its reading instruction. You can also type `$` in an agent's message box (or open the composer **+** menu and choose **Add Skill**) to insert a skill into your message, or choose skills when launching a new agent or team.
 
-Ask an agent to write a skill for a task you repeat, or get one from a source you trust. **Import a skill** opens your computer's file picker for a `.zip` or `SKILL.md` file. Read its instructions and scripts before importing. Agent-created skills wait for your approval; imported skills are approved when you import them.
+Ask an agent to write a skill for a task you repeat, or get one from a source you trust. **Import** opens your computer's file picker for a `.zip` or `SKILL.md` file. Read its instructions and scripts before importing. Agent-created skills wait for your approval; imported skills are approved when you import them.
 
 ## Developer details
 

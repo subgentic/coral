@@ -37,7 +37,7 @@ A persona (a built-in one, or one saved in the New agent panel; saved ones are t
 
 ## From the Operator
 
-An agent's page (Team, Agents) has a Reminders section: its reminders with Cancel, and a form (**Instruction**, **Schedule**, **Repeat every**, **Day**, **Date and time** / **Time**, **Save reminder**) that adds a one-time reminder (**Once**) or a repeating one (**Repeat** every `5 minutes`, `15 minutes`, `30 minutes` or `Hour`; **Daily**; **Weekdays**; or **Weekly** on **Day** `Monday` to `Sunday` at **Time** in this computer's time zone). It is not available through Coral Hub.
+You can view, add, or delete reminders from an agent's header (**Reminders** button), the composer **+** menu (**Add to message > Add Reminder**), the right-dock **Info > Reminders** section, the team's **Agents** tab, or **Team settings > Agent reminders**. Each reminder has a **Delete** button (asks **Confirm delete**), and the form (**Instruction**, **Schedule**, **Repeat every**, **Day**, **Date and time** / **Time**, **Save reminder**) adds a one-time reminder (**Once**), a repeating one (**Repeat** every `5 minutes`, `15 minutes`, `30 minutes` or `Hour`; **Daily**; **Weekdays**; or **Weekly** on **Day** `Monday` to `Sunday` at **Time** in this computer's time zone), or a **Custom (cron)** schedule. It is not available through Coral Hub.
 
 ## Edit and API
 

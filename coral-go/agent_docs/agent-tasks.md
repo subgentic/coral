@@ -211,8 +211,8 @@ prerequisites are satisfied, or `blocked` when they are not.
 {"session_id":"<Coral session UUID>","task_id":102}
 ```
 
-Omit `task_id` to select the next ready task. `current`, `publish`, and `cancel`
-need only `session_id` (cancel also accepts `message`). Claim returns the task
+Omit `task_id` to select the next ready task. `current` and `publish`
+need only `session_id`; `cancel` accepts `message` (required and non-empty for agent callers; empty returns `400 reason_required`). Claim returns the task
 body and full `workflow`, including recorded `inputs`, and changes its status
 to `in_progress`.
 
@@ -285,7 +285,7 @@ cancel them before making another claim; migration does not silently finish them
 The dashboard API under `/api/sessions/live/{name}/tasks` remains available.
 It retains numeric `completed` values and now includes `status`, `workflow`,
 and `blocked_by`: pending `0`, completed `1`, in progress `2`, skipped `3`,
-blocked `4`, draft `5`. Read `workflow.outcome` to distinguish failed and
+blocked `4`, draft `5`, review pending `6`. Read `workflow.outcome` to distinguish failed and
 successful completed work. See [session task endpoints](sessions.md#agent-tasks).
 
 Dashboard mutations use the same engine: setting `completed: 1` cannot bypass

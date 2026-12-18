@@ -19,14 +19,14 @@ Each answer names the button as it reads on screen. The topics after this one go
 
 ## Change the default model
 
-1. Click the gear at the top right to open **Settings**, then **Agents**.
-2. Under **Default models**, pick a model for each agent type, or **Other…** to type any model id. The change applies at once.
+1. Click the gear at the top right to open **Settings**, then **Providers** (under **Agents**).
+2. On a provider's card, under **Default model**, pick a model from the list or type any model id. The change applies at once.
 
 New agents use it unless you choose a model when you launch them.
 
 ## Switch to the light theme
 
-1. Click the gear at the top right to open **Settings**. **General** is the first group.
+1. Click the gear at the top right to open **Settings**. **Appearance** is the first section.
 2. Next to **Theme**, pick **Light**. The change applies at once. **System** follows your computer instead, and **Customize theme** beside it makes your own.
 
 ## Copy a chat, or keep part of it
@@ -63,7 +63,7 @@ An agent that is not on a team asks with `coral-agent ask "<question>" --option 
 
 ## What the permission modes allow
 
-**Default permission mode** in **Settings**, **Agents** is the mode new agents start in. You can also pick a mode for one agent when you launch it. One line each:
+**Default permission mode** in **Settings > Defaults** (under **Agents**) is the mode new agents start in. You can also pick a mode for one agent when you launch it. One line each:
 
 - **Default:** asks before acting. Each CLI's own normal mode. For Codex, Default currently launches with full access, like Auto; use explicit Plan or Accept edits when you need its sandbox.
 - **Plan:** reads only. Best for exploring a codebase before changing it.
@@ -82,14 +82,14 @@ When no mode is chosen, Coral resolves the saved default and the caller's limits
 
 ## Open Coral on your phone
 
-1. On Home, click **Mobile QR code** (at the bottom of the page). The **Use on your phone** dialog opens.
+1. Click the gear at the top right to open **Settings**, then **Coral Hub and remote access**, and click **Use on your phone without Coral Hub** (or open **Settings > Security and privacy > Mobile QR**). The **Use on your phone** dialog opens.
 2. If it says mobile access is off, press **Enable**. That lets devices on your network reach Coral; they need your password or a setup code. Or press **Use Coral Hub instead**, which needs no network access.
 3. Once it is on, the dialog shows a QR code and an address. Scan the code with your phone, or press **Copy** and send yourself the link.
 4. Your phone must be on the same network as this computer. The first time, it asks for the setup code on the sign-in page: press **Show setup code** here and type it in.
 
 ## Put a team's agents to sleep, and stop an agent
 
-- **Sleep a whole team:** open the **⋯** menu beside the team's name and choose **Sleep Team**. Its agents stop running; their chats stay. **Wake Team** (the same place) starts them again.
+- **Sleep a whole team:** open the **⋯** menu beside the team's name and choose **Sleep team**. Its agents stop running; their chats stay. **Wake team** (the same place) starts them again.
 - **Stop one agent and keep it on the team:** open the **⋯** menu on its row and choose **Stop agent**. Its session ends and it is *archived*: it leaves the Agents list (More > Archived) and stays on the team with its tasks and history; **Start** brings it back, **Sleep** makes it a plain sleeper.
 - **Pause one agent:** open the **⋯** menu on its row and choose **Sleep**. It stops running and its chat stays; **Wake** (the same place) starts it again.
 - **Stop one:** choose **Stop agent**. A team's agent ends now (its running work is lost) and is archived: it leaves the list and its chat is kept. Open **More** > **Archived** on the team's Agents tab to find it; **Start** brings it back awake and **Sleep** brings it back asleep.

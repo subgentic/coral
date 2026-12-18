@@ -5,26 +5,26 @@ needs review, preserve the candidate explicitly:
 
 ```sh
 coral-board task submit-review TASK_ID --reason "Completion needs review" \
-  --message "Candidate built; see verification evidence" --outcome success \
+  --message "Candidate built; Tests: go test ./... pass" --outcome success \
   --artifacts candidate-manifest.json
 ```
 
-The current owner or an active registered orchestrator can submit this once for
-an in-progress task. Use named artifacts with inline content or durable URIs and
-exact revisions/digests. The candidate is immutable and appears in task detail
-and the task list as **Review requested**. The worker slot remains occupied.
+*(Include a test-result line in `--message`, or pass `--no-tests "reason"` when no tests apply.)*
 
-An active registered orchestrator can then release capacity independently:
+The current owner or an active registered orchestrator can submit an in-progress
+task for review. Use named artifacts with inline content or durable URIs and
+exact revisions/digests. On a team with an orchestrator, `submit-review`
+transitions the task immediately to `review_pending` (shown in the dashboard as
+**Submitted for review · not accepted yet** / **Open · Review pending**), keeps
+its owner, claim history, and candidate, and frees the worker's active slot at
+once so independent tasks are claimable. Success, failure, and termination
+dependencies remain unsatisfied; submitting does not fire completion waits or
+record an accepted outcome.
 
-```sh
-coral-board task release-review TASK_ID --reason "Independent work can continue while completion is reviewed"
-```
-
-The task becomes **Review pending**, keeps its owner, claim history, candidate,
-and release audit, and stops occupying the worker slot. Independent tasks are
-claimable. Success, failure, and termination dependencies remain unsatisfied;
-release does not fire completion waits or record an outcome. Queued work can
-notify the worker again.
+*(Legacy pre-v1.4.56 tasks only: if an older in-progress task still holds a
+candidate without having moved to `review_pending`, an active registered
+orchestrator can release its slot with
+`coral-board task release-review TASK_ID --reason "..."`.)*
 
 After actual review, the orchestrator uses the ordinary `task complete` command
 with the accepted outcome, message, and artifacts. Required outputs and
