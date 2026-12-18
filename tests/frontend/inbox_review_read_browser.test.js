@@ -112,6 +112,7 @@ const { expandGoals } = require('./helpers/needs_ledger');
                 // Keep file 3's acknowledged read and team tags on the fixture server.
                 // Gmail's marks (task #27668): on the row's hover group Save, Mark read or Mark unread and Dismiss are icon buttons, in that order, then the ⋯; the words are the name and the tooltip, not the button's text
                 const marks = (name) => ev(`(() => { const r = ${row(name)}; return [...r.querySelectorAll('.ir-hover > button')].map(b => ({ name: (b.getAttribute('aria-label') || '').split(':')[0], title: b.title, text: b.textContent.trim(), svg: !!b.querySelector('svg'), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) })); })()`);
+                { const src = fs.readFileSync(require('path').join(__dirname, '../../coral-go/pkg/frontend/static/inbox_row.js'), 'utf8').split('\n').filter(l => l.includes(' fold: [')); assert.ok(src.length === 1 && !/\/\/[^\n]*\bintake: \[/.test(src[0].split(' fold: [')[0]), 'a comment must not swallow the ICON table (intake, person, team, fold stay drawn)'); }
                 if (width === 1280) {
                     const read1 = await marks('Read me 1.txt'), fresh2 = await marks('Read me 2.txt');
                     assert.deepEqual(read1.slice(0, 3).map(b => b.name), ['Save for later', 'Mark unread', 'Dismiss'], 'a read file: Save, Mark unread, Dismiss: ' + JSON.stringify(read1));
