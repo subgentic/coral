@@ -8,6 +8,7 @@ import { browserLocal } from './safe_storage.js';
 import { syncJumpToLatest } from './chat_jump_latest.js';
 import { autosizeCommandInput } from './command_autosize.js';
 import { startLiveHistoryPoll, stopLiveHistoryPoll } from './live_history.js';
+import { importOnce } from './import_once.js';
 
 // ── Center view mode: terminal vs. chat ─────────────────────────────────
 // The transcript renders in the center pane in place of the terminal. The
@@ -85,6 +86,8 @@ export function applyLiveViewMode(override) {
         return startLiveHistoryPoll();
     } else {
         stopLiveHistoryPoll();
+        // the status line (its Chat switch) comes with the chat's first page, never drawn on a page opened in Terminal (task #27418)
+        if (canChat && !document.getElementById("chat-status-bar")) importOnce("./chat_status_bar.js").then(m => m.syncStatusBar(document.getElementById("live-history-messages"), state.currentSession, true), () => {});
         // The terminal is shown: it attaches now if it has not (sessions.js; no socket or xterm.js in Chat view).
         fireAgentView("coral:terminal-wanted");
         // The xterm canvas was hidden; refit now that it has a size again, and repaint it: a renderer that was hidden may not

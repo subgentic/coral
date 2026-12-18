@@ -105,6 +105,7 @@ const _dismissed = new Set();
 
 export const TERMINAL_GONE_TEXT = TERMINAL_GONE_MESSAGE;
 let _composerGone = false;
+let _draftNote = false; // a send's own line (not confirmed, not submitted) stays with the draft, not with the terminal (task #27418)
 let _hooksReview = false; // the error under the composer is Codex's hooks question: answering it clears the error and says to send again (#6200)
 
 /** The errors that used to send a person to the terminal with no way there (#10336): plain words for what happened, then what the two buttons do. '' for any other error. */
@@ -127,7 +128,7 @@ export function showComposerError(message, { restart = false, terminal = false }
     box.querySelector('.composer-error-restart').hidden = !restart || isPopout(); // no destructive actions in the popout
     const open = box.querySelector('.composer-error-terminal'); if (open) open.hidden = !terminal;
     box.hidden = false;
-    _composerGone = restart;
+    _composerGone = restart; _draftNote = false;
     return true;
 }
 
@@ -137,6 +138,7 @@ export function clearComposerError() {
     _composerGone = false;
     _hooksReview = false;
 }
+document.addEventListener('input', e => { if (_draftNote && e.target.id === 'command-input' && !e.target.value.trim()) clearComposerError(); });
 
 /** The agent's prompt was answered: if the message was held back by Codex's hooks question, the error under the composer goes and a line says the message is still there to send. */
 export function noteHooksAnswered() {
@@ -160,6 +162,7 @@ export function reportSendError(session, message, code, exited = false) {
     }
     const words = terminalErrorWords(message, code);
     const shown = words ? showComposerError(words, { restart: true, terminal: true }) : showComposerError(message);
+    if (words) { _composerGone = false; _draftNote = shown; } // its Restart is offered, but the terminal is there: an agent list refresh does not take it away
     _hooksReview = code === 'codex_hooks_review_pending'; // set after the error is shown (showing it keeps the flag as it was)
     return shown;
 }

@@ -113,10 +113,11 @@ export function headerViewSwitch() {
 registerActions({ 'chat-status-switch': backToChat });
 
 /** Draw the line for the chat `container` (#live-history-messages) of `session`: working when the container carries data-turn (pending_messages.js sets it, the turn's start in ms). */
-export function syncStatusBar(container, session) {
+export function syncStatusBar(container, session, bare = false) {
     if (!container) return;
     const bar = barFor(container);
-    if (!bar._facts) { bar._facts = {}; importOnce('./chat_status_facts.js').then(m => { bar._facts = m; bar._waits = m.waitingWhat; draw(bar, container, state.currentSession || session); }).catch(() => { bar._facts = null; }); }
+    if (!bar._facts && !bare) { // bare: the line drawn for Terminal's Chat switch reads no facts until the chat shows (task #27418)
+        bar._facts = {}; importOnce('./chat_status_facts.js').then(m => { bar._facts = m; bar._waits = m.waitingWhat; draw(bar, container, state.currentSession || session); }).catch(() => { bar._facts = null; }); }
     draw(bar, container, session);
     clearInterval(bar._tick);
     if (container.dataset.turn) bar._tick = setInterval(() => { // interval-ok: one second of the status line while a turn runs; cleared on the next sync and when the turn ends
