@@ -10,6 +10,7 @@ import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { inView } from './session_rows.js';
 import { quickPick } from './group_cards.js';
+import { _sortByOrder } from './list_order.js';
 
 // A team row's second line (task #27173): the newest message any of its agents sent or was sent (last_message of the live rows, which a computer reached through the Hub carries too), else the lead's goal.
 function teamPreview(lead, agents) {
@@ -96,8 +97,22 @@ function row(t) {
     const busy = awake.find(a => ['working', 'compacting'].includes(sessionStateInfo(a).key));
     const st = agentState(asking || busy || (awake.includes(s) ? s : awake[0]) || s);
     const lead = st.working || st.text === 'Ready' ? '' : esc(st.text) + ' · ';
-    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}><span class="phone-team-dot ${escapeAttr(dotClass(t.needs, st))}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(t.name)}</strong>${t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''}</span><span class="phone-team-summary">${esc(teamPreview(s, t.agents) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse">${lead}${pulseHtml(t)}</span></span></button>`;
+    const open = teamOpen(t.key);
+    return `<div class="phone-team-line${escapeAttr(t.needs ? ' needs-you' : '')}"><button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}><span class="phone-team-dot ${escapeAttr(dotClass(t.needs, st))}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(t.name)}</strong>${t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''}</span><span class="phone-team-summary">${esc(teamPreview(s, t.agents) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse">${lead}${pulseHtml(t)}</span></span></button><button type="button" class="phone-team-expand" data-on-click="phone-team-expand" ${attrs(t)} aria-expanded="${escapeAttr(String(open))}" aria-label="${escapeAttr('Show agents in ' + t.name)}">${open ? CHEV_DOWN : CHEV_RIGHT}</button></div>${open ? teamAgents(t) : ''}`;
 }
+// Task #27625: a team row's chevron shows its agents under the row, as the desktop Teams view's fold does: awake agents in the list's order, then the asleep ones behind one "N asleep" fold (the team sheet's words and key), Orchestrator first.
+const chev = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`, CHEV_RIGHT = chev('M9 5l7 7-7 7'), CHEV_DOWN = chev('M5 9l7 7 7-7');
+const openKey = key => `coral-phone-team-open:${key}`;
+const teamOpen = key => browserLocal.get(openKey(key)) === '1';
+const isCurrent = s => s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession);
+const leadFirst = list => [...list.filter(orchestrator), ...list.filter(s => !orchestrator(s))];
+function teamAgents(t) {
+    const sorted = _sortByOrder(t.agents), visible = leadFirst(sorted.filter(s => inView(s) || isCurrent(s))), asleep = leadFirst(sorted.filter(s => !inView(s) && !isCurrent(s)));
+    const expanded = browserLocal.get(`coral-sleeping-expanded:${t.key}`) === 'true';
+    const fold = asleep.length ? `<button type="button" class="btn btn-quiet phone-team-agents-asleep" data-on-click="phone-team-row-asleep" ${attrs(t)} aria-expanded="${escapeAttr(String(expanded))}" aria-label="${escapeAttr(asleep.length + ' asleep in ' + t.name)}">${esc(`${asleep.length} asleep`)}</button>${expanded ? asleep.map(sheetAgentRow).join('') : ''}` : '';
+    return `<div class="phone-team-agents" role="group" aria-label="${escapeAttr('Agents in ' + t.name)}" ${attrs(t)}>${visible.map(sheetAgentRow).join('')}${fold}</div>`;
+}
+
 // An agent's state on the phone's cards says what the desktop row says (session_state.js), not only Working or Ready: an agent asking a question says Needs input (task #26782), a failed last turn says so (task #26727).
 // Ready stays the word for a turn that ended and an idle agent; a state that needs you wears '!', a calm one '○'. text is the card's words; short is the team sheet's pill word.
 function agentState(s) {
@@ -153,7 +168,12 @@ export function syncPhoneTeams() {
     const asleepRow=picked.idle ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left;padding:0 16px" data-on-click="teams-show-all" aria-expanded="${escapeAttr(picked.hide?'false':'true')}">${esc(picked.hide?`${picked.idle} asleep team${picked.idle===1?'':'s'}`:'Hide asleep teams')}</button>` : '';
     const shownSolo=solo.filter(matches);
     const html = `<div class="phone-teams-section"><strong>TEAMS · ${shownTeams.length}</strong><span>Tap to open Orchestrator</span></div>${shownTeams.map(row).join('')}${asleepRow}<div class="phone-teams-section"><strong>SOLO · ${shownSolo.length}</strong><span>No team</span></div>${shownSolo.map(soloRow).join('')}`;
-    if (list.innerHTML !== html) list.innerHTML = html;
+    if (list.innerHTML !== html) {
+        // A redraw (counts arriving, a toggle) replaces the buttons; focus goes back to the same control (task #27625).
+        const f = list.contains(document.activeElement) ? document.activeElement : null, id = b => [b.dataset.onClick, b.dataset.teamKey || '', b.dataset.sessionId || '', b.dataset.server || ''].join('|'), was = f && id(f);
+        list.innerHTML = html;
+        if (was) [...list.querySelectorAll('button')].find(b => id(b) === was)?.focus({preventScroll: true});
+    }
     syncPhoneTeamHeader(state.currentSession);
 }
 async function openAgent(s) {
@@ -210,6 +230,8 @@ registerActions({
     'phone-teams-search': () => {const h=document.getElementById('mobile-agent-list');h.classList.toggle('phone-teams-searching');h.querySelector('.mobile-search-input')?.focus();},
     'phone-team-open': el => {loadedModule('./active_teams.js')?.clearSlept?.(el.dataset.teamKey);const t=teams.get(el.dataset.teamKey);if(t?.lead)return openAgent(t.lead);if(t)return openPage(t);},
     'phone-solo-open': el => {const s=state.liveSessions.find(s=>s.session_id===el.dataset.sessionId&&sessionServer(s)===el.dataset.server);closeSheet();return openAgent(s);},
+    'phone-team-expand': el => { const k = openKey(el.dataset.teamKey); if (teamOpen(el.dataset.teamKey)) browserLocal.remove(k); else browserLocal.set(k, '1'); el.focus(); syncPhoneTeams(); },
+    'phone-team-row-asleep': el => { const k = `coral-sleeping-expanded:${el.dataset.teamKey}`; browserLocal.set(k, browserLocal.get(k) === 'true' ? 'false' : 'true'); el.focus(); syncPhoneTeams(); },
     'phone-team-sheet': showSheet,
     'phone-team-sheet-asleep': () => {
         if (!currentTeam) return;
