@@ -1,6 +1,6 @@
 // Task #27340 (Mobile Beta Tester, the v2.1.50 phone walk, after task #27246): at 390 a left swipe that starts on a chat table opened the next agent instead of scrolling the table sideways, and a
 // long link in a cell was cut into pieces mid-word while dates split at their hyphens ("2026-" / "01"). A horizontal swipe that starts inside something that can still scroll that way scrolls it and
-// does not change agent; at the table's edge (or off the table) the swipe still changes agent. Dates stay whole at every width, in header cells too (task #27417), links at 390: the column widens and the table scrolls. At 1280 a long
+// does not change agent, at the table's ends too (task #27443); off the table the swipe still changes agent. Dates stay whole at every width, in header cells too (task #27417), links at 390: the column widens and the table scrolls. At 1280 a long
 // link still wraps at / and ? and the table does not scroll sideways. Real touch events.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -47,11 +47,25 @@ const TABLE = '| Date | 2026-03-31 | Link |\n|---|---|---|\n' + [
             const a = await now();
             if (a.id !== before.id) problems.push(`${name}: a left swipe on the table changed the agent (${before.id} to ${a.id})`);
             if (!(a.left > before.left)) problems.push(`${name}: a left swipe on the table did not scroll it (${before.left} to ${a.left})`);
-            // at the table's right edge a left swipe is the agent swipe again
-            await ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), c = [t, t.parentElement].find(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)); c.scrollLeft = c.scrollWidth; return true; })()`);
+            // at either end of the table one more swipe over it is still the table's, never an agent change (task #27443)
+            const edge = to => ev(`(() => { const t = document.querySelector('#live-history-messages .message-text table'), c = [t, t.parentElement].find(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)); c.scrollLeft = ${to === 'end' ? 'c.scrollWidth' : '0'}; return true; })()`);
+            await edge('end');
             await swipe(geo.x, geo.y, -80);
-            const b = await now().catch(() => ({ id: null }));
-            if (b.id === before.id) problems.push(`${name}: at the table's end a left swipe still did not change the agent`);
+            const b = await now().catch(() => ({ id: 'another agent' }));
+            if (b.id !== before.id) problems.push(`${name}: at the table's right end a left swipe over it changed the agent (${before.id} to ${b.id})`);
+            const back = async () => { if ((await now().catch(() => ({}))).id === before.id) return; await select('tbl'); await waitFor(`!!document.querySelector('#live-history-messages .message-text table')`, `${name}: the table again`, 15000); await ev(framesJs(3)); }; // a wrong switch is said once; the next check starts on the table's agent
+            await back();
+            await edge('start');
+            await swipe(geo.x - 120, geo.y, 80);
+            const c = await now().catch(() => ({ id: 'another agent' }));
+            if (c.id !== before.id) problems.push(`${name}: at the table's left end a right swipe over it changed the agent (${before.id} to ${c.id})`);
+            await back();
+            // off the table the swipe is the agent swipe
+            const off = await ev(`(() => { const p = [...document.querySelectorAll('#live-history-messages .message-text p')].find(e => /That is all/.test(e.textContent)); if (!p) return null; p.scrollIntoView({ block: 'center' }); const r = p.getBoundingClientRect(); return { x: Math.min(r.left + 300, innerWidth - 20), y: r.top + r.height / 2 }; })()`);
+            if (!off) { problems.push(`${name}: no text below the table to swipe on`); continue; }
+            await swipe(off.x, off.y, -80);
+            const d = await now().catch(() => ({ id: null }));
+            if (d.id === before.id) problems.push(`${name}: a left swipe off the table did not change the agent`);
         }
         assert.deepEqual(problems, [], problems.join('\n'));
         console.log('PASS a swipe on a chat table scrolls it and keeps the agent; links and dates stay whole');
