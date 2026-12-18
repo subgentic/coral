@@ -118,17 +118,9 @@ which -a coral coral-board launch-coral   # more than one hit = both installed
 pip uninstall agent-coral
 ```
 
-### `coral --version` doesn't work
+### Checking the Coral version
 
-There is no version flag:
-
-```console
-$ coral --version
-flag provided but not defined: -version
-```
-
-The version is in the `[STARTUP]` log line, or in the `version` field of `GET /api/health`.
-`/api/system/status` also has a `version` field, but it is empty on dev and local builds.
+Run `coral --version`, `coral -v`, or `coral version` to print the version and exit without starting a server. For a running server, the version is also in the `[STARTUP]` log line, in the `version` field of `GET /api/health`, and in `/api/system/status`.
 
 ### Version shows `0.0.0-dev+<commit>`
 
@@ -233,7 +225,7 @@ agent, and are off by default.
 - Default team: every agent runs in **your working directory on your current branch**.
 - `worktree: true`: **one** worktree on `coral-team/<board>`, shared by the whole team.
 - **Scheduled jobs are designed differently** — one worktree *per run*, defaulting to on —
-  but see [Every scheduled job run fails](#every-scheduled-job-run-fails) before relying on it.
+  but see [Scheduled job runs and `git worktree add`](#scheduled-job-runs-and-git-worktree-add) before relying on it.
 
 Two agents editing the same file will produce duplicated or conflicting code. In testing,
 two agents asked for the same function produced:
@@ -249,7 +241,7 @@ edits over the board.
 
 The launch API validates `agent_type` and
 returns an error listing the supported types instead of silently starting Claude. Valid
-launch types are `claude`, `codex`, `agy` and `pi`; `gemini` is a deprecated alias for `agy`.
+launch types are `claude`, `codex`, `agy`, `pi`, `opencode`, `hermes`, and `terminal`; `gemini` and `antigravity` are accepted aliases for `agy`.
 An empty `agent_type` uses the default (Claude).
 
 ### "Refused: the agent's token was not sent to port 8420" (or "the command-line token")
@@ -266,7 +258,7 @@ On macOS and Linux a tool checks that the program on Coral's port is your Coral 
 ### Terminal backend and tmux launch errors
 
 Coral runs each agent in its own built-in terminal (pty) by default, so agents stop when you quit
-Coral. tmux is a choice: Settings > Defaults, or `--backend tmux`, keeps agents running when Coral
+Coral. tmux is a choice: Settings > Defaults > Advanced, or `--backend tmux`, keeps agents running when Coral
 quits, restarts or upgrades, and lets you attach from your own terminal. tmux is needed only when
 you chose it. An install that ran on the older tmux default and still has agents running in tmux
 keeps tmux for that one start, so nothing is hidden; the first start without them runs the built-in
@@ -310,7 +302,7 @@ separately.
 
 Coral checks an executable `CORAL_TMUX_BIN` override first, then the bundled tmux
 on macOS, then `PATH`, common install locations, and your login shell. For a build
-without bundled tmux, install it or choose the built-in terminal (`--backend pty`, or Settings > Defaults).
+without bundled tmux, install it or choose the built-in terminal (`--backend pty`, or Settings > Defaults > Advanced).
 
 A running tmux server can outlive Coral. If an app upgrade reports a tmux client/server
 version mismatch, preserve your running sessions and use `CORAL_TMUX_BIN` to select
@@ -691,8 +683,8 @@ The task times and sent-back marks in Analytics read four facts of each finished
 ### Windows
 
 Each release publishes `Coral-x64.msi` and `Coral-x64-portable.zip` (and the same files with the version in the name). They are
-not code-signed, so SmartScreen warns that the publisher is unknown; verify the download (README,
-"Verify your download") before running it. On Windows Coral uses the native PTY backend
+not code-signed, so SmartScreen warns that the publisher is unknown; verify the download against
+`SHA256SUMS.txt` and `SHA256SUMS.txt.sigstore.json` from the release before running it. On Windows Coral uses the native PTY backend
 (ConPTY; there is no tmux on Windows) and listens on port 8450 by default, not 8420, which svchost can hold.
 
 ### Windows: firewall, data folder and tools folder warnings
@@ -701,7 +693,7 @@ On Windows Coral checks three things at start-up and tells you, in words, when o
 
 - **A "Windows Firewall" warning** in the corner of the dashboard. Windows made a rule for one of Coral's programs when someone clicked **Allow** on its first prompt, and the rule lets other computers reach Coral on every port. The warning names each rule and gives two PowerShell commands (run PowerShell as an administrator): `Set-NetFirewallRule -Name '<rule>' -Profile Private` limits the rule to Private networks, and `Remove-NetFirewallRule -Name '<rule>'` removes it. Copy the commands from the warning: they carry the rule's real name.
 - **A "Security warning" about the data folder.** Coral's data folder (`.coral` in your profile, or the folder named by `CORAL_DATA_DIR`) can be read by other accounts, and it holds the API key, the command-line token and the databases. Move it to a folder only you can read, or remove those accounts from its permissions (Properties > Security).
-- **An "Agent tools folder" row in Settings > Defaults** (shown only when there is something to say, and written in the start-up log). Accounts other than the system and administrators can change the folder that holds `coral-board` and Coral's hooks, which every agent runs by its full path. This happens with a portable copy unpacked in your own profile. Use the installer (it goes in Program Files, where only an administrator can change it), or move the folder somewhere only you can write.
+- **An "Agent tools folder" row in Settings > Defaults > Advanced** (shown only when there is something to say, and written in the start-up log). Accounts other than the system and administrators can change the folder that holds `coral-board` and Coral's hooks, which every agent runs by its full path. This happens with a portable copy unpacked in your own profile. Use the installer (it goes in Program Files, where only an administrator can change it), or move the folder somewhere only you can write.
 
 Dismiss a warning with its **×**. See also [Auth](auth.md) and [Hub](hub.md).
 
