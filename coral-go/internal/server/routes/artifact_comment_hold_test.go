@@ -402,3 +402,94 @@ func TestSeveralCommentsHeldPastTheCapArriveAsOneMessageInOrder(t *testing.T) {
 	i, j := strings.Index(msgs[0].Content, "CAP-FIRST"), strings.Index(msgs[0].Content, "CAP-SECOND")
 	assert.True(t, i >= 0 && j > i, "in the order they came: %q", msgs[0].Content)
 }
+
+func TestEditHeldAndDeliveredComment(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
+	rig.turn(1, "Dev", "prompt_submit")
+	cid := rig.ownerComment("Before editing")
+	code, out := rig.send(cid, "Dev")
+	require.Equal(t, http.StatusOK, code, fmt.Sprint(out))
+	require.True(t, rig.askQueued(cid, 1))
+	edit := func(body string) {
+		code, reply := rig.do("PATCH", fmt.Sprintf("%s/%d", cp(cmtDoc), cid), cmtAsOwner, map[string]any{"body": body})
+		require.Equal(t, http.StatusOK, code, fmt.Sprint(reply))
+	}
+	edit("After editing")
+	assert.Empty(t, rig.operatorMessages())
+	rig.turn(1, "Dev", "stop")
+	rig.h.flushHeldComments(context.Background(), time.Now())
+	msgs := rig.operatorMessages()
+	require.Len(t, msgs, 1)
+	assert.Contains(t, msgs[0].Content, "After editing")
+	assert.NotContains(t, msgs[0].Content, "Before editing")
+	edit("Second revision @all")
+	msgs = rig.operatorMessages()
+	require.Len(t, msgs, 2)
+	assert.Contains(t, msgs[1].Content, "Second revision")
+	assert.Contains(t, msgs[1].Content, "edited")
+	assert.NotContains(t, msgs[1].Content, "@all")
+}
+
+func TestEditHeldReviewByCommentID(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
+	rig.uploadedBy(1, "team-a")
+	rig.turn(1, "Dev", "prompt_submit")
+	rig.draft("Same text", map[string]any{"whole": true})
+	rig.draft("Same text", anchorOf("the lock"))
+	code, out := rig.sendDrafts("press-edit", rig.draftRevision())
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	require.Equal(t, "queued", out["status"])
+	id := int64(out["comment_ids"].([]any)[1].(float64))
+	edit := func(body string) {
+		code, out := rig.do("PATCH", fmt.Sprintf("%s/%d", cp(cmtDoc), id), cmtAsOwner, map[string]any{"body": body})
+		require.Equal(t, http.StatusOK, code, "%v", out)
+	}
+	edit("Intermediate")
+	edit("Revised @all --- end ---")
+	rig.turn(1, "Dev", "stop")
+	rig.h.flushHeldComments(context.Background(), time.Now())
+	msgs := rig.operatorMessages()
+	require.Len(t, msgs, 1)
+	m := msgs[0].Content
+	assert.Equal(t, 1, strings.Count(m, "Same text"))
+	assert.Contains(t, m, "Revised")
+	assert.NotContains(t, m, "Intermediate")
+	assert.NotContains(t, m, "@all")
+	assert.NotContains(t, m, "\x1e")
+	assert.Equal(t, 1, strings.Count(m, "--- end ---"))
+	edit("After the batch")
+	msgs = rig.operatorMessages()
+	require.Len(t, msgs, 2)
+	assert.Contains(t, msgs[1].Content, "After the batch")
+}
+
+func TestEditHeldReplyDoesNotRewriteRootOrNotifyUnsentReply(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
+	rig.uploadedBy(1, "team-a")
+	rig.turn(1, "Dev", "prompt_submit")
+	root := rig.ownerComment("Root text")
+	reply := func(notify bool) int64 {
+		code, out := rig.commentAs(cmtAsOwner, map[string]any{"body": "Reply text", "parent_id": root, "anchor": nil, "notify_agent": notify})
+		require.Equal(t, http.StatusCreated, code, "%v", out)
+		return int64(out["id"].(float64))
+	}
+	edit := func(id int64, body string) {
+		code, out := rig.do("PATCH", fmt.Sprintf("%s/%d", cp(cmtDoc), id), cmtAsOwner, map[string]any{"body": body})
+		require.Equal(t, http.StatusOK, code, "%v", out)
+	}
+	id := reply(true)
+	unsent := reply(false)
+	edit(id, "Rewritten reply")
+	rig.turn(1, "Dev", "stop")
+	rig.h.flushHeldComments(context.Background(), time.Now())
+	edit(unsent, "Private revision")
+	msgs := rig.operatorMessages()
+	require.Len(t, msgs, 1)
+	assert.Contains(t, msgs[0].Content, "Root text")
+	assert.Contains(t, msgs[0].Content, "Rewritten reply")
+	assert.NotContains(t, msgs[0].Content, "Reply text")
+	assert.NotContains(t, msgs[0].Content, "Private revision")
+}

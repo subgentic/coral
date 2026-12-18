@@ -29,7 +29,7 @@ export function createComposer({ st, render, run, ownHex }) {
         // a reply in a thread of an EARLIER version (task #23165): the review's drafts belong to the version open, so the reply goes straight to its thread on that version, as outside a review, and says so
         const elsewhere = !editOf && cm.parentId != null && !!cm.hex && cm.hex !== st.hex;
         const review = !elsewhere && st.reviewDrafts?.snapshot().data?.drafts_supported ? st.reviewDrafts : null;
-        const box = el('form', 'ac-composer'); box.noValidate = true; if (automatic) box.dataset.idleWhole = '';
+        const box = el('form', 'ac-composer'); box.noValidate = true; if (editOf) box.classList.add('ac-edit'); if (automatic) box.dataset.idleWhole = '';
         if (review && cm.anchor?.whole) box.append(el('h4', 'ac-whole-label', 'Whole-document comment'));
         else if (cm.anchor) { const a = cm.anchor; const q = el('blockquote', 'ac-quote', cm.atS != null ? `Video: ${cm.timeLabel || cm.atS + ' seconds'}` : a.whole ? 'The whole document' : a.quote); box.append(q); }
         const ta = el('textarea', 'field ac-input'); ta.rows = 3; ta.maxLength = BODY_MAX; ta.value = cm.draft != null ? cm.draft : (editOf ? editOf.body : ''); // what was typed wins over the saved text once typing started, so a redraw (a reply that arrived) keeps an edit's words (#13299)
@@ -39,13 +39,19 @@ export function createComposer({ st, render, run, ownHex }) {
         ta.addEventListener('input', () => { count.textContent = words(); cm.draft = ta.value; if (automatic) { st.composing = ta.value.trim() ? cm : null; if (st.composing) delete box.dataset.idleWhole; else box.dataset.idleWhole = ''; } syncButtons(); for (const b of box.closest('.artifact-viewer-content')?.querySelectorAll('.ac-draft-bar button, .ac-draft-card button') || []) b.disabled = !!st.composing; });
         const target = editOf ? (cm.pictureTarget || (cm.pictureTarget = { hex: ownHex(editOf), server: st.server, board: st.board })) : null;
         const tray = editOf ? (cm.tray || (cm.tray = createFieldPictures({ server: target.server, field: 'body', initial: editOf.images || [], hintWhenAdded: true, includeDraft: false, uploadPicture: (blob, versionOf) => api.uploadCommentImage(target.hex, target.server, blob, versionOf, target.board) }))) : (cm.tray || (cm.tray = imgs.createImageTray({ ...(review ? { hintText: 'Pictures are included when you send these draft comments.' } : {}), upload: (blob, versionOf) => api.uploadCommentImage(cm.hex || st.hex, st.server, blob, versionOf, st.board) }))); // a new comment or reply can carry pictures; an edit keeps the ones it has
-        const cancel = btn('ac-cancel', 'Cancel'); cancel.addEventListener('click', () => { if (tray) tray.destroy(); st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = true; st.error = ''; render(); });
+        const cancel = btn('ac-cancel', 'Cancel');
+        cancel.addEventListener('click', () => {
+            const panel = box.closest('.ac-panel');
+            if (tray) tray.destroy();
+            st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = true; st.error = ''; render();
+            if (editOf) panel?.querySelector(`.ac-entry[data-id="${editOf.id}"] .ac-edit-action`)?.focus();
+        });
         const draft = !editOf && review;
         const send = btn(`${draft ? '' : 'btn-primary '}ac-send`, editOf ? 'Save' : review ? 'Save' : cm.parentId != null ? 'Reply' : 'Comment'); send.type = 'submit';
         const saveSend = draft ? btn('btn-primary ac-send ac-save-send', 'Send', 'Send comment') : null;
         if (saveSend) saveSend.type = 'submit';
         const err = el('p', 'ac-error', st.error); err.setAttribute('role', 'alert'); err.hidden = !st.error;
-        const actionWord = !editOf && review ? 'save this draft' : 'send';
+        const actionWord = editOf ? 'save' : review ? 'save this draft' : 'send';
         const how = el('p', 'ac-counter ac-sendhint', matchMedia('(pointer: coarse)').matches ? `Tap the button to ${actionWord}.` : `Enter starts a new line. Press ${sends} to ${actionWord}.`); how.id = `ac-sendhint-${Math.random().toString(36).slice(2, 8)}`; ta.setAttribute('aria-describedby', how.id); ta.dataset.sendhint = how.id; // Enter is a new line, so the way to send is said (#15231, walk 8 M3)
         const row = el('div', 'ac-composer-row');
         const actions = saveSend ? el('span', 'ac-draft-actions') : null;
@@ -97,7 +103,7 @@ export function createComposer({ st, render, run, ownHex }) {
             }, alsoSend ? 'Review comments sent' : 'Draft saved. Not sent to an agent.');
             else run(async () => { const c = await api.createComment(cm.hex || st.hex, st.server, { body: text, anchor: cm.anchor, parentId: cm.parentId, board: st.board, images: pictures, atS: cm.atS, endS: cm.endS }); if (tray) tray.destroy(); st.active = c.id; st.scrollCard = true; if (c.notDelivered && !c.sentTo) { st.undelivered.set(cm.parentId != null ? cm.parentId : c.id, c.notDelivered); showToast(`Not delivered: ${c.notDelivered}`, true); } else st.undelivered.delete(cm.parentId != null ? cm.parentId : c.id); if (c.sentTo && st.board === '~no-team') (st.noTeamSent || (st.noTeamSent = new Set())).add(cm.parentId != null ? cm.parentId : c.id); return c.sentTo || (c.queuedFor ? { queuedFor: c.queuedFor } : ''); }, cm.parentId != null ? 'Reply posted' : 'Comment posted');
         });
-        ta.addEventListener('keydown', (e) => { if (leaveTextBox(e, box, isWritten(cm))) return; if (e.key === 'Escape') { e.stopPropagation(); cancel.click(); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) box.requestSubmit(); });
+        ta.addEventListener('keydown', (e) => { if (leaveTextBox(e, box, !editOf && isWritten(cm))) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) box.requestSubmit(); });
         return box;
     }
     return { composer, editing };

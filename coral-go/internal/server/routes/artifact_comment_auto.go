@@ -115,7 +115,7 @@ func (h *SessionsHandler) deliverBoardComment(ctx context.Context, key string, c
 		}
 		h.ss.ResetAskReplies(ctx, rootID, t.sessionID) // a new turn of the Operator's: the agent has its replies again (#15034)
 		msg := sendMessage(title, author, h.sendVersionLine(id, b), sendReplyCommand(id, rootID), text, snippet, names, commentPictureLinks(c.ImagesJSON)...)
-		posted, held, err := h.holdOrPost(ctx, ls, &t.sub, b, rootID, msg, true)
+		posted, held, err := h.holdOrPost(ctx, ls, &t.sub, b, rootID, editableMessage(msg, c.ID), true)
 		if held {
 			h.recordReplyDelivery(ctx, c, t.sessionID, title, b, 0, true, "")
 		}
