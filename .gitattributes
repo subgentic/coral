@@ -30,3 +30,5 @@ coral-go/cmd/coral-hook-agentic-state/testdata/** -text
 coral-go/internal/updater/verify/testdata/** -text
 # The embedded Sigstore trusted root is trust material: byte for byte on every checkout (a Windows CRLF copy differs from the tested copy in testdata, #5279).
 coral-go/internal/updater/verify/trusted_root.json -text
+# The browser-suite file map (tools/devops/update_cdp_file_map.mjs, task #27659) is generated: its diff is a refresh, not code to review line by line.
+tests/frontend/cdp_file_map.json -diff linguist-generated=true

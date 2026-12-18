@@ -100,6 +100,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onlyFromFile } from './helpers/cdp_args.mjs';
+import { startRecorder } from './helpers/file_map_recorder.mjs';
 import { classifySuites, problems } from './suites.mjs';
 import { durationsFile, fixedParts, loadGateParts, orderLongestFirst, runDurations } from './suite_order.mjs';
 import { failingOutput } from './failing_output.mjs';
@@ -546,7 +547,7 @@ async function startShard(n, gen = 0, strict = false, backend = MAIN_BACKEND) {
   ownerOnlyOnWindows(pwFile, false);
   // profileEnv (#375): HOME and, on Windows, USERPROFILE, HOMEDRIVE/HOMEPATH, APPDATA and LOCALAPPDATA are the shard's home, so the
   // server, its agents and their PowerShell never read or write the operator's profile (run.sh sets USERPROFILE too).
-  const serverEnv = serverEnvFor({ ...testEnv, ...(prodTier ? {} : { CORAL_TEST_HOOKS: '1' }), CORAL_DATA_DIR: data, ...profileEnv(hostHome), CORAL_INITIAL_PASSWORD_FILE: pwFile }, stubBin); // #4354: this shard's stub CLI first on PATH
+  const serverEnv = serverEnvFor({ ...testEnv, ...(prodTier ? {} : { CORAL_TEST_HOOKS: '1' }), CORAL_DATA_DIR: data, ...profileEnv(hostHome), CORAL_INITIAL_PASSWORD_FILE: pwFile, ...(process.env.CDP_FILE_MAP_OUT ? { CORAL_NO_BUNDLE: '1', CORAL_NO_MINIFY: '1' } : {}) }, stubBin); // #4354: this shard's stub CLI first on PATH
   // CDP_EVIDENCE_DIR (a Windows CI run sets it): at a suite's timeout the runner captures what was stuck before it kills it (captureTimeoutEvidence), including the test
   // Coral's goroutines, which needs its profiler (CORAL_PPROF_ADDR, loopback only, this shard's server alone).
   let pprofPort = 0;
@@ -604,16 +605,19 @@ async function startShard(n, gen = 0, strict = false, backend = MAIN_BACKEND) {
     throw new Error(`Chrome did not open its DevTools port: ${e.message}\n  chrome: ${chromePath}\n  state: ${chromeExit || 'still running'}\n  args: ${chromeArgs.join(' ')}\n  stderr (last 8 KB):\n${chromeErr}`);
   }
   const throttler = throttle > 1 ? await throttlePages(cdp, throttle) : null;
+  // CDP_FILE_MAP_OUT=<folder>: record which dashboard files each suite uses (helpers/file_map_recorder.mjs, task #27659); the server serves the original files, unbundled and unminified (CORAL_NO_BUNDLE=1, CORAL_NO_MINIFY=1 above), so a coverage offset is an offset in the repo's file.
+  const recorder = process.env.CDP_FILE_MAP_OUT ? await startRecorder(CDP, cdp, path.resolve(process.env.CDP_FILE_MAP_OUT), `${n}-${gen}-${process.pid}`) : null;
   console.log(`${shards > 1 ? `shard ${n}${gen ? ` (restart ${gen})` : ''}: ` : ''}coral http://127.0.0.1:${port}  chrome cdp :${cdp}${throttle > 1 ? `  cpu x${throttle}` : ''}  tmp ${dir}`);
   // CORAL_TEST_TMUX_SOCKET: this shard's own tmux socket (<data>/tmux.sock), for suites that compare
   // the pane with the dashboard (#3422). CORAL_TEST_LOG: this shard's Coral log, which a suite reads
   // only to explain its own failure (helpers/stand_in_agent.js, #3502).
-  return { n, gen, log, coral, chrome, chromeStderr: () => chromeErr, throttler, strict, backend, data, tmuxSock, serverEnv, pprofPort, env: { ...testEnv, NODE_OPTIONS: [testEnv.NODE_OPTIONS, `--require=${path.join(import.meta.dirname, 'helpers', 'start_on_agents.js')}`].filter(Boolean).join(' '), CORAL_CDP_RUNNER: '1' /* helpers/cdp.js: a suite started any other way exits 2 (task #25265) */, CORAL_TEST_URL: `http://127.0.0.1:${port}`, CDP_PORT: String(cdp), CORAL_CDP_PORT: String(cdp), CDP_CPU_THROTTLE: String(throttle),
+  return { n, gen, log, coral, chrome, chromeStderr: () => chromeErr, throttler, recorder, strict, backend, data, tmuxSock, serverEnv, pprofPort, env: { ...testEnv, NODE_OPTIONS: [testEnv.NODE_OPTIONS, `--require=${path.join(import.meta.dirname, 'helpers', 'start_on_agents.js')}`].filter(Boolean).join(' '), CORAL_CDP_RUNNER: '1' /* helpers/cdp.js: a suite started any other way exits 2 (task #25265) */, CORAL_TEST_URL: `http://127.0.0.1:${port}`, CDP_PORT: String(cdp), CORAL_CDP_PORT: String(cdp), CDP_CPU_THROTTLE: String(throttle),
     CORAL_TEST_TMUX_SOCKET: path.join(data, 'tmux.sock'), CORAL_TEST_LOG: log, CORAL_TEST_DATA_DIR: data, CORAL_TEST_BIN: bin /* the built coral, for a suite that starts a server of its own (first_run_browser) */, /* helpers/settings_guard.js restores the shard's settings exactly through this */ ...(strict ? { CORAL_TEST_STRICT: '1' } : {}) } };
 }
 
 async function stopShard(shard) {
   try { if (shard.throttler) await shard.throttler.close(); } catch { /* already closed */ }
+  try { if (shard.recorder) await shard.recorder.close(); } catch { /* already closed */ }
   for (const p of [shard.chrome, shard.coral]) { killTree(p); untrack(p); }
   killTmux(shard.tmuxSock); // after Coral, so it can't start the server again
   tmuxSocks.delete(shard.tmuxSock);
@@ -833,6 +837,7 @@ async function runAttempt(t, shard) {
   const limitS = suiteTimeoutS(here, t, timeoutS); // the suite's own `// cdp-timeout: N` if larger than --timeout (#9968)
   return await new Promise(resolve => {
     // helpers/keep_page_visible.js keeps each suite's pages visible (a hidden page runs no animation frames, #3707).
+    if (shard.recorder) shard.recorder.begin(t);
     const p = spawn('node', ['--require', path.join(here, 'helpers', 'keep_page_visible.js'), t], { cwd: here, env: shard.env, detached: DETACH });
     track(p);
     let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
@@ -885,6 +890,7 @@ async function runAttempt(t, shard) {
       stepLog({ suite: t, shard: shard.n, status, health: shard._healthMs ?? null, clear: tCleared - tStart, clearSteps: shard._clearSteps || null,
         snapshot: started - tCleared, toFirstOutput: firstOut ? firstOut - started : null, run: tExit - started, after: Date.now() - tExit,
         afterSteps: { kill: tKilled - tExit, drain: tDrained - tKilled, state: Date.now() - tDrained }, healthSteps: shard._healthSteps || null });
+      if (shard.recorder) { try { await shard.recorder.end(); } catch (e) { console.log(`  [runner] file map: could not record ${t}: ${e.message.split('\n')[0]}`); } }
       resolve({ status, code: timedOut ? 'timeout' : code, secs, shard: shard.n, log: shard.log, leaks, rows, restored, cleaned, out: timedOut ? `${out}\n[runner] TIMEOUT: killed after ${limitS}s` : out + outNote });
     });
   });
