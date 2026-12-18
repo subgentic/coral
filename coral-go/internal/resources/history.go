@@ -92,6 +92,13 @@ func migrateHistory(db *sql.DB) error {
 			return err
 		}
 	}
+	for _, col := range []string{"capacity", "previous_capacity"} {
+		if !have[col] {
+			if _, err := tx.Exec("ALTER TABLE resource_events ADD COLUMN " + col + " INTEGER NOT NULL DEFAULT 0"); err != nil {
+				return err
+			}
+		}
+	}
 	// an index on the hold's key first: the count below looks up each end row's renewals, and without it that is a scan of every row per end row (about 100 s on a 31-hour record of 50,000 rows)
 	if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS resource_events_entry ON resource_events(resource, entry)`); err != nil {
 		return err
@@ -160,8 +167,8 @@ func (h *History) run() {
 		if h.writeGate != nil {
 			h.writeGate()
 		}
-		_, err := h.db.Exec(`INSERT INTO resource_events (at, kind, resource, agent, task, entry, via, pattern, wait_ms, held_ms, why, renews, member) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			e.At.UnixMilli(), e.Kind, e.Resource, e.Agent, e.Task, e.Entry, e.Via, e.Pattern, e.Wait.Milliseconds(), e.Held.Milliseconds(), e.Why, e.Renews, e.Member)
+		_, err := h.db.Exec(`INSERT INTO resource_events (at, kind, resource, agent, task, entry, via, pattern, wait_ms, held_ms, why, renews, member, capacity, previous_capacity) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			e.At.UnixMilli(), e.Kind, e.Resource, e.Agent, e.Task, e.Entry, e.Via, e.Pattern, e.Wait.Milliseconds(), e.Held.Milliseconds(), e.Why, e.Renews, e.Member, e.Capacity, e.PreviousCapacity)
 		if err != nil {
 			slog.Warn("resource history write failed", "error", err) // the detail is the log's; the queue goes on
 			h.dropped.Add(1)
@@ -229,7 +236,7 @@ func (h *History) Events(since, until time.Time) ([]resourcequeue.Event, error) 
 	if h == nil {
 		return nil, fmt.Errorf("resources: no history")
 	}
-	rows, err := h.db.Query(`SELECT at, kind, resource, agent, task, entry, via, pattern, wait_ms, held_ms, why, renews, member FROM resource_events WHERE at >= ? AND at < ? ORDER BY at, rowid`, since.UnixMilli(), until.UnixMilli())
+	rows, err := h.db.Query(`SELECT at, kind, resource, agent, task, entry, via, pattern, wait_ms, held_ms, why, renews, member, capacity, previous_capacity FROM resource_events WHERE at >= ? AND at < ? ORDER BY at, rowid`, since.UnixMilli(), until.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +245,7 @@ func (h *History) Events(since, until time.Time) ([]resourcequeue.Event, error) 
 	for rows.Next() {
 		var e resourcequeue.Event
 		var at, wait, held int64
-		if err := rows.Scan(&at, &e.Kind, &e.Resource, &e.Agent, &e.Task, &e.Entry, &e.Via, &e.Pattern, &wait, &held, &e.Why, &e.Renews, &e.Member); err != nil {
+		if err := rows.Scan(&at, &e.Kind, &e.Resource, &e.Agent, &e.Task, &e.Entry, &e.Via, &e.Pattern, &wait, &held, &e.Why, &e.Renews, &e.Member, &e.Capacity, &e.PreviousCapacity); err != nil {
 			return nil, err
 		}
 		e.At, e.Wait, e.Held = time.UnixMilli(at).UTC(), time.Duration(wait)*time.Millisecond, time.Duration(held)*time.Millisecond
