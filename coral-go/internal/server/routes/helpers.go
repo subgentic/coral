@@ -2,6 +2,8 @@ package routes
 
 import (
 	"errors"
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/subgentic/coral/internal/diskguard"
 	"github.com/subgentic/coral/internal/gitutil"
 	"io/fs"
@@ -78,7 +80,32 @@ var debugEnabled = sync.OnceValue(func() bool {
 // /api/sessions/ and /ws/ endpoints.
 // slowRequestThreshold is where an API call stops being a delay and starts
 // being a symptom worth a log line. A variable so tests need not be slow.
-var slowRequestThreshold = time.Second
+var slowRequestThreshold = 250 * time.Millisecond
+
+// slowLogEvery is how often one route may write a slow-request line: a hot route that is slow on every refresh
+// would otherwise fill coral.log (task #27649). The line says how many it left out.
+var slowLogEvery = 10 * time.Second
+
+var slowLog = struct {
+	sync.Mutex
+	last    map[string]time.Time
+	skipped map[string]int
+}{last: map[string]time.Time{}, skipped: map[string]int{}}
+
+// slowLogDue says whether a slow request of this route is logged now, and how many of its earlier ones were left
+// out since the last line. The table holds one entry for each route pattern, so it cannot grow with the traffic.
+func slowLogDue(route string, now time.Time) (bool, int) {
+	slowLog.Lock()
+	defer slowLog.Unlock()
+	if last, ok := slowLog.last[route]; ok && now.Sub(last) < slowLogEvery {
+		slowLog.skipped[route]++
+		return false, 0
+	}
+	slowLog.last[route] = now
+	n := slowLog.skipped[route]
+	slowLog.skipped[route] = 0
+	return true, n
+}
 
 // credentialQueryName reports whether a query parameter name carries a credential: the known
 // names, and any name ending in _token, _key or _secret, so a dashboard sign-in link's
@@ -148,10 +175,22 @@ func DebugRequestLogger(next http.Handler) http.Handler {
 		// A slow API call is what makes the UI seem stuck, and it is invisible
 		// after the fact. Websocket paths are long-lived by design.
 		start := time.Now()
-		next.ServeHTTP(w, r)
-		if d := time.Since(start); d >= slowRequestThreshold && strings.HasPrefix(path, "/api/") {
-			// logsafe-ok: a request's URL path, not a place on this computer
-			slog.Warn("slow request", "method", r.Method, "path", path, "query", RedactQuery(r.URL.RawQuery), "duration_ms", d.Milliseconds())
+		if !strings.HasPrefix(path, "/api/") { // websockets and static files are not wrapped, and are not timed
+			next.ServeHTTP(w, r)
+			return
+		}
+		ww := chimw.NewWrapResponseWriter(w, r.ProtoMajor) // keeps Flush, Hijack and Unwrap, and counts the bytes
+		next.ServeHTTP(ww, r)
+		if d := time.Since(start); d >= slowRequestThreshold {
+			// The route pattern (/api/team-artifacts, /api/tasks/{id}), never the path or the query: no id, name or
+			// search text reaches coral.log, and a route has one line whatever it was asked (task #27649).
+			route := "unmatched"
+			if rc := chi.RouteContext(r.Context()); rc != nil && rc.RoutePattern() != "" {
+				route = rc.RoutePattern()
+			}
+			if due, skipped := slowLogDue(route, time.Now()); due {
+				slog.Warn("slow request", "method", r.Method, "route", route, "duration_ms", d.Milliseconds(), "bytes", ww.BytesWritten(), "status", ww.Status(), "left_out", skipped)
+			}
 		}
 	})
 }

@@ -33,7 +33,7 @@ func TestServers_NoPlaintextInLogsOrDB(t *testing.T) {
 
 	assert.NotContains(t, logs.String(), routeSecret)
 	assert.Contains(t, logs.String(), "slow request")
-	assert.Contains(t, logs.String(), "REDACTED")
+	assert.NotContains(t, logs.String(), "api_key", "the slow-request line carries the route, never the query (task #27649)")
 
 	e.db.Exec("PRAGMA wal_checkpoint(FULL)")
 	for _, f := range []string{"sessions.db", "sessions.db-wal"} {
