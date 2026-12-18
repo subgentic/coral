@@ -1,5 +1,44 @@
 # Release Notes
 
+## v2.1.53 — A steadier Team view: one row lights at a time, a name opens its Orchestrator, keyboard stops and carets, a quieter chat status line, Inbox icons that keep their row
+
+Task numbers in brackets. Built on v2.1.52. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Team view
+
+- **Only the row under the pointer lights.** Before, hovering one row filled the whole open team (header, rows and section bars) and the selected team and agent had fills of their own, so several boxes lit at once. The selected agent keeps its blue edge, with no fill (#27802).
+- **A team's name and its status line open its Orchestrator and leave the fold alone; only the chevron folds** (#27802, #27857). The chevron is a real control again, with its own Tab stop, a Collapse / Expand name and its state read out, and the name reads "Open <team>" for a screen reader (#27802).
+- **The line under a team name says "N on a task"**, the same number as the On a task section; with none, it keeps Idle / N asleep. Each team has a small Teams glyph beside its name (#27802).
+- **A pinned agent's mark is an Unpin control** you can use with the pointer or the keyboard, with a 44 px target on touch. At rest the pin is still not drawn (#27801).
+- **Team view polish**: the Teams / Agents switch sits over the list, Teams first as on the phone; a Solo heading parts the last team from the folders; a cut team or agent name shows its full name as a tooltip; the Sleeping heading is a square hairline like On a task and No task, and each heading names its team for a screen reader; Wake has a sun, not the Sleep moon, and Needs you and More get icons so every label starts at one edge (#27817).
+- **Keyboard**: Escape on a sidebar ⋯ menu closes it and keeps focus on its ⋯ button, instead of going back a page (#27813). The On a task, No task and Sleeping headings show a caret, right when folded and down when open (#27813). Tab stops once on each open team, so it reaches every open team's rows, and a redraw of the list keeps focus on the same team's ⋯ and Collapse buttons (#27813).
+- **The agent header's desktop More (⋯) menu is hidden for now**; at 1100 px and below the header's own Agent details button is offered as before. The phone header's ⋯ menu is unchanged (#27823).
+
+#### Chat and the Board
+
+- **The chat status line reads "Working… · <step>"**; the elapsed time and step count move to a tooltip on hover, on keyboard focus (Escape closes it) and on a tap at phone width. Clicking the bar, its text or the context chip no longer lights the Terminal button (#27820).
+- **A turn's steps stay on the page as one collapsed box from the first step**, so nothing jumps when the turn ends; every reply still stays on the page (#27805).
+- **A paste no longer moves the chat a frame late**, and the picture tray keeps its height when an upload ends, so the chat does not move (#27836).
+
+#### Inbox and Needs you
+
+- **Save for later, Mark read and Dismiss no longer grow the row**: their "Saving…" and "Dismissing…" words float over the row's action line while the write is in flight, and the row keeps its height (#27812).
+- **To come before the tag**: fixes for the re-walk regressions (#27869, #27870, #27871). *Placeholder: replace this line with their final wording, or drop it, before the notes commit.*
+
+### Test and gate fixes in this release
+
+- team_half_asleep expects Wake to draw a sun and Sleep team to keep the moon (#27854).
+- label_injection_browser no longer presses the launch dialog's Launch buttons while it crawls, and its planted and tainted passes are two suites sharing one helper, each with a 300 s limit (#27852).
+- Tests and golden fixtures updated for this release's Team view changes (#27802, #27817, #27857).
+
+### Known issues
+
+- The Queue tab's resource group views (#27181, #27575) are still held back.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.53 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+
 ## v2.1.52 — The Orchestrator can run its team's automations and resources, a calmer Teams list with a Terminals group, team chat that shows posts as they land, Inbox icon buttons
 
 Task numbers in brackets. Built on v2.1.51. A prerelease until the Operator approves it.
