@@ -8,6 +8,7 @@
 //     tool --command <c> [--name Bash] [--output <o>] [--error] [--delay 500ms]
 //     busy [30s]    idle    ask question|question-text|permission|dialog <name>
 //     say --sample code|wide-code|table|image|mermaid|long     stream [--sample long] [--chunk 400] [--every 100ms]     burst [--count 20] [--over 2s]
+//   library only (a browser suite hands over its CDP evaluate function or client): jumpRecorder(ev), focusCheck(ev), shot(client, width, name)
 //     artifact --file x.png      board post --text <t> | board task --title <t> [--assignee a1] | board reminder --id <task> | board delete --id <message>
 //   node coral_mock.mjs down --run <dir>
 //
@@ -272,6 +273,67 @@ export async function board(run, verb, { text, title, assignee, id, agent, prior
     return { id: Number(sqliteText(db, `SELECT max(id) FROM board_messages WHERE subscriber_id='Coral Task Queue'`).trim()) };
   }
   throw new Error(`unknown board verb ${verb || '(none)'}: post, task, reminder, delete`);
+}
+
+
+// ---- UI check helpers (#27257): measured, not guessed ----
+
+const PANE = '#live-history-messages', COMPOSER = '#command-input', ROW = '.chat-bubble[data-msg-key]';
+
+/**
+ * Watches the chat while something is pushed. ev(expression) evaluates in the page (awaiting a promise, throwing on an exception).
+ * start({follow}): follow true = the person is reading at the bottom (new messages are meant to move the view there), so only the pane's and the composer's own places are checked;
+ * follow false = scrolled up: the first visible row is the anchor and it must stay where it was in the pane. Samples every 16 ms.
+ * stop() -> {maxShift, worstFrame, anchorLost, frames}: maxShift in px over the pane top, the composer top and (when not following) the anchor's offset in the pane.
+ */
+export function jumpRecorder(ev, { pane = PANE, composer = COMPOSER, row = ROW } = {}) {
+  return {
+    async start({ follow = false } = {}) {
+      await ev(`(() => {
+        const pane = document.querySelector(${JSON.stringify(pane)}), comp = document.querySelector(${JSON.stringify(composer)});
+        if (!pane) throw new Error('no chat pane (${pane})');
+        const follow = ${!!follow}, top = e => e ? Math.round(e.getBoundingClientRect().top * 10) / 10 : null;
+        const first = [...pane.querySelectorAll(${JSON.stringify(row)})].find(e => e.getBoundingClientRect().bottom > pane.getBoundingClientRect().top + 1);
+        const anchor = follow ? null : first, key = anchor && anchor.getAttribute('data-msg-key');
+        const rec = window.__jr = { frames: 0, lost: false, stop: false, base: { pane: top(pane), comp: top(comp), anchor: anchor ? top(anchor) - top(pane) : null }, max: 0, worst: null };
+        const tick = () => {
+          rec.frames++;
+          let cur = { pane: top(pane), comp: top(comp), anchor: null };
+          if (key) { const a = pane.querySelector('[data-msg-key="' + CSS.escape(key) + '"]'); if (a) cur.anchor = top(a) - top(pane); else rec.lost = true; }
+          for (const k of ['pane', 'comp', 'anchor']) if (cur[k] !== null && rec.base[k] !== null) { const d = Math.abs(cur[k] - rec.base[k]); if (d > rec.max) { rec.max = d; rec.worst = { frame: rec.frames, what: k, from: rec.base[k], to: cur[k] }; } }
+          if (!rec.stop) setTimeout(tick, 16); // a timer, not animation frames: a hidden page (the Mac) runs none
+        };
+        setTimeout(tick, 0);
+        return true; })()`);
+    },
+    async stop() {
+      const r = await ev(`(() => { const r = window.__jr; r.stop = true; return { maxShift: r.max, worstFrame: r.worst, anchorLost: r.lost, frames: r.frames }; })()`);
+      return r;
+    },
+  };
+}
+
+/** The focused element and the caret before and after something; check() says what changed. */
+export function focusCheck(ev) {
+  const read = () => ev(`(() => { const e = document.activeElement; return { tag: e && e.tagName, id: e && e.id, start: e && e.selectionStart, end: e && e.selectionEnd, value: e && typeof e.value === 'string' ? e.value.length : null }; })()`);
+  let before = null;
+  return {
+    async begin() { before = await read(); return before; },
+    async check() { const after = await read(); return { changed: JSON.stringify(before) !== JSON.stringify(after), before, after }; },
+  };
+}
+
+/** A screenshot at a width (phone emulation under 500 px) after two frames. Written to CORAL_SCREENSHOT_DIR when it is set (else not at all); returns the path or null. */
+export async function shot(client, width, name, { height = 844 } = {}) {
+  const { Emulation, Page, Runtime } = client;
+  await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile: width < 500 });
+  await Runtime.evaluate({ expression: 'new Promise(r => setTimeout(r, 100))', awaitPromise: true }); // two frames' worth: frames are not waited on (raf_hygiene)
+  const dir = process.env.CORAL_SCREENSHOT_DIR;
+  if (!dir) return null;
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name}-${width}.png`);
+  fs.writeFileSync(file, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
+  return file;
 }
 
 /** "500ms", "30s", "2m" or a bare number of seconds, in ms. */
