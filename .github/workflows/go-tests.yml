@@ -51,7 +51,7 @@ jobs:
       # The packages the dev and fts5 tags change: a file built only with or without them, or a use of a name such a file declares.
       # tests/release/go_tests_rest_shards_test.py derives the list from the source and fails when a package is missing here.
       DEV_PKGS: >-
-        cmd/coral cmd/coral-app cmd/coral-board cmd/coral-tray cmd/coral-update internal/auth internal/background internal/cloud
+        cmd/coral cmd/coral-board cmd/coral-tray cmd/coral-update internal/auth internal/background internal/cloud
         internal/config internal/ptymanager internal/server internal/server/routes internal/startup internal/tracking
     defaults:
       run:
