@@ -44,8 +44,9 @@ from view-only hub users** is on. Interact and Launch output may be unredacted;
 there is no blanket guarantee that every Hub reply has been cleaned.
 
 Artifact downloads are served byte for byte. Pasted-image artifacts are limited
-to the linked owner's verified requests through the tunnel. The local uploads
-route is not exposed through Coral Hub.
+to the linked owner's verified requests through the tunnel. A Launch-tier Hub viewer can upload an image with `POST /api/upload`. Reading
+its artifact through the Hub remains restricted to the verified linked owner.
+There is no tunnel route for reading files directly from `<data dir>/uploads/`.
 
 An artifact attached to a cross-team message for another Coral is sent through
 Coral Hub byte for byte after a secret scan. A detected secret refuses the send
