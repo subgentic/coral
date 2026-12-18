@@ -420,7 +420,7 @@ func TestEveryActionIsLoggedAndSaidOnTheBoard(t *testing.T) {
 		}
 		return out
 	}
-	assert.Equal(t, []string{"switch on, seat Orchestrator, 10 an hour, 8 live, idle 5 min"}, grants())
+	assert.Equal(t, []string{"switch on, resources on, seat Orchestrator, 10 an hour, 8 live, idle 5 min"}, grants())
 	code, _ = r.operatorGrant("Orchestrator", map[string]any{"max_live": 12})
 	require.Equal(t, http.StatusOK, code)
 	assert.Len(t, grants(), 2)

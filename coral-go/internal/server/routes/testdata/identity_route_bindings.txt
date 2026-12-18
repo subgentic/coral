@@ -135,6 +135,8 @@ GET /api/needs-you | token-session | operator-only
 GET /api/operator-asks | token-session | operator-only
 GET /api/reminders | token-session
 GET /api/reminders/{reminderID} | token-session
+GET /api/resources | token-session
+GET /api/resources/{name} | token-session
 GET /api/review-drafts/counts | token-session
 GET /api/session-artifacts | token-session
 GET /api/sessions/history | unbound | operator-only
@@ -325,6 +327,8 @@ POST /api/notifications | token-bound
 POST /api/reminders | token-session
 POST /api/reminders/{reminderID}/done | token-session
 POST /api/resources/{name}/claim | token-session
+POST /api/resources/{name}/cleanup/approve | token-session | operator-only
+POST /api/resources/{name}/cleanup/deny | token-session | operator-only
 POST /api/scheduled/jobs | token-session | operator-only
 POST /api/sessions/history/{sessionID}/resummarize | unbound | operator-only
 POST /api/sessions/history/{sessionID}/tags | unbound | operator-only
@@ -397,6 +401,7 @@ PUT /api/board/{project}/tasks/{taskID}/goal | board-claims
 PUT /api/board/{project}/workers/{name} | board-claims | operator-only
 PUT /api/board/{project}/working-mode | board-claims | operator-only
 PUT /api/board/{project}/working-mode/presets/{presetID} | board-claims | operator-only
+PUT /api/resources/{name} | token-session
 PUT /api/scheduled/jobs/{jobID} | token-session | operator-only
 PUT /api/sessions/history/{sessionID}/notes | unbound | operator-only
 PUT /api/sessions/live/{name}/display-name | unbound | operator-only
