@@ -46,18 +46,18 @@ const BASE = require('./test_base').BASE;
             const row = phone ? '.phone-team-row' : '.desktop-team-row';
             const read = `(() => Object.fromEntries([...document.querySelectorAll('${row}')].map(r => {
                 const name = ['review-team', 'ask-team'].find(t => r.textContent.includes(t));
-                return [name, {bar: r.classList.contains('needs-you'), dot: !!r.querySelector('${phone ? '.phone-team-dot.needs' : '.desktop-team-dot.needs'}'), words: /needs you/.test(r.textContent)}];
+                return [name, {bar: r.classList.contains('needs-you'), words: /needs you/.test(r.textContent)}];
             })))()`;
             await waitFor(`document.querySelectorAll('${row}').length === 2`, 'two team rows at ' + width, 5000);
             // The review count has arrived once the team page's own count says 1.
             await waitFor(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => { const k = T.state.liveSessions.find(s => s.board_project === 'review-team'); return m.teamNeedsCount(k.board_project).value === 1; })`, 'the review file is counted for the team page at ' + width, 5000);
             await waitFor(`${read}['ask-team']?.words`, 'the ask lights its team at ' + width, 5000);
             const rows = await ev(read);
-            assert.deepEqual(rows['ask-team'], {bar: true, dot: true, words: true}, 'an unseen question marks the row at ' + width);
+            assert.deepEqual(rows['ask-team'], {bar: true, words: true}, 'an unseen question marks the row at ' + width);
             // Open it (the Needs you list marks it seen): the row stops saying it, no reload.
             await ev(`(async () => { const base = window.__coralStatic || '/static/'; const m = await import(base + 'inbox_sidebar.js'), q = await import(base + 'needs_question_read.js'); for (const r of m.teamBlockedRows('ask-team')) q.markQuestionRead(r); return true; })()`);
             await waitFor(`!${read}['ask-team']?.words`, 'the seen question leaves the row at ' + width, 5000);
-            assert.deepEqual((await ev(read))['ask-team'], {bar: false, dot: false, words: false}, 'a seen question no longer marks the row at ' + width);
+            assert.deepEqual((await ev(read))['ask-team'], {bar: false, words: false}, 'a seen question no longer marks the row at ' + width);
             // The question is still in the team's Needs you list: seen, so dimmed, with its answer actions.
             await ev(`window.openTeamPage('ask-team', { tab: 'needs' })`);
             await waitFor(`document.querySelector('.needs-ledger .nl-row.ir-seen')`, 'the seen question stays listed, dimmed, at ' + width, 8000);

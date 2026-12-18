@@ -20,6 +20,7 @@ const {removeBoards}=require('./helpers/board_cleanup');
   await shot('phone-teams-expand-closed-390');
   // The expand button: its own 44 px target at the row's right edge, folded, named for the team.
   assert.ok(await ev(`!!${expand}`),'each team row has its own expand button');
+  assert.match(await ev(`document.querySelector('.phone-team-row').getAttribute('aria-label')`),/^Expand .+, (Idle|\d+ (needs you|working|asleep))/,'the row\'s name says its signal for a screen reader');
   const geo=await ev(`(()=>{const b=${expand},r=b.getBoundingClientRect(),row=b.closest('.phone-team-line').querySelector('.phone-team-row').getBoundingClientRect();return {w:r.width,h:r.height,right:r.right,rowRight:row.right,inner:innerWidth,nested:!!b.closest('.phone-team-row')}})()`);
   assert.ok(geo.w>=44&&geo.h>=44,'expand target is at least 44 px: '+JSON.stringify(geo));
   assert.ok(geo.right>=geo.inner-1&&geo.rowRight<=geo.right-43,'the button sits at the row right edge: '+JSON.stringify(geo));

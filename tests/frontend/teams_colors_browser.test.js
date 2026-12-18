@@ -32,7 +32,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         await waitFor(`!!document.querySelector('.phone-team-row.needs-you')`, '390: a team that needs you', 8000);
         const P = await ev(`(() => { const tok = ${tokenJs}, vw = innerWidth, rows = [...document.querySelectorAll('.phone-team-row, .phone-solo-row')];
             const one = b => { const cs = getComputedStyle(b), r = (b.closest('.phone-team-line') || b).getBoundingClientRect() /* a team row and its chevron span the screen (task #27625) */, dot = b.querySelector('.phone-team-dot'), dr = dot && dot.getBoundingClientRect(), dcs = dot && getComputedStyle(dot), nt = b.querySelector('.phone-team-needs-text'), wk = b.querySelector('.pt-working-count');
-                return { name: b.querySelector('strong').textContent, needs: b.classList.contains('needs-you'), left: Math.round(r.left), width: Math.round(r.width), radius: cs.borderTopLeftRadius, bottom: cs.borderBottomWidth, rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, bg: cs.backgroundColor,
+                return { team: b.classList.contains('phone-team-row'), name: b.querySelector('strong').textContent, needs: b.classList.contains('needs-you'), left: Math.round(r.left), width: Math.round(r.width), radius: cs.borderTopLeftRadius, bottom: cs.borderBottomWidth, rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, bg: cs.backgroundColor,
                     avatar: b.querySelectorAll('.phone-team-avatar, .phone-solo-avatar').length, count: b.querySelectorAll('.phone-team-count').length, dot: dot ? [Math.round(dr.width), Math.round(dr.height), dcs.backgroundColor, dcs.borderTopColor, dot.className] : null,
                     needsText: nt ? { text: nt.textContent, color: getComputedStyle(nt).color, weight: getComputedStyle(nt).fontWeight } : null, working: wk ? { text: wk.textContent, color: getComputedStyle(wk).color } : null,
                     muted: [...b.querySelectorAll('.pt-muted-seg')].map(e => getComputedStyle(e).color), pulse: b.querySelector('.phone-team-pulse').textContent }; };
@@ -45,18 +45,18 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
             assert.equal(r.left, 0, `390 ${r.name}: starts at the screen edge`); assert.equal(r.width, P.vw, `390 ${r.name}: is the screen's width`);
             assert.equal(r.radius, '0px', `390 ${r.name}: no rounded card`); assert.equal(r.bottom, '1px', `390 ${r.name}: a hairline divider`);
             assert.equal(r.avatar, 0, `390 ${r.name}: no avatar tile`); assert.equal(r.count, 0, `390 ${r.name}: no count pill`);
-            assert.deepEqual(r.dot.slice(0, 2), [8, 8], `390 ${r.name}: an 8 px status dot ` + JSON.stringify(r.dot));
+            if (/solo/.test(r.kind || '') || !r.team) assert.deepEqual(r.dot.slice(0, 2), [8, 8], `390 ${r.name}: an 8 px status dot ` + JSON.stringify(r.dot)); else assert.equal(r.dot, null, `390 ${r.name}: a team row has no status dot (the approved Calm Tree list, task #27667)`);
             assert.ok(r.muted.every(c => c === P.muted), `390 ${r.name}: every non-working count is grey ${JSON.stringify(r.muted)} vs ${P.muted}`);
         }
         const needs = P.rows.filter(r => r.needs), working = P.rows.filter(r => r.working), idle = P.rows.filter(r => !r.needs && !r.working);
         assert.equal(needs.length, 1, '390: one team needs you');
         const n = needs[0];
-        assert.equal(n.rail, `3px ${P.warning}`, '390: a 3 px amber rail ' + JSON.stringify(n)); assert.equal(n.dot[2], P.warning, '390: an amber dot');
+        assert.equal(n.rail, `3px ${P.warning}`, '390: a 3 px amber rail ' + JSON.stringify(n));
         assert.match(n.needsText.text, /^\d+ needs you$/, '390: plain "N needs you" text'); assert.equal(n.needsText.color, P.warningText, '390: in the amber text colour'); assert.ok(Number(n.needsText.weight) >= 600, '390: bold');
         assert.ok(!/needs you/.test(n.pulse.replace(n.needsText.text, '')), '390: the words are not said twice ' + n.pulse);
         assert.equal(working.length, 1, '390: one team is working ' + JSON.stringify(working.map(r => r.name)));
-        assert.equal(working[0].working.color, P.workingColor, '390: the working count is blue (the approved Calm Tree list, task #27667)'); assert.equal(working[0].dot[2], P.success, '390: a green dot');
-        for (const r of idle) { assert.equal(r.dot[2], 'rgba(0, 0, 0, 0)', `390 ${r.name}: an idle ring, not filled`); assert.equal(r.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', `390 ${r.name}: no rail`); assert.equal(r.needsText, null, `390 ${r.name}: no needs text`); }
+        assert.equal(working[0].working.color, P.workingColor, '390: the working count is blue (the approved Calm Tree list, task #27667)');
+        for (const r of idle) { assert.equal(r.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', `390 ${r.name}: no rail`); assert.equal(r.needsText, null, `390 ${r.name}: no needs text`); }
         assert.equal(P.capBorder, '1px', '390: the section heads have a hairline'); assert.notEqual(P.tabInk, P.human, '390: the active tab is not blue'); assert.equal(P.plusBg, 'rgba(0, 0, 0, 0)', '390: the + is bare'); assert.equal(P.plusColor, P.text, '390: in the text colour');
         assert.ok(P.sr <= P.vw, '390: no sideways scroll');
 
