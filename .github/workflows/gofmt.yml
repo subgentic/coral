@@ -44,10 +44,7 @@ jobs:
           fi
       - name: workflows lint (pinned actions, no credentials kept, no input in a script)
         run: python3 -I tests/release/workflows_lint.py
-      - name: the required check "gate" (tests/release/gate_check.py, #5522) against a fake GitHub
-        run: python3 -I tests/release/gate_check_test.py
-      - name: the release provenance record (tests/release/release_provenance.py, #5550) against a fake GitHub
-        run: python3 -I tests/release/release_provenance_test.py
+      # gate_check_test.py (the required check "gate", #5522) and release_provenance_test.py (#5550) run in this loop; their own steps ran them twice (task #27579).
       - name: the release and CI python self-tests (tests/release/*_test.py and tests/ci/test_gate_flakes.py; test_ci.py is macOS-only), task #25156
         run: |
           set -u

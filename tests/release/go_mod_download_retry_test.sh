@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The module-download step of release.yml's resolve job and of release-dryrun.yml (#11047): run its script against stand-in go, sleep and timeout programs.
+# The module-download step of release.yml's self-tests job and of release-dryrun.yml (#11047): run its script against stand-in go, sleep and timeout programs.
 # A dropped download is retried up to four times; a checksum mismatch is never retried into green (Security on #11300); both workflows carry the same script.
 set -uo pipefail
 cd "$(dirname "$0")/../.."

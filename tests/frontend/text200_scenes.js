@@ -1,7 +1,7 @@
 // The scenes of the five text200_*_browser suites: the one suite took 70 s on a fast machine and 119 s on a slow CI runner against the 120 s limit, so each group of scenes is its own suite.
 // Views at 200% text on a touch phone (#4344, from the #4276 audit's gaps): every top tab, the side panel's tabs, Settings and every dialog at 390 px with the
 // root font doubled and touch on: the page is not wider than the screen, no control runs off an edge, no text is cut without an ellipsis, every control is
-// 44 px, and text that is sized in rem/em grows with the root font (the CSS and the inline styles no longer use px font sizes: font_size_units.test.mjs).
+// 44 px, and text that is sized in rem/em grows with the root font (the CSS and the inline styles no longer use px font sizes: font_literal_census.test.mjs).
 // Also the header's glyph buttons (the svg icons and the Chat/Terminal toggle) scale. Run against an isolated dev server.
 const { connect } = require('./agent_view_harness');
 const { teamDir } = require('./helpers/team_dir');

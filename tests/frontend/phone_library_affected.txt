@@ -182,7 +182,6 @@ saved_for_later_browser
 scale_census_detector_browser
 scheduler_run_now_follow_browser
 servers_page_browser
-settings_html_pin_browser
 sidebar_new_agent_pinned_browser
 sidebar_one_browser
 sidebar_rows_15820_browser

@@ -75,7 +75,6 @@ pinned_folders_browser
 pinned_folders_servers_browser
 scale_census_detector_browser
 servers_phone_targets_browser
-settings_html_pin_browser
 sidebar_new_agent_pinned_browser
 sleeping_agent_view_browser
 sleeping_count_words_browser

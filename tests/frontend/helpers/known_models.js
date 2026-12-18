@@ -1,5 +1,5 @@
 'use strict';
-// A known model list for suites that pin markup or requests drawn from a model picker (settings_html_pin, dialog_requests_golden).
+// A known model list for suites that pin markup or requests drawn from a model picker (dialog_requests_golden).
 //
 // The server keeps each CLI family's model list (agentmodels), and a suite earlier on the same shard can leave a stand-in CLI's list there (helpers/stand_in_agent.js answers the
 // model-list call). The browser also keeps the lists it was given (model_labels.js, coral-models:v1:*). So what a picker shows depends on which suites ran before. KNOWN_MODELS
