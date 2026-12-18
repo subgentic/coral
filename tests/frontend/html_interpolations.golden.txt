@@ -348,6 +348,8 @@
 1	phone_teams.js	t.ready
 2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
+1	phone_teams.js	terms.map(sheetAgentRow).join('')
+1	phone_teams.js	termsHtml
 1	phone_teams.js	visible.map(sheetAgentRow).join('')
 1	pins.js	SVGO.o0
 1	preview_content.js	content
