@@ -232,9 +232,33 @@ func (s *Store) ArtifactPrivate(ctx context.Context, artifactID string) (bool, e
 	return n > 0, err
 }
 
+// privateWholeTableAbove and privateWholeTableMax: a read of more ids than the first looks at the whole table of marks when it holds at most the second (a person marks few files), else it asks for the ids.
+const (
+	privateWholeTableAbove = 64
+	privateWholeTableMax   = 2000
+)
+
 // PrivateArtifacts is the subset of ids that are private, in one read.
 func (s *Store) PrivateArtifacts(ctx context.Context, ids []string) (map[string]bool, error) {
 	out := map[string]bool{}
+	if len(ids) > privateWholeTableAbove { // a few marks are the usual: read them all once and test the ids in memory, not hundreds of ids bound into a query for each team (task #27807)
+		var all []string
+		if err := s.reader().SelectContext(ctx, &all, `SELECT artifact_id FROM artifact_private LIMIT ?`, privateWholeTableMax+1); err != nil {
+			return nil, err
+		}
+		if len(all) <= privateWholeTableMax {
+			want := make(map[string]bool, len(ids))
+			for _, id := range ids {
+				want[id] = true
+			}
+			for _, id := range all {
+				if want[id] {
+					out[id] = true
+				}
+			}
+			return out, nil
+		}
+	}
 	for start := 0; start < len(ids); start += 500 {
 		end := start + 500
 		if end > len(ids) {
