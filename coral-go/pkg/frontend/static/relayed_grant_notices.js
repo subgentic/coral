@@ -29,7 +29,7 @@ export function refresh(force = false) {
     at = Date.now();
     pending = (async () => {
         try {
-            const r = await serverFetch(LOCAL_SERVER, '/api/relayed-grant-notices');
+            const r = await serverFetch(LOCAL_SERVER, '/api/relayed-grant-notices', { signal: AbortSignal.timeout(15000) });
             if (!r.ok) throw Error('Feed unavailable');
             const body = await r.json(), next = Array.isArray(body.notices) ? body.notices.slice(0, 50).filter(n => n && typeof n.grant_id === 'string' && ['live', 'revoked', 'expired'].includes(n.state)) : [];
             if (JSON.stringify(next) !== JSON.stringify(notices)) { notices = next; for (const id of views.keys()) if (!next.some(n => n.grant_id === id)) views.delete(id); changed(); }
