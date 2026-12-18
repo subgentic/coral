@@ -58,7 +58,7 @@ const orchestrator = s => s.board_is_orchestrator === true || (s.board_is_orches
 function collect() {
     teams.clear(); const solo = [];
     for (const s of state.liveSessions || []) {
-        if (s.archived || s.team_archived) continue;
+        if (s.archived || s.team_archived || (s.agent_type === 'terminal' && s.sleeping)) continue; // a terminal whose shell is gone is not listed or counted (task #27669)
         if (!s.board_project) { solo.push(s); continue; }
         const key = sessionTeamKey(s);
         if (!teams.has(key)) teams.set(key, {key, name: keyLabel(key), board: s.board_project, server: sessionServer(s), agents: []});
@@ -200,7 +200,7 @@ export function syncPhoneTeamHeader(s) {
     const html = `${avatar(t.name)}<span><strong>${esc(t.name)} ▾</strong><small>${pulse(t)} · Orchestrator</small></span>`;
     if (teamIdentity.innerHTML !== html) teamIdentity.innerHTML = html;
     if (!roster) { roster=document.createElement('button');roster.type='button';roster.setAttribute('data-phone-team-roster','');roster.setAttribute('data-on-click','phone-team-sheet');teamIdentity.after(roster); }
-    roster.innerHTML=`<span class="material-icons" aria-hidden="true">group</span> ${Number(t.agents.length)}`;roster.setAttribute('aria-label',`Team roster, ${t.agents.length} agents`);
+    const n=t.agents.filter(s=>s.agent_type!=='terminal').length;roster.innerHTML=`<span class="material-icons" aria-hidden="true">group</span> ${Number(n)}`;roster.setAttribute('aria-label',`Team roster, ${n} agents`);
     let needs=document.getElementById('phone-team-needs');
     if(t.items){
         if(!needs){needs=document.createElement('button');needs.id='phone-team-needs';needs.type='button';needs.setAttribute('data-on-click','phone-team-needs');document.querySelector('#live-session-view .terminal-header')?.append(needs);}
@@ -216,12 +216,14 @@ function sheetAgentRow(s) {
 function showSheet() {
     const t=currentTeam;if(!t)return;closeSheet();
     const isCur = s => s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession);
-    const visible = t.agents.filter(s => inView(s) || isCur(s));
-    const asleep = t.agents.filter(s => !inView(s) && !isCur(s));
+    const agents = t.agents.filter(s => s.agent_type !== 'terminal'), terms = t.agents.filter(s => s.agent_type === 'terminal'); // terminals are their own group, last (task #27669)
+    const visible = agents.filter(s => inView(s) || isCur(s));
+    const asleep = agents.filter(s => !inView(s) && !isCur(s));
+    const termsHtml = terms.length ? `<div class="phone-teams-section"><strong>TERMINALS · ${terms.length}</strong></div>${terms.map(sheetAgentRow).join('')}` : '';
     const expanded = browserLocal.get(`coral-sleeping-expanded:${t.key}`) === 'true';
     const asleepHtml = asleep.length ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="phone-team-sheet-asleep" aria-expanded="${escapeAttr(expanded ? 'true' : 'false')}" aria-label="${escapeAttr(asleep.length + ' asleep in ' + t.name)}">${esc(`${asleep.length} asleep`)}</button>${expanded ? asleep.map(sheetAgentRow).join('') : ''}` : '';
     const d=document.createElement('dialog');d.className='phone-team-sheet' + (t.items ? ' has-needs' : '');d.setAttribute('aria-label',`${t.name} team`);
-    d.innerHTML=`<div class="phone-team-sheet-head">${avatar(t.name)}<span><strong>${esc(t.name)}</strong><small>${t.agents.length} agents · ${t.working} working · ${t.needs} needs you</small></span><button type="button" data-on-click="phone-team-sheet-close" aria-label="Close team sheet">×</button></div><div class="phone-team-sheet-tiles">${[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','Needs','error_outline']].map(([tab,name,icon])=>`<button type="button" data-on-click="phone-team-page" data-tab="${escapeAttr(tab)}"><span class="material-icons" aria-hidden="true">${esc(icon)}</span>${esc(name)}${tab==='needs'&&t.items?' '+t.items:''}</button>`).join('')}</div><div class="phone-teams-section"><strong>TEAM AGENTS · ${t.agents.length}</strong><button type="button" data-on-click="phone-team-add"><span aria-hidden="true">+</span> Add agent</button></div>${visible.map(sheetAgentRow).join('')}${asleepHtml}<button class="phone-team-full-page" type="button" data-on-click="phone-team-page" data-tab="artifacts">Open full Team page (Artifacts, Knowledge, Settings) ›</button>`;
+    d.innerHTML=`<div class="phone-team-sheet-head">${avatar(t.name)}<span><strong>${esc(t.name)}</strong><small>${agents.length} agents · ${t.working} working · ${t.needs} needs you</small></span><button type="button" data-on-click="phone-team-sheet-close" aria-label="Close team sheet">×</button></div><div class="phone-team-sheet-tiles">${[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','Needs','error_outline']].map(([tab,name,icon])=>`<button type="button" data-on-click="phone-team-page" data-tab="${escapeAttr(tab)}"><span class="material-icons" aria-hidden="true">${esc(icon)}</span>${esc(name)}${tab==='needs'&&t.items?' '+t.items:''}</button>`).join('')}</div><div class="phone-teams-section"><strong>TEAM AGENTS · ${agents.length}</strong><button type="button" data-on-click="phone-team-add"><span aria-hidden="true">+</span> Add agent</button></div>${visible.map(sheetAgentRow).join('')}${asleepHtml}${termsHtml}<button class="phone-team-full-page" type="button" data-on-click="phone-team-page" data-tab="artifacts">Open full Team page (Artifacts, Knowledge, Settings) ›</button>`;
     document.body.append(d);d.showModal();
 }
 registerActions({
