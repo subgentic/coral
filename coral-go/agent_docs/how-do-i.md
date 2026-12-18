@@ -58,7 +58,7 @@ An agent that is not on a team asks with `coral-agent ask "<question>" --option 
 ## Give an agent a file
 
 - **A file in its folder:** in the message box, type **@** and the start of the file's name. A list of the files in the agent's folder opens; pick one and its path is put in your message, so the agent knows which file you mean. In a folder with many files, keep typing to narrow the list.
-- **A picture:** press the picture button in the corner of the message box (**Attach an image**), or paste an image into the box. On a phone the button offers the Photo Library, Take Photo and Browse. A small chip shows the picture before you send. The agent is given a link to it, not your computer's path.
+- **A picture or file from your computer:** open the **+** menu beside **Send** (**Add to message**) and choose **Add Image** or **Add File**, or paste an image into the box. On a phone **Add Image** offers the Photo Library, Take Photo and Browse. A small chip shows what is attached before you send. The agent is given a link to a picture, not your computer's path.
 - A sleeping agent cannot be given anything: **Wake** it first.
 
 ## What the permission modes allow
