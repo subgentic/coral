@@ -62,8 +62,10 @@ async function launchStandIn(api, { workingDir = '', displayName = 'Stand-in Age
         const q = f => '"' + f + '"';
         // The sleep: reads the keyboard and ends on Ctrl-C, so Coral's stop (a typed Ctrl-C) ends it at once. A program that does not read the key
         // (ping, a plain exe) never sees the typed Ctrl-C under the pane's PowerShell and costs the whole 5 s kill grace on every stop (#19769, 0.78 s vs 5.01 s
-        // on frontier). Typed text does not end it, unlike set /p or pause.
-        const SLEEP = 'powershell -NoProfile -Command "[Console]::TreatControlCAsInput=$true; do { $k=[Console]::ReadKey($true) } until ($k.KeyChar -eq [char]3)"';
+        // on frontier). Typed text does not end it, unlike set /p or pause. It is node (this runner's own), not a shell: a terminal with only shells in it
+        // (PowerShell, then cmd for the .cmd, then a PowerShell sleep) is a bare prompt to Coral, which marked the stand-in asleep, 'agent_exited', about a
+        // minute in, and the agent page then read the sleeping agent every 3 s (task #27620: agent_page_idle_requests at 57 a minute on Windows only).
+        const SLEEP = `${q(process.execPath)} -e "process.stdin.setRawMode(true); process.stdin.on('data', d => { if (d.includes(3)) process.exit(0); })"`;
         fs.writeFileSync(cli, [
             '@echo off',
             'if "%~1"=="--version" (echo 0.0.0 ^(stand-in^) & exit /b 0)',
