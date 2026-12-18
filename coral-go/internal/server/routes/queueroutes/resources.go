@@ -175,12 +175,17 @@ func (h *ResourcesHandler) reap() {
 	h.Hook.Sweep() // the hook's claims that should end (a nil Hook does nothing)
 }
 
+// reapForRead is reap for a page that only reads: leases that ran out still end, but the hook's sweep (a process list, a renewal per holder) is left to its 15 s background tick, so a poll costs neither a ps nor a write (#27680).
+func (h *ResourcesHandler) reapForRead() {
+	_, _ = h.M.Queue().Reap()
+}
+
 // List answers GET /api/resources.
 func (h *ResourcesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) { // through Coral Hub the computer owner's alone: the queue spans every team here (#16140, Security on #16030)
 		return
 	}
-	h.reap()
+	h.reapForRead()
 	out := []resourceView{}
 	for _, st := range h.M.Queue().All() {
 		out = append(out, viewStatus(st))
@@ -282,7 +287,7 @@ func (h *ResourcesHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) { // the owner's alone through Coral Hub (#20257)
 		return
 	}
-	h.reap()
+	h.reapForRead()
 	st, err := h.M.Queue().Status(chi.URLParam(r, "name"))
 	if err != nil {
 		h.fail(w, err)
@@ -593,7 +598,7 @@ func (h *ResourcesHandler) Spread(w http.ResponseWriter, r *http.Request) {
 		routekit.WriteError(w, http.StatusServiceUnavailable, "no_history", "the queue's own record is not open on this computer")
 		return
 	}
-	h.reap()
+	h.reapForRead()
 	hist.Flush()
 	now := time.Now().UTC()
 	evs, err := hist.Events(now.Add(-since), now.Add(time.Minute))
