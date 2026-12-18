@@ -8,6 +8,7 @@
  .desktop-teams-list { padding: 4px 8px; }
  .desktop-teams-list > .session-group-header { min-height: 44px; }
  .desktop-teams-list > .session-group-header .group-name-text { font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-secondary); } /* a folder is named like a team (task #27667, the Operator): the same size and weight, one step quieter, no pill on its count */
+ .desktop-teams-list > .session-group-header > .group-chevron-deco { position: relative; left: 10px; } /* the folder's › sits where the team row's does (task #26838) */
  .desktop-teams-list > .session-group-header .folder-group-icon { font-size: var(--fs-lg); width: 14px; height: 14px; margin-left: -6px; }
  .desktop-teams-list > .session-group-header .session-group-count { font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--text-muted); background: none; border: 0; padding: 0; }
  .desktop-teams-list > .session-group-header > :is(.folder-copy-btn, .group-kebab) { align-self: flex-start; } .desktop-teams-list > .session-group-header > .folder-copy-btn { margin-top: -4px; } /* the copy and ⋯ icons on the name and chevron's line, as a team row's (the Operator on task #26838) */
@@ -39,7 +40,8 @@
  .desktop-team-tools { position: static; display: flex; align-items: center; gap: 2px; width: 48px; margin-left: auto; flex: none; }
  .desktop-team-tools .group-kebab-btn { opacity: 0; pointer-events: none; transition: opacity .12s ease; color: var(--text-muted); }
  .desktop-team-row:is(.is-open, :hover, :focus-within) .desktop-team-tools .group-kebab-btn, .desktop-team-tools .group-kebab-btn[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
- .desktop-team-line .desktop-team-tools button:is(:hover, :focus-visible), .desktop-team-line .desktop-team-tools .desktop-team-fold:is(:hover, :focus-visible) { color: var(--text-primary); background: var(--bg-hover); }
+ .desktop-team-line .desktop-team-tools button:not(.desktop-team-fold):is(:hover, :focus-visible) { color: var(--text-primary); }
+ .desktop-team-line .desktop-team-tools .desktop-team-fold:hover { color: var(--text-primary); } /* the decorative › only brightens, no fill (task #26809) */
  .desktop-team-tools .desktop-team-fold { color: var(--text-muted); }
  @media (prefers-reduced-motion: reduce) { .desktop-team-line .desktop-team-open-page, .desktop-team-tools .group-kebab-btn { transition: none; } }
  .desktop-team-line button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
