@@ -178,6 +178,12 @@ func (q *Queue) eligible(x *Entry, m string) bool { return q.ineligibleWhy(x, m)
 
 // ineligibleWhy says why member m is not x's to take, in words a person can act on; "" when it is.
 func (q *Queue) ineligibleWhy(x *Entry, m string) string {
+	if r := q.res[x.Resource]; r != nil && r.Drained {
+		return x.Resource + " is drained"
+	}
+	if r := q.res[m]; r != nil && r.Drained {
+		return m + " is drained"
+	}
 	if x.Resource == m {
 		return ""
 	}

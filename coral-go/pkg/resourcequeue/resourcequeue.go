@@ -35,6 +35,7 @@ var (
 
 // Resource is a thing with slots.
 type Resource struct {
+	Drained bool   // no new grants; existing holds and renewals continue
 	Key     string // the name: unique in one Queue ("mac-heavy"; a server-qualified id is the caller's business)
 	Slots   int    // how many may hold it at once
 	Machine string // where it is, for people to read; not interpreted
@@ -1360,7 +1361,7 @@ func (q *Queue) bestWaiter(m string) *Entry {
 // fill grants free slots to the waiting. Slots are the members' (a plain resource is its own member): for key, or for the members of key when it is a pool, a free slot goes to bestWaiter. It returns the entries it granted.
 func (q *Queue) fill(key string) []Entry {
 	r, ok := q.res[key]
-	if !ok {
+	if !ok || r.Drained {
 		return nil
 	}
 	var granted []Entry
@@ -1372,7 +1373,7 @@ func (q *Queue) fill(key string) []Entry {
 		var got *Entry
 		for _, m := range members {
 			mr := q.res[m]
-			if mr == nil || len(mr.Members) > 0 || q.held(m) >= mr.Slots {
+			if mr == nil || mr.Drained || len(mr.Members) > 0 || q.held(m) >= mr.Slots {
 				continue
 			}
 			if e := q.bestWaiter(m); e != nil {
