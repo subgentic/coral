@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/backendchoice"
 	"github.com/subgentic/coral/internal/logsafe"
+	"github.com/subgentic/coral/internal/nativebadge"
 	"io"
 	"log"
 	"net/http"
@@ -476,6 +477,15 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 		mRetry := systray.AddMenuItem("Retry", "Start Coral's server again")
 		status.attach(mReason, mLog, mRetry)
 		mOpenApp := systray.AddMenuItem("Open Coral", "Open Coral in its own window")
+		mNeedsYou := systray.AddMenuItem("Needs you", "Open the Inbox’s Needs you list")
+		go func() {
+			defer safego.Recover("coral-tray/needsYou")
+			nativebadge.Watch(ctx, url, dataDir, func(count int) {
+				systray.SetTitle(nativebadge.Label(count))
+				mNeedsYou.SetTitle(nativebadge.MenuTitle(count))
+				mNeedsYou.SetTooltip(nativebadge.MenuTitle(count))
+			})
+		}()
 		mOpenBrowser := systray.AddMenuItem("Open in Browser", "Open Coral in web browser")
 		mUpdate := systray.AddMenuItem("Check for Updates", "Check for new versions")
 		// "Update to vX available": shown only while the server reports a newer approved release and the update feature is on (updater D, #6006)
@@ -540,6 +550,8 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 				select {
 				case <-mOpenApp.ClickedCh:
 					go func() { defer safego.Recover("coral-tray/main:launchCoralApp"); launchCoralApp(url, mintLink) }()
+				case <-mNeedsYou.ClickedCh:
+					executil.OpenLogin(loginlink.OnPage(loginlink.Or(url, mintLink), "/inbox/needs"))
 				case <-mOpenBrowser.ClickedCh:
 					executil.OpenLogin(loginlink.Or(url, mintLink))
 				case <-mUpdateAvail.ClickedCh:

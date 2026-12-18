@@ -31,9 +31,23 @@ void showInDock() {
     });
 }
 
+void setDockBadge(const char *label) {
+ NSString *text = [NSString stringWithUTF8String:label];
+ dispatch_async(dispatch_get_main_queue(), ^{
+  [[[NSApplication sharedApplication] dockTile] setBadgeLabel:text.length ? text : nil];
+ });
+}
+
 */
 import "C"
+import "unsafe"
 
 func showInDock() {
 	C.showInDock()
+}
+
+func setDockBadge(label string) {
+	text := C.CString(label)
+	defer C.free(unsafe.Pointer(text))
+	C.setDockBadge(text)
 }

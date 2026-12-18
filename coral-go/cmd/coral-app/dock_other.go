@@ -3,3 +3,5 @@
 package main
 
 func showInDock() {}
+
+func setDockBadge(string) {}

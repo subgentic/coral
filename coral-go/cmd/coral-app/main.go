@@ -19,6 +19,8 @@ import (
 	"flag"
 	"fmt"
 	"github.com/subgentic/coral/internal/logsafe"
+	"github.com/subgentic/coral/internal/nativebadge"
+	"github.com/subgentic/coral/internal/safego"
 	"log"
 	"net/http"
 	neturl "net/url"
@@ -319,6 +321,12 @@ func main() {
 
 	log.Printf("[WEBVIEW] starting event loop (goroutines=%d)", runtime.NumGoroutine())
 	raiseWindow() // the window opens in front: a start the person asked for (a click on Open Coral) is not left behind other windows (#19789)
+	badgeCtx, stopBadge := context.WithCancel(context.Background())
+	defer stopBadge()
+	go func() {
+		defer safego.Recover("coral-app/needsYou")
+		nativebadge.Watch(badgeCtx, cfg.url, config.ResolveCoralDir(cfg.dataDir), func(count int) { setDockBadge(nativebadge.DockLabel(count)) })
+	}()
 	w.Run()
 	log.Printf("[WEBVIEW] event loop exited (goroutines=%d)", runtime.NumGoroutine())
 	log.Println("[SHUTDOWN] coral-app exiting normally")
