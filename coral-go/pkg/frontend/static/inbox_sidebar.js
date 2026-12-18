@@ -4,6 +4,7 @@ const { captureRowReturn } = await importOnce('./row_focus_return.js'); // a que
 const { keepPlace: keepRowsPlace } = await importOnce('./keep_place.js'); // a team's Needs you keeps the reader's place (task #26990)
 const FM = await importOnce('./filter_menu.js'); // the one filter control of the list pages (task #24554)
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
+import { redrawLiveList } from './list_hooks.js';
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
 import { onAccountForgotten } from './local_store.js';
 import { plural } from './format.js';
@@ -1714,8 +1715,9 @@ onArtifactsRev(team => {
     }
 });
 // A team's row marks only what an agent is blocked on (task #27118, the Operator): a waiting agent (a permission or sign-in prompt, a question), a question posted to the person, an access request. Files in review,
-// proposals, finished goals and skills stay in the Needs you tab and its count (teamNeedsCount). Read or not, a blocked agent is still blocked.
-export const teamBlockedCount = team => [...GR.rows(), ...waitingSessions(), ...askRows()].filter(row => forNeedsTeam(row, team)).length;
+// proposals, finished goals and skills stay in the Needs you tab and its count (teamNeedsCount). Only what the person has not yet seen counts (task #27631, the Operator: "after a user has looked at all the things, they should no longer be in needs you"): a seen item stays listed, dimmed, until answered.
+export const teamBlockedRows = team => [...GR.rows(), ...waitingSessions(), ...askRows()].filter(row => forNeedsTeam(row, team)); // seen or not
+export const teamBlockedCount = team => teamBlockedRows(team).filter(needsUnread).length;
 export function teamNeedsCount(team) {
     const rows = [...GR.rows(), ...waitingSessions(), ...askRows(), ...proposalRows(), ...goalDoneRows(), ...skillRows()].filter(row => forNeedsTeam(row, team));
     const nonReview = rows.filter(needsUnread).length;
@@ -2526,7 +2528,7 @@ document.addEventListener('coral:asked-dismissed', () => renderInboxNav(true)); 
 document.addEventListener('coral:join-requests-changed', () => { updateInboxTab(); renderInboxNav(true); });
 document.addEventListener('coral:saved-changed', () => { if (!isCloud()) saved.loadSaved().then(() => renderInboxNav(true), () => {}); }); // a message saved or taken off elsewhere (a chat, a board): the folder's count reads the list's totals, so they are read again now, not when Saved is next opened (task #23300, beta walk 1)
 
-document.addEventListener('coral:question-read', () => { updateInboxTab(); needsState.shown = null; renderInboxNav(true); });
+document.addEventListener('coral:question-read', () => { updateInboxTab(); needsState.shown = null; renderInboxNav(true); redrawLiveList(); }); // the team rows count only what is unseen (task #27631)
 
 // Deferred read-state changes become visible when the document closes.
 document.addEventListener('coral:artifact-viewer-closed', () => {
