@@ -81,7 +81,11 @@ export const ACCEPTED_START_CSS = 106343;
 // v2.1.50 gather, #27376 (85b60c4518, Send announced before transport acceptance): +47, measured 397085 (go1.26.11); since 397061: #27247 -40, #27240 -63, #27320 -5, #27362 +85, #27376 +47; #27128, #27273, #27101, #27252, #27260, #27173, #27345, #27356, #27296 and #27324 add 0. Start CSS 105526.
 // Task #27504: Orchestrator approved +47 gz start JS (2026-12-17 15:42Z) for ordering Browse after the lazy Open folder dialog initializes.
 // Against 35ec08be04: 397074 -> 397121 (go1.26.11); start CSS 105523 -> 105523. Remove once main carries it.
-export const ACCEPTED_START_APP = 397121;
+// Task #27517: Orchestrator approved +35 gz start JS (2026-12-17 16:11Z) to preserve a computer menu through redraw before native toggle fires.
+// Against 3e72406597: 397121 -> 397156 (go1.26.11); start CSS 105523 unchanged. Remove once main carries it.
+// Task #27527: Orchestrator approved +40 gz start JS (2026-12-17 17:01Z) for synchronous computer-menu closing before redraw.
+// Against ecca51ad73: 397156 -> 397196 (go1.26.11); start CSS 105523 unchanged. Remove once main carries it.
+export const ACCEPTED_START_APP = 397196;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
