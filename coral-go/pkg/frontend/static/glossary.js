@@ -13,15 +13,16 @@ const text = value => markHidden(String(value || ''), { strict: true });
 const el = (tag, cls, value) => { const n = document.createElement(tag); n.className = cls; if (value != null) n.textContent = text(value); return n; };
 export const meaningsOn = () => browserLocal.get(storeKey('coral-glossary-show')) !== 'false';
 export function setMeanings(on) { browserLocal.set(storeKey('coral-glossary-show'), String(on)); closeCard(); redrawAll(); }
-function closeCard(focus = false) { clearTimeout(openTimer); clearTimeout(closeTimer); card?.remove(); card = null; const back = anchor && (wordsOf.get(anchor)?.focusNode || anchor); anchor = null; if (focus && back?.isConnected) { restoringFocus = true; back.focus(); restoringFocus = false; } }
+function clearClose() { clearTimeout(closeTimer); closeTimer = null; }
+function closeCard(focus = false) { clearTimeout(openTimer); clearClose(); card?.remove(); card = null; const back = anchor && (wordsOf.get(anchor)?.focusNode || anchor); anchor = null; if (focus && back?.isConnected) { restoringFocus = true; back.focus(); restoringFocus = false; } }
 window.addEventListener('resize', () => closeCard(card?.contains(document.activeElement)));
-function laterClose() { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => closeCard(), 180); }
+function laterClose() { clearTimeout(openTimer); clearClose(); closeTimer = setTimeout(() => closeCard(), 180); }
 async function showCard(node) {
     const info = wordsOf.get(node); if (!info || !node.isConnected || !meaningsOn()) return;
     if (!glossaryAllowed(info.ctx.server)) { closeCard(); return; }
     // A board update draws the words again, and the pointer "enters" the new one under the last touch: the open card of that word stays as it is, with the focus where the person put it.
     const was = card && anchor && wordsOf.get(anchor);
-    if (was && (anchor === node || !anchor.isConnected) && was.word.id === info.word.id && was.formText === info.formText && was.ctx.board === info.ctx.board && was.ctx.server === info.ctx.server) { clearTimeout(closeTimer); anchor = node; return; }
+    if (was && (anchor === node || !anchor.isConnected) && was.word.id === info.word.id && was.formText === info.formText && was.ctx.board === info.ctx.board && was.ctx.server === info.ctx.server) { clearClose(); anchor = node; return; }
     closeCard(); anchor = node; const { word, ctx } = info;
     card = el('section', 'glossary-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', `${text(word.term)} meaning`); card.setAttribute('aria-live', 'polite');
     card.append(el('h3', '', info.formText || node.textContent), el('p', 'glossary-kind', word.scope === 'team' ? 'This team’s word' : 'Built into Coral'));
@@ -30,7 +31,7 @@ async function showCard(node) {
     card.append(el('p', 'glossary-added', word.scope === 'team' ? `Added by ${word.added_by} · ${String(word.created_at || '').slice(0, 10)}` : 'Part of Coral'));
     const list = el('button', 'btn btn-quiet', 'Glossary'); list.type = 'button'; list.onclick = async e => { e.stopPropagation(); closeCard(); await window.showSettingsModal?.('glossary'); (await importOnce('./glossary_settings.js')).openGlossary(ctx, word.id); }; card.append(list);
     const close = el('button', 'btn btn-quiet glossary-close', 'Close'); close.type = 'button'; close.onclick = () => closeCard(true); card.append(close);
-    card.onpointerenter = () => clearTimeout(closeTimer); card.onpointerleave = laterClose; card.onfocusin = () => clearTimeout(closeTimer); card.onfocusout = e => { if (!card?.contains(e.relatedTarget)) laterClose(); };
+    card.onpointerenter = () => clearClose(); card.onpointerleave = laterClose; card.onfocusin = () => clearClose(); card.onfocusout = e => { if (!card?.contains(e.relatedTarget)) laterClose(); };
     // Forward Tab resumes the document order after the word. Preventing its
     // default after restoring the word would cycle through this card forever.
     card.onkeydown = e => { if (e.key !== 'Tab') return; const buttons = [...card.querySelectorAll('button')]; if (e.shiftKey && e.target === buttons[0]) { e.preventDefault(); closeCard(true); } else if (!e.shiftKey && e.target === buttons.at(-1)) { closeCard(true); } };
@@ -113,7 +114,7 @@ function draw(root, ctx, words, options) {
             }
             if (m.first) m.source.focusNode = focusNode;
             wordsOf.set(span, { word: m.word, ctx, focusNode, formText:m.formText });
-            span.onpointerenter = () => { clearTimeout(closeTimer); clearTimeout(openTimer); openTimer = setTimeout(() => showCard(span), 300); }; span.onpointerleave = laterClose;
+            span.onpointerenter = () => { clearClose(); clearTimeout(openTimer); openTimer = setTimeout(() => showCard(span), 300); }; span.onpointerleave = laterClose;
             span.onfocus = () => { if (!restoringFocus) showCard(span); }; span.onblur = e => { if (!card?.contains(e.relatedTarget)) laterClose(); };
             span.onclick = e => { if (isPhoneLayout()) { e.preventDefault(); e.stopPropagation(); showCard(span); } };
             span.onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey && card && anchor === span) { e.preventDefault(); card.querySelector('button')?.focus(); return; } if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); showCard(span); } };
@@ -157,13 +158,14 @@ export async function decorateGlossary(root, ctx, options = {}) {
         const active = document.activeElement;
         const focusedWord = [...root.querySelectorAll('.glossary-word')].find(n => n === active || wordsOf.get(n)?.focusNode === active);
         const focusInfo = wordsOf.get(focusedWord), cardInfo = root.contains(anchor) ? wordsOf.get(anchor) : null;
+        const pendingClose = closeTimer; // a real leave before the redraw still owns its close
         binding.observer.disconnect(); draw(root, ctx, words, options);
         const replacement = info => info && [...root.querySelectorAll('.glossary-word')].find(n => wordsOf.get(n)?.word.term === info.word.term && wordsOf.get(n)?.word.id === info.word.id);
         if (focusInfo) {
             const n = replacement(focusInfo), target = n && (wordsOf.get(n)?.focusNode || n);
             if (target) { restoringFocus = true; target.focus({ preventScroll: true }); restoringFocus = false; }
         }
-        if (cardInfo) { const next = replacement(cardInfo); if (next) { anchor = next; clearTimeout(closeTimer); } else closeCard(); }
+        if (cardInfo) { const next = replacement(cardInfo); if (next) { anchor = next; if (!pendingClose) clearClose(); else if (closeTimer !== pendingClose) laterClose(); } else closeCard(); }
         binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'open'] });
     };
     const opening = r => r.type === 'attributes' && r.target === root; // the row opened or closed (a phone marks an open row's words only): drawn again if that changes what is drawn
