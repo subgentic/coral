@@ -55,7 +55,7 @@ const BASE = require('./test_base').BASE;
     assert.equal(s2.cli_path_claude, EXE1, 'and the other is untouched');
     console.log('PASS a Save before the dialog is filled does not clear the CLI paths');
   } finally {
-    require('node:fs').rmSync(FIXTURES, { recursive: true, force: true });
+    require('./helpers/cli_fixture').removeFixtureDir(FIXTURES);
     try {
       const back = {};
       for (const k of ['cli_path_claude', 'cli_path_codex']) back[k] = original[k] || '';
