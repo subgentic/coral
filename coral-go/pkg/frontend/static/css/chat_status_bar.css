@@ -71,8 +71,6 @@
 }
 @media (prefers-reduced-motion: reduce) { .chat-status-dot i { animation: none; opacity: 0.7; } }
 
-/* The turn's steps wait out of the chat while it works: the line says them (shown when the turn ends, or above a reply written mid-turn) */
-@media not all and (max-height: 500px) and (orientation: landscape) { #live-history-messages > .turn-live { display: none !important; } }
 
 /* Jump to latest floats over the chat, clear of the line (it took a 56 px lane from the chat before, which moved the text: task #26640) */
 .capture-wrapper.chat-mode .chat-jump-latest { bottom: calc(44px + 12px); }
