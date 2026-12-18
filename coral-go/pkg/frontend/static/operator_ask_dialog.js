@@ -49,7 +49,7 @@ const ownAction = () => { const b = { table: null }; document.dispatchEvent(new 
 export async function openAskDialog(a, onDone, runners = {}) {
     const missingCloudSource = isCloud() && !a.server;
     a = { ...a, server: a.server || LOCAL_SERVER }; // freeze the question's computer across navigation
-    const restoreRow = captureRowReturn(); // capture before optional modules load
+    const restoreRow = runners.restoreRow || captureRowReturn(); // capture before optional modules load; a row's Answer hands the return it took when pressed (task #27551)
     // Finish the title and picker before showModal centres the dialog. Late additions
     // moved the agent link away from a person's click (#20864). Failed optional loads
     // still allow a text reply, and a later open retries through importOnce.
