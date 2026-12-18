@@ -21,7 +21,7 @@ Two **optional** parts are in `parts` too, but the main promise never waits for 
 | `inboxListDrawn` | the Inbox's first folder list (the native Inbox) is drawn |
 | `hubFrameLoaded` | the Hub's own framed Inbox page (`iframe.inbox-frame`) fired its `load` event |
 
-`window.__coralReady.startup(...names)` resolves when just those parts are done (`startup()` with no names waits for the five required ones; an unknown name rejects). `window.__coralReady.liveListRendered()` resolves with the row count of the next agent-list draw, and `window.__coralReady.agentSelected(id)` when an agent's view has settled. Window events: `coral:ready`, `coral:live-list-rendered`, `coral:agent-view-ready`.
+`window.__coralReady.startup(...names)` resolves when just those parts are done (`startup()` with no names waits for the five required ones; an unknown name rejects). `window.__coralReady.liveListRendered()` resolves with the row count of the next agent-list draw, and `window.__coralReady.agentSelected(id)` when an agent's view has settled. Pass its session ID when names might collide. Window events: `coral:ready`, `coral:live-list-rendered`, `coral:agent-view-ready`.
 
 ### Guarantees
 
