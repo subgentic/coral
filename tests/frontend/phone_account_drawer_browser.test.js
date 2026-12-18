@@ -15,7 +15,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 560, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-        await ev(`window.switchNavTab('hub-inbox'); true`);
+        // Goals, not the Inbox's first folder: on a phone the Needs you ledger takes the account button out of its bar (needs_ledger.css, d-needs-ledger), so the bar had the button only until the ledger drew and a slow runner never saw it (flaky in the v2.1.51 gate, task #27742)
+        await Page.navigate({ url: BASE + '/inbox/goals' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         // the Inbox's own bar, not the Agents page's still on screen while the switch runs: a tap then went to a bar about to be repainted and opened nothing (after team_tasks_new_task, task #23041)
         await waitFor(`location.pathname.startsWith('/inbox') && !!document.querySelector('#top-phone-bar.phone-inbox-bar .phone-account-btn') && document.querySelector('#top-phone-bar .phone-account-btn').getClientRects().length > 0`, 'the Inbox\'s phone bar', 10000);
         await ev(framesJs(4));
