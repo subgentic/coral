@@ -37,7 +37,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
                     needsText: nt ? { text: nt.textContent, color: getComputedStyle(nt).color, weight: getComputedStyle(nt).fontWeight } : null, working: wk ? { text: wk.textContent, color: getComputedStyle(wk).color } : null,
                     muted: [...b.querySelectorAll('.pt-muted-seg')].map(e => getComputedStyle(e).color), pulse: b.querySelector('.phone-team-pulse').textContent }; };
             const tg = [...document.querySelectorAll('.phone-teams-toggle button')].find(b => b.getAttribute('aria-pressed') === 'true'), plus = document.querySelector('.phone-teams-tools button:last-child'), cap = document.querySelector('.phone-teams-section');
-            return { vw, rows: rows.map(one), warning: tok('--warning'), warningText: tok('--warning-text'), success: tok('--success'), successText: tok('--success-text'), muted: tok('--text-muted'), listPad: getComputedStyle(document.querySelector('.phone-teams-list')).paddingLeft,
+            return { vw, rows: rows.map(one), warning: tok('--warning'), warningText: tok('--warning-text'), success: tok('--success'), workingColor: tok('--working'), successText: tok('--success-text'), muted: tok('--text-muted'), listPad: getComputedStyle(document.querySelector('.phone-teams-list')).paddingLeft,
                 tabInk: getComputedStyle(tg, '::before').backgroundColor, human: tok('--chat-human-bg'), plusBg: getComputedStyle(plus).backgroundColor, plusColor: getComputedStyle(plus).color, text: tok('--text-primary'), capBorder: getComputedStyle(cap).borderBottomWidth, sr: document.documentElement.scrollWidth }; })()`);
         assert.equal(P.rows.length, 4, '390: three teams and a solo agent ' + JSON.stringify(P.rows));
         assert.equal(P.listPad, '0px', '390: the rows run edge to edge');
@@ -55,7 +55,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         assert.match(n.needsText.text, /^\d+ needs you$/, '390: plain "N needs you" text'); assert.equal(n.needsText.color, P.warningText, '390: in the amber text colour'); assert.ok(Number(n.needsText.weight) >= 600, '390: bold');
         assert.ok(!/needs you/.test(n.pulse.replace(n.needsText.text, '')), '390: the words are not said twice ' + n.pulse);
         assert.equal(working.length, 1, '390: one team is working ' + JSON.stringify(working.map(r => r.name)));
-        assert.equal(working[0].working.color, P.successText, '390: the working count is green'); assert.equal(working[0].dot[2], P.success, '390: a green dot');
+        assert.equal(working[0].working.color, P.workingColor, '390: the working count is blue (the approved Calm Tree list, task #27667)'); assert.equal(working[0].dot[2], P.success, '390: a green dot');
         for (const r of idle) { assert.equal(r.dot[2], 'rgba(0, 0, 0, 0)', `390 ${r.name}: an idle ring, not filled`); assert.equal(r.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', `390 ${r.name}: no rail`); assert.equal(r.needsText, null, `390 ${r.name}: no needs text`); }
         assert.equal(P.capBorder, '1px', '390: the section heads have a hairline'); assert.notEqual(P.tabInk, P.human, '390: the active tab is not blue'); assert.equal(P.plusBg, 'rgba(0, 0, 0, 0)', '390: the + is bare'); assert.equal(P.plusColor, P.text, '390: in the text colour');
         assert.ok(P.sr <= P.vw, '390: no sideways scroll');

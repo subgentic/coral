@@ -52,9 +52,11 @@ const BASE = require('./test_base').BASE;
             } else {
                 await waitFor(`document.querySelector('.phone-team-needs-text')?.textContent === '1 needs you'`, 'phone attention count');
                 const text = await ev(`document.querySelector('.phone-team-row').textContent`); // the row says "1 needs you" on its top line (task #26888), then the counts
-                if (!/1 needs you.*4\/6 working.*4 asleep/.test(text)) problems.push('390: phone counts must use six awake, four asleep: ' + text);
+                if (!/1 needs you.*4 working/.test(text)) problems.push('390: phone signal line names what needs you and what is working: ' + text);
                 await shot('390-team-counts');
-                await ev(`document.querySelector('.phone-team-row').click(); true`);
+                await ev(`(() => { const r = document.querySelector('.phone-team-row'); if (r.getAttribute('aria-expanded') !== 'true') r.click(); return true; })()`);
+                await waitFor(`!!document.querySelector('.phone-team-agents .phone-team-sheet-agent')`, 'the name opens the agents');
+                await ev(`document.querySelector('.phone-team-agents .phone-team-sheet-agent').click(); true`);
                 await waitFor(`!!document.querySelector('#phone-team-chat-identity')?.getClientRects().length`, 'phone team identity'); await ev(framesJs(4));
                 const v = await ev(`(() => { const e = document.querySelector('#phone-team-chat-identity strong'), b = e.getBoundingClientRect(); return { name: e.textContent, width: b.width, clipped: e.scrollWidth > e.clientWidth + 1, counts: document.querySelector('#phone-team-chat-identity small').textContent, sideways: document.documentElement.scrollWidth > innerWidth }; })()`);
                 measurements.push({ viewport: width, ...v });
