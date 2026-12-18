@@ -34,9 +34,6 @@ func TestUpsertFTSBatchEqualsUpsertFTSOneByOne(t *testing.T) {
 	ctx := context.Background()
 	words := []string{"alpha", "beta", "gamma", "delta", "parser", "indexer", "transcript", "window", "cursor", "budget"}
 	trials := 12
-	if testing.Short() {
-		trials = 4
-	}
 	floors := map[string]int{}
 	for trial := 0; trial < trials; trial++ {
 		rng := rand.New(rand.NewSource(int64(trial) + 1))

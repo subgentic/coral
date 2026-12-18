@@ -151,9 +151,6 @@ func pagesOf(t *testing.T, e *verEnv, p TaskQueryParams, shown func(string) stri
 // text), in the same order, page after page, with the total of every match on every page. Floors: every kind of outcome is reached.
 func TestTaskQueryTextAgreesWithAPlainReadOfTheTexts(t *testing.T) {
 	seeds := 4
-	if testing.Short() {
-		seeds = 2
-	}
 	floors := map[string]int{}
 	for seed := int64(1); seed <= int64(seeds); seed++ {
 		rng := rand.New(rand.NewSource(seed))
