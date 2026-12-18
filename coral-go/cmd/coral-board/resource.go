@@ -188,6 +188,7 @@ type resView struct {
 	Dirty           []resDirty `json:"dirty"`
 	Stats           *resStats  `json:"stats"`
 	Orphans         []resBusy  `json:"orphans"` // task #26883
+	Held            int        `json:"held"`
 	Holders         []resEntry `json:"holders"`
 	Queue           []resEntry `json:"queue"`
 }
@@ -337,7 +338,8 @@ func printResource(v resView, me string) {
 	if len(v.Members) > 0 {
 		where = " (pool of " + strings.Join(v.Members, ", ") + ")"
 	}
-	fmt.Printf("%s: %d of %d slot(s) held%s\n", plainText(v.Name), len(v.Holders), v.Slots, plainText(where))
+	held := max(v.Held, len(v.Holders)) // a pool counts the holds on its members too; an older server does not say
+	fmt.Printf("%s: %d of %d slot(s) held%s\n", plainText(v.Name), held, v.Slots, plainText(where))
 	for _, h := range v.Holders {
 		on := ""
 		if h.Machine != "" {

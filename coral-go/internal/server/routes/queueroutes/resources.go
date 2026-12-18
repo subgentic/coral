@@ -88,6 +88,7 @@ type resourceView struct {
 	HasPrelude bool   `json:"has_prelude,omitempty"` // what everyone else sees: that the box has one
 	// Cleanup (task #24838) is the line that runs when a slot goes back, and CleanupProposed an Orchestrator's text waiting for the Operator: shell text, so like the prelude only the Operator at this computer reads
 	// it; the others see that there is one. Dirty are the slots closed because their cleanup is running or failed.
+	Held            int         `json:"held"` // slots in use: a pool counts the holds on its members too (#27704)
 	Cleanup         string      `json:"cleanup,omitempty"`
 	CleanupProposed string      `json:"cleanup_proposed,omitempty"`
 	HasCleanup      bool        `json:"has_cleanup,omitempty"`
@@ -136,7 +137,7 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	for _, d := range st.Resource.Dirty {
 		dirty = append(dirty, dirtyView{Slot: d.Slot, Failed: d.Failed, Why: d.Why})
 	}
-	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Holders: []entryView{}, Queue: []entryView{}}
+	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Held: st.Held, Holders: []entryView{}, Queue: []entryView{}}
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
