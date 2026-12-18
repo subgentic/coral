@@ -310,9 +310,11 @@ func (o *IdentityObserver) Middleware(next http.Handler) http.Handler {
 				if only {
 					if orchestratorOwnBoardRoutes[r.Method+" "+route] && o.callerIsOrchestrator(r.Context(), owner) {
 						// A team's Orchestrator, for the members of its own board (#8558): the handler checks that the target is on that board.
+					} else if seatResourceRoutes[r.Method+" "+route] && o.callerIsResourceSeat(r, owner) {
+						// The team's Orchestrator seat, while the Operator's grant has the main switch and the resources setting on (task #27795): the handler checks the seat again and says each decision on its board.
 					} else {
 						o.refuse(w, http.StatusForbidden, "forbidden_for_agent",
-							"An agent can't "+operatorOnlyRoutes[r.Method+" "+route]+": that is for the Operator"+operatorOnlyWhere(r.Method+" "+route)+orchestratorOwnBoardWords(r.Method+" "+route))
+							"An agent can't "+operatorOnlyRoutes[r.Method+" "+route]+": that is for the Operator"+operatorOnlyWhere(r.Method+" "+route)+orchestratorOwnBoardWords(r.Method+" "+route)+seatResourceWords(r.Method+" "+route))
 						return
 					}
 				}
@@ -713,6 +715,19 @@ func acrossBoards(method, tail string) bool {
 }
 
 // callerIsOrchestrator reports whether the session's token belongs to an active registered orchestrator of the board it is subscribed to.
+// callerIsResourceSeat says whether the token's session is the Orchestrator seat of its team's grant with the main switch and the resources setting on (task #27795), as the resources handler's own
+// check does: an active subscription that may peek, the seat the Operator named, never a request through Coral Hub. Fail closed on every read error.
+func (o *IdentityObserver) callerIsResourceSeat(r *http.Request, owner *store.SessionTokenOwner) bool {
+	if o.bs == nil || owner == nil || owner.SessionID == "" || r.Header.Get(tunnel.ViaHeader) != "" {
+		return false
+	}
+	sub, err := o.bs.GetSubscriptionBySessionName(r.Context(), owner.SessionName)
+	if err != nil || sub == nil || sub.IsActive == 0 || sub.CanPeek == 0 {
+		return false
+	}
+	return o.bs.OrchSeatMayDefineResources(r.Context(), sub.Project, owner.SessionID)
+}
+
 func (o *IdentityObserver) callerIsOrchestrator(ctx context.Context, owner *store.SessionTokenOwner) bool {
 	if o.bs == nil || owner == nil {
 		return false

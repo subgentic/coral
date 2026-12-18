@@ -33,7 +33,8 @@ import (
 //   token-session    it reaches VerifiedSession (the token's session) but neither of those: read the handler
 //   unbound          it reaches none: the request names what it is about, nothing compares the caller
 //   inline           the handler is not a method of a known handler type
-// "operator-only" marks routes an agent token is refused (operatorOnlyRoutes).
+// "operator-only" marks routes an agent token is refused (operatorOnlyRoutes); "operator-or-seat" marks the ones of those the team's Orchestrator seat may
+// also use while the Operator's resources setting is on (seatResourceRoutes, task #27795).
 
 func parseRouterSource(t *testing.T) (*ast.File, *token.FileSet) {
 	t.Helper()
@@ -235,7 +236,11 @@ func routeBindings(t *testing.T) []string {
 					}
 				}
 				if _, ok := operatorOnlyRoutes[method+" "+path]; ok {
-					flags += " | operator-only"
+					if seatResourceRoutes[method+" "+path] {
+						flags += " | operator-or-seat"
+					} else {
+						flags += " | operator-only"
+					}
 				}
 				listed := strings.HasPrefix(path, "/api/board/") || strings.HasPrefix(path, "/api/agent/") || strings.HasPrefix(path, "/api/sessions/") ||
 					binding == "token-bound" || binding == "token-session"

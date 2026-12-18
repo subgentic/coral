@@ -78,7 +78,7 @@ func resourceCleanup(sub string, rest []string) {
 			return
 		}
 		if v.CleanupProposed == "" {
-			fmt.Fprintln(os.Stderr, "Nothing to approve: "+plainText(rest[0])+" has no cleanup proposal waiting (or you are not the Operator at this computer).")
+			fmt.Fprintln(os.Stderr, "Nothing to approve: "+plainText(rest[0])+" has no cleanup proposal waiting (or you are neither the Operator at this computer nor the team's Orchestrator seat).")
 			exitFn(1)
 			return
 		}

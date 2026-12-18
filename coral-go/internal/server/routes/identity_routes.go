@@ -809,6 +809,22 @@ func orchestratorOwnBoardWords(route string) string {
 	return ""
 }
 
+// seatResourceRoutes are operator-only routes that the team's Orchestrator seat may also use while the Operator's grant has the main switch and the resources setting on (task #27795, the Operator
+// 2026-12-18: "you should also be able to set all of the resource queue stuff up"): deciding another Orchestrator's proposed cleanup line of a resource. Any other agent keeps the 403, and through
+// Coral Hub they stay the computer owner's alone.
+var seatResourceRoutes = map[string]bool{
+	"POST /api/resources/{name}/cleanup/approve": true,
+	"POST /api/resources/{name}/cleanup/deny":    true,
+}
+
+// seatResourceWords is what an agent's refusal on such a route adds: the seat may use it while the Operator's resources setting is on.
+func seatResourceWords(route string) string {
+	if seatResourceRoutes[route] {
+		return "; the team's Orchestrator seat may, while the Operator's resources setting is on"
+	}
+	return ""
+}
+
 // dashboardOnlyRoutes are the operator-only routes the Operator can use only from the dashboard (the command line is refused too): their refusal of an agent says "the dashboard" and
 // no more, so an agent is not pointed at a way that does not work (#6495, QA's #6483).
 var dashboardOnlyRoutes = map[string]bool{

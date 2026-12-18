@@ -17,9 +17,9 @@ import (
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
-// Task #27682 (the Operator 2026-12-18: "you should also be able to set all of the resource queue stuff up"): the team's Orchestrator SEAT may set a resource's runner fact, prelude and
+// Task #27682 (the Operator 2026-12-18: "you should also be able to set all of the resource queue stuff up"): the team's Orchestrator SEAT may set a resource's runner fact and prelude and decide its
 // cleanup line, while the Operator's grant has the main switch and resources_enabled on (on by default). Every change it makes is said on its board. Any other agent, an Orchestrator that is not the seat,
-// and anything through the Hub are still refused. Approving or denying another Orchestrator's cleanup proposal stays the Operator's (task #27767).
+// and anything through the Hub are still refused.
 
 // doAs sends a request as an agent's verified token: the session's member name and its session id, as the identity layer sets them.
 func (g *resRig) doAs(member, sessionID, method, path string, body any, via bool) (int, map[string]any) {
@@ -90,26 +90,21 @@ func TestTheOrchestratorSeatMaySetRunnerPreludeAndCleanupAndTheBoardIsTold(t *te
 	require.Equal(t, 200, code, "and change the runner fact")
 	assert.Contains(t, g.boardText("alpha"), "changed resource epoch: runner yes -> no.")
 
-	// a proposal another Orchestrator made: the seat sees it, but deciding it stays the Operator's (task #27767)
+	// the seat decides a proposal another Orchestrator made
 	code, _ = g.doAs("Other Orchestrator", "seat-9", "PUT", "/api/resources/epoch", epochBox(map[string]any{"os": "linux", "runner": "no"}, map[string]any{"cleanup": "echo other"}), false)
 	require.Equal(t, 200, code)
 	st, _ = g.mgr.Queue().Status("epoch")
 	assert.Equal(t, "rm -rf /tmp/runs/*", st.Resource.Cleanup, "an Orchestrator that is not a seat only proposes")
 	_, seen := g.doAs("The Orchestrator", "seat-1", "GET", "/api/resources/epoch", nil, false)
-	assert.Equal(t, "echo other", seen["cleanup_proposed"], "the seat reads the waiting proposal: %v", seen)
+	assert.Equal(t, "echo other", seen["cleanup_proposed"], "the seat reads the proposal it may approve: %v", seen)
 	_, hidden := g.doAs("Plain Dev", "dev-1", "GET", "/api/resources/epoch", nil, false)
 	assert.Nil(t, hidden["cleanup_proposed"], "another agent does not: %v", hidden)
 	assert.Nil(t, hidden["prelude"], "nor the prelude")
-	for _, path := range []string{"/api/resources/epoch/cleanup/approve", "/api/resources/epoch/cleanup/deny"} {
-		code, out := g.doAs("The Orchestrator", "seat-1", "POST", path, map[string]any{"text": "echo other"}, false)
-		assert.Equal(t, 403, code, "the seat may not decide it: %s %v", path, out)
-		assert.Equal(t, "cleanup_operator_only", out["code"], path)
-	}
+	code, _ = g.doAs("The Orchestrator", "seat-1", "POST", "/api/resources/epoch/cleanup/approve", map[string]any{"text": "echo other"}, false)
+	require.Equal(t, 200, code, "the seat may approve it")
 	st, _ = g.mgr.Queue().Status("epoch")
-	assert.Equal(t, "rm -rf /tmp/runs/*", st.Resource.Cleanup, "the proposal is not approved")
-	assert.Equal(t, "echo other", st.Resource.CleanupProposed, "and still waits for the Operator")
-	assert.NotContains(t, g.boardText("alpha"), "cleanup approved")
-	assert.NotContains(t, g.boardText("alpha"), "cleanup proposal denied")
+	assert.Equal(t, "echo other", st.Resource.Cleanup)
+	assert.Contains(t, g.boardText("alpha"), "changed resource epoch: cleanup approved (10 characters).")
 }
 
 func TestOnlyTheSeatMaySetUpAResourceAndNeverThroughTheHub(t *testing.T) {

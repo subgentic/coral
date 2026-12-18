@@ -570,7 +570,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cleanup, propose := body.Cleanup, ""
-	if cleanup != "" && cleanup != old.Resource.Cleanup && !mayShell() { // another Orchestrator's cleanup is only a proposal: nothing runs until the Operator approves exactly this text (Needs you); approving stays the Operator's even with the seat's resources setting on (task #27767)
+	if cleanup != "" && cleanup != old.Resource.Cleanup && !mayShell() { // another Orchestrator's cleanup is only a proposal: nothing runs until the Operator, or the team's seat (task #27795), approves exactly this text
 		cleanup, propose = "", body.Cleanup
 	}
 	desc := cleanDescription(body.Description)
@@ -714,7 +714,7 @@ func operatorAtThisComputer(r *http.Request) bool {
 }
 
 // hidePrelude keeps a box's setup line (shell text) out of every view but the Operator's own: the others see only that there is one (task #24213, QA 2's SHOULD on #24199). The run that needs it asks for it with Prelude.
-// hideShell is hidePrelude for this handler's views: the Orchestrator seat that may set a box's shell text (task #27682) also reads it, including another Orchestrator's waiting proposal; approving or denying that proposal stays the Operator's (task #27767).
+// hideShell is hidePrelude for this handler's views: the Orchestrator seat that may set a box's shell text (task #27682) also reads it, including another Orchestrator's waiting proposal, so it can approve exactly the line it sees (task #27795).
 func (h *ResourcesHandler) hideShell(r *http.Request, views []resourceView) {
 	if !operatorAtThisComputer(r) && h.resourceSeat(r).ok {
 		return
@@ -930,12 +930,16 @@ func FinishedRunTextLog(resource string, exit *int, log string) string {
 	return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
 }
 
-// ApproveCleanup answers POST /api/resources/{name}/cleanup/approve {"text"}: the Operator's yes to an Orchestrator's proposed cleanup line, for exactly that text (a changed proposal is pending again). The
-// Operator at this computer only; never an agent, never a request through the Hub.
+// ApproveCleanup answers POST /api/resources/{name}/cleanup/approve {"text"}: the yes to an Orchestrator's proposed cleanup line, for exactly that text (a changed proposal is pending again). The Operator at
+// this computer, or the team's Orchestrator seat while the Operator's grant has the main switch and the resources setting on (task #27795: the identity layer lets only that seat through, see
+// seatResourceRoutes); never another agent, never a request through the Hub. The seat's decision is said on its board.
 func (h *ResourcesHandler) ApproveCleanup(w http.ResponseWriter, r *http.Request) {
+	var seat resourceSeat
 	if !operatorAtThisComputer(r) {
-		routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "a cleanup is shell text that Coral runs: only the Operator, at this computer, can approve it")
-		return
+		if seat = h.resourceSeat(r); !seat.ok {
+			routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "a cleanup is shell text that Coral runs: only the Operator, at this computer, or the team's Orchestrator seat while the Operator's resources setting is on, can approve it")
+			return
+		}
 	}
 	var body struct {
 		Text string `json:"text"`
@@ -947,18 +951,27 @@ func (h *ResourcesHandler) ApproveCleanup(w http.ResponseWriter, r *http.Request
 		h.fail(w, err)
 		return
 	}
+	if seat.ok {
+		h.sayResourceChange(r, seat, chi.URLParam(r, "name"), []string{fmt.Sprintf("cleanup approved (%d characters)", len(body.Text))})
+	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// DenyCleanup answers POST /api/resources/{name}/cleanup/deny: the Operator drops the waiting proposal.
+// DenyCleanup answers POST /api/resources/{name}/cleanup/deny: the Operator, or the seat as for ApproveCleanup, drops the waiting proposal.
 func (h *ResourcesHandler) DenyCleanup(w http.ResponseWriter, r *http.Request) {
+	var seat resourceSeat
 	if !operatorAtThisComputer(r) {
-		routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "only the Operator, at this computer, can decide a cleanup proposal")
-		return
+		if seat = h.resourceSeat(r); !seat.ok {
+			routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "only the Operator, at this computer, or the team's Orchestrator seat while the Operator's resources setting is on, can decide a cleanup proposal")
+			return
+		}
 	}
 	if err := h.M.Queue().DenyCleanup(chi.URLParam(r, "name")); err != nil {
 		h.fail(w, err)
 		return
+	}
+	if seat.ok {
+		h.sayResourceChange(r, seat, chi.URLParam(r, "name"), []string{"cleanup proposal denied"})
 	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

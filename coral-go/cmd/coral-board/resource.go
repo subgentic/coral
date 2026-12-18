@@ -48,7 +48,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
   resource remove <name>                          The Operator or an Orchestrator
   resource clean <name>                           Run the cleanup again for slots still closed after a failed one
-  resource approve-cleanup <name>                 The Operator, at this computer: approve the cleanup text an Orchestrator proposed (shown first); deny-cleanup drops it
+  resource approve-cleanup <name>                 The Operator, at this computer, or the team's Orchestrator seat: approve the cleanup text an Orchestrator proposed (shown first); deny-cleanup drops it
   resource move <entry-id> first|up|down          The Operator or an Orchestrator: reorder the line
   resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry
   resource spread [--since 4h] [--json]            Where the test commands ran, waits over 5 minutes while a capable box was free, and fallbacks after a setup fault
