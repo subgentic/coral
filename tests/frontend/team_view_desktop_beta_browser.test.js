@@ -25,7 +25,7 @@ const LONG_TEAM = 'platform-observability-and-release-engineering-team', LONG_AG
             document.querySelector('#live-sessions-list').closest('.sidebar-section').classList.remove('collapsed'); return true;
         })()`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 2`, 'two team rows', 6000);
-        for (let i = 0; i < 2; i++) { await ev(`(() => { const r = [...document.querySelectorAll('.desktop-team-row')].find(r => !r.querySelector('.desktop-team-agents') && !r.dataset.opened); if (r) { r.dataset.opened = 1; r.querySelector('[data-on-click="desktop-team-open"]').click(); } return true; })()`); await ev(framesJs(3)); }
+        for (let i = 0; i < 2; i++) { await ev(`(() => { const r = [...document.querySelectorAll('.desktop-team-row')].find(r => !r.querySelector('.desktop-team-agents') && !r.dataset.opened); if (r) { r.dataset.opened = 1; r.querySelector('[data-on-click="desktop-team-fold"]').click(); } return true; })()`); await ev(framesJs(3)); }
         await waitFor(`document.querySelectorAll('.desktop-team-agents').length === 2 && [...document.querySelectorAll('.desktop-team-agents .session-label-name')].some(n => /Security/.test(n.textContent))`, 'both teams open, the sleeping agents shown', 6000);
         await ev(framesJs(3));
         const close = async () => { await ev(`(() => { const b = document.querySelector('.sidebar-kebab-btn[aria-expanded="true"]'); if (b) b.click(); return true; })()`); await waitFor(`!document.querySelector('.sidebar-kebab-menu[style*="display: block"]')`, 'the menu closed', 3000); };

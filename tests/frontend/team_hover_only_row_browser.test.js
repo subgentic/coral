@@ -21,8 +21,10 @@ const { framesJs, coralReady } = require('./helpers/wait');
             document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); return true;
         })()`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && !/Loading/.test(document.querySelector('.desktop-team-pulse')?.textContent || 'Loading')`, 'the team row', 6000);
-        if (!(await ev(`!!document.querySelector('.desktop-team-agents')`))) await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click(); true`);
+        if (!(await ev(`!!document.querySelector('.desktop-team-agents')`))) await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(); true`);
         await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`, 'the open team', 5000);
+        await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li => /Reviewer/.test(li.textContent)).click(); true`); // select an agent with a real click (expanding no longer selects one)
+        await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item.active')`, 'a selected agent', 5000);
         await ev(framesJs(4));
         // Every painted box taller than a text line inside the list.
         const painted = `[...document.querySelectorAll('#live-sessions-list *')].filter(e => { const r = e.getBoundingClientRect(); return getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.height > 12 && r.width > 100 && !e.matches('.session-group-item.active::before'); }).map(e => e.tagName + '.' + String(e.className).split(' ').slice(0, 3).join('.'))`;

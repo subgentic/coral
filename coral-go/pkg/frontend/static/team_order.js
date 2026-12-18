@@ -62,7 +62,7 @@ export function mergeOrder(saved, shown) {
 export function shownKeys(root = liveListEl(), targetKey = '') {
     if (!root) return [];
     const pick = (sel, get) => [...root.querySelectorAll(sel)].map(get).filter(Boolean);
-    const view = pick('.desktop-team-row [data-on-click="desktop-team-open"]', e => e.dataset.team);
+    const view = pick('.desktop-team-row .desktop-team-toggle', e => e.dataset.team);
     if (view.length) return view;
     const folder = pick('[data-list="teams"] > .ir-row[data-team]', e => e.dataset.team);
     if (folder.length) return folder;
@@ -79,7 +79,7 @@ function focusMenuButton(key, source) {
         }
         const root = liveListEl();
         if (!root) return null;
-        const viewOpen = [...root.querySelectorAll('.desktop-team-row [data-on-click="desktop-team-open"]')].find(b => b.dataset.team === key);
+        const viewOpen = [...root.querySelectorAll('.desktop-team-row .desktop-team-toggle')].find(b => b.dataset.team === key);
         if (viewOpen) return { btn: viewOpen.closest('.desktop-team-row')?.querySelector('.desktop-team-tools .sidebar-kebab-btn') };
         const hdr = [...root.querySelectorAll('.session-group-header[data-group-name]')].find(h => h.dataset.groupName === key);
         if (hdr) return { btn: hdr.querySelector('.sidebar-kebab-btn') };
