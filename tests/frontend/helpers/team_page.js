@@ -73,13 +73,6 @@ async function openTeam(ev, waitFor, team) {
     if (teamsMode) {
         await waitFor(`[...document.querySelectorAll('.phone-team-row')].some(b => b.querySelector('strong')?.textContent === ${JSON.stringify(team)})`, 'the phone team card', 8000);
         await ev(`([...document.querySelectorAll('.phone-team-row')].find(b => b.querySelector('strong')?.textContent === ${JSON.stringify(team)})).closest('.phone-team-line').querySelector('.phone-team-open-page').click(); true`); // the row's icon opens the Team page (task #27667: the name only opens the agents)
-        // Teams without an Orchestrator already open their full page.
-        if (!await ev(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`)) {
-            await waitFor(`!!document.querySelector('[data-phone-team-roster]')`, 'the Orchestrator roster');
-            await ev(`document.querySelector('[data-phone-team-roster]').click(); true`);
-            await waitFor(`!!document.querySelector('.phone-team-sheet[open] .phone-team-full-page')`, 'the full Team page control');
-            await ev(`document.querySelector('.phone-team-full-page').click(); true`);
-        }
         await waitFor(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`, 'the full Team page', 6000);
         await goTab(ev, ms => new Promise(resolve => setTimeout(resolve, ms)), 'Goals');
         return;
