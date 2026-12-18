@@ -46,7 +46,8 @@
  .desktop-team-tools .desktop-team-fold { color: var(--text-muted); }
  @media (prefers-reduced-motion: reduce) { .desktop-team-line .desktop-team-open-page, .desktop-team-tools .group-kebab-btn { transition: none; } }
  .desktop-team-line button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
- .desktop-team-pulse-line { display: block; width: 100%; padding: 0; text-align: left; }
+ .desktop-team-pulse-line { display: block; width: 100%; padding: 0 0 0 21px; text-align: left; } /* the status line stays under the name: the 16 px glyph and its gap */
+ .desktop-team-glyph { flex: none; align-self: center; color: var(--text-muted); } /* the Teams glyph, muted like the row icons nearby, centred on the name's line (task #27802) */
  .desktop-team-line small { display: block; color: var(--text-muted); font-size: var(--fs-meta); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
  .desktop-team-menu-page { font-weight: var(--fw-strong); color: var(--link-text); }
  .desktop-team-menu-page .material-icons { font-size: var(--fs-lg); vertical-align: -2px; }

@@ -37,6 +37,12 @@ const { framesJs, coralReady } = require('./helpers/wait');
         const head = await ev(painted);
         assert.equal(head.length, 1, 'hovering the team header lights the header only ' + JSON.stringify(head));
         assert.match(head[0], /desktop-team-line/);
+        // The team name carries the Teams glyph: 16 px, muted, hidden from a screen reader; the status line stays under the name.
+        const g = await ev(`(() => { const l = document.querySelector('.desktop-team-line'), i = l.querySelector('.desktop-team-glyph'), n = l.querySelector('.desktop-team-toggle strong'), p = l.querySelector('.desktop-team-pulse'), ir = i.getBoundingClientRect(), nr = n.getBoundingClientRect(), pr = p.getBoundingClientRect();
+            return { w: Math.round(ir.width), h: Math.round(ir.height), hidden: i.getAttribute('aria-hidden'), color: getComputedStyle(i).color, muted: getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim(), nameLeft: Math.round(nr.left), pulseLeft: Math.round(pr.left), before: ir.right <= nr.left, midGap: Math.abs((ir.top + ir.height / 2) - (nr.top + nr.height / 2)) }; })()`);
+        assert.ok(g.w === 16 && g.h === 16 && g.hidden === 'true' && g.before, 'a 16 px aria-hidden glyph left of the name ' + JSON.stringify(g));
+        assert.equal(g.pulseLeft, g.nameLeft, 'the status line is indented to the name ' + JSON.stringify(g));
+        assert.ok(g.midGap <= 4, 'the glyph sits on the name\'s line ' + JSON.stringify(g));
         const edge = await ev(`(() => { const a = document.querySelector('.desktop-team-agents .session-group-item.active'); return a && getComputedStyle(a, '::before').width; })()`);
         assert.equal(edge, '2.5px', 'the selected agent keeps its blue edge ' + edge);
     } finally { await client.close(); }
