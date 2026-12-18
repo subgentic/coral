@@ -313,7 +313,7 @@ func (h *Hook) sweepHands() {
 					h.hand[k] = b
 				}
 				if now.Sub(held.Granted) <= remoteCap {
-					_, _ = h.m.Queue().Renew(k.resource, k.agent)
+					_, _, _ = h.m.Queue().RenewIfLow(k.resource, k.agent) // not a write per sweep while most of the lease is left (#27814)
 				}
 				continue
 			}
@@ -550,7 +550,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 				ah.granted = mine.Granted
 			}
 			ah.window = time.Time{}
-			_, _ = h.m.Queue().Renew(res.Key, agent)
+			_, _, _ = h.m.Queue().RenewIfLow(res.Key, agent)
 		} // an explicit claim keeps its slot until the agent releases it: nothing to track
 		return "", localRun(command, canRewriteTimeout)
 	}
@@ -612,7 +612,7 @@ func (h *Hook) runThereLocked(res resourcequeue.Resource, ah *autoHold, agent, s
 	if ah.granted.IsZero() {
 		ah.granted = h.o.Now()
 	}
-	_, _ = h.m.Queue().Renew(res.Key, agent)
+	_, _, _ = h.m.Queue().RenewIfLow(res.Key, agent)
 	h.event(HookEvent{Kind: "ran_there", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
 }
 
@@ -678,7 +678,7 @@ func (h *Hook) attachHeavyRun(session, agent, toolUseID string) {
 			ah.session = session
 			ah.remote = true
 			ah.window = time.Time{}
-			_, _ = h.m.Queue().Renew(k.resource, k.agent)
+			_, _, _ = h.m.Queue().RenewIfLow(k.resource, k.agent)
 		}
 	}
 }
