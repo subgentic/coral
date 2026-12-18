@@ -42,7 +42,8 @@ type HealthNudges struct {
 	// heldDrafts: since when each session's automated input waits behind text in its input box that isn't Coral's (#247).
 	heldDrafts func() map[string]time.Time
 	// limit says whether a live agent is stopped by a usage limit; nothing is typed to one (#9267). nil: nothing is.
-	limit func(ctx context.Context, a AgentInfo) (resets time.Duration, blocked bool)
+	limit  func(ctx context.Context, a AgentInfo) (resets time.Duration, blocked bool)
+	prompt func(ctx context.Context, a AgentInfo) string // the kind of Operator-only prompt open on an agent's screen, "" for none; nil: none is read (health_operator_prompt.go)
 
 	// goalDoneQuiet reads the quiet period a goal whose tasks are all done waits for before it is the Operator's item (goal_done_quiet_minutes, #12161); nil: 15 minutes.
 	goalDoneQuiet func(ctx context.Context) time.Duration
@@ -100,7 +101,8 @@ func NewHealthNudges(bs *board.Store, ts *store.TaskStore, rt AgentRuntime, disc
 		Interval: 5 * time.Minute, TeamBudget: 20, heldDialogs: ptymanager.SkippedAtPrompt, heldDrafts: ptymanager.SkippedAtDraft,
 	}
 	h.signal = hookSignal(ts)
-	h.limit = screenLimit(rt)
+	h.prompt = screenOperatorPrompt(rt)
+	h.limit = blockedOrAtPrompt(screenLimit(rt), h.prompt) // nothing automatic is typed into a prompt only the Operator may answer (task #27280)
 	h.deliver = func(ctx context.Context, a AgentInfo, _ string, text string) error {
 		_, err := deliverAutomated(ctx, h.runtime, h.logger, naming.SessionName(a.AgentType, a.SessionID), a.AgentType, a.SessionID, board.OneLine(text), "health nudge", false, false)
 		return err
@@ -316,6 +318,10 @@ func (r *healthRun) statusNudges(ctx context.Context, sub board.Subscriber, a Ag
 		return
 	}
 	for _, t := range mine {
+		if h.prompt != nil && h.prompt(ctx, a) != "" { // held at a prompt only the Operator answers: not silent, so no nudge and no "silent" escalation; its counter starts over when it is gone (task #27280)
+			h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, fmt.Sprint(t.ID))
+			continue
+		}
 		if r.taskWaits[t.ID] || r.waiting[sub.SubscriberID] { // a plain coral-board wait counts too: the agent stopped on purpose, its wait has rules of its own (task #26727)
 			h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, fmt.Sprint(t.ID)) // it waits on someone: no nudge, and none carried over to when the wait ends
 			continue
