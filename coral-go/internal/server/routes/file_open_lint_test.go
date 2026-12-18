@@ -74,7 +74,7 @@ var reviewedFileOpens = map[string]string{
 	"uiroutes/themes.go:ThemesHandler.SaveTheme:WriteFile":                    "safeNameRE",
 	"uiroutes/themes.go:ThemesHandler.SeedBundledThemes:ReadFile":             "the embedded bundled themes",
 	"uiroutes/themes.go:ThemesHandler.SeedBundledThemes:WriteFile":            "the bundled theme names, into the server's themes folder",
-	"uploads.go:UploadFile:WriteFile":                                         "a random hex prefix + filepath.Base of the name, an extension allowlist",
+	"uploads.go:UploadFile:WriteFile":                                         "a random hex prefix + sanitized basename validated by safefs.CheckName, 0o600, 20 MB cap, eviction; GET /api/upload/{name} serves only sniffed PNG/JPEG/GIF/WebP",
 	"workflow.go:stepFileType:Open":                                           "a workflow step file: Clean + prefix check, realPath + within, sensitivePath",
 	"shared_images.go:readUploadRecord:ReadFile":                              "uploads/<uploadsDir(session): a safe id>/<64 lower-case hex>.json, a record the server wrote (#5284)",
 	"dropbox_backup.go:DropboxBackup.readObject:OpenNoFollow":                 "artifacts/objects/<64-hex digest of an outbox row the server wrote>: opened once without following a link, a regular file, capped, and its SHA-256 checked against the digest (#14655, #14691)",
