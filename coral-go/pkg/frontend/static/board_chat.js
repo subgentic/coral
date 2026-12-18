@@ -108,7 +108,8 @@ function _readingRow(el) {
         if (b.top >= top) return place;
         // A pending picture below the reading position moves the next post, but the text
         // above the picture stays with this post. Once past the picture, hold the next post.
-        for (const img of r.querySelectorAll('.mb-message-body img')) {
+        // Attached thumbnails sit outside the message body.
+        for (const img of r.querySelectorAll('img')) {
             if (!img.complete && img.getClientRects().length && img.getBoundingClientRect().top >= top) return place;
         }
         clipped = place; // A tall post may fill the entire view.
