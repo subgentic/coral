@@ -1551,14 +1551,14 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 }
 .chat-bubble.human > .message-time { right: calc(var(--chat-ib) + 10px); }
 .chat-prose.chat-messages .chat-bubble > .message-time { top: 100%; margin-top: 1px; right: calc(2 * var(--chat-ib) + 6px); }
-.chat-prose.chat-messages .chat-bubble.human > .message-time { right: calc(var(--chat-ib) - 2px); }
+.chat-prose.chat-messages .chat-bubble.human > .message-time { right: calc(2 * var(--chat-ib) + 4px); } /* left of the menu, which is left of Save (task #27677: the time sat under the menu's three dots) */
 .chat-bubble:hover > .message-time,
 .chat-bubble:focus-within > .message-time { opacity: 1; }
 @media (hover: none) {
     .chat-bubble > .message-time { opacity: 1; min-height: 44px; right: 102px; }
     .chat-bubble.human > .message-time { right: 54px; }
     .chat-prose.chat-messages .chat-bubble > .message-time { right: 92px; }
-    .chat-prose.chat-messages .chat-bubble.human > .message-time { right: 44px; }
+    .chat-prose.chat-messages .chat-bubble.human > .message-time { right: calc(2 * var(--chat-ib) + 4px); } /* beside the menu, as on a desktop (task #27677) */
 }
 /* Only a coarse pointer reserves a touch-sized slot for Copy. A desktop without hover still uses the dense buttons (#27060). */
 @media (pointer: coarse) {
@@ -1581,7 +1581,7 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 /* The menu of a message the person sent (#10159): a three-dots button left of Save for later, shown on hover and focus, always on touch; the menu is one element placed beside it. */
 .chat-bubble button.chat-msg-menu-btn { position: absolute; top: 6px; right: 34px; margin: 0; opacity: 0; }
 .chat-bubble:hover .chat-msg-menu-btn, .chat-bubble .chat-msg-menu-btn:focus-visible, .chat-bubble .chat-msg-menu-btn[aria-expanded="true"] { opacity: 1; }
-.chat-prose.chat-messages .chat-bubble.human .chat-msg-menu-btn { top: 100%; margin-top: -2px; right: 20px; }
+.chat-prose.chat-messages .chat-bubble.human .chat-msg-menu-btn { top: 100%; margin-top: -2px; right: var(--chat-ib); } /* one button left of Save (right: -4px), 4 px apart, at any text size */
 @media (hover: none) { .chat-bubble button.chat-msg-menu-btn { opacity: 1; } }
 .chat-bubble.assistant button.chat-msg-menu-btn { right: calc(2 * var(--chat-ib) + 14px); } /* a reply has Copy, then Save, then the menu (#10540); the time moves one button over */
 .chat-bubble.assistant > .message-time { right: calc(3 * var(--chat-ib) + 18px); }
