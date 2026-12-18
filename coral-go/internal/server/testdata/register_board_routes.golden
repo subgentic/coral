@@ -2,6 +2,8 @@ DELETE /api/board/remotes | (*BoardRemotesHandler).RemoveSubscription-fm
 DELETE /api/board/{project} | (*BoardHandler).DeleteBoard-fm
 DELETE /api/board/{project}/archive | (*SessionsHandler).RestoreTeam-fm
 DELETE /api/board/{project}/artifacts/{id}/review | (*BoardHandler).UnmarkArtifactForReview-fm
+DELETE /api/board/{project}/automation-jobs/{id} | (*BoardHandler).DeleteGrantedJob-fm
+DELETE /api/board/{project}/automation-workflows/{id} | (*BoardHandler).DeleteGrantedWorkflow-fm
 DELETE /api/board/{project}/automations/{name} | (*BoardHandler).DeleteAutomationRoute-fm
 DELETE /api/board/{project}/cross-team-links | (*BoardHandler).RemoveLocalLinks-fm
 DELETE /api/board/{project}/glossary/{id} | github.com/subgentic/coral/internal/server/routes/uiroutes.(*GlossaryHandler).Remove-fm
@@ -28,6 +30,12 @@ GET /api/board/{project} | (*BoardHandler).GetBoardInfo-fm
 GET /api/board/{project}/artifacts | (*BoardHandler).ListTeamArtifacts-fm
 GET /api/board/{project}/artifacts/{digest}/edit | (*BoardHandler).GetArtifactEdit-fm
 GET /api/board/{project}/artifacts/{digest}/edit/send | (*SessionsHandler).getEditSend-fm
+GET /api/board/{project}/automation-jobs | (*BoardHandler).GrantedJobs-fm
+GET /api/board/{project}/automation-jobs/{id} | (*BoardHandler).GrantedJob-fm
+GET /api/board/{project}/automation-jobs/{id}/runs | (*BoardHandler).GrantedJobRuns-fm
+GET /api/board/{project}/automation-workflows | (*BoardHandler).GrantedWorkflows-fm
+GET /api/board/{project}/automation-workflows/{id} | (*BoardHandler).GrantedWorkflow-fm
+GET /api/board/{project}/automation-workflows/{id}/runs | (*BoardHandler).GrantedWorkflowRuns-fm
 GET /api/board/{project}/automations | (*BoardHandler).ListAutomationsRoute-fm
 GET /api/board/{project}/automations/{name} | (*BoardHandler).GetAutomationRoute-fm
 GET /api/board/{project}/branches | (*SessionsHandler).TeamBranches-fm
@@ -111,6 +119,11 @@ POST /api/board/{project}/asks/{messageID}/answer | (*BoardHandler).AnswerOperat
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim | (*BoardHandler).ClaimAskButton-fm
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle | (*BoardHandler).SettleAskButton-fm
 POST /api/board/{project}/asks/{messageID}/close | (*BoardHandler).CloseAsk-fm
+POST /api/board/{project}/automation-jobs | (*BoardHandler).CreateGrantedJob-fm
+POST /api/board/{project}/automation-jobs/{id}/run | (*BoardHandler).RunGrantedJob-fm
+POST /api/board/{project}/automation-jobs/{id}/toggle | (*BoardHandler).ToggleGrantedJob-fm
+POST /api/board/{project}/automation-workflows | (*BoardHandler).CreateGrantedWorkflow-fm
+POST /api/board/{project}/automation-workflows/{id}/run | (*BoardHandler).RunGrantedWorkflow-fm
 POST /api/board/{project}/automation/post | (*BoardHandler).PostAutomation-fm
 POST /api/board/{project}/automations | (*BoardHandler).ProposeAutomationRoute-fm
 POST /api/board/{project}/automations/{name}/disable | (*BoardHandler).DisableAutomationRoute-fm
@@ -191,6 +204,8 @@ POST /api/tasks/run | (*TasksHandler).SubmitTask-fm
 POST /api/tasks/runs/{runID}/kill | (*TasksHandler).KillTask-fm
 PUT /api/board/{project}/artifacts/{id}/review | (*BoardHandler).MarkArtifactForReview-fm
 PUT /api/board/{project}/artifacts/{id}/tags | (*BoardHandler).SetArtifactTags-fm
+PUT /api/board/{project}/automation-jobs/{id} | (*BoardHandler).ChangeGrantedJob-fm
+PUT /api/board/{project}/automation-workflows/{id} | (*BoardHandler).ChangeGrantedWorkflow-fm
 PUT /api/board/{project}/automations/{name} | (*BoardHandler).ChangeAutomationRoute-fm
 PUT /api/board/{project}/glossary/{id} | github.com/subgentic/coral/internal/server/routes/uiroutes.(*GlossaryHandler).Edit-fm
 PUT /api/board/{project}/guide-roster | (*BoardHandler).GuideRoster-fm

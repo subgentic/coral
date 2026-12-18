@@ -18,7 +18,7 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
     const settle = (ms, quietMs = 120) => require('./helpers/wait').settle(ev, ms, quietMs);
     const board = (p, method, body) => ev(`fetch('/api/board/${TEAM}${p}', { method: '${method}', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then(r => ({ status: r.status }))`);
     // The layer: grant (the answer to GET orchestrator-grant, or a refusal), log, puts (every PUT body) and the answer to the next PUT.
-    const layer = () => ev(`(() => { if (!window.__realFetch) window.__realFetch = window.fetch; const R = window.__realFetch; window.__og = { grant: { status: 200, body: { project: '${TEAM}', enabled: false, teams_enabled: false, max_teams: 2, max_per_hour: 10, max_live: 8, idle_minutes: 5 } }, log: [], puts: [], putAnswer: null };
+    const layer = () => ev(`(() => { if (!window.__realFetch) window.__realFetch = window.fetch; const R = window.__realFetch; window.__og = { grant: { status: 200, body: { project: '${TEAM}', enabled: false, teams_enabled: false, max_teams: 2, automations_max: 10, automations_min_interval: 5, automations_shell_needs_approval: true, max_per_hour: 10, max_live: 8, idle_minutes: 5 } }, log: [], puts: [], putAnswer: null };
         const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { 'content-type': 'application/json' } }));
         window.fetch = (u, o = {}) => { const p = new URL(String(u && u.url || u), location.origin).pathname; const m = (o.method || 'GET').toUpperCase();
             if (p === '/api/board/${TEAM}/orchestrator-grant' && m === 'GET') return json(window.__og.grant.body, window.__og.grant.status);
@@ -79,7 +79,7 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
             await setNum('og_max_live', 12);
             await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await settle(400);
             const puts = await ev(`window.__og.puts`);
-            check(`${theme}: Save sends the whole grant and nothing else (no actor, no claim)`, puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify({ enabled: true, stop_enabled: false, teams_enabled: false, max_teams: 2, seat_session: SEAT, max_per_hour: 10, max_live: 12, idle_minutes: 5 }), JSON.stringify(puts));
+            check(`${theme}: Save sends the whole grant and nothing else (no actor, no claim)`, puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify({ enabled: true, stop_enabled: false, teams_enabled: false, max_teams: 2, automations_enabled: false, automations_max: 10, automations_min_interval: 5, automations_shell_needs_approval: true, seat_session: SEAT, max_per_hour: 10, max_live: 12, idle_minutes: 5 }), JSON.stringify(puts));
             check(`${theme}: the form shows what the server kept and is clean`, (await ev(`${q('input[name=og_max_live]')}.value`)) === '12' && (await ev(`document.querySelector('#team-settings-workspace .sv-save').disabled`)));
 
             // stop toggle: on (needs main switch), saves stop_enabled: true
@@ -96,6 +96,13 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
             await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await settle(400);
             const teamPuts = await ev(`window.__og.puts`);
             check(`${theme}: turning on Start new teams saves teams_enabled: true and the number`, teamPuts.length === 1 && teamPuts[0].teams_enabled === true && teamPuts[0].max_teams === 3, JSON.stringify(teamPuts));
+
+            // automations toggle (#27679): on (needs the main switch), saves automations_enabled: true
+            await ev(`window.__og.puts.length = 0; true`);
+            await ev(`${q('input[name=og_automations_enabled]')}.click(); true`); await settle(100);
+            await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await settle(400);
+            const autoPuts = await ev(`window.__og.puts`);
+            check(`${theme}: toggling automations on saves automations_enabled: true`, autoPuts.length === 1 && autoPuts[0].automations_enabled === true && autoPuts[0].enabled === true, JSON.stringify(autoPuts));
 
             // the server's refusal is said, the page stays dirty
             await ev(`window.__og.putAnswer = { status: 400, body: { error: 'seat_session must be a live agent seated on this board' } }; true`);

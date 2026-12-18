@@ -19,6 +19,8 @@ const teamAutomationUsage = `Usage: coral-board automation <command>
   disable <name>              Turn it off. (There is no command that turns one on: only the Operator's Approve does.)
   delete <name>               Remove it.
   run <name>                  One test run of an automation the Operator approved in its current version.
+  job ...                     Scheduled jobs you make yourself, when the Operator allows it (coral-board automation job --help).
+  workflow ...                Workflows you make yourself, when the Operator allows it (coral-board automation workflow --help).
 
 The file is {"name", "description", "steps":[{"name","type":"shell"|"agent","command"|"prompt", "continue_on_failure","timeout_s"}],
 "schedule":{"cron":"30 7 * * 1-5","timezone":"America/Chicago"} (optional), "max_duration_s"}. It runs in this team's own repo folder.
@@ -33,6 +35,10 @@ func cmdTeamAutomation(args []string) {
 			clierr.Exit1()
 		}
 		os.Exit(0)
+	}
+	if args[0] == "job" || args[0] == "workflow" {
+		cmdGrantedAutomation(args[0], args[1:])
+		return
 	}
 	st := loadState()
 	if st == nil {

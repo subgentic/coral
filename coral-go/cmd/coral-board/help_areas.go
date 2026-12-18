@@ -118,6 +118,7 @@ var boardAreas = []clihelp.Area{
 			`coral-board automation propose --file deps.json   # stored OFF; the Operator is asked`,
 			`coral-board automation list                       # state of each: pending, approved, changed, off`,
 			`coral-board automation run nightly-deps           # one test run of an approved one`,
+			`coral-board automation job add --name hourly-build --cron "0 * * * *" --prompt "build the dmg"   # your own job, when the Operator allows it`,
 		},
 		More: []string{"workflows"},
 	},

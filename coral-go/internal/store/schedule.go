@@ -29,8 +29,10 @@ type ScheduledJob struct {
 	JobType         string `db:"job_type" json:"job_type"`
 	WorkflowID      *int64 `db:"workflow_id" json:"workflow_id,omitempty"`
 	TeamName        string `db:"team_name" json:"team_name,omitempty"` // the team of a "knowledge" job (#13928); set when the job is made and never edited
-	CreatedAt       string `db:"created_at" json:"created_at"`
-	UpdatedAt       string `db:"updated_at" json:"updated_at"`
+	// MadeByTeam is the team whose Orchestrator made this job itself under the Operator's automations switch (#27679); "" for every other job. Read from granted_automations; the Automations page says "Made by the Orchestrator (team)".
+	MadeByTeam string `db:"-" json:"made_by_team,omitempty"`
+	CreatedAt  string `db:"created_at" json:"created_at"`
+	UpdatedAt  string `db:"updated_at" json:"updated_at"`
 	// PausedReason says why the scheduler paused the job itself; empty
 	// otherwise (#3171).
 	PausedReason string `db:"paused_reason" json:"paused_reason"`
@@ -177,6 +179,9 @@ func enabledValue(v interface{}) bool {
 // DeleteScheduledJob deletes a job (cascades to runs via FK).
 func (s *ScheduleStore) DeleteScheduledJob(ctx context.Context, jobID int64) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM scheduled_jobs WHERE id = ?", jobID)
+	if err == nil {
+		err = s.ClearGranted(ctx, GrantedJob, jobID)
+	}
 	return err
 }
 

@@ -205,6 +205,7 @@ function renderWorkflowDetail(wf, runs) {
         <div class="sched-header"><h2 class="wf-item-title" id="wf-title">${esc(wf.name)}</h2><button class="btn btn-primary" data-on-click="wf-trigger" data-workflow-id="${Number(wf.id)}"><span class="material-icons" style="font-size:var(--fs-lg)" aria-hidden="true">play_arrow</span> Run</button></div>
         <p class="item-meta wf-status-line">${esc(status)}</p>
         ${wf.description ? `<p class="wf-desc">${esc(wf.description)}</p>` : ''}
+        ${wf.made_by_team ? `<p class="wf-desc">Made by the Orchestrator (${esc(wf.made_by_team)}). You can edit or delete it.</p>` : ''}
         <dl class="facts wf-facts"></dl>
         ${lastHtml}
         <div class="wf-steps-section">
