@@ -22,6 +22,7 @@ const { coralReady } = require('./helpers/wait');
                 window.fetch = (u,o) => {
                     const p = new URL(String(u), location.origin).pathname;
                     seen.push(p);
+                    if (window.denySummary && p.endsWith('/token-usage/summary')) return Promise.resolve(Response.json({error:'owner_only'}, {status:403}));
                     if (p.endsWith('/token-usage/summary')) return Promise.resolve(new Response(JSON.stringify({
                         totals: { cost_usd:p.includes('/m2/') ? 92 : 41, num_requests:10 }, by_agent:[], by_provider:[], by_model:[]
                     }),{headers:{'Content-Type':'application/json'}}));
@@ -56,6 +57,27 @@ const { coralReady } = require('./helpers/wait');
             }
             await waitFor("document.querySelector('#cost-total-cost').textContent.includes('92')", 'second computer total after returning');
             await shot('overview');
+            // #27414. A grantee loses the picker, then returns to a single computer without reloading.
+            const layout = await ev(`(async () => {
+                const base = window.__coralStatic || '/static/';
+                const { _refreshCostDashboard } = await import(base + 'cost_dashboard.js');
+                const { state } = await import(base + 'state.js');
+                const snapshot = () => [
+                    !!document.getElementById('cost-computer-pick'),
+                    !!document.querySelector('.cost-header-actions.has-computer-picker'),
+                    document.getElementById('cost-dashboard-view').hidden
+                ];
+                const before = snapshot();
+                window.denySummary = true;
+                await _refreshCostDashboard({force:true});
+                const denied = snapshot();
+                window.denySummary = false;
+                state.servers = state.servers.filter(s => s.id === 'm2');
+                await _refreshCostDashboard({force:true});
+                return [before, denied, snapshot()];
+            })()`);
+            assert.deepEqual(layout, [[true, true, false], [false, false, true], [false, false, false]],
+                width + ' picker and header class clear together on owner-only and stay absent with one computer');
         }
         assert.deepEqual(issues, [], 'Computer directly left of Team and selection follows every tab');
     } finally { await client.close(); }
