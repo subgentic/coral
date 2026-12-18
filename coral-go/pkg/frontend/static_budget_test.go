@@ -67,7 +67,8 @@ const (
 	// #27328 embeds the approved 49 Person pages and compressed pictures. Measured first tree: 10,920,034 bytes; plus 64 KiB, rounded to KiB. Start-JS/CSS caps stay unchanged.
 	// #27342: held-note clearance on the gathered base measures 9,919,088 bytes;
 	// add 64 KiB rounded under the standing policy (Orchestrator 2026-12-17).
-	staticBudget = 10_986_496
+	// v2.1.51 gather (task #27689, standing OK for approved work, not the start-CSS cap): the merged picks put the tree at 11,039,538 bytes (53,042 over); plus 64 KiB.
+	staticBudget = 11_105_280
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.
