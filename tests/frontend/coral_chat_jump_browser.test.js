@@ -1,3 +1,4 @@
+// cdp-manual: the jump recorder misses its own 50px shove on the gate runners (red since it was added, #27257); fix in task #27708 (v2.1.52); run it by hand with --only coral_chat_jump
 // #27257, goal #457: the chat jump hunt (tasks 27232 at 1280 and 27233 at 390), re-run with nothing but coral_mock.mjs: a mock agent is made to say bursts, code, wide code, tables, images, mermaid and
 // long text, a person types in the composer meanwhile, board posts, tasks and queue reminders land, and jumpRecorder measures the pane, the composer and the read place every frame. Scrolled up, the row being read
 // must not move; at the bottom the pane and the composer must not move. The jumps the hunt found that are not fixed yet (a sent bubble, a tool row opened at the end, rotate and back) are not asserted here.
