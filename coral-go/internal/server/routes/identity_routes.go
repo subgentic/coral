@@ -645,6 +645,7 @@ var recordedAgentRoutes = map[string]string{
 	"POST /api/chief/triggers/{triggerID}/state":      "report a check trigger outcome",
 	"POST /api/sessions/launch":                       "launch an agent",
 	"POST /api/sessions/launch-team":                  "launch a team",
+	"POST /api/board/{project}/teams":                 "start a new team linked to its own",
 	"POST /api/board/{project}/workers/{name}/launch": "launch a worker the team approved",
 }
 

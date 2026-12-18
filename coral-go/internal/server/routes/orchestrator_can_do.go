@@ -29,10 +29,28 @@ type teamAbilities struct {
 	AgentType string   // the seat's own agent type: the team's
 	Model     string   // the seat's own model ("" when it runs on its CLI's default): the team's
 	Pool      []string // the team's reviewer pool (#17612): empty when the team has none
+	MayTeams  bool     // the grant's "Start new teams" switch is on (#27314); it counts only while MayLaunch is on
+	MaxTeams  int      // teams started by this one that may exist at once
 }
 
 // orchestratorAbilities is every setting that contributes a line, in the order the section lists them. A line is "" when the setting adds nothing.
-var orchestratorAbilities = []func(teamAbilities) string{launchAbility, stopAbility, restAbility, poolAbility}
+var orchestratorAbilities = []func(teamAbilities) string{launchAbility, teamsAbility, stopAbility, restAbility, poolAbility}
+
+// teamsAbility is the line for starting a linked team (#27314): the command when the switch is on. Off adds nothing: the launch line already sends the Orchestrator to the Operator for a new team.
+func teamsAbility(a teamAbilities) string {
+	if !a.MayLaunch || !a.MayTeams {
+		return ""
+	}
+	return fmt.Sprintf(`Starting a new team: when a job needs its own team, run coral-agent team launch <dir> --name "<team name>" --member Orchestrator --member "<Role>" --prompt "<its job, and that it reports to you>". A member is Role[:type[:model]]; exactly one is the Orchestrator, and it gets the prompt. At most %d teams you started can exist at once. The two Orchestrators can then message each other with coral-board send --board <team> "..."; only messages cross, not files. Its members get no more permissions than yours and count toward this team's agent limits, and it can't start agents or teams unless the Operator allows it. You can't stop it: the Operator stops and archives it.`, a.MaxTeams)
+}
+
+// teamsChangedLine is what the seat is told when the switch flips on its own: the line, or that it is off now.
+func teamsChangedLine(a teamAbilities) string {
+	if l := teamsAbility(a); l != "" {
+		return l
+	}
+	return "Starting a new team: the Operator has turned this off, so you can't start new teams now. Teams and links already made stay."
+}
 
 // stopAbility is the line for coral-board stop (#17348), which needs the main switch AND its own: with the main switch off the launch line already sends the Orchestrator to the Operator, so this adds nothing; with it
 // on, the command when stop is on and ask the Operator when it is off.
@@ -81,7 +99,11 @@ func launchAbility(a teamAbilities) string {
 		cmd += " --model " + shellWord(m)
 	}
 	cmd += ` --prompt "<its job>" --board ` + shellWord(promptValue(a.BoardID))
-	return "Adding a member: when your plan needs a role the team lacks, run " + cmd + ". Keep the type and model shown: they are the team's own. It starts with the team's permissions; to give it fewer, add --permission-mode and --allow or --deny, with the mode and capability names of a team file (more than your own is refused). If the name you want already belongs to an archived or sleeping member, do not start it on your own: ask the Operator whether to start that member or to pick another name, and launch only after they answer. Only the Operator starts or renames a team: your launch adds members to this team and is refused for any other (403), so when a new team is needed, ask the Operator. If the launch answers 409 name_archived, that name belongs to an archived member: after the Operator says so, start it with coral-board wake, or launch again with the suggested name. Then post one line naming who you added and why."
+	newTeam := "Only the Operator starts or renames a team: your launch adds members to this team and is refused for any other (403), so when a new team is needed, ask the Operator."
+	if a.MayTeams {
+		newTeam = "This command adds members to this team and is refused for any other (403); only the Operator renames a team. To start a new team, use the team command below."
+	}
+	return "Adding a member: when your plan needs a role the team lacks, run " + cmd + ". Keep the type and model shown: they are the team's own. It starts with the team's permissions; to give it fewer, add --permission-mode and --allow or --deny, with the mode and capability names of a team file (more than your own is refused). If the name you want already belongs to an archived or sleeping member, do not start it on your own: ask the Operator whether to start that member or to pick another name, and launch only after they answer. " + newTeam + " If the launch answers 409 name_archived, that name belongs to an archived member: after the Operator says so, start it with coral-board wake, or launch again with the suggested name. Then post one line naming who you added and why."
 }
 
 // orchestratorCanDo is the lines for a team's settings: settings in, lines out.
@@ -161,6 +183,7 @@ func BoardAbilitiesSection(bs *board.Store, ss *store.SessionStore) func(p agent
 		if bs != nil && p.BoardName != "" { // the stop switch and the reviewer pool, as they are now (#17710); a team being started has no row yet: stop is what the seed will write, on
 			if g, err := bs.GetOrchGrant(ctx, p.BoardName); err == nil {
 				a.MayStop = g.StopEnabled
+				a.MayTeams, a.MaxTeams = g.TeamsEnabled, g.MaxTeams
 				if _, starting := grantStarting.Load(p.BoardName); starting && g.SetAt == "" {
 					a.MayStop = true // a team the Operator is starting: no row yet, and the seed (SeedOrchGrant) writes stop ON right after the seat starts, so the first prompt says what the grant will be
 				}

@@ -28,7 +28,7 @@ const (
 )
 
 // needsYouKinds are the kinds an item can be (the keys of the answer's counts), the values ?kind= takes.
-var needsYouKinds = map[string]bool{"agent": true, "question": true, "wait": true, "proposal": true, "review": true, "goal_done": true, "skill": true, "device_key": true}
+var needsYouKinds = map[string]bool{"agent": true, "question": true, "wait": true, "proposal": true, "review": true, "goal_done": true, "skill": true, "device_key": true, "team_launch": true}
 
 // needsYouNotIncluded names what the Inbox counts that this read cannot see. A consumer must treat a word it does not know as informational (a later release may name more), never as an error: it means "this read does not cover that", not that the answer is invalid. A read that fails (refused, 404) is a different thing from an empty answer and must be shown as an incomplete list.
 var needsYouNotIncluded = []string{"failed_runs", "welcome"}
@@ -62,6 +62,7 @@ type NeedsYouItem struct {
 	Permission bool `json:"permission,omitempty"`
 	// Server: on an item a Hub read from one of its computers (#15380), the Hub's own id for that computer (never a name the computer chose); absent on this Coral's own items.
 	Server string `json:"server,omitempty"`
+	Detail string `json:"detail,omitempty"` // a team_launch item: the full folder, never cut, and whether another team works there (#27315)
 }
 
 // NeedsYouOption is one option of a dialog's menu: its number and its label.
@@ -166,6 +167,11 @@ func (h *BoardHandler) SetNeedsYouSkills(fn func(ctx context.Context) ([]NeedsYo
 // SetNeedsYouDeviceKeys tells the board how to list the device keys a signed message added or raised lately, so the owner sees each new key by its fingerprint. Nil: none.
 func (h *BoardHandler) SetNeedsYouDeviceKeys(fn func(ctx context.Context) ([]NeedsYouItem, error)) {
 	h.needsYouDeviceKeys = fn
+}
+
+// SetNeedsYouTeamLaunches tells the board how to list the teams a seat started lately, one notice each (#27315). Nil: none.
+func (h *BoardHandler) SetNeedsYouTeamLaunches(fn func(ctx context.Context) ([]NeedsYouItem, error)) {
+	h.needsYouTeamLaunches = fn
 }
 
 // SetAgentAsks tells the board how to list the open questions of single agents (#18106).
@@ -349,7 +355,7 @@ func (h *BoardHandler) NeedsYou(w http.ResponseWriter, r *http.Request) {
 	// ?kind=<kind> (#13834): only that kind's items are listed (count and counts stay the whole answer's, true), so a Hub's shell can read the skill rows without paging past newer questions. One of the kinds in counts; anything else is 400.
 	kind := r.URL.Query().Get("kind")
 	if kind != "" && !needsYouKinds[kind] {
-		errBadRequest(w, "kind is one of agent, question, wait, proposal, review, goal_done, skill, device_key")
+		errBadRequest(w, "kind is one of agent, question, wait, proposal, review, goal_done, skill, device_key, team_launch")
 		return
 	}
 	only := ""
@@ -719,6 +725,14 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, only string) (items []Ne
 	if h.needsYouDeviceKeys != nil && (only == "" || only == "device_key") { // a device key a signed message added or raised (#20515 M4)
 		if rows, err := h.needsYouDeviceKeys(ctx); err != nil {
 			unread = appendOnce(unread, "device_keys")
+		} else {
+			items = append(items, rows...)
+		}
+	}
+
+	if h.needsYouTeamLaunches != nil && !onlySkills { // a team an Orchestrator's seat started and linked (#27315)
+		if rows, err := h.needsYouTeamLaunches(ctx); err != nil {
+			unread = appendOnce(unread, "team_launches")
 		} else {
 			items = append(items, rows...)
 		}

@@ -401,6 +401,14 @@ func (s *Store) TeamParent(ctx context.Context, child string) (parent string, ok
 	return parent, err == nil, err
 }
 
+// TeamChildrenSince are the linked teams started at or after since, oldest first, archived ones left out.
+func (s *Store) TeamChildrenSince(ctx context.Context, since time.Time) ([]TeamChild, error) {
+	var rows []TeamChild
+	err := s.reader().SelectContext(ctx, &rows, `SELECT child, parent, seat_session, at FROM board_team_child
+		WHERE at >= ? AND child NOT IN (SELECT project FROM board_settings WHERE key = 'archived' AND value = 'true') ORDER BY at, child`, since.UTC().Format(timefmt.Layout))
+	return rows, err
+}
+
 // TeamChildren are the teams parent started, oldest first, archived ones included.
 func (s *Store) TeamChildren(ctx context.Context, parent string) ([]TeamChild, error) {
 	var rows []TeamChild

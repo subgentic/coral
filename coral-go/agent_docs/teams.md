@@ -638,6 +638,25 @@ error, the feedback identifies whether working mode, global health, or both
 failed. Reopen the dialog to inspect the persisted values. The first-claim
 snapshot rule applies only to working-mode guidance, not to the health switch.
 
+## An Orchestrator starts a linked team
+
+With **Start new teams** on (Team settings > Orchestrator access, off by default, only the Operator changes it, and only while the access itself is on), the seat the Operator named can start a new team that is linked to its own:
+
+```
+coral-agent team launch <dir> --name "Docs" \
+  --member Orchestrator --member "Writer:claude:sonnet" --prompt "Write the guide and report to us"
+```
+
+A member is `Role[:type[:model]]`; exactly one is the Orchestrator, and `--prompt` goes to it. Nothing else can be set: no flags, capabilities, tools, hooks, skills, presets, worktree or server.
+
+- **Folder:** any existing folder on this computer, except one that is inside, or contains, Coral's data folder or a `.coral`, agent CLI settings or sign-in folders in the home folder (`.claude`, `.codex`, `.gemini`, `.config`, `.local` and the like), key folders (`.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker`), Coral's program folders or system folders. The home folder itself is refused.
+- **Limits:** at most "Teams at once" (default 2, 1 to 5) teams started by this team and not archived; members get no more permissions than the Orchestrator and count against this team's live and hourly limits; the new team's own access is off.
+- **Link:** the two Orchestrators can message each other with `coral-board send --board <team>` (see [cross-team.md](cross-team.md)). Messages only: files also need both teams' file switches and files turned on for the link itself, which a launch leaves off: a send with a file is refused (`link_files_off`) until the Operator runs `coral-board link <team> <other>`.
+- **Stopping:** the Operator stops and archives the new team; archiving frees a place. The Orchestrator cannot stop it.
+- **Refusals:** `teams_switch_off`, `not_the_seat`, `team_roles_only` (403), `folder_refused` (400), `board_name_exists` (a name that is taken or archived) and `team_limit` (409). Not available through Coral Hub or a sign-in link.
+
+The route is `POST /api/board/{team}/teams` with `{"working_dir", "team_name", "members": [{"role", "agent_type", "model"}], "prompt"}`, for the seat's agent token only; an unknown field is refused.
+
 ## Limits (#4602)
 
 - **`POST /api/sessions/launch-team`** starts at most **32 agents** per request: more is `400 too_many_agents` (with `max`), before anything is created.

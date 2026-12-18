@@ -499,6 +499,7 @@ b POST /api/sessions/history/{sessionID}/resummarize
 b POST /api/sessions/history/{sessionID}/tags
 a POST /api/sessions/launch
 a POST /api/sessions/launch-team
+a POST /api/board/{project}/teams
 b POST /api/sessions/live/sleep-all
 b POST /api/sessions/live/sleep-gone
 b POST /api/sessions/live/team/{boardName}/kill

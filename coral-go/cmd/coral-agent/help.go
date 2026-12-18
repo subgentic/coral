@@ -11,7 +11,7 @@ import (
 
 // commands are the top-level commands main dispatches.
 var commands = map[string]bool{
-	"bind-codex": true, "ui": true, "launch": true, "artifact": true,
+	"bind-codex": true, "ui": true, "launch": true, "team": true, "artifact": true,
 	"task": true, "history": true, "search": true, "notify": true, "ask": true, "docs": true, "skills": true,
 }
 

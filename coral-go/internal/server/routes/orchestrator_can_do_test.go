@@ -354,3 +354,18 @@ func TestThePromptCarriesTheLinesTheEvalsFoundMissing(t *testing.T) {
 	assert.Contains(t, launch, "archived or sleeping member, do not start it on your own", "C7: a held name is a question for the Operator, not a launch")
 	assert.Contains(t, launch, "start that member or to pick another name")
 }
+
+// #27314: the seat is told how to start a linked team only while its switch and the main one are on, and the launch line then no longer sends it to the Operator for a new team.
+func TestTheCanDoSectionNamesTheTeamCommandOnlyWithTheSwitchOn(t *testing.T) {
+	on := canDoSection(orchestratorCanDo(teamAbilities{MayLaunch: true, MayTeams: true, MaxTeams: 3, BoardID: orchBoard, Dir: "/w", AgentType: "claude"}))
+	assert.Contains(t, on, "coral-agent team launch <dir>")
+	assert.Contains(t, on, "At most 3 teams")
+	assert.NotContains(t, on, "when a new team is needed, ask the Operator")
+	for name, a := range map[string]teamAbilities{
+		"the switch off":      {MayLaunch: true, BoardID: orchBoard, Dir: "/w", AgentType: "claude"},
+		"the main switch off": {MayTeams: true, MaxTeams: 2, BoardID: orchBoard},
+	} {
+		assert.NotContains(t, canDoSection(orchestratorCanDo(a)), "coral-agent team launch", name)
+	}
+	assert.Contains(t, teamsChangedLine(teamAbilities{MayLaunch: true}), "turned this off")
+}
