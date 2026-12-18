@@ -5,7 +5,7 @@ name: Release pre-run
 # without a built payload, so no gate or dry run ran it).
 #
 # Manual only (workflow_dispatch), like linux-runner-dryrun.yml: no secrets, no `release` environment, no upload, no
-# signing. Each macOS job does what release.yml's build-macos-arm64 and build-macos-amd64 do up to their payload smoke:
+# signing. Each macOS job does what release.yml's build-macos-arm64 and tmux-macos-amd64 (the x86_64 payload smoke; the amd64 programs are cross-built on arm64) do up to their payload smoke:
 # the same runners, the same setup-go-macos and bundled-tmux actions (the payload is restored from main's cache with its
 # attestation checked, as a release does, or built from source), and the same test.
 #
