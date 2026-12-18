@@ -3,11 +3,11 @@
 const { framesJs } = require('./wait');
 const BASE = require('../test_base').BASE;
 const CODES = { Enter: 13, Escape: 27, Tab: 9, ArrowDown: 40, ArrowUp: 38 };
-async function openTeams({ client, Page, Emulation, ev, waitFor, PRELOAD, install }, width = 1280) {
+async function openTeams({ client, Page, Emulation, ev, waitFor, PRELOAD, install }, width = 1280, view = 'teams') { // view 'agents': the same agents in the Agents view, for a check that a Teams-only change stays there
     await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
     await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: false });
     await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
-    await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); localStorage.setItem('coral-group-task', 'true'); return true; })()`);
+    await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', '${view}'); localStorage.setItem('coral-group-task', 'true'); return true; })()`);
     await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
     await ev(`(() => { window.__m.agents = {};
         const add = (name, team, orch, sleeping) => window.__m.add(name, name[0], 3, { board_project: team, display_name: name, board_is_orchestrator: orch, sleeping });
@@ -16,6 +16,7 @@ async function openTeams({ client, Page, Emulation, ev, waitFor, PRELOAD, instal
         T.state.liveSessions = Object.values(window.__m.agents).map((a, i) => ({ ...window.__m.entry(a), model: 'claude-opus-5-5', ...(/^(Alpha|Beta) Dev$/.test(a.name) ? { board_task: { id: i + 1, title: 'Fix thing ' + i, status: 'in_progress' } } : {}) }));
         T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
     await ev(`(() => { document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); return true; })()`); // the harness's Agents section starts folded
+    if (view !== 'teams') { await waitFor(`document.querySelectorAll('#live-sessions-list .status-head-toggle').length >= 2`, 'the Agents view headings at ' + width, 8000); await ev(framesJs(3)); return; }
     await waitFor(`document.querySelectorAll('.desktop-team-row').length === 2`, 'two team rows at ' + width, 8000);
     for (const t of ['alpha-team', 'beta-team']) {
         await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"][data-team="${t}"]').click(), true`);
