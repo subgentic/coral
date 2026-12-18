@@ -21,7 +21,7 @@
  .pt-working-count { color: var(--working, var(--accent)); font-weight: var(--fw-strong); }
  .desktop-team-pulse .pt-muted-seg, .desktop-team-pulse .pt-sep { color: var(--text-muted); }
  .desktop-team-pulse .pt-sep { opacity: .55; margin: 0 3px; }
- .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: 8px; min-width: 0; }
+ .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; }
  .desktop-team-row:not(.is-asleep) > .desktop-team-line:hover, .desktop-team-line:focus-within { background: var(--bg-hover); }
  .desktop-team-row.is-selected > .desktop-team-line { background: var(--bg-tertiary); }
  .desktop-team-line1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
