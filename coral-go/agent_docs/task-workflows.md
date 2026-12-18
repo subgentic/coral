@@ -110,10 +110,12 @@ are easy to miss:
   the authorized backend PATCH remains available to the orchestrator. Once
   execution has started, a linked task is usually safer than rewriting the
   dependency graph.
-- `submit-review` records a candidate while retaining the task and its active
-  slot. `release-review` releases that slot for another task; it does not
-  accept the candidate. Only evidence-backed completion establishes success,
-  and cancellation, reassignment, failure, or review pending are not success.
+- `submit-review` records a candidate, moves the task to `review_pending` (handed
+  to the Orchestrator or reviewers), and frees the author's active slot at once;
+  it does not accept the candidate. `release-review` remains only for legacy
+  pre-v1.4.56 candidates that stayed `in_progress`. Only evidence-backed
+  completion establishes success, and cancellation, reassignment, failure, or
+  review pending are not success.
 
 These are capabilities and judgment cues, not a mandatory process checklist.
 Board instructions also cannot override a provider or sandbox approval denial.
@@ -242,26 +244,25 @@ worker (or registered reviewer) can record a candidate on an in-progress task:
 
 ```sh
 coral-board task submit-review 101 --reason "Awaiting independent review" \
-  --message "Candidate ready" --outcome success --artifacts build-artifacts.json
+  --message "Candidate ready; Tests: go test ./... pass" --outcome success \
+  --artifacts build-artifacts.json
 ```
 
-The candidate is stored once in `workflow.completion_review`, including its
-submitter, timestamp, proposed outcome, reason and artifact manifest. This does
-**not** finish the task, free capacity or satisfy downstream dependencies.
-Submission cannot be repeated to overwrite the candidate. If the submission
-never reached Coral, it is not stored; external rejection causes are not inferred.
+*(Include a test-result line in `--message`, or pass `--no-tests "reason"` when no tests apply.)*
 
-A registered reviewer on that board (Orchestrator title or `can_peek` privilege)
-may then release the occupied slot:
+The candidate is stored in `workflow.completion_review`, including its
+submitter, timestamp, proposed outcome, reason and artifact manifest. On a team
+with an Orchestrator, `submit-review` transitions the task directly to
+`review_pending` and frees the author's active slot immediately so they can
+claim other eligible work; it does **not** finish the task or satisfy downstream
+dependencies. If the submission never reached Coral, it is not stored; external
+rejection causes are not inferred.
 
-```sh
-coral-board task release-review 101 --reason "Review continues; worker can proceed"
-```
-
-The task becomes `review_pending` and retains its owner, candidate and input
-history. Its former worker can claim other eligible work. Releasing does not
-fire a completion wait or accept an outcome. A bare Operator identity does not
-bypass the separate registered-reviewer requirement.
+*(Legacy pre-v1.4.56 tasks only: if an older in-progress task still holds a
+candidate without having moved to `review_pending`, a registered reviewer on
+that board — Orchestrator title or `can_peek` privilege — can release its slot
+with `coral-board task release-review 101 --reason "..."`. A bare Operator
+identity does not bypass that registered-reviewer requirement.)*
 
 The reviewer finishes with the ordinary command when review is actually done:
 
