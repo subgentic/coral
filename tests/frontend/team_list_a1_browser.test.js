@@ -60,7 +60,6 @@ const { framesJs, coralReady } = require('./helpers/wait');
         const hov = await ev(`(() => { const r = document.querySelector('${sel}'), m = r.querySelector('.row-pin-mark').getBoundingClientRect(), k = r.querySelector('.sidebar-kebab-btn').getBoundingClientRect(), t = r.querySelector('.session-time'), tr = t.getBoundingClientRect(), row = r.getBoundingClientRect();
             const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
             return { pinOpacity: Number(getComputedStyle(r.querySelector('.row-pin-mark')).opacity), pinColor: getComputedStyle(r.querySelector('.row-pin-mark')).color, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), pinOverKebab: hit(m, k), pinOverTime: getComputedStyle(t).visibility !== 'hidden' && hit(m, tr), pinInside: m.right <= row.right && m.left >= row.left, kebabInside: k.right <= row.right + 1 }; })()`);
-        console.log('HOV ' + JSON.stringify(hov).slice(0, 300));
         assert.equal(hov.pinOpacity, 1, 'under the mouse the pinned row shows its pin ' + JSON.stringify(hov));
         assert.equal(hov.pinOverKebab, false, 'the pin does not cover the ⋯ ' + JSON.stringify(hov));
         assert.equal(hov.pinOverTime, false, 'the pin does not cover the time ' + JSON.stringify(hov));
