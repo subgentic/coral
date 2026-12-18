@@ -528,6 +528,7 @@ func resourceClaim(rest []string) {
 	runID := ""
 	if *run {
 		runID = newRunID() // this run's own: a second run of the same agent on the resource shares the slot, and this one's end gives back only its share (#21790)
+		body["pattern"] = matchedRunPattern(rest[0], heavyRunCommand(cmdArgs))
 		body["run_id"] = runID
 		body["run_pid"] = os.Getpid() // if this process is killed, the server sees it gone and frees the run's share (#21800)
 	}
