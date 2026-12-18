@@ -189,7 +189,7 @@
 /* #27801: the pin is an Unpin button, separate from More's overlay. */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-action { z-index: 1; position: absolute; inset-inline-end: 38px; top: 4px; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; opacity: 0; visibility: hidden; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within) .row-pin-action { opacity: 1; visibility: visible; }
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-action .row-pin-mark { position: static; opacity: 1; pointer-events: none; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-action .row-pin-mark { position: static; opacity: inherit; pointer-events: none; }
 .row-pin-action:focus-visible { outline: 2px solid var(--accent); }
 @media (max-width: 767px), (pointer: coarse) {
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-action { position: relative; inset: auto; width: 44px; height: 44px; opacity: 1; visibility: visible; flex: none; }
