@@ -580,6 +580,9 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if drained != old.Resource.Drained {
+		h.announceDrain(r, name, drained)
+	}
 	st, _ := h.M.Queue().Status(name)
 	one := []resourceView{viewStatus(st)}
 	hidePrelude(r, one)
@@ -893,4 +896,30 @@ func (h *ResourcesHandler) Register(r chi.Router) {
 	r.Delete("/api/resources/{name}", h.Remove)
 	r.Post("/api/resources/entries/{id}/move", h.Move)
 	r.Delete("/api/resources/entries/{id}", h.Cancel)
+}
+
+// announceDrain attributes the notice to the verified session's subscription, never a board or name supplied in the body.
+func (h *ResourcesHandler) announceDrain(r *http.Request, box string, drained bool) {
+	actor := routekit.CallerActor(r)
+	who, project := "Operator", ""
+	if actor.Kind == routekit.ActorToken && h.Board != nil {
+		sub, err := h.Board.GetSubscriptionBySessionName(r.Context(), actor.Session)
+		if err != nil || sub == nil {
+			return
+		}
+		who, project = sub.SubscriberID, sub.Project
+	}
+	action := "undrained"
+	if drained {
+		action = "drained"
+	}
+	slog.Info("resource drain changed", "who", who, "board", project, "resource", box, "drained", drained)
+	// The Operator has no board subscription. Its changes remain in the system log.
+	if project == "" || h.Board == nil {
+		return
+	}
+	text := "[Coral] " + who + " " + action + " resource " + box + "."
+	if _, err := h.Board.PostSystemDefusedMessage(r.Context(), project, "Coral", text, nil); err != nil {
+		slog.Warn("resource drain notice not posted", "board", project, "error", err)
+	}
 }
