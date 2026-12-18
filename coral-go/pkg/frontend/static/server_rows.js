@@ -47,6 +47,14 @@ if (typeof document !== 'undefined') {
     // A click or tap outside an open server details closes it; a click inside leaves it open (#4062). The list's Display panel is an expander (display_panel.js) and stays as the person left it.
     // Capture phase, before any action redraws the list, so a click inside a row that gets replaced is still seen as inside.
     document.addEventListener('click', (e) => {
+        // Native toggle is queued later. A list redraw between this click and
+        // that event must already know the state the summary is about to set.
+        const summary = e.target.closest?.('summary');
+        const menu = summary?.closest('details[data-server-details]');
+        if (menu) {
+            if (menu.open) _openServerDetails.delete(menu.dataset.serverDetails);
+            else _openServerDetails.add(menu.dataset.serverDetails);
+        }
         for (const d of document.querySelectorAll('details[data-server-details][open]')) {
             if (!d.contains(e.target)) d.open = false;
         }
