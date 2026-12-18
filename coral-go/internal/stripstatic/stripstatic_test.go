@@ -301,3 +301,15 @@ func TestValidateAllowsOnlyThePrebuiltBundleBesidesStaticFiles(t *testing.T) {
 	require.NoError(t, os.WriteFile(outside, []byte("x"), 0o600))
 	assert.Error(t, Validate(writeOverlay(t, dir, map[string]string{js: jsTarget, prebuiltKey(abs): outside}), realStatic), "the prebuilt target must be inside the overlay's folder")
 }
+
+// The tree a release bundle is built from keeps its source, so the bundle's per-page split is read from the source, not the minified files (task #27737).
+func TestTheStrippedTreeKeepsItsSource(t *testing.T) {
+	var tree fs.FS = layered{base: fstest.MapFS{"a.js": {Data: []byte("export const a = 1;\n")}}, repl: map[string][]byte{"a.js": []byte("export const a=1;")}}
+	st, ok := tree.(frontend.SourceTree)
+	if !ok {
+		t.Fatal("the stripped tree is not a frontend.SourceTree: the release bundle would read its split from minified files")
+	}
+	if src, _ := fs.ReadFile(st.SourceFS(), "a.js"); string(src) != "export const a = 1;\n" {
+		t.Fatalf("SourceFS is not the source: %q", src)
+	}
+}
