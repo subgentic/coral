@@ -60,9 +60,9 @@ function members(t){return withNameTitles(()=>teamRows(t));} // its rows show a 
 function teamRows(t){
     const all=_sortByOrder(t.agents),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),visible=sorted.filter(inView),plainAsleep=sorted.filter(s=>!inView(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
     let html='';
-    if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
+    if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
     else{html+=openAsleep.map(renderRow).join('')+visible.map(renderRow).join('');}
-    return html+asleepFold(foldedAsleep,t)+(m?m.terminalGroup(all,t.key,l=>l.map(renderRow).join('')):all.filter(s=>s.agent_type==='terminal').map(renderRow).join('')); // terminals last, in their own group (task #27669)
+    return html+asleepFold(foldedAsleep,t)+(m?m.terminalGroup(all,t.key,l=>l.map(renderRow).join(''),t.name):all.filter(s=>s.agent_type==='terminal').map(renderRow).join('')); // terminals last, in their own group (task #27669)
 }
 export function syncDesktopTeams(rows=shown){shown=rows;const panel=document.getElementById('display-panel');if(panel&&!panel.querySelector('[data-desktop-view]')){const choice=document.createElement('div');choice.className='desktop-team-choice';choice.setAttribute('role','group');choice.setAttribute('aria-label','List view');choice.innerHTML='View <button type="button" data-on-click="desktop-team-view" data-desktop-view="agents">Agents</button><button type="button" data-on-click="desktop-team-view" data-desktop-view="teams">Teams</button>';panel.prepend(choice);}panel?.querySelectorAll('[data-desktop-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.desktopView===(enabled()?'teams':'agents'))));
  const list=liveListEl();if(!list)return;list.classList.toggle('desktop-teams-list',enabled());if(!enabled()){renderedHTML=null;syncHeader(null);return;}if(!activityReady()&&activityFailed){

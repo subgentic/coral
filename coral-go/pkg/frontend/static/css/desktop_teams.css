@@ -66,6 +66,7 @@
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle { gap: 6px; padding: 7px 8px 4px 10px; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle:hover { color: var(--text-primary); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .session-group-count { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); opacity: .85; font-variant-numeric: tabular-nums; }
+ #live-sessions-list .desktop-team-agents .sleeping-summary-row, #live-sessions-list .desktop-team-agents .sleeping-summary-row:hover { border-radius: 0; background: none; } /* a hairline as On a task / No task have, not a rounded box (task #27817, beta report M6); the words brighten under the mouse */
  @media (pointer: coarse) {
     :is(#live-sessions-list, #mobile-session-list) .desktop-team-agents .sleeping-summary-row .status-head-toggle { min-height: 44px; align-items: center; }
  }

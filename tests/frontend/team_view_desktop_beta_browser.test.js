@@ -36,6 +36,20 @@ const LONG_TEAM = 'platform-observability-and-release-engineering-team', LONG_AG
             const names = await ev(`(() => { const team = [...document.querySelectorAll('.desktop-team-head strong')].find(s => s.textContent === '${LONG_TEAM}'), agent = [...document.querySelectorAll('.desktop-team-agents .session-label-name')].find(s => /^Principal/.test(s.textContent)); return { team: team && [team.title, team.scrollWidth > team.clientWidth], agent: agent && [agent.title, (h => h.scrollWidth > h.clientWidth)(agent.querySelector('.sln-head') || agent)] }; })()`);
             assert.deepEqual(names.team, [LONG_TEAM, true], `${at}: the cut team name has its full name as a tooltip ` + JSON.stringify(names));
             assert.deepEqual(names.agent, [LONG_AGENT, true], `${at}: the cut agent name has its full name as a tooltip ` + JSON.stringify(names));
+            // M6: the Sleeping heading is a square hairline like On a task / No task, with no box under the mouse; each heading names its team.
+            const heads = await ev(`[...document.querySelectorAll('.desktop-team-row')].find(r => /atlas-team/.test(r.textContent)).querySelectorAll('.desktop-team-agents :is(.status-sub, .status-head)').length`);
+            assert.ok(heads >= 2, `${at}: atlas-team has its headings (${heads})`);
+            const sleep = await ev(`(() => { const s = document.querySelector('.desktop-team-agents .sleeping-summary-row'), c = getComputedStyle(s), other = getComputedStyle(document.querySelector('.desktop-team-agents .status-sub:not(.sleeping-summary-row)')); return { radius: c.borderRadius, top: c.borderTopWidth + ' ' + c.borderTopStyle, otherTop: other.borderTopWidth + ' ' + other.borderTopStyle, sides: [c.borderLeftWidth, c.borderRightWidth, c.borderBottomWidth] }; })()`);
+            assert.deepEqual([sleep.radius, sleep.top, sleep.sides], ['0px', sleep.otherTop, ['0px', '0px', '0px']], `${at}: Sleeping is a square hairline like the other headings ` + JSON.stringify(sleep));
+            const labels = await ev(`[...document.querySelectorAll('.desktop-team-agents .status-head-toggle')].map(b => b.getAttribute('aria-label'))`);
+            assert.ok(labels.includes('On a task 1 in atlas-team') && labels.includes('No task 3 in atlas-team') && labels.includes('Sleeping 2 in atlas-team'), `${at}: each heading names its team ` + JSON.stringify(labels));
+            if (theme === 'dark') { // under the mouse the Sleeping heading gets no rounded box
+                const { x, y } = await ev(`(() => { const r = document.querySelector('.desktop-team-agents .sleeping-summary-row').getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; })()`);
+                await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x, y }); await ev(framesJs(2));
+                const hov = await ev(`(() => { const c = getComputedStyle(document.querySelector('.desktop-team-agents .sleeping-summary-row')); return [c.backgroundColor, c.borderRadius]; })()`);
+                assert.deepEqual(hov, ['rgba(0, 0, 0, 0)', '0px'], `${at}: no box under the mouse ` + JSON.stringify(hov));
+                await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 900, y: 500 });
+            }
             // M3: the team menu has Sleep team (a moon) and Wake team (a sun); every label starts at one edge and none is cut.
             await ev(`document.querySelector('.desktop-team-row .group-kebab-btn').click(); true`);
             await waitFor(`!!document.querySelector('.sidebar-kebab-menu[style*="display: block"] [data-mode="wake"]')`, `${at}: the team menu with Sleep team and Wake team`, 4000);
@@ -59,5 +73,12 @@ const LONG_TEAM = 'platform-observability-and-release-engineering-team', LONG_AG
             await close();
             await shot(`team-view-desktop-${theme}-1280`);
         }
+        // The fixes stay in the Teams view (Operator: a UI ask is not widened to other views): in the Agents view a row has no name tooltip and a heading does not name its team.
+        await ev(`document.querySelector('.desktop-team-choice [data-desktop-view="agents"]').click(); true`);
+        await waitFor(`!document.querySelector('.desktop-team-row') && [...document.querySelectorAll('#live-sessions-list .session-label-name')].some(n => /Backend Dev/.test(n.textContent)) && !!document.querySelector('#live-sessions-list .status-sub .status-head-toggle')`, 'the Agents view with its team groups and their headings', 6000);
+        const plain = await ev(`({ rows: document.querySelectorAll('#live-sessions-list .session-label-name').length, titled: [...document.querySelectorAll('#live-sessions-list .session-label-name[title]')].map(n => n.title), heads: document.querySelectorAll('#live-sessions-list .status-sub .status-head-toggle').length, named: [...document.querySelectorAll('#live-sessions-list .status-sub .status-head-toggle[aria-label]')].map(b => b.getAttribute('aria-label')) })`);
+        assert.ok(plain.rows > 0 && plain.heads > 0, 'Agents view: rows and headings to check ' + JSON.stringify(plain));
+        assert.deepEqual(plain.titled, [], 'Agents view: no name tooltip on its rows');
+        assert.deepEqual(plain.named, [], 'Agents view: its On a task / No task headings do not name a team');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
