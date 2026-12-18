@@ -39,7 +39,7 @@ const PRETTY = '{\n  "name": "Coral",\n  "enabled": true,\n  "attempts": 12,\n  
     assert.deepEqual(anchored.orphan,[],'legacy and formatted selections both anchor');
     assert.equal(anchored.fresh,'"enabled": true');assert.ok(anchored.old.includes('\n'));
     // The real artifact-pane callback must not format before renderArtifact does.
-    await ev(`import(${MOD}+'artifact_viewer.js').then(v=>{v.closeArtifactViewer();window.__m.add('json-bot','A',4,{sleeping:false});return true;})`);
+    await ev(`(()=>{document.querySelector('.artifact-viewer-close').click();window.__m.add('json-bot','A',4,{sleeping:false});return true;})()`);
     await waitFor(`(window.__qaState.liveSessions||[]).some(s=>s.name==='json-bot')`,'JSON agent ready',10000);
     await ev(`window.selectLiveSession('json-bot','claude','json-bot-id','local');true`);
     await waitFor(`document.getElementById('terminal-header-label')?.textContent==='json-bot'`,'JSON agent selected',10000);
