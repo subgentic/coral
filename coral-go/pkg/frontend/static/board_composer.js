@@ -73,9 +73,15 @@ export async function postBoardMessage() {
             showToast(unknown ? OUTCOME_UNKNOWN_LINE : reason ? `Not posted: ${reason}` : `Not posted (HTTP ${resp.status}).`, true);
             return;
         }
+        const sent = await resp.json().catch(() => null);
+        // Draw the saved row first, without another network round trip, and let it paint before the clean-up:
+        // clearing the box (its input listeners) and placing the toast cost a frame each on a slow phone.
+        const list = () => document.getElementById('mb-messages');
+        const toLatest = () => { const l = list(); if (l) l.scrollTop = l.classList.contains('mb-table') ? 0 : l.scrollHeight; }; // the person's own message is the newest, and in view (#10088)
+        const drawn = bs.currentProject === project && input.isConnected && showPostedMessage(project, sent);
+        if (drawn) { toLatest(); await new Promise(r => setTimeout(r, 0)); } // a timer, not scheduler.yield: the row paints before the next step (as ask_ignore.js)
         // A late receipt still clears its unchanged words in the shared composer,
         // while a newer draft or another team's picture tray stays untouched.
-        const sent = await resp.json().catch(() => null);
         if (input.value.trim() === content) {
             input.value = '';
             input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -84,10 +90,9 @@ export async function postBoardMessage() {
         if (bs.currentProject === project) { bs._replyTo = null; setReplyStrip(input, null); }
         const resting = sent && Array.isArray(sent.asleep) ? sent.asleep.map(a => (a && typeof a.note === 'string' ? a.note : '')).filter(Boolean) : [];
         showToast(savedWords(sent, resting.length ? resting.slice(0, 3).join(' ') + (resting.length > 3 ? ` (and ${resting.length - 3} more)` : '') : 'Sent'), !!sent?.pictures_not_saved); // a send is always answered: the server's words for a recipient that will read it later, else 'Sent' (#15287)
-        if (bs.currentProject !== project || !input.isConnected) return;
-        // Draw the saved row without waiting for another network round trip.
-        if (!showPostedMessage(project, sent)) await _pollNewMessages();
-        const list = document.getElementById('mb-messages'); if (list) list.scrollTop = list.classList.contains('mb-table') ? 0 : list.scrollHeight; // the person's own message is the newest, and in view (#10088)
+        if (drawn || bs.currentProject !== project || !input.isConnected) return;
+        await _pollNewMessages(); // no saved row in the answer (or the board was still loading): read it
+        toLatest();
     } catch (e) {
         console.error('Failed to post message:', e); showToast(e.message || 'Message not sent. Your draft is still here.', true);
     }
