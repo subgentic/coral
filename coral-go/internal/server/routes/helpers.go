@@ -82,28 +82,35 @@ var debugEnabled = sync.OnceValue(func() bool {
 // being a symptom worth a log line. A variable so tests need not be slow.
 var slowRequestThreshold = 250 * time.Millisecond
 
-// slowLogEvery is how often one route may write a slow-request line: a hot route that is slow on every refresh
-// would otherwise fill coral.log (task #27649). The line says how many it left out.
-var slowLogEvery = 10 * time.Second
-
-var slowLog = struct {
+// slowLimiter lets one route write a slow-request line once in each window: a hot route that is slow on every
+// refresh would otherwise fill coral.log (task #27649). The line says how many it left out. The table holds one
+// entry for each route pattern, so it cannot grow with the traffic.
+type slowLimiter struct {
 	sync.Mutex
+	every   time.Duration
 	last    map[string]time.Time
 	skipped map[string]int
-}{last: map[string]time.Time{}, skipped: map[string]int{}}
+}
 
-// slowLogDue says whether a slow request of this route is logged now, and how many of its earlier ones were left
-// out since the last line. The table holds one entry for each route pattern, so it cannot grow with the traffic.
-func slowLogDue(route string, now time.Time) (bool, int) {
-	slowLog.Lock()
-	defer slowLog.Unlock()
-	if last, ok := slowLog.last[route]; ok && now.Sub(last) < slowLogEvery {
-		slowLog.skipped[route]++
+func newSlowLimiter(every time.Duration) *slowLimiter {
+	return &slowLimiter{every: every, last: map[string]time.Time{}, skipped: map[string]int{}}
+}
+
+// slowLog is the server's limiter: one line for each route every 10 seconds.
+var slowLog = newSlowLimiter(10 * time.Second)
+
+// due says whether a slow request of this route is logged now, and how many of its earlier ones were left
+// out since the last line.
+func (l *slowLimiter) due(route string, now time.Time) (bool, int) {
+	l.Lock()
+	defer l.Unlock()
+	if last, ok := l.last[route]; ok && now.Sub(last) < l.every {
+		l.skipped[route]++
 		return false, 0
 	}
-	slowLog.last[route] = now
-	n := slowLog.skipped[route]
-	slowLog.skipped[route] = 0
+	l.last[route] = now
+	n := l.skipped[route]
+	l.skipped[route] = 0
 	return true, n
 }
 
@@ -163,7 +170,14 @@ func RedactQuery(raw string) string {
 	return vals.Encode()
 }
 
-func DebugRequestLogger(next http.Handler) http.Handler {
+func DebugRequestLogger(next http.Handler) http.Handler { return requestLogger(slowLog)(next) }
+
+// requestLogger is DebugRequestLogger with the limiter its slow-request lines go through, so a test passes its own.
+func requestLogger(lim *slowLimiter) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler { return requestLoggerWith(lim, next) }
+}
+
+func requestLoggerWith(lim *slowLimiter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		if debugEnabled() {
@@ -188,7 +202,7 @@ func DebugRequestLogger(next http.Handler) http.Handler {
 			if rc := chi.RouteContext(r.Context()); rc != nil && rc.RoutePattern() != "" {
 				route = rc.RoutePattern()
 			}
-			if due, skipped := slowLogDue(route, time.Now()); due {
+			if due, skipped := lim.due(route, time.Now()); due {
 				slog.Warn("slow request", "method", r.Method, "route", route, "duration_ms", d.Milliseconds(), "bytes", ww.BytesWritten(), "status", ww.Status(), "left_out", skipped)
 			}
 		}
