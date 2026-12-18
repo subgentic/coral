@@ -58,6 +58,10 @@
 .picture-tray .picture-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .picture-tray .picture-actions button { position: static; align-self: center; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); white-space: normal; margin: 0; min-width: 32px; min-height: 32px; padding: 4px 8px; }
 .picture-tray .ac-thumb-state { grid-column: 2 / -1; }
+/* "Uploading…" sits under the name in the chip's own row, so the chip is as tall uploading as ready and the chat does not move when the upload ends (#27805) */
+.picture-tray .ac-thumb-uploading > * { grid-row: 1; }
+.picture-tray .ac-thumb-uploading .picture-name { align-self: start; }
+.picture-tray .ac-thumb-uploading .ac-thumb-state { grid-column: 2; align-self: end; }
 @media (pointer: coarse), (max-width: 600px) { .picture-tray .picture-actions button { min-width: 44px; min-height: 44px; } .picture-tray .picture-actions { max-width: 100px; } }
 
 .ac-composer-row .ac-counter { flex-basis: 100%; }
