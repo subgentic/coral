@@ -55,8 +55,9 @@ const (
 	remoteSessionMax  = 200
 )
 
-// remotePullTTL: a pull not shared by then is deleted (a test shortens it).
-var remotePullTTL = 10 * time.Minute
+// remotePullTTL: a pull not shared by then is deleted. Each staging keeps its own copy (remoteStaging.ttl), so a test shortens
+// it on its own handler, never for the package (task #27611).
+const remotePullTTL = 10 * time.Minute
 
 var (
 	remoteSessionIDRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
@@ -88,12 +89,13 @@ type remoteStaging struct {
 	mu    sync.Mutex
 	dir   string
 	pulls map[string]*stagedPull
-	busy  bool // a pull is under way (MUST 6: one at a time)
+	busy  bool          // a pull is under way (MUST 6: one at a time)
+	ttl   time.Duration // a pull not shared by then is deleted (remotePullTTL; read under mu)
 }
 
 func (h *CloudHandler) staging(coralDir string) *remoteStaging {
 	h.stagingOnce.Do(func() {
-		h.stage = &remoteStaging{dir: filepath.Join(coralDir, remoteStagingDir), pulls: map[string]*stagedPull{}}
+		h.stage = &remoteStaging{dir: filepath.Join(coralDir, remoteStagingDir), pulls: map[string]*stagedPull{}, ttl: remotePullTTL}
 	})
 	return h.stage
 }
@@ -125,7 +127,7 @@ func (s *remoteStaging) end() {
 	s.mu.Unlock()
 }
 
-// put writes the bytes to a new private file and keeps the pull for remotePullTTL.
+// put writes the bytes to a new private file and keeps the pull for s.ttl.
 func (s *remoteStaging) put(p *stagedPull, data []byte) error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return err
@@ -154,9 +156,16 @@ func (s *remoteStaging) put(p *stagedPull, data []byte) error {
 	}
 	s.mu.Lock()
 	s.pulls[p.id] = p
-	p.timer = time.AfterFunc(remotePullTTL, func() { s.drop(p.id) })
+	p.timer = time.AfterFunc(s.ttl, func() { s.drop(p.id) })
 	s.mu.Unlock()
 	return nil
+}
+
+// keepFor is how long a pull waits for its share.
+func (s *remoteStaging) keepFor() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ttl
 }
 
 // get is a kept pull, or nil when it is unknown or expired.
@@ -423,7 +432,7 @@ func (h *CloudHandler) remotePullStep(w http.ResponseWriter, r *http.Request, b 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pull": p.id, "name": p.name, "size": p.size, "secret": p.secret, "server": p.server, "label": p.label,
-		"folder": shareRoot + "/" + shareFolder(""), "expires_in": int(remotePullTTL.Seconds())})
+		"folder": shareRoot + "/" + shareFolder(""), "expires_in": int(st.keepFor().Seconds())})
 }
 
 // remoteShareStep shares the staged bytes the pull showed, as a local share does (MUST 4).

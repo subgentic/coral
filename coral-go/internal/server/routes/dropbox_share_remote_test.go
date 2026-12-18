@@ -73,7 +73,7 @@ func (f *fakeShareRemote) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.swap != nil {
 			b = f.swap
 		}
-		w.Header().Set("Content-Type", "text/html") // never taken
+		w.Header().Set("Content-Type", "text/html")                                                       // never taken
 		w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(f.names[d])) // as the Hub proxy writes it (Disposition)
 		if f.length != "" {
 			w.Header().Set("Content-Length", f.length)
@@ -383,9 +383,10 @@ func TestStagedCopiesGoOnCancelExpiryAndStartUp(t *testing.T) {
 	assert.Empty(t, re.sharedPaths())
 	assert.Empty(t, re.staged())
 
-	old := remotePullTTL
-	remotePullTTL = 20 * time.Millisecond
-	t.Cleanup(func() { remotePullTTL = old })
+	st := re.h.staging(re.b.coralDir) // this handler's staging only: no package value changes (task #27611)
+	st.mu.Lock()
+	st.ttl = 20 * time.Millisecond
+	st.mu.Unlock()
 	_, out = re.pullArtifact()
 	assert.Eventually(t, func() bool { return len(re.staged()) == 0 }, 5*time.Second, 10*time.Millisecond, "an unshared pull is deleted after its time")
 	code, out = re.pull(`{"step":"share","pull":"` + out["pull"].(string) + `","name":"x.md","audience":"public","confirm":true}`)

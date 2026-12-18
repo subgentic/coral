@@ -1,6 +1,7 @@
 // #23712: sharing has one home on every file viewer, beside its name.
+import { state } from './state.js';
 import { importOnce } from './import_once.js';
-import { isCloud, serverUrl } from './server_base.js';
+import { isCloud, serverUrl, isLocalServer } from './server_base.js';
 import { showToast } from './notifications.js';
 import { loadStyles } from './lazy_styles.js';
 import { escapeAttr, copyText } from './utils.js';
@@ -59,7 +60,16 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
         async open(hex, opts) {
             reset(); const gen = generation;
             if (footer || download) { current = { ...opts, hex }; wrap.hidden = false; }
-            if (!hex || opts.server !== 'local' || isCloud()) return;
+            if (!hex || isCloud()) return;
+            if (!isLocalServer(opts.server || 'local')) {
+                const label = (state.servers || []).find(s => String(s.id) === String(opts.server))?.label || opts.server;
+                current = { ...opts, hex, remote: { server: opts.server, label, kind: 'artifact', digest: hex } };
+                const words = document.createElement('span'); words.className = 'menu-item-text'; words.textContent = 'Share via Dropbox…';
+                const detail = document.createElement('span'); detail.className = 'menu-item-hint'; detail.textContent = `Uses your Dropbox; ${label} does not need Dropbox`;
+                words.append(detail); dropbox.replaceChildren(words); dropbox.hidden = false; wrap.hidden = false;
+                return;
+            }
+            dropbox.textContent = footer ? 'Share to Dropbox…' : 'Share via Dropbox…';
             const valid = () => gen === generation && wrap.isConnected;
             const draw = () => { if (valid()) wrap.hidden = !footer && !download && [dropbox, finder, google, inDropbox].every(el => el.hidden); };
             try {

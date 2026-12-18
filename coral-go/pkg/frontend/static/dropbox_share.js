@@ -219,7 +219,10 @@ export async function openShareDialog(opts) {
     ensureDialog(opts.opener);
     const f = frame('Share via Dropbox');
     dialog.showModal();
-    await fileStep(f, opts);
+    if (opts.remote) {
+        const { remoteStep } = await importOnce('./dropbox_share_remote.js');
+        await remoteStep(f, opts, { dialog, call, form, connectView, loadProviders, btn, close, sayIt });
+    } else await fileStep(f, opts);
 }
 
 // fileStep reads the file's sharing and draws the step it is at; it runs again in the same dialog after Connect Dropbox (#24296), so the person goes on with the same file.
@@ -384,7 +387,7 @@ function form(f, info, send, whatText) {
     const group = mk('div', 'dropbox-share-choices'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-label', 'Who can open it');
     const choices = [['people', 'Specific people', '']];
     if (info.team) choices.push(['team', `People in ${info.team} (your Dropbox team)`, `Anyone in your team who has the link. View only.${info.can_expire ? ' Expires in 30 days.' : ''}`]);
-    choices.push(['public', 'Anyone with the link', `Anyone with this link can open and download this file. ${info.can_expire ? 'It expires in 30 days.' : 'Your Dropbox plan cannot set an expiry: it does not expire unless you stop sharing.'}`]);
+    choices.push(['public', 'Anyone with the link', `Anyone with this link can open and download this file. ${info.expiry_unknown ? 'Check the link’s expiry in Dropbox after sharing.' : info.can_expire ? 'It expires in 30 days.' : 'Your Dropbox plan cannot set an expiry: it does not expire unless you stop sharing.'}`]);
     const radios = {}, hints = {};
     for (const [value, label, hint] of choices) {
         const row = mk('label', 'dropbox-share-choice');
