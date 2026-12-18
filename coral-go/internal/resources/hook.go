@@ -871,6 +871,9 @@ func (h *Hook) sweepLocked(snap map[string][]string) {
 		}
 		openCall := len(ah.calls) > 0 && (ah.remote || now.Sub(ah.granted) <= lease) // a call that never reported its end holds the claim for the first lease only: a renewal never passes it without the work still running (#13743)
 		if openCall || h.startedWorkRuns(ah, st.Resource, snap) {
+			if !e.Lease.IsZero() && e.Lease.Sub(now) > lease/2 { // a lease with more than half left is not extended: each renewal is a write (#27680)
+				continue
+			}
 			_, _ = h.m.Queue().Renew(k.resource, k.agent)
 			continue
 		}

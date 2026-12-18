@@ -976,10 +976,16 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 	now := q.now()
 	var keys = map[string]bool{}
 	var kept []*Entry
+	changed := false // nothing is written (an fsync) when the pass found nothing to do (#27680)
 	for _, e := range q.entries {
 		dead := q.cfg.Alive != nil && !q.cfg.Alive(e.Claimant.Agent)
+		runsBefore := len(e.Runs)
 		expired := !e.Waiting() && !e.Lease.IsZero() && !now.Before(e.Lease)
-		if !e.Waiting() && !dead && e.dropDeadRuns(q.cfg.PidAlive) { // every run on the hold was killed without ending it (#21800)
+		orphaned := !e.Waiting() && !dead && e.dropDeadRuns(q.cfg.PidAlive)
+		if len(e.Runs) != runsBefore {
+			changed = true
+		}
+		if orphaned { // every run on the hold was killed without ending it (#21800)
 			q.noteWhy("gone", "run gone", e)
 			ended = append(ended, *e)
 			keys[e.Resource] = true
@@ -988,6 +994,7 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 		if e.Waiting() && e.Away.IsZero() && q.abandoned(e) { // a stopped `claim --wait` (#14170): its place is kept for the grace as for an agent that walked away, and skipped meanwhile; asking again clears it
 			e.Away = now.Add(DefaultAwayGrace)
 			q.note("away", e)
+			changed = true
 		}
 		if e.Waiting() && !e.Away.IsZero() && !now.Before(e.Away) { // a place kept for an agent that did not come back (#13706)
 			q.noteWhy("cancelled", "away", e)
@@ -1012,7 +1019,9 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 	for k := range keys {
 		granted = append(granted, q.fill(k)...)
 	}
-	err = q.save()
+	if changed || len(ended) > 0 || len(granted) > 0 {
+		err = q.save()
+	}
 	q.unlockEmit()
 	q.notify(granted)
 	return ended, err
