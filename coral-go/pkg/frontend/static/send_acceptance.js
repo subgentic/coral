@@ -39,14 +39,16 @@ export function createSendAcceptance(session, input, text, command, at, defer) {
     // Keep rendering errors out of the transport's refusal path.
     const dispatched = () => queueMicrotask(() => {
         if (session.agent_type === 'terminal') return;
-        if (state.currentSession?.session_id === sid) {
-            state.autoScroll = true;
-            if (defer) {
-                const pane = document.getElementById('live-history-messages');
-                if (pane) pane.scrollTop = pane.scrollHeight;
+        const here = state.currentSession?.session_id === sid;
+        if (here) state.autoScroll = true;
+        if (!defer) acceptedPending();
+        if (here) {
+            const pane = document.getElementById('live-history-messages');
+            if (pane) {
+                if (defer) pane.scrollTop = pane.scrollHeight;
+                pane._keepGapJumped?.();
             }
         }
-        if (!defer) acceptedPending();
     });
     const waitForSocket = (accepted, id, settle) => new Promise(done => {
         const onHeld = e => {
