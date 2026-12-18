@@ -12,14 +12,12 @@ const { loadBoardSubscribers } = await importOnce('./board_members.js'); // a pa
 let pollTimer = null;
 
 let _pollInFlight = false;
-let postedVersion = 0, refreshPosted = false, postedRead = null;
+let postedVersion = 0, refreshPosted = false;
 
 // The saved POST answer is already a board row. A later read reconciles gaps and
 // counts; it must also run when an older poll was already waiting on the network.
 export function showPostedMessage(project, message) {
     if (bs.currentProject !== project || bs._loadedProject !== project || !Number.isFinite(message?.id)) return false;
-    const last = bs._allMessages.at(-1);
-    if (!postedRead || postedRead.project !== project) postedRead = { project, afterId: last?.id || 0 };
     const had = bs._allMessages.length;
     bs._allMessages = mergeMessages(bs._allMessages, [message]);
     const added = bs._allMessages.length - had;
@@ -28,6 +26,7 @@ export function showPostedMessage(project, message) {
         if (bs._allMessages.at(-1).id === message.id) appendNewMessages(added);
         else renderMessages(bs._allMessages, { keepAnchor: true });
     }
+    bs._staleRows = true; // a failed reconciliation is retried by the normal poll
     postedVersion++;
     refreshPosted = true;
     _pollNewMessages();
@@ -40,17 +39,25 @@ export async function _pollNewMessages() {
     // page), and never run two polls at once.
     if (!project || bs._loadedProject !== project || _pollInFlight) return;
     _pollInFlight = true;
-    const version = postedVersion;
-    const catchup = postedRead?.project === project ? postedRead : null;
+    const version = postedVersion, reconcile = refreshPosted;
     refreshPosted = false;
     try {
-        // A saved POST may be newer than unseen intervening rows. Read from the
-        // cursor before that POST, not its id, and retain this cursor on failure.
-        const lastId = catchup ? catchup.afterId : (bs._allMessages.at(-1)?.id || 0);
-        const result = await fetchMessages(project, PAGE_SIZE, { after_id: lastId });
+        if (reconcile) {
+            const page = await fetchMessages(project, PAGE_SIZE);
+            if (bs.currentProject !== project || bs._loadedProject !== project || version !== postedVersion) return;
+            bs._allMessages = page.messages;
+            bs._totalMessages = bs._countedTotal = page.total;
+            bs._loadedOffset = page.beforeCount;
+            bs._staleRows = false;
+            renderMessages(bs._allMessages, { keepAnchor: true });
+            return;
+        }
+        // What follows the newest message shown.
+        const last = bs._allMessages[bs._allMessages.length - 1];
+        const result = await fetchMessages(project, PAGE_SIZE, { after_id: last ? last.id : 0 });
         if (bs.currentProject !== project || bs._loadedProject !== project || version !== postedVersion) return;
         // With after_id every returned row is new, even if deletes kept the total flat.
-        const fresh = result.messages.filter(m => m.id > lastId);
+        const fresh = result.messages.filter(m => !last || m.id > last.id);
         if (fresh.length < PAGE_SIZE) {
             // The total should be what was counted plus the new ones; less means messages were deleted (a secret taken down,
             // say), also when one arrived in the same tick. A whole page means more are waiting: counted, checked once caught up.
@@ -58,12 +65,6 @@ export async function _pollNewMessages() {
             bs._countedTotal = result.total;
         } else {
             bs._countedTotal += fresh.length;
-        }
-        if (catchup) {
-            if (fresh.length === PAGE_SIZE) {
-                catchup.afterId = fresh.at(-1).id;
-                refreshPosted = true; // more than one page may precede the saved POST
-            } else postedRead = null;
         }
         const totalChanged = bs._totalMessages !== result.total;
         bs._totalMessages = result.total;
@@ -81,13 +82,9 @@ export async function _pollNewMessages() {
             return;
         }
         if (fresh.length > 0) {
-            const before = bs._allMessages, known = new Set(before.map(m => m.id));
-            const added = fresh.filter(m => !known.has(m.id));
-            bs._allMessages = mergeMessages(before, fresh);
+            bs._allMessages = mergeMessages(bs._allMessages, fresh);
             for (const p of applyAskUpdates(bs._allMessages, result.askUpdates)) { const row = container && container.querySelector(`:scope > .mb-message[data-message-id="${Number(p.id)}"]`); if (row) refreshAsk(row, p); } // a Question these answer says so now
-            if (added.some(m => m.id < (before.at(-1)?.id || 0))) renderMessages(bs._allMessages, { keepAnchor: true });
-            else if (added.length) appendNewMessages(added.length);
-            else if (container) updateBoardHeader(container);
+            appendNewMessages(fresh.length);
         } else if (totalChanged && container && container.querySelector(ROW)) {
             updateBoardHeader(container);
         }
