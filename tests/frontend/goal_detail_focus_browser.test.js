@@ -1,4 +1,5 @@
 // A goal's page is drawn again when its tasks change. The keyboard stays on the control of a task row it was on (the row's check, its name), never jumping to the "State" filter (task #27135, Beta walk 3 item 5).
+// The goals list keeps it on the 'Tasks with no goal' row, which has no goal id (task #27514).
 // Real board, goal and tasks on the isolated dev server, at 1280.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -33,6 +34,18 @@ const { coralReady } = require('./helpers/wait');
             const held = await ev(`(() => { const a = document.activeElement; return { row: a.closest('.ir-row')?.dataset.taskId || null, is: a.matches('${ctl}'), what: a.tagName + ' ' + a.className + ' ' + (a.textContent || '').slice(0, 40) }; })()`);
             assert.ok(held.row === String(T) && held.is, `the keyboard stays on ${what} of task ${T}: ${JSON.stringify(held)}`);
         }
-        console.log('PASS a goal page redraw keeps the keyboard on the task row control it was on');
+        // The goals list: the 'Tasks with no goal' row has no goal id, so a redraw finds the row itself again in its own row (task #27514, UI Accessibility on 571bc52f7d).
+        const nt = await api('POST', `/api/board/${B}/tasks`, { title: 'A task with no goal', body: 'x', created_by: 'orch', priority: 'medium', assigned_to: 'Operator' }); assert.ok(nt.status < 300, JSON.stringify(nt));
+        await load(`/team/${B}/goals`);
+        const NG = `#team-panel-goals .ir-row[data-row-key="no-goal"]`;
+        await waitFor(`!!document.querySelector('${NG}')`, 'the Tasks with no goal row', 15000);
+        await ev(`window.__old = document.querySelector('${NG}'); window.__old.focus(); true`);
+        const focusedRow = await ev(`document.activeElement === window.__old`); assert.ok(focusedRow, 'the no-goal row takes the keyboard');
+        assert.equal((await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'A second goal', outcome: 'o', done_when: 'd' })).status, 201);
+        await waitFor(`document.querySelector('#team-panel-goals')?.textContent.includes('A second goal')`, 'the goals list is drawn again with the new goal', 30000);
+        await waitFor(`!window.__old.isConnected`, 'the old no-goal row is gone', 5000);
+        const ng = await ev(`(() => { const a = document.activeElement; return { key: a.dataset?.rowKey || a.closest('.ir-row')?.dataset.rowKey || null, row: a.matches('.ir-row'), what: a.tagName + ' ' + a.className + ' ' + (a.textContent || '').slice(0, 40) }; })()`);
+        assert.ok(ng.key === 'no-goal' && ng.row, `the keyboard stays on the Tasks with no goal row: ${JSON.stringify(ng)}`);
+        console.log('PASS a goal page redraw keeps the keyboard on the task row control it was on, and the goals list keeps it on the Tasks with no goal row');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
