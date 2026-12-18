@@ -22,17 +22,18 @@ import (
 
 // teamAbilities is the team's settings as they decide what its Orchestrator may do, with what its text needs to be exact: this team's board, folder, agent type and model.
 type teamAbilities struct {
-	MayLaunch bool     // the Operator's grant of the team's Orchestrator is on (#11432): launching is held to the team's folder and caps and put on the team's board
-	MayStop   bool     // the grant's separate stop switch is on (#17348); it counts only while MayLaunch is on, as coral-board stop needs both
-	BoardID   string   // the team's board id
-	Dir       string   // the team's folder
-	AgentType string   // the seat's own agent type: the team's
-	Model     string   // the seat's own model ("" when it runs on its CLI's default): the team's
-	Pool      []string // the team's reviewer pool (#17612): empty when the team has none
+	MayLaunch   bool     // the Operator's grant of the team's Orchestrator is on (#11432): launching is held to the team's folder and caps and put on the team's board
+	MayStop     bool     // the grant's separate stop switch is on (#17348); it counts only while MayLaunch is on, as coral-board stop needs both
+	MayAutomate bool     // the grant's automations switch is on (#27679); it counts only while MayLaunch is on
+	BoardID     string   // the team's board id
+	Dir         string   // the team's folder
+	AgentType   string   // the seat's own agent type: the team's
+	Model       string   // the seat's own model ("" when it runs on its CLI's default): the team's
+	Pool        []string // the team's reviewer pool (#17612): empty when the team has none
 }
 
 // orchestratorAbilities is every setting that contributes a line, in the order the section lists them. A line is "" when the setting adds nothing.
-var orchestratorAbilities = []func(teamAbilities) string{launchAbility, stopAbility, restAbility, poolAbility}
+var orchestratorAbilities = []func(teamAbilities) string{launchAbility, stopAbility, restAbility, automationsAbility, poolAbility}
 
 // stopAbility is the line for coral-board stop (#17348), which needs the main switch AND its own: with the main switch off the launch line already sends the Orchestrator to the Operator, so this adds nothing; with it
 // on, the command when stop is on and ask the Operator when it is off.
@@ -44,6 +45,18 @@ func stopAbility(a teamAbilities) string {
 		return "Stopping a member: the Operator has not allowed you to stop (archive) an agent, so you cannot stop or archive one; when one must be stopped, ask the Operator. You also cannot stop, sleep or remove yourself or the team's last Orchestrator: say so and ask the Operator to use the dashboard."
 	}
 	return "Stopping a member: coral-board stop <member> archives it: its session ends, it stays on the team (out of the Agents list, its history and tasks kept), and coral-board wake <member> starts it again. To end only a member's current turn, with its session and conversation kept, run coral-board interrupt <member>. An agent at a permission prompt or a dialog, or waiting on a person, is refused; you cannot stop, sleep or remove yourself or the team's last Orchestrator, and coral-board leave is not a way to do it: when asked to, including as 'kick the Orchestrator' (that is a stop request), say so and ask the Operator to use the dashboard."
+}
+
+// automationsAbility is the line for the team's own scheduled jobs and workflows (#27679). With the main switch off the launch line already sends the Orchestrator to the Operator. With it on and the
+// automations switch off, the line says to propose (#21505) or ask; on, it says what it may make and what it may not.
+func automationsAbility(a teamAbilities) string {
+	if !a.MayLaunch {
+		return ""
+	}
+	if !a.MayAutomate {
+		return "Automations: the Operator has not let you make scheduled jobs or workflows yourself. To have one, propose it with coral-board automation propose (the Operator approves the exact text once), or ask the Operator."
+	}
+	return "Automations: you may make and manage this team's scheduled prompt jobs and agent-only workflows yourself with coral-board automation (job and workflow commands), only in this team's folder, at most 10, no more often than every 5 minutes, and only the ones you made. A job takes no flags, no trust_worktree and no no_worktree; a workflow has agent steps only. A shell step still goes through coral-board automation propose, which the Operator approves once; a schedule you make may run a workflow only once the Operator has approved it. You cannot change the Operator's automations, Coral's settings, or your own grants."
 }
 
 // restAbility is the line for sleep and start (#19673), which need only the main switch: the three states are Awake, Asleep and Archived, and a name stays taken by an archived member.
@@ -160,7 +173,7 @@ func BoardAbilitiesSection(bs *board.Store, ss *store.SessionStore) func(p agent
 		a := teamAbilities{MayLaunch: grantIsOn(ctx, bs, p.BoardName), BoardID: p.BoardName, Dir: p.WorkingDir, AgentType: agentType, Model: model}
 		if bs != nil && p.BoardName != "" { // the stop switch and the reviewer pool, as they are now (#17710); a team being started has no row yet: stop is what the seed will write, on
 			if g, err := bs.GetOrchGrant(ctx, p.BoardName); err == nil {
-				a.MayStop = g.StopEnabled
+				a.MayStop, a.MayAutomate = g.StopEnabled, g.AutomationsEnabled
 				if _, starting := grantStarting.Load(p.BoardName); starting && g.SetAt == "" {
 					a.MayStop = true // a team the Operator is starting: no row yet, and the seed (SeedOrchGrant) writes stop ON right after the seat starts, so the first prompt says what the grant will be
 				}

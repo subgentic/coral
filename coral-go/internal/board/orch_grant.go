@@ -44,12 +44,14 @@ type OrchGrant struct {
 	Project     string `json:"project"`
 	Enabled     bool   `json:"enabled"`
 	StopEnabled bool   `json:"stop_enabled"` // separate switch for stop, off by default (#17348)
-	SeatSession string `json:"seat_session,omitempty"`
-	MaxPerHour  int    `json:"max_per_hour"`
-	MaxLive     int    `json:"max_live"`
-	IdleMin     int    `json:"idle_minutes"`
-	SetBy       string `json:"set_by,omitempty"`
-	SetAt       string `json:"set_at,omitempty"`
+	// AutomationsEnabled lets the seat make and manage its own team's scheduled jobs and workflows (#27679); off by default, and it counts only while Enabled is on.
+	AutomationsEnabled bool   `json:"automations_enabled"`
+	SeatSession        string `json:"seat_session,omitempty"`
+	MaxPerHour         int    `json:"max_per_hour"`
+	MaxLive            int    `json:"max_live"`
+	IdleMin            int    `json:"idle_minutes"`
+	SetBy              string `json:"set_by,omitempty"`
+	SetAt              string `json:"set_at,omitempty"`
 }
 
 // ErrOrchGrantInvalid: a value outside its bounds, or a switch turned on with no seat.
@@ -108,6 +110,9 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN stop_enabled INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		log.Printf("board: ALTER board_orch_grant ADD stop_enabled: %v", err)
 	}
+	if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN automations_enabled INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		log.Printf("board: ALTER board_orch_grant ADD automations_enabled: %v", err)
+	}
 	return nil
 }
 
@@ -116,22 +121,24 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, error) {
 	g := defaultOrchGrant(project)
 	var row struct {
-		Enabled     int    `db:"enabled"`
-		StopEnabled int    `db:"stop_enabled"`
-		SeatSession string `db:"seat_session"`
-		MaxPerHour  int    `db:"max_per_hour"`
-		MaxLive     int    `db:"max_live"`
-		IdleMin     int    `db:"idle_min"`
-		SetBy       string `db:"set_by"`
-		SetAt       string `db:"set_at"`
+		Enabled            int    `db:"enabled"`
+		StopEnabled        int    `db:"stop_enabled"`
+		AutomationsEnabled int    `db:"automations_enabled"`
+		SeatSession        string `db:"seat_session"`
+		MaxPerHour         int    `db:"max_per_hour"`
+		MaxLive            int    `db:"max_live"`
+		IdleMin            int    `db:"idle_min"`
+		SetBy              string `db:"set_by"`
+		SetAt              string `db:"set_at"`
 	}
-	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
+	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, automations_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, nil
 	}
 	if err != nil {
 		return g, err
 	}
+	g.AutomationsEnabled = row.AutomationsEnabled != 0
 	g.Enabled, g.StopEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.StopEnabled != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
 	return g, nil
 }
@@ -153,9 +160,13 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	if g.StopEnabled {
 		stopEnabled = 1
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
-		g.Project, enabled, stopEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
+	automationsEnabled := 0
+	if g.AutomationsEnabled {
+		automationsEnabled = 1
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, automations_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, automations_enabled = excluded.automations_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
+		g.Project, enabled, stopEnabled, automationsEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
 	return err
 }
 

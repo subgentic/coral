@@ -73,7 +73,7 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
             await setNum('og_max_live', 12);
             await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await settle(400);
             const puts = await ev(`window.__og.puts`);
-            check(`${theme}: Save sends the whole grant and nothing else (no actor, no claim)`, puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify({ enabled: true, stop_enabled: false, seat_session: SEAT, max_per_hour: 10, max_live: 12, idle_minutes: 5 }), JSON.stringify(puts));
+            check(`${theme}: Save sends the whole grant and nothing else (no actor, no claim)`, puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify({ enabled: true, stop_enabled: false, automations_enabled: false, seat_session: SEAT, max_per_hour: 10, max_live: 12, idle_minutes: 5 }), JSON.stringify(puts));
             check(`${theme}: the form shows what the server kept and is clean`, (await ev(`${q('input[name=og_max_live]')}.value`)) === '12' && (await ev(`document.querySelector('#team-settings-workspace .sv-save').disabled`)));
 
             // stop toggle: on (needs main switch), saves stop_enabled: true
@@ -82,6 +82,13 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
             await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await settle(400);
             const stopPuts = await ev(`window.__og.puts`);
             check(`${theme}: toggling stop on saves stop_enabled: true`, stopPuts.length === 1 && stopPuts[0].stop_enabled === true && stopPuts[0].enabled === true, JSON.stringify(stopPuts));
+
+            // automations toggle (#27679): on (needs the main switch), saves automations_enabled: true
+            await ev(`window.__og.puts.length = 0; true`);
+            await ev(`${q('input[name=og_automations_enabled]')}.click(); true`); await settle(100);
+            await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await settle(400);
+            const autoPuts = await ev(`window.__og.puts`);
+            check(`${theme}: toggling automations on saves automations_enabled: true`, autoPuts.length === 1 && autoPuts[0].automations_enabled === true && autoPuts[0].enabled === true, JSON.stringify(autoPuts));
 
             // the server's refusal is said, the page stays dirty
             await ev(`window.__og.putAnswer = { status: 400, body: { error: 'seat_session must be a live agent seated on this board' } }; true`);
