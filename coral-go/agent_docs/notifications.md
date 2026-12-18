@@ -28,7 +28,7 @@ POST /api/notifications
 |-------|------|----------|---------|-------------|
 | `title` | string | One of title/message required | — | Bold heading text, at most 200 bytes |
 | `message` | string | One of title/message required | — | Body text, at most 4096 bytes |
-| `type` | string | No | `"toast"` | `"toast"` (top-right, auto-dismiss) or `"alert"` (centered modal, requires OK click) |
+| `type` | string | No | `"toast"` | `"toast"` (bottom-right notifications column, auto-dismiss) or `"alert"` (centered modal, requires OK click) |
 | `level` | string | No | `"info"` | `"info"`, `"success"`, `"warning"`, `"error"` — controls icon and styling |
 | `link` | object | No | — | Optional link shown in the notification |
 | `link.label` | string | Yes (if link) | — | Link text |
@@ -51,7 +51,7 @@ POST /api/notifications
 
 ### Toast (`type: "toast"`)
 
-Appears in the top-right corner and auto-dismisses after 8 seconds. User can click ✕ to dismiss early. Best for status updates and non-critical messages.
+Appears in the bottom-right notifications column and auto-dismisses after 8 seconds. User can click ✕ to dismiss early. Best for status updates and non-critical messages.
 
 An agent, through its own tool (it carries the agent's session token):
 
@@ -99,7 +99,7 @@ curl -X POST http://localhost:${CORAL_PORT}/api/notifications \
 
 Notifications are delivered via the existing `/ws/coral` WebSocket connection. They are:
 - **Ephemeral** — stored in memory only, not persisted to database
-- **Drained on delivery** — each notification is sent once to the next WebSocket poll, then removed
+- **Per-connection delivery with ack** — each `/ws/coral` connection tracks its own cursor and receives unseen notifications until it acknowledges them (or they expire), so multiple tabs do not steal notifications from each other
 - **Expired after 5 minutes** — undelivered notifications are automatically pruned
 
 ## Usage in Workflows

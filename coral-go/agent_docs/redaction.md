@@ -44,9 +44,7 @@ locations. The gate tests compare its output with scanning the whole text.
 ## Turning the keyword rules off
 
 The Hub keyword rules are on by default. Their switch changes the rule set,
-not which viewer tiers receive output redaction. Two switches, both local: the setting `hub_redact_keywords` (Settings > Coral Hub and remote access, or `PUT /api/settings`
-with `{"hub_redact_keywords": false}`; read on every reply) and the environment variable `CORAL_REDACT_KEYWORDS=off` (also `0`, `no`, `false`; read at every
-reply). Off, the hub's redactor is rules 1 and 2 only, and so is the scan of what is sent to another Coral. Coral Hub cannot change either: `PUT /api/settings` is never reachable through the tunnel.
+not which viewer tiers receive output redaction. Two switches, both local: the setting `hub_redact_keywords` (via `PUT /api/settings` with `{"hub_redact_keywords": false}` or `coral-board settings set`; no Settings UI toggle; read on every reply) and the environment variable `CORAL_REDACT_KEYWORDS=off` (also `0`, `no`, `false`; read at every reply). Off, the hub's redactor is rules 1 and 2 only, and so is the scan of what is sent to another Coral. Coral Hub cannot change either: `PUT /api/settings` is never reachable through the tunnel.
 
 ## The keyword rules
 

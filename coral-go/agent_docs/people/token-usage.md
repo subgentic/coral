@@ -8,7 +8,7 @@ Coral records token and cost information supplied by supported agent tools. It h
 
 ## Choose a useful comparison
 
-Use the Cost and usage views to compare the relevant team, agent, model or period. Make sure you are comparing the same scope and range.
+Use the Analytics views (Overview and Usage) to compare the relevant team, agent, model or period. Make sure you are comparing the same scope and range.
 
 ## Read gaps honestly
 

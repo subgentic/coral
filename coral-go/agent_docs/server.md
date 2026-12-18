@@ -55,10 +55,10 @@ rm -rf "$d"
 
 ### Install an agent CLI where the service user finds it
 
-Coral drives the coding agent CLIs installed on the server (`claude`, `codex`, `agy`, `pi`); it does not install or sign in to them for you.
+Coral drives the coding agent CLIs installed on the server (`claude`, `codex`, `agy`, `pi`, `opencode`, `hermes`); it does not install or sign in to them for you.
 
 - **How Coral finds a CLI on Linux:** When checking or launching an agent, Coral looks in:
-  1. The custom path set in **Settings > Providers** (`cli_path_claude`, `cli_path_codex`, `cli_path_agy`, `cli_path_pi` via `PUT /api/settings`).
+  1. The custom path set in **Settings > Providers** (`cli_path_claude`, `cli_path_codex`, `cli_path_agy`, `cli_path_pi`, `cli_path_opencode`, `cli_path_hermes` via `PUT /api/settings`).
   2. The `PATH` of the `coral` server process (`exec.LookPath`). On Linux, Coral keeps the exact `PATH` systemd gives it (the login-shell `PATH` widening in `internal/loginpath` runs on macOS only).
   3. Fixed common install locations for the service user: `/usr/local/bin/<binary>`, `/home/coral/.local/bin/<binary>`, `/snap/bin/<binary>`, `/home/coral/.nvm/versions/node/*/bin/<binary>`, and `/home/coral/.claude/local/claude`.
 - **Node.js for npm-installed CLIs (`claude`, `codex`, `pi`):** These CLIs start with `#!/usr/bin/env node`. Keep `node`'s directory (such as `/usr/bin` or `/usr/local/bin`) on `PATH` in the systemd unit, or beside the CLI binary in a directory that is not writable by other users.
@@ -450,7 +450,7 @@ Coral rotates its own logs inside `<data dir>` (`/home/coral/.coral`) automatica
 
 - **`coral.log`** (`/home/coral/.coral/coral.log`): Rotated by size at **20 MB**, keeping **5 older copies** (`coral.log.1` through `coral.log.5`, ~120 MB max). Secrets and the user's home path are redacted automatically before lines are written.
 - **Agent terminal logs** (`/home/coral/.coral/logs/<agent>_coral_<id>.log`): Kept until you delete them so you can inspect or resume past sessions. Clean up ended agents' logs from **Settings > Storage and backup > Terminal logs**, or remove old files in `/home/coral/.coral/logs/`.
-- **Artifact storage**: Prune old stored diffs or objects from the command line with `sudo -u coral -i coral artifacts prune --older-than 14d --dry-run` (add `--yes` to delete), or set **Artifact store limit (GiB)** (`artifact_store_max_bytes`) and **Automatic cleanup (days)** (`artifact_retention_days`) in Settings.
+- **Artifact storage**: Prune old stored diffs or objects from the command line with `sudo -u coral -i coral artifacts prune --older-than 14d --dry-run` (add `--yes` to delete), or configure **Artifact store limit** (`artifact_store_max_bytes`) and **Free space** (**Older than**, **Prune every hour**) in **Settings > Storage and backup**.
 
 ### Backing up and restoring the data directory
 

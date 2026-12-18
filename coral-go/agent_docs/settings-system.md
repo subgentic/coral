@@ -38,7 +38,7 @@ PUT /api/settings
 
 Upserts registered key-value settings. Unknown keys return 400.
 
-**Access:** Operator only — an agent's token gets 403 `forbidden_for_agent`, and the route is not reachable through Coral Hub. A value is a string, `true`/`false` or a whole number (`null` clears it); an array, an object or a fraction is refused with 400 and nothing is saved. Keys that have their own route (terminal backend, the Hub link's trust switches, Sign in with Coral Hub, the identity mode, Run as a hub) are refused here and named in the error.
+**Access:** Operator only — an agent's token gets 403 `forbidden_for_agent`, and the route is not reachable through Coral Hub. A value is a string, `true`/`false` or a whole number (`null` clears it); an array, an object or a fraction is refused with 400 and nothing is saved. Keys that have their own route (terminal backend, the Hub link's trust switches, Sign in with Coral Hub, the identity mode, Manage other computers) are refused here and named in the error.
 
 **Request Body:**
 ```json
@@ -60,12 +60,12 @@ boolean settings in any case, so `true` and `"true"` mean the same.
 | Key | Default | Effect |
 |---|---|---|
 | `auto_summarize` | off | `true` runs the batch summarizer over finished sessions. Read at startup: restart Coral after changing it. |
-| `auto_goals` | off | `true` starts the short goal line Coral keeps for each live agent; it is off until you turn it on (#26370), an install that stored a value keeps it, and while it is off `POST /api/sessions/live/{name}/goal` answers 409. Read on every pass, so it applies within a minute. Each goal is one short call to the Claude Code CLI on the user's account (about 1,300 input tokens, Haiku): after the first goal an agent's goal is asked for again only when the user's requests changed, at most every 30 minutes (60 in a turn that never goes quiet), with a failure backoff of 30 minutes doubling to 4 hours. The sparkle refresh (`POST .../goal`) runs at once, at most once a minute per session. A boolean only (`true` or `false`). |
-| `update_channel` | `approved` | Which releases the update notice, the tray and the Updates pane tell you about: `approved` (the release marked latest) or `agentic` (every published release, approved or not, plain `vX.Y.Z` tags only). Any other value is refused when saved and reads as `approved`. It changes the NOTICE only: the updater (Hub relaunch into a staged update) installs approved releases whatever this says. Applies on the next check. |
 | `terminal_replay_bytes` | 262144 | How much recent terminal output a newly opened terminal is sent first (see websockets.md), clamped to 4 KiB to 16 MiB. Applies to terminals opened from then on. |
 
+*(Related settings that also have dashboard controls: `auto_goals` in Settings > Defaults > Advanced — off by default (#26370), read on every pass, controls live agent goal lines and `POST /api/sessions/live/{name}/goal`; `update_channel` (`approved` or `agentic`) in Settings > Updates — controls which release notices are shown, while the updater installs approved releases only.)*
+
 **CLI paths:** `cli_path_<type>` (Settings › Providers: `claude`, `codex`, `agy`,
-`antigravity`, `gemini`, `pi`) is the program Coral runs for that agent type. The `gemini` type is Antigravity compatibility: it runs agy, with agy's flags and model list (`agy` and `gemini` share one path field in Settings), so a path that is the real Gemini CLI is refused when a launch or the CLI check reaches it, with a setup error naming the setting. A new value
+`antigravity`, `gemini`, `pi`, `opencode`, `hermes`) is the program Coral runs for that agent type. The `gemini` type is Antigravity compatibility: it runs agy, with agy's flags and model list (`agy` and `gemini` share one path field in Settings), so a path that is the real Gemini CLI is refused when a launch or the CLI check reaches it, with a setup error naming the setting. A new value
 must be an absolute path to an executable regular file (a symlink to one is fine) with no
 shell metacharacters (`' " \` $ ; & | < > * ? !`) or control characters; `""` clears it.
 Otherwise the whole request is refused with `400` and the reason, and nothing in it is
@@ -140,7 +140,7 @@ Model ids the Operator adds per provider (`family`: `claude`, `codex`, `agy` (al
 
 An id is a model id as above (never flag-shaped), is checked again whenever it is read, and reaches a CLI only through one function that checks it (a test holds that no code builds `--model <value>` itself). The customs are added at read time, after the CLI's own models, to both catalogs the pickers read: `GET /api/agent-models` (ids) and `GET /api/agents/models?type=` (each with `custom: true` and the levels the Operator set as `efforts`). A custom id that the CLI lists too keeps its place and takes the Operator's name and levels.
 
-The session list and `GET /api/sessions/live/{name}/info` carry `model`, the model the agent actually uses as its own transcript records it (Claude Code's assistant entries, Codex's `turn_context`), so it follows a `/model` switch: `model_source: "transcript"`. Until a turn has been read, and for agy, whose transcript doesn't name the model, it is the launch's model (`model_source: "launch"`).
+The session list and `GET /api/sessions/live/{name}/info` carry `model`, the model the agent actually uses as its own transcript records it (Claude Code's assistant entries, Codex's `turn_context`), so it follows a `/model` switch: `model_source: "transcript"`. For Antigravity (`agy`), Coral's hook reports `modelName` (`model_source: "hook"`). Until a turn or hook has reported one, it is the launch's model (`model_source: "launch"`).
 
 ---
 
@@ -238,13 +238,13 @@ Verifies whether a CLI tool is installed and returns its path and version.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `type` | string | Agent type to check (e.g., `"claude"`) |
-| `binary` | string | A CLI name (`claude`, `codex`, `agy`, `pi`) or the absolute path of one |
+| `binary` | string | A CLI name (`claude`, `codex`, `agy`, `pi`, `opencode`, `hermes`) or the absolute path of one |
 
 One of `type` or `binary` must be provided.
 
 `binary` is the Operator's (the dashboard or the command line outside an agent): with an agent's token it returns 403 `operator_only`, and through Coral Hub it is never carried (the connector's query table does not list it, and the handler refuses it as well). A path must be the CLI path configured in Settings or a file named like the CLI's binary (for `type`'s CLI when `type` is given), and it is refused (400, nothing runs) when it or what it links to is in Coral's data folder, a live agent's working folder or a temp folder. Only live agents' folders are known to Coral: a path inside any other project folder is the Operator's own responsibility, the same as a CLI path typed in Settings. `type` alone needs no permission.
 
-**Through Coral Hub** (for the New agent dialog's check, #4579) `GET /api/system/cli-check?type=<agent type>` is carried at the Launch tier, never View, because it runs `<cli> --version` on the computer. The connector accepts only `type` (exactly one of `claude`, `codex`, `agy`, `antigravity`, `gemini`, `pi`: an unknown type would be answered as found) and `source=cli_recheck`; any other query key, a repeated key and a viewer below Launch mode are refused. The reply names nothing of the computer's account: no `path`, `binary` is the CLI's own name even when a configured path cannot be run (`configured: true` and the `message` say so without the path), and `version` is only the version number (`2.1.300`, not the CLI's whole first line). A local caller's reply is unchanged.
+**Through Coral Hub** (for the New agent dialog's check, #4579) `GET /api/system/cli-check?type=<agent type>` is carried at the Launch tier, never View, because it runs `<cli> --version` on the computer. The connector accepts only `type` (exactly one of `claude`, `codex`, `agy`, `antigravity`, `gemini`, `pi`, `opencode`, `hermes`: an unknown type would be answered as found), `source=cli_recheck`, and `signin=1`; any other query key, a repeated key and a viewer below Launch mode are refused. The reply names nothing of the computer's account: no `path`, `binary` is the CLI's own name even when a configured path cannot be run (`configured: true` and the `message` say so without the path), and `version` is only the version number (`2.1.300`, not the CLI's whole first line). A local caller's reply is unchanged.
 
 **Response (found):**
 ```json
@@ -483,7 +483,9 @@ Returns local network addresses. Prefers RFC1918 private addresses as primary.
 {
   "ips": ["192.168.1.100", "10.0.0.50"],
   "primary": "192.168.1.100",
-  "port": 8000
+  "port": 8420,
+  "remote_access_effective": false,
+  "scheme": "http"
 }
 ```
 
@@ -514,7 +516,6 @@ Returns the sign-in or password-setup page selected by the server's current stat
 ### Validate API Key
 
 ```
-POST /auth
 POST /auth/key
 ```
 
@@ -561,7 +562,10 @@ GET /api/system/auth-status
 ```json
 {
   "authenticated": true,
-  "method": "localhost"
+  "method": "localhost",
+  "password_set": true,
+  "local": true,
+  "strict_local_auth": true
 }
 ```
 
@@ -616,7 +620,7 @@ The Operator's only: an agent's token gets 403 `forbidden_for_agent` (the identi
 }
 ```
 
-See [Import Team from Folder](../../docs/import-team-folder.md) for the expected directory structure and frontmatter format.
+See [Import Team from Folder](../docs/import-team-folder.md) for the expected directory structure and frontmatter format.
 
 ### Generate Team (Async)
 
@@ -786,7 +790,7 @@ Experimental, and off until you turn it on: a team can then be launched into its
 
 Turns off a safety check: Codex will not ask you to review Coral's hooks.
 
-Codex asks you to review new hooks before it runs them, because a trusted hook runs outside its sandbox. This is on by default, on every OS: Coral trusts its own hooks, and only those exact commands, for each Codex agent it launches, so the agent starts without that question; your own hooks, a repository's and a plugin's still ask. Turn the switch off and Codex asks every time. Applies to Codex agents launched after the change, and can only be changed on this computer.
+Codex asks you to review new hooks before it runs them, because a trusted hook runs outside its sandbox. This is on by default, on every OS: Coral trusts its own hooks, and only those exact commands, for each Codex agent it launches, so the agent starts without that question; your own hooks and a repository's still ask, while plugin hooks follow the separate trusted-publishers list below it. Turn the switch off and Codex asks every time. Applies to Codex agents launched after the change, and can only be changed on this computer.
 
 ### Artifact store limit
 
@@ -834,7 +838,7 @@ Git worktrees Coral made for teams and jobs and kept when they stopped. Remove o
 
 ### Accounts
 
-Agents sign in through each CLI's own login, not a key stored in Coral. Check asks Claude and Pi now; Pi signs in per provider and says which one. Where the CLI has a non-interactive login (Claude: `claude auth login`), a Sign in button starts it on this computer; through the Hub the button is hidden and the text says to sign in on the computer. Pi's login is interactive (start pi and run /login), so it shows the instruction text instead of a button.
+Agents sign in through each CLI's own login, not a key stored in Coral. Check asks Claude, Pi, and OpenCode; Pi signs in per provider and says which one. Where the CLI has a non-interactive login (Claude: `claude auth login`), a Sign in button starts it on this computer; through the Hub the button is hidden and the text says to sign in on the computer. Pi's login is interactive (start pi and run /login), so it shows the instruction text instead of a button.
 
 ### Database encryption
 
@@ -858,8 +862,24 @@ Lets other devices control agents and read files as you do; unencrypted unless T
 
 They can also change settings. TLS is on when Coral was started with --tls-cert and --tls-key, or when you reach it through Coral Hub. A device needs your password or API key.
 
-### Manage other computers from this one
+### Manage other computers
 
 Adds a Computers tab; whoever signs in here controls every computer you add.
 
 It uses this Coral's own address, port and sign-in: the API key from other computers, and Remote access above for who can reach it. Nothing new listens. Turning it off keeps the computers you added.
+
+### Default model
+
+Pick a default model from each provider's list, or type any model id (leave it blank to use the CLI's own default). Applies at once to new agents unless you pick another model at launch.
+
+### Custom permission modes
+
+A custom mode is the list of permission flags passed to the CLI at launch, one per line. Custom modes appear after the built-in modes wherever a permission mode is chosen. Coral only accepts each CLI's permission flags and checks them again at every launch.
+
+### Resume at limit reset
+
+Off by default. When on, agents stopped by a vendor usage limit resume automatically once the vendor's reset time arrives; agents that exited on their own stay asleep.
+
+### Google sharing (experimental)
+
+Off until you turn it on. Lets you share a Markdown artifact directly to a Google Doc (macOS only).
