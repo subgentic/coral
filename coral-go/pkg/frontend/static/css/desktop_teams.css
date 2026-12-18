@@ -14,8 +14,6 @@
  .desktop-teams-list .desktop-team-row { display: block; margin: 0 0 4px; padding: 0; border-left: 3px solid transparent; border-radius: 0; } /* the row's text starts where the mock's does (task #26605): the shared .list-row's 16 px inset left the long names cut once ⋯ and › show */ /* the list's own .session-list li (display: flex) out-ranked a bare .desktop-team-row: an open team's members sat in a column beside its line (task #26436) */
  .desktop-team-agents { padding: 0; margin: 0; list-style: none; }
  .desktop-team-row.is-selected { background: var(--bg-tertiary); border-radius: 0; }
- .desktop-teams-list .desktop-team-row.needs-you { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 6%, var(--bg-secondary)); }
- .desktop-teams-list .desktop-team-row.needs-you.is-selected { background: var(--bg-tertiary); }
  .pt-needs-inline { font-weight: var(--fw-strong); color: var(--warning-text); }
  .pt-working-count { color: var(--success-text); font-weight: var(--fw-strong); }
  .desktop-team-pulse .pt-muted-seg, .desktop-team-pulse .pt-sep { color: var(--text-muted); }
@@ -38,7 +36,7 @@
  .desktop-team-line > button:hover { background: var(--bg-tertiary); border-radius: var(--radius-md); }
  #live-sessions-list .desktop-team-row:hover { box-shadow: none; } /* the row's hover is its background alone, as the mock (task #26605) */
  .desktop-team-line > [data-on-click="desktop-team-open"]:hover { background: none; } /* the row's own hover is the one background (mock Option 1), not a box inside it */
- .desktop-team-line > [data-on-click="desktop-team-open"] > span:not(.desktop-team-dot) { flex: 1; min-width: 0; }
+ .desktop-team-line > [data-on-click="desktop-team-open"] > span { flex: 1; min-width: 0; }
  .desktop-team-line strong { font-size: var(--fs-lg); font-weight: var(--fw-medium); }
  .desktop-team-row.is-selected .desktop-team-line strong { font-weight: var(--fw-strong); }
  .desktop-team-line small { display: block; color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -52,10 +50,6 @@
  .desktop-team-tools .desktop-team-fold { color: var(--text-muted); } /* the muted › of the mock (task #26605): .desktop-team-tools > button's primary colour out-ranked a bare .desktop-team-fold, so hover had nothing to brighten */
  .desktop-team-tools .desktop-team-fold:is(:hover, :focus-visible, :active) { color: var(--text-primary); }
  .desktop-team-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
- .desktop-team-dot { width: 8px; height: 8px; border: 1.5px solid var(--text-muted); box-sizing: border-box; border-radius: 50%; flex: none; margin-top: 7px; }
- .desktop-team-dot.working { background: var(--success); border-color: var(--success); }
- .desktop-team-dot.needs { background: var(--warning); border-color: var(--warning); }
- .desktop-team-dot.asleep { border: 2px dotted var(--text-muted); background: none; } /* asleep: the regular sidebar's mark (agent_rows.css mk-sleep) and its dimmed name (task #26436) */
  @media (pointer: coarse) {
     :is(#live-sessions-list, #mobile-session-list) .desktop-team-agents .sleeping-summary-row .status-head-toggle { min-height: 44px; align-items: center; }
  }
@@ -63,10 +57,6 @@
  .sidebar-kebab-menu .overflow-menu-item:disabled, .sidebar-kebab-menu .overflow-menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }
 }
 @media (forced-colors: active) {
- .desktop-teams-list .desktop-team-row.needs-you { border-left-color: Highlight; }
- .desktop-team-dot { border-color: CanvasText; background: transparent; }
- .desktop-team-dot.working { background: CanvasText; }
- .desktop-team-dot.needs { background: Highlight; border-color: Highlight; border-radius: 0; transform: rotate(45deg); }
  .pt-needs-inline { color: Highlight; }
  .pt-working-count, .desktop-team-pulse .pt-muted-seg { color: CanvasText; }
  .desktop-team-row.is-selected, .desktop-team-choice [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }

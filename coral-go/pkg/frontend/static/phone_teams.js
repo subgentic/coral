@@ -88,7 +88,6 @@ function pulseHtml(t) {
     if (t.asleep) parts.push(`<span class="pt-muted-seg">${t.asleep} asleep</span>`);
     return parts.join(' <span class="pt-sep" aria-hidden="true">·</span> ');
 }
-const dotClass = (needs, st) => needs || st.attention ? 'needs' : st.working ? 'working' : 'idle';
 function row(t) {
     const s = t.lead || t.agents[0];
     const awake = t.agents.filter(a => !a.sleeping);
@@ -96,7 +95,7 @@ function row(t) {
     const busy = awake.find(a => ['working', 'compacting'].includes(sessionStateInfo(a).key));
     const st = agentState(asking || busy || (awake.includes(s) ? s : awake[0]) || s);
     const lead = st.working || st.text === 'Ready' ? '' : esc(st.text) + ' · ';
-    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}><span class="phone-team-dot ${escapeAttr(dotClass(t.needs, st))}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(t.name)}</strong>${t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''}</span><span class="phone-team-summary">${esc(teamPreview(s, t.agents) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse">${lead}${pulseHtml(t)}</span></span></button>`;
+    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(t.name)}</strong>${t.needs ? `<span class="phone-team-needs-text">${t.needs} needs you</span>` : ''}</span><span class="phone-team-summary">${esc(teamPreview(s, t.agents) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse">${lead}${pulseHtml(t)}</span></span></button>`;
 }
 // An agent's state on the phone's cards says what the desktop row says (session_state.js), not only Working or Ready: an agent asking a question says Needs input (task #26782), a failed last turn says so (task #26727).
 // Ready stays the word for a turn that ended and an idle agent; a state that needs you wears '!', a calm one '○'. text is the card's words; short is the team sheet's pill word.
@@ -108,7 +107,7 @@ function agentState(s) {
 }
 function soloRow(s) {
     const st = agentState(s);
-    return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-team-dot ${escapeAttr(dotClass(0, st))}" aria-hidden="true"></span><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(label(s))}</strong></span><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse"><span class="${escapeAttr(st.working ? 'pt-working-count' : 'pt-muted-seg')}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : st.text + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span></span></button>`;
+    return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-team-copy"><span class="phone-team-top"><strong>${esc(label(s))}</strong></span><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse"><span class="${escapeAttr(st.working ? 'pt-working-count' : 'pt-muted-seg')}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : st.text + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span></span></button>`;
 }
 export function syncPhoneTeams() {
     const host = document.getElementById('mobile-agent-list'); if (!host) return;
