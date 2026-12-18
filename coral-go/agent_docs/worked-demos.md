@@ -1,5 +1,7 @@
 # Worked procedures
 
+> Step-by-step procedures for assigned work, review and recovery on a team.
+
 Use these procedures for assigned work, review and recovery on a Coral team. Replace placeholders with the actual task, role, revision and reviewer. Commands below are procedures, not a transcript or a timing promise.
 
 ## Implement an assigned task
