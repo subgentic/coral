@@ -33,7 +33,8 @@ func (s *SessionStore) RecordCommentDelivery(ctx context.Context, d ArtifactComm
  (comment_id, root_id, artifact_id, agent_session, agent, board, message_id, queued, reason)
  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
  ON CONFLICT(comment_id, agent_session) DO UPDATE SET agent=excluded.agent,
- board=excluded.board, message_id=excluded.message_id, queued=excluded.queued, reason=excluded.reason`,
+ board=excluded.board, message_id=excluded.message_id, queued=excluded.queued, reason=excluded.reason,
+ read_at=CASE WHEN excluded.queued OR excluded.message_id<>message_id THEN '' ELSE read_at END`,
 		d.CommentID, d.RootID, d.ArtifactID, d.AgentSession, d.Agent, d.Board, d.MessageID, d.Queued, d.Reason)
 	return err
 }
@@ -68,4 +69,11 @@ func (s *SessionStore) MarkCommentDeliveriesSeen(ctx context.Context, artifact, 
 		}
 	}
 	return nil
+}
+
+// ReleaseReviewDelivery also releases a review's later threads: only the
+// first thread's ask holds the batch, but each comment has its own receipt.
+func (s *SessionStore) ReleaseReviewDelivery(ctx context.Context, commentID int64, session string, messageID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE artifact_comment_deliveries SET queued=0, message_id=? WHERE comment_id=? AND agent_session=? AND queued=1`, messageID, commentID, session)
+	return err
 }

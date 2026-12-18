@@ -415,8 +415,9 @@ export function attachComments(dialog, body, host, opts = {}) {
         }
         if (resolveBtn) { const row = el('div', 'ac-headrow'); row.append(m, resolveBtn); main.append(row); } // Resolve at the top right: the name line wraps beside it, never under it
         else main.append(m);
-        main.append(editing(c) || (c.deleted ? el('p', 'ac-body ac-deleted', 'Comment deleted') : markBidi(linkArtifactRefsIn(el('p', 'ac-body', c.body), { server: st.server })))); // another person's words: their bidirectional controls are shown, not applied, and the text is its own isolate (#14113)
-        if (!c.deleted && c.images && c.images.length && !editing(c)) main.append(pictures(c));
+        const editor = editing(c);
+        main.append(editor || (c.deleted ? el('p', 'ac-body ac-deleted', 'Comment deleted') : markBidi(linkArtifactRefsIn(el('p', 'ac-body', c.body), { server: st.server })))); // another person's words: their bidirectional controls are shown, not applied, and the text is its own isolate (#14113)
+        if (!c.deleted && c.images && c.images.length && !editor) main.append(pictures(c));
         if (top && c.fromVersion != null && c.carried !== 'found') main.append(el('p', 'ac-from ac-from-note', groupOf(c) === 'look' ? `From v${c.fromVersion}. The quote is in this version more than once, so it is not pinned to either.` : `On v${c.fromVersion}. Its text is not in this version.`));
         main.append(actions(c, top));
         if (top && !canAsk(c) && sendOffThroughHub(c)) main.append(el('p', 'ac-note ac-send-help ac-send-hub', api.SEND_NOT_THROUGH_HUB)); // a phone through the Hub, switched off there: said, not missing (#19854)
@@ -464,7 +465,11 @@ export function attachComments(dialog, body, host, opts = {}) {
         const row = el('div', 'ac-actions');
         if (c.deleted) return row;
         const who = nameSaid(c);
-        if (c.can.edit) row.append(commentIcon(act('Edit', () => { st.composing = { editId: c.id }; st.error = ''; render(); focusComposer(); }), 'Edit', who));
+        if (c.can.edit) {
+            const edit = commentIcon(act('Edit', () => { st.composing = { editId: c.id }; st.error = ''; render(); focusComposer(); }), 'Edit', who);
+            edit.classList.add('ac-edit-action');
+            row.append(edit);
+        }
         if (c.can.delete) row.append(commentIcon(act('Delete', () => confirmThen(`Delete this comment?${(() => { const read = [...new Set((c.asks || []).filter(k => k.agent && (k.seen || k.readAt || k.replies)).map(k => k.agent))]; return read.length ? ` ${read.join(' and ')} already read it, and keeps what it read.` : ''; })()}`, () => run(() => api.deleteComment(ownHex(c), st.server, c.id), 'Comment deleted'))), 'Delete', who));
         // Send to agent (#6357, #6456): the owner, on this computer, for a thread of this board that is open; never through Coral Hub. Hidden while an ask is queued (sent but not yet read or replied: the status line says where it stands, and the button would just confuse; #17734).
         if (!st.reviewDrafts?.snapshot().data?.drafts_supported && top && canAsk(c) && !(c.asks || []).some(k => k.open && k.agent && !k.replies && !(k.readAt || k.seen))) { const b = act('Send to agent', () => openAsk(c)); b.classList.add('ac-ask-open'); b.setAttribute('aria-label', `Send the comment by ${nameSaid(c)} to an agent`); b.setAttribute('aria-expanded', String(!!st.ask && st.ask.id === c.id)); row.append(b); }
