@@ -7,7 +7,7 @@ const { refusalOf, answeredLocally } = await importOnce('./owner_refusal.js');
 const { OG_KEYS, seatOfName, logLine, defaultSeat } = await importOnce('./orchestrator_grant_words.js');
 export { OG_KEYS };
 
-const LIMITS = { perHour: [1, 100], live: [1, 50], idle: [1, 120] }; // the server's bounds (board.MaxOrchMaxPerHour, MaxOrchMaxLive, MaxOrchIdleMin)
+const LIMITS = { perHour: [1, 100], live: [1, 50], idle: [1, 120], teams: [1, 5] }; // the server's bounds (board.MaxOrchMaxPerHour, MaxOrchMaxLive, MaxOrchIdleMin, MaxOrchMaxTeams)
 /** Makes the group for one team. `team` is the team key; `members` resolves to the board's subscribers. */
 export function createOrchestratorGrant(team, members) {
     let base = null; // what the server last had
@@ -37,9 +37,11 @@ export function createOrchestratorGrant(team, members) {
         fields: () => [
             { key: 'og_enabled', type: 'toggle', label: 'Let the Orchestrator manage agents', help: 'Off for a team that already exists. A new team you launch starts with it On for its Orchestrator (a team an agent or a Hub user made starts Off). On: the seat below may wake, put to sleep and restart this team\'s agents and start new ones here, within the limits. It cannot send them text, and everything it does is logged and said on the board.' },
             { key: 'og_stop_enabled', type: 'toggle', label: 'Orchestrator may archive agents (Stop)', help: 'Off for a team that already exists; a new team you launch starts with it On. On: the seat may Stop an agent: its session ends and it is archived, still on the team, and Start brings it back. To end only the current turn it uses interrupt. Requires the main switch above.', disabledWhen: v => !v.og_enabled },
+            { key: 'og_teams_enabled', type: 'toggle', label: 'Orchestrator may start new teams', help: 'Off until you turn it on, and only the seat below can use it. On: the seat may start a new team in any folder on this computer except system, key and settings folders, and the two Orchestrators can message each other (messages only, no files). Its members get no more permissions than the seat has, and a new team cannot start teams or agents unless you allow it. Requires the main switch above. Turning it off leaves teams and links already made until you remove them.', disabledWhen: v => !v.og_enabled },
             { key: 'og_seat', type: 'select', label: 'Orchestrator seat', help: 'The one agent that gets this. Only this session counts, whatever another agent calls itself.', disabledWhen: v => !v.og_enabled, options: seats, validate: (value, values) => (values.og_enabled && !value ? 'Pick the agent that gets this.' : '') },
             num('og_max_per_hour', 'Starts and wakes an hour', 'per hour', LIMITS.perHour, 'Across the whole team.'),
             num('og_max_live', 'Most agents running', 'agents', LIMITS.live, 'It cannot start or wake more once the team has this many running.'),
+            { ...num('og_max_teams', 'New teams at once', 'teams', LIMITS.teams, 'Teams this one started that are not archived. Archive one to free its place.'), disabledWhen: v => !v.og_enabled || !v.og_teams_enabled },
             num('og_idle_minutes', 'Put to sleep only if idle', 'minutes', LIMITS.idle, 'A working agent is left alone until it has been quiet this long. An agent waiting on you is never put to sleep.'),
             { key: 'og_log', type: 'custom', label: 'Recent actions', wide: true, render: slot => { logSlot = slot; drawLog(); return { get: () => undefined, set: () => {} }; } },
         ],
@@ -52,19 +54,19 @@ export function createOrchestratorGrant(team, members) {
             log = l && l.ok ? await l.json().catch(() => []) : [];
             drawLog();
             const seat = base.seat_session || defaultSeat(await members().catch(() => [])); // never chosen: the team's Orchestrator is the one offered (#14998); the switch stays the Operator's
-            return { values: { og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_seat: seat, og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes } };
+            return { values: { og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_teams_enabled: !!base.teams_enabled, og_max_teams: base.max_teams, og_seat: seat, og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes } };
         },
         bind(v) { view = v; },
         /** Saves the whole grant (the route takes it whole) and shows what the server kept. */
         async save(values) {
-            const body = { enabled: !!values.og_enabled, stop_enabled: !!values.og_stop_enabled, seat_session: values.og_enabled ? values.og_seat : (values.og_seat || ''), max_per_hour: values.og_max_per_hour, max_live: values.og_max_live, idle_minutes: values.og_idle_minutes };
+            const body = { enabled: !!values.og_enabled, stop_enabled: !!values.og_stop_enabled, teams_enabled: !!values.og_enabled && !!values.og_teams_enabled, max_teams: values.og_max_teams, seat_session: values.og_enabled ? values.og_seat : (values.og_seat || ''), max_per_hour: values.og_max_per_hour, max_live: values.og_max_live, idle_minutes: values.og_idle_minutes };
             const r = await boardFetch(team, '/orchestrator-grant', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
             if (!r.ok) {
                 const j = await r.json().catch(() => ({}));
                 throw new Error(typeof j.error === 'string' && j.error ? j.error : await refusalOf(r, answeredLocally(team)));
             }
             base = await r.json();
-            if (view) for (const [k, val] of Object.entries({ og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_seat: base.seat_session || '', og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes })) view.set(k, val);
+            if (view) for (const [k, val] of Object.entries({ og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_teams_enabled: !!base.teams_enabled, og_max_teams: base.max_teams, og_seat: base.seat_session || '', og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes })) view.set(k, val);
             const l = await boardFetch(team, '/lifecycle-log').catch(() => null);
             if (l && l.ok) { log = await l.json().catch(() => log); drawLog(); }
         },
