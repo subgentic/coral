@@ -730,7 +730,7 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, only string) (items []Ne
 		}
 	}
 
-	if h.needsYouTeamLaunches != nil && !onlySkills { // a team an Orchestrator's seat started and linked (#27315)
+	if h.needsYouTeamLaunches != nil && only == "" { // a team an Orchestrator's seat started and linked (#27315)
 		if rows, err := h.needsYouTeamLaunches(ctx); err != nil {
 			unread = appendOnce(unread, "team_launches")
 		} else {
