@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # file-flake-tasks.sh <run-id> [--dry-run]: after a gate run, files a task for every suite that passed only on a second try (task #24960).
-# A pass on a second try FAILS the gate (the Operator: "Fail, we want to keep the system running without flakes"): the runner's own retry
-# (status flaky) and a re-run of a part (a suite red in cdp-<part>-a1 and green in cdp-<part>-a2) both count. Each task is titled "Flake: <suite>", carries the test,
+# Every pass on a second try gets a task: the runner's own retry (status flaky; in cdp-gate it no longer fails the gate, task #27573) and a re-run of a
+# part (a suite red in cdp-<part>-a1 and green in cdp-<part>-a2, which still fails the gate). notes-commit.sh runs this on the gated commit's cdp-gate run. Each task is titled "Flake: <suite>", carries the test,
 # the commit, the run and the first failure's output, and goes to $FLAKE_ASSIGNEE (default Orchestrator); an open task with that title is not filed twice.
 # Works for cdp-gate and for windows-tests (every artifact that holds a results.json). Needs gh and coral-board. Exit 3 when flakes were found.
 set -euo pipefail

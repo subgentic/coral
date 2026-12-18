@@ -358,6 +358,19 @@ class T(unittest.TestCase):
             rc, out = self.waive(summary=self.summary(**bad))
             self.assertEqual(rc, 1, (bad, out))
 
+    # Task #27573: a suite that passed on its own retry no longer fails the gate, so with the summary's flaky_blocking list it does not stop the waiver;
+    # a suite that failed both attempts and passed only on a re-run of its part (flaky_blocking) still does, and so does a malformed list.
+    def test_a_retry_pass_beside_the_accepted_red_does_not_refuse_it(self):
+        rc, out = self.waive(summary=self.summary(flaky=["teams_colors_browser.test.js"], flaky_blocking=[]))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("GATES GREEN except accepted red", out)
+
+    def test_a_suite_that_failed_both_attempts_then_passed_on_a_rerun_still_refuses_the_waiver(self):
+        for bad in ({"flaky": ["x.test.mjs"], "flaky_blocking": ["x.test.mjs"]}, {"flaky": ["x.test.mjs"], "flaky_blocking": "x.test.mjs"},
+                    {"flaky": [], "flaky_blocking": ["x.test.mjs"]}, {"flaky": ["x.test.mjs"], "flaky_blocking": ["X::bad"]}):
+            rc, out = self.waive(summary=self.summary(**bad))
+            self.assertEqual(rc, 1, (bad, out))
+
     def test_a_summary_of_another_run_or_commit_or_attempt_or_event_is_refused(self):
         for bad in ({"head_sha": "c" * 40}, {"run_id": 4}, {"run_attempt": 2}, {"event": "workflow_dispatch"}, {"failed": "x"}, {"ends": "0"}):
             rc, out = self.waive(summary=self.summary(**bad))

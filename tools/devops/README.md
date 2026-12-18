@@ -43,17 +43,17 @@ the first failed check.
    minutes). The epoch run is the fallback, for when GitHub is unavailable or a result needs a second machine:
    `EPOCH_HOST=epoch EPOCH_ROOT=/home/cknorow EPOCH_GO_ONLY=1 tools/epoch-gate.sh vNNN` from a clean worktree (go-only: epoch
    has no node or Chrome). `go-race` runs the race detector on the five high-risk packages per `ci/` push and on every
-   package nightly. A FLAKY suite fails the gate, and so does a pass on a second try of any kind (task #24960): the runner's own retry, and a re-run of a failed part that turns a red suite green (the summary reads every attempt, not only the newest). After each gate run `tools/devops/file-flake-tasks.sh <run-id>` files a `Flake: <suite>` task per such suite, with the commit, the run and the first failure's output (it does not file one twice; `--dry-run` prints what it would). The retry places, all of them: `run_cdp_suites.mjs --retries` (default 1, so cdp-gate and windows-tests each retry a suite once; `--retries 0` in cdp-gate's stripped-build suites), GitHub's "re-run failed jobs" on a cdp-gate part, and `--allow-flaky` (no workflow passes it any more; it remains in the runner for a local run). Go tests have no retry: every workflow runs them with `-count=1` (or `-count=3` for go-shuffle, which fails on any failure). Run it 10 times with no retries on the candidate and on `main`
+   package nightly. In cdp-gate a FLAKY suite (passed on the runner's own retry) is reported and gets a flake task, but does not fail the gate (task #27573, goal #460: a retry pass needs no new gate). A suite that failed both attempts in a part still fails the gate, also when a re-run of the part turns it green (the summary reads every attempt, not only the newest). windows-tests still fails on a FLAKY suite (task #24960). After each gate run `tools/devops/file-flake-tasks.sh <run-id>` files a `Flake: <suite>` task per such suite, with the commit, the run and the first failure's output (it does not file one twice; `--dry-run` prints what it would). The retry places, all of them: `run_cdp_suites.mjs --retries` (default 1, so cdp-gate and windows-tests each retry a suite once; `--retries 0` in cdp-gate's stripped-build suites), GitHub's "re-run failed jobs" on a cdp-gate part, and `--allow-flaky` (cdp-gate's parts pass it, task #27573; windows-tests does not). `tools/devops/notes-commit.sh` runs `file-flake-tasks.sh` on the gated commit's cdp-gate run, so the tasks are filed before every tag. cdp-gate's parts are fixed in `tests/frontend/gate_parts.json` (task #27573): adding or turning off a suite moves no other suite; a suite it does not list goes to the part its name hashes to. When the gate prints UNBALANCED, `node tests/frontend/update_gate_parts.mjs --rebalance --parts 20 <the run's cdp-*-a1/results.json>` makes a new split by each suite's measured time in that run (task #27634; give several runs' files for a median); run the gate on it before it lands. There are 20 parts (task #27634, was 12): change the matrix in `cdp-gate.yml`, `DEFAULT_PARTS` in its summary, `cdp_parts` in `.github/gate.json` (the matrix entries: parts + 4) and `gate_parts.json` together; `suite_order.test.mjs` and `release_provenance_test.py` fail when they disagree. Go tests have no retry: every workflow runs them with `-count=1` (or `-count=3` for go-shuffle, which fails on any failure). Run it 10 times with no retries on the candidate and on `main`
    (`gh workflow run cdp-gate.yml --ref <ref> -f suites=<name> -f runs=10`); the same failure rate on both is a pre-existing
    flake, overridden and reported.
 
-   After a green gate, refresh the suite durations the six parts are balanced by (#4605). The landed tree must be the
+   After a green gate, refresh the suite durations (#4605; the cdp-gate parts themselves are fixed in `gate_parts.json` and only move on a `--rebalance`, task #27573; the durations still order each part's queue and balance windows-tests). The landed tree must be the
    gated tree, so the refreshed file is the first commit of the next batch (one `tests: suite_durations.json from the
    vX.Y.Z gate` commit, and only when the file changed), and that batch's gate runs with it:
 
    ```bash
    gh run download <cdp-gate run id> -D /tmp/gate-v1491
-   (cd tests/frontend && node update_suite_durations.mjs /tmp/gate-v1491/cdp-{0,1,2,3,4,5}-a*/results.json)
+   (cd tests/frontend && node update_suite_durations.mjs /tmp/gate-v1491/cdp-{0..19}-a*/results.json)
    ```
 
    The Windows run splits by its own file, `tests/frontend/suite_durations.windows.json` (#14722: with the Linux file the six parts' suites ran 26.6 to 30.3 min on Windows, with this one 28.0 each).
@@ -62,7 +62,7 @@ the first failed check.
    Do this after every release gate: it had not been run since v1.4.94, and by v1.4.101 the six parts took 233 to 369 s
    instead of about equal times (#4956). The parts are only as even as these numbers are fresh.
 
-   `cdp-0` to `cdp-5` are the six parts (`cdp-6` the sequences and `cdp-7` the strict phase, which it ignores anyway).
+   `cdp-0` to `cdp-19` are the 20 parts (`cdp-20` and up are the sequences, strict, tmux and prod-tier jobs, which it ignores anyway).
    Only passing first attempts count, and suites missing from the run keep their old value.
 
 4. **Notes and tag**:

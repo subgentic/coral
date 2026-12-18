@@ -74,6 +74,7 @@ var notAStarter = map[string]string{
 	// The real-machine egress check for `coral machine` droplets: it matches startsCoral only through "install -d /etc/coral" (a folder), runs nftables and curl as a throwaway user, and starts no Coral at all.
 	"tools/machine-egress-check.sh":           "checks a droplet's nftables egress block with curl as a non-root user; it creates /etc/coral as a folder and starts no Coral",
 	"tools/make_windows_icon.py":              "icon generator",
+	"tools/devops/notes-commit.sh":            "makes the release notes commit; it then runs file-flake-tasks.sh, which files flake tasks with coral-board task add (task #27573); the text names coral-board (it matches startsCoral); starts no Coral",
 	"tools/devops/windows-suite-durations.py": "reads windows-tests run logs (saved with gh) and prints the median time of each CDP suite; the name run_cdp_suites is in its text; it runs no process and starts no Coral",
 
 	// Reads run_cdp_suites.mjs as text to check that it takes each suite's limit from suite_timeout.mjs; runs no process at all.

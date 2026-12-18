@@ -48,6 +48,26 @@ class Flakes(unittest.TestCase):
         p = self.put('cdp-0-a1', [row('a.test.js', 'pass', 'pass')])
         self.assertEqual(g.flakes([p, os.path.join(self.d, 'nope.json')]), [])
 
+    # Task #27573: what fails the gate. A retry pass is reported but does not; a suite that failed BOTH attempts in a part still does, even if a re-run passes it.
+    def test_a_retry_pass_is_reported_and_does_not_block_the_gate(self):
+        p = self.put('cdp-0-a1', [row('b.test.js', 'flaky', 'fail', 'pass')])
+        self.assertEqual([(f['test'], f['blocking']) for f in g.flakes([p])], [('b.test.js', False)])
+
+    def test_a_suite_that_failed_both_attempts_still_blocks_even_when_a_part_rerun_passes_it(self):
+        a1 = self.put('cdp-2-a1', [row('x.test.js', 'fail', 'fail', 'fail'), row('t.test.js', 'timeout', 'timeout', 'timeout')])
+        a2 = self.put('cdp-2-a2', [row('x.test.js', 'pass', 'pass'), row('t.test.js', 'flaky', 'fail', 'pass')])
+        self.assertEqual([(f['test'], f['kind'], f['blocking']) for f in g.flakes([a1, a2])], [('t.test.js', 'job-rerun', True), ('x.test.js', 'job-rerun', True)])
+
+    def test_a_retry_pass_in_an_earlier_attempt_of_a_rerun_part_does_not_block(self):
+        a1 = self.put('cdp-4-a1', [row('y.test.js', 'flaky', 'fail', 'pass'), row('z.test.js', 'fail', 'fail', 'fail')])
+        a2 = self.put('cdp-4-a2', [row('y.test.js', 'pass', 'pass'), row('z.test.js', 'pass', 'pass')])
+        got = {f['test']: f['blocking'] for f in g.flakes([a1, a2])}
+        self.assertEqual(got, {'y.test.js': False, 'z.test.js': True})
+
+    def test_the_task_body_says_whether_the_gate_failed(self):
+        self.assertIn('The gate stayed green', g.body_of({'test': 'b', 'kind': 'runner-retry', 'blocking': False, 'commit': 'c', 'run_id': '1', 'first_failure': ''}))
+        self.assertIn('so the gate failed', g.body_of({'test': 'x', 'kind': 'job-rerun', 'blocking': True, 'commit': 'c', 'run_id': '1', 'first_failure': ''}))
+
     def test_the_other_parts_attempts_do_not_mix(self):
         a1 = self.put('cdp-1-a1', [row('x.test.js', 'fail', 'fail')])
         other = self.put('cdp-3-a2', [row('x.test.js', 'pass', 'pass')])  # part 3's rerun does not clear part 1
