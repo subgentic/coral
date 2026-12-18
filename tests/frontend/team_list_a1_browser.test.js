@@ -28,7 +28,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
 
         // A screen reader hears the team's signal in the toggle's name, and the chevron is out of the tab order (the same action as the name).
         const names = await ev(`({ toggle: document.querySelector('.desktop-team-toggle').getAttribute('aria-label'), chevron: [document.querySelector('.desktop-team-fold').getAttribute('aria-hidden'), document.querySelector('.desktop-team-fold').tabIndex] })`);
-        assert.match(names.toggle, /^(Collapse|Expand) atlas-team, 1 working$/, 'the name toggle says the team\'s signal ' + JSON.stringify(names));
+        assert.match(names.toggle, /^(Collapse|Expand) atlas-team, 1 on a task$/, 'the name toggle says the team\'s signal ' + JSON.stringify(names));
         assert.deepEqual(names.chevron, ['true', -1], 'the chevron is not a second tab stop ' + JSON.stringify(names));
         // A folded team: its pinned agent is one compact line under the row, no pin icon.
         if (await ev(`!!document.querySelector('.desktop-team-agents')`)) { await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(); true`); }
