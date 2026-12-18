@@ -493,3 +493,6 @@
     body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { flex-wrap: wrap; row-gap: 4px; }
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: min(6em, 100%); }
 }
+/* A Needs you item the person has seen and not answered stays listed with its actions, quieter than an unseen one (task #27631, the Operator). */
+.needs-ledger .nl-row.ir-seen { opacity: .62; }
+.needs-ledger .nl-row.ir-seen:hover, .needs-ledger .nl-row.ir-seen:focus-within { opacity: 1; }
