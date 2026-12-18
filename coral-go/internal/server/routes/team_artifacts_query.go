@@ -1215,7 +1215,7 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 func (h *BoardHandler) queryTeamArtifacts(w http.ResponseWriter, r *http.Request, project string, items []teamArtifact, truncated bool, limit, offset int, sessionFilter string, q *teamArtifactQuery, artifactsRev uint64) {
 	all := len(items)
 	if q != nil && q.collapse {
-		all = len(collapseVersions(items)) // the unfiltered total counts files, not versions (#11700)
+		all = fileCount(items) // the unfiltered total counts files, not versions (#11700)
 	}
 	sel, err := h.selectTeamArtifacts(r, items, limit, offset, q)
 	if err != nil {
@@ -1278,6 +1278,22 @@ func newerVersion(a, b teamArtifact) bool {
 		return a.CreatedAt > b.CreatedAt
 	}
 	return a.ID > b.ID
+}
+
+// fileCount is len(collapseVersions(items)) without making the rows: one for each file key, and one for each row that has none. A count
+// is all the totals and the team refs need, and collapseVersions copies every row it keeps (784 bytes each; task #27649).
+func fileCount(items []teamArtifact) int {
+	seen := make(map[string]struct{}, len(items))
+	keyless := 0
+	for i := range items {
+		k := artifactVersionKey(&items[i])
+		if k == "" {
+			keyless++
+			continue
+		}
+		seen[k] = struct{}{}
+	}
+	return len(seen) + keyless
 }
 
 // collapseVersions makes the versions of one file one row: the newest, with EarlierVersions the number it stands for (#11700). The rows keep the order they came in; items is not changed.

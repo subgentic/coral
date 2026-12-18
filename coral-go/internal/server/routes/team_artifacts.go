@@ -823,21 +823,44 @@ func (c *uploadDirCache) list(coralDir, sessionID string) []sessionUpload {
 	}
 	close(next)
 	wg.Wait()
-	var uploads []sessionUpload
 	files := make(map[string]uploadFileSig, len(slots))
+	var fresh []sessionUpload // the records read in this pass
 	for _, sl := range slots {
 		files[sl.name] = sl.sig
-		if sl.sig.ok {
-			uploads = append(uploads, sl.sig.up)
+		if sl.read && sl.sig.ok {
+			fresh = append(fresh, sl.sig.up)
 		}
 	}
 	// Newest first, ties by id, once per change of the folder (the cache keeps it sorted): every request merged these into the team's list and sorted 20,000 rows by their time again (#13522: 57% of a page's CPU).
-	slices.SortStableFunc(uploads, func(a, b sessionUpload) int {
-		if a.rec.CreatedAt != b.rec.CreatedAt {
-			return strings.Compare(b.rec.CreatedAt, a.rec.CreatedAt)
+	// A folder that was read before keeps its sorted list: what was read again or is gone leaves it, and the records read now (few, a new upload) are sorted and merged in, one pass over the list instead of a sort of all of it (task #27649).
+	var uploads []sessionUpload
+	if had {
+		slices.SortStableFunc(fresh, uploadNewerFirst)
+		reread := make(map[string]struct{}, len(fresh))
+		for _, u := range fresh {
+			reread[u.id] = struct{}{}
 		}
-		return strings.Compare(a.id, b.id)
-	})
+		present := make(map[string]struct{}, len(slots))
+		for _, sl := range slots {
+			if sl.sig.ok {
+				present[strings.ToLower(strings.TrimSuffix(sl.name, ".json"))] = struct{}{}
+			}
+		}
+		kept := make([]sessionUpload, 0, len(prev.uploads))
+		for _, u := range prev.uploads {
+			if _, again := reread[u.id]; again {
+				continue
+			}
+			if _, here := present[u.id]; !here {
+				continue
+			}
+			kept = append(kept, u)
+		}
+		uploads = mergeUploadsNewerFirst(kept, fresh)
+	} else {
+		uploads = fresh
+		slices.SortStableFunc(uploads, uploadNewerFirst)
+	}
 	if settled {
 		entry := uploadDirEntry{mod: mod, uploads: uploads, files: files}
 		entry.weight = uploadDirWeight(dir, entry)
@@ -846,6 +869,34 @@ func (c *uploadDirCache) list(coralDir, sessionID string) []sessionUpload {
 		c.mu.Unlock()
 	}
 	return uploads
+}
+
+// uploadNewerFirst orders records newest first, ties by id (so the order is total).
+func uploadNewerFirst(a, b sessionUpload) int {
+	if a.rec.CreatedAt != b.rec.CreatedAt {
+		return strings.Compare(b.rec.CreatedAt, a.rec.CreatedAt)
+	}
+	return strings.Compare(a.id, b.id)
+}
+
+// mergeUploadsNewerFirst merges two lists that are each in uploadNewerFirst order into one.
+func mergeUploadsNewerFirst(a, b []sessionUpload) []sessionUpload {
+	if len(b) == 0 {
+		return a
+	}
+	out := make([]sessionUpload, 0, len(a)+len(b))
+	i, j := 0, 0
+	for i < len(a) && j < len(b) {
+		if uploadNewerFirst(b[j], a[i]) < 0 {
+			out = append(out, b[j])
+			j++
+		} else {
+			out = append(out, a[i])
+			i++
+		}
+	}
+	out = append(out, a[i:]...)
+	return append(out, b[j:]...)
 }
 
 // readUploadRecordFile reads and parses one record file: the file as read (its size and time are those before the read, so a write during it is read again next time).
