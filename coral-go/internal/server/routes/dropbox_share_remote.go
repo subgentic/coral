@@ -352,8 +352,16 @@ func (h *CloudHandler) remotePullStep(w http.ResponseWriter, r *http.Request, b 
 		writeError(w, http.StatusBadGateway, "remote_offline", label+" is not online; nothing was copied")
 		return
 	}
-	if _, _, _, err := b.dropboxAccess(ctx); err != nil {
+	cl, access, account, err := b.dropboxAccess(ctx)
+	if err != nil {
 		writeError(w, http.StatusConflict, "not_connected", "Connect your Dropbox first")
+		return
+	}
+	// The connected account says what the dialog may offer, as GET /api/dropbox/share/{digest} does for a local file (task #27604):
+	// its team (the team audience) and whether its plan can expire a link. Read before anything is copied.
+	acct, err := cl.CurrentAccount(ctx, access)
+	if err != nil || acct.AccountID != account {
+		writeError(w, http.StatusBadGateway, "dropbox", "Could not read your Dropbox account; try again")
 		return
 	}
 	if !st.begin() {
@@ -432,7 +440,8 @@ func (h *CloudHandler) remotePullStep(w http.ResponseWriter, r *http.Request, b 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pull": p.id, "name": p.name, "size": p.size, "secret": p.secret, "server": p.server, "label": p.label,
-		"folder": shareRoot + "/" + shareFolder(""), "expires_in": int(st.keepFor().Seconds())})
+		"folder": shareRoot + "/" + shareFolder(""), "expires_in": int(st.keepFor().Seconds()),
+		"can_expire": !acct.Basic, "team": acct.TeamName})
 }
 
 // remoteShareStep shares the staged bytes the pull showed, as a local share does (MUST 4).

@@ -36,12 +36,11 @@ export async function remoteStep(f, opts, ui) {
         }
         const providers = (await loadProviders()).filter(p => p.id === 'dropbox');
         if (!current()) { cancel(); return; }
-        const info = { ...res.body, providers, expiry_unknown: true };
+        const info = { ...res.body, providers }; // team and can_expire: this Coral's connected Dropbox account (task #27604)
         f.body.replaceChildren(
             mk('p', 'settings-hint dropbox-share-remote-source', `From ${label}: ${String(info.name || opts.filename || 'file')} (${Number(info.size || 0).toLocaleString()} bytes). Copied to this computer only for this share. Goes to your Dropbox; ${label} does not need Dropbox.`),
             ...(remote.path ? [mk('p', 'settings-hint', String(remote.path))] : []),
         );
-        f.body.append(mk('p', 'settings-hint', 'Team sharing is not available for files on another computer yet.'));
         form(f, info, async body => {
             if (sharing) return { status: 409, body: { error: 'This share is already being sent.' } };
             sharing = true;

@@ -17,12 +17,12 @@ const HEX = 'a'.repeat(64), SOURCE = '<img src=x onerror="window.__injected=1"> 
     const root=window.__coralStatic||'/static/',{state}=await import(root+'state.js');
     state.cloud=false;state.hub=false;state.servers=[{id:'r7',label:${JSON.stringify(SOURCE)},status:'online'}];
     state.currentSession={type:'live',name:'remote agent',session_id:'sid7',server:'r7'};
-    window.__calls=[];window.__mode='ok';window.__hold=false;window.__secret=false;
+    window.__calls=[];window.__mode='ok';window.__team='';window.__canExpire=true;window.__hold=false;window.__secret=false;
     const real=window.fetch.bind(window),json=(b,status=200)=>Promise.resolve(new Response(JSON.stringify(b),{status,headers:{'Content-Type':'application/json'}}));
     window.fetch=(u,o={})=>{const url=new URL(String(u),location.href),p=url.pathname;
      if(p==='/api/dropbox/share-remote') {const b=JSON.parse(o.body);window.__calls.push({route:p,...b});
       if(b.step==='pull') {if(window.__mode!=='ok')return json({code:window.__mode,error:'<img src=x onerror="window.__injected=1">',max:68157440},409);
-       const result={pull:'b'.repeat(32),name:'<b>report</b>.md',size:2048,secret:window.__secret};
+       const result={pull:'b'.repeat(32),name:'<b>report</b>.md',size:2048,secret:window.__secret,team:window.__team,can_expire:window.__canExpire};
        if(window.__holdPull)return new Promise(resolve=>window.__releasePull=()=>resolve(new Response(JSON.stringify(result),{status:200})));return json(result);}
       if(b.step==='share') {const result=window.__shareError?{code:window.__shareError}:{id:7,name:b.name,link:'https://www.dropbox.com/s/test/report',people:1};
        if(window.__hold)return new Promise(resolve=>window.__release=()=>resolve(new Response(JSON.stringify(result),{status:window.__shareError?410:200})));return json(result,window.__shareError?410:200);}
@@ -40,7 +40,9 @@ const HEX = 'a'.repeat(64), SOURCE = '<img src=x onerror="window.__injected=1"> 
    await open();
    assert.ok((await text()).includes(SOURCE) && (await text()).includes('Copied to this computer only'),'source and private staging explanation');
    assert.equal(await ev(`!!document.querySelector('#dropbox-share-dialog img')||Array.from(document.querySelectorAll('#dropbox-share-dialog b')).some(b=>b.textContent==='report')||!!window.__injected`),false,'untrusted name/label stays text');
-   assert.ok((await text()).includes('Team sharing is not available')&&(await text()).includes('Check the link’s expiry'),'limited account capabilities stated accurately');
+   // Task #27604: the account's team and expiry come with the copy, as for a local file; no 'not available' line.
+   assert.ok(!(await text()).includes('not available')&&(await text()).includes('It expires in 30 days.'),'expiry from the account');
+   assert.equal(await ev(`!!document.querySelector('#dropbox-share-dialog input[value="team"]')`),false,'no team: no team choice');
    assert.equal(await ev(`window.__calls.filter(x=>x.step==='share').length`),0,'pull does not share');
    await close();await waitFor(`window.__calls.some(x=>x.step==='cancel')`,'cancel deletes staged copy');
    await open();
@@ -65,6 +67,15 @@ const HEX = 'a'.repeat(64), SOURCE = '<img src=x onerror="window.__injected=1"> 
    await ev(`window.__mode='ok';window.__hold=false;window.__shareError='expired';true`);await open();
    await ev(`(()=>{const e=document.getElementById('dropbox-share-emails');e.value='person@example.com';e.dispatchEvent(new Event('input'));document.querySelector('#dropbox-share-dialog .btn-primary').click();return true;})()`);
    await waitFor(`document.getElementById('dropbox-share-dialog').textContent.includes('expired after 10 minutes')`,'expired copy error');await close();
+   // Task #27604: a team account offers its team for the remote copy, and a basic plan says it cannot expire the link.
+   await ev(`window.__shareError='';window.__team=${JSON.stringify('<i>Acme</i> Lab')};window.__canExpire=false;true`);await open();
+   assert.ok((await text()).includes('People in <i>Acme</i> Lab (your Dropbox team)')&&!(await text()).includes('not available'),'team choice offered, as text');
+   assert.ok((await text()).includes('Your Dropbox plan cannot set an expiry'),'basic plan stated');
+   assert.equal(await ev(`!!document.querySelector('#dropbox-share-dialog i')`),false,'team name stays text');
+   await ev(`(()=>{document.querySelector('#dropbox-share-dialog input[value="team"]').click();document.getElementById('dropbox-share-link-ok').click();document.querySelector('#dropbox-share-dialog .modal-footer .btn-primary').click();return true;})()`);
+   await waitFor(`window.__calls.some(x=>x.step==='share'&&x.audience==='team')`,'team share sent on the staged copy');
+   assert.ok(await ev(`window.__calls.filter(x=>x.step==='share'&&x.audience==='team').every(x=>x.pull==='b'.repeat(32)&&x.confirm===true)`),'team share submits the staged id');
+   await close();await ev(`window.__team='';window.__canExpire=true;true`);
    // Agent preview sends a file identity directly, not a remote artifact-write request.
    await ev(`(async()=>{window.__shareError='';const b=document.createElement('button');b.setAttribute('aria-controls','remote-file-share-menu');document.body.append(b);window.__previewButton=b;await(await import((window.__coralStatic||'/static/')+'preview_file_share.js')).toggleShareMenu(b,{filepath:'docs/<report>.md'});return true;})()`);
    assert.ok(await ev(`document.getElementById('remote-file-share-menu').textContent.includes('Uses your Dropbox')`),'remote preview entry');

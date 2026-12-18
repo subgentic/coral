@@ -450,3 +450,37 @@ func TestRemoteShareNeedsAHub(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, code)
 	assert.Equal(t, "not_available", out["code"])
 }
+
+// Task #27604: the pull answers what the connected account offers, as the local share info does: its team (the team audience) and whether
+// its plan can expire a link. A team share of the staged copy then works. An account Coral cannot read copies nothing.
+// Mutants: the pull leaves team or can_expire out (or always true); the account check after the pull is dropped.
+func TestRemotePullSaysTheAccountsTeamAndExpiry(t *testing.T) {
+	re := newShareRemoteEnv(t)
+	code, out := re.pullArtifact()
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Equal(t, "", out["team"], "no team: the dialog offers none")
+	assert.Equal(t, true, out["can_expire"])
+	code, _ = re.pull(`{"step":"cancel","pull":"` + out["pull"].(string) + `"}`)
+	require.Equal(t, http.StatusOK, code)
+
+	re.dbx.mu.Lock()
+	re.dbx.team, re.dbx.basic = "Acme", true
+	re.dbx.mu.Unlock()
+	code, out = re.pullArtifact()
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Equal(t, "Acme", out["team"])
+	assert.Equal(t, false, out["can_expire"], "a basic plan cannot expire a link")
+	code, out = re.pull(`{"step":"share","pull":"` + out["pull"].(string) + `","name":"x.md","audience":"team","expire":true,"confirm":true}`)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	require.Len(t, re.sharedPaths(), 1)
+	assert.Equal(t, "team", re.dbx.links[re.sharedPaths()[0]][0].aud)
+	assert.Nil(t, out["expires_at"])
+
+	re.dbx.mu.Lock()
+	re.dbx.account = "dbid:someone-else"
+	re.dbx.mu.Unlock()
+	code, out = re.pullArtifact()
+	assert.Equal(t, http.StatusBadGateway, code, "%v", out)
+	assert.Equal(t, "dropbox", out["code"])
+	assert.Empty(t, re.staged(), "nothing copied for an account Coral cannot read")
+}
