@@ -11,14 +11,14 @@ export function _fileName(filepath) {
 }
 
 /** Rendered HTML (sandboxed), formatted Markdown, or highlighted source. */
-export function _renderContentView(body, content, filepath, line, interpretHtml) {
+export function _renderContentView(body, content, filepath, line, interpretHtml, { formatJSON = true } = {}) {
     if (interpretHtml && /\.html?$/i.test(filepath)) {
         _renderSandboxedPreview(body, content, filepath);
         return;
     }
 
     const lang = getLangFromPath(filepath);
-    if (lang === 'json' && renderJSONPreview(body, content)) return;
+    if (formatJSON && lang === 'json' && renderJSONPreview(body, content)) return;
 
     if (lang === 'markdown' && typeof marked !== 'undefined') {
         // A workspace file can be agent-written: its links follow the file policy (#3542).
