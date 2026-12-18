@@ -214,9 +214,6 @@ func walkMessages(t *testing.T, s *Store, ctx context.Context, p MessageQueryPar
 
 func TestMessageQueryAgreesWithAPlainReadOfEveryMessage(t *testing.T) {
 	seeds, queries := 3, 80
-	if testing.Short() {
-		seeds, queries = 2, 40
-	}
 	floors := map[string]int{}
 	for seed := int64(1); seed <= int64(seeds); seed++ {
 		rng := rand.New(rand.NewSource(seed))

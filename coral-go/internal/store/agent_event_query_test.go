@@ -211,9 +211,6 @@ func walkEvents(t *testing.T, s *TaskStore, scope func() (string, *string), p Ev
 func TestEventQueryAgreesWithAPlainReadOfEveryEvent(t *testing.T) {
 	t.Parallel() // its own databases and no package switch is flipped: it runs with the other parallel tests after the serial ones, not after each of them (#22680, -race)
 	seeds, queries := 3, 90
-	if testing.Short() {
-		seeds, queries = 2, 40
-	}
 	floors := map[string]int{}
 	for seed := int64(1); seed <= int64(seeds); seed++ {
 		rng := rand.New(rand.NewSource(seed))
