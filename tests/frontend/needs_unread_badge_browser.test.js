@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness'),{coralReady}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
 const {safePaused}=require('./helpers/paused');
+const { alone } = require('./helpers/bundle_files'); // modules merged into one file (task #27434)
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{
 const errors=[];client.Runtime.exceptionThrown(e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
 const S=`(window.__coralStatic||'/static/')`;
@@ -34,7 +35,7 @@ const seed=async()=>{
 };
 // #22725 (the Orchestrator, after Security's note): the badge is drawn only once the unread rule (needs_unread.js, loaded lazily) is in. Before that it shows no number at all, never one above the unread
 // rows (counting every row would put the read question back in the badge: the Operator's report). The rule's file is held at the network until the seeded rows are in, then let through.
-{ const held=[];let hold=true;await client.Fetch.enable({patterns:[{urlPattern:'*needs_unread.js*',requestStage:'Request'}]});
+{ const held=[];let hold=true;await Page.addScriptToEvaluateOnNewDocument({source:alone('needs_unread.js')});await client.Fetch.enable({patterns:[{urlPattern:'*needs_unread.js*',requestStage:'Request'}]});
  safePaused(client,e=>hold?held.push(e.requestId):client.Fetch.continueRequest({requestId:e.requestId}));
  await Emulation.setDeviceMetricsOverride({width:1280,height:1400,deviceScaleFactor:1,mobile:false});
  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
@@ -48,6 +49,7 @@ const seed=async()=>{
  hold=false;for(const id of held.splice(0))await client.Fetch.continueRequest({requestId:id});
  await ev(`import(${S}+'review_counts.js').then(m=>m.refreshCounts(true))`);
  await waitFor(`(async()=>{const m=await import(${S}+'ask_filter.js'),c=m.reviewAttentionCount();return c.complete&&c.value===1})()`,'released: the computer counted its one waiting file',15000);
+ await ev(`import(${S}+'inbox_tab.js').then(m=>m.updateInboxTab())`); // the redraw the page's own count refresh does: the call above reads the counts without it
  await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim()==='4'`,'once the rule is in, the badge is the 4 unread rows',10000).catch(()=>{});
  assert.equal((await numbers(1280)).tab,'4','once the rule is in, the badge is the 4 unread rows');
  await client.Fetch.disable();

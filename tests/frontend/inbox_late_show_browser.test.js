@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { framesJs, coralReady } = require('./helpers/wait');
+const { servingNames } = require('./helpers/bundle_files'); // the file that serves a module (task #27434)
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -17,7 +18,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
             await ev(`window.switchNavTab('hub-inbox'); window.selectLiveSession('gamma', 'claude', 'gamma-id', 'local'); true`);
             await waitFor(`window.__qaState.currentSession && window.__qaState.currentSession.name === 'gamma'`, `run ${i}: the agent to be selected`);
             // the Inbox's module has been fetched (what the tab switch asked for); give what it does with the page a few frames
-            await waitFor(`performance.getEntriesByType('resource').some(e => /inbox_sidebar\\.js/.test(e.name) && e.responseEnd > 0)`, `run ${i}: the Inbox's module to arrive`);
+            await waitFor(`performance.getEntriesByType('resource').some(e => e.name.includes('/${(await servingNames())('inbox_sidebar.js')}') && e.responseEnd > 0)`, `run ${i}: the Inbox's module to arrive`);
             await ev(framesJs(4));
             const r = await ev(`(() => { const v = document.getElementById('live-session-view'), g = document.getElementById('group-table-view'); return { tab: [...document.querySelectorAll('.top-nav-tab.active')].map(b => b.id), view: !!v && v.offsetParent !== null, table: !!g && g.offsetParent !== null }; })()`);
             assert.deepEqual(r.tab, ['nav-tab-agents'], `run ${i}: the Agents tab is the highlighted one ${JSON.stringify(r)}`);

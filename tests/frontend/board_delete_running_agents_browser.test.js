@@ -8,6 +8,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady, settle } = require('./helpers/wait');
 const { safePaused } = require('./helpers/paused');
+const { alone } = require('./helpers/bundle_files'); // modules merged into one file (task #27434)
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -16,6 +17,7 @@ const { safePaused } = require('./helpers/paused');
         await Page.enable();
         // The board's own code (message_board.js) loads lazily, and Remove team's click must wait for it, not be dropped (#18903: a slow Windows runner clicked before the file was in and nothing happened). It is held here, then let go.
         const { Fetch } = client; const held = [];
+        await Page.addScriptToEvaluateOnNewDocument({ source: alone('message_board.js') });
         await Fetch.enable({ patterns: [{ urlPattern: '*/message_board.js*', requestStage: 'Request' }] });
         safePaused(client, e => { held.push(e.requestId); });
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -43,9 +45,9 @@ const { safePaused } = require('./helpers/paused');
         const boardListed = () => ev(`fetch('/api/board/projects').then(r => r.json()).then(p => (Array.isArray(p) ? p : p.projects || []).some(x => x.project === ${JSON.stringify(B)}))`);
 
         console.log('0. Remove team clicked while the board code is still loading is not lost: the dialog comes once it is in');
-        for (let i = 0; i < 30 && !held.length; i++) await settle(ev, 100);
-        assert.ok(held.length > 0, 'the board code was asked for and is held');
         await clickDelete();
+        for (let i = 0; i < 30 && !held.length; i++) await settle(ev, 100); // the page may not have needed the board's code before this click asks for it (task #27434)
+        assert.ok(held.length > 0, 'the board code was asked for and is held');
         await settle(ev, 500); // the click has had its frames: with the code held, nothing can answer it yet
         for (const requestId of held) await Fetch.continueRequest({ requestId }); await Fetch.disable();
         await waitFor(`!!window.__confirm`, 'the dialog after the held file arrives', 10000);

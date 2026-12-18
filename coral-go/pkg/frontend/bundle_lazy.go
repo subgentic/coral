@@ -24,30 +24,16 @@ import (
 // `{ m12$a as a } from './app.js'` (the modules app.js already runs) and nothing else, so the stubs are never requested. Its other lazy
 // modules are still loaded the way they are today, with importOnce, one instance each.
 //
-// LazyGroups go a step further for the tab families that always load together: the main module's URL serves ONE file holding the
-// members and the main module, in dependency order, each member registering its namespace with importOnce (the way the startup modules
-// do), so the main module's own `await importOnce('./member.js')` is answered from the registry with no request. A member's own URL is a
-// stub that re-exports the group file's instance, so a member asked for first, by importOnce or by URL, is still the one instance.
-// CORAL_NO_BUNDLE=1 turns all of this off with the rest of the family.
+// Modules that the same pages run on a first visit are built into ONE file (bundle_partition.go, task #27191). The file runs none of them when it is
+// fetched: it registers a factory for each with importOnce, and a module runs on its first import, once, as a native module would (task #27434; running
+// them all with the file ran modules nobody had asked for, task #27297). app.js names the file that holds each module, so importOnce fetches that file.
+// A member's own URL is a stub that runs it in that file, so a module asked for by URL is the same instance. CORAL_NO_BUNDLE=1 turns all of this off
+// with the rest of the family.
 
-// LazyGroup is a main module and the lazy modules it awaits at its top level (its importOnce targets), built into the main module's URL.
-// Members are listed in dependency order: a member's own importOnce targets that are in the group come before it.
+// LazyGroup is one merged file.
 type LazyGroup struct {
-	Main    string
-	Members []string
-}
-
-// LazyGroups are the tab families a first visit loads whole: Automations (the folders, the workflows' pages, their editor, run page and Build with Agent, and the folders' filters)
-// and Analytics (the dashboard, its views, charts, an agent's page and the two team views). Each was 4 to 6 files plus their stubs. The shared pieces the Inbox loads too
-// (the folder list, the toolbar) stay files of their own, so the Inbox's first visit does not load Automations.
-// The Inbox group (inbox_sidebar.js, task #26710) holds the modules a cold Inbox open imports one after another (about 100 files, one request each). A module another tab loads on its first visit,
-// or that startup imports, stays a file of its own (with what it imports from the group's candidates): its URL would otherwise be a stub of this group, and that tab or startup would fetch all of it.
-var LazyGroups = []LazyGroup{
-	{Main: "settings_modal.js", Members: []string{"row_size.js", "text_size_picker.js", "settings_fields.js", "settings_machine.js", "setup_code_setting.js", "settings_snapshots.js", "settings_storage.js", "settings_codex_hooks.js", "settings_fill.js", "settings_form.js", "settings_save.js", "settings_autosave.js", "security_settings.js", "settings_history.js", "settings_pane_bar.js", "settings_dialog.js"}},
-	{Main: "automations.js", Members: []string{"workflow_run_html.js", "workflow_agent.js", "time_limit.js", "workflow_templates.js", "workflow_editor.js", "workflows.js", "automation_filters.js"}},
-	{Main: "message_board.js", Members: []string{"board_export_render.js", "board_export.js", "board_new_pill.js", "board_members.js", "board_window.js", "board_poll.js", "board_controls.js", "board_composer.js"}},
-	{Main: "cost_dashboard.js", Members: []string{"cost_data.js", "analytics_period.js", "analytics_info.js", "analytics_viz.js", "analytics_views.js", "analytics_series.js", "read_gate.js", "analytics_machine.js", "analytics_agent.js", "analytics_spend.js", "analytics_servers.js", "analytics_efficiency.js", "data_table_text_size.js", "cost_charts.js"}},
-	{Main: "inbox_sidebar.js", Members: []string{"device_key_notices.js", "relayed_grant_notices.js", "access_notices.js", "ask_subject_links.js", "chat_filters.js", "goal_closed_items.js", "waiting_text.js", "inbox_row_tasks.js", "goal_done_listed.js", "goal_filters.js", "inbox_agent_wait.js", "inbox_approval_menu.js", "inbox_row_keys.js", "inbox_answer.js", "inbox_away.js", "inbox_back_label.js", "inbox_panel.js", "inbox_task_pages.js", "inbox_coral.js", "inbox_item_page.js", "inbox_message.js", "inbox_press_guard.js", "inbox_proposals.js", "inbox_review_groups.js", "inbox_sidebar_actions.js", "inbox_trust_group.js", "inbox_waiting_rows.js", "owner_refusal.js", "live_links.js", "live_needs.js", "toolbar_toggle.js", "wait_first_seen.js", "needs_ledger.js"}},
+	Main    string   // the file's name
+	Members []string // the modules it holds
 }
 
 // notBundledLazy are files that are scripts, not modules the dashboard loads with importOnce: served as they are.
@@ -94,8 +80,8 @@ func startupStub(names []string, alias string, appURL string) string {
 }
 
 // lazyPlugin resolves the imports of a lazy build: a startup module is the bundle's instance (its stub's source, with ./app.js left external),
-// anything else is read from the static tree as in embeddedFiles. registered names the modules that register their namespace with importOnce.
-func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, exports map[string][]string, registered map[string]bool) api.Plugin {
+// anything else is read from the static tree as in embeddedFiles.
+func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, exports map[string][]string) api.Plugin {
 	const ns, startupNS = "static", "startup"
 	return api.Plugin{Name: "lazy-static", Setup: func(b api.PluginBuild) {
 		b.OnResolve(api.OnResolveOptions{Filter: `.*`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
@@ -133,9 +119,6 @@ func lazyPlugin(fsys fs.FS, startup map[string]bool, alias map[string]string, ex
 				return api.OnLoadResult{}, err
 			}
 			src := string(data)
-			if registered[a.Path] {
-				src += fmt.Sprintf("\nimport * as __bundledSelf from './%s';\nimport { registerBundled as __registerBundled } from './import_once.js';\n__registerBundled({ %q: __bundledSelf });\n", path.Base(a.Path), a.Path)
-			}
 			return api.OnLoadResult{Contents: &src, Loader: api.LoaderJS}, nil
 		})
 	}}
@@ -198,56 +181,40 @@ func reexport(m string, names []string) string {
 // buildLazyModules builds every lazy module of the family, with its groups, and returns the files to add to the bundle, the modules covered and the modules
 // whose build failed (served as the original file: a lazy module that does not build must not take the dashboard's bundle down).
 func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]string, exports map[string][]string, lazy []string, lazyExports map[string][]string) (files map[string][]byte, covered []string, skipped map[string]error, err error) {
-	lazySet := map[string]bool{}
-	for _, m := range lazy {
-		lazySet[m] = true
+	split, err := lazyPartition(static, lazy)
+	if err != nil {
+		return nil, nil, nil, err
 	}
+	groups := split.groups
 	inGroup := map[string]bool{}
-	registered := map[string]bool{}
-	for _, g := range LazyGroups {
-		if !lazySet[g.Main] {
-			return nil, nil, nil, fmt.Errorf("bundle: lazy group main %s is not a lazy module", g.Main)
-		}
-		inGroup[g.Main] = true
+	for _, g := range groups {
 		for _, m := range g.Members {
-			if !lazySet[m] || inGroup[m] {
-				return nil, nil, nil, fmt.Errorf("bundle: lazy group member %s of %s is not a lazy module, or is in two groups", m, g.Main)
-			}
 			inGroup[m] = true
-			registered[m] = true
 		}
 	}
-	plugin := lazyPlugin(static, startup, alias, exports, registered)
-	pageHints := pagePreloads(static, startup)
+	plugin := lazyPlugin(static, startup, alias, exports)
+	hints := pagePreloads(static, split)
 
 	type job struct {
-		name   string   // the file's own name
-		entry  string   // its entry text
-		stubs  []string // the group's members, whose own URLs become stubs
-		prefix string   // the alias prefix of the group's members
+		name  string // the file's own name
+		entry string // its entry text
+		group bool
 	}
 	var jobs []job
-	for gi, g := range LazyGroups {
-		var e strings.Builder
-		for _, m := range g.Members {
-			fmt.Fprintf(&e, "import './%s';\n", m)
-		}
-		fmt.Fprintf(&e, "import './%s';\n", g.Main)
-		e.WriteString(reexport(g.Main, lazyExports[g.Main]))
-		for mi, m := range g.Members {
-			if len(lazyExports[m]) == 0 {
-				continue
+	for _, g := range groups {
+		// Each member is only imported dynamically, so esbuild wraps it to run on the first call, not when the file is evaluated.
+		var e, reg strings.Builder
+		e.WriteString("import { registerLazy } from './import_once.js';\n")
+		for i, m := range g.Members {
+			if h := hints[m]; len(h) > 0 { // a page's entry asks for the page's other files and stylesheets as it is asked for
+				fmt.Fprintf(&e, "export const r%d = () => {\n%sreturn import('./%s');\n};\n", i, preloadPrelude(h), m)
+			} else {
+				fmt.Fprintf(&e, "export const r%d = () => import('./%s');\n", i, m)
 			}
-			e.WriteString("export { ")
-			for j, n := range lazyExports[m] {
-				if j > 0 {
-					e.WriteString(", ")
-				}
-				fmt.Fprintf(&e, "%s as l%d_%d$%s", n, gi, mi, n)
-			}
-			fmt.Fprintf(&e, " } from './%s';\n", m)
+			fmt.Fprintf(&reg, "%q: r%d, ", m, i)
 		}
-		jobs = append(jobs, job{name: g.Main, entry: e.String(), stubs: g.Members, prefix: fmt.Sprintf("l%d_", gi)})
+		fmt.Fprintf(&e, "registerLazy({ %s});\n", reg.String())
+		jobs = append(jobs, job{name: g.Main, entry: e.String(), group: true})
 	}
 	for _, m := range lazy {
 		if !inGroup[m] {
@@ -274,16 +241,18 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 				skipped[j.name] = e
 				return
 			}
-			out.mapFile, e = pagePreloadSourceMap(j.name, out.mapFile, pageHints)
+			out.js, out.mapFile, e = withPreloads(j.name, out.js, out.mapFile, hints)
 			if e != nil {
 				skipped[j.name] = e
 				return
 			}
-			files[j.name] = withPagePreloads(j.name, out.js, pageHints)
+			files[j.name] = out.js
 			if len(out.mapFile) > 0 {
 				files[j.name+".map"] = out.mapFile
 			}
-			covered = append(covered, j.name)
+			if !j.group { // covered lists modules; a group's file is none
+				covered = append(covered, j.name)
+			}
 		}(j)
 	}
 	wg.Wait()
@@ -292,26 +261,20 @@ func buildLazyModules(static fs.FS, startup map[string]bool, alias map[string]st
 			skipped[j.name] = fmt.Errorf("bundle: the build of %s panicked", j.name)
 		}
 	}
-	// A member's URL is a stub that re-exports the group file's instance.
-	for gi, g := range LazyGroups {
+	// A member's own URL is a stub that runs it in its group's file, so a member asked for by URL is the same instance.
+	for _, g := range groups {
 		if _, bad := skipped[g.Main]; bad {
 			continue
 		}
-		for mi, m := range g.Members {
-			var s strings.Builder
+		for i, m := range g.Members {
+			var out strings.Builder
+			fmt.Fprintf(&out, "import { r%d as run } from './%s';\n", i, g.Main)
 			if len(lazyExports[m]) == 0 {
-				s.WriteString("export {};\n")
+				out.WriteString("await run();\nexport {};\n")
 			} else {
-				s.WriteString("export { ")
-				for j, n := range lazyExports[m] {
-					if j > 0 {
-						s.WriteString(", ")
-					}
-					fmt.Fprintf(&s, "l%d_%d$%s as %s", gi, mi, n, n)
-				}
-				fmt.Fprintf(&s, " } from './%s';\n", g.Main)
+				out.WriteString("const ns = await run();\nexport const { " + strings.Join(lazyExports[m], ", ") + " } = ns;\n")
 			}
-			files[m] = []byte(s.String())
+			files[m] = []byte(out.String())
 			covered = append(covered, m)
 		}
 	}
