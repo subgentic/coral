@@ -50,7 +50,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         const needs = P.rows.filter(r => r.needs), working = P.rows.filter(r => r.working), idle = P.rows.filter(r => !r.needs && !r.working);
         assert.equal(needs.length, 1, '390: one team needs you');
         const n = needs[0];
-        assert.equal(n.rail, `3px ${P.warning}`, '390: a 3 px amber rail ' + JSON.stringify(n));
+        assert.equal(n.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', '390: no amber rail (task #27629) ' + JSON.stringify(n)); assert.ok(idle.length && idle.every(r => r.bg === n.bg), '390: no amber background: the row is as the others (task #27629) ' + JSON.stringify(P.rows.map(r => r.bg)));
         assert.match(n.needsText.text, /^\d+ needs you$/, '390: plain "N needs you" text'); assert.equal(n.needsText.color, P.warningText, '390: in the amber text colour'); assert.ok(Number(n.needsText.weight) >= 600, '390: bold');
         assert.ok(!/needs you/.test(n.pulse.replace(n.needsText.text, '')), '390: the words are not said twice ' + n.pulse);
         assert.equal(working.length, 1, '390: one team is working ' + JSON.stringify(working.map(r => r.name)));
