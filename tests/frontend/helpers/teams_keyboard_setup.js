@@ -19,9 +19,11 @@ async function openTeams({ client, Page, Emulation, ev, waitFor, PRELOAD, instal
     if (view !== 'teams') { await waitFor(`document.querySelectorAll('#live-sessions-list .status-head-toggle').length >= 2`, 'the Agents view headings at ' + width, 8000); await ev(framesJs(3)); return; }
     await waitFor(`document.querySelectorAll('.desktop-team-row').length === 2`, 'two team rows at ' + width, 8000);
     for (const t of ['alpha-team', 'beta-team']) {
-        await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"][data-team="${t}"]').click(), true`);
+        await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"][data-team="${t}"]').closest('.desktop-team-row').querySelector('[data-on-click="desktop-team-fold"]').click(), true`); // the chevron opens a team (#27857: the name only opens its Orchestrator)
         await waitFor(`!!document.querySelector('.desktop-team-row [data-team="${t}"]')?.closest('.desktop-team-row')?.querySelector('.session-group-item[data-session-id]')`, t + ' open at ' + width, 4000);
     }
+    // let the redraws that follow the opening finish (a list quiet for 300 ms): one landing mid-walk restores the focus and restarts a Tab walk (stress, cpu-throttle 4)
+    await ev(`new Promise(res => { const l = document.getElementById('live-sessions-list'); let t; const o = new MutationObserver(() => { clearTimeout(t); t = setTimeout(done, 300); }); const done = () => { o.disconnect(); res(true); }; o.observe(l, { subtree: true, childList: true, attributes: true }); t = setTimeout(done, 300); setTimeout(done, 5000); })`);
     await ev(framesJs(3));
 }
 const keys = client => async (k, shift = false) => { const o = { key: k, code: k, windowsVirtualKeyCode: CODES[k], modifiers: shift ? 8 : 0 }; await client.Input.dispatchKeyEvent({ type: 'keyDown', ...o, ...(k === 'Enter' ? { text: '\r' } : {}) }); await client.Input.dispatchKeyEvent({ type: 'keyUp', ...o }); };

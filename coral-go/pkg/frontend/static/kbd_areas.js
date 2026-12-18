@@ -9,7 +9,7 @@
  *  - The single-letter keys (J, K) can be turned off in the "?" list (WCAG 2.1.4): arrows, Enter, Esc and the area keys always work. */
 import { loadStyles } from './lazy_styles.js';
 import { browserLocal } from './safe_storage.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { isTerminalToggleKey } from './terminal_leave_key.js';
 const { rowKey, pendingKey, announce } = await importOnce('./kbd_actions.js');
 
@@ -263,6 +263,7 @@ function prepareComposite(a, target) {
         if (stop.matches('button, a[href], input, select, textarea') || privateComposite(stop)) continue;
         stop.tabIndex = stop === focused ? 0 : -1;
     }
+    if (root.id === 'live-sessions-list') loadedModule('./desktop_teams.js')?.syncTeamStops(root); // the Teams view keeps one stop per team (task #27813)
 }
 
 let wired = false;

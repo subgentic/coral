@@ -430,6 +430,7 @@ function _wireListKeyboard(container) {
                 for (const r of container.querySelectorAll('.session-group-item')) r.tabIndex = r === to ? 0 : -1;
             }
             to.focus();
+            loadedModule('./desktop_teams.js')?.syncTeamStops(container); // the Teams view keeps one stop per team (task #27813)
             return;
         }
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {

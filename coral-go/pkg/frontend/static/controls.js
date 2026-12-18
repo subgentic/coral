@@ -1,6 +1,6 @@
 // Keep the original dependency evaluation order (#8372).
 import { rawKeyOk, rawKeySeq } from './raw_keys.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import './session_overlay.js';
 import { dashboardPromptRequested } from './dashboard_analytics.js';
 import { mountSettingsView } from './settings_view.js';
@@ -706,6 +706,7 @@ function moveActiveRow() {
     if (!next.classList.contains("active") || !next.classList.contains("list-row-current")) { next.classList.add("active", "list-row-current"); next.setAttribute("aria-current", "true"); }
     for (const li of list.querySelectorAll('li.session-group-item[tabindex="0"]')) if (li !== next) li.tabIndex = -1;
     next.tabIndex = 0; // Tab into the list lands on the selected agent (#26953 S2)
+    loadedModule('./desktop_teams.js')?.syncTeamStops(list); // the Teams view keeps one stop per team (task #27813)
     for (const tile of document.querySelectorAll("#sidebar-rail .sidebar-rail-item")) tile.classList.toggle("active", tile.dataset.sessionId === sid);
     return true;
 }
