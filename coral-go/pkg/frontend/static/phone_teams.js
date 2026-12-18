@@ -77,6 +77,7 @@ function collect() {
     }
     return solo;
 }
+const pinsUnder = t => { const v = state.settings?.pinned_agents; if (!v || v === '[]') return ''; const m = loadedModule('./pins.js'); if (!m) { importOnce('./pins.js').then(() => { if (phone()) syncPhoneTeams(); }, () => {}); return ''; } return m.pinnedUnder(t.key, t.agents, t.name, true); }; // a team's pinned agents under its row (task #27639); pins.js only when something is pinned
 const pulse = t => teamActivityText ? teamActivityText(t, t.needs, true) : 'Loading counts…';
 const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
@@ -152,7 +153,7 @@ export function syncPhoneTeams() {
     const shownTeams=picked.map(([k])=>teams.get(k)).filter(Boolean);
     const asleepRow=picked.idle ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left;padding:0 16px" data-on-click="teams-show-all" aria-expanded="${escapeAttr(picked.hide?'false':'true')}">${esc(picked.hide?`${picked.idle} asleep team${picked.idle===1?'':'s'}`:'Hide asleep teams')}</button>` : '';
     const shownSolo=solo.filter(matches);
-    const html = `<div class="phone-teams-section"><strong>TEAMS · ${shownTeams.length}</strong><span>Tap to open Orchestrator</span></div>${shownTeams.map(row).join('')}${asleepRow}<div class="phone-teams-section"><strong>SOLO · ${shownSolo.length}</strong><span>No team</span></div>${shownSolo.map(soloRow).join('')}`;
+    const html = `<div class="phone-teams-section"><strong>TEAMS · ${shownTeams.length}</strong><span>Tap to open Orchestrator</span></div>${shownTeams.map(t => row(t) + pinsUnder(t)).join('')}${asleepRow}<div class="phone-teams-section"><strong>SOLO · ${shownSolo.length}</strong><span>No team</span></div>${shownSolo.map(soloRow).join('')}`;
     if (list.innerHTML !== html) list.innerHTML = html;
     syncPhoneTeamHeader(state.currentSession);
 }
