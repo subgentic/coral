@@ -99,7 +99,7 @@ export function bindFileSearch(input) {
             e.preventDefault();
             _searchSelectedIdx = Math.max(_searchSelectedIdx - 1, 0);
             _updateSearchSelection();
-        } else if (e.key === 'Tab' || e.key === 'Enter') {
+        } else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && input.value.trim())) { // Tab takes the highlighted match only after something was typed: the empty box lists files on focus, and Tab from it must go on to the next control (#27855)
             e.preventDefault();
             _selectSearchItem(_searchSelectedIdx);
         }

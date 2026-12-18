@@ -40,6 +40,12 @@ const NAME = 'claude-' + SID;
         try { await waitFor(`(document.querySelector('#preview-toolbar .preview-toolbar-path') || {}).textContent === 'src/alpine.js'`, 'the file open in the preview', 3000); } catch (e) { problems.push(e.message.slice(0, 200)); }
         await ev(`(() => { const i = document.getElementById('files-search-input'); i.focus(); i.value = 'src/new.js'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await waitFor(`[...document.querySelectorAll('#files-search-dropdown .file-mention-item')].some(e => /^\\+ Create src\\/new\\.js$/.test(e.textContent))`, 'the + Create row', 5000);
+        // #27855: the empty box lists the agent's files on focus; Tab from it must go on to the next control (keyboard_census_desktop saw "Tab is trapped on files-search-input" whenever that list had drawn before the press): Tab takes a highlighted match only after something was typed
+        await ev(`(() => { const i = document.getElementById('files-search-input'); i.blur(); i.value = ''; i.focus(); return true; })()`);
+        await waitFor(`document.querySelectorAll('#files-search-dropdown .file-mention-item').length > 0 && document.getElementById('files-search-dropdown').style.display !== 'none'`, 'the file list on focus of the empty box', 5000);
+        const tabKey = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }; await Input.dispatchKeyEvent({ type: 'rawKeyDown', ...tabKey }); await Input.dispatchKeyEvent({ type: 'keyUp', ...tabKey });
+        try { await waitFor(`document.activeElement && document.activeElement.id !== 'files-search-input'`, 'Tab from the empty Files search leaves it', 3000, `({ active: document.activeElement && (document.activeElement.id || document.activeElement.tagName) })`); } catch (e) { problems.push(e.message.slice(0, 200)); }
+        check((await ev(`(document.querySelector('#preview-toolbar .preview-toolbar-path') || {}).textContent`)) === 'src/alpine.js', 'Tab from the empty box did not open another file: ' + await ev(`(document.querySelector('#preview-toolbar .preview-toolbar-path') || {}).textContent`));
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'the Files search:\n  ' + problems.join('\n  '));
     console.log('PASS the Files search: typing lists matches, Down and Up move the highlight, Enter opens the file, a new path offers + Create');
