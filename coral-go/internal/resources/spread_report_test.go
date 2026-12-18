@@ -70,3 +70,15 @@ func TestSpreadReportIgnoresAWaitWhenNoCapableBoxWasFree(t *testing.T) {
 	assert.Empty(t, r.LongWaits)
 	assert.True(t, r.AcceptedWaits)
 }
+
+func TestLiveWaitIsCountedOnlyUnderItsOwnResource(t *testing.T) {
+	now := time.Date(2026, 12, 18, 7, 0, 0, 0, time.UTC)
+	all := spreadFixture()
+	waiter := resourcequeue.Entry{Resource: "go-pool", Enqueued: now.Add(-10 * time.Minute)}
+	for i := range all {
+		all[i].Queue = []resourcequeue.Entry{waiter}
+	}
+	report := BuildSpread(nil, all, now.Add(-time.Hour), now)
+	require.Len(t, report.LongWaits, 1)
+	assert.Equal(t, "go-pool", report.LongWaits[0].Resource)
+}

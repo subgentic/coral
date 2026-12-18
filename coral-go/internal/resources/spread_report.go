@@ -253,7 +253,7 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 	}
 	for _, st := range all {
 		for _, e := range st.Queue {
-			if e.Enqueued.IsZero() || now.Sub(e.Enqueued) < SpreadLongWait {
+			if e.Resource != st.Resource.Key || e.Enqueued.IsZero() || now.Sub(e.Enqueued) < SpreadLongWait {
 				continue
 			}
 			if f := freeBox(st.Resource.Key, e.Via == "hook", e.Enqueued, now); f != "" {
