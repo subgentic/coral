@@ -14,6 +14,15 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
     const problems = [];
     const shot = async n => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(`${SHOTS}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const B = `document.getElementById('live-view-switch-icon')`;
+    const checkShortcuts = async target => {
+        const controls = await ev(`[document.querySelector('#chat-status-bar .chat-status-terminal'), ${B}, document.getElementById('live-view-switch-menu')]
+            .map(b => [b.title, b.getAttribute('aria-keyshortcuts')])`);
+        const description = target === 'Terminal' ? 'Terminal view: what the agent sees, live' : 'Chat view: read and send messages';
+        const titles = [description, 'Switch to ' + target, 'Show ' + target.toLowerCase()];
+        controls.forEach(([title, keys], i) => {
+            if (title !== titles[i] + ' (Ctrl+`)' || keys !== 'Control+Backquote') problems.push(titles[i] + ' shortcut: ' + JSON.stringify({ title, keys }));
+        });
+    };
     const state = () => ev(`(() => { const b = ${B}; if (!b) return null; const r = b.getBoundingClientRect(), cs = getComputedStyle(b), svgs = [...b.querySelectorAll('svg')].filter(s => s.getClientRects().length).map(s => s.getAttribute('class'));
         const find = document.getElementById('chat-find-btn'), fr = find && find.getClientRects().length ? find.getBoundingClientRect() : null, win = document.getElementById('terminal-open-window-link');
         return { shown: b.getClientRects().length > 0, w: Math.round(r.width), h: Math.round(r.height), color: cs.color, svgs, text: b.textContent.trim(), label: b.getAttribute('aria-label'), title: b.title,
@@ -36,6 +45,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         // 1280, an agent with a chat view
         await open(1280, 900, false, 'claude');
         await waitFor(`document.getElementById('capture-wrapper').classList.contains('chat-mode') && ${B}.getClientRects().length > 0 && !!document.getElementById('chat-status-bar')`, 'the icon and the status line in the chat view', 8000);
+        await checkShortcuts('Terminal');
         let s = await state();
         if (!s.shown) problems.push('chat: the icon is not shown');
         if (s.svgs.join() !== 'lvs-to-terminal') problems.push(`chat: shows ${JSON.stringify(s.svgs)}, not the terminal icon alone`);
@@ -51,6 +61,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         await ev(`${B}.focus(); true`);
         await ev(`${B}.click(); true`);
         await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'a click leaves the chat', 4000); await ev(frames);
+        await checkShortcuts('Chat');
         s = await state();
         if (s.svgs.join() !== 'lvs-to-chat') problems.push(`terminal: shows ${JSON.stringify(s.svgs)}, not the chat icon alone`);
         if (s.label !== 'Switch to Chat' || !/^Switch to Chat/.test(s.title)) problems.push(`terminal: label ${JSON.stringify(s.label)}, title ${JSON.stringify(s.title)}`);

@@ -7,6 +7,7 @@
 import { loadStyles } from './lazy_styles.js';
 import { lastContent } from './chat_content.js';
 import { state } from './state.js';
+import { setTerminalToggleHint } from './terminal_leave_key.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
 import { setLiveViewMode } from './live_view_mode.js';
@@ -56,7 +57,15 @@ function barFor(container) {
         + `<span class="chat-status-said sr-only" role="status" aria-live="polite" aria-atomic="true"></span>`;
     container.after(bar); // under the chat, in its column: the chat's own height is what never changes
     const wrapper = document.getElementById('capture-wrapper');
-    const pressed = () => { const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode'), b = bar.querySelector('.chat-status-terminal'); b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal'; if (b.getAttribute('aria-pressed') !== String(term) && document.activeElement === bar) bar.blur(); b.setAttribute('aria-pressed', String(term)); if (term) b.setAttribute('data-on-click', 'chat-status-switch'); else b.setAttribute('data-on-click', 'terminal-view-open'); };
+    const pressed = () => {
+        const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode');
+        const b = bar.querySelector('.chat-status-terminal');
+        b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal';
+        if (b.getAttribute('aria-pressed') !== String(term) && document.activeElement === bar) bar.blur();
+        b.setAttribute('aria-pressed', String(term));
+        b.setAttribute('data-on-click', term ? 'chat-status-switch' : 'terminal-view-open');
+        setTerminalToggleHint(b, term ? 'Chat view: read and send messages' : 'Terminal view: what the agent sees, live');
+    };
     // A click in WebKit (the Mac app, a phone) leaves the focus on the line, not the button; the line's :focus draws the face as a button, so once the view has
     // changed the line lets it go, or the new face stays highlighted at rest (task #26825). The keyboard's focus on the button itself stays.
     pressed();

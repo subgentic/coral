@@ -1,6 +1,6 @@
 /* The shortcuts dialog is built only when opened (#17510). */
 import { el } from './dom_el.js';
-import { tabKeysOn } from './terminal_leave_key.js';
+import { tabKeysOn, terminalToggleKey } from './terminal_leave_key.js';
 import { importOnce } from './import_once.js';
 const SHORTCUT_GROUPS = ['Move between areas', 'Move in a list', 'Inbox rows', 'Agents', 'Chat', 'Terminal', 'Review', 'Search and more'];
 const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
@@ -10,7 +10,7 @@ const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigato
 export const shortcutList = (mac = onMac()) => {
     const c = mac ? 'Cmd+' : 'Ctrl+', o = mac ? 'Option' : 'Alt';
     return [[mac ? 'Cmd+Option+N' : 'Alt+N', 'New agent', 'Navigation'], [`${c}P or ${c}K`, 'Search goals, tasks, files, messages, agents and chats', 'Navigation'], [`${c}Shift+P or F1`, 'The command list', 'Navigation'], [`${c},`, 'Settings', 'Navigation'], [`${c}B`, 'Show or hide the sidebar', 'Navigation'],
-        [`${c}Shift+F`, 'Search all chats', 'Search'], ['/', 'Search agents (Agents page)', 'Search'], [`${o}+Down or Up`, 'Next or previous agent', 'Navigation'], [`${o}+Shift+Down or Up`, 'Next or previous team', 'Navigation'], ['Ctrl+`', "The agent's terminal, and back to its chat (from the terminal too)", 'Navigation'],
+        [`${c}Shift+F`, 'Search all chats', 'Search'], ['/', 'Search agents (Agents page)', 'Search'], [`${o}+Down or Up`, 'Next or previous agent', 'Navigation'], [`${o}+Shift+Down or Up`, 'Next or previous team', 'Navigation'], [terminalToggleKey, "The agent's terminal, and back to its chat (from the terminal too)", 'Navigation'],
         ['?', 'Show these shortcuts', 'Dialogs'], ['Any letter', "Type in the open agent's message box", 'Chat'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line in a message', 'Chat'], ['Escape', 'Back to agent list (empty message box); stop a reply; close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search']];
 };
 
@@ -33,7 +33,7 @@ function buildShortcuts(mac = onMac()) {
         ['G then I', 'Go to Inbox (A Agents, U Automations, S Skills, Q Queues, N Analytics, D Docs)', 'Move between areas'],
         ['Enter', 'Open the focused row', 'Move in a list'], ['.', 'The focused row’s menu', 'Move in a list'], ['X', 'Select the focused row', 'Move in a list'], ['/', 'Search this list', 'Move in a list'],
         ['A', 'Approve (Enter confirms, Esc cancels)', 'Inbox rows'], ['D', 'Deny or request changes', 'Inbox rows'], ['R', 'Reply', 'Inbox rows'], ['E', 'Done or dismiss', 'Inbox rows'], ['S', 'Save or star', 'Inbox rows'], ['Z', 'Undo while the Undo action is shown', 'Inbox rows'],
-        ['Z', 'Sleep or wake the focused agent', 'Agents'], ['N', 'New agent', 'Agents'], ['Ctrl+]', 'Let go of the terminal', 'Terminal'], ['Ctrl+Shift+Enter', 'The same', 'Terminal'], ['Ctrl+`', 'Back to the chat', 'Terminal'],
+        ['Z', 'Sleep or wake the focused agent', 'Agents'], ['N', 'New agent', 'Agents'], ['Ctrl+]', 'Let go of the terminal', 'Terminal'], ['Ctrl+Shift+Enter', 'The same', 'Terminal'], [terminalToggleKey, 'Back to the chat', 'Terminal'],
         ['J or K', 'Next or previous item', 'Review'], ['Left or Right', 'Files of the item', 'Review'], ['[ or ]', 'Step through comments', 'Review'], ['C', 'Comment', 'Review'],
         ['Up or Down', 'Previous or next row', 'Move in a list'], ['K or J', 'The same (single-letter keys: the switch below turns them off)', 'Move in a list'], ['Home or End', 'First or last row', 'Move in a list'], ...shortcutList(mac), ['J or K', 'Next or previous Inbox item (while a review is open)', 'Navigation'], [`${mac ? 'Cmd' : 'Ctrl'}+Shift+Up or Down`, 'Your previous or next message in a chat (task #24560; from an empty message box too)', 'Chat'], ...(tabKeysOn() ? [[`${mac ? 'Cmd' : 'Ctrl'}+1-9`, 'Open the top tabs, in the order they show', 'Navigation']] : [])]; // #21852: named here, in the lazy dialog, so the start bundle does not grow; Cmd+1-9 only where they work (the app, task #23249)
     for (const group of SHORTCUT_GROUPS) {
