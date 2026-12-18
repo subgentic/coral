@@ -37,42 +37,6 @@ func (s *TokenUsageStore) GetSessionUsage(ctx context.Context, sessionID string)
 	return &u, nil
 }
 
-// getTeamUsage returns aggregated token usage for a team (sum of all per-turn records).
-func (s *TokenUsageStore) getTeamUsage(ctx context.Context, teamID int64) (*UsageSummary, error) {
-	var summary UsageSummary
-	err := s.db.Reader().GetContext(ctx, &summary,
-		`SELECT COALESCE(SUM(`+newInputSQL+`), 0) as input_tokens,
-		        COALESCE(SUM(output_tokens), 0) as output_tokens,
-		        COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
-		        COALESCE(SUM(cache_write_tokens), 0) as cache_write_tokens,
-		        COALESCE(SUM(total_tokens), 0) as total_tokens,
-		        COALESCE(SUM(cost_usd), 0) as cost_usd,
-		        COUNT(DISTINCT session_id) as num_sessions
-		 FROM token_usage_all WHERE team_id = ? AND `+sourceDedup, teamID)
-	if err != nil {
-		return nil, err
-	}
-	return &summary, nil
-}
-
-// getBoardUsage returns aggregated token usage for a board (sum of all per-turn records).
-func (s *TokenUsageStore) getBoardUsage(ctx context.Context, boardName string) (*UsageSummary, error) {
-	var summary UsageSummary
-	err := s.db.Reader().GetContext(ctx, &summary,
-		`SELECT COALESCE(SUM(`+newInputSQL+`), 0) as input_tokens,
-		        COALESCE(SUM(output_tokens), 0) as output_tokens,
-		        COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
-		        COALESCE(SUM(cache_write_tokens), 0) as cache_write_tokens,
-		        COALESCE(SUM(total_tokens), 0) as total_tokens,
-		        COALESCE(SUM(cost_usd), 0) as cost_usd,
-		        COUNT(DISTINCT session_id) as num_sessions
-		 FROM token_usage_all WHERE board_name = ? AND `+sourceDedup, boardName)
-	if err != nil {
-		return nil, err
-	}
-	return &summary, nil
-}
-
 // usageBoardClause limits rows (relation alias a, "" for none) to those of one board: the board a row was recorded on, else its session's (the By team and By agent rule). A board that no row names gives no rows (#21037).
 func usageBoardClause(a string) string {
 	return ` AND COALESCE(NULLIF(` + a + `board_name, ''), (SELECT ls.board_name FROM live_sessions ls WHERE ls.session_id = ` + a + `session_id)) = ?`

@@ -32,32 +32,19 @@ func copyTree(t *testing.T, fsys fs.FS) fstest.MapFS {
 }
 
 // #4320 (Security's SHOULD 3 in #4319): /static/bb/<ver>/ is served immutable for a year, so <ver> names the
-// bytes it serves: a changed bundle input, a different stylesheet order, or another staticVersion
-// is another version, and an unchanged build is the same one.
+// bytes it serves: a different stylesheet order or another staticVersion is another version. (That an unchanged build keeps
+// its version is pkg/frontend's TestBundleIsDeterministic; that a changed module changes it is TestAChangedModuleIsServedUnderANewBuild.)
 func TestBundleVersionNamesTheBytesItServes(t *testing.T) {
 	staticSub, err := fs.Sub(staticFS, "static")
 	require.NoError(t, err)
 	index, err := fs.ReadFile(frontend.Templates, "templates/index.html")
 	require.NoError(t, err)
-	build := func(tree fs.FS, index []byte, staticVersion string) string {
-		b, err := frontend.BuildBundle(tree, index)
-		require.NoError(t, err)
-		return bundleVersion(staticVersion, b)
-	}
-
-	base := build(staticSub, index, "v1")
-	assert.Regexp(t, `^[0-9a-f]{12}$`, base)
-	assert.Equal(t, base, build(staticSub, index, "v1"), "an unchanged build keeps its version")
-	assert.NotEqual(t, base, build(staticSub, index, "v2"), "the tree and minifier version is an input")
-
-	// One byte of a module the bundle contains.
-	tree := copyTree(t, staticSub)
 	b, err := frontend.BuildBundle(staticSub, index)
 	require.NoError(t, err)
-	require.NotEmpty(t, b.Modules)
-	mod := b.Modules[0]
-	tree[mod] = &fstest.MapFile{Data: append(append([]byte{}, tree[mod].Data...), []byte("\n// one more byte\nexport const zz4320 = 1;\n")...)}
-	assert.NotEqual(t, base, build(tree, index, "v1"), "a changed module changes the version")
+
+	base := bundleVersion("v1", b)
+	assert.Regexp(t, `^[0-9a-f]{12}$`, base)
+	assert.NotEqual(t, base, bundleVersion("v2", b), "the tree and minifier version is an input")
 
 	// The stylesheet order in the shell.
 	links := regexp.MustCompile(`(?m)^.*<link rel="stylesheet" href="\{\{ \$base \}\}css/[^"]+\.css">.*$`).FindAllString(string(index), -1)
@@ -66,7 +53,9 @@ func TestBundleVersionNamesTheBytesItServes(t *testing.T) {
 	swapped = strings.Replace(swapped, links[1], links[0], 1)
 	swapped = strings.Replace(swapped, "\x00A", links[1], 1)
 	require.NotEqual(t, string(index), swapped)
-	assert.NotEqual(t, base, build(staticSub, []byte(swapped), "v1"), "the stylesheet order changes the version")
+	bs, err := frontend.BuildBundle(staticSub, []byte(swapped))
+	require.NoError(t, err)
+	assert.NotEqual(t, base, bundleVersion("v1", bs), "the stylesheet order changes the version")
 }
 
 // #4528: two hand-built servers were reported to serve the same bundle for two trees that differ in one JS file. They cannot:

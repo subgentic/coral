@@ -29,7 +29,7 @@ import (
 // that sits beside this one, no input from a request) and an update is started by running "coral-update apply" (the same, no arguments), which waits for this server to end, replaces the
 // install, checks the new one and starts it. This server then ends through its own graceful shutdown. The verifier is linked only into coral-update, never here.
 //
-// It is built into every release and used by nothing there: the routes answer 404 while updateRelaunchFeature is false (relaunch_feature_off.go), and coral-update's apply is off per platform.
+// It is built into every release; updateRelaunchFeature is on in every build (#13258), and coral-update's apply is off per platform.
 
 const (
 	relaunchStateFile = "relaunch.json"

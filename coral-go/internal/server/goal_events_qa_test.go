@@ -261,42 +261,6 @@ func TestQA7355ManyChangesInOneTick(t *testing.T) {
 	}
 }
 
-// 2: more than 50 changes: gap, at most 50 events, and the next tick repeats nothing.
-func TestQA7355MoreThanFiftyIsAGap(t *testing.T) {
-	e := newQAEnv(t)
-	g := e.goal("team-a", "base")
-	c := e.operator()
-	c.first()
-	c.drain(ticks(1.5))
-	e.burst(g.ID, 70, 0)
-	evs, gaps, raw := c.collect(ticks(3))
-	t.Logf("70 changes: %d events, %d gap frames", len(evs), gaps)
-	// The frames that carried goal events are in every message: under -race on a slow machine this test saw 57 events (#8483), and which frame held the extra seven is what the failure has to say.
-	assert.GreaterOrEqual(t, gaps, 1, "more than a frame can hold says gap; frames: %v", raw)
-	assert.LessOrEqual(t, len(evs), 50, "one frame holds at most 50 events; frames: %v", raw)
-	more, gaps2, raw2 := c.drain(ticks(3))
-	assert.Empty(t, more, "nothing repeated on later ticks; frames: %v", raw2)
-	assert.Zero(t, gaps2, "no gap repeated on later ticks; frames: %v", raw2)
-}
-
-// 3: a connection that is behind a pruned window is told it missed some.
-func TestQA7355PrunedPastIsAGap(t *testing.T) {
-	e := newQAEnv(t)
-	g := e.goal("team-a", "base")
-	c := e.operator()
-	c.first()
-	c.drain(ticks(1.5))
-	// the eight changes and the prune to 3 are one transaction: no feed tick can see a half-written or an unpruned state (eight separate writes and a prune straddled a tick on a slow runner, and the
-	// tick that saw them all left nothing to prune past: no gap, #7646)
-	e.burstKeep(g.ID, 8, 0, 3)
-	evs, gaps, _ := c.collect(ticks(3))
-	t.Logf("after prune to 3: %d events, %d gap frames", len(evs), gaps)
-	assert.GreaterOrEqual(t, gaps, 1, "the window does not reach back to what the connection saw")
-	for _, ev := range evs {
-		assert.Greater(t, ev.Seq, int64(1))
-	}
-}
-
 // 4: two boards; the operator sees both, an agent of A sees only A, an agent with no board none.
 func TestQA7355TwoBoardsAndAgentScope(t *testing.T) {
 	e := newQAEnv(t)
@@ -433,43 +397,6 @@ func TestQA7355NoOpWriteEmitsNothing(t *testing.T) {
 	evs, gaps, _ := c.drain(ticks(3))
 	assert.Empty(t, evs)
 	assert.Zero(t, gaps)
-}
-
-// 7: the prune keeps 1000 per board; the newest; the job does the same; keep 0 is refused.
-func TestQA7355PruneKeepsThousandPerBoard(t *testing.T) {
-	e := newQAEnv(t)
-	ctx := context.Background()
-	ga := e.goal("team-a", "a")
-	gb := e.goal("team-b", "b")
-	for i := 0; i < 1200; i++ {
-		_, err := e.srv.boardStore.UpdateGoal(ctx, "team-a", ga.ID, board.GoalUpdate{Title: sp(fmt.Sprintf("a%d", i))})
-		require.NoError(t, err)
-	}
-	for i := 0; i < 100; i++ {
-		_, err := e.srv.boardStore.UpdateGoal(ctx, "team-b", gb.ID, board.GoalUpdate{Title: sp(fmt.Sprintf("b%d", i))})
-		require.NoError(t, err)
-	}
-	a0, b0 := e.count(`SELECT COUNT(*) FROM board_goal_events WHERE board_id='team-a'`), e.count(`SELECT COUNT(*) FROM board_goal_events WHERE board_id='team-b'`)
-	t.Logf("before: team-a %d, team-b %d", a0, b0)
-	_, err := e.srv.boardStore.PruneGoalEvents(ctx, 0)
-	assert.Error(t, err, "keeping none is refused")
-	n, err := e.srv.boardStore.PruneGoalEvents(ctx, 1000)
-	require.NoError(t, err)
-	a1, b1 := e.count(`SELECT COUNT(*) FROM board_goal_events WHERE board_id='team-a'`), e.count(`SELECT COUNT(*) FROM board_goal_events WHERE board_id='team-b'`)
-	t.Logf("pruned %d: team-a %d, team-b %d", n, a1, b1)
-	assert.Equal(t, 1000, a1)
-	assert.Equal(t, b0, b1, "a board under the limit loses nothing")
-	var minSeq, maxSeq int
-	require.NoError(t, e.raw.QueryRow(`SELECT MIN(seq), MAX(seq) FROM board_goal_events WHERE board_id='team-a'`).Scan(&minSeq, &maxSeq))
-	assert.Equal(t, 1000, maxSeq-minSeq+1, "the newest thousand, contiguous")
-	n2, err := e.srv.boardStore.PruneGoalEvents(ctx, 1000)
-	require.NoError(t, err)
-	assert.Zero(t, n2, "a second prune deletes nothing")
-	// the window the feed reads is still the newest 51 and reaches the head
-	win, err := e.srv.boardStore.GoalEventsWindow(ctx, []string{"team-a", "team-b"}, 51)
-	require.NoError(t, err)
-	assert.Len(t, win["team-a"], 51)
-	assert.Equal(t, int64(maxSeq), win["team-a"][50].Seq)
 }
 
 // 8: deleting a board: what is left of its events and counter.

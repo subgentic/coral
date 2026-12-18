@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/ptr"
-	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -959,18 +958,6 @@ func (s *Store) TouchTask(ctx context.Context, project string, taskID int64) err
 	_, err := s.db.ExecContext(ctx, `UPDATE board_tasks SET last_activity_at = ?
 		WHERE board_id = ? AND id = ? AND status = 'in_progress'`, nowUTC(), project, taskID)
 	return err
-}
-
-// idleTasks returns active tasks that have had no recorded activity since the
-// supplied time. Older databases use claimed_at until activity is recorded.
-func (s *Store) idleTasks(ctx context.Context, project string, before time.Time) ([]Task, error) {
-	var tasks []Task
-	err := s.reader().SelectContext(ctx, &tasks, `SELECT `+taskColumnsCore+` FROM board_tasks
-		WHERE board_id = ? AND status = 'in_progress' AND COALESCE(last_activity_at, claimed_at) IS NOT NULL
-		AND NOT `+parkedSQL+`
-		AND COALESCE(last_activity_at, claimed_at) < ?
-		AND (idle_snoozed_until IS NULL OR idle_snoozed_until <= ?)`, project, before.UTC().Format(timefmt.Layout), time.Now().UTC().Format(timefmt.Layout))
-	return tasks, err
 }
 
 // CompleteTask marks a task as completed. Pending tasks can be completed

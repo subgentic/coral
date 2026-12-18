@@ -280,28 +280,6 @@ func connectShapedBothWays(t testing.TB, h *hubHarness, local http.Handler, shap
 	return h.next(t)
 }
 
-// With the downlink shaped as well, the hub's pushed file and a keystroke's request share one slow path in the order the
-// hub wrote them. Measures (and logs) a keystroke and a UI request during an 8 MiB push at several downlink speeds: this
-// decides whether the hub's own side needs a lane for hub-opened streams (#4427).
-func TestInteractiveRequestsDuringAPushOnAShapedDownlink(t *testing.T) {
-	if testing.Short() {
-		t.Skip("throttled-link measurement")
-	}
-	for _, down := range []float64{5, 20, 100} {
-		t.Run(fmt.Sprintf("down=%gMbit", down), func(t *testing.T) {
-			var received atomic.Int64
-			shape := hol
-			shape.queue = sendLowWater
-			s := connectShapedBothWays(t, newHub(t, SessionConfig{}), pushApp(&received), shape, down)
-			idleUI, idleKey := interactiveLatency(t, s, &received, false)
-			ui, key := interactiveLatency(t, s, &received, true)
-			t.Logf("downlink %g Mbit: idle UI p50 %v p95 %v, keystroke p50 %v p95 %v; during an 8 MiB push: UI p50 %v p95 %v, keystroke p50 %v p95 %v",
-				down, idleUI.p50.Round(time.Millisecond), idleUI.p95.Round(time.Millisecond), idleKey.p50.Round(time.Millisecond), idleKey.p95.Round(time.Millisecond),
-				ui.p50.Round(time.Millisecond), ui.p95.Round(time.Millisecond), key.p50.Round(time.Millisecond), key.p95.Round(time.Millisecond))
-		})
-	}
-}
-
 // With the hub marking the push as bulk (WithBulk, #4427) a keystroke and a UI request stay within the interactive bound
 // on a slow downlink, where unmarked they wait a window (256 KiB) behind the file (322 ms median at 5 Mbit); the push still
 // moves, at the speed the link leaves it.

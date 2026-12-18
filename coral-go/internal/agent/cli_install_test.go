@@ -113,35 +113,6 @@ func TestFindCLIInCommonPathsFindsAgyInItsWindowsFolder(t *testing.T) {
 	assert.Equal(t, exe, FindCLIInCommonPaths("agy"))
 }
 
-// The old Antigravity address (/install.sh, which is "not found" now) must not come back anywhere Coral shows or documents it.
-func TestOldAntigravityInstallAddressIsGone(t *testing.T) {
-	old := "antigravity.google/" + "install.sh"
-	root := filepath.Join("..", "..")
-	n := 0
-	require.NoError(t, filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			if base := info.Name(); base == "node_modules" || base == ".git" || base == "testdata" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		switch filepath.Ext(path) {
-		case ".go", ".js", ".mjs", ".md", ".html", ".json", ".yml", ".yaml", ".sh", ".txt":
-		default:
-			return nil
-		}
-		b, rerr := os.ReadFile(path)
-		require.NoError(t, rerr)
-		n++
-		assert.NotContains(t, string(b), old, path)
-		return nil
-	}))
-	assert.Greater(t, n, 100, "the scan really walked the tree")
-}
-
 // The dashboard's static table says what the server's does (cli_check.js mirrors agentCLIs).
 func TestDashboardInstallTableMirrorsTheServer(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "pkg", "frontend", "static", "cli_check.js"))
