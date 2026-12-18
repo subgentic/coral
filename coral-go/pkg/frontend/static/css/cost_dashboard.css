@@ -612,6 +612,8 @@
         .cost-header-actions.has-computer-picker > #cost-time-range { grid-column: 1 / -1; }
         .cost-header-actions.has-computer-picker > #cost-custom-range { grid-area: 4 / 1 / auto / -1; justify-self: stretch; }
         .cost-header-actions.has-computer-picker .cost-date { min-width: 0; }
+        /* Computer starts at the header's left edge in this layout. */
+        #cost-computer-pick .computer-bar-list { max-width: 100cqi; }
     }
 }
 @media (max-width: 767px) {
