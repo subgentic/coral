@@ -12,7 +12,7 @@ Say which project it should use, what to do, and how you will judge the output. 
 
 ## Follow the actual run
 
-Open Jobs to see the run’s state and output. A queued or started job is not a completed result. Read any setup or sign-in error before retrying.
+Open Automations (Running now or Recent runs) to see the run’s state and output. A queued or started job is not a completed result. Read any setup or sign-in error before retrying.
 
 ## Keep repeated work separate
 
