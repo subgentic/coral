@@ -37,7 +37,7 @@ function render(words, choices) {
     const add = button('Add a word', () => editWord(null), 'btn btn-primary'); add.disabled = !glossaryWritable(context.server);
     top.append(find, add); pane.append(top, el('p', 'glossary-intro', 'Words with a special meaning here. Where one is used in a post, a task, a goal or Needs you, it shows its meaning when you point at it. Agents read and add words with a command.'));
     if (!glossaryWritable(context.server)) pane.append(el('p', '', 'Read only here. Add, edit or remove words on this team’s computer.'));
-    const toggle = el('label', 'glossary-toggle'), box = el('input', ''); box.type = 'checkbox'; box.checked = meaningsOn(); box.onchange = () => setMeanings(box.checked); toggle.append(box, ' Show meanings in text'); pane.append(toggle);
+    const toggle = el('label', 'glossary-toggle'), box = el('input', 'switch'); box.type = 'checkbox'; /* a switch, as every Settings on/off (task #27620) */ box.checked = meaningsOn(); box.onchange = () => setMeanings(box.checked); toggle.append(box, ' Show meanings in text'); pane.append(toggle);
     const options = el('details', 'glossary-options'); options.open = !isPhoneLayout(); const summary = el('summary', '', 'Options'); const optionBody = el('div', 'glossary-option-body'); optionBody.append(el('label', '', 'Team'), teams, toggle); options.append(summary, optionBody); pane.append(options);
     const tabs = el('div', 'glossary-filters'), list = el('div', 'glossary-list');
     const draws = () => {
