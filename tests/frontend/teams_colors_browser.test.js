@@ -30,13 +30,13 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         await waitFor(`document.querySelectorAll('.phone-team-row').length === 3 && !document.querySelector('.phone-team-pulse').textContent.includes('Loading')`, '390: three team rows with counts', 8000);
         await waitFor(`!!document.querySelector('.phone-team-row.needs-you')`, '390: a team that needs you', 8000);
         const P = await ev(`(() => { const tok = ${tokenJs}, vw = innerWidth, rows = [...document.querySelectorAll('.phone-team-row, .phone-solo-row')];
-            const one = b => { const cs = getComputedStyle(b), r = (b.closest('.phone-team-line') || b).getBoundingClientRect() /* a team row and its chevron span the screen (task #27625) */, dot = b.querySelector('.phone-team-dot'), nm = b.querySelector('strong').getBoundingClientRect(), nt = b.querySelector('.phone-team-needs-text'), wk = b.querySelector('.pt-working-count');
-                return { name: b.querySelector('strong').textContent, needs: b.classList.contains('needs-you'), left: Math.round(r.left), width: Math.round(r.width), radius: cs.borderTopLeftRadius, bottom: cs.borderBottomWidth, rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, bg: cs.backgroundColor,
-                    avatar: b.querySelectorAll('.phone-team-avatar, .phone-solo-avatar').length, count: b.querySelectorAll('.phone-team-count').length, dot: !!dot, nameInset: Math.round(nm.left - r.left - parseFloat(cs.borderLeftWidth) - parseFloat(cs.paddingLeft)),
+            const one = b => { const cs = getComputedStyle(b), r = (b.closest('.phone-team-line') || b).getBoundingClientRect() /* a team row and its chevron span the screen (task #27625) */, dot = b.querySelector('.phone-team-dot'), dr = dot && dot.getBoundingClientRect(), dcs = dot && getComputedStyle(dot), nt = b.querySelector('.phone-team-needs-text'), wk = b.querySelector('.pt-working-count');
+                return { team: b.classList.contains('phone-team-row'), name: b.querySelector('strong').textContent, needs: b.classList.contains('needs-you'), left: Math.round(r.left), width: Math.round(r.width), radius: cs.borderTopLeftRadius, bottom: cs.borderBottomWidth, rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, bg: cs.backgroundColor,
+                    avatar: b.querySelectorAll('.phone-team-avatar, .phone-solo-avatar').length, count: b.querySelectorAll('.phone-team-count').length, dot: dot ? [Math.round(dr.width), Math.round(dr.height), dcs.backgroundColor, dcs.borderTopColor, dot.className] : null,
                     needsText: nt ? { text: nt.textContent, color: getComputedStyle(nt).color, weight: getComputedStyle(nt).fontWeight } : null, working: wk ? { text: wk.textContent, color: getComputedStyle(wk).color } : null,
                     muted: [...b.querySelectorAll('.pt-muted-seg')].map(e => getComputedStyle(e).color), pulse: b.querySelector('.phone-team-pulse').textContent }; };
             const tg = [...document.querySelectorAll('.phone-teams-toggle button')].find(b => b.getAttribute('aria-pressed') === 'true'), plus = document.querySelector('.phone-teams-tools button:last-child'), cap = document.querySelector('.phone-teams-section');
-            return { vw, rows: rows.map(one), warning: tok('--warning'), warningText: tok('--warning-text'), success: tok('--success'), successText: tok('--success-text'), muted: tok('--text-muted'), listPad: getComputedStyle(document.querySelector('.phone-teams-list')).paddingLeft,
+            return { vw, rows: rows.map(one), warning: tok('--warning'), warningText: tok('--warning-text'), success: tok('--success'), workingColor: tok('--working'), successText: tok('--success-text'), muted: tok('--text-muted'), listPad: getComputedStyle(document.querySelector('.phone-teams-list')).paddingLeft,
                 tabInk: getComputedStyle(tg, '::before').backgroundColor, human: tok('--chat-human-bg'), plusBg: getComputedStyle(plus).backgroundColor, plusColor: getComputedStyle(plus).color, text: tok('--text-primary'), capBorder: getComputedStyle(cap).borderBottomWidth, sr: document.documentElement.scrollWidth }; })()`);
         assert.equal(P.rows.length, 4, '390: three teams and a solo agent ' + JSON.stringify(P.rows));
         assert.equal(P.listPad, '0px', '390: the rows run edge to edge');
@@ -44,7 +44,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
             assert.equal(r.left, 0, `390 ${r.name}: starts at the screen edge`); assert.equal(r.width, P.vw, `390 ${r.name}: is the screen's width`);
             assert.equal(r.radius, '0px', `390 ${r.name}: no rounded card`); assert.equal(r.bottom, '1px', `390 ${r.name}: a hairline divider`);
             assert.equal(r.avatar, 0, `390 ${r.name}: no avatar tile`); assert.equal(r.count, 0, `390 ${r.name}: no count pill`);
-            assert.equal(r.dot, false, `390 ${r.name}: no status dot (task #27629)`); assert.equal(r.nameInset, 0, `390 ${r.name}: the name starts at the row's left padding`);
+            assert.equal(r.dot, null, `390 ${r.name}: no status dot on a team or a solo row (tasks #27629, #27667)`);
             assert.ok(r.muted.every(c => c === P.muted), `390 ${r.name}: every non-working count is grey ${JSON.stringify(r.muted)} vs ${P.muted}`);
         }
         const needs = P.rows.filter(r => r.needs), working = P.rows.filter(r => r.working), idle = P.rows.filter(r => !r.needs && !r.working);
@@ -54,7 +54,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         assert.match(n.needsText.text, /^\d+ needs you$/, '390: plain "N needs you" text'); assert.equal(n.needsText.color, P.warningText, '390: in the amber text colour'); assert.ok(Number(n.needsText.weight) >= 600, '390: bold');
         assert.ok(!/needs you/.test(n.pulse.replace(n.needsText.text, '')), '390: the words are not said twice ' + n.pulse);
         assert.equal(working.length, 1, '390: one team is working ' + JSON.stringify(working.map(r => r.name)));
-        assert.equal(working[0].working.color, P.successText, '390: the working count is green');
+        assert.equal(working[0].working.color, P.workingColor, '390: the working count is blue (the approved Calm Tree list, task #27667)');
         for (const r of idle) { assert.equal(r.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', `390 ${r.name}: no rail`); assert.equal(r.needsText, null, `390 ${r.name}: no needs text`); }
         assert.equal(P.capBorder, '1px', '390: the section heads have a hairline'); assert.notEqual(P.tabInk, P.human, '390: the active tab is not blue'); assert.equal(P.plusBg, 'rgba(0, 0, 0, 0)', '390: the + is bare'); assert.equal(P.plusColor, P.text, '390: in the text colour');
         assert.ok(P.sr <= P.vw, '390: no sideways scroll');
@@ -68,20 +68,20 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         await ev(needsMock); await ev(seed); await ev(readAsks);
         await ev(`document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); true`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 3 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, '1280: three team rows', 8000);
-        await waitFor(`!!document.querySelector('.desktop-team-row.needs-you')`, '1280: a team that needs you', 8000);
-        // the counts come with team_activity.js, a lazy module: until it loads each row says "Loading counts…" and has no working count (task #27568: read before it, under load, "one team is working" saw 0)
+        await waitFor(`!!document.querySelector('.desktop-team-row .pt-needs-inline')`, '1280: a team that needs you', 8000);
         await waitFor(`[...document.querySelectorAll('.desktop-team-row .desktop-team-pulse')].every(p => p.textContent.trim() && !/Loading/.test(p.textContent))`, '1280: the team counts drawn', 8000);
+        // Task #27667 (the approved Calm Tree list): the desktop team row has no dot, rail or tint; its second line is amber "N needs you" (unseen only) and blue "M working", with Idle or "N asleep" when neither
         const D = await ev(`(() => { const tok = ${tokenJs};
-            const one = li => { const cs = getComputedStyle(li), dot = li.querySelector('.desktop-team-dot'), open = li.querySelector('[data-on-click="desktop-team-open"]'), ocs = getComputedStyle(open), nt = li.querySelector('.pt-needs-inline'), wk = li.querySelector('.pt-working-count');
-                return { name: li.querySelector('strong').textContent, needs: li.classList.contains('needs-you'), rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, radius: cs.borderTopLeftRadius, bg: cs.backgroundColor, dot: !!dot, nameInset: Math.round(li.querySelector('strong').getBoundingClientRect().left - open.getBoundingClientRect().left - parseFloat(ocs.paddingLeft)),
+            const one = li => { const cs = getComputedStyle(li), nt = li.querySelector('.pt-needs-inline'), wk = li.querySelector('.pt-working-count');
+                return { name: li.querySelector('strong').textContent, needs: !!nt, rail: cs.borderLeftWidth, bg: cs.backgroundColor, dots: li.querySelectorAll('.desktop-team-dot').length,
                     needsText: nt ? { text: nt.textContent, color: getComputedStyle(nt).color } : null, working: wk ? { text: wk.textContent, color: getComputedStyle(wk).color } : null, muted: [...li.querySelectorAll('.desktop-team-pulse .pt-muted-seg')].map(e => getComputedStyle(e).color), pulse: li.querySelector('.desktop-team-pulse').textContent }; };
-            return { rows: [...document.querySelectorAll('.desktop-team-row')].map(one), warning: tok('--warning'), warningText: tok('--warning-text'), success: tok('--success'), successText: tok('--success-text'), muted: tok('--text-muted') }; })()`);
+            return { rows: [...document.querySelectorAll('.desktop-team-row')].map(one), warningText: tok('--warning-text'), working: tok('--working'), muted: tok('--text-muted') }; })()`);
         const dn = D.rows.filter(r => r.needs), dw = D.rows.filter(r => r.working), di = D.rows.filter(r => !r.needs && !r.working);
         assert.equal(dn.length, 1, '1280: one team needs you ' + JSON.stringify(D.rows)); assert.equal(dw.length, 1, '1280: one team is working');
-        assert.equal(dn[0].rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', '1280: no amber rail (task #27629)'); assert.ok(di.length && di.every(r => r.bg === dn[0].bg), '1280: no amber background (task #27629) ' + JSON.stringify(D.rows.map(r => r.bg))); assert.equal(dn[0].needsText.color, D.warningText, '1280: amber "N needs you"'); assert.match(dn[0].pulse, /^\d+ needs you · \d+ working · \d+ asleep$|^\d+ needs you · \d+ working$/, '1280: needs you leads the line ' + dn[0].pulse);
-        assert.equal(dw[0].working.color, D.successText, '1280: the working count is green');
-        for (const r of D.rows) { assert.equal(r.dot, false, `1280 ${r.name}: no status dot (task #27629)`); assert.equal(r.nameInset, 0, `1280 ${r.name}: the name starts at the row's left padding`); assert.equal(r.radius, '0px', `1280 ${r.name}: flat, no rounded box`); assert.ok(r.muted.every(c => c === D.muted), `1280 ${r.name}: the other counts are grey ${JSON.stringify(r.muted)} vs ${D.muted}`); }
-        for (const r of di) { assert.equal(r.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', `1280 ${r.name}: no rail`); }
-        console.log('PASS teams_colors: flat rows, no status dot, amber only for needs you, green only for working, the rest grey (390 and 1280)');
+        assert.equal(dn[0].needsText.color, D.warningText, '1280: amber "N needs you"'); assert.match(dn[0].pulse, /^\d+ needs you( · \d+ working)?$/, '1280: needs you leads the signal line ' + dn[0].pulse);
+        assert.equal(dw[0].working.color, D.working, '1280: the working count is the working blue'); assert.match(dw[0].pulse, /^(\d+ needs you · )?\d+ working$/, '1280: the signal line has no ready or asleep counts ' + dw[0].pulse);
+        for (const r of D.rows) { assert.equal(r.dots, 0, `1280 ${r.name}: no status dot`); assert.equal(r.rail, '0px', `1280 ${r.name}: no rail`); assert.equal(r.bg, 'rgba(0, 0, 0, 0)', `1280 ${r.name}: no tint`); }
+        for (const r of di) assert.match(r.pulse, /^(Idle|\d+ asleep)$/, `1280 ${r.name}: Idle, or how many are asleep ` + r.pulse);
+        console.log('PASS teams_colors: 390: flat rows, an 8 px dot, amber for needs you, green for working; 1280: no dot, amber needs you, blue working, Idle');
     } finally { await removeBoards(ev, ['coral-go-team', 'coral-windows-team', 'coral-docs-team']); await client.close(); }
 })().catch(e => { console.log(e && e.stack || e); process.exitCode = 1; });

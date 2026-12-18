@@ -31,6 +31,7 @@
     "sleeping-summary-row": "a line inside or under an agent row (slice 4, second pass)",
     "tag-dropdown-item": "a menu or dropdown item (slice 1's menus)",
     "task-item": "a list inside a pane or the rail (slice 4's second pass)",
+    "team-pin-row": "a pinned agent under a folded team: a compact one-line (desktop) or two-line (phone) row beside its team header, task #27639 and #27667",
     "tc-row": "a row of a pane or a form, not a sidebar list (slice 4's second pass)",
     "team-page-row": "a row of a pane or a form, not a sidebar list (slice 4's second pass)",
     "viz-legend-item": "a chart legend entry, not a list row",

@@ -78,11 +78,11 @@ const { framesJs } = require('./helpers/wait');
             const tcs = getComputedStyle(teamName), acs = getComputedStyle(agentName);
             return { team: { size: tcs.fontSize, weight: tcs.fontWeight }, agent: { size: acs.fontSize, weight: acs.fontWeight } };
         })()`);
-        check('1280 desktop Teams (rest): team name font-size equals agent name font-size', deskRest.team.size === deskRest.agent.size, JSON.stringify(deskRest));
-        check('1280 desktop Teams (rest): team name font-weight equals agent name font-weight', deskRest.team.weight === deskRest.agent.weight, JSON.stringify(deskRest));
+        check('1280 desktop Teams (rest): team name is 13.5px (the approved Calm Tree list, task #27667) and an agent name 13px', deskRest.team.size === '13.5px' && deskRest.agent.size === '13px', JSON.stringify(deskRest));
+        check('1280 desktop Teams (rest): team name is 600 and an agent name 500', deskRest.team.weight === '600' && deskRest.agent.weight === '500', JSON.stringify(deskRest));
 
         // Selected desktop state (Orchestrator open, matching Operator's screenshot)
-        await ev(`(() => { const row = [...document.querySelectorAll('.desktop-team-row')].find(r => r.querySelector('.desktop-team-head strong')?.textContent.trim() === 'coral-go-team'); row.querySelector('[data-on-click="desktop-team-open"]').click(); return true; })()`);
+        await ev(`(() => { const row = [...document.querySelectorAll('.desktop-team-row')].find(r => r.querySelector('.desktop-team-head strong')?.textContent.trim() === 'coral-go-team'); [...row.querySelectorAll('.desktop-team-agents .session-group-item')].find(li => /Orchestrator/.test(li.textContent)).click(); return true; })()`);
         await waitFor(`T.state.currentSession?.display_name === 'Orchestrator' && T.state.currentSession?.board_project === 'coral-go-team'`, 'desktop Orchestrator opened', 6000);
         await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
         await waitFor(`!!document.querySelector('.desktop-team-row.is-selected .desktop-team-agents .session-group-item.active .session-label')`, 'desktop Orchestrator selected', 6000);
@@ -94,6 +94,7 @@ const { framesJs } = require('./helpers/wait');
             const teamName = row.querySelector('.desktop-team-head strong');
             const agentName = row.querySelector('.desktop-team-agents .session-group-item.active .session-label');
             const tcs = getComputedStyle(teamName), acs = getComputedStyle(agentName);
+            const teamFont = { size: tcs.fontSize, weight: tcs.fontWeight }, agentFont = { size: acs.fontSize, weight: acs.fontWeight }; // read now: the fold clicks below redraw the row and detach these nodes
             const r = e => e.getBoundingClientRect(), mid = b => (b.top + b.bottom) / 2;
             const n = r(teamName);
             const foldIcon = r(row.querySelector('.desktop-team-tools .desktop-team-fold svg'));
@@ -120,16 +121,16 @@ const { framesJs } = require('./helpers/wait');
             };
             openRow.querySelector('[data-on-click="desktop-team-fold"]').click();
             return {
-                team: { size: tcs.fontSize, weight: tcs.fontWeight },
-                agent: { size: acs.fontSize, weight: acs.fontWeight },
+                team: teamFont,
+                agent: agentFont,
                 foldDelta: Math.round(Math.abs(mid(foldIcon) - mid(n))),
                 kebabDelta: Math.round(Math.abs(mid(kebab) - mid(n))),
                 long: { rest: restLong, open: openLong },
                 noHScroll: document.documentElement.scrollWidth <= innerWidth + 1,
             };
         })()`);
-        check('1280 desktop Teams (selected): team name font-size equals Orchestrator font-size', deskSelected.team.size === deskSelected.agent.size, JSON.stringify(deskSelected));
-        check('1280 desktop Teams (selected): team name font-weight equals Orchestrator font-weight', deskSelected.team.weight === deskSelected.agent.weight, JSON.stringify(deskSelected));
+        check('1280 desktop Teams (selected): team name 13.5px, the open Orchestrator 13px', deskSelected.team.size === '13.5px' && deskSelected.agent.size === '13px', JSON.stringify(deskSelected));
+        check('1280 desktop Teams (selected): team name 600, the open Orchestrator 600 (selected)', deskSelected.team.weight === '600' && deskSelected.agent.weight === '600', JSON.stringify(deskSelected));
         check('1280 desktop Teams: tools icons stay level with team name', deskSelected.foldDelta <= 3 && deskSelected.kebabDelta <= 3, JSON.stringify(deskSelected));
         check('1280 desktop Teams: long team name truncates with ellipsis before count and tools', deskSelected.long.rest.overflow === 'hidden' && deskSelected.long.rest.ellipsis === 'ellipsis' && deskSelected.long.rest.truncated && deskSelected.long.rest.countVisible && deskSelected.long.rest.countRight <= deskSelected.long.rest.rowRight + 1 && deskSelected.long.open.truncated && deskSelected.long.open.countVisible && deskSelected.long.open.countRight <= deskSelected.long.open.toolsLeft + 1, JSON.stringify(deskSelected.long));
         check('1280 desktop Teams: no horizontal scroll', deskSelected.noHScroll, JSON.stringify(deskSelected));

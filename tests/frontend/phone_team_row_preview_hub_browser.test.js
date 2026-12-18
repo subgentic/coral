@@ -21,12 +21,13 @@ const PATCH = `(() => {
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
             await waitFor(`typeof window.switchNavTab === 'function' && !!window.__coralReady`, `${label}: the dashboard`);
             await coralReady(ev, 'startup', 'liveList', 'settings');
-            const sel = mobile ? '.phone-team-row .phone-team-summary' : '.desktop-team-row .desktop-team-head ~ small';
-            await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].some(e => /remote-team|Merged/.test(e.closest('button, li')?.textContent || ''))`, `${label}: the remote team's row`, 10000)
+            // Task #27667: the team header is the name, the awake count, the icons and the signal line only; the newest message is not on it.
+            await waitFor(`[...document.querySelectorAll('.phone-team-row')].some(e => /remote-team/.test(e.textContent))`, `${label}: the remote team's row`, 10000)
                 .catch(async e => { throw new Error(e.message + ' | rows: ' + await ev(`JSON.stringify([...document.querySelectorAll('.phone-team-row, .desktop-team-row')].map(r => r.textContent.trim().slice(0, 120)))`)); });
-            const text = await ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => /remote-team|Merged/.test(e.closest('button, li')?.textContent || ''))?.textContent.trim()`);
-            assert.equal(text, 'Merged the checkout fix and queued the release', `${label}: the team row says the team's newest message, not "No messages yet"`);
+            const row = await ev(`(() => { const r = [...document.querySelectorAll('.phone-team-row')].find(e => /remote-team/.test(e.textContent)); return { text: r.textContent.trim(), summary: !!r.querySelector('.phone-team-summary') }; })()`);
+            assert.equal(row.summary, false, `${label}: the team header has no summary line ${JSON.stringify(row)}`);
+            assert.ok(!/No messages yet|Merged the checkout fix/.test(row.text), `${label}: the team header does not carry the message preview ${JSON.stringify(row)}`);
         } finally { try { client.close(); } catch {} }
     }
-    console.log('PASS phone_team_row_preview_hub: a remote team row shows its newest message (390)');
+    console.log('PASS phone_team_row_preview_hub: a remote team header carries no message preview (390)');
 })().catch(e => { console.error(e); process.exit(1); });

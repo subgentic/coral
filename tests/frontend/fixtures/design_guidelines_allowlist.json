@@ -147,6 +147,10 @@
    "height: .phone-library-active .phone-library-controls .btn { min-height: 30px }": 1,
    "height: .phone-library-controls { min-height: 42px }": 1
   },
+  "coral-go/pkg/frontend/static/css/desktop_teams.css": {
+   "height: .desktop-team-open-page, .desktop-team-tools > button, .desktop-team-t { height: 24px }": 1,
+   "height: .desktop-team-open-page, .desktop-team-tools > button, .desktop-team-t { min-height: 24px }": 1
+  },
   "coral-go/pkg/frontend/static/css/phone_teams.css": {
    "height: .phone-team-sheet-tiles button { min-height: 53px }": 1,
    "radius: 13px": 2,

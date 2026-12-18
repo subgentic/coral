@@ -32,12 +32,12 @@ const BASE = require('./test_base').BASE;
             assert.equal(held, true, width + ': request is still in flight');
             assert.match(await ev(`document.querySelector('${host} ${row}').textContent`), /atlas.*Loading counts/s);
             release(); release = null;
-            await waitFor(`!!document.querySelector('${host} ${row}')?.textContent.includes('working') && !document.querySelector('${host} ${row}')?.textContent.includes('Loading counts')`, width + ' counts replace the placeholder');
+            await waitFor(`!!document.querySelector('${host} ${row}')?.textContent.match(/working|Idle|asleep|needs you/) && !document.querySelector('${host} ${row}')?.textContent.includes('Loading counts')`, width + ' counts replace the placeholder');
         }
         await Fetch.disable();
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 844, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await populate();
-        await waitFor(`!!document.querySelector('.desktop-team-pulse')?.textContent.includes('working')`, 'normal-load counts');
+        await waitFor(`!!document.querySelector('.desktop-team-pulse')?.textContent.match(/working|Idle|asleep|needs you/)`, 'normal-load counts');
         const timing = await ev(`performance.getEntriesByType('resource').filter(e => e.name.includes('/team_activity.js')).map(e => ({duration:e.duration, start:e.startTime, end:e.responseEnd}))`);
         console.log('Normal unblocked helper resource timing (ms):', timing);
         if (process.env.CORAL_MEASUREMENTS_FILE) require('node:fs').writeFileSync(process.env.CORAL_MEASUREMENTS_FILE, JSON.stringify(timing));

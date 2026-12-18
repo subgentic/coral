@@ -15,15 +15,14 @@ const { connect } = require('./agent_view_harness');
         await waitFor(`document.querySelectorAll('.phone-team-row').length===7 && !document.querySelector('.phone-team-pulse').textContent.includes('Loading')`, 'seven Teams cards with loaded pulses', 10000);
         await shot('phone-team-pulse-390');
         const cards = await ev(`(() => Object.fromEntries([...document.querySelectorAll('.phone-team-row')].map(b=>{const p=b.querySelector('.phone-team-pulse'),r=b.getBoundingClientRect();return [b.querySelector('strong').textContent,{text:p.textContent.trim(),working:!!p.querySelector('.pt-working-count'),height:r.height,width:r.width}]})))()`);
-        for (const id of ['question-team', 'ready-team']) {
-            assert.match(cards[id].text, /^! Needs input · Question/, id+' names the asking member, including a non-lead');
+        // Task #27667 (the approved Calm Tree list): line 2 is the signal only: "N needs you" (an asking member counts), "M working", else "Idle".
+        for (const id of ['question-team', 'ready-team', 'permission-team']) {
+            assert.match(cards[id].text, /^1 needs you/, id+' says it needs you, whichever member asks');
             assert.equal(cards[id].working, false, id+' does not use working colour');
         }
-        assert.match(cards['permission-team'].text, /^! Needs input · Permission/);
-        for (const id of ['working-team', 'compacting-team']) { assert.match(cards[id].text, /^\d+\/\d+ working/); assert.equal(cards[id].working, true); }
-        assert.match(cards['idle-team'].text, /^0\/\d+ working/, 'a ready team says its counts, its idle ring says the rest (task #26888)');
-        assert.match(cards['your-turn-team'].text, /^0\/\d+ working/);
-        assert.match(cards['question-team'].text, /0\/1 working · 0 ready/, 'asking is not counted as Working or Ready');
+        for (const id of ['working-team', 'compacting-team']) { assert.match(cards[id].text, /^\d+ working$/); assert.equal(cards[id].working, true); }
+        assert.equal(cards['idle-team'].text, 'Idle', 'a calm team says Idle');
+        assert.equal(cards['your-turn-team'].text, 'Idle');
         assert.equal(cards['question-team'].height, cards['idle-team'].height, 'asking card keeps the standard height');
         assert.equal(cards['question-team'].width, cards['idle-team'].width, 'asking card keeps the standard width');
         assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth`), 'no horizontal overflow at 390');
