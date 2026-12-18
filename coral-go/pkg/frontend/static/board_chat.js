@@ -99,8 +99,6 @@ function _readingRow(el) {
     const { top, bottom } = el.getBoundingClientRect();
     const held = _bcRest.key && el.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(_bcRest.key)}"]`);
     if (_resting() && held?.getClientRects().length) return { id: _bcRest.key, y: held.getBoundingClientRect().top - top };
-    // A late picture in the clipped post moves the next post, but leaves its own top unchanged.
-    // Keep the clipped post only when no other post starts in view.
     let clipped = null;
     for (const r of el.querySelectorAll(':scope > .mb-message[data-message-id]')) {
         const b = r.getBoundingClientRect();
@@ -108,7 +106,12 @@ function _readingRow(el) {
         if (!b.height || b.bottom <= top) continue;
         const place = { id: r.dataset.messageId, y: b.top - top };
         if (b.top >= top) return place;
-        clipped = place;
+        // A pending picture below the reading position moves the next post, but the text
+        // above the picture stays with this post. Once past the picture, hold the next post.
+        for (const img of r.querySelectorAll('.mb-message-body img')) {
+            if (!img.complete && img.getClientRects().length && img.getBoundingClientRect().top >= top) return place;
+        }
+        clipped = place; // A tall post may fill the entire view.
     }
     return clipped;
 }
