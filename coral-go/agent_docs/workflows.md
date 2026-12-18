@@ -114,7 +114,7 @@ POST /api/workflows
 | `steps` | array | **required** | Ordered list of 1 to 20 steps. |
 | `default_agent` | object | `null` | Default agent config used by agent steps. |
 | `repo_path` | string | `""` | Optional repo path. Must exist if provided. |
-| `base_branch` | string | `"main"` | Base branch for runs. |
+| `base_branch` | string | `""` | Optional base branch for runs. An empty value is resolved by the runner from the repository; a non-empty value must be a valid Git ref. |
 | `max_duration_s` | int | `3600` | Max run duration, 1 to 86400 seconds. |
 | `cleanup_worktree` | int | `1` | Remove the worktree after the run finishes. |
 | `enabled` | int | `1` | `1` to allow triggers, `0` to disable. |

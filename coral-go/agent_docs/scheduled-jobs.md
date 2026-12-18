@@ -38,7 +38,7 @@ Returns all jobs except the internal `__oneshot__` sentinel row used for API-tri
       "timezone": "America/Los_Angeles",
       "agent_type": "claude",
       "repo_path": "/home/user/project",
-      "base_branch": "main",
+      "base_branch": "",
       "prompt": "Review new issues and summarize risks.",
       "enabled": 1,
       "max_duration_s": 3600,
@@ -92,7 +92,7 @@ Returns the stored job definition.
   "timezone": "America/Los_Angeles",
   "agent_type": "claude",
   "repo_path": "/home/user/project",
-  "base_branch": "main",
+  "base_branch": "",
   "prompt": "Review new issues and summarize risks.",
   "enabled": 1,
   "max_duration_s": 3600,
@@ -125,7 +125,7 @@ POST /api/scheduled/jobs
 | `timezone` | string | `"UTC"` | IANA timezone name used for scheduling. |
 | `agent_type` | string | `"claude"` | Agent for `prompt` jobs. |
 | `repo_path` | string | required for `prompt` | Repo path for prompt jobs. Ignored for workflow jobs. |
-| `base_branch` | string | `"main"` | Base branch for prompt jobs. |
+| `base_branch` | string | `""` (repository current branch when the run starts) | Optional base branch for prompt jobs. If provided, it must name an existing branch. |
 | `prompt` | string | required for `prompt` | Prompt sent to the agent for prompt jobs. |
 | `enabled` | int | `1` | `1` to enable, `0` to create paused. |
 | `max_duration_s` | int | `3600` | Timeout in seconds. After this the agent is killed and the run is recorded as `killed` (`timeout`). |
