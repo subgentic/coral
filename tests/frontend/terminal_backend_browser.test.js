@@ -87,7 +87,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         let r = await row();
         check('Settings shows the backend row: running tmux, tmux picked, both options', !r.hidden && r.now === 'Running now: tmux' && r.choice && !r.fixed && r.checked === 'tmux'
             && r.texts[0] === 'Keep agents running when Coral restarts (tmux)' && r.texts[1] === 'Put agents to sleep when Coral restarts (pty, default)', JSON.stringify(r));
-        check("the pty text keeps Security's crash wording in Docs", r.docs === '/docs/settings-system' && /puts them to sleep first when it stops cleanly, and marks them asleep at the next start after a crash/.test(await ev(`fetch('/api/agent-docs/settings-system').then(r=>r.text())`)), r.docs);
+        check("the pty text keeps Security's crash wording in Docs", r.docs === '/docs/settings-system?audience=agent' && /puts them to sleep first when it stops cleanly, and marks them asleep at the next start after a crash/.test(await ev(`fetch('/api/agent-docs/settings-system').then(r=>r.text())`)), r.docs);
         check('nothing pending to start with', r.pending === '', r.pending);
         await pick('pty');
         await until(`getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, 'changing the backend asks before saving');
