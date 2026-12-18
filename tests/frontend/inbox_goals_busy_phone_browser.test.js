@@ -31,12 +31,13 @@ const MOCK = `(() => {
  await ev(`(()=>{const r=document.querySelectorAll('.goal-decision-head')[40];let s=r.parentElement;while(s&&!(s.scrollHeight>s.clientHeight&&/auto|scroll/.test(getComputedStyle(s).overflowY)))s=s.parentElement;if(s)s.scrollTop=r.offsetTop;window.__busyScroll=s;window.__busyKeptRow=r;return true;})()`);
  assert.ok(await ev(`window.__busyScroll?.scrollTop>0`),'the busy list is scrolled up from its first row');
  // a warm-up feed the budget does not count: a shard's first run lands in the startup burst of every shard's Coral and Chrome (373 to 508 ms on frontier's 8-shard stress, task #27652)
- await ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');state.coralWs={readyState:1,close(){}};for(let i=0;i<4;i++){window.__busyRev=(window.__busyRev||0)+1;state.inboxRev={...state.inboxRev,goals:'busy-'+window.__busyRev};state.onInboxRev();await new Promise(r=>setTimeout(r,1250));/* sleep-ok: warm-up feed, four goal revisions */}return true;})()`);
+ const feed=n=>ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');state.coralWs={readyState:1,close(){}};for(let i=0;i<${n};i++){window.__busyRev=(window.__busyRev||0)+1;state.inboxRev={...state.inboxRev,goals:'busy-'+window.__busyRev};state.onInboxRev();await new Promise(r=>setTimeout(r,1250));/* sleep-ok: sustained busy feed, a goal revision every 1.25 s (four for the warm-up, twenty measured) */}return true;})()`);
+ await feed(4);
  await waitFor(`document.querySelectorAll('.goal-decision-head').length===312&&!document.querySelector('.goal-decision-tracker[aria-busy]')`,'warm-up refresh completes',30000);
  for(let run=1;run<=3;run++) {
  const loopBefore=await loopMs(ev); // the box's slowdown before and after the run, outside its window (task #27652)
  const begin=await ev(`performance.now()`), requests=await ev(`window.__goalPerf.requests.length`);
- await ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');state.coralWs={readyState:1,close(){}};for(let i=0;i<20;i++){window.__busyRev=(window.__busyRev||0)+1;state.inboxRev={...state.inboxRev,goals:'busy-'+window.__busyRev};state.onInboxRev();await new Promise(r=>setTimeout(r,1250));/* sleep-ok: sustained busy feed, twenty goal revisions over 25 seconds */}return true;})()`);
+ await feed(20);
  await waitFor(`document.querySelectorAll('.goal-decision-head').length===312&&!document.querySelector('.goal-decision-tracker[aria-busy]')`,'busy refresh completes',30000);
  const data=await ev(`(()=>{const p=window.__goalPerf;return {long:p.long.filter(t=>t.start>=${begin}),reads:p.requests.slice(${requests}).filter(r=>r.path==='/api/goals').length,rows:document.querySelectorAll('.goal-decision-head').length};})()`);
  assert.ok(await ev(`window.__busyKeptRow.isConnected`),'an unchanged goal keeps its row during busy updates');
