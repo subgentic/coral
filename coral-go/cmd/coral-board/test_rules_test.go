@@ -619,3 +619,58 @@ func TestSubmitTestCloudCoversItsReadersAndGoReadersGetATargetedRun(t *testing.T
 		t.Fatalf("all covered: %v", p)
 	}
 }
+
+// Task #27671: a static CSS change owed 25 Go readers by name on #27636. A note that records `go test` of a reader's package covers that package's readers; a -run line covers a reader only when it names
+// all of that reader's Test functions; a parent package, or a sibling's, does not cover it, and ./... covers them all.
+func TestAGoTestOfTheReadersPackageCoversItsGoReaders(t *testing.T) {
+	dir := t.TempDir()
+	g := func(args ...string) string { return gitRule(t, dir, args...) }
+	g("init", "-q", "-b", "main")
+	for _, d := range []string{"tests/frontend", "coral-go/pkg/frontend/static", "coral-go/internal/server/routes", "coral-go/pkg/tunnel"} {
+		os.MkdirAll(filepath.Join(dir, d), 0o755)
+	}
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_readers.json"), []byte(`{"go":{"coral-go/internal/server/routes/reg_test.go":["coral-go/pkg/frontend/static/**"],"coral-go/pkg/tunnel/q_test.go":["coral-go/pkg/frontend/static/**"]},"node":{}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_reads_lint.test.mjs"), []byte("\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/internal/server/routes/reg_test.go"), []byte("package routes\n\nimport \"testing\"\n\nfunc TestOne(t *testing.T) {}\nfunc TestTwo(t *testing.T) {}\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/tunnel/q_test.go"), []byte("package tunnel\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) {}\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/rows.css"), []byte(".a{}\n"), 0o644)
+	g("add", "-A")
+	g("commit", "-qm", "base")
+	g("update-ref", "refs/remotes/origin/main", "HEAD")
+	g("checkout", "-qb", "work")
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/rows.css"), []byte(".a{color:red}\n"), 0o644)
+	g("commit", "-qam", "work")
+	head := g("rev-parse", "HEAD")
+	none := func() string { return "" }
+	owed := func(note string) string {
+		var names []string
+		for _, p := range submitTestProblems(dir, head, "", note, none, nil) {
+			switch {
+			case strings.Contains(p, "reg_test.go"):
+				names = append(names, "reg")
+			case strings.Contains(p, "q_test.go"):
+				names = append(names, "q")
+			default:
+				t.Fatalf("unexpected problem: %s", p)
+			}
+		}
+		return strings.Join(names, ",")
+	}
+	for _, c := range []struct{ note, want string }{
+		{"go test ok", "reg,q"},
+		{"cd coral-go && go test -count=1 ./internal/server/routes ./pkg/tunnel: ok 61 s", ""},
+		{"`go test ./internal/server/routes` ok", "q"},
+		{"go test -count=1 github.com/subgentic/coral/pkg/tunnel ok", "reg"},
+		{"go test ./internal/server: ok", "reg,q"},                          // the parent package is not the reader's
+		{"go test ./internal/server/...: ok", "q"},                          // but its tree is
+		{"cd coral-go && go test ./...: ok", ""},                            // everything
+		{"go test -run '^(TestOne)$' ./internal/server/routes ok", "reg,q"}, // TestTwo did not run
+		{"go test -count=1 -run '^(TestOne|TestTwo)$' ./internal/server/routes\ngo test -run TestQ ./pkg/tunnel", ""},
+		{"go vet ./internal/server/routes ./pkg/tunnel", "reg,q"}, // not a test run
+		{"go test passed ... see the log", "reg,q"},               // an ellipsis in prose is not ./...
+	} {
+		if got := owed(c.note); got != c.want {
+			t.Errorf("note %q: owed %q, want %q", c.note, got, c.want)
+		}
+	}
+}

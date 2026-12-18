@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -87,6 +88,52 @@ func goReaderRun(top, file string) string {
 		return ""
 	}
 	return fmt.Sprintf("cd coral-go && go test -count=1 -run '^(%s)$' ./%s", strings.Join(names, "|"), strings.TrimPrefix(filepath.ToSlash(filepath.Dir(file)), "coral-go/"))
+}
+
+var goTestLine = regexp.MustCompile(`\bgo test\b`)
+var goRunFlag = regexp.MustCompile(`(^|\s)-{1,2}run[= ]`)
+
+// goPackageRecorded is whether the note records a `go test` of the Go reader's own package (task #27671): one line that says go test and names the package (./pkg/x, pkg/x, the module path,
+// or a tree that holds it: ./pkg/..., ./...). A line with -run covers the reader only when it names every Test function of the reader's file, so a run of other tests does not count.
+// A static CSS change on #27636 owed 25 Go readers in six packages by name; the six package runs are the same runs.
+func goPackageRecorded(top, note, file string) bool {
+	if !strings.HasPrefix(file, "coral-go/") || !strings.HasSuffix(file, "_test.go") {
+		return false
+	}
+	dir := path.Dir(strings.TrimPrefix(file, "coral-go/"))
+	for _, line := range strings.Split(note, "\n") {
+		if !goTestLine.MatchString(line) {
+			continue
+		}
+		covers := false
+		for _, f := range strings.Fields(line) {
+			f = strings.Trim(f, "`'\",;:()")
+			whole := f == "./..." || f == "github.com/subgentic/coral/..." || f == "coral-go/..." // a bare "..." in prose is not a package
+			f = strings.TrimPrefix(f, "github.com/subgentic/coral/")
+			f = strings.TrimPrefix(f, "./")
+			f = strings.TrimPrefix(f, "coral-go/")
+			if f == dir || whole {
+				covers = true
+			} else if tree, ok := strings.CutSuffix(f, "/..."); ok && tree != "" && (dir == tree || strings.HasPrefix(dir, tree+"/")) {
+				covers = true
+			}
+		}
+		if !covers {
+			continue
+		}
+		if !goRunFlag.MatchString(line) {
+			return true
+		}
+		funcs := goTestFuncs(top, file)
+		all := len(funcs) > 0
+		for _, fn := range funcs {
+			all = all && regexp.MustCompile(`\b`+regexp.QuoteMeta(fn)+`\b`).MatchString(line)
+		}
+		if all {
+			return true
+		}
+	}
+	return false
 }
 
 var stressRun = regexp.MustCompile(`(?i)--stress[ =]+(\d+)`)
@@ -361,7 +408,7 @@ func submitTestChecks(dir, head, baseFlag, note string, taskText func() string, 
 		ranCloud := testCloudRun.MatchString(note)
 		var deferred []string
 		for _, t := range sourceReaderTests(top, node(), changed) {
-			if suiteRecorded(note, t) || (ranCloud && inCloud[t]) {
+			if suiteRecorded(note, t) || (ranCloud && inCloud[t]) || goPackageRecorded(top, note, t) {
 				continue
 			}
 			if gather != "" && slowReader(t) {
@@ -370,7 +417,7 @@ func submitTestChecks(dir, head, baseFlag, note string, taskText func() string, 
 			}
 			msg := "a test that reads the page source you changed (source_readers.json) is not named in the note: " + t
 			if run := goReaderRun(top, t); run != "" {
-				msg += " (run just its tests, not the whole package: " + run + ")"
+				msg += " (a go test of its package in the note covers it; or run just its tests: " + run + ")"
 			} else if inCloud[t] {
 				msg += " (it is in test:cloud: a note that records your test:cloud run covers it)"
 			}
