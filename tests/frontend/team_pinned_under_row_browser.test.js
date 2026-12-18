@@ -32,7 +32,7 @@ const pin = list => `(() => { T.state.settings.pinned_agents = ${JSON.stringify(
             assert.deepEqual(seen.names, ['DevOps', 'Lead Dev'], `${at}: the pinned agents in pin order, the Orchestrator not among them`);
             assert.equal(seen.states[0], 'Working', `${at}: the row says the agent's state`);
             assert.ok(seen.under, `${at}: the pins sit right under their own team row, not over the other team ${seen.dbg}`);
-            assert.ok(seen.heights.every(h => h >= (mobile ? 44 : 32)), `${at}: each row is a ${mobile ? 44 : 32} px target (${seen.heights})`);
+            assert.ok(seen.heights.every(h => h >= (mobile ? 44 : 22)), `${at}: each row is a ${mobile ? 44 : 22} px target (the approved Calm Tree list: one compact line on the desktop, task #27667) (${seen.heights})`);
             assert.equal(seen.label, 'Pinned in pin-alpha', `${at}: the group is named for its team`);
             assert.ok(seen.wide, `${at}: no sideways scroll`);
             await shot(`team-pinned-under-row-${at}`);
