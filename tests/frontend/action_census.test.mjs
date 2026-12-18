@@ -38,6 +38,8 @@ for (const [f, s] of src) {
         note(named, m[2], f);
     }
     for (const m of s.matchAll(/setAttribute\(\s*['"]data-on-[a-z]+['"]\s*,\s*['"]([a-z0-9-]+)['"]/g)) note(named, m[1], f);
+    // A name picked by a ternary, setAttribute('data-on-click', on ? 'a' : 'b') (chat_status_bar.js, #27538): both names are named.
+    for (const m of s.matchAll(/setAttribute\(\s*['"]data-on-[a-z]+['"]\s*,\s*[\w$.]+\s*\?\s*['"]([a-z0-9-]+)['"]\s*:\s*['"]([a-z0-9-]+)['"]/g)) { note(named, m[1], f); note(named, m[2], f); }
 }
 let blocks = 0;
 for (const f of JS) {

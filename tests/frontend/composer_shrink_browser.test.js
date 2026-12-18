@@ -52,7 +52,7 @@ const { BASE } = require('./test_base');
             };
             // A frame callback runs after scroll delivery but before ResizeObserver.
             // Queue the shrink in that same frame, with the agent response held.
-            await new Promise(resolve => requestAnimationFrame(() => {
+            await new Promise(resolve => requestAnimationFrame(() => { // raf-ok: the shrink must queue inside the frame that runs before ResizeObserver; that ordering is what this case tests
                 sendCommand();
                 queueMicrotask(() => { draft(''); resolve(); });
             })); // raf-ok: exercise scroll delivery after resize

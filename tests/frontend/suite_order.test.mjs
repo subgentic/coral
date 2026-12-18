@@ -134,7 +134,7 @@ console.log('suite_order fixed parts: ok');
 // update_gate_parts.mjs --rebalance (task #27634): a new split by each suite's measured time, median over the given runs, and into another
 // number of parts than the runs had. Written to a temp file with --out, so the real gate_parts.json is not touched.
 {
-    const { execFileSync } = await import('node:child_process');
+    const { execFileSync } = (await import('./helpers/child_process.js')).default;
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-rebalance-'));
     const script = path.join(import.meta.dirname, 'update_gate_parts.mjs');
     const run = (...a) => execFileSync(process.execPath, [script, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

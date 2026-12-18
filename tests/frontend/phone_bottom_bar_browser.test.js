@@ -3,7 +3,8 @@
 // Wider than a phone there is none. Through agent_view_harness.js against the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
+const { safePaused } = require('./helpers/paused');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -16,7 +17,7 @@ const { coralReady } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         // The Inbox module is held until an agent's conversation is open (task #27581): on a busy computer it came 400 ms after the Inbox tap, when the person had gone on to Agents and opened an agent, and its Needs you table covered the conversation and drew the bar.
         const { Fetch } = client, held = []; let holding = true;
-        Fetch.requestPaused(({ requestId }) => { if (holding) held.push(requestId); else Fetch.continueRequest({ requestId }).catch(() => {}); });
+        safePaused(client, ({ requestId }) => { if (holding) held.push(requestId); else return Fetch.continueRequest({ requestId }).catch(() => {}); });
         await Fetch.enable({ patterns: [{ urlPattern: '*inbox_sidebar.js*' }] });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev);
@@ -51,7 +52,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.selectLiveSession('bar-a', 'claude', 'bar-a-id', 'local'); true`);
         await coralReady(ev, 'agentSelected', 'bar-a-id');
         const wasHeld = held.length; holding = false; for (const id of held.splice(0)) await Fetch.continueRequest({ requestId: id }).catch(() => {});
-        await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => true)`); // the module has run, and the Inbox tap's open after it
+        await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(() => ${framesJs(2)}).then(() => true)`); // the module has run, and the Inbox tap's open after it
         check(wasHeld === 1, 'the Inbox tap\'s module was held until the conversation opened: ' + wasHeld);
         // Approved proposal #4 (#26220): the conversation uses the full-height workspace. The start CSS says so, so no bar is drawn first (#27065, phone_bar_no_flash_browser).
         b = await ev(`getComputedStyle(document.getElementById('phone-nav')).display`);
