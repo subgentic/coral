@@ -52,6 +52,8 @@ Each entry in the `agents` array defines one agent.
 | `cli_path` | string | No | Custom path to agent binary. |
 | `reminders` | array | No | Optional reminders created for this member when a person launches the team (`kind`: `"every"`, `"daily"`, `"weekdays"`, or `"weekly"`; `at`: `"HH:mm"` or `"Mon 09:00"` for `"weekly"`; `every_minutes`: `15`, `30`, or `60`; optional `timezone`, defaulting to this computer's time zone; `text`: instruction). Capped at 5 per role and 20 per agent. Launching as an agent creates none. |
 
+**The Orchestrator's grant.** A team the Operator launches starts with the agent with `role: "orchestrator"` as its Orchestrator seat and the grant on (Team settings > Orchestrator access): it may manage the team's agents within the limits, archive them (Stop), and, with **Orchestrator may set up resources** (on unless the Operator turns it off), set a resource's runner fact, prelude and cleanup line (task #27682, see resource-queue). A team an agent or a Hub user made starts with the grant off.
+
 ## Override Rules
 
 | Field | Behavior | Rationale |

@@ -44,19 +44,22 @@ type OrchGrant struct {
 	Project     string `json:"project"`
 	Enabled     bool   `json:"enabled"`
 	StopEnabled bool   `json:"stop_enabled"` // separate switch for stop, off by default (#17348)
-	SeatSession string `json:"seat_session,omitempty"`
-	MaxPerHour  int    `json:"max_per_hour"`
-	MaxLive     int    `json:"max_live"`
-	IdleMin     int    `json:"idle_minutes"`
-	SetBy       string `json:"set_by,omitempty"`
-	SetAt       string `json:"set_at,omitempty"`
+	// ResourcesEnabled lets the seat set a resource's runner fact and prelude and approve or deny its cleanup line, which were the Operator's alone (task #27682, the Operator 2026-12-18:
+	// "you should also be able to set all of the resource queue stuff up"). ON by default, for every team (the Operator's call); it needs the main switch and counts for the seat only.
+	ResourcesEnabled bool   `json:"resources_enabled"`
+	SeatSession      string `json:"seat_session,omitempty"`
+	MaxPerHour       int    `json:"max_per_hour"`
+	MaxLive          int    `json:"max_live"`
+	IdleMin          int    `json:"idle_minutes"`
+	SetBy            string `json:"set_by,omitempty"`
+	SetAt            string `json:"set_at,omitempty"`
 }
 
 // ErrOrchGrantInvalid: a value outside its bounds, or a switch turned on with no seat.
 var ErrOrchGrantInvalid = errors.New("the grant is not valid")
 
 func defaultOrchGrant(project string) OrchGrant {
-	return OrchGrant{Project: project, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin}
+	return OrchGrant{Project: project, ResourcesEnabled: true, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin}
 }
 
 func (s *Store) ensureOrchSchema(ctx context.Context) error {
@@ -108,6 +111,9 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN stop_enabled INTEGER NOT NULL DEFAULT 0`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		log.Printf("board: ALTER board_orch_grant ADD stop_enabled: %v", err)
 	}
+	if _, err := s.db.ExecContext(ctx, `ALTER TABLE board_orch_grant ADD COLUMN resources_enabled INTEGER NOT NULL DEFAULT 1`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		log.Printf("board: ALTER board_orch_grant ADD resources_enabled: %v", err)
+	}
 	return nil
 }
 
@@ -118,6 +124,7 @@ func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, er
 	var row struct {
 		Enabled     int    `db:"enabled"`
 		StopEnabled int    `db:"stop_enabled"`
+		Resources   int    `db:"resources_enabled"`
 		SeatSession string `db:"seat_session"`
 		MaxPerHour  int    `db:"max_per_hour"`
 		MaxLive     int    `db:"max_live"`
@@ -125,14 +132,14 @@ func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, er
 		SetBy       string `db:"set_by"`
 		SetAt       string `db:"set_at"`
 	}
-	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
+	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, nil
 	}
 	if err != nil {
 		return g, err
 	}
-	g.Enabled, g.StopEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.StopEnabled != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
+	g.Enabled, g.StopEnabled, g.ResourcesEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.StopEnabled != 0, row.Resources != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
 	return g, nil
 }
 
@@ -153,9 +160,13 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	if g.StopEnabled {
 		stopEnabled = 1
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
-		g.Project, enabled, stopEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
+	resources := 0
+	if g.ResourcesEnabled {
+		resources = 1
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, resources_enabled = excluded.resources_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
+		g.Project, enabled, stopEnabled, resources, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
 	return err
 }
 
@@ -200,7 +211,7 @@ func (s *Store) SeedOrchGrantOff(ctx context.Context, project string) error {
 	if project == "" {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, 0, 0, '', ?, ?, ?, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, 0, 0, 0, '', ?, ?, ?, ?, ?)
 		ON CONFLICT(project) DO NOTHING`, project, DefaultOrchMaxPerHour, DefaultOrchMaxLive, DefaultOrchIdleMin, NotOperatorLaunchSetBy, nowUTC())
 	return err
 }
@@ -306,4 +317,14 @@ func (s *Store) LifecycleLog(ctx context.Context, project string, limit int) ([]
 	var rows []LifecycleEntry
 	err := s.reader().SelectContext(ctx, &rows, `SELECT id, project, kind, actor, target, status, note, at FROM board_lifecycle_log WHERE project = ? ORDER BY id DESC LIMIT ?`, project, limit)
 	return rows, err
+}
+
+// OrchSeatMayDefineResources reports whether sessionID is the seat of project's grant with the main switch and the resources switch on (task #27682): the one session that may set a resource's runner
+// fact and prelude and decide its cleanup line besides the Operator. Fail closed: no row, no seat, a switch off or a read error all answer false.
+func (s *Store) OrchSeatMayDefineResources(ctx context.Context, project, sessionID string) bool {
+	if project == "" || strings.TrimSpace(sessionID) == "" {
+		return false
+	}
+	g, err := s.GetOrchGrant(ctx, project)
+	return err == nil && g.Enabled && g.ResourcesEnabled && g.SeatSession != "" && g.SeatSession == sessionID
 }

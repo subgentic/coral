@@ -45,12 +45,14 @@ func operatorWrites(w http.ResponseWriter, r *http.Request, what string) bool {
 }
 
 type orchGrantBody struct {
-	Enabled     bool   `json:"enabled"`
-	StopEnabled bool   `json:"stop_enabled"`
-	SeatSession string `json:"seat_session"`
-	MaxPerHour  int    `json:"max_per_hour"`
-	MaxLive     int    `json:"max_live"`
-	IdleMinutes int    `json:"idle_minutes"`
+	Enabled     bool `json:"enabled"`
+	StopEnabled bool `json:"stop_enabled"`
+	// ResourcesEnabled is a pointer so a client that does not know the setting (an older page) keeps what is saved instead of turning it off (task #27682).
+	ResourcesEnabled *bool  `json:"resources_enabled"`
+	SeatSession      string `json:"seat_session"`
+	MaxPerHour       int    `json:"max_per_hour"`
+	MaxLive          int    `json:"max_live"`
+	IdleMinutes      int    `json:"idle_minutes"`
 }
 
 // OrchestratorGrant answers GET and PUT /api/board/{project}/orchestrator-grant.
@@ -84,6 +86,10 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	g := board.OrchGrant{Project: project, Enabled: body.Enabled, StopEnabled: body.StopEnabled, SeatSession: strings.TrimSpace(body.SeatSession), MaxPerHour: body.MaxPerHour, MaxLive: body.MaxLive, IdleMin: body.IdleMinutes}
+	g.ResourcesEnabled = cur.ResourcesEnabled
+	if body.ResourcesEnabled != nil {
+		g.ResourcesEnabled = *body.ResourcesEnabled
+	}
 	if g.MaxPerHour == 0 {
 		g.MaxPerHour = cur.MaxPerHour
 	}
@@ -110,7 +116,7 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	noteSettingsChange(h.bs, r, project, orchGrantShown(cur), orchGrantShown(g)) // what the Orchestrator is told changed (#13173)
-	if cur.Enabled != g.Enabled || cur.StopEnabled != g.StopEnabled || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
+	if cur.Enabled != g.Enabled || cur.StopEnabled != g.StopEnabled || cur.ResourcesEnabled != g.ResourcesEnabled || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
 		if id, err := h.bs.ReserveLifecycle(r.Context(), project, "grant", "Operator", h.orchGrantWords(r.Context(), g), nil); err == nil {
 			_ = h.bs.FinishLifecycle(r.Context(), id, "ok", "")
 		}
@@ -136,6 +142,11 @@ func (h *SessionsHandler) orchGrantWords(ctx context.Context, g board.OrchGrant)
 	}
 	if g.StopEnabled {
 		words += ", stop on"
+	}
+	if g.ResourcesEnabled {
+		words += ", resources on"
+	} else {
+		words += ", resources off"
 	}
 	if g.SeatSession != "" {
 		seat := "a session that is gone"
@@ -786,7 +797,7 @@ func launcherWords(name string) string {
 
 // orchGrantShown is a grant as the settings notice compares it: its settings, not who set it or when.
 func orchGrantShown(g board.OrchGrant) map[string]any {
-	return map[string]any{"orchestrator_grant.enabled": g.Enabled, "orchestrator_grant.stop_enabled": g.StopEnabled, "orchestrator_grant.seat_session": g.SeatSession, "orchestrator_grant.max_per_hour": g.MaxPerHour, "orchestrator_grant.max_live": g.MaxLive, "orchestrator_grant.idle_minutes": g.IdleMin}
+	return map[string]any{"orchestrator_grant.enabled": g.Enabled, "orchestrator_grant.stop_enabled": g.StopEnabled, "orchestrator_grant.resources_enabled": g.ResourcesEnabled, "orchestrator_grant.seat_session": g.SeatSession, "orchestrator_grant.max_per_hour": g.MaxPerHour, "orchestrator_grant.max_live": g.MaxLive, "orchestrator_grant.idle_minutes": g.IdleMin}
 }
 
 // launchedByOperator says a launch is the Operator's own (#13891): a person at the dashboard, the command line or an API key, or the Coral Hub owner. Never an agent's token or session, and never a Hub
