@@ -13,6 +13,7 @@ case "$V" in *[!0-9A-Za-z.-]*) echo "VER may hold only letters, digits, . and -"
 case "$CASK" in ""|--cask) ;; *) echo "usage: after-release.sh VER [--cask]" >&2; exit 2 ;; esac
 R=$(git rev-parse --show-toplevel) || exit 1; cd "$R" || exit 1
 . "$R/tools/devops/lib.sh"
+require_current_tools   # a stale tree's old verify-release gave false FAILs (#27761)
 require_cosign   # before the wait: a release the bundles of which cannot be checked is not verified (#5112)
 git fetch -q origin --tags
 git rev-parse -q --verify "refs/tags/v$V" >/dev/null || die "no tag v$V (push it first)"
