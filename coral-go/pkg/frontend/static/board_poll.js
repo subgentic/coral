@@ -6,7 +6,6 @@ import { applyAskUpdates, refreshAsk } from './board_table.js';
 import { pollEvery } from './overload.js';
 import { platform } from './platform/detect.js';
 import { bs } from './board_state.js';
-import { state } from './state.js';
 const { ROW, appendNewMessages, atLatest, renderMessages, updateBoardHeader } = await importOnce('./board_window.js'); // a part of the board page's group: loaded with it
 const { loadBoardSubscribers } = await importOnce('./board_members.js'); // a part of the board page's group: loaded with it
 
@@ -14,8 +13,6 @@ let pollTimer = null;
 
 let _pollInFlight = false;
 let postedVersion = 0, refreshPosted = false;
-let _pollAgain = false; // a post landed while a read was out: read once more
-let _pushRev;           // the board's message counter at the last read the live feed asked for
 
 // The saved POST answer is already a board row. A later read reconciles gaps and
 // counts; it must also run when an older poll was already waiting on the network.
@@ -41,8 +38,7 @@ export async function _pollNewMessages() {
     const project = bs.currentProject;
     // Wait for the initial page (an after_id=0 poll would fetch the oldest
     // page), and never run two polls at once.
-    if (!project || bs._loadedProject !== project) return;
-    if (_pollInFlight) { _pollAgain = true; return; }
+    if (!project || bs._loadedProject !== project || _pollInFlight) return;
     _pollInFlight = true;
     const version = postedVersion;
     const catchup = bs._postedRead?.project === project ? bs._postedRead : null;
@@ -100,7 +96,7 @@ export async function _pollNewMessages() {
         // Silent fail on poll
     } finally {
         _pollInFlight = false;
-        if (refreshPosted || _pollAgain) { _pollAgain = false; _pollNewMessages(); }
+        if (refreshPosted) _pollNewMessages();
     }
 }
 
@@ -109,15 +105,6 @@ let _pollCount = 0;
 export function startBoardPoll() {
     stopBoardPoll();
     _pollCount = 0;
-    _pushRev = undefined;
-    // The live feed says when this board's messages moved: read then, not at the next tick (task #27468). The tick stays
-    // for a board the feed has no counter for.
-    state.onTeamMsgsRev = () => {
-        const rev = state.boardMsgsRev?.[bs.currentProject];
-        if (!pollTimer || rev === _pushRev || bs._loadedProject !== bs.currentProject || (!platform.isNative && document.hidden)) return;
-        _pushRev = rev;
-        _pollNewMessages();
-    };
     pollTimer = pollEvery(() => {
         if (bs.currentProject && (platform.isNative || !document.hidden)) {
             _pollNewMessages();
