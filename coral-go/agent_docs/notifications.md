@@ -19,20 +19,20 @@ POST /api/notifications
   "level": "success",
   "link": {
     "label": "View docs",
-    "url": "/api/agent-docs/workflow-quickstart"
+    "url": "docs://workflow-quickstart"
   }
 }
 ```
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `title` | string | One of title/message required | — | Bold heading text |
-| `message` | string | One of title/message required | — | Body text |
+| `title` | string | One of title/message required | — | Bold heading text, at most 200 bytes |
+| `message` | string | One of title/message required | — | Body text, at most 4096 bytes |
 | `type` | string | No | `"toast"` | `"toast"` (top-right, auto-dismiss) or `"alert"` (centered modal, requires OK click) |
 | `level` | string | No | `"info"` | `"info"`, `"success"`, `"warning"`, `"error"` — controls icon and styling |
 | `link` | object | No | — | Optional link shown in the notification |
 | `link.label` | string | Yes (if link) | — | Link text |
-| `link.url` | string | Yes (if link) | — | Where the link goes: `docs://name` opens a doc in the Docs tab, an `http(s)://` address opens in a new tab, and a dashboard path (for example `/team/my-team/messages`) opens that page. Anything else (`javascript:`, `data:`, `file:`, `//host`, `/api/...`) is refused with 400. At most 2048 characters; `link.label` at most 200. |
+| `link.url` | string | Yes (if link) | — | Where the link goes: `docs://name` opens a doc in the Docs tab, an `http(s)://` address opens in a new tab, and a dashboard path (for example `/team/my-team/messages`) opens that page. Anything else (`javascript:`, `data:`, `file:`, `//host`, `/api/...`) is refused with 400. At most 2048 bytes; `link.label` at most 200 characters. |
 
 **Response:**
 ```json
@@ -42,7 +42,7 @@ POST /api/notifications
   "message": "All 42 tests passed",
   "type": "toast",
   "level": "success",
-  "link": { "label": "View docs", "url": "/api/agent-docs/workflow-quickstart" },
+  "link": { "label": "View docs", "url": "docs://workflow-quickstart" },
   "created_at": "2026-04-02T12:00:00Z"
 }
 ```
@@ -81,7 +81,7 @@ curl -X POST http://localhost:${CORAL_PORT}/api/notifications \
     "level": "info",
     "link": {
       "label": "Read the Workflow Quickstart →",
-      "url": "/api/agent-docs/workflow-quickstart"
+      "url": "docs://workflow-quickstart"
     }
   }'
 ```

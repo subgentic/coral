@@ -1,6 +1,6 @@
 # Workflow Quickstart
 
-> Build workflows that combine shell commands and agents.
+A workflow is a stored sequence of shell and agent steps. Agents can prepare a definition for the Operator; the workflow API below is Operator-only.
 
 Workflows are multi-step automations that chain shell commands and AI agents together. You define a sequence of steps — run a test suite, have an agent analyze the results, send a notification — and Coral executes them in order, passing output from one step to the next.
 
@@ -10,7 +10,7 @@ Workflows are multi-step automations that chain shell commands and AI agents tog
 
 ## Your First Workflow: Daily Motivation
 
-Let's build a simple workflow that generates a motivational message and shows it as a macOS popup.
+The example below prepares a two-step macOS workflow. It requires `osascript` on the machine that runs the shell step.
 
 ### The steps
 

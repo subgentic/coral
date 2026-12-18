@@ -65,9 +65,9 @@ An agent that is not on a team asks with `coral-agent ask "<question>" --option 
 
 **Default permission mode** in **Settings**, **Agents** is the mode new agents start in. You can also pick a mode for one agent when you launch it. One line each:
 
-- **Default:** asks before acting. Each CLI's own normal mode. For Codex it asks before every action and cannot reach Coral from its sandbox, so use Auto for a team member.
+- **Default:** asks before acting. Each CLI's own normal mode. For Codex, Default currently launches with full access, like Auto; use explicit Plan or Accept edits when you need its sandbox.
 - **Plan:** reads only. Best for exploring a codebase before changing it.
-- **Accept edits:** reads, edits files and runs common file commands (mkdir, touch, mv, cp). Best for iterating on code you are reviewing. Codex does not have it.
+- **Accept edits:** reads, edits files and runs common file commands (mkdir, touch, mv, cp). Best for iterating on code you are reviewing. Codex uses `--sandbox workspace-write -a on-request`.
 - **Auto:** everything, but what that means depends on the CLI. **Claude** checks each action for safety. **Codex** has full access: no sandbox and no approvals (Plan and Accept edits keep a sandbox). **Antigravity** and **Gemini** run agy in its own auto mode (`--mode auto`), the default for them; an agy that does not offer that mode asks as usual, and Coral never swaps in the flag that skips every prompt. **Pi** has no permission prompts at all: it always acts on its own.
 - **Bypass permissions:** everything except protected paths, with the safety checks off. Only for isolated containers and virtual machines. On **Antigravity** and **Gemini** it starts agy with its flag that skips every prompt, with no safety checks. On **Pi** and **opencode** it means what Auto means there: no prompts and no safety checks (Pi always acts on its own; opencode edits files and runs commands in its folder without asking, and asks only before something outside it).
 - **Don't ask:** only tools you approved ahead of time. Best for locked-down CI and scripts. Codex does not have it: its Auto is the same launch. On **Antigravity** and **Gemini** it starts in Plan (read-only, `--mode plan`), because agy has no mode that approves only what you allowed ahead of time. On **Pi** and **opencode** it means what Auto means there: no prompts and no safety checks (Pi always acts on its own; opencode edits files and runs commands in its folder without asking, and asks only before something outside it).
@@ -78,7 +78,7 @@ An agent that is not on a team asks with `coral-agent ask "<question>" --option 
 
 **opencode** needs `lsof` or `ss` (`netstat` on Windows) on the machine: Coral uses it to check that the program on the server's port is the one it started before it sends the server its password. A machine without them cannot start an opencode agent.
 
-**Not set** starts a new agent in Auto and a new team member in Default. With such a default, an orchestrator's launches of other agents are refused until you pick Default or start them yourself.
+When no mode is chosen, Coral resolves the saved default and the caller's limits. Read the launch result's `permission_mode`; do not infer permission from a missing form value.
 
 ## Open Coral on your phone
 

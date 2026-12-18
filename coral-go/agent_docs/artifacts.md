@@ -1,5 +1,7 @@
 # Artifacts
 
+Upload a deliverable before sharing it, and retain the returned full `coral://artifacts/<digest>` URI. Download a URI with `coral-agent artifact download <uri>` before opening it; the URI is not a local file path.
+
 An artifact is a file or report an agent shares through Coral so the user and other agents can open it. Coral's **Artifacts** tab (this agent) and **Team Artifacts** tab (whole team) list them.
 
 Uploading a file lists it in your own **Artifacts** tab right away, and, if you are on a team, in **Team Artifacts** too (no task needed). Attach it to a task result to also tie it to that task and pass it to downstream tasks.

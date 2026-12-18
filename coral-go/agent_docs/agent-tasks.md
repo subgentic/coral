@@ -39,9 +39,8 @@ not bypass dependency, ownership, or active-task checks.
 
 ## CLI reference
 
-Run from a Coral agent session. The CLI resolves the session UUID from the
-current Coral tmux session or `CORAL_SESSION_NAME` (`<agent-type>-<UUID>`).
-It uses `CORAL_URL` when set, otherwise `http://localhost:${CORAL_PORT:-8420}`.
+Run from a Coral agent session. The CLI resolves the session UUID through Coral's session resolver. It reports “Not inside a Coral agent session” when it cannot resolve one; changing folders or supplying another provider's conversation ID does not establish ownership.
+The server endpoint uses `CORAL_URL`, otherwise `CORAL_HOST` and `CORAL_PORT`, then the recorded server when the environment names none. See [Server](server.md) for instance configuration.
 Changing the working directory does not change task ownership. The API needs
 Coral's session UUID, not a model provider's conversation/thread ID.
 
