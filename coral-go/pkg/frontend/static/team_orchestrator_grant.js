@@ -7,7 +7,7 @@ const { refusalOf, answeredLocally } = await importOnce('./owner_refusal.js');
 const { OG_KEYS, seatOfName, logLine, defaultSeat } = await importOnce('./orchestrator_grant_words.js');
 export { OG_KEYS };
 
-const LIMITS = { perHour: [1, 100], live: [1, 50], idle: [1, 120] }; // the server's bounds (board.MaxOrchMaxPerHour, MaxOrchMaxLive, MaxOrchIdleMin)
+const LIMITS = { perHour: [1, 100], live: [1, 50], idle: [1, 120], autoMax: [0, 1000], autoEvery: [0, 1440] }; // the server's bounds (board.MaxOrchMaxPerHour, MaxOrchMaxLive, MaxOrchIdleMin)
 /** Makes the group for one team. `team` is the team key; `members` resolves to the board's subscribers. */
 export function createOrchestratorGrant(team, members) {
     let base = null; // what the server last had
@@ -24,7 +24,8 @@ export function createOrchestratorGrant(team, members) {
         }
         return out;
     };
-    const num = (key, label, unit, [lo, hi], help) => ({ key, type: 'number', label, unit, min: lo, max: hi, integer: true, compact: true, help, disabledWhen: v => !v.og_enabled });
+    const num = (key, label, unit, [lo, hi], help, off = v => !v.og_enabled) => ({ key, type: 'number', label, unit, min: lo, max: hi, integer: true, compact: true, help, disabledWhen: off });
+    const autoOff = v => !v.og_enabled || !v.og_automations_enabled;
     const drawLog = () => {
         if (!logSlot) return;
         logSlot.replaceChildren();
@@ -38,6 +39,9 @@ export function createOrchestratorGrant(team, members) {
             { key: 'og_enabled', type: 'toggle', label: 'Let the Orchestrator manage agents', help: 'Off for a team that already exists. A new team you launch starts with it On for its Orchestrator (a team an agent or a Hub user made starts Off). On: the seat below may wake, put to sleep and restart this team\'s agents and start new ones here, within the limits. It cannot send them text, and everything it does is logged and said on the board.' },
             { key: 'og_stop_enabled', type: 'toggle', label: 'Orchestrator may archive agents (Stop)', help: 'Off for a team that already exists; a new team you launch starts with it On. On: the seat may Stop an agent: its session ends and it is archived, still on the team, and Start brings it back. To end only the current turn it uses interrupt. Requires the main switch above.', disabledWhen: v => !v.og_enabled },
             { key: 'og_automations_enabled', type: 'toggle', label: 'Orchestrator may make automations', help: 'Off by default. On: the seat may make and manage this team\'s own scheduled jobs and agent-only workflows in the team\'s folder (at most 10, never more often than every 5 minutes). They show under Automations as made by the Orchestrator, and you can edit or delete them. It cannot touch yours, change settings or raise its own access, and a shell step still needs your approval. Requires the main switch above.', disabledWhen: v => !v.og_enabled },
+            num('og_automations_max', 'Most automations it may hold', 'automations', LIMITS.autoMax, '0 means no limit. Jobs and workflows it made, together.', autoOff),
+            num('og_automations_min_interval', 'Least time between runs', 'minutes', LIMITS.autoEvery, '0 means no limit. A schedule it makes may not fire more often than this.', autoOff),
+            { key: 'og_automations_shell_needs_approval', type: 'toggle', label: 'Shell steps need my approval', help: 'On: a shell step it wants goes to you as a proposal and runs only as you approved it. Off: it may put shell steps in its own team\'s workflows itself, which run commands on this computer as you.', disabledWhen: autoOff },
             { key: 'og_seat', type: 'select', label: 'Orchestrator seat', help: 'The one agent that gets this. Only this session counts, whatever another agent calls itself.', disabledWhen: v => !v.og_enabled, options: seats, validate: (value, values) => (values.og_enabled && !value ? 'Pick the agent that gets this.' : '') },
             num('og_max_per_hour', 'Starts and wakes an hour', 'per hour', LIMITS.perHour, 'Across the whole team.'),
             num('og_max_live', 'Most agents running', 'agents', LIMITS.live, 'It cannot start or wake more once the team has this many running.'),
@@ -53,19 +57,19 @@ export function createOrchestratorGrant(team, members) {
             log = l && l.ok ? await l.json().catch(() => []) : [];
             drawLog();
             const seat = base.seat_session || defaultSeat(await members().catch(() => [])); // never chosen: the team's Orchestrator is the one offered (#14998); the switch stays the Operator's
-            return { values: { og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_automations_enabled: !!base.automations_enabled, og_seat: seat, og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes } };
+            return { values: { og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_automations_enabled: !!base.automations_enabled, og_automations_max: base.automations_max, og_automations_min_interval: base.automations_min_interval, og_automations_shell_needs_approval: !!base.automations_shell_needs_approval, og_seat: seat, og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes } };
         },
         bind(v) { view = v; },
         /** Saves the whole grant (the route takes it whole) and shows what the server kept. */
         async save(values) {
-            const body = { enabled: !!values.og_enabled, stop_enabled: !!values.og_stop_enabled, automations_enabled: !!values.og_automations_enabled, seat_session: values.og_enabled ? values.og_seat : (values.og_seat || ''), max_per_hour: values.og_max_per_hour, max_live: values.og_max_live, idle_minutes: values.og_idle_minutes };
+            const body = { enabled: !!values.og_enabled, stop_enabled: !!values.og_stop_enabled, automations_enabled: !!values.og_automations_enabled, automations_max: values.og_automations_max, automations_min_interval: values.og_automations_min_interval, automations_shell_needs_approval: !!values.og_automations_shell_needs_approval, seat_session: values.og_enabled ? values.og_seat : (values.og_seat || ''), max_per_hour: values.og_max_per_hour, max_live: values.og_max_live, idle_minutes: values.og_idle_minutes };
             const r = await boardFetch(team, '/orchestrator-grant', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
             if (!r.ok) {
                 const j = await r.json().catch(() => ({}));
                 throw new Error(typeof j.error === 'string' && j.error ? j.error : await refusalOf(r, answeredLocally(team)));
             }
             base = await r.json();
-            if (view) for (const [k, val] of Object.entries({ og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_automations_enabled: !!base.automations_enabled, og_seat: base.seat_session || '', og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes })) view.set(k, val);
+            if (view) for (const [k, val] of Object.entries({ og_enabled: !!base.enabled, og_stop_enabled: !!base.stop_enabled, og_automations_enabled: !!base.automations_enabled, og_automations_max: base.automations_max, og_automations_min_interval: base.automations_min_interval, og_automations_shell_needs_approval: !!base.automations_shell_needs_approval, og_seat: base.seat_session || '', og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes })) view.set(k, val);
             const l = await boardFetch(team, '/lifecycle-log').catch(() => null);
             if (l && l.ok) { log = await l.json().catch(() => log); drawLog(); }
         },

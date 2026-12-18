@@ -10,11 +10,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/background"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
@@ -24,6 +26,7 @@ import (
 
 type grantRig struct {
 	h     *BoardHandler
+	ws    *store.WorkflowStore
 	sched *store.ScheduleStore
 	repo  string
 	other string
@@ -59,10 +62,11 @@ func newGrantRig(t *testing.T) *grantRig {
 	require.NoError(t, err)
 	_, err = teams.CreateTeam(ctx, &store.Team{Name: "other", ConfigJSON: "{}", WorkingDir: other})
 	require.NoError(t, err)
-	h.SetAutomations(store.NewWorkflowStore(db), teams, nil)
+	ws := store.NewWorkflowStore(db)
+	h.SetAutomations(ws, teams, nil)
 	sched := store.NewScheduleStore(db)
 	h.SetGrantedAutomations(sched)
-	rg := &grantRig{h: h, sched: sched, repo: repo, other: other}
+	rg := &grantRig{h: h, ws: ws, sched: sched, repo: repo, other: other}
 	rg.grant(t, func(g *board.OrchGrant) {})
 	return rg
 }
@@ -283,4 +287,138 @@ func TestTheSeatChangesTogglesAndDeletesItsOwnJob(t *testing.T) {
 	owner, mine, err := rg.sched.GrantedBoard(ctx, store.GrantedJob, 1)
 	require.NoError(t, err)
 	assert.False(t, mine, "the record went with the job (%q)", owner)
+}
+
+const grantedAgentSteps = `"steps":[{"name":"build","type":"agent","prompt":"build the dmg and say how it went","agent":{"agent_type":"claude"}}]`
+
+func (rg *grantRig) workflow(name string, extra string) (int, map[string]any) {
+	body := `{"name":"` + name + `",` + grantedAgentSteps + extra + `}`
+	return rg.call("POST", body, "", checkAsSession("claude-orch"), rg.h.CreateGrantedWorkflow)
+}
+
+func TestAWorkflowTheSeatMakesHasAgentStepsInTheTeamsFolderAndIsOnlyItsOwn(t *testing.T) {
+	rg := newGrantRig(t)
+	ctx := context.Background()
+	code, out := rg.workflow("dmg", "")
+	require.Equal(t, http.StatusOK, code, out)
+	assert.Equal(t, "Orchestrator (team)", out["made_by"])
+	wf, err := rg.ws.GetWorkflow(ctx, 1)
+	require.NoError(t, err)
+	require.NotNil(t, wf)
+	assert.Equal(t, rg.repo, wf.RepoPath)
+	assert.Equal(t, "team", wf.Granted, "the record says which team made it")
+	assert.Empty(t, wf.Team, "it is not a proposal: nothing waits for an approval")
+	assert.Empty(t, wf.Board, "it has no identity on the board")
+	granted, err := rg.ws.IsGrantedWorkflow(ctx, 1)
+	require.NoError(t, err)
+	assert.True(t, granted, "the runner reads this from the database for the strict environment")
+
+	code, out = rg.workflow("dmg", "")
+	assert.Equal(t, http.StatusConflict, code, "the name is taken: %v", out)
+
+	// the Operator's workflow is not the seat's
+	operators, err := rg.ws.CreateWorkflow(ctx, &store.Workflow{Name: "operators", StepsJSON: `[{"name":"s","type":"shell","command":"echo secret-command"}]`, RepoPath: rg.repo, Enabled: 1})
+	require.NoError(t, err)
+	code, list := rg.call("GET", "", "", checkAsSession("claude-orch"), rg.h.GrantedWorkflows)
+	require.Equal(t, http.StatusOK, code)
+	raw, _ := json.Marshal(list)
+	assert.Contains(t, string(raw), "dmg")
+	assert.NotContains(t, string(raw), "operators")
+	assert.NotContains(t, string(raw), "secret-command")
+	for name, fn := range map[string]http.HandlerFunc{"read": rg.h.GrantedWorkflow, "runs": rg.h.GrantedWorkflowRuns, "run": rg.h.RunGrantedWorkflow, "delete": rg.h.DeleteGrantedWorkflow, "change": rg.h.ChangeGrantedWorkflow} {
+		method := "POST"
+		if name == "read" || name == "runs" {
+			method = "GET"
+		}
+		code, out := rg.call(method, `{"description":"changed"}`, grantedIDText(map[string]any{"id": operators.ID}), checkAsSession("claude-orch"), fn)
+		assert.Equal(t, http.StatusNotFound, code, "%s of the Operator's: %v", name, out)
+	}
+	still, err := rg.ws.GetWorkflow(ctx, operators.ID)
+	require.NoError(t, err)
+	require.NotNil(t, still)
+	assert.NotEqual(t, "changed", still.Description)
+}
+
+func TestAShellStepWaitsForTheOperatorUnlessTheyTurnedThatOff(t *testing.T) {
+	rg := newGrantRig(t)
+	shell := `"steps":[{"name":"build","type":"shell","command":"./build.sh"}]`
+	body := `{"name":"shelly",` + shell + `}`
+	code, out := rg.call("POST", body, "", checkAsSession("claude-orch"), rg.h.CreateGrantedWorkflow)
+	assert.Equal(t, http.StatusBadRequest, code, "approval is on: %v", out)
+	assert.Contains(t, out["error"], "needs the Operator's approval")
+
+	rg.grant(t, func(g *board.OrchGrant) { g.AutomationsShellNeedsApproval = false })
+	code, out = rg.call("POST", body, "", checkAsSession("claude-orch"), rg.h.CreateGrantedWorkflow)
+	assert.Equal(t, http.StatusOK, code, "the Operator turned it off: %v", out)
+
+	// even then, what a launched agent may not do stays refused
+	for name, steps := range map[string]string{
+		"hooks":       `[{"name":"s","type":"shell","command":"x","hooks":{"on_start":[{"type":"command","command":"y"}]}}]`,
+		"flags":       `[{"name":"s","type":"agent","prompt":"p","agent":{"flags":["--dangerously-skip-permissions"]}}]`,
+		"capability":  `[{"name":"s","type":"agent","prompt":"p","agent":{"capabilities":["shell"]}}]`,
+		"codex":       `[{"name":"s","type":"agent","prompt":"p","agent":{"agent_type":"codex"}}]`,
+		"interactive": `[{"name":"s","type":"agent","prompt":"p","interactive":true}]`,
+		"knowledge":   `[{"name":"s","type":"knowledge","team":"team"}]`,
+	} {
+		code, out := rg.call("POST", `{"name":"x-`+name+`","steps":`+steps+`}`, "", checkAsSession("claude-orch"), rg.h.CreateGrantedWorkflow)
+		assert.Equal(t, http.StatusBadRequest, code, "%s: %v", name, out)
+	}
+	for _, field := range []string{`"board":"team"`, `"team":"team"`, `"approved_hash":"x"`} {
+		code, out := rg.workflow("y-"+strings.NewReplacer(`"`, "", ":", "-").Replace(field), ","+field)
+		assert.Equal(t, http.StatusBadRequest, code, "%s: %v", field, out)
+	}
+}
+
+func TestAJobMayRunOnlyAWorkflowOfTheTeamTheOperatorApprovedOrTheSeatMade(t *testing.T) {
+	rg := newGrantRig(t)
+	ctx := context.Background()
+	code, made := rg.workflow("dmg", "")
+	require.Equal(t, http.StatusOK, code, made)
+	madeID := int64(made["id"].(float64))
+	operators, err := rg.ws.CreateWorkflow(ctx, &store.Workflow{Name: "operators", StepsJSON: `[{"name":"s","type":"agent","prompt":"p","agent":{"agent_type":"claude"}}]`, RepoPath: rg.repo, Enabled: 1})
+	require.NoError(t, err)
+
+	job := func(id int64) (int, map[string]any) {
+		return rg.create(`{"name":"hourly","cron_expr":"0 * * * *","workflow_id":` + grantedJSONNumber(id) + `}`)
+	}
+	code, out := job(madeID)
+	require.Equal(t, http.StatusOK, code, "its own workflow: %v", out)
+	j, err := rg.sched.GetScheduledJob(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, "workflow", j.JobType)
+	require.NotNil(t, j.WorkflowID)
+	assert.Equal(t, madeID, *j.WorkflowID)
+	assert.Empty(t, j.Prompt)
+
+	code, out = job(operators.ID)
+	assert.Equal(t, http.StatusBadRequest, code, "the Operator's own workflow: %v", out)
+	code, out = rg.create(`{"name":"both","cron_expr":"0 * * * *","prompt":"p","workflow_id":` + grantedJSONNumber(madeID) + `}`)
+	assert.Equal(t, http.StatusBadRequest, code, "a prompt and a workflow together: %v", out)
+
+	// a workflow the team proposed: refused until the Operator approves it, and again when it changes after
+	proposed := &store.Workflow{Name: "proposed", StepsJSON: `[{"name":"s","type":"agent","prompt":"p","agent":{"agent_type":"claude"}}]`, RepoPath: rg.repo, Team: "team", ProposedBy: "Orchestrator", MaxDurationS: 600, CleanupWorktree: 1}
+	appr, err := background.ApprovalOf(proposed, nil)
+	require.NoError(t, err)
+	created, _, err := rg.ws.CreateTeamWorkflow(ctx, proposed, nil, appr.Hash, time.Now())
+	require.NoError(t, err)
+	code, out = job(created.ID)
+	assert.Equal(t, http.StatusBadRequest, code, "not yet approved: %v", out)
+	assert.Contains(t, out["error"], "has not approved")
+	cur := func(w *store.Workflow, j *store.ScheduledJob) (string, string, error) {
+		a, err := background.ApprovalOf(w, j)
+		return a.Hash, background.ApprovalSnapshot(w, j), err
+	}
+	stored, err := rg.ws.GetWorkflow(ctx, created.ID)
+	require.NoError(t, err)
+	appr, err = background.ApprovalOf(stored, nil) // what the Operator would be shown: the workflow as it is stored
+	require.NoError(t, err)
+	require.NoError(t, rg.ws.ApproveTeamWorkflow(ctx, created.ID, appr.Hash, appr.FilesJSON(), "Operator", cur))
+	code, out = job(created.ID)
+	assert.Equal(t, http.StatusOK, code, "approved as it is now: %v", out)
+
+	_, err = rg.ws.DB().ExecContext(ctx, `UPDATE workflows SET steps_json = ? WHERE id = ?`, `[{"name":"s","type":"agent","prompt":"something else"}]`, created.ID)
+	require.NoError(t, err)
+	code, out = rg.create(`{"name":"again","cron_expr":"0 * * * *","workflow_id":` + grantedJSONNumber(created.ID) + `}`)
+	assert.Equal(t, http.StatusBadRequest, code, "it changed after the approval: %v", out)
+	assert.Contains(t, out["error"], "changed since the Operator approved")
 }

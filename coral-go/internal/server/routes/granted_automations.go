@@ -136,6 +136,11 @@ func (h *BoardHandler) grantedNote(ctx context.Context, project, text string) {
 
 // grantedDecode reads a body whole, refusing a field the route does not name: a field that is not listed does not widen what a job or workflow does.
 func grantedDecode(w http.ResponseWriter, r *http.Request, into any) bool {
+	return grantedDecodeFor(w, r, into, "a job takes name, description, cron_expr, timezone, prompt, repo_path, base_branch, enabled, max_duration_s and workflow_id, and no flags")
+}
+
+// grantedDecodeFor is grantedDecode with the words that say what the route takes.
+func grantedDecodeFor(w http.ResponseWriter, r *http.Request, into any, takes string) bool {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxGrantedBody))
 	if err != nil {
 		errBadRequest(w, "the request body is unreadable or over 64 KiB")
@@ -144,7 +149,7 @@ func grantedDecode(w http.ResponseWriter, r *http.Request, into any) bool {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(into); err != nil {
-		errBadRequest(w, "the body is not what this route takes ("+strings.TrimPrefix(err.Error(), "json: ")+"); a job takes name, description, cron_expr, timezone, prompt, repo_path, base_branch, enabled and max_duration_s, and no flags")
+		errBadRequest(w, "the body is not what this route takes ("+strings.TrimPrefix(err.Error(), "json: ")+"); "+takes)
 		return false
 	}
 	return true
@@ -184,6 +189,8 @@ type grantedJobBody struct {
 	BaseBranch   *string `json:"base_branch"`
 	Enabled      *bool   `json:"enabled"`
 	MaxDurationS *int    `json:"max_duration_s"`
+	// WorkflowID makes it a job that runs a workflow of this team: one the Orchestrator made, or one the Operator approved as it is now (grantedWorkflowTarget). Not with a prompt.
+	WorkflowID *int64 `json:"workflow_id"`
 }
 
 // grantedJobView is a job as its Orchestrator sees it: what it set, and where the job stands.
@@ -199,6 +206,7 @@ type grantedJobView struct {
 	Enabled      bool   `json:"enabled"`
 	MaxDurationS int    `json:"max_duration_s"`
 	PausedReason string `json:"paused_reason,omitempty"`
+	WorkflowID   *int64 `json:"workflow_id,omitempty"`
 	MadeBy       string `json:"made_by"`
 	CreatedAt    string `json:"created_at"`
 	UpdatedAt    string `json:"updated_at"`
@@ -206,7 +214,7 @@ type grantedJobView struct {
 
 func grantedJobOf(j *store.ScheduledJob, project string) grantedJobView {
 	return grantedJobView{ID: j.ID, Name: j.Name, Description: j.Description, CronExpr: j.CronExpr, Timezone: j.Timezone, Prompt: j.Prompt, RepoPath: j.RepoPath, BaseBranch: j.BaseBranch,
-		Enabled: j.Enabled == 1, MaxDurationS: j.MaxDurationS, PausedReason: j.PausedReason, MadeBy: "Orchestrator (" + project + ")", CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt}
+		Enabled: j.Enabled == 1, MaxDurationS: j.MaxDurationS, PausedReason: j.PausedReason, WorkflowID: j.WorkflowID, MadeBy: "Orchestrator (" + project + ")", CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt}
 }
 
 // grantedJobProblem says why a job's text is refused, or "".
@@ -328,8 +336,8 @@ func (h *BoardHandler) CreateGrantedJob(w http.ResponseWriter, r *http.Request) 
 	if !grantedDecode(w, r, &b) {
 		return
 	}
-	if b.Name == nil || b.CronExpr == nil || b.Prompt == nil {
-		errBadRequest(w, "name, cron_expr and prompt are required")
+	if b.Name == nil || b.CronExpr == nil || (b.Prompt == nil) == (b.WorkflowID == nil) {
+		errBadRequest(w, "name and cron_expr are required, and either a prompt (a prompt job) or a workflow_id (a job that runs a workflow), not both")
 		return
 	}
 	if why := grantedJobProblem(b); why != "" {
@@ -344,25 +352,38 @@ func (h *BoardHandler) CreateGrantedJob(w http.ResponseWriter, r *http.Request) 
 		errBadRequest(w, why)
 		return
 	}
-	given := ""
-	if b.RepoPath != nil {
-		given = *b.RepoPath
+	job := store.ScheduledJob{Name: *b.Name, CronExpr: *b.CronExpr, Timezone: tz, AgentType: "claude", JobType: "prompt", Enabled: 1, MaxDurationS: defaultAutomationDurS, CleanupWorktree: 1}
+	folder := ""
+	if b.WorkflowID != nil {
+		if b.RepoPath != nil || b.BaseBranch != nil {
+			errBadRequest(w, "a job that runs a workflow takes no repo_path or base_branch: the workflow has them")
+			return
+		}
+		if okTarget, why := h.grantedWorkflowTarget(r.Context(), project, *b.WorkflowID); !okTarget {
+			errBadRequest(w, "workflow_id: "+why)
+			return
+		}
+		job.JobType, job.WorkflowID = "workflow", b.WorkflowID
+	} else {
+		given := ""
+		if b.RepoPath != nil {
+			given = *b.RepoPath
+		}
+		var why string
+		if folder, why = h.grantedFolder(r.Context(), project, given); why != "" {
+			errBadRequest(w, why)
+			return
+		}
+		if msg := jobFolderErrorFor(r.Context(), folder, false); msg != "" {
+			errBadRequest(w, msg)
+			return
+		}
+		job.RepoPath, job.Prompt = folder, *b.Prompt
 	}
-	folder, why := h.grantedFolder(r.Context(), project, given)
-	if why != "" {
-		errBadRequest(w, why)
-		return
-	}
-	if msg := jobFolderErrorFor(r.Context(), folder, false); msg != "" {
-		errBadRequest(w, msg)
-		return
-	}
-	job := store.ScheduledJob{Name: *b.Name, CronExpr: *b.CronExpr, Timezone: tz, AgentType: "claude", RepoPath: folder, Prompt: *b.Prompt, JobType: "prompt",
-		Enabled: 1, MaxDurationS: defaultAutomationDurS, CleanupWorktree: 1}
 	if b.Description != nil {
 		job.Description = *b.Description
 	}
-	if b.BaseBranch != nil {
+	if b.BaseBranch != nil && b.WorkflowID == nil {
 		job.BaseBranch = *b.BaseBranch
 		if missing := jobBaseMissing(r.Context(), folder, job.BaseBranch); job.BaseBranch != "" && missing != nil {
 			writeBranchMissing(w, missing)
@@ -412,7 +433,19 @@ func (h *BoardHandler) ChangeGrantedJob(w http.ResponseWriter, r *http.Request) 
 		errBadRequest(w, why)
 		return
 	}
+	isWorkflowJob := job.JobType == "workflow"
+	if isWorkflowJob && (b.Prompt != nil || b.RepoPath != nil || b.BaseBranch != nil) || !isWorkflowJob && b.WorkflowID != nil {
+		errBadRequest(w, "a job that runs a workflow takes a workflow_id and no prompt, repo_path or base_branch; a prompt job takes no workflow_id")
+		return
+	}
 	fields := map[string]interface{}{}
+	if b.WorkflowID != nil {
+		if okTarget, why := h.grantedWorkflowTarget(r.Context(), project, *b.WorkflowID); !okTarget {
+			errBadRequest(w, "workflow_id: "+why)
+			return
+		}
+		fields["workflow_id"] = *b.WorkflowID
+	}
 	if b.Name != nil {
 		fields["name"] = *b.Name
 	}

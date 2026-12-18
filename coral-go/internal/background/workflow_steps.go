@@ -66,6 +66,8 @@ func (wr *WorkflowRunner) runStep(ctx context.Context, runID int64, workflow *st
 				break
 			}
 			shellEnv = append(shellEnv, strictEnvMarker)
+		} else if granted, err := wr.store.IsGrantedWorkflow(ctx, workflow.ID); err != nil || granted { // one a team's Orchestrator made itself (#27679): the same allow-listed environment; a read that fails takes the safe side
+			shellEnv = append(shellEnv, strictEnvMarker)
 		}
 		stepErr = wr.executeShellStep(ctx, runID, step, sf, workflow.RepoPath, shellEnv, &results[i])
 	case "agent":

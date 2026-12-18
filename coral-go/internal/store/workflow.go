@@ -30,6 +30,9 @@ type Workflow struct {
 	// Board is the team this automation posts to as "Automation: NAME" (#21502); "" means its steps have no board identity. Only a person sets it.
 	// It is not a column of workflows: a Coral of an older version scans that table with SELECT * and refuses a column it does not know, so the team is in the side table workflow_boards (read by fillBoards).
 	Board string `db:"-" json:"board"`
+	// Granted is the team whose Orchestrator made this workflow itself under the Operator's automations switch (#27679); "" for every other workflow. It is read from the side table granted_automations.
+	// A shell step of such a workflow gets the same allow-listed environment as a team's proposed one; nothing else about it is gated.
+	Granted string `db:"-" json:"granted,omitempty"`
 	// Team, ProposedBy, ApprovedHash, ApprovedFiles, ApprovedSnapshot and ApprovedAt: a workflow a team's Orchestrator proposed (#21505), read from the side table team_workflows. Team is that team ("" for every other
 	// workflow); nothing of it runs unless ApprovedHash is the hash of what it is now (background.ApprovalOf). ApprovedFiles is the repo files that hash covers, each with its bytes' SHA-256, as JSON;
 	// ApprovedSnapshot is what was approved, kept to say what changed since.
@@ -343,6 +346,33 @@ func (s *WorkflowStore) fillBoards(ctx context.Context, ws ...*Workflow) {
 	for _, w := range ws {
 		w.Board = by[w.ID]
 	}
+	s.fillGranted(ctx, ws)
+}
+
+// fillGranted sets Granted from granted_automations. A read that fails leaves it empty and the workflow looks like an Operator's, which only gives it more trust than it has; the strict environment of its shell
+// steps is therefore also decided from the database by the runner (IsGrantedWorkflow), not from the value handed along.
+func (s *WorkflowStore) fillGranted(ctx context.Context, ws []*Workflow) {
+	var rows []struct {
+		ID    int64  `db:"item_id"`
+		Board string `db:"board"`
+	}
+	if err := s.db.SelectContext(ctx, &rows, `SELECT item_id, board FROM granted_automations WHERE kind = 'workflow'`); err != nil {
+		return
+	}
+	by := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		by[r.ID] = r.Board
+	}
+	for _, w := range ws {
+		w.Granted = by[w.ID]
+	}
+}
+
+// IsGrantedWorkflow reads, with its error, whether a team's Orchestrator made the workflow itself.
+func (s *WorkflowStore) IsGrantedWorkflow(ctx context.Context, id int64) (bool, error) {
+	var n int
+	err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM granted_automations WHERE kind = 'workflow' AND item_id = ?`, id)
+	return n > 0, err
 }
 
 // UpdateWorkflow updates allowed fields on a workflow.

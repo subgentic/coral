@@ -490,6 +490,13 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automations/{name}/disable", boardHandler.DisableAutomationRoute) // off; there is no route that turns one on
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automations/{name}/run", boardHandler.RunAutomationRoute)         // one test run of an approved one
 	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/automations/{name}", boardHandler.DeleteAutomationRoute)
+	r.Get("/api/board/{project}/automation-workflows", boardHandler.GrantedWorkflows)
+	r.Get("/api/board/{project}/automation-workflows/{id}", boardHandler.GrantedWorkflow)
+	r.Get("/api/board/{project}/automation-workflows/{id}/runs", boardHandler.GrantedWorkflowRuns)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automation-workflows", boardHandler.CreateGrantedWorkflow)
+	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/automation-workflows/{id}", boardHandler.ChangeGrantedWorkflow)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/automation-workflows/{id}/run", boardHandler.RunGrantedWorkflow)
+	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/automation-workflows/{id}", boardHandler.DeleteGrantedWorkflow)
 	r.Get("/api/board/{project}/context-reset-status", boardHandler.GetContextResetStatus) // each agent's last compaction or skip reason, for Team settings (#15066)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/reminder", boardHandler.RemindTask)
 	r.Delete("/api/board/{project}/tasks/{taskID}/reminder", boardHandler.RemindTask)
