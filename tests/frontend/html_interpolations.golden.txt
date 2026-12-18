@@ -346,8 +346,7 @@
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
 2	phone_teams.js	visible.map(sheetAgentRow).join('')
 1	desktop_teams.js	OPEN_ICON
-4	desktop_teams.js	k
-2	desktop_teams.js	fold
+1	desktop_teams.js	k
 1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul>`:pinsUnder(t)
 1	phone_teams.js	needs
 1	phone_teams.js	t.awake ? 'Idle' : t.asleep + ' asleep'

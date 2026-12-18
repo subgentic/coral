@@ -13,14 +13,6 @@ import { quickPick } from './group_cards.js';
 import { _sortByOrder } from './list_order.js';
 
 // A team row's second line (task #27173): the newest message any of its agents sent or was sent (last_message of the live rows, which a computer reached through the Hub carries too), else the lead's goal.
-function teamPreview(lead, agents) {
-    let best = null;
-    for (const s of agents || []) {
-        const m = s.last_message, text = m && typeof m.text === 'string' ? m.text.replace(/\s+/g, ' ').trim() : '', at = Date.parse(m?.at) || 0;
-        if (text && (!best || at > best.at)) best = { at, role: m.role, text };
-    }
-    return best ? (best.role === 'user' ? `You: ${best.text}` : best.text) : sessionGoalText(lead);
-}
 let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
 function activityReady() {
     const activity = loadedModule('./team_activity.js');
@@ -234,7 +226,6 @@ registerActions({
     'phone-teams-retry': () => {activityFailed=false;syncPhoneTeams();},
     'phone-teams-mode': el => {browserLocal.set('coral-phone-agents-view',el.dataset.mode);syncPhoneTeams();},
     'phone-teams-search': () => {const h=document.getElementById('mobile-agent-list');h.classList.toggle('phone-teams-searching');h.querySelector('.mobile-search-input')?.focus();},
-    'phone-team-open': el => {loadedModule('./active_teams.js')?.clearSlept?.(el.dataset.teamKey);const t=teams.get(el.dataset.teamKey);if(t?.lead)return openAgent(t.lead);if(t)return openPage(t);},
     'phone-solo-open': el => {const s=state.liveSessions.find(s=>s.session_id===el.dataset.sessionId&&sessionServer(s)===el.dataset.server);closeSheet();return openAgent(s);},
     'phone-team-open-page': el => { const t = teams.get(el.dataset.teamKey); if (t) return openPage(t); },
     'phone-team-chevron': toggleTeam,
