@@ -37,7 +37,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
    const rows=await ev(`(()=>{
     const root=document.querySelector('#group-table-view');
     return [...root.querySelectorAll('.nl-task,.nl-row')].map(r=>{
-     const control=r.cloneNode(true); control.classList.remove('ir-force-compact'); r.after(control);
+     const control=r.cloneNode(true); control.classList.remove('ir-force-compact'); delete control.dataset.laid; r.after(control); // data-laid: the row was drawn and may be skipped while out of view (task #27563); the control is measured drawn in full, as a new row is
      const size=document.documentElement.dataset.rowSize; document.documentElement.dataset.rowSize=r.dataset.irKind==='task'?'compact':'normal';
      const compactHeight=control.getBoundingClientRect().height; control.remove(); document.documentElement.dataset.rowSize=size;
      const name=r.querySelector('.ir-mode-namecell')||r.querySelector('.ir-name'); const kind=r.querySelector('.ir-kind'); const extra=[...r.querySelectorAll('.ir-id,.ir-agent,.ir-team')].filter(n=>n.getClientRects().length&&getComputedStyle(n).display!=='none').length; const gap=name&&kind?name.getBoundingClientRect().left-kind.getBoundingClientRect().right:null;

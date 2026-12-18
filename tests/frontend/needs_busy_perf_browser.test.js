@@ -1,4 +1,3 @@
-// cdp-manual: fails only under full-gate load, task #27563, re-enable next release; run it by hand with --only needs_busy_perf
 // Needs you on a busy board (task #27105, from Beta Tester 1's walk, task #27014 M1): 230 questions with glossary words, 40 files, agents asking every 2 s (helpers/needs_busy_fixture.js).
 // While new questions arrive, at 1280 and at 390, the page must not make the list again: the elements it makes, its style recalculations and its layouts per question read are counted
 // (task #27429, the Orchestrator's ruling: counted, not timed, so the limit holds on any machine, as perf_budgets does). Before task #27239 each read made all 345 rows only to compare
