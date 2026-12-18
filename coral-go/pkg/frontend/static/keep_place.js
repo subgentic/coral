@@ -8,10 +8,12 @@ let stopLast = null;
 
 function putBack([e, n, top, rows], host) {
     const keyOf = r => r.dataset.key ?? r.dataset.rowKey ?? r.dataset.placeKey;
-    // Each key's shown rows, in page order, measured once a call: it runs on each rows change for 3 s, and a key looked up row by row was 312 x the recorded rows (task #27652)
-    const shown = new Map();
-    for (const r of host.querySelectorAll(KEYED)) { if (!r.getClientRects().length) continue; const k = keyOf(r), l = shown.get(k); if (l) l.push(r); else shown.set(k, [r]); }
-    const here = key => shown.has(key);
+    // Rows by key, in page order, and only the rows of a key looked up are measured, each once a call: it runs on each rows change for 3 s, a key looked up row by row was 312 x
+    // the recorded rows, and measuring every row was slower still (task #27652)
+    const byKey = new Map(), seen = new Map();
+    for (const r of host.querySelectorAll(KEYED)) { const k = keyOf(r), l = byKey.get(k); if (l) l.push(r); else byKey.set(k, [r]); }
+    const shownOf = key => { let l = seen.get(key); if (!l) seen.set(key, l = (byKey.get(key) || []).filter(r => r.getClientRects().length)); return l; };
+    const here = key => shownOf(key).length > 0;
     // The first row that was in view; when it is no longer shown (answered or withdrawn while a review window was open), the next recorded row that is, so the list does not
     // keep the old scrollTop number and take the long jump (task #27114)
     let at = rows.findIndex(([, t]) => t >= top - 0.5);
@@ -24,7 +26,7 @@ function putBack([e, n, top, rows], host) {
     // rebuild that mounts or drops a far copy cannot send the reader 25,000 px off (task #26775); with no near copy the scrollTop number stays
     let want = n, best = e.clientHeight + 1;
     const copies = [];
-    if (read) for (const r of shown.get(read[0]) || []) {
+    if (read) for (const r of shownOf(read[0])) {
         const w = e.scrollTop + r.getBoundingClientRect().top - topOf(e) - (read[1] - top);
         copies.push([w, r]);
         if (Math.abs(w - n) < best) { best = Math.abs(w - n); want = w; }
@@ -34,7 +36,7 @@ function putBack([e, n, top, rows], host) {
     // rebuild dropped the near one sits among other rows
     if (want === n && copies.length === 1 && Math.abs(copies[0][0] - n) > e.clientHeight) {
         const y = copies[0][1].getBoundingClientRect().top;
-        if ([rows[at - 1], rows[at + 1], rows[at + 2]].some(b => b && (shown.get(b[0]) || []).some(r => Math.abs(r.getBoundingClientRect().top - y - (b[1] - read[1])) < 1))) want = copies[0][0];
+        if ([rows[at - 1], rows[at + 1], rows[at + 2]].some(b => b && shownOf(b[0]).some(r => Math.abs(r.getBoundingClientRect().top - y - (b[1] - read[1])) < 1))) want = copies[0][0];
     }
     if (Math.abs(e.scrollTop - want) >= 1) e.scrollTop = want;
     set.set(e, e.scrollTop);
