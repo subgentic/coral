@@ -768,3 +768,37 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     begin();
     return { unmount: stop };
 }
+
+// Batch confirmation never grants permission to trust a key or downgrade.
+// Only release a plan we created and haven't sent to run.
+export async function runBatchPlan(action, item, progress) {
+    async function request(method, path, body) {
+        if (isSignedOut()) throw Error('Signed out');
+        const r = await api(method, path, body);
+        if (!r.ok) throw Error(sayError(r, 'The hub refused this action.'));
+        return r.data;
+    }
+    let p = await request('POST', '/api/servers/provision/plan', { server_id: item.id, action });
+    if (!p.plan || p.server_id !== item.id || p.kind !== action) throw Error('Unexpected plan.');
+    const path = `/api/servers/provision/${encodeURIComponent(p.plan)}`;
+    try {
+        p = await request('POST', path + '/connect');
+        if (p.phase === 'failed') throw Error(p.error || 'Connection failed');
+        if (p.phase !== 'connected' || p.host_keys?.length) throw Error('Needs you · Check the SSH host key.');
+        if (action === UPGRADE && (p.downgrade || p.hub_version !== item.target || (p.remote_version && p.remote_version !== item.version))) {
+            throw Error('Needs you · Check the versions again.');
+        }
+    } catch (e) {
+        if (!isSignedOut()) await api('DELETE', path).catch(() => {}); // otherwise it expires
+        throw e;
+    }
+    const body = action === UPGRADE && isWindows(p.system) ? { package_source: 'hub' } : {};
+    p = await request('POST', path + '/run', body);
+    while (p.phase === 'running') {
+        progress(p.steps?.find(s => s.state === 'running')?.title || PLAN_PROGRESS[action]);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        p = await request('GET', path);
+    }
+    if (p.phase !== 'done') throw Error(p.error || p.steps?.find(s => s.state === 'failed')?.detail || 'Did not finish.');
+}
+const PLAN_PROGRESS = { upgrade: 'Upgrading…', start: 'Starting Coral…' };
