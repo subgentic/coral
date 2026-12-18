@@ -134,6 +134,9 @@ func (s *Store) ReleaseTask(ctx context.Context, project string, id int64, keepA
 		if t, gerr := s.GetTask(ctx, project, id); gerr != nil || t == nil {
 			return nil, sql.ErrNoRows
 		}
+		if s.submissionNotHandedOn(ctx, id) {
+			return nil, fmt.Errorf("%w: #%d: %s", ErrNotReleasable, id, notHandedOnHint)
+		}
 		return nil, fmt.Errorf("%w: #%d", ErrNotReleasable, id)
 	}
 	return s.GetTask(ctx, project, id)

@@ -309,6 +309,9 @@ func (s *Store) DelegateReview(ctx context.Context, project string, id int64, ac
 		return nil, nil, err
 	}
 	if task.Status != "review_pending" {
+		if s.submissionNotHandedOn(ctx, id) {
+			return nil, nil, fmt.Errorf("task #%d is not in review: %s", id, notHandedOnHint)
+		}
 		return nil, nil, fmt.Errorf("task #%d is not in review", id)
 	}
 	w, err := loadWorkflow(ctx, s.db, id)
