@@ -312,7 +312,7 @@ func TestUplinkSmallRepliesOvertakeBulk(t *testing.T) {
 				assert.Less(t, a95*2, b95, "at least twice as fast as before")
 			}
 			criterion, why := smallReplyCriterion()
-			if a95 >= criterion {
+			if criterion != noAbsoluteBound && a95 >= criterion {
 				t.Logf("bulk=%d: p95 %v missed the %v criterion with load average %s: measuring twice more, median of 3 (#3716)", bulk, a95.Round(time.Millisecond), criterion, loadavg())
 				p95s := []time.Duration{a95}
 				for i := 0; i < 2; i++ {
@@ -327,6 +327,9 @@ func TestUplinkSmallRepliesOvertakeBulk(t *testing.T) {
 			criterion, why = smallReplyCriterion()
 			if criterion != hubCriterion {
 				t.Logf("bulk=%d: p95 %v held to the %v bound, not coral-hub's %v: %s", bulk, a95.Round(time.Millisecond), criterion, hubCriterion, why)
+			}
+			if criterion == noAbsoluteBound {
+				return
 			}
 			assert.Less(t, a95, criterion, "small-reply p95 with the scheduler (coral-hub's 200 ms when the host is quiet; 250 ms on Windows or when the load is above the core count or unreadable)")
 		})

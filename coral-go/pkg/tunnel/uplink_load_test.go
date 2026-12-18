@@ -50,6 +50,15 @@ func loadavg() string {
 	return "n/a"
 }
 
+// heavyLoadFactor: above this many times the core count, the host (other packages' tests, a flake-load run of busy loops) starves the
+// test's own timers and the shaped link, so any wall-clock bound measures the machine, not the scheduler (#27598: mini under load,
+// p95 237-700 ms with the scheduler on; the same on the v2.1.50 base). The relative checks (faster than unscheduled, twice as fast
+// with four streams) are made in the same run and still hold.
+const heavyLoadFactor = 2
+
+// noAbsoluteBound means: no wall-clock bound, only the relative checks.
+const noAbsoluteBound time.Duration = 0
+
 // criterionFor is the absolute small-reply p95 bound for a host: coral-hub's 200 ms when the machine is quiet, windowsCriterion on Windows
 // or when the load is unreadable or above the core count (other packages' tests running at once eat the ~30 ms of headroom; a Mac run
 // beside the board, server and routes tests measured a median p95 of 206 ms, #14561). The second result says why a looser bound applied.
@@ -59,6 +68,8 @@ func criterionFor(goos string, load float64, loadOK bool, cpus int) (time.Durati
 		return windowsCriterion, "the shared Windows runners pace the link unevenly"
 	case !loadOK:
 		return windowsCriterion, "the load average could not be read"
+	case load > heavyLoadFactor*float64(cpus):
+		return noAbsoluteBound, fmt.Sprintf("load average %.2f is more than %dx the %d cores: wall-clock time measures the host, the relative checks still hold", load, heavyLoadFactor, cpus)
 	case load > float64(cpus):
 		return windowsCriterion, fmt.Sprintf("load average %.2f is above the %d cores", load, cpus)
 	}
@@ -101,7 +112,9 @@ func TestSmallReplyCriterionFollowsTheLoad(t *testing.T) {
 		{"quiet linux", "linux", 0.5, true, 4, hubCriterion, ""},
 		{"exactly the core count is still quiet", "darwin", 8.0, true, 8, hubCriterion, ""},
 		{"busy mac (UI/UX's U6 run: three packages at once)", "darwin", 11.3, true, 8, windowsCriterion, "above the 8 cores"},
-		{"busy linux", "linux", 30, true, 4, windowsCriterion, "above the 4 cores"},
+		{"busy linux", "linux", 7, true, 4, windowsCriterion, "above the 4 cores"},
+		{"flake-load run on mini (#27598)", "darwin", 40, true, 8, noAbsoluteBound, "more than 2x the 8 cores"},
+		{"just under twice the cores still has the looser bound", "darwin", 16, true, 8, windowsCriterion, "above the 8 cores"},
 		{"load unreadable", "darwin", 0, false, 8, windowsCriterion, "could not be read"},
 		{"windows is always the looser bound", "windows", 0, true, 8, windowsCriterion, "Windows"},
 	} {
@@ -124,6 +137,11 @@ func TestSmallReplyCriterionReadsTheStubbedHostLoad(t *testing.T) {
 		assert.Contains(t, why, "above the")
 	}
 	assert.Equal(t, windowsCriterion, got)
+	hostLoad = func() (float64, bool) { return cpus*heavyLoadFactor + 1, true }
+	got, _ = smallReplyCriterion()
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, noAbsoluteBound, got)
+	}
 	hostLoad = func() (float64, bool) { return 0, true }
 	got, _ = smallReplyCriterion()
 	if runtime.GOOS != "windows" {
