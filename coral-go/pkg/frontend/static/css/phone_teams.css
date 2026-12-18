@@ -39,7 +39,7 @@
     /* Task #27667 (the approved Calm Tree list): the name and the awake count open and close the agents; the open_in_new icon alone opens the Team page; line 2 is the signal only (no summary). */
     .phone-team-top { justify-content: flex-start; align-items: baseline; gap: 6px; }
     .phone-team-top strong { font-size: 15px; font-weight: 600; min-width: 0; }
-    .phone-team-count { flex: none; color: var(--text-muted); font-size: 11.5px; }
+    .phone-team-awake { flex: none; color: var(--text-muted); font-size: 11.5px; }
     .phone-team-open-page { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: var(--bg-primary); color: var(--text-muted); }
     .phone-team-line.needs-you .phone-team-open-page { background: color-mix(in srgb, var(--warning) 6%, var(--bg-primary)); }
     .phone-team-open-page:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; color: var(--accent); }

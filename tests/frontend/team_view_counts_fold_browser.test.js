@@ -37,11 +37,11 @@ const BASE = require('./test_base').BASE;
             if (width === 1280) {
                 await waitFor(`document.querySelector('.desktop-team-row')?.textContent.includes('1 needs you')`, 'desktop attention count', 5000, `document.querySelector('#live-sessions-list')?.textContent`);
                 await ev(`document.querySelector('.desktop-team-fold').click(); true`); await ev(framesJs(4));
-                const v = await ev(`(() => { const row = document.querySelector('.desktop-team-row'), p = row.querySelector('[data-on-click="desktop-team-open"] > span:last-child > small:last-child'), f = row.querySelector('.sleeping-summary-row:not(.archived-summary-row)'); return { text: p.textContent, clipped: p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1, count: row.querySelector('.desktop-team-count').textContent, fold: f?.textContent.trim(), archived: row.textContent.includes('Archived') }; })()`);
+                const v = await ev(`(() => { const row = document.querySelector('.desktop-team-row'), p = row.querySelector('.desktop-team-pulse'), f = row.querySelector('.sleeping-summary-row:not(.archived-summary-row)'); return { text: p.textContent, clipped: p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1, count: row.querySelector('.desktop-team-count').textContent, fold: f?.textContent.trim(), archived: row.textContent.includes('Archived') }; })()`);
                 measurements.push({ viewport: width, ...v });
                 await shot('1280-expanded-counts');
                 if (v.clipped) problems.push('1280: desktop counts are clipped: ' + JSON.stringify(v));
-                if (v.count !== '6' || !/1 needs you.*4 working.*4 asleep/.test(v.text)) problems.push('1280: wrong counts: ' + JSON.stringify(v));
+                if (v.count !== '6' || !/1 needs you.*4 working/.test(v.text)) problems.push('1280: wrong counts: ' + JSON.stringify(v));
                 // #27004: Teams puts the count after Sleeping. The fifth sleeping member is archived.
                 if (v.fold !== 'Sleeping 4' || v.archived) problems.push('1280: Sleeping heading/archived exclusion: ' + JSON.stringify(v));
                 await ev(`(() => { const m = window.__m; for (let n = 0; n < 22; n++) m.add('Filler ' + n, 'F', 2, { board_project: 'aaa-filler', sleeping: false, board_is_orchestrator: n === 0 }); T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); document.querySelector('[data-on-click="desktop-team-fold"][data-team="aaa-filler"]').click(); document.querySelector('[data-on-click="desktop-team-fold"][data-team="atlas"]').click(); return true; })()`);
