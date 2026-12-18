@@ -331,7 +331,7 @@
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	asleepHtml
 1	phone_teams.js	asleepRow
-4	phone_teams.js	attrs(t)
+5	phone_teams.js	attrs(t)
 2	phone_teams.js	avatar(t.name)
 1	phone_teams.js	d
 2	phone_teams.js	expanded ? asleep.map(sheetAgentRow).join('') : ''
@@ -345,6 +345,16 @@
 2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
 2	phone_teams.js	visible.map(sheetAgentRow).join('')
+1	desktop_teams.js	OPEN_ICON
+4	desktop_teams.js	k
+2	desktop_teams.js	fold
+1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul>`:pinsUnder(t)
+1	phone_teams.js	needs
+1	phone_teams.js	t.awake ? 'Idle' : t.asleep + ' asleep'
+1	phone_teams.js	t.awake ? `<span class="phone-team-awake">${t.awake}</span>` : ''
+1	phone_teams.js	OPEN_ICON
+1	phone_teams.js	shownTeams.map(t => row(t) + (teamOpen(t.key) ? '' : pinsUnder(t))).join('')
+1	phone_teams.js	t.needs
 1	pins.js	SVGO.o0
 2	pins.js	html
 1	pins.js	row
