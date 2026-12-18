@@ -139,7 +139,7 @@ curl -H "Authorization: Bearer $(coral api-key)" -s --compressed "http://localho
 
 **Message keys (#4510):** each message in a chat or history reply carries `key`, a stable 20-hex-character key for Save for later, and `find_key=KEY` answers `{found, index, total}` instead of a page: see [saved-messages.md](saved-messages.md#the-message-key).
 
-**Dashboard behaviour:** the Chat view loads the newest 100 messages, then polls every second with `after=<count>`. Older pages (200 messages, `before=<start>`) load automatically as you scroll near the top; the **Load older messages** button at the top is the scroll sentinel and stays for find-in-chat and retrying a failed load. If a server or hub route refuses `before=` (400/403/404, or 502 `path_not_allowed`), the dashboard pages that server by `offset` instead. Sleeping and archived agents show the same scrollable history.
+**Dashboard behaviour:** the Chat view loads the newest 30 messages, then polls every second with `after=<count>`. Older pages (200 messages, `before=<start>`) load automatically as you scroll near the top; the **Load older messages** button at the top is the scroll sentinel and stays for find-in-chat and retrying a failed load. If a server or hub route refuses `before=` (400/403/404, or 502 `path_not_allowed`), the dashboard pages that server by `offset` instead. Sleeping and archived agents show the same scrollable history.
 
 ---
 
@@ -150,8 +150,7 @@ as an `image` content block and Codex as a data URL in the transcript; the reade
 base64 text) and never the bytes. This route finds the image in the session's own transcript by that hash and serves it. Same query as the chat
 (`agent_type`, `session_id`, `working_directory`) and the same caller rules. `400` for a `ref` that is not 32 lowercase hex characters, `404` when
 the session has no transcript or none of its images has that hash, `413` for an image over 20 MiB, `415` unless the bytes are a PNG, JPEG, GIF or
-WebP (SVG never, whatever the transcript's media type says). The reply is nosniff, inline, sandboxed by CSP and `private, no-cache`. Local only: never
-through Coral Hub.
+WebP (SVG never, whatever the transcript's media type says). The reply is nosniff, inline, sandboxed by CSP and `private, no-cache`. Through Coral Hub it is available at View tier to the computer's owner only (`403 owner_only` for others).
 
 ## Notes
 
