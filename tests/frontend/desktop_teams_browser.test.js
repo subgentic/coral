@@ -39,7 +39,9 @@ const BASE=require('./test_base').BASE;
     if(entry.includes('kebab'))await ev(`document.querySelector('.desktop-team-tools .sidebar-kebab-btn').click();true`);
     await ev(`document.querySelector(${JSON.stringify(entry)}).click();true`);
     await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length&&T.state.selectedTeam==='desktop-team'`,'Team page entry '+entry);
-    await ev(`document.querySelector('[data-on-click=desktop-team-open]').click();true`);
+    await ev(`(()=>{const r=document.querySelector('.desktop-team-row');if(!r.querySelector('.desktop-team-agents'))r.querySelector('[data-on-click=desktop-team-open]').click();return true})()`);
+    await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'the roster is open');
+    await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li=>/Orchestrator/.test(li.textContent)).click();true`);
     await waitFor(`!!document.querySelector('#live-session-view')?.getClientRects().length`,'return to team chat');
    }
    await ev(`(async()=>{const f=await import((window.__coralStatic||'/static/')+'agent_filter.js');f.setAgentFilter('solo research');T.render.renderLiveSessions(T.state.liveSessions);return true})()`);

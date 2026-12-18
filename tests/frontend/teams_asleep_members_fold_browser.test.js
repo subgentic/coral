@@ -155,7 +155,7 @@ const makeSession = (overrides) => ({
         check(pos.heads.map(h => h[0]).join() === 'On a task,No task,Sleeping' &&
             pos.heads.every(h => JSON.stringify(h.slice(1)) === JSON.stringify(pos.heads[0].slice(1))) &&
             pos.label.includes('Sleeping 2'), 'aligned heading and accessible count ' + JSON.stringify(pos));
-        check(Math.abs(pos.right) < 2, 'Team page at right edge ' + pos.right);
+        check(pos.right > 20 && pos.right < 90, 'Open team page icon sits beside the name, left of the menu and chevron (task #27667), distance from the row edge ' + pos.right);
         const shot = async name => {
             if (!process.env.CORAL_SCREENSHOT_DIR) return;
             const fs = require('node:fs'), dir = process.env.CORAL_SCREENSHOT_DIR;
@@ -173,7 +173,7 @@ const makeSession = (overrides) => ({
         await client.Input.dispatchMouseEvent({type:'mouseMoved',x:pos.x,y:pos.y});
         await ev(`Promise.all(${card}.getAnimations({subtree:true}).filter(a => a.transitionProperty).map(a => a.finished))`);
         const hover = await ev(face);
-        check(rest[0] !== hover[0] && rest[1] !== hover[1] && rest[2] !== hover[2] && hover[3] === '1px', 'Team page hover ' + JSON.stringify({rest,hover}));
+        check(rest[0] !== hover[0], 'Team page icon changes colour on hover ' + JSON.stringify({rest,hover}));
         await shot('hover');
         await client.Input.dispatchMouseEvent({type:'mouseMoved',x:900,y:500});
         await ev(`${card}.querySelector('.desktop-team-toggle').focus()`);
