@@ -102,3 +102,8 @@
 /* "Stopping…" takes the square's place and most of Stop's padding: the longer word dropped a button to a second line (#27521). Here, not in chat.css: the status line's sheet is in by the time an agent can be stopped. */
 #command-pane.chat-mode[data-stopping="true"] .btn-esc { padding-inline: 4px; }
 #command-pane.chat-mode[data-stopping="true"] .btn-esc .material-icons { display: none; }
+
+.chat-status-token-title { margin: 8px 0 4px; font-size: var(--fs-base); font-weight: var(--fw-strong); }
+.chat-status-token-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; margin: 0; font-size: var(--fs-base); }
+.chat-status-token-list dt { color: var(--text-secondary); overflow-wrap: anywhere; }
+.chat-status-token-list dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
