@@ -898,7 +898,9 @@ CREATE TABLE IF NOT EXISTS dropbox_audit (
     count    INTEGER NOT NULL DEFAULT 0, -- a setting: the dry-run count shown; a pass: files deleted
     bytes    INTEGER NOT NULL DEFAULT 0,
     held     INTEGER NOT NULL DEFAULT 0, -- a pass: due files left for later by the ceiling
-    reason   TEXT NOT NULL DEFAULT ''    -- a pass that deleted nothing: the reason word (clock_behind, clock_skew, ...); an edit decision: promoted or separate
+    reason   TEXT NOT NULL DEFAULT '',   -- a pass that deleted nothing: the reason word (clock_behind, clock_skew, ...); an edit decision: promoted or separate
+    remote_server TEXT NOT NULL DEFAULT '', -- a share from another computer (task #27545): the Hub's id for it
+    remote_ref    TEXT NOT NULL DEFAULT ''  -- and the file: artifact:<digest> or file:<session>:<path>
 );
 CREATE INDEX IF NOT EXISTS idx_dropbox_outbox_digest ON dropbox_outbox(digest);
 
@@ -909,7 +911,7 @@ CREATE TABLE IF NOT EXISTS dropbox_shares (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     path       TEXT NOT NULL UNIQUE,         -- the copy, under /Shared from Coral/
     digest     TEXT NOT NULL DEFAULT '',     -- what was shared (an artifact's bytes); '' for a chat page
-    kind       TEXT NOT NULL,                -- artifact or chat
+    kind       TEXT NOT NULL,                -- artifact, chat or remote
     audience   TEXT NOT NULL,                -- people, team or public
     people     INTEGER NOT NULL DEFAULT 0,   -- how many people it was shared with (never who)
     account_id TEXT NOT NULL,
@@ -918,7 +920,9 @@ CREATE TABLE IF NOT EXISTS dropbox_shares (
     content_hash TEXT NOT NULL DEFAULT '',   -- the hash the copy must have: only a file with it is taken for this share's (Security's SHOULD on 8c44ed595)
     state      TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL DEFAULT ''
+    expires_at TEXT NOT NULL DEFAULT '',
+    remote_server TEXT NOT NULL DEFAULT '',  -- a share from another computer (task #27545): the Hub's id for it; '' for this computer's file
+    remote_ref    TEXT NOT NULL DEFAULT ''   -- and the file: artifact:<digest> or file:<session>:<path>
 );
 CREATE INDEX IF NOT EXISTS idx_dropbox_shares_digest ON dropbox_shares(digest);
 -- When each share was made, for the 20-an-hour bound (a stopped share still counts); rows older than two hours are dropped.

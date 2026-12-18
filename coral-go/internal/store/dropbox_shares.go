@@ -8,9 +8,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
+
+	"github.com/jmoiron/sqlx"
+
+	"github.com/subgentic/coral/internal/timefmt"
 )
 
 // Share states, kinds and audiences, and the hourly bound (Security's condition 10).
@@ -21,6 +24,7 @@ const (
 
 	DropboxShareArtifact = "artifact"
 	DropboxShareChat     = "chat"
+	DropboxShareRemote   = "remote" // a file of another computer, pulled through the Hub's proxy and shared from here (task #27545); its pull counted in the hourly bound
 
 	DropboxSharePeople = "people"
 	DropboxShareTeam   = "team"
@@ -50,9 +54,13 @@ type DropboxShare struct {
 	State     string `db:"state" json:"state"`
 	CreatedAt string `db:"created_at" json:"created_at"`
 	ExpiresAt string `db:"expires_at" json:"expires_at,omitempty"`
+	// RemoteServer and RemoteRef name the computer and the file a remote share came from (task #27545): the Hub's id for the computer, and
+	// "artifact:<digest>" or "file:<session>:<path>". Empty for a file of this computer.
+	RemoteServer string `db:"remote_server" json:"remote_server,omitempty"`
+	RemoteRef    string `db:"remote_ref" json:"remote_ref,omitempty"`
 }
 
-const shareCols = "id, path, digest, kind, audience, people, account_id, file_id, rev, content_hash, state, created_at, expires_at"
+const shareCols = "id, path, digest, kind, audience, people, account_id, file_id, rev, content_hash, state, created_at, expires_at, remote_server, remote_ref"
 
 // ReserveShare records a share about to be made (preparing), after the hourly bound: every share made in the last hour counts, a stopped one
 // too (it is the creating that is bounded). ErrShareNameTaken when the path is in use.
@@ -60,8 +68,11 @@ func (o *DropboxOutbox) ReserveShare(ctx context.Context, sh DropboxShare, now t
 	if sh.Path == "" || sh.AccountID == "" || sh.Hash == "" {
 		return 0, errors.New("a share needs a path, an account and the content hash its copy must have")
 	}
-	if sh.Kind != DropboxShareArtifact && sh.Kind != DropboxShareChat {
+	if sh.Kind != DropboxShareArtifact && sh.Kind != DropboxShareChat && sh.Kind != DropboxShareRemote {
 		return 0, errors.New("not a share kind")
+	}
+	if (sh.Kind == DropboxShareRemote) != (sh.RemoteServer != "" && sh.RemoteRef != "") {
+		return 0, errors.New("a remote share, and only a remote share, names its computer and file")
 	}
 	if sh.Audience != DropboxSharePeople && sh.Audience != DropboxShareTeam && sh.Audience != DropboxSharePublic {
 		return 0, errors.New("not a share audience")
@@ -71,12 +82,11 @@ func (o *DropboxOutbox) ReserveShare(ctx context.Context, sh DropboxShare, now t
 		return 0, err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
-	var made int
-	if err := tx.GetContext(ctx, &made, "SELECT COUNT(*) FROM dropbox_share_log WHERE at >= ?", ts(now.Add(-time.Hour))); err != nil {
-		return 0, err
-	}
-	if made >= DropboxSharesPerHour {
-		return 0, ErrShareLimit
+	// A remote share's pull was counted already (CountSharePull).
+	if sh.Kind != DropboxShareRemote {
+		if err := countShare(ctx, tx, now); err != nil {
+			return 0, err
+		}
 	}
 	var taken int
 	if err := tx.GetContext(ctx, &taken, "SELECT COUNT(*) FROM dropbox_shares WHERE path = ? COLLATE NOCASE", sh.Path); err != nil {
@@ -85,15 +95,9 @@ func (o *DropboxOutbox) ReserveShare(ctx context.Context, sh DropboxShare, now t
 	if taken > 0 {
 		return 0, ErrShareNameTaken
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO dropbox_shares (path, digest, kind, audience, people, account_id, content_hash, state, created_at, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, sh.Path, sh.Digest, sh.Kind, sh.Audience, sh.People, sh.AccountID, sh.Hash, DropboxSharePreparing, ts(now), sh.ExpiresAt)
+	res, err := tx.ExecContext(ctx, `INSERT INTO dropbox_shares (path, digest, kind, audience, people, account_id, content_hash, state, created_at, expires_at, remote_server, remote_ref)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, sh.Path, sh.Digest, sh.Kind, sh.Audience, sh.People, sh.AccountID, sh.Hash, DropboxSharePreparing, ts(now), sh.ExpiresAt, sh.RemoteServer, sh.RemoteRef)
 	if err != nil {
-		return 0, err
-	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO dropbox_share_log (at) VALUES (?)", ts(now)); err != nil {
-		return 0, err
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM dropbox_share_log WHERE at < ?", ts(now.Add(-2*time.Hour))); err != nil {
 		return 0, err
 	}
 	id, err := res.LastInsertId()
@@ -101,6 +105,36 @@ func (o *DropboxOutbox) ReserveShare(ctx context.Context, sh DropboxShare, now t
 		return 0, err
 	}
 	return id, tx.Commit()
+}
+
+// CountSharePull counts a pull from another computer in the hourly bound (task #27545, Security's MUST 8): every pull counts, a share
+// following it or not, so pulls alone cannot copy more than DropboxSharesPerHour files an hour. ErrShareLimit when the bound is reached.
+func (o *DropboxOutbox) CountSharePull(ctx context.Context, now time.Time) error {
+	tx, err := o.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	if err := countShare(ctx, tx, now); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// countShare checks the hourly bound and records one more share (or pull) in it; rows older than two hours are dropped.
+func countShare(ctx context.Context, tx *sqlx.Tx, now time.Time) error {
+	var made int
+	if err := tx.GetContext(ctx, &made, "SELECT COUNT(*) FROM dropbox_share_log WHERE at >= ?", ts(now.Add(-time.Hour))); err != nil {
+		return err
+	}
+	if made >= DropboxSharesPerHour {
+		return ErrShareLimit
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO dropbox_share_log (at) VALUES (?)", ts(now)); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "DELETE FROM dropbox_share_log WHERE at < ?", ts(now.Add(-2*time.Hour)))
+	return err
 }
 
 // ShareCopied records the copy's id and rev on a preparing share (so a failure after it still deletes the copy at its rev).

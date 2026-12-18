@@ -179,6 +179,9 @@ type shareSource struct {
 	ext     string
 	team    string
 	version int
+	// remoteServer and remoteRef: the computer and file a remote share's bytes were pulled from (task #27545), kept on its row and audit row.
+	remoteServer string
+	remoteRef    string
 }
 
 func (b *DropboxBackup) shareSourceOf(digest string) (shareSource, error) {
@@ -447,7 +450,8 @@ func (b *DropboxBackup) share(ctx context.Context, prov share.Provider, cl *drop
 	for _, n := range names {
 		taken[strings.ToLower(n)] = true
 	}
-	sh := store.DropboxShare{Digest: digest, Kind: kind, Audience: audience, People: len(emails), AccountID: account, Hash: dropbox.ContentHash(src.data)}
+	sh := store.DropboxShare{Digest: digest, Kind: kind, Audience: audience, People: len(emails), AccountID: account, Hash: dropbox.ContentHash(src.data),
+		RemoteServer: src.remoteServer, RemoteRef: src.remoteRef}
 	if !expires.IsZero() {
 		sh.ExpiresAt = expires.Format(time.RFC3339)
 	}
@@ -545,7 +549,7 @@ func (b *DropboxBackup) share(ctx context.Context, prov share.Provider, cl *drop
 	if audience == store.DropboxSharePeople {
 		_ = b.outbox.RememberShareContacts(ctx, account, emails, b.clock()) // for the dialog's suggestions (#16170); a failure loses a suggestion, not the share
 	}
-	_ = b.d.store.AddAudit(ctx, store.DropboxAudit{Kind: store.DropboxAuditShare, Who: "operator", Reason: audience, Count: len(emails)})
+	_ = b.d.store.AddAudit(ctx, store.DropboxAudit{Kind: store.DropboxAuditShare, Who: "operator", Reason: audience, Count: len(emails), RemoteServer: src.remoteServer, RemoteRef: src.remoteRef})
 	return out, http.StatusOK, nil
 }
 
