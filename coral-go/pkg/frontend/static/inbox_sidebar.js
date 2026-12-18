@@ -2401,8 +2401,9 @@ function settleFirstCounts(reads) {
         else renderFolderCounts();
     });
 }
-/** Open a named folder, including callers that bypass showInbox. */
-export async function openInboxGroup(name) {
+/** Open a named folder, including callers that bypass showInbox. `ifShown`: the caller switched to the Inbox in the same tap, so a module that arrives after the person has moved on (Agents, an agent's conversation) opens nothing over that, as showInbox does (task #27581). */
+export async function openInboxGroup(name, ifShown) {
+    if (ifShown && document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
     name = keyOrNeeds(name);
     if (!groupMeta(name)) name = DEFAULT_GROUP;
     mountInbox(); // a caller that did not show the tab first still gets the live hooks (#14452)
