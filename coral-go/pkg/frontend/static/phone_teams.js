@@ -8,7 +8,7 @@ import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_ba
 import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity, sessionStateInfo, SESSION_STATES } from './session_state.js';
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
-import { inView } from './session_rows.js';
+import { agentRowMark, inView } from './session_rows.js';
 import { quickPick } from './group_cards.js';
 import { _sortByOrder } from './list_order.js';
 
@@ -208,7 +208,9 @@ export function syncPhoneTeamHeader(s) {
 }
 function closeSheet() { document.querySelector('.phone-team-sheet')?.close(); document.querySelector('.phone-team-sheet')?.remove(); }
 function sheetAgentRow(s) {
-    return `<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}</span><span><strong>${esc(label(s))}</strong><small>${esc((s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s)||'No messages yet'))}</small></span><span class="phone-team-agent-state">${esc(orchestrator(s)?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
+    const [mark, word] = agentRowMark(s);
+    const badge = `<span class="phone-agent-mark ${escapeAttr(mark)}" role="img" aria-label="${escapeAttr(word)}" title="${escapeAttr(word)}"></span>`;
+    return `<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}${badge}</span><span><strong>${esc(label(s))}</strong><small>${esc((s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s)||'No messages yet'))}</small></span><span class="phone-team-agent-state">${esc(orchestrator(s)?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
 }
 function showSheet() {
     const t=currentTeam;if(!t)return;closeSheet();

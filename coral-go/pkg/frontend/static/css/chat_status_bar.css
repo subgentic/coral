@@ -47,7 +47,7 @@
 
 /* Working: three pulsing dots; not working, nothing */
 .chat-status-dot { flex: none; display: inline-flex; gap: 3px; }
-.chat-status-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: chat-status-pulse 1.2s infinite ease-in-out; }
+.chat-status-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--working); animation: chat-status-pulse 1.2s infinite ease-in-out; }
 .chat-status-dot i:nth-child(2) { animation-delay: 0.15s; }
 .chat-status-dot i:nth-child(3) { animation-delay: 0.3s; }
 .chat-status-bar[data-state="idle"] .chat-status-dot { visibility: hidden; }

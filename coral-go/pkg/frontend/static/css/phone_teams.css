@@ -45,6 +45,7 @@
     .phone-team-open-page:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; color: var(--accent); }
     .phone-team-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; flex: none; border: 1.5px solid var(--text-muted); box-sizing: border-box; }
     .phone-team-dot.working { background: var(--success); border-color: var(--success); }
+    .phone-solo-row .phone-team-dot.working { background: var(--working); border-color: var(--working); }
     .phone-team-dot.needs { background: var(--warning); border-color: var(--warning); }
     .phone-team-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
     .phone-team-needs-text { flex: none; white-space: nowrap; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--warning-text); }
@@ -103,8 +104,13 @@
 @media (max-width: 639px) {
     #mobile-agent-list[data-phone-teams] { font-family: var(--font-system); }
     #mobile-agent-list[data-phone-teams] .phone-chips { display: none; }
-    .phone-team-sheet-agent .phone-solo-avatar { background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
+    .phone-team-sheet-agent .phone-solo-avatar { position: relative; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
     .phone-team-sheet.has-needs .phone-team-sheet-tiles [data-tab="needs"] { border-color: var(--warning); }
+    .phone-agent-mark { position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; }
+    .phone-agent-mark.mk-work, .phone-agent-mark.mk-need { box-shadow: 0 0 0 2px var(--bg-primary); }
+    .phone-agent-mark.mk-work { background: var(--working); animation: pulse-working 1.5s ease-in-out infinite; }
+    .phone-agent-mark.mk-need { background: var(--warning); }
+    .phone-agent-mark.mk-sleep::before { content: "\263E"; position: absolute; inset: -3px; text-align: center; color: var(--text-primary); background: var(--bg-primary); border-radius: 50%; font-size: 14px; line-height: 16px; }
     .phone-team-sheet-agent.is-current .phone-team-agent-state { padding: 3px 8px; border: 1px solid var(--accent); border-radius: var(--radius-xl); }
 }
 
@@ -144,7 +150,8 @@
     .phone-team-expand { color: ButtonText; }
     .phone-team-row.needs-you { border-left-color: Highlight; }
     .phone-team-dot { border-color: CanvasText; background: transparent; }
-    .phone-team-dot.working { background: CanvasText; }
+    .phone-team-dot.working, .phone-solo-row .phone-team-dot.working, .phone-agent-mark.mk-work { background: CanvasText; }
+    .phone-agent-mark.mk-need { background: CanvasText; border-radius: 0; transform: rotate(45deg); }
     .phone-team-dot.needs { background: Highlight; border-color: Highlight; border-radius: 0; transform: rotate(45deg); }
     .phone-team-needs-text { color: Highlight; }
     .pt-working-count, .pt-muted-seg { color: CanvasText; }

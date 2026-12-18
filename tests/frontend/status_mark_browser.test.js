@@ -1,5 +1,5 @@
-// One status mark for every list (design guidelines 4.5, #15813): a shape and a word, the word in the text's colour and never blue, the shape the state's colour. Shown first in Jobs' Last run: a run that is running (green dot), passed
-// (grey check), failed (red cross), stopped or waiting to start (hollow grey dot). The six states of the component (green dot, amber triangle, hollow grey dot, moon, check, cross) are told apart in dark and light, at 1440 px, 390 px
+// One status mark for every list (design guidelines 4.5, #15813): a shape and a word, the word in the text's colour and never blue, the shape the state's colour. Shown first in Jobs' Last run: a run that is running (blue dot), passed
+// (grey check), failed (red cross), stopped or waiting to start (hollow grey dot). The six states of the component (blue dot, amber triangle, hollow grey dot, moon, check, cross) are told apart in dark and light, at 1440 px, 390 px
 // and 200% text, and with colours off (forced-colors): six different shapes, and the word in the same colour as the text. A stubbed server for the Jobs list; the gallery draws statusMark itself.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -50,9 +50,9 @@ const { coralReady } = require('./helpers/wait');
         const gallery = async () => ev(`(async () => { const m = await import(${S} + 'status_mark.js'); document.getElementById('sm-gallery')?.remove(); const g = document.createElement('div'); g.id = 'sm-gallery'; g.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99999;background:var(--bg-secondary);padding:12px;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 16px);box-sizing:border-box'; for (const s of Object.keys(m.STATUS)) { const row = document.createElement('div'); row.style.color = 'var(--text-secondary)'; row.append(m.statusMark(s)); g.append(row); } document.body.append(g);
             const rgb = v => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
             const out = [...g.querySelectorAll('.status-mark')].map(mk => ({ state: mk.dataset.state, word: mk.querySelector('.status-word').textContent, d: mk.querySelector('path').getAttribute('d'), shape: getComputedStyle(mk.querySelector('.status-shape')).color, wordColor: getComputedStyle(mk.querySelector('.status-word')).color, box: mk.querySelector('.status-shape').getBoundingClientRect().width, root: parseFloat(getComputedStyle(document.documentElement).fontSize), right: mk.getBoundingClientRect().right }));
-            return { out, vw: innerWidth, tokens: { success: rgb('var(--success)'), warning: rgb('var(--warning)'), muted: rgb('var(--text-muted)'), error: rgb('var(--error)'), text: rgb('var(--text-primary)') } }; })()`);
+            return { out, vw: innerWidth, tokens: { working: rgb('var(--working)'), warning: rgb('var(--warning)'), muted: rgb('var(--text-muted)'), error: rgb('var(--error)'), text: rgb('var(--text-primary)') } }; })()`);
         const isBlue = c => { const m = /rgb\((\d+), (\d+), (\d+)/.exec(c); if (!m) return false; const [r, g, b] = m.slice(1).map(Number); return b > r + 30 && b > g + 10; };
-        const WANT = { working: ['Working', 'success'], waiting: ['Waiting on you', 'warning'], idle: ['Idle', 'muted'], sleeping: ['Sleeping', 'muted'], done: ['Done', 'muted'], failed: ['Failed', 'error'] };
+        const WANT = { working: ['Working', 'working'], waiting: ['Waiting on you', 'warning'], idle: ['Idle', 'muted'], sleeping: ['Sleeping', 'muted'], done: ['Done', 'muted'], failed: ['Failed', 'error'] };
         const modes = [['1440 px dark', 1440, 900, false, 'dark', ''], ['1440 px light', 1440, 900, false, 'light', ''], ['390 px dark', 390, 844, true, 'dark', ''], ['390 px light', 390, 844, true, 'light', ''], ['1440 px 200% text', 1440, 900, false, 'dark', '200%'], ['390 px 200% text', 390, 844, true, 'dark', '200%']];
         for (const [label, w, h, mobile, theme, zoom] of modes) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
@@ -63,7 +63,7 @@ const { coralReady } = require('./helpers/wait');
                 const [word, tok] = WANT[x.state];
                 check(x.word === word, `${label}: ${x.state} says "${word}" (${x.word})`);
                 check(x.shape === g.tokens[tok], `${label}: the ${x.state} shape is the ${tok} colour (${x.shape} vs ${g.tokens[tok]})`);
-                check(x.wordColor === g.tokens.text && !isBlue(x.wordColor) && !isBlue(x.shape), `${label}: the ${x.state} word is the text colour and nothing is blue (${x.wordColor}, ${x.shape})`);
+                check(x.wordColor === g.tokens.text && !isBlue(x.wordColor) && isBlue(x.shape) === (x.state === 'working'), `${label}: the ${x.state} word is the text colour and only Working is blue (${x.wordColor}, ${x.shape})`);
                 check(Math.abs(x.box - 0.75 * x.root) < 0.5 && x.right <= g.vw, `${label}: the ${x.state} mark is 12 px (more with the text at 200%) and inside the screen (${x.box} at ${x.root}, ${x.right} of ${g.vw})`);
             }
             if (label === '1440 px dark' || label === '390 px light' || label === '390 px 200% text') await shot('status-mark-gallery-' + label.replace(/ /g, '-'));

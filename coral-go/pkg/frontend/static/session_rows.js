@@ -288,9 +288,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
         + (unreadCount > 0 ? `, ${unreadCount} unread` : '')
         + (heldChip ? ', message held' : ''); // the row's one chip says it in words: the name says it too (QA Engineer, #9723)
     const stuckClass = stateInfo.dot === 'stuck' ? ' is-stuck' : ''; // Stuck, Blocked and a failed last turn (task #26727) wear Stuck's dot
-    const asking = !s.sleeping && !!loadedModule('./operator_asks.js')?.operatorAsks().some(a => a.board === s.board_project && a.asker === (s.board_subscriber_id || s.name)); // a question of this agent's waits in Needs you (#22093's items): amber too
-    const [markClass, markWord0] = s.sleeping ? MARK.sleep : stateInfo.attention || asking ? MARK.need : /^(working|compacting)$/.test(stateInfo.key) ? MARK.work : MARK.idle;
-    const markWord = s.sleeping && s.sleep_reason === 'coral_stopped' ? 'Asleep since Coral restarted' : markWord0; // what the Sleeping chip's title said (#10057)
+    const [markClass, markWord] = agentRowMark(s, stateInfo);
     return `<li class="session-group-item list-row${isActive ? ' active list-row-current' : ''}${compactClass}${collapsedClass}${sleepingClass}${attentionClass}${stuckClass}${staleClass}"
         draggable="${stale ? 'false' : 'true'}"${stale ? ` aria-disabled="true" title="${escapeAttr(staleReason(s))}"` : ''}
         data-state="${escapeAttr(stateInfo.key)}"
@@ -341,6 +339,14 @@ function _renderSleepingSummary(sleepingAgents, groupName, isCompact, teamDefaul
 const SLEEPING_ROWS_UP_TO = 3;
 /** The row's one mark (#22105, the approved sidebar mock): four meanings, the word its tooltip and its name. */
 const MARK = { work: ['mk-work', 'Working'], idle: ['mk-idle', 'Awake, waiting'], need: ['mk-need', 'Needs you'], sleep: ['mk-sleep', 'Asleep'] };
+
+// Both the sidebar and the phone team roster count outstanding questions as Needs you.
+export function agentRowMark(s, stateInfo = sessionStateInfo(s)) {
+    const asking = !s.sleeping && !!loadedModule('./operator_asks.js')?.operatorAsks().some(a => a.board === s.board_project && a.asker === (s.board_subscriber_id || s.name)); // a question of this agent's waits in Needs you (#22093's items): amber too
+    const [markClass, markWord0] = s.sleeping ? MARK.sleep : stateInfo.attention || asking ? MARK.need : /^(working|compacting)$/.test(stateInfo.key) ? MARK.work : MARK.idle;
+    const markWord = s.sleeping && s.sleep_reason === 'coral_stopped' ? 'Asleep since Coral restarted' : markWord0; // what the Sleeping chip's title said (#10057)
+    return [markClass, markWord];
+}
 
 // A folder with many agents shows its first FOLDER_SHOWN and a "Show 19 more" row (#10319, Mobile pass 23), at every width (a phone's list is the one that needed it, and one rule is easier to know): the long list does not push the others out of the screen. The open agent stays in view (and is not counted among the hidden); Show fewer folds it again.
 const FOLDER_SHOWN = 5;
