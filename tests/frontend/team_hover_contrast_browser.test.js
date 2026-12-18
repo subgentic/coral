@@ -21,8 +21,10 @@ const { setTheme, auditRegion } = require('./helpers/contrast');
             document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); return true;
         })()`);
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && !/Loading/.test(document.querySelector('.desktop-team-pulse')?.textContent || 'Loading')`, 'the team row', 6000);
-        if (!(await ev(`!!document.querySelector('.desktop-team-agents')`))) await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click(); true`);
+        if (!(await ev(`!!document.querySelector('.desktop-team-agents')`))) await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(); true`);
         await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`, 'the open team', 5000);
+        await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li => /Reviewer/.test(li.textContent)).click(); true`); // select an agent with a real click (expanding no longer selects one)
+        await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item.active')`, 'a selected agent', 5000);
         await ev(framesJs(4));
         const at = async sel => { const b = await ev(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: b.x, y: b.y }); await ev(framesJs(4)); };
         for (const theme of ['dark', 'light']) {

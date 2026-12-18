@@ -19,8 +19,8 @@ const BASE=require('./test_base').BASE;
    await waitFor(`document.querySelectorAll('.desktop-team-row').length===1`,'one team row');
    assert.equal(await ev(`document.querySelectorAll('#live-sessions-list > .session-group-item').length`),1);
    await shot('desktop-teams-'+width);
-   await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click();true`); // the name opens the team's agents (task #27667); an agent's row opens its chat
-   await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'the name opens the team\'s agents');
+   await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click();true`); // the chevron opens the team's agents (task #27857: the name opens the Orchestrator and leaves the fold alone); an agent's row opens its chat
+   await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'the chevron opens the team\'s agents');
    await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li=>/Orchestrator/.test(li.textContent)).click();true`);
    await waitFor(`!!document.querySelector('#terminal-header-identity')?.getClientRects().length&&document.querySelector('#terminal-header-identity').textContent.includes('Orchestrator')`,'the regular agent header names the Orchestrator');
    await waitFor(`!!document.querySelector('#chat-status-bar .chat-status-terminal')?.getClientRects().length`,'the lazy chat status bar mounts its Terminal switch (#26753)');
@@ -38,7 +38,7 @@ const BASE=require('./test_base').BASE;
     if(entry.includes('kebab'))await ev(`document.querySelector('.desktop-team-tools .sidebar-kebab-btn').click();true`);
     await ev(`document.querySelector(${JSON.stringify(entry)}).click();true`);
     await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length&&T.state.selectedTeam==='desktop-team'`,'Team page entry '+entry);
-    await ev(`(()=>{const r=document.querySelector('.desktop-team-row');if(!r.querySelector('.desktop-team-agents'))r.querySelector('[data-on-click=desktop-team-open]').click();return true})()`);
+    await ev(`(()=>{const r=document.querySelector('.desktop-team-row');if(!r.querySelector('.desktop-team-agents'))r.querySelector('[data-on-click=desktop-team-fold]').click();return true})()`);
     await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'the roster is open');
     await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].find(li=>/Orchestrator/.test(li.textContent)).click();true`);
     await waitFor(`!!document.querySelector('#live-session-view')?.getClientRects().length`,'return to team chat');

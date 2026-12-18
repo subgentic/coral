@@ -50,8 +50,8 @@ const { framesJs, coralReady } = require('./helpers/wait');
         await ev(framesJs(3));
         await shot('team-list-a1-folded-1280');
 
-        // Open the team (the name opens it).
-        await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-open"]').click(); true`);
+        // Open the team (the chevron opens it).
+        await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(); true`);
         await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item[data-pinned="1"]')`, 'the open team shows the pinned agent', 5000);
         await ev(framesJs(4));
 

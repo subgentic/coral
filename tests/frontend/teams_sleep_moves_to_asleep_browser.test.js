@@ -97,7 +97,7 @@ const makeSession = (overrides) => ({
         await ev(framesJs(3));
 
         const read1280 = () => ev(`(() => ({
-            teams: [...document.querySelectorAll('#live-sessions-list .desktop-team-row [data-on-click="desktop-team-open"]')].map(b => b.dataset.team),
+            teams: [...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-toggle')].map(b => b.dataset.team),
             fold: (() => { const b = document.querySelector('#live-sessions-list .teams-asleep-row button'); return b ? { text: b.textContent.trim(), exp: b.getAttribute('aria-expanded') } : null; })(),
         }))()`);
 

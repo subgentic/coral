@@ -25,19 +25,31 @@ const { framesJs, coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelectorAll('.desktop-team-row').length === 2 && !/Loading/.test(document.querySelector('.desktop-team-pulse')?.textContent || 'Loading')`, 'two teams', 6000);
         const click = (team, sel) => ev(`[...document.querySelectorAll('.desktop-team-row')].find(r => r.querySelector('.desktop-team-toggle').dataset.team === '${team}').querySelector('${sel}').click(); true`);
         const isOpen = team => ev(`!![...document.querySelectorAll('.desktop-team-row')].find(r => r.querySelector('.desktop-team-toggle').dataset.team === '${team}').querySelector('.desktop-team-agents')`);
+        // The name and the status line open the Orchestrator and leave the fold state alone; only the chevron expands or folds (Operator, task #27857).
+        assert.equal(await isOpen('atlas-team'), false, 'the team starts folded');
         await click('atlas-team', '.desktop-team-toggle');
         await waitFor(`window.__opened.length === 1`, 'the click opened an agent', 4000);
         assert.deepEqual(await ev(`window.__opened`), ['Orchestrator'], 'the name opens the Orchestrator, not the pinned first row');
-        assert.equal(await isOpen('atlas-team'), true, 'and expands the team');
+        await ev(framesJs(3));
+        assert.equal(await isOpen('atlas-team'), false, 'and leaves a folded team folded');
+        await click('atlas-team', '.desktop-team-pulse-line');
+        await waitFor(`window.__opened.length === 2`, 'the status line opened an agent', 4000);
+        assert.equal(await ev(`window.__opened[1]`), 'Orchestrator', 'the status line opens the Orchestrator too');
+        await ev(framesJs(3));
+        assert.equal(await isOpen('atlas-team'), false, 'and leaves the team folded');
+        await click('atlas-team', '.desktop-team-fold');
+        await waitFor(`!!document.querySelector('.desktop-team-agents')`, 'the chevron expands', 4000);
+        assert.equal(await ev(`window.__opened.length`), 2, 'the chevron opens no agent');
         await click('atlas-team', '.desktop-team-toggle');
-        await waitFor(`window.__opened.length === 2`, 'a second click', 4000);
-        assert.equal(await isOpen('atlas-team'), true, 'the name never folds the team');
+        await waitFor(`window.__opened.length === 3`, 'a click on an open team', 4000);
+        await ev(framesJs(3));
+        assert.equal(await isOpen('atlas-team'), true, 'the name never folds an open team');
         await click('atlas-team', '.desktop-team-fold');
         await waitFor(`!document.querySelector('.desktop-team-agents')`, 'the chevron folds', 4000);
-        assert.equal(await ev(`window.__opened.length`), 2, 'the chevron opens no agent');
+        assert.equal(await ev(`window.__opened.length`), 3, 'the chevron opens no agent');
         // Nothing but a direct click on DevOps Engineer's row selects it: live updates, a pin change, a team expand and a sidebar refresh leave the Orchestrator selected.
-        await click('atlas-team', '.desktop-team-toggle');
-        await waitFor(`window.__opened.length === 3`, 'reopened', 4000);
+        await click('atlas-team', '.desktop-team-fold');
+        await waitFor(`!!document.querySelector('.desktop-team-agents')`, 'reopened', 4000);
         const before = await ev(`window.__opened.length`);
         await ev(`(async () => {
             const dev = T.state.liveSessions.find(s => s.display_name === 'DevOps Engineer');
