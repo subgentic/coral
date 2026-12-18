@@ -469,7 +469,7 @@ function _syncViewedSession(data) {
 
 export function handleCoralMessage(data) {
     if (data.inbox_rev) { state.inboxRev = data.inbox_rev; state.onInboxRev?.(); } // the Needs you lists' signatures, all of them (task #24634, review_counts.js)
-    if (data.board_msgs_rev) { state.boardMsgsRev = data.board_msgs_rev; state.onBoardMsgsRev?.(); } // each board's message counter: an open Board panel reads when its board's moved (task #25540, board_chat.js)
+    if (data.board_msgs_rev) { state.boardMsgsRev = data.board_msgs_rev; state.onBoardMsgsRev?.(); state.onTeamMsgsRev?.(); } // each board's message counter: an open Board panel or team page reads when its board's moved (tasks #25540, #27468)
     publishArtifactsRev(data.artifacts_rev, data.type === 'coral_update');
     // This machine's health (#3444, #3446): before a diff is merged into a full update below.
     applyMachineHealth(data);

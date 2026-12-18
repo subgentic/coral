@@ -41,6 +41,7 @@ export async function loadBoardMessages(project) {
         msgsEl.appendChild(loadingEl);
     }
     bs._loadedProject = null;
+    bs._postedRead = null; // a catch-up cursor from before this load points into the old page (task #27513)
     if (msgsEl && msgsEl._mbBoard !== project) { msgsEl._mbNewBoard?.(); msgsEl._mbBoard = project; } // another board: the place read on the last one is not its place, before the box shows it (task #27155)
     clearEarlierFailed(); // a notice about another board's earlier page goes with it
     try {
