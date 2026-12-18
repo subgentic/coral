@@ -91,7 +91,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`!!document.getElementById('net-advanced')`, 'the Advanced fold', 8000); await ev(`document.getElementById('net-advanced').open = true; true`); // the self-hosted Hub keys are under Advanced (#25097)
             await waitFor(`document.querySelector('#hub-join-keys')?.textContent.includes('Studio <Hub>')`, 'local keys',8000);
             assert.match(await text('#hub-join-keys'),/1 of 8/);
-            assert.equal(await ev(`document.querySelector('#hub-join-keys h3').textContent`), 'Keys for a self-hosted Hub');
+            assert.equal(await ev(`document.querySelector('#hub-join-keys > h5').textContent`), 'Keys for a self-hosted Hub');
             assert.match(await text('#hub-join-keys'), /SSH connection/);
             assert.match(await text('#hub-join-keys'), /HTTP connection/);
             assert.match(await text('#hub-join-keys'), /separate from this computer’s general API key/);
