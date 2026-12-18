@@ -250,7 +250,7 @@ func TestASlowProcessListNeverHoldsUpAnotherAgentsCall(t *testing.T) {
 
 func TestWithNoMatchingResourceNothingIsLookedUp(t *testing.T) {
 	g := newHookRig(t)
-	require.NoError(t, g.m.Queue().Define(resourcequeue.Resource{Key: "mac-heavy", Slots: 1}))
+	require.NoError(t, g.m.Queue().Define(resourcequeue.Resource{Key: "mac-heavy", Slots: 1, Match: []string{resourcequeue.ClearWord}}))
 	assert.False(t, g.h.Active(), "no resource has a match")
 	require.NoError(t, g.m.Queue().Define(resourcequeue.Resource{Key: "mac-heavy", Slots: 1, Match: []string{"go test ./..."}}))
 	assert.True(t, g.h.Active())
