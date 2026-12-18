@@ -15,7 +15,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true]]) {
-            const BUTTONS = mobile ? `[...document.querySelectorAll('#mobile-agent-list .phone-teams-toggle button')]` : `[...document.querySelectorAll('#display-panel [data-desktop-view]')]`;
+            const BUTTONS = mobile ? `[...document.querySelectorAll('#mobile-agent-list .phone-teams-toggle button')]` : `[...document.querySelectorAll('.desktop-team-choice [data-desktop-view]')]`;
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
