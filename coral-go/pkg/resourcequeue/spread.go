@@ -249,16 +249,36 @@ func (q *Queue) capable(r *Resource, needs []string) bool {
 	return false
 }
 
-// byUse orders members: lowest use first, then the one granted longest ago, then the listed order.
+// heldOf is the slots member m has in hand right now (a direct hold on it and a pool's hold on it) over weight (#27856).
+func (q *Queue) heldOf(m string) float64 {
+	mr := q.res[m]
+	if mr == nil {
+		return 0
+	}
+	held := 0
+	for _, e := range q.entries {
+		if !e.Waiting() && (e.Resource == m || e.Member == m) {
+			held++
+		}
+	}
+	return float64(held) / float64(mr.weight())
+}
+
+// byUse orders members: the one with the fewest slots in hand for its size first (two claims seconds apart must not both land on a box that is already busy while another sits idle, #27856), then lowest use in the
+// last hour, then the one granted longest ago, then the listed order. With nothing held (runs one after another) the hour's use decides, as before.
 func (q *Queue) byUse(members []string) []string {
 	out := append([]string(nil), members...)
+	held := map[string]float64{}
 	use := map[string]float64{}
 	last := map[string]time.Time{}
 	for _, m := range out {
-		use[m], last[m] = q.useOf(m), q.lastGrant(m)
+		held[m], use[m], last[m] = q.heldOf(m), q.useOf(m), q.lastGrant(m)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
+		if held[a] != held[b] {
+			return held[a] < held[b]
+		}
 		if use[a] != use[b] {
 			return use[a] < use[b]
 		}
