@@ -25,20 +25,15 @@
     .phone-teams-section { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); padding: 12px 16px 7px; border-bottom: 1px solid var(--border); }
     .phone-teams-section strong { letter-spacing: var(--ls-caps); }
     .phone-team-row, .phone-solo-row { display: flex; text-align: left; align-items: flex-start; width: 100%; gap: 10px; padding: 11px 16px 11px 13px; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; border-radius: 0; background: var(--bg-primary); color: var(--text-primary); font: inherit; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* flat hairline rows (task #26888); a long press does not select the words (task #27625): the 3 px left slot and 13 px make the text edge 16 px */
-    .phone-team-row.needs-you { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 6%, var(--bg-primary)); }
     /* Task #27625: the row opens the Orchestrator; the chevron at its right edge (its own 44 px button) shows the team's agents under the row. A long press does not select the row's words. */
     .phone-team-line { display: flex; align-items: stretch; }
     .phone-team-line .phone-team-row { flex: 1; min-width: 0; padding-right: 4px; }
     .phone-team-expand { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: var(--bg-primary); color: var(--text-secondary); }
-    .phone-team-line.needs-you .phone-team-expand { background: color-mix(in srgb, var(--warning) 6%, var(--bg-primary)); }
     .phone-team-agents { padding: 2px 16px 8px; border-bottom: 1px solid var(--border); background: var(--bg-primary); }
     .phone-team-agents button { color: var(--text-primary); font: inherit; }
     .phone-team-agents strong, .phone-team-agents small { display: block; }
     .phone-team-agents small { color: var(--text-muted); font-size: var(--fs-base); }
     .phone-team-agents .phone-team-agents-asleep { min-height: 44px; width: 100%; justify-content: flex-start; text-align: left; color: var(--text-secondary); }
-    .phone-team-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; flex: none; border: 1.5px solid var(--text-muted); box-sizing: border-box; }
-    .phone-team-dot.working { background: var(--success); border-color: var(--success); }
-    .phone-team-dot.needs { background: var(--warning); border-color: var(--warning); }
     .phone-team-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
     .phone-team-needs-text { flex: none; white-space: nowrap; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--warning-text); }
     .pt-working-count { color: var(--success-text); font-weight: var(--fw-strong); }
@@ -135,10 +130,6 @@
 @media (forced-colors: active) {
     .phone-team-row, .phone-solo-row, .phone-team-expand, .phone-team-agents { border-bottom-color: CanvasText; }
     .phone-team-expand { color: ButtonText; }
-    .phone-team-row.needs-you { border-left-color: Highlight; }
-    .phone-team-dot { border-color: CanvasText; background: transparent; }
-    .phone-team-dot.working { background: CanvasText; }
-    .phone-team-dot.needs { background: Highlight; border-color: Highlight; border-radius: 0; transform: rotate(45deg); }
     .phone-team-needs-text { color: Highlight; }
     .pt-working-count, .pt-muted-seg { color: CanvasText; }
     .phone-teams-toggle button[aria-pressed="true"]::before { background: none; outline: 2px solid Highlight; outline-offset: -2px; }
