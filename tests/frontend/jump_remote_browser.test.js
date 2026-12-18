@@ -77,7 +77,7 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(!(await ev(`[...document.querySelectorAll('#jump-list [role=option]')].some(o => /Zebra goal here/.test(o.textContent))`)), `${w}: this computer's rows are not in the Computers scope`);
             if (mobile) {
                 assert.ok(await ev(`[...document.querySelectorAll('#jump-tabs [role=tab]')].filter(b => !b.hidden).every(b => b.getBoundingClientRect().height >= 43.5)`), `${w}: each tab is a 44 px target`);
-                assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].filter(b => !b.hidden).map(b => Math.round(b.getBoundingClientRect().top))); return tops.size === 1; })()`), `${w}: the scopes stay on one row`);
+                assert.ok(await ev(`(() => { const t = document.getElementById('jump-tabs'), tops = new Set([...t.children].filter(b => !b.hidden).map(b => Math.round(b.getBoundingClientRect().top))); return tops.size >= 2 && t.scrollWidth <= t.clientWidth + 1; })()`), `${w}: all scopes, the Computers one too, fit without sideways scrolling (v2.1.50's wrapped grid)`);
             }
             await shoot(`remote-${w}-computers`);
             await key('Enter', 'Enter');

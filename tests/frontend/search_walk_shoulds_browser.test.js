@@ -43,7 +43,7 @@ const BASE = require('./test_base').BASE;
             assert.ok(all.some(t => /Builder/.test(t) && /billing export moved/.test(t)), `${width}: message has author and sentence`);
             assert.ok(all.some(t => /tamarind outcome 8/.test(t)), `${width}: goals explain outcome matches`);
             assert.ok(all.some(t => /tamarind retry conversation/.test(t)), `${width}: chat explains its match`);
-            if (width === 390) assert.ok(await ev(`(() => { const box = document.getElementById('jump-tabs').getBoundingClientRect(); return [...document.querySelectorAll('#jump-tabs button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right + 1 && r.height >= 44; }); })()`), 'all phone scopes fit');
+            if (width === 390) assert.ok(await ev(`(() => { const box = document.getElementById('jump-tabs').getBoundingClientRect(); return [...document.querySelectorAll('#jump-tabs button')].filter(b => !b.hidden).every(b => { const r = b.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right + 1 && r.height >= 44; }); })()`), 'all phone scopes fit');
             await shoot(`search-scopes-${width}`);
             await ev(`document.getElementById('jump-tab-goals').click(); true`);
             await waitFor(`document.querySelectorAll('#jump-list .jump-option').length === 10`, 'nine goals and see all');
