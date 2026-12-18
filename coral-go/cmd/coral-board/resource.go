@@ -669,12 +669,15 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			machine = definition.Machine
 		}
 	}
-	if where == "" && machine != "" { // #27841: a slot on a named machine whose resource does not say where it runs (a redefine had dropped it) ran the command on THIS computer: the run is refused, as heavy run refuses it
+	if where == "" && machine != "" && (member != "" || len(definition.Members) > 0) { // #27841: a pool grant on a named machine that does not say where it runs (a redefine had dropped it) ran the command on THIS computer: the run is refused, as heavy run refuses it. A plain resource with no where still runs here (below), so no upgrade breaks
 		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
 		fmt.Printf("%s is on %s but does not say where it runs (here or remote), so nothing was run and the slot is given back (a run never falls back to this computer). Ask the Operator or an Orchestrator to define it: coral-board resource define <name> --slots N --here or --remote.\n", plainText(name), plainText(machine))
 		notQueued("the resource does not say where it runs, nothing ran")
 		exitFn(2)
 		return
+	}
+	if where == "" && machine != "" { // a plain resource that names a machine but not where: it ran here before and still does, with a warning
+		fmt.Println("Warning: " + plainText(name) + " names a machine (" + plainText(machine) + ") but does not say where it runs, so this runs here. Say it with: coral-board resource define " + plainText(name) + " --here or --remote.")
 	}
 	remote := where == resourcequeue.WhereRemote // a resource defined remote sends the run there, as heavy run does (#20221); one that says here, or nothing, runs here as before
 	if remote && heavyMacOnly.MatchString(command) {

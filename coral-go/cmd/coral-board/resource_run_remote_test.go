@@ -182,18 +182,27 @@ func TestRemoteDefinitionWithLocalGrantNeverRunsLocally(t *testing.T) {
 	}
 }
 
-// #27841: a slot on a named machine whose resource does not say where it runs (a redefine had dropped `where`) ran the command on THIS computer, under the Operator's Mac. It is refused and the slot is given back.
-func TestAClaimWithRunOnAMachineThatDoesNotSayWhereIsRefusedNotRunHere(t *testing.T) {
+// #27841: a pool grant on a named machine whose member does not say where it runs (a redefine had dropped `where`) ran the command on THIS computer, under the Operator's Mac. It is refused and the slot is given back.
+func TestAPoolGrantOnAMachineThatDoesNotSayWhereIsRefusedNotRunHere(t *testing.T) {
 	inTempRepo(t)
-	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"epoch","where":""}`}
-	out, exited := runResource(t, s, "claim", "epoch-go", "--run", "--", "echo should-not-run; uname")
+	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"epoch","member":"epoch-go","where":""}`}
+	out, exited := runResource(t, s, "claim", "cdp-pool", "--run", "--", "echo should-not-run; uname")
 	if !exited || !strings.Contains(out, "does not say where it runs") || strings.Contains(out, "should-not-run") || strings.Contains(out, "ran on") {
 		t.Fatalf("refused, nothing ran: exited=%v %q", exited, out)
 	}
-	if last := s.reqs[len(s.reqs)-1]; last != "POST /api/resources/epoch-go/release" {
+	if last := s.reqs[len(s.reqs)-1]; last != "POST /api/resources/cdp-pool/release" {
 		t.Fatalf("the slot is given back: %v", s.reqs)
 	}
-	// a plain resource with no machine (a lock) still runs the command here, as before
+}
+
+// A plain resource (no pool) that names a machine but not where still runs here, as before an upgrade, and a resource with no machine (a lock) runs here too.
+func TestAPlainResourceWithAMachineAndNoWhereStillRunsHere(t *testing.T) {
+	inTempRepo(t)
+	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"mac","where":""}`}
+	out, exited := runResource(t, s, "claim", "mac-heavy", "--run", "--", "echo ran-here")
+	if exited || !strings.Contains(out, "ran-here") || !strings.Contains(out, "does not say where it runs, so this runs here") {
+		t.Fatalf("runs here with a warning: exited=%v %q", exited, out)
+	}
 	p := &resStub{grantAt: 1, entry: `{"id":1}`}
 	out, exited = runResource(t, p, "claim", "test-port", "--run", "--", "echo ran-here")
 	if exited || !strings.Contains(out, "ran-here") {
