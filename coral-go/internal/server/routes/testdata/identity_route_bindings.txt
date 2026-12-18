@@ -327,8 +327,6 @@ POST /api/notifications | token-bound
 POST /api/reminders | token-session
 POST /api/reminders/{reminderID}/done | token-session
 POST /api/resources/{name}/claim | token-session
-POST /api/resources/{name}/cleanup/approve | token-session | operator-only
-POST /api/resources/{name}/cleanup/deny | token-session | operator-only
 POST /api/scheduled/jobs | token-session | operator-only
 POST /api/sessions/history/{sessionID}/resummarize | unbound | operator-only
 POST /api/sessions/history/{sessionID}/tags | unbound | operator-only
