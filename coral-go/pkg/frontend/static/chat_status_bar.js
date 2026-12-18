@@ -61,7 +61,6 @@ function barFor(container) {
     bar = document.createElement('div');
     bar.id = 'chat-status-bar';
     bar.className = 'chat-status-bar';
-    bar.tabIndex = -1; // a tap on the line (a phone has no hover) shows its Terminal button (task #26742)
     bar.innerHTML = `<span class="chat-status-dot" aria-hidden="true"><i></i><i></i><i></i></span>`
         + `<span class="chat-status-text" aria-hidden="true"><b class="chat-status-label"></b><span class="chat-status-meta" aria-hidden="true"></span><span class="chat-status-step"></span></span>`
         // the facts (task #26754, mock v3): context use and running shells, quiet text; each a button for its small popover (chat_status_facts.js draws them)
@@ -75,13 +74,10 @@ function barFor(container) {
         const term = !!wrapper && wrapper.contains(bar) && !wrapper.classList.contains('chat-mode');
         const b = bar.querySelector('.chat-status-terminal');
         b.hidden = !state.currentSession || state.currentSession.agent_type === 'terminal';
-        if (b.getAttribute('aria-pressed') !== String(term) && document.activeElement === bar) bar.blur();
         b.setAttribute('aria-pressed', String(term));
         b.setAttribute('data-on-click', term ? 'chat-status-switch' : 'terminal-view-open');
         setTerminalToggleHint(b, term ? 'Chat view: read and send messages' : 'Terminal view: what the agent sees, live');
     };
-    // A click in WebKit (the Mac app, a phone) leaves the focus on the line, not the button; the line's :focus draws the face as a button, so once the view has
-    // changed the line lets it go, or the new face stays highlighted at rest (task #26825). The keyboard's focus on the button itself stays.
     pressed();
     // Terminal is the prompt cards' terminal-view-open (the keyboard goes into the terminal, its leave key said); the chat's place is kept first, as the chat hides
     bar.addEventListener('click', e => { const c = document.getElementById('live-history-messages'); if (e.target.closest('[data-on-click="terminal-view-open"]') && c) kept = { sid: state.currentSession?.session_id, top: c.scrollTop, pinned: state.autoScroll }; });
