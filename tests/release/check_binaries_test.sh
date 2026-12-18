@@ -57,4 +57,23 @@ git checkout -q -f "$base"
 # fat 64 and byte-swapped universal headers
 printf '\xca\xfe\xba\xbf\x00' > fat64; git add -A; git commit -qm fat64
 expect "a 64-bit universal Mach-O program is refused" 1
+# the test-branch map has its own cap (#27796): it passes under 12 MB; over it, or any other path of the same size, is refused, and the
+# allowlist does not lift the cap; a program under its name is still refused
+fill() { mkdir -p "$(dirname "$2")"; head -c "$1" /dev/zero | tr '\0' ' ' > "$2"; git add -A; git commit -qm fill; } # bytes path (expect resets the tree, folders too)
+git reset -q --hard "$base"
+fill 10400000 tests/frontend/cdp_file_map.json
+expect "the test-branch map under its 12 MB cap passes" 0
+fill 13000000 tests/frontend/cdp_file_map.json
+expect "the test-branch map over its 12 MB cap is refused" 1
+fill 10400000 tests/frontend/other_map.json
+expect "another 10 MB file is refused (the cap is for that one path)" 1
+fill 10400000 frontend/cdp_file_map.json
+expect "the same file name under another folder is refused" 1
+printf '# test list\ntests/frontend/cdp_file_map.json\n' > "$T.allow"
+fill 13000000 tests/frontend/cdp_file_map.json
+got=0; CORAL_BINARY_ALLOWLIST="$T.allow" python3 -I "$chk" "$base" HEAD >/dev/null 2>&1 || got=1
+[ "$got" = 1 ] && echo "PASS the allowlist does not lift the map's cap" || { echo "FAIL the allowlist lifted the map's cap"; fail=1; }
+rm -f "$T.allow"; git reset -q --hard "$base"
+mkdir -p tests/frontend; printf '\x7fELF\x02\x01' > tests/frontend/cdp_file_map.json; git add -A; git commit -qm mapelf
+expect "a program under the map's name is refused" 1
 exit "$fail"

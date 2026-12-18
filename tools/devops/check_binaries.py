@@ -5,13 +5,23 @@ A built program carries the build machine's paths and account name in its build 
 public repository, and it stays in the history. In every commit of BASE..TIP (each one on its own, so a program added and removed again is still found), every file added or changed must be at most 5 MB and must
 not start with an ELF, Mach-O or PE (MZ) header, unless the path is listed in tools/devops/binary-allowlist.txt (a file that is
 already in the tree on purpose, an icon: the allowlist lifts the SIZE limit only, a program is refused under any path). --tree REF lists what REF holds that would be refused (how the allowlist
-is made). Exits 1 and names every offender; the check has no override, a new allowed path is an edit to the allowlist, reviewed.
+is made). A path in CAPS below has its own size limit instead of 5 MB, and the allowlist does not lift it: the file is meant to be there, but it may not
+grow unnoticed (the test-branch map, #27796). Exits 1 and names every offender; the check has no override, a new allowed path is an edit to the allowlist, reviewed.
 """
 import os
 import subprocess
 import sys
 
 MAX = 5 * 1024 * 1024
+# Exact paths with their own size cap (a reviewed edit, like the allowlist). The cap replaces the 5 MB limit for that one path only.
+CAPS = {
+    # tools/devops/test-branch.sh's file-to-suite map, regenerated about once a release (#27659); it was 9.9 MB when it landed.
+    "tests/frontend/cdp_file_map.json": 12 * 1024 * 1024,
+}
+
+
+def limit(path):
+    return CAPS.get(path, MAX)
 MAGICS = {b"\x7fELF": "ELF", b"\xcf\xfa\xed\xfe": "Mach-O", b"\xce\xfa\xed\xfe": "Mach-O", b"\xfe\xed\xfa\xcf": "Mach-O",
           b"\xfe\xed\xfa\xce": "Mach-O", b"\xca\xfe\xba\xbe": "Mach-O universal", b"\xca\xfe\xba\xbf": "Mach-O universal",
           b"\xbe\xba\xfe\xca": "Mach-O universal", b"\xbf\xba\xfe\xca": "Mach-O universal"}
@@ -43,7 +53,7 @@ def inspect(entries):
     if not entries:
         return []
     sizes = git("cat-file", "--batch-check", stdin="".join(sha + "\n" for _, sha in entries).encode()).decode().splitlines()
-    small = [(p, sha) for (p, sha), line in zip(entries, sizes) if int(line.split()[2]) <= MAX]
+    small = [(p, sha) for (p, sha), line in zip(entries, sizes) if int(line.split()[2]) <= limit(p)]
     heads = {}
     if small:
         out = git("cat-file", "--batch", stdin="".join(sha + "\n" for _, sha in small).encode())
@@ -56,15 +66,15 @@ def inspect(entries):
     bad = []
     for (path, sha), line in zip(entries, sizes):
         size = int(line.split()[2])
-        big = size > MAX
+        big = size > limit(path)
         k = kind(heads.get(sha, b""))
         why = []
         if big:
-            why.append("%.1f MB" % (size / 1048576))
+            why.append("%.1f MB" % (size / 1048576) + (", over its cap of %d MB" % (CAPS[path] // 1048576) if path in CAPS else ""))
         if k:
             why.append(k + " program")
         if why:
-            bad.append((path, ", ".join(why), big and not k))
+            bad.append((path, ", ".join(why), big and not k and path not in CAPS))  # a capped path's limit is not lifted by the allowlist
     return bad
 
 
@@ -101,7 +111,7 @@ def main(argv):
     if bad:
         print("check_binaries: %d file(s) refused: a built program carries this machine's paths and account name; a big file bloats the repository forever (#5444)" % len(bad), file=sys.stderr)
         return 1
-    print("check_binaries: %d changed file(s), none over 5 MB, no ELF, Mach-O or PE" % len(entries))
+    print("check_binaries: %d changed file(s), none over 5 MB (or its own cap), no ELF, Mach-O or PE" % len(entries))
     return 0
 
 
