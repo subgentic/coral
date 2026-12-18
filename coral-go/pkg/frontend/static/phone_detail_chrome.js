@@ -12,6 +12,9 @@ function sync() {
     document.body.classList.toggle('phone-detail-active', detail);
 }
 function schedule() { if (!queued) { queued = true; requestAnimationFrame(sync); } }
-new MutationObserver(schedule).observe(document.body, {childList:true,subtree:true,attributes:true,attributeFilter:['hidden','style']});
+// A change that adds, removes, hides or shows none of the elements sync reads (or a box holding one) cannot change its answer: the Inbox Goals list redrawing its rows ran sync's four page-wide searches on each read (task #27652)
+const READS = '.goal-main, .goal-review-desk-title, #goals-detail-title, .team-task-page, .goal-phone-action, .goal-detail-head, .goals-close, .goals-reopen, .goals-start, .task-jump-btn';
+const matters = n => n.nodeType === 1 && (n.matches(READS) || !!n.querySelector(READS));
+new MutationObserver(records => { if (records.some(r => r.type === 'attributes' ? matters(r.target) : [...r.addedNodes].some(matters) || [...r.removedNodes].some(matters))) schedule(); }).observe(document.body, {childList:true,subtree:true,attributes:true,attributeFilter:['hidden','style']});
 window.addEventListener('resize', schedule);
 schedule();
