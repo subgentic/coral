@@ -26,4 +26,11 @@ await ev(`(()=>{const d=document.querySelector('details.chat-team-instructions')
 assert.equal(await ev(`document.querySelector('details.chat-team-instructions pre').textContent`),instructions);
 if(process.env.CORAL_CHAT_SHOTS)require('node:fs').writeFileSync(process.env.CORAL_CHAT_SHOTS+'/expanded.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
 console.log('PASS phone team instructions, latest opening and the jump button over the chat');
+// task #28054 (agy walk #28041 finding 6): Antigravity has no system prompt, so its first turn is the whole launch text: Coral's protocol first, then the board prompt and the start message. It folds the same way, not drawn as the person's message.
+const agyFirst='# Coral Agent Protocol\n\nYou are operating inside **Coral**, a multi-agent orchestration system.\n\n'+('Board posts: start with a one-line summary, then numbered points.\n'.repeat(40))+'\n'+instructions+'\n\nIMPORTANT: You were automatically joined to message board "fixture". Do NOT run coral-board join. Introduce yourself, then STOP and wait.';
+await ev(`(()=>{window.__m.add('agyteam','i',3,{sleeping:false,agent_type:'agy'});const a=window.__m.agents['agyteam-id'];a.msgs[0]={type:'user',content:${JSON.stringify(agyFirst)}};window.selectLiveSession('agyteam','agy','agyteam-id','local');return true})()`);
+await waitFor(`document.getElementById('live-history-messages').textContent.includes('Coral Agent Protocol')`,'the agy chat drawn',10000);
+const agy=await ev(`(()=>{const c=document.getElementById('live-history-messages'),d=c.querySelector('details.chat-team-instructions'),mine=[...c.querySelectorAll('.chat-bubble')].filter(b=>!b.closest('details')&&b.textContent.includes('Coral Agent Protocol')).length;return{folded:!!d&&!d.open,label:d?.querySelector('summary')?.textContent,starts:(d?.querySelector('pre')?.textContent||'').slice(0,22),mine}})()`);
+assert.deepEqual(agy,{folded:true,label:'Team instructions',starts:'# Coral Agent Protocol',mine:0},'an Antigravity first turn (protocol, board prompt, start message) folds into Team instructions, never a bubble of the person\'s own: '+JSON.stringify(agy));
+console.log('PASS an Antigravity first turn with the protocol folds into Team instructions');
 }finally{await client.close()}})().catch(e=>{console.error(e);process.exitCode=1});
