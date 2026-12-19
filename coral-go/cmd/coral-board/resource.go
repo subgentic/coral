@@ -762,7 +762,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			fmt.Printf("%s: the run never started on %s (nothing moved for %s, see above): it was stopped and the slot is given back, so the next run can go there\n", plainText(name), plainText(machine), remoteStartWithin.Round(time.Second))
 		}
 	} else {
-		code = heavyRunLocal(runCtx, command, handEnv, runLimit(command, limit))
+		code = heavyRunLocalWithPrelude(runCtx, preludeOf(box), command, handEnv, runLimit(command, limit))
 	}
 	wasLost := false
 	select {

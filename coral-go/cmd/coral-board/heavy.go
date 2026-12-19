@@ -289,6 +289,18 @@ func heavyRenewEvery(lease time.Duration) time.Duration {
 
 // heavyRunLocal runs the command here, in this folder, with this environment: the pool gave this machine.
 // At limit its whole process group is killed (never another process) and it returns runLimitExit (#25459).
+// heavyRunLocalWithPrelude runs the box's setup line (the Operator's prelude, #27918) before a run on this computer, as the other computer's wrapper does for a remote one: a prelude that fails means the box cannot run anything, so the command does not start and the code is heavy.ExitSetupFailed. Without a prelude it is heavyRunLocal.
+func heavyRunLocalWithPrelude(ctx context.Context, prelude, command string, env map[string]string, limit time.Duration) int {
+	if prelude == "" {
+		return heavyRunLocal(ctx, command, env, limit)
+	}
+	if code := heavyRunLocal(ctx, prelude, env, limit); code != 0 {
+		fmt.Fprintf(os.Stderr, "[heavy] the box's prelude failed (exit %d): the command was not started and the slot is given back\n", code)
+		return heavy.ExitSetupFailed
+	}
+	return heavyRunLocal(ctx, prelude+"\n"+command, env, limit)
+}
+
 func heavyRunLocal(ctx context.Context, command string, env map[string]string, limit time.Duration) int {
 	runCtx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
