@@ -133,8 +133,7 @@
  body:not(.popout-mode) #live-session-view.phone-team-chat [data-phone-team-roster], body:not(.popout-mode) #live-session-view.phone-team-chat #phone-team-chat-identity .phone-team-avatar { display: none; } /* the name (it opens the same roster sheet) takes the room */
 }
 @media (max-width: 639px) {
- body:not(.popout-mode) #live-session-view.phone-team-chat #agent-live-slot .agent-live-go { box-sizing: border-box; width: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); max-width: var(--control-touch-height, 44px); padding: 0; justify-content: center; } /* the lead's header shows Go live as its dot; the word stays for screen readers */
- body:not(.popout-mode) #live-session-view.phone-team-chat #agent-live-slot .agent-live-go > span:not(.agent-live-dot) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ body:not(.popout-mode) #live-session-view.phone-team-chat #agent-live-slot .agent-live-go { box-sizing: border-box; width: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); max-width: var(--control-touch-height, 44px); padding: 0; justify-content: center; } /* the lead's header: Go live is an icon (task #27994), its name in its aria-label */
 }
 @media (max-width: 639px) {
  body:not(.popout-mode) #live-session-view.phone-team-chat .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { flex: 1 1 0; max-width: none; } /* the name takes all the room between Back and the buttons */

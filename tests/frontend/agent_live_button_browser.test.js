@@ -68,6 +68,12 @@ const FAKE = `(() => {
     const text = sel => ev(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); return n ? n.textContent.replace(/\\s+/g, ' ').trim() : null; })()`);
     const click = async sel => { await waitFor(`!!document.querySelector(${JSON.stringify(sel)}) && !document.querySelector(${JSON.stringify(sel)}).disabled`, `enabled ${sel}`); await ev(`document.querySelector(${JSON.stringify(sel)}).click(); true`); };
     const fill = (sel, v) => ev(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input')); return true; })()`);
+    // The Live entry as an icon (task #27994): its tag, name, title, the icon and its centre (hollow off, filled live, bars paused), and its box the size of a neighbouring header icon button.
+    const liveIcon = sel => `(() => { const n = document.querySelector('#agent-live-slot ${sel}'); if (!n) return null; const r = n.getBoundingClientRect();
+        const near = [...document.querySelectorAll('.terminal-header-actions .terminal-header-btn.btn-icon')].find(b => !b.closest('#agent-live-slot') && b.getClientRects().length > 0);
+        const nr = near?.getBoundingClientRect(); const c = n.querySelector('svg .agent-live-icon-centre');
+        return { tag: n.tagName, label: n.getAttribute('aria-label'), title: n.title, svg: !!n.querySelector('svg'), centre: n.querySelector('.agent-live-icon-pause') ? 'pause' : c ? (c.getAttribute('fill') === 'none' ? 'none' : 'filled') : null,
+            sameAsNeighbour: !!nr && Math.abs(nr.width - r.width) <= 1 && Math.abs(nr.height - r.height) <= 1, quiet: n.classList.contains('btn-quiet') && n.classList.contains('btn-icon') }; })()`;
     const noEmailOutsidePage = async label => {
         const out = await ev(`(() => { const page = document.querySelector('dialog.alp'); const outside = [...document.body.querySelectorAll('*')].filter(n => !page || !page.contains(n)).filter(n => n.children.length === 0 && /@example\\.com/.test(n.textContent)); const attrs = [...document.querySelectorAll('[title],[aria-label]')].filter(n => /@example\.com/.test((n.title || '') + (n.getAttribute('aria-label') || ''))); return { outside: outside.map(n => n.textContent), attrs: attrs.length, title: /@/.test(document.title) }; })()`);
         assert.deepEqual(out, { outside: [], attrs: 0, title: false }, `${label}: no email outside the Live page, in a title or an aria-label`);
@@ -114,10 +120,11 @@ const FAKE = `(() => {
                 window.__rh.updateHeaderContext(window.__rs.currentSession);
             })()`);
 
-            // 1. The header, not live: "Go live" with an empty ring, in view without opening a menu.
+            // 1. The header, not live: Go live, in view without opening a menu. Task #27994 (the Operator: "Go live should probably just be an icon here"): an icon button the size and style of
+            // its neighbours, its name in its aria-label and title, no words on it.
             await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-go')`, 'Go live in the header');
-            assert.equal(await text('#agent-live-slot'), 'Go live');
-            assert.equal(await ev(`!!document.querySelector('#agent-live-slot .agent-live-dot-off')`), true, 'empty ring while off');
+            assert.equal(await text('#agent-live-slot'), '', `${tag}: no words on the Live entry`);
+            assert.deepEqual(await ev(liveIcon('.agent-live-go')), { tag: 'BUTTON', label: 'Go live: share a read-only view of Lead Developer', title: 'Go live', svg: true, centre: 'none', sameAsNeighbour: true, quiet: true }, `${tag}: Go live is an icon like its neighbours`);
             const box = await ev(`(() => { const r = document.querySelector('.agent-live-go').getBoundingClientRect(); return { w: r.width, h: r.height, right: r.right, top: !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.agent-live-go') }; })()`);
             assert.ok(box.w > 0 && box.right <= width && box.top, `${tag}: Go live is visible and reachable: ${JSON.stringify(box)}`);
             if (width === 390) assert.ok(box.h >= 44, `${tag}: a 44px target on a phone`);
@@ -185,6 +192,8 @@ const FAKE = `(() => {
             assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-card .alp-acts button')].map(b => b.textContent)`), ['Stop sharing now', 'Pause'], 'Stop and Pause (no copy link until the Hub page exists)');
             assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-vrow .alp-watched')].map(n => n.textContent)`), ['named last time'], 'no per-person watch time: the Hub rows carry none');
             await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-chip') && /Stop sharing/.test(document.querySelector('#agent-live-slot').textContent)`, 'header Live + Stop sharing');
+            assert.deepEqual(await ev(liveIcon('.agent-live-chip')), { tag: 'BUTTON', label: 'Live: open the page', title: 'Live: open the page', svg: true, centre: 'filled', sameAsNeighbour: true, quiet: true }, `${tag}: Live is the same icon, its centre filled`);
+            assert.equal(await ev(`getComputedStyle(document.querySelector('#agent-live-slot .agent-live-chip')).color === getComputedStyle(document.querySelector('#agent-live-slot .agent-live-stop')).color`), true, `${tag}: Live is in the live colour without a hover`);
             if (width === 390) await phoneSizes('Live + Stop sharing');
             await shot(`live-6-live-page-${tag}`);
 
@@ -223,7 +232,8 @@ const FAKE = `(() => {
             await click('#agent-live-slot .agent-live-chip');
             await click('.alp-pause');
             await waitFor(`!!document.querySelector('.alp-card-warn')`, 'paused card');
-            await waitFor(`/Live paused/.test(document.querySelector('#agent-live-slot').textContent)`, 'header paused');
+            await waitFor(`document.querySelector('#agent-live-slot .agent-live-chip-paused')?.getAttribute('aria-label') === 'Live paused'`, 'header paused');
+            assert.deepEqual(await ev(liveIcon('.agent-live-chip-paused')), { tag: 'SPAN', label: 'Live paused', title: 'Live paused', svg: true, centre: 'pause', sameAsNeighbour: true, quiet: true }, `${tag}: Live paused is a mark, Review beside it`);
             await shot(`live-9-paused-${tag}`);
             await ev(`document.querySelector('dialog.alp').close(); true`);
             await shot(`live-9b-header-paused-${tag}`);
@@ -306,7 +316,7 @@ const FAKE = `(() => {
 
             // 16. Live there, opened from a phone or another computer through Coral Hub: Live and Stop only (task #25887's Stop, task #25896's read). Go live, the page and the viewers stay at that computer.
             await ev(`window.__lh.links[window.__lh.links.length - 1].state = 'live'; window.__lh.calls = []; window.__lh.remote = []; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: 'https://other.example:8420' }); true`);
-            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-stop') && /^Live/.test(document.querySelector('#agent-live-slot .agent-live-chip')?.textContent || '')`, 'remote Live + Stop');
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-stop') && document.querySelector('#agent-live-slot .agent-live-chip')?.getAttribute('aria-label') === 'Live'`, 'remote Live + Stop');
             assert.equal(await ev(`document.querySelector('#agent-live-slot .agent-live-chip').tagName`), 'SPAN', 'the Live mark opens nothing from there');
             assert.equal(await ev(`!!document.querySelector('#agent-live-slot .agent-live-go, #agent-live-slot .agent-live-review')`), false, 'no Go live or Review from there');
             await shot(`live-16-remote-stop-${tag}`);

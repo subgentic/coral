@@ -1,5 +1,5 @@
-/* One-agent Coral Live in the agent header (task #25884, the approved mock of task #25840): "Go live" with an empty ring while off, a red "Live" mark and "Stop sharing" while live, "Live paused" and
- * "Review" while paused. Only at this computer: for an agent on another computer (through the self-hosted hub or Coral Hub) nothing of Go live shows, only a link live there (task #26582). Stop has no "are you sure". Nothing here ever shows an email: the header says
+/* One-agent Coral Live in the agent header (task #25884, the approved mock of task #25840): Go live while off, a red Live mark and "Stop sharing" while live, a Live paused mark and
+ * "Review" while paused; the state is an icon like the header's others (task #27994). Only at this computer: for an agent on another computer (through the self-hosted hub or Coral Hub) nothing of Go live shows, only a link live there (task #26582). Stop has no "are you sure". Nothing here ever shows an email: the header says
  * only the state. The page itself (who can watch, the preview, the box) is agent_live_page.js. */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
@@ -22,7 +22,28 @@ function hideSlot(slot) {
     if (!slot.hidden) slot.hidden = true;
     if (slot.hasChildNodes()) slot.replaceChildren();
 }
-const ring = on => el('i', on ? 'agent-live-dot' : 'agent-live-dot agent-live-dot-off');
+// The header shows Live's state as an icon like its neighbours (task #27994, the Operator: "Go live should probably just be an icon here"): a broadcast mark, its centre hollow while off,
+// filled in the live colour while live, two pause bars in the warning colour while paused. An action that must be read (Stop sharing, Review) keeps its words.
+const SVG = 'http://www.w3.org/2000/svg';
+function liveIcon(state) {
+    const svg = document.createElementNS(SVG, 'svg');
+    for (const [k, v] of Object.entries({ width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    svg.setAttribute('class', 'agent-live-icon');
+    const add = (tag, attrs) => { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); svg.append(n); return n; };
+    add('path', { d: 'M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8' });
+    if (state === 'paused') add('path', { d: 'M10.75 10.25v3.5M13.25 10.25v3.5', class: 'agent-live-icon-pause' });
+    else add('circle', { cx: 12, cy: 12, r: state === 'live' ? 2.5 : 2, fill: state === 'live' ? 'currentColor' : 'none', class: 'agent-live-icon-centre' });
+    return svg;
+}
+const ICON_BTN = 'btn btn-quiet btn-icon btn-xs terminal-header-btn';
+/** The state as a header icon: a button that opens the page, or (from another computer, or paused beside its Review) a mark that only says the state. */
+function liveMark(state, { button = false, label }) {
+    const n = el(button ? 'button' : 'span', `${ICON_BTN} agent-live-chip${state === 'paused' ? ' agent-live-chip-paused' : ' agent-live-on'}`);
+    if (button) n.type = 'button'; else n.setAttribute('role', 'img');
+    n.setAttribute('aria-label', label); n.title = label;
+    n.append(liveIcon(state));
+    return n;
+}
 
 /** The line under the header: why Go live is off, or what Stop did. `kind` 'why' or 'ok'. */
 function say(text, kind = 'why') {
@@ -113,7 +134,7 @@ async function paint(slot, t, link, { off, remote = false }) {
     const open = () => importOnce('./agent_live_page.js').then(m => m.openLivePage(t, shown));
     slot.replaceChildren();
     if (remote && link) { // from a phone or another computer: the state, and Stop; nothing else of Live works from there
-        const chip = el('span', link.state === 'paused' ? 'chip agent-live-chip agent-live-chip-paused' : 'chip agent-live-chip'); if (link.state !== 'paused') chip.append(ring(true)); chip.append(el('span', '', link.state === 'paused' ? 'Live paused' : 'Live'));
+        const chip = liveMark(link.state === 'paused' ? 'paused' : 'live', { label: link.state === 'paused' ? 'Live paused' : 'Live' });
         const stop = el('button', 'btn btn-xs terminal-header-btn agent-live-stop', 'Stop sharing'); stop.type = 'button'; stop.setAttribute('aria-label', 'Stop sharing');
         stop.onclick = async () => {
             stop.disabled = true;
@@ -123,8 +144,7 @@ async function paint(slot, t, link, { off, remote = false }) {
         slot.append(chip, stop); slot.hidden = false; return;
     }
     if (link?.state === 'live') {
-        const chip = el('button', 'chip agent-live-chip'); chip.type = 'button'; chip.append(ring(true), el('span', '', 'Live'));
-        chip.title = 'Live: open the page'; chip.onclick = open;
+        const chip = liveMark('live', { button: true, label: 'Live: open the page' }); chip.onclick = open;
         const stop = el('button', 'btn btn-xs terminal-header-btn agent-live-stop', 'Stop sharing'); stop.type = 'button'; stop.setAttribute('aria-label', 'Stop sharing');
         stop.onclick = async () => {
             stop.disabled = true;
@@ -134,13 +154,13 @@ async function paint(slot, t, link, { off, remote = false }) {
         };
         slot.append(chip, stop);
     } else if (link?.state === 'paused') {
-        const chip = el('span', 'chip agent-live-chip agent-live-chip-paused', 'Live paused');
+        const chip = liveMark('paused', { label: 'Live paused' });
         const review = el('button', 'btn btn-xs terminal-header-btn agent-live-review', 'Review'); review.type = 'button'; review.onclick = open;
         slot.append(chip, review);
     } else {
-        const go = el('button', 'btn btn-xs terminal-header-btn agent-live-go'); go.type = 'button'; go.append(ring(false), el('span', '', 'Go live'));
+        const go = el('button', `${ICON_BTN} agent-live-go`); go.type = 'button'; go.append(liveIcon('off'));
         go.disabled = off;
-        go.setAttribute('aria-label', `Go live: share a read-only view of ${t.key}`);
+        go.setAttribute('aria-label', `Go live: share a read-only view of ${t.key}`); go.title = 'Go live';
         go.onclick = open;
         slot.append(go);
     }
