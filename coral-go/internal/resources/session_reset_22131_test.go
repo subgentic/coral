@@ -65,3 +65,22 @@ func TestASessionResetKeepsAPlaceInLineWhoseRunStillWaits(t *testing.T) {
 	g.h.SessionEnded("s-a")
 	assert.Empty(t, g.queue())
 }
+
+// #27896: the agent's entry carries the hook's plain claim AND a live `claim --run`. A compaction kept the hold for the run but left the plain claim on it, so the run's end (ReleaseRun) kept the entry for a claim
+// nobody would release: #47112 held an epoch-go slot 29 minutes after its run ended. The plain claim now goes with the session; the run's end gives the slot back.
+func TestARunsEndFreesTheSlotAfterACompactionDuringIt(t *testing.T) {
+	alive := map[int]bool{4242: true}
+	g := newHookRig(t, func(o *Options) { o.PidAlive = func(pid int) bool { return alive[pid] } })
+	ctx := context.Background()
+	_, err := g.m.Claim(ctx, "mac-heavy", "Agent A", "by hand") // the plain claim (Base) on the entry
+	require.NoError(t, err)
+	_, err = g.m.ClaimRun(ctx, "mac-heavy", "Agent A", "go test", "run-1", 4242) // the run joins the same entry
+	require.NoError(t, err)
+	g.h.BindHand("s-a", "Agent A", "mac-heavy", []string{"call-1"}, 0, 0)
+
+	g.h.SessionEnded("s-a") // the compaction mid-run
+	assert.Equal(t, []string{"Agent A"}, g.holders(), "the run still runs: its slot stays")
+
+	require.NoError(t, g.m.Queue().ReleaseRun("mac-heavy", "Agent A", "run-1")) // the run ends
+	assert.Empty(t, g.holders(), "the run ended and nothing else stands on the entry: the slot is free")
+}
