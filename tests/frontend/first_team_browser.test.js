@@ -340,7 +340,8 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         const guideData = await ev(`Promise.all([import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)), import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true))]).then(() => import(${S} + 'inbox_reviews.js')).then(m => m.reviewItems().filter(r => /getting-started/.test(r.name || '')).map(r => ({ name: r.name, tags: r.tags })))`);
         const after = () => ev(`({ guide: !!${guideRow}, coralMade: !(${noCoral}), rows: [...document.querySelectorAll('#group-table-view .nl-row')].map(r => (r.dataset.needsKey || '') + ' | ' + r.innerText.slice(0, 70)) })`);
         check(guideData.length === 0, 'after a reload the server does not send the dismissed guide for review again: ' + JSON.stringify(guideData));
-        check(await waitFor(`!${guideRow} && ${noCoral}`, 'the list drawn from that read', 8000).then(() => true, () => false), 'after a reload the dismissed guide does not come back, and nothing Coral-made takes its place: ' + JSON.stringify(await after()));
+        await needs(); // Needs you drawn again from those reads: openInboxGroup draws the list (openGroupTable, then markReady('inboxListDrawn')) before it resolves, so the check below reads that draw, not a poll that can pass before it (QA Reviewer 2 on task #28064)
+        check(await ev(`!${guideRow} && ${noCoral}`), 'after a reload the dismissed guide does not come back, and nothing Coral-made takes its place: ' + JSON.stringify(await after()));
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS first open: one item, one click, the Orchestrator\'s chat');
     } finally {
