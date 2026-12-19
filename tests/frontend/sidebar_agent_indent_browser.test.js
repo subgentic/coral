@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
+const { openTeams } = require('./helpers/teams_keyboard_setup');
 const BASE = require('./test_base').BASE;
 const { framesJs } = require('./helpers/wait');
 
@@ -43,6 +44,21 @@ const { framesJs } = require('./helpers/wait');
             assert.ok(g.sleeping.length >= 1 && g.sleeping.every(x => near(x, g.team + STEP)) && g.moon.every(x => near(x, g.chevron + STEP)), `${at}: the sleeping-agents line's words line up with the names, its moon under the chevron` + say);
         }
         await ev(`localStorage.removeItem('coral-sidebar-width'); true`);
+        // The Teams view at 1280 (task #27879, Operator: the heading carets start at the team name, not in the gutter): the agent names stay 3 px in from the team name, a heading's caret
+        // starts at the team name and its words after the 8 px caret and 6 px gap; the Agents view above keeps its caretless heads at the names.
+        await Emulation.setTouchEmulationEnabled({ enabled: false }); // the 700 px pass above left touch on: these are mouse rows
+        await openTeams({ client, Page, Emulation, ev, waitFor, PRELOAD, install });
+        await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-agents .status-head-toggle .status-caret')`, 'teams: an open team with its headings', 8000);
+        await ev(framesJs(3));
+        const tv = await ev(`[...document.querySelectorAll('#live-sessions-list .desktop-team-row')].filter(r => r.querySelector('.desktop-team-agents')).map(row => { const x = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; }, team = x(row.querySelector('.desktop-team-head strong'));
+            return { team, names: [...row.querySelectorAll('.desktop-team-agents .session-group-item')].filter(e => e.getClientRects().length).map(e => x(e.querySelector('.session-label-name, .sln-head')) - team), carets: [...row.querySelectorAll('.status-head-toggle .status-caret')].map(c => c.getBoundingClientRect().left - team), heads: [...row.querySelectorAll('.status-head-toggle .status-name')].map(n => x(n) - team) }; })`);
+        const near = (a, b, by = 1) => Math.abs(a - b) <= by, say = ' ' + JSON.stringify(tv);
+        assert.ok(tv.length >= 1 && tv.every(t => t.names.length >= 1 && t.carets.length >= 1), 'teams: open teams with rows and headings' + say);
+        for (const t of tv) {
+            assert.ok(t.names.every(d => near(d, 3)), 'teams: the agent names stay 3 px in from the team name' + say);
+            assert.ok(t.carets.every(d => near(d, 0, 0.5)), 'teams: each heading caret starts at the team name' + say);
+            assert.ok(t.heads.every(d => near(d, 14)), 'teams: each heading word starts after the caret and its gap, 14 px in' + say);
+        }
         console.log('PASS agent rows are indented one small step past the team name');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
