@@ -5,12 +5,12 @@ import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
 import { escapeAttr, escapeHtml } from './html_escape.js';
 import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_base.js';
-import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity, sessionStateInfo, SESSION_STATES } from './session_state.js';
+import { sessionGoalText, resolveSessionIdentity, sessionStateInfo, SESSION_STATES } from './session_state.js';
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { agentRowMark, inView } from './session_rows.js';
 
-// A team row's second line (task #27173): the newest message any of its agents sent or was sent (last_message of the live rows, which a computer reached through the Hub carries too), else the lead's goal.
+// The phone chat header and roster use the same count rules as the list.
 let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
 function activityReady() {
     const activity = loadedModule('./team_activity.js');
@@ -73,7 +73,6 @@ function collect() {
         t.needs = loadedModule('./inbox_sidebar.js')?.teamBlockedCount(t.key) ?? (loadedModule('./operator_asks.js')?.operatorAsks() || []).filter(a => a.board === t.board && normServer(a.server) === normServer(t.server)).length;
         t.items = Math.max(t.needs, attention.get(t.key)?.value || 0);
         t.firstReviewName = attention.get(t.key)?.firstReviewName || '';
-        t.unread = t.agents.reduce((n,s) => n + sessionUnreadCount(s), 0);
     }
 }
 const pulse = t => teamActivityText ? teamActivityText(t, t.needs, true) : 'Loading counts…';
