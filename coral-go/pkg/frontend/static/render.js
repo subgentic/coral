@@ -3,6 +3,7 @@
 // Load order only (#4996): the imports below with no names are loaded for what the module registers at load, in the order this module imported them before the split (the startup-sequence golden records it).
 import './model_labels.js';
 import { importOnce, loadedModule } from './import_once.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { state } from './state.js';
 import { refreshGoalCardSoon } from './launch_cards.js';
 import './settings_lists.js';
@@ -512,7 +513,7 @@ registerActions({
     'session-open': (el, event) => {
         const sid = textOf(el.dataset.sessionId) || '';
         const name = textOf(el.dataset.name), type = tokenOf(el.dataset.agentType), c = state.currentSession;
-        if (sid && c?.type === 'live' && c.session_id === sid && c.server === normServer(textOf(el.dataset.server)) && document.getElementById('live-session-view')?.getClientRects().length) return document.getElementById('command-input')?.focus(); // already open: re-entering rebuilt its chat (task #28003)
+        if (sid && c?.type === 'live' && c.session_id === sid && c.server === normServer(textOf(el.dataset.server)) && document.getElementById('live-session-view')?.getClientRects().length) { if (!isPhoneLayout()) document.getElementById('command-input')?.focus(); else if (event?.detail === 0) { const h = document.getElementById('session-name'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } return; } // already open: re-entering rebuilt its chat (task #28003)
         if (name && type) window.selectLiveSession(name, type, sid, textOf(el.dataset.server) || '', { pointer: !!event && event.detail > 0, focusChat: !!event && event.detail === 0 }); // a click puts the cursor in the composer; Enter on the row takes the keyboard to the chat too (the box, or the heading on a phone), not leaving it on the row for the next words to go into Search (#10410) (a mouse); Enter on the row leaves focus on it (#9794)
     },
     'history-open': el => { const sid = textOf(el.dataset.sessionId); if (sid) window.selectHistorySession(sid); },
