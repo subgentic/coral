@@ -3602,8 +3602,8 @@ li:has(> .row-btn:focus-visible) { outline: 2px solid var(--accent); outline-off
 #launch-agent-pick .launch-agent-opt { position: relative; border: 0; border-right: 1px solid var(--control-border); border-radius: 0; padding: 8px 16px; background: var(--bg-primary); min-height: 40px; display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: center; }
 #launch-agent-pick .launch-agent-opt:last-child { border-right: 0; }
 /* The providers are an even grid (#10079): equal columns in one row where they fit, two by two on a phone, one hairline between cells (the gap shows the group's own colour). */
-:is(#launch-agent-pick, .launch-agent-pick) .launch-agent-opt { border-right: 0; justify-content: center; }
-@media (max-width: 767px) { :is(#launch-agent-pick, .launch-agent-pick) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; width: 100%; max-width: none; } }
+:is(#launch-agent-pick, .launch-agent-pick:not(.acf-agent-pick)) .launch-agent-opt { border-right: 0; justify-content: center; }
+@media (max-width: 767px) { :is(#launch-agent-pick, .launch-agent-pick:not(.acf-agent-pick)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; width: 100%; max-width: none; } }
 /* A short screen (a phone turned sideways): the wizard's header and footer take less room, so the page between them is taller (#10079; step 2's Name was cut). */
 @media (max-height: 500px) {
     .sd-step-header { padding: 8px 16px 6px; }
@@ -3642,7 +3642,7 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
     .launch-recap { padding: 10px 16px 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* two lines at most, so large text leaves the body room */
     .launch-recap:has(.launch-recap-note) { -webkit-line-clamp: 4; } /* the recap and the line saying what the mode allows (#10000): the second line would cut it off */
     .sd-modal-content .launch-wizard > .modal-actions, .sd-modal-content.launch-wizard > .modal-actions { padding: 10px 16px 14px; }
-    .launch-agent-pick, .seg-group:not(.seg-cards) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .launch-agent-pick:not(.acf-agent-pick), .seg-group:not(.seg-cards) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
     #launch-agent-pick .launch-agent-opt:nth-child(2n) { border-right: 0; }
     #launch-agent-pick .launch-agent-opt { min-width: 0; min-height: var(--control-touch-height, 44px); white-space: normal; overflow-wrap: break-word; }
     #launch-agent-pick .launch-agent-opt:nth-child(-n+2) { border-bottom: 1px solid var(--control-border); }

@@ -30,13 +30,18 @@ export async function buildAgentPick({ group, form, server, implicitDefault }) {
     if (!group || !select) return;
     const token = (group._pickToken = (group._pickToken || 0) + 1);
     delete group.dataset.probed;
-    group.querySelectorAll('.launch-agent-opt').forEach(e => e.remove()); // the "Agent:" label stays
+    group.querySelectorAll('.launch-agent-opt, .launch-agent-unsupported').forEach(e => e.remove()); // the "Agent:" label stays
+    group._unsupportedNotes?.remove();
+    group._unsupportedNotes = null;
     const note = group.id === 'launch-agent-pick' ? document.getElementById('launch-codex-note') : null; // New Agent's own group only: Restart's does not toggle its note. Codex stops on Coral's hooks question the first time (hooks_review.js, #6409): said once, here, for this computer's Codex
-    const sync = () => { const v = ALIAS[select.value] || select.value; for (const r of group.querySelectorAll('input')) r.checked = r.value === v; if (note) { note.hidden = !(v === 'codex' && normServer(server) === LOCAL_SERVER); describeBy(note); } };
-    const describeBy = note => { // the agent radios (the group and each choice) are described by the note while it shows: a hidden note would still be read, so the link is only there then
-        const on = !note.hidden;
-        for (const el of [group, ...group.querySelectorAll('input')]) { if (on) el.setAttribute('aria-describedby', note.id); else el.removeAttribute('aria-describedby'); }
+    const describeBy = () => { // the agent radios (the group and each choice) are described by the Codex note while it shows, and the group also by any unsupported-provider note below it: a hidden note would still be read, so the link is only there then
+        const codexId = note && !note.hidden ? note.id : '';
+        const notesId = group._unsupportedNotes?.id || '';
+        const groupIds = [codexId, notesId].filter(Boolean).join(' ');
+        if (groupIds) group.setAttribute('aria-describedby', groupIds); else group.removeAttribute('aria-describedby');
+        for (const el of group.querySelectorAll('input')) { if (codexId) el.setAttribute('aria-describedby', codexId); else el.removeAttribute('aria-describedby'); }
     };
+    const sync = () => { const v = ALIAS[select.value] || select.value; for (const r of group.querySelectorAll('input')) r.checked = r.value === v; if (note) note.hidden = !(v === 'codex' && normServer(server) === LOCAL_SERVER); describeBy(); };
     const modelOwned = () => form?.dataset.acfModelDirty === 'true'; // a model the person typed or picked is theirs: a probe's answer must not move the provider under it and drop it (#16210)
     let chosen = false; // a person picked an agent here, or the select moved some other way: the probes' answers leave the selection alone
     const start = select.value;
@@ -64,17 +69,32 @@ export async function buildAgentPick({ group, form, server, implicitDefault }) {
     const res = await Promise.all(probes.map(p => Promise.race([p, new Promise(r => setTimeout(() => r({ found: null }), PROBE_MS))])));
     if (group._pickToken !== token || !group.isConnected) return; // another New Agent opened meanwhile
     const found = res.map(r => r.found);
-    TYPES.forEach(([type, label], i) => { // an agent this computer's OS does not offer is not a choice: no radio, no option in the select, and one line says why
+    const unsupported = [];
+    TYPES.forEach(([type], i) => { // an agent this computer's OS does not offer is not a choice: no radio, no option in the select, and one help line below the group says why (#27992)
         if (!res[i].why) return;
         labels.get(type).remove(); labels.delete(type);
         select.querySelector(`option[value="${type}"]`)?.remove();
-        const line = document.createElement('p'); line.className = 'launch-agent-unsupported settings-hint'; line.dataset.type = type; line.textContent = res[i].why; group.append(line);
+        unsupported.push([type, res[i].why]);
     });
     TYPES.forEach(([type], i) => {
         if (found[i] === false && labels.has(type)) { labels.get(type).querySelector('.launch-agent-missing').textContent = ' not installed'; labels.get(type).classList.add('has-mark'); }
     });
     const order = TYPES.map((_, i) => i).filter(i => labels.has(TYPES[i][0])).sort((a, b) => (found[b] === true) - (found[a] === true) || a - b); // installed first, then the rest as they were
     if (!chosen && !group.contains(document.activeElement)) for (const i of order) group.append(labels.get(TYPES[i][0])); // moving a label would drop the keyboard from it: only when nobody is on the group
+    if (unsupported.length) {
+        const notes = document.createElement('div');
+        notes.className = 'launch-agent-notes';
+        notes.id = group.id ? `${group.id}-notes` : `launch-agent-notes-${token}`;
+        for (const [type, why] of unsupported) {
+            const line = document.createElement('p');
+            line.className = 'launch-agent-unsupported settings-hint';
+            line.dataset.type = type;
+            line.textContent = why;
+            notes.append(line);
+        }
+        group.after(notes);
+        group._unsupportedNotes = notes;
+    }
     // nothing was ever chosen and the built-in default is not here: start on the first agent that is
     if (!chosen && !modelOwned() && implicitDefault && (ALIAS[select.value] || select.value) === 'claude' && found[0] === false) {
         const first = order.find(i => found[i] === true);

@@ -46,7 +46,14 @@
 .provider-steps { margin: 4px 0 4px 20px; padding: 0; }
 .provider-panel .acf-model-refresh-text { display: none; }
 @media (min-width: 768px) and (pointer: fine) { .provider-panel .acf-model-refresh { width: auto; padding: 0 10px; gap: 6px; } .provider-panel .acf-model-refresh-text { display: inline; font-size: var(--fs-sm); } }
-.acf-agent-pick { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; background: none; border: 0; overflow: visible; } .acf-agent-pick .launch-agent-opt { border-right: 1px solid var(--control-border); } .acf-agent-pick .launch-agent-missing { white-space: nowrap; } /* Restart: six providers wrap to a second row; "not installed" is never squeezed or broken (#12253) */
+/* Restart: providers sit in an even grid of equal-size options (same left edge, tidy wrap, "not installed" never clipped); any unsupported-OS note sits below as muted help text (#12253, #27992) */
+.launch-agent-pick.acf-agent-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); grid-auto-flow: row; gap: 8px; width: 100%; max-width: none; margin: 2px 0 14px; background: none; border: 0; border-radius: 0; overflow: visible; }
+.launch-agent-pick.acf-agent-pick label.launch-agent-opt { justify-content: flex-start; width: 100%; box-sizing: border-box; min-width: 0; margin: 0; min-height: var(--control-height, 36px); }
+.acf-agent-pick .launch-agent-name, .acf-agent-pick .launch-agent-missing { white-space: nowrap; }
+@media (pointer: coarse), (max-width: 767px) { .launch-agent-pick.acf-agent-pick label.launch-agent-opt { min-height: var(--control-touch-height, 44px); } }
+.launch-agent-notes { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 14px; }
+.acf-agent-pick + .launch-agent-notes { margin-top: -6px; }
+.launch-agent-notes .launch-agent-unsupported { margin: 0; color: var(--text-secondary); font-size: var(--fs-base); line-height: var(--lh-body); }
 /* The Hub's first step of New agent and New team, 'Which computer?' (#15014): drawn by launch_dialog.js, which loads this when the step is shown (not in the start stylesheet). */
 #launch-step-computer > .modal-actions { bottom: 0; margin-bottom: 0; padding-bottom: 12px; } /* the sticky footer of the form steps sits 24 px below the edge (their dialog pads it): with the cards taller it cut Back's lower edge here (#16397) */
 .launch-computer-sub { margin: 0 0 12px; color: var(--text-secondary); font-size: var(--fs-base); }
