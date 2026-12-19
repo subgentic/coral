@@ -135,15 +135,9 @@ const { framesJs } = require('./helpers/wait');
         check('1280 desktop Teams: long team name truncates with ellipsis before count and tools', deskSelected.long.rest.overflow === 'hidden' && deskSelected.long.rest.ellipsis === 'ellipsis' && deskSelected.long.rest.truncated && deskSelected.long.rest.countVisible && deskSelected.long.rest.countRight <= deskSelected.long.rest.rowRight + 1 && deskSelected.long.open.truncated && deskSelected.long.open.countVisible && deskSelected.long.open.countRight <= deskSelected.long.open.toolsLeft + 1, JSON.stringify(deskSelected.long));
         check('1280 desktop Teams: no horizontal scroll', deskSelected.noHScroll, JSON.stringify(deskSelected));
 
-        // Desktop classic Agents view unchanged
-        await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'agents'); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-        await waitFor(`!document.querySelector('.desktop-team-row') && !!document.querySelector('#live-sessions-list .session-team-group > .board-card-header .group-name-text')`, 'desktop Agents view rendered', 4000);
-        const deskAgents = await ev(`(() => {
-            const h = document.querySelector('#live-sessions-list .session-team-group > .board-card-header .group-name-text');
-            const cs = getComputedStyle(h);
-            return { size: cs.fontSize, weight: cs.fontWeight };
-        })()`);
-        check('1280 desktop Agents view: team group header unchanged (14px / 600)', deskAgents.size === '14px' && deskAgents.weight === '600', JSON.stringify(deskAgents));
+        // A saved Agents preference cannot restore the removed desktop list.
+        await ev(`localStorage.setItem('coral-desktop-agent-view', 'agents'); T.render.renderLiveSessions(T.state.liveSessions); true`);
+        assert.ok(await ev(`!!document.querySelector('.desktop-team-row')`), 'desktop remains Teams after an old Agents preference');
 
         // 2. Phone Teams view at 390x844
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
