@@ -74,6 +74,10 @@ const RECORD = `(() => {
         const run = async (name, setup, calls) => {
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
             await ev(RECORD);
+            // Selection's one-shot width sync needs usable terminal columns.
+            // Make the fixture dependency ready before tracing, so a cold vendor
+            // download cannot miss both the 100 ms sync and ownership event.
+            await ev(`import((window.__coralStatic || '/static/') + 'vendor_loader.js').then(m => m.loadXterm()).then(() => true)`);
             // These harness agents have no real PTY. Their failed sockets would
             // retry on a timer while a slow resize settles; reconnect is not
             // selection. Keep the initial socket assertion, suppress only retries.
@@ -98,7 +102,12 @@ const RECORD = `(() => {
                 // #28099: the terminal's resize can start later than 900 ms under
                 // load. Require every golden request before accepting a quiet
                 // snapshot; missing required fetches still fail, never disappear.
-                await waitFor(`${JSON.stringify(expected)}.every(f => window.__traceRelevant(f) && window.__seen.fetches.includes(f)) && window.__seen.pending === 0`, `${name} / ${label}: expected selection requests complete`, 10000);
+                try {
+                    await waitFor(`${JSON.stringify(expected)}.every(f => window.__traceRelevant(f) && window.__seen.fetches.includes(f)) && window.__seen.pending === 0`, `${name} / ${label}: expected selection requests complete`, 10000);
+                } catch (error) {
+                    console.error('TRACE_WAIT_DIAG ' + JSON.stringify(await ev(`(async () => { const base = window.__coralStatic || '/static/', o = await import(base + 'ownership.js'), x = await import(base + 'xterm_renderer.js'), v = await import(base + 'vendor_loader.js'); return { missing: ${JSON.stringify(expected)}.filter(f => !window.__seen.fetches.includes(f)), pending: window.__seen.pending, owner: o.isInteractiveOwner(), group: o.ownershipSessionId(), cols: x.getTerminalCols(), xtermReady: v.xtermReady(), fit: T.state.settings.fit_pane_width }; })()`)));
+                    throw error;
+                }
                 const s = await waitStable(ev, SNAP, `${name} / ${label}: selection snapshot`, 300, { timeout: 10000 });
                 steps.push({ label, ...s });
             }
