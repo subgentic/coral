@@ -14,7 +14,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
-        for (const [width, view] of [[1280, 'teams'], [1280, 'agents'], [390, 'agents']]) {
+        for (const [width, view] of [[1280, 'teams'], [390, 'agents']]) {
             const mobile = width === 390, tag = view + '-' + width;
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });

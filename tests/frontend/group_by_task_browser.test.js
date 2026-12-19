@@ -1,3 +1,4 @@
+// #27886: the configurable Agents grouping remains on phone; desktop Teams task splits are covered by desktop_teams_row_layout.
 // #21685: Group by is three check boxes in the agent list's Display panel (Computer, Team, Task), all unticked until chosen, nesting computer, then team, then task. Task splits a scope into
 // On a task / No task from the live row's board_task (a row shows #id title, "queued" when the task has not started) and follows a task being assigned or finished. The Operator's approved mock v4.
 // Run against an isolated dev server, on the harness's stand-in agents and two computers.
@@ -15,7 +16,7 @@ const { connect } = require('./agent_view_harness');
  const task = (id, title, status = 'in_progress') => ({ id, title, status });
  try {
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-  for (const [width, mobile, listId, barId] of [[1280, false, 'live-sessions-list', 'agent-list-bar'], [390, true, 'mobile-agent-list', 'mobile-agent-list-bar']]) {
+  for (const [width, mobile, listId, barId] of [[390, true, 'mobile-agent-list', 'mobile-agent-list-bar']]) {
    await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile });
    await Emulation.setTouchEmulationEnabled({ enabled: mobile, maxTouchPoints: 5 });
    await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
