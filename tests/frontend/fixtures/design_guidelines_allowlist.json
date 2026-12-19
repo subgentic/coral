@@ -156,9 +156,7 @@
    "radius: 13px": 2,
    "radius: 20px": 1,
    "radius: 24px": 1,
-   "radius: 24px 24px 0 0": 1,
-   "radius: 7px": 1,
-   "radius: 9px": 1
+   "radius: 24px 24px 0 0": 1
   },
   "coral-go/pkg/frontend/static/css/pictures.css": {
    "height: .artifact-review-form textarea { min-height: 4.5em }": 1,
