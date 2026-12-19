@@ -92,7 +92,7 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         assert.equal(await ev(`document.querySelector('#live-sessions-list .desktop-team-fold').getAttribute('aria-expanded')`), 'false');
         assert.equal(await ev(`document.querySelectorAll('#live-sessions-list .desktop-team-agents .session-group-item').length`), 0, 'folded Teams hides its roster');
         await ev(`document.querySelector('#live-sessions-list .desktop-team-fold').focus(); true`);
-        for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+        for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
         await waitFor(`document.querySelector('#live-sessions-list .desktop-team-fold').getAttribute('aria-expanded') === 'true'`, 'Enter opens the desktop roster');
         assert.equal(await ev(`document.querySelectorAll('#live-sessions-list .desktop-team-agents .session-group-item').length`), 1, 'the member returns once');
         await shot('teams-desktop-1280');
@@ -195,7 +195,7 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         await click('#mobile-agent-list .status-workers-done button');
         for (const expected of ['false', 'true']) {
             await ev(`document.querySelector('#mobile-agent-list .status-workers-sum button').focus(); true`);
-            for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+            for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
             await waitFor(`document.querySelector('#mobile-agent-list .status-workers-sum button').getAttribute('aria-expanded') === '${expected}'`, 'Enter toggles the phone workers to ' + expected);
         }
         await shot('team-phone-390-sum-open');
