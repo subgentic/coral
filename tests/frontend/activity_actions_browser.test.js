@@ -9,6 +9,8 @@ const BASE = require('./test_base').BASE;
     const missing=[];
     try {
         await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+        // Set the saved choice before desktop Teams eagerly loads Inbox state (#27886).
+        await Page.addScriptToEvaluateOnNewDocument({source: `localStorage.setItem('coral-inbox-activity-filters', JSON.stringify({important:false}));`});
         for(const width of [1280,390]) {
             await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
             await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();
