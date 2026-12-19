@@ -485,6 +485,7 @@ export function syncNeedsInputCard(container, session) {
         ownPromptCards.add(el);
         el.addEventListener("focusin", () => { const key = cardFocusKey(el); if (key) _held = { sid: session.session_id, key, at: Date.now() }; }); // the answer the keyboard is on is kept for a card lifted out and drawn again (task #27975)
     }
+    let refocus = null; // the keyboard goes back on its answer once the card is in its place: placing the card moves it, and a moved element loses the keyboard
     if (el.dataset.key !== key && el._shape === shape && info.screen && info.screen.multi) {
         // Only a box's mark changed (a multi-select toggle): change it in place, so the control that has focus keeps it and the alert is not read out again.
         for (const o of info.screen.options || []) {
@@ -503,7 +504,7 @@ export function syncNeedsInputCard(container, session) {
         el.dataset.key = key; el._shape = shape;
         const focusKey = cardFocusKey(el) ?? (el.isConnected ? heldKey(session.session_id) : null); // a card element not in the page yet is focused once it is (below)
         el.innerHTML = needsInputHtml(info, session);
-        if (focusKey !== null) focusAfterCard(el, focusKey);
+        refocus = focusKey;
         const form = typing && el.querySelector(`.cni-text-form[data-n="${typing.n}"]`);
         if (form) {
             const input = form.querySelector("input.cni-text-input");
@@ -518,6 +519,7 @@ export function syncNeedsInputCard(container, session) {
     // Same slot as the Working row: below Sent messages, above Queued ones
     if (loadedModule(HOLD)) loadedModule(HOLD).place(container, el);
     else { container.append(el); importOnce(HOLD); }
+    if (refocus !== null) focusAfterCard(el, refocus);
     watchCardInView(el);
     if (el._wantsKeyboard) importOnce(FOCUS).then(m => { if (m.takeKeyboard(el, heldKey(session.session_id))) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
 }
