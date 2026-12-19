@@ -57,6 +57,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
         assert.equal(await ev(`${link}.getAttribute('aria-expanded')`), 'true', 'the card belongs to the new link');
         assert.equal(await ev(`${link}.getAttribute('aria-controls')`), 'chat-ref-preview', 'the new link controls the card');
 
+        // 3b. The card kept its place while the pointer was on it (task #27984: a row moving into Needs you moved its link); once the pointer leaves, it sits at the new link.
+        await mouse(1000, 700);
+        const sits = await ev(`(() => { const c = document.querySelector('.ref-preview')?.getBoundingClientRect(), l = ${link}.getBoundingClientRect(); return c ? { c: [c.top, c.bottom].map(Math.round), l: [l.top, l.bottom].map(Math.round) } : null; })()`);
+        assert.ok(sits && (Math.abs(sits.c[0] - (sits.l[1] + 10)) <= 1 || Math.abs(sits.c[1] - (sits.l[0] - 10)) <= 1), 'once the pointer leaves the card, the card sits at the new link ' + JSON.stringify(sits));
+
         // 4. Back on the new link, through another redraw: no reload, no Loading flash.
         const reads = await ev(`window.__reads`);
         const at2 = await centre(link); await mouse(at2.x, at2.y);
