@@ -98,7 +98,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #27995 (terminal row menu wording): Orchestrator approved +44 gz start JS (2026-12-19 10:08Z), the row menu is drawn at startup; main 400655 -> 400699 (go1.26.11), start CSS unchanged.
 // Task #27975 (needs-input card keeps the keyboard on its answer): Orchestrator approved up to +185 gz start JS (2026-12-19 13:46Z); main 400699 -> 400879 (+180, go1.26.11), start CSS unchanged.
 // Task #28003 (agent row re-click keeps the chat): Orchestrator approved +45 gz start JS (2026-12-19 16:23Z), render.js gains an import; main 400879 -> 400924 (go1.26.11), start CSS unchanged.
-export const ACCEPTED_START_APP = 400924;
+// Task #28045 (chat-header bell wording and Undo): Orchestrator approved +176 gz start JS (2026-12-19 16:44Z); main 400924 -> 401100 (go1.26.11), start CSS unchanged.
+export const ACCEPTED_START_APP = 401100;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
