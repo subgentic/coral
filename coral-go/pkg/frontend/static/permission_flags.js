@@ -32,7 +32,7 @@ export const PERMISSION_MODE_DESCRIPTIONS = {
 };
 
 // What Auto really is differs by CLI (Security's review of #10000, from _getPermissionFlagsForAgentMode): Claude's --permission-mode auto has a safety classifier; Codex never asks and has full access (task #26030); Antigravity and Gemini get
-// --dangerously-skip-permissions (no prompts and no checks at all); Pi has no permission system, so it always acts on its own. A description that says 'with safety checks' is true of Claude only.
+// their native --mode auto only when supported (otherwise they ask); explicit Bypass skips checks. Pi has no permission system, so it always acts on its own. A description that says 'with safety checks' is true of Claude only.
 const GENERIC_AUTO_DESCRIPTION = 'Everything; safety checks on Claude only.';
 const NO_CHECKS_DESCRIPTION = 'Everything, with no prompts and no safety checks.';
 export const PI_NO_PERMISSIONS = 'Pi has no permission prompts: it always acts on its own.';
@@ -45,6 +45,7 @@ export function permissionDescription(type, value) {
     if (isCustomMode(v)) { const m = customModeById(v); return m ? `Runs with: ${customModeFlagsLine(m)}${m.risky ? ' (no prompts)' : ''}` : 'A custom mode that is no longer saved: this starts in Default.'; } // #15950
     if (t === 'pi') return PI_NO_PERMISSIONS;
     if (t === 'hermes') return v === 'bypassPermissions' ? HERMES_BYPASS_DESCRIPTION : HERMES_DEFAULT_DESCRIPTION;
+    if ((t === 'agy' || t === 'antigravity' || t === 'gemini') && v === 'auto') return 'Antigravity uses its own Auto mode when supported; otherwise it asks before acting.';
     if ((t === 'agy' || t === 'antigravity' || t === 'gemini') && SKIPS_ALL_PROMPTS.includes(v)) return NO_CHECKS_DESCRIPTION;
     if (t === 'codex' && CODEX_NETWORK_MODES.includes(v)) return CODEX_AUTO_DESCRIPTION;
     if (t === 'codex' && v === 'default') return CODEX_DEFAULT_DESCRIPTION;
@@ -97,6 +98,7 @@ export function _getPermissionFlagsForAgentMode(agentType, mode) {
     if (agentType === 'claude') return `--permission-mode ${permMode}`;
     if (agentType === 'hermes') return permMode === 'bypassPermissions' ? '--yolo' : ''; // Hermes has one switch, and only Bypass is it: the server's PermissionFlagsForAgent says the same; without this a Bypass launch or restart sent no flag and ran in Default (#12464)
     if (agentType === 'agy' || agentType === 'antigravity' || agentType === 'gemini') {
+        if (permMode === 'auto') return '--permission-mode auto'; // generic request: the backend adds native Auto only when supported, otherwise asks (#28053)
         if (permMode === 'plan') return '--mode plan';
         if (permMode === 'acceptEdits') return '--mode accept-edits';
         return '--dangerously-skip-permissions';
@@ -150,6 +152,8 @@ export function _permissionModeFromFlags(flagsStr) {
     if (modeMatch) return modeMatch[1];
     if (flags.includes('--dangerously-bypass-approvals-and-sandbox')) return 'bypassPermissions';
     if (flags.includes('--full-auto') || flags.includes('--dangerously-skip-permissions') || flags.includes('--yolo')) return 'bypassPermissions';
+    const nativeMode = flags.match(/--mode(?:\s+|=)(auto|plan|accept-edits)(?=\s|$)/);
+    if (nativeMode) return nativeMode[1] === 'accept-edits' ? 'acceptEdits' : nativeMode[1];
     if (/--sandbox(?:\s+|=)read-only/.test(flags)) return 'plan';
     if (/--sandbox(?:\s+|=)workspace-write/.test(flags)) return /(?:-a|--ask-for-approval)(?:\s+|=)on-request/.test(flags) ? 'acceptEdits' : 'auto'; // on-request is the Codex pair that asks: Accept edits, not Auto (#21335)
     return '';

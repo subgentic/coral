@@ -133,6 +133,8 @@ export function openNewTeam() { window.showLaunchModal?.(); window._selectLaunch
 const modelLine = () => { const p = el('p', 'first-team-note first-team-model', `The team runs on ${label(view.type)}'s default model. To choose another, use `); const b = button('New team', 'first-team-link', openNewTeam); b.setAttribute('aria-label', 'Open New team to choose the model'); p.append(b, '.'); return [p]; };
 /** A provider that is installed and not signed in, beside the ready ones: named with its own sign-in, not left out of "found" (task #27973, walk #27970: Setup said Claude Code was installed). */
 const signedOutLines = () => (view.signedOut || []).filter(t => !view.found.includes(t)).map(t => { const p = el('p', 'first-team-note first-team-signedout', `${label(t)} is installed but not signed in. `); p.append(button(`Sign in to ${label(t)}`, 'first-team-link', () => signIn(t)), '.'); return p; });
+const AGY_AUTO = 'Auto: the CLI uses its own Auto mode when supported; otherwise it asks before acting.';
+const agyLine = () => (view.type === 'agy' ? [el('p', 'first-team-note first-team-agy-auto', `Antigravity starts in ${AGY_AUTO}`)] : []);
 const codexLine = () => (view.type === 'codex' ? [el('p', 'first-team-note first-team-codex-auto', `Codex starts in ${CODEX_AUTO}`)] : []);
 const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
 
@@ -149,7 +151,7 @@ function drawChoice() {
         const where = view.found.filter(t => view.paths?.[t]).map(t => `${label(t)}: ${view.paths[t]}`); // where each is, as the check found it (task #24693)
         const details = el('details', 'first-team-programs');
         details.append(el('summary', null, 'Agent program details'), el('p', 'first-team-note first-team-paths', where.join('\n')));
-        actions.append(go); host.append(live, ...signedOutLines(), ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...modelLine(), ...codexLine(), note(), ...noticeLine());
+        actions.append(go); host.append(live, ...signedOutLines(), ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...modelLine(), ...codexLine(), ...agyLine(), note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());
@@ -186,7 +188,7 @@ function drawLaunching() {
     const steps = el('div', 'first-team-state'); steps.setAttribute('role', 'status'); steps.dataset.state = 'launching';
     steps.append(statusLine('✓', 'ok', `${label(view.type)} found`), statusLine(view.folderReady ? '✓' : '◌', view.folderReady ? 'ok' : 'wait', view.folderMade ? `Folder made: ${shownFolder()}, new and empty` : view.folderReady ? `Folder: ${shownFolder()}` : `Making the folder ${shownFolder()}…`), statusLine('◌', 'wait', 'Starting the Orchestrator…'));
     const facts = el('dl', 'facts first-team-facts');
-    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? CODEX_AUTO : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
+    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'agy' ? AGY_AUTO : type === 'codex' ? CODEX_AUTO : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
     host.append(steps, el('p', 'first-team-note', 'Coral chose these for you. You can change each one later.'), facts, el('p', 'first-team-note', 'The Orchestrator’s chat opens when it is ready.'));
 }
 

@@ -353,6 +353,7 @@ node agent_name_census.test.mjs
 node server_upgrade_page.test.mjs
 node hub_hooks.test.mjs
 node chat_announce_words.test.mjs
+node agy_auto_permission_flags.test.mjs
 node hermes_permission_flags.test.mjs
 node no_ignore_word.test.mjs
 node agent_list_starting.test.mjs
