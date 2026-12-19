@@ -34,7 +34,7 @@ const AGENT_WORDS = {
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
             await seed(ev, TEAM); await openTeam(ev, waitFor, TEAM); await settle(400);
             await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
-            for (const [kind, prefix, words] of [['team', 'More actions for ' + TEAM, TEAM_WORDS], ['agent', 'More actions for Orchestrator', AGENT_WORDS]]) {
+            for (const [kind, prefix, words] of [['team', 'Team actions for ' + TEAM, TEAM_WORDS], ['agent', 'More actions for Orchestrator', AGENT_WORDS]]) {
                 await ev(`window.closeSidebarKebabs && window.closeSidebarKebabs(); true`);
                 if(kind==='agent') {
                     const box=await ev(`(()=>{const row=[...document.querySelectorAll('#live-sessions-list li.session-group-item')].find(r=>r.textContent.includes('Orchestrator'));if(!row)return null;row.scrollIntoView({block:'center'});const b=row.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`);
