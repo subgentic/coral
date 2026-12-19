@@ -12,7 +12,7 @@ const BASE = require('./test_base').BASE;
    await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
    await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
    const sid = await ev(`(async()=>{window.__m.agents={};for(const [name,lead] of [['Orchestrator',true],['Pinned worker',false],['Other worker',false]])window.__m.add(name,name[0],3,{board_project:'pin-chat-team',display_name:name,board_is_orchestrator:lead,sleeping:false});T.state.liveSessions=Object.values(window.__m.agents).map(a=>window.__m.entry(a));const s=T.state.liveSessions.find(s=>s.name==='Pinned worker');T.state.settings.pinned_agents=JSON.stringify([{team:'pin-chat-team',id:s.session_id}]);await import((window.__coralStatic||'/static/')+'pins.js');T.render.renderLiveSessions(T.state.liveSessions);return s.session_id})()`);
-   const root = width === 1280 ? '#live-sessions-list' : '#mobile-session-list';
+   const root = width === 1280 ? '#live-sessions-list' : '#mobile-agent-list .phone-teams-list';
    const pin = `${root} .team-pin-row`;
    await waitFor(`!!document.querySelector('${pin}')?.getClientRects().length`, `${width}: pinned row visible`);
    if (method === 'pointer') {
