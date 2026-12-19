@@ -194,7 +194,8 @@ const PROD_TIER_EXTRA = ['settings_autosave_browser.test.js', 'first_password_se
 // v2.1.28 only (Operator yes on task #23984, msg #308863): ask_answer_leaves_browser.test.js is left out of every run. It failed in four gates in a row (rows stay 2 after an answer) and its fix, task #24154 round 3, did not cure it in CI. Task #24154 round 4 takes this entry out again in the next release.
 const GATE_SKIPPED = { 'ask_answer_leaves_browser.test.js': 'a known red in the v2.1.28 trial gates; fix in task #24154 round 4',
     'chat_your_messages_browser.test.js': 'Your messages is held out of v2.1.48 for rework (the Operator 16:00Z, task #26820): its toggle is not drawn; unskip with it' };
-const PROD_TIER_SKIPPED = { 'agent_state.test.js': 'drives the list through window._coralSetLiveSessions, a test hook the default build does not expose (trial 42922281825)' };
+const PROD_TIER_SKIPPED = { 'agent_state.test.js': 'drives the list through window._coralSetLiveSessions, a test hook the default build does not expose (trial 42922281825)',
+    'terminal_gone_browser.test.js': 'sends through window.sendCommand, a test hook the default build does not expose; it runs under strict auth, tmux and the main backend (task #28176, cdp-gate 50546367765)' };
 const STRICT_SUITES = [
   'phone_landscape_fold_browser.test.js', // folding must preserve the real authenticated disclosure gate
   'permissions_default_browser.test.js', // the real disclosure gate requires a dashboard sign-in cookie
