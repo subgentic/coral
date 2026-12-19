@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const {connect} = require('./agent_view_harness');
 const {coralReady,framesJs} = require('./helpers/wait');
-const {loopMs,scaledBudget} = require('./helpers/box_slowdown');
+const {loopMs,scaledBudget,busyVerdict} = require('./helpers/box_slowdown');
 const BASE = require('./test_base').BASE;
 const MOCK = `(() => {
  const real=window.fetch.bind(window), goals=Array.from({length:312},(_,i)=>({id:i+1,board_id:'perf-team-'+i%8,title:'Performance goal '+(i+1),outcome:'A useful result for the person',state:'active',driver:'Orchestrator',updated_at:'2026-12-16T10:00:00Z',rollup:{done:1,active:1,blocked:1,queued:1}}));
@@ -50,6 +50,7 @@ const MOCK = `(() => {
  }
  }
  console.log('BUSY '+JSON.stringify(measurements));
- assert.ok(measurements.every(r=>r.maxTask<=r.budget),`Goals rendering never blocks over 200ms, scaled by the box's measured slowdown (1x to 2x): ${JSON.stringify(measurements.map(r=>({maxTask:r.maxTask,budget:r.budget})))}`);
+ const verdict=busyVerdict(measurements); // the median run, and no run over twice its budget: one run's task stretched by a box burst is not the page (task #27979)
+ assert.ok(verdict.ok,`Goals rendering never blocks over 200ms in the median run (scaled by the box's measured slowdown, 1x to 2x), and no run over twice its budget: ${JSON.stringify({median:verdict.median,runs:measurements.map(r=>({maxTask:r.maxTask,budget:r.budget}))})}`);
  }finally{await Emulation.setCPUThrottlingRate({rate:1});await client.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

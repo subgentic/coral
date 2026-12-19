@@ -29,4 +29,16 @@ async function boxBudget(ev, base, label = '') {
     return b;
 }
 
-module.exports = { boxBudget, scaledBudget, loopMs, QUIET_MS, MAX_FACTOR };
+/**
+ * The verdict over a busy suite's runs, each `{ maxTask, budget }` (task #27979). The busy refresh is real work (readGoals drawing the Goals table: about
+ * 70 ms at CPU x4 on a quiet epoch), and on a shared box one run in a few has that same task stretched past 200 ms: the profile shows the same functions, with
+ * the main thread off the CPU for 30 to 60 ms inside it. The loop above, timed before and after the run, does not see a burst that short. So the
+ * median run must be within its budget (a slower refresh is slow in every run and still fails at the plain 200 ms), and no run may pass twice its budget.
+ */
+function busyVerdict(runs) {
+    const ratios = runs.map(r => r.maxTask / r.budget).sort((a, b) => a - b), median = ratios[ratios.length >> 1]; // the upper middle of an even count
+    const over = runs.filter(r => r.maxTask > 2 * r.budget);
+    return { ok: runs.length > 0 && median <= 1 && !over.length, median: Math.round(median * 100) / 100, over };
+}
+
+module.exports = { boxBudget, scaledBudget, loopMs, busyVerdict, QUIET_MS, MAX_FACTOR };
