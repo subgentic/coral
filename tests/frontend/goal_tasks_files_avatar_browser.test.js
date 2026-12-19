@@ -50,8 +50,10 @@ const { coralReady } = require('./helpers/wait');
                         const name = row.querySelector('.ir-name')?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40);
                         const dot = [...row.querySelectorAll('.ir-agent-dot')].find(vis);
                         const files = [...row.querySelectorAll('button.ir-files, [data-col=files]')].filter(vis).map(e => ({ text: e.textContent.trim(), box: glyphs(e) })).filter(f => f.box && f.text);
+                        const nm = [...row.querySelectorAll('.ir-side .ir-agent-name')].find(vis), chip = [...row.querySelectorAll('.ir-side .ir-status .chip')].find(vis);
+                        const who = nm && chip ? { name: glyphs(nm), chip: chip.getBoundingClientRect() } : null;
                         const d = dot && dot.getBoundingClientRect();
-                        return { name, dot: d && { l: d.left, r: d.right, t: d.top, b: d.bottom }, files: files.map(f => ({ text: f.text, l: f.box.left, r: f.box.right, t: f.box.top, b: f.box.bottom })) };
+                        return { name, who: who && who.name && { nr: who.name.right, nt: who.name.top, nb: who.name.bottom, cl: who.chip.left, ct: who.chip.top, cb: who.chip.bottom }, dot: d && { l: d.left, r: d.right, t: d.top, b: d.bottom }, files: files.map(f => ({ text: f.text, l: f.box.left, r: f.box.right, t: f.box.top, b: f.box.bottom })) };
                     });
                 })()`);
                 const counts = rows.flatMap(r => r.files.map(f => f.text));
@@ -66,6 +68,10 @@ const { coralReady } = require('./helpers/wait');
                         const gap = f.r <= row.dot.l ? row.dot.l - f.r : f.l >= row.dot.r ? f.l - row.dot.r : -1;
                         if (gap < 4) problems.push(`${at}"${row.name}": the count "${f.text}" (${Math.round(f.l)}..${Math.round(f.r)}) and the avatar (${Math.round(row.dot.l)}..${Math.round(row.dot.r)}) need a gap of 4 px or more, it is ${gap < 0 ? 'overlapping' : Math.round(gap) + ' px'}`);
                     }
+                }
+                for (const row of rows) {
+                    const w = row.who;
+                    if (w && w.nt < w.cb - 1 && w.nb > w.ct + 1 && w.cl >= w.nr - 20 && w.cl - w.nr < 4) problems.push(`${at}"${row.name}": the agent's name ends at ${Math.round(w.nr)} and the status chip starts at ${Math.round(w.cl)}: they need a gap of 4 px or more`);
                 }
                 const lefts = rows.filter(r => r.dot).map(r => Math.round(r.dot.l));
                 if (!mobile && new Set(lefts).size > 1) problems.push(`${at}the avatar starts at one x on every row, whatever the count's digits: ${JSON.stringify(lefts)}`);
