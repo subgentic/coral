@@ -79,3 +79,37 @@ func TestASiblingPoolWithoutTheHeldBoxIsAClaimOfItsOwn(t *testing.T) {
 	require.NoError(t, err, "a hold on a, which p2 does not have, is not a wrong target for p2")
 	assert.True(t, r.Granted)
 }
+
+// #27910: the same agent, still WAITING on one pool, asks a sibling pool: it is the same place in line, not a second one that fill would grant as a second slot.
+func TestAWaitingPlaceOnASiblingPoolIsJoinedNotDoubled(t *testing.T) {
+	q := siblingQueue(t)
+	for _, who := range []string{"Frontend Dev 9", "Frontend Dev 5", "Frontend Dev 6"} {
+		r, err := q.Claim("cdp-pool", Claimant{Agent: who})
+		require.NoError(t, err)
+		require.True(t, r.Granted, who)
+	}
+	r, err := q.Claim("cdp-pool", Claimant{Agent: "Frontend Dev 4"})
+	require.NoError(t, err)
+	require.False(t, r.Granted, "the queue is full: Frontend Dev 4 waits")
+	first := r.Entry.ID
+	for _, p := range []string{"go-pool", "cloud-pool"} {
+		r, err = q.Claim(p, Claimant{Agent: "Frontend Dev 4"})
+		require.NoError(t, err)
+		assert.Equal(t, first, r.Entry.ID, "%s: joins the place already waited for", p)
+	}
+	n := 0
+	for _, e := range q.entries {
+		if e.Claimant.Agent == "Frontend Dev 4" {
+			n++
+		}
+	}
+	assert.Equal(t, 1, n, "one agent, one place in line")
+	require.NoError(t, q.Release("cdp-pool", "Frontend Dev 9"))
+	held := 0
+	for _, e := range q.entries {
+		if !e.Waiting() && e.Claimant.Agent == "Frontend Dev 4" {
+			held++
+		}
+	}
+	assert.Equal(t, 1, held, "a freed slot makes one hold, not two")
+}

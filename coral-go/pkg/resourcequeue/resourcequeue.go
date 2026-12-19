@@ -654,6 +654,17 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 				compatible = true
 			}
 		}
+		if !compatible && e.Waiting() && len(r.Members) > 0 { // a place in line on a sibling pool (#27910): the same agent, the same wait, so this joins it when the two pools share a box that can serve this claim
+			if er := q.res[e.Resource]; er != nil {
+				for _, m := range er.Members {
+					for _, rm := range r.Members {
+						if m == rm && q.capable(q.res[m], r.Needs) {
+							compatible = true
+						}
+					}
+				}
+			}
+		}
 		if !compatible && len(r.Members) > 0 && e.Resource != key && q.res[e.Resource] != nil && len(q.res[e.Resource].Members) > 0 {
 			e = nil // a sibling pool whose hold is on a box this pool does not have (#27889): not the same slot, so this is a claim of its own, not a wrong target
 		} else if !compatible {
