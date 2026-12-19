@@ -77,7 +77,8 @@ async function openTeam(ev, waitFor, team) {
         await goTab(ev, ms => new Promise(resolve => setTimeout(resolve, ms)), 'Goals');
         return;
     }
-    await ev(`(() => { const side = window.__tp.sidebar() || document; const b = [...side.querySelectorAll('button, a, [role=button]')].filter(window.__na.vis).find(x => window.__na.name(x).replace(/^Open team\\s+/i, '').startsWith(${JSON.stringify(team)}) && !/^(Collapse|Expand)/i.test(window.__na.name(x))); if (!b) return false; b.click(); return true; })()`);
+    // The desktop list is Teams and Projects (#27886, no Agents view): a team's page opens from the row's "Open <team> team page" button (also the first item of its menu).
+    await ev(`(() => { const side = window.__tp.sidebar() || document; const b = [...side.querySelectorAll('button')].filter(window.__na.vis).find(x => window.__na.name(x) === ${JSON.stringify('Open ' + team + ' team page')}); if (!b) return false; b.click(); return true; })()`);
     await waitFor(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`, `the team page of ${team} (a main region with the team's h1)`, 6000);
     await panelDrawn(ev); // (its first tab, Goals, is a lazy page too: #19761)
 }
