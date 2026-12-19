@@ -391,33 +391,39 @@ function drawCounts() {
     queueMicrotask(drawTabEdges);
 }
 
+/** Needs you from every source by one rule (task #27884): a known number is kept; '…' or 'N+' (a read in flight, partial or failed) keeps this team's last known one. */
+function setNeeds(text) {
+    if (text === '' || (text !== '…' && !/\+$/.test(String(text)))) S.needsKnown = { team: S.team, text };
+    S.counts.needs = S.needsKnown?.team === S.team ? S.needsKnown.text : text;
+}
 /** The counts on the tabs and the header's status: three light reads, repeated while the page is on screen.
  * Consume failed JSON replies too: discarding a Response leaves its stream alive across page visits (#8169). */
 async function readCounts() {
     const team = S.team, seq = ++S.countSeq;
     if (!team) return;
     S.counts.needs ??= '…';
-    importOnce('./inbox_sidebar.js').then(m => m.refreshTeamNeedsCount(team)).then(count => {
+    const needs = importOnce('./inbox_sidebar.js');
+    Promise.all([needs, needs.then(m => m.refreshTeamNeedsCount(team))]).then(([m, count]) => {
         if (seq !== S.countSeq || team !== S.team) return;
-        S.attention = count; S.counts.needs = count.ownerOnly ? '' : count.complete ? count.value : count.value ? `${count.value}+` : '…'; drawCounts(); drawStatus(S.statusData);
-    }).catch(() => { if (seq === S.countSeq && team === S.team) { S.counts.needs = '…'; drawCounts(); } });
+        S.attention = count; setNeeds(m.teamNeedsText(count)); drawCounts(); drawStatus(S.statusData);
+    }).catch(() => { if (seq === S.countSeq && team === S.team) { setNeeds('…'); drawCounts(); } });
     const knowledge = S.knowledgeFor === team ? null : (S.knowledgeFor = team, teamFetch(team, n => `/api/teams/detail/${encodeURIComponent(n)}/knowledge`).then(async r => { const data = await r.json(); return r.ok ? data : null; }).catch(() => null)); // the Knowledge tab's count once per team, with the others (the notes are read again when the tab opens)
     importOnce('./team_pause.js').then(m => m.readTeamPause(team)); // the pause is read on every poll, so a pause made elsewhere (another tab, a restart) shows here too
-    const [goals, tasks, avail, kn] = await Promise.allSettled([
-        boardFetch(team, '/goals?state=proposed,active,blocked,done,dropped&limit=200').then(async r => { const data = await r.json(); return r.ok ? data : null; }),
+    const counts = importOnce('./team_counts.js');
+    const [goals, tasks, avail, kn, cm] = await Promise.allSettled([
+        counts.then(m => m.openGoalCount(team)),
         boardFetch(team, '/tasks?counts=1').then(async r => { const data = await r.json(); return r.ok ? data : null; }),
         refreshTeamAvailability(team, true),
         knowledge,
+        counts,
     ]);
     if (seq !== S.countSeq || team !== S.team) return;
-    const g = goals.value;
-    if (g) S.counts.goals = (Array.isArray(g) ? g : g.goals || []).filter(x => !['done', 'dropped'].includes(String(x.state).toLowerCase())).length; // open goals, as the sidebar's Goals counts them (#15340)
+    if (Number.isFinite(goals.value)) S.counts.goals = goals.value; // open goals, as the sidebar's Goals and the Goals list count them (#15340)
     const t = tasks.value;
     if (t && Number.isFinite(t.total_completed)) S.tasksDone = t.total_completed; // for the header's Finished state (#15304)
     if (t && Number.isFinite(t.total_open)) S.counts.tasks = (state.teamTasksOpen && state.teamTasksOpen.team === String(team) && Number.isFinite(state.teamTasksOpen.n) ? state.teamTasksOpen.n : t.total_open); // the list's own Open count when it has been read, so the tab and the list agree (#12248)
-    if (avail.value && Array.isArray(avail.value.agents)) {
-        const live = (state.liveSessions || []).filter(s => inTeam(s, team) && !s.archived);
-        S.counts.agents = teamArchived() ? avail.value.agents.length : live.length || avail.value.agents.filter(a => !['archived', 'offline'].includes(a.availability)).length; // the sidebar's live count; ended members stay in the Agents table (#16360)
+    if (cm.value && avail.value && Array.isArray(avail.value.agents)) {
+        S.counts.agents = cm.value.shownAgentCount(avail.value, teamArchived()); // the Agents list's own rule, so the tab holds one number whichever source drew it last (task #27884)
     }
     const k = kn.value;
     if (k) S.counts.knowledge = k.exists ? ((k.index ? 1 : 0) + (Array.isArray(k.agents) ? k.agents.length : 0)) : 0;
@@ -429,7 +435,7 @@ window.addEventListener('kill', () => { if (currentTeamPage()) readCounts(); });
 function syncNeedsCount() {
     if (!S.team || !currentTeamPage()) return;
     const team = S.team;
-    importOnce('./inbox_sidebar.js').then(m => { if (S.team !== team) return; const count = m.teamNeedsCount(team); S.attention = count; S.counts.needs = count.ownerOnly ? '' : count.complete ? count.value : count.value ? `${count.value}+` : '…'; drawCounts(); drawStatus(S.statusData); });
+    importOnce('./inbox_sidebar.js').then(m => { if (S.team !== team) return; const count = m.teamNeedsCount(team); S.attention = count; setNeeds(m.teamNeedsText(count)); drawCounts(); drawStatus(S.statusData); });
 }
 window.addEventListener('coral:live-list-rendered', () => { if (S.team && currentTeamPage()) drawStatus(S.statusData); });
 document.addEventListener('coral:needs-updated', () => { if (S.team && currentTeamPage()) drawStatus(S.statusData); syncNeedsCount(); });
@@ -523,7 +529,7 @@ async function fillTab(tab, item = 0) {
         } else if (tab === 'needs') {
             const m = await importOnce('./inbox_sidebar.js');
             if (stale()) return;
-            disposeNeeds = m.showTeamNeeds(host, team, { onCount: count => { S.counts.needs = count; drawCounts(); } });
+            disposeNeeds = m.showTeamNeeds(host, team, { onCount: count => { setNeeds(count); drawCounts(); } });
         } else if (tab === 'tasks') {
             const m = await importOnce('./team_tasks_page.js');
             if (stale()) return;
