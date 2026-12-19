@@ -351,7 +351,7 @@ function _renderLiveSessions(sessions) {
         return;
     }
 
-    if (SG && SG.renderTeams(_filteredMatches)) return;
+    if (SG && SG.renderTeams(_filteredMatches)) { _refreshTeamBadges(sessions); return; }
     // Re-render replaces every row: remember which row had keyboard focus.
     const focusedRow = document.activeElement?.closest?.('.session-group-item[data-session-id]');
     const focusedSid = focusedRow?.dataset.sessionId;
