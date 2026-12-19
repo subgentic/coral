@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/subgentic/coral/internal/logsafe"
+	"github.com/subgentic/coral/internal/psquote"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -440,7 +441,7 @@ func (a *AgyAgent) LaunchCommand(params LaunchParams) (string, error) {
 
 	if len(promptSections) > 0 {
 		fullPrompt := strings.Join(promptSections, "\n\n")
-		arg := files.promptArg("agy_prompt", params.SessionID, "txt", "", fullPrompt)
+		arg := files.promptArg("agy_prompt", params.SessionID, "txt", "", agyPromptText(files, params.SessionID, fullPrompt))
 		raw = append(raw, arg)
 		parts = append(parts, "-i", arg)
 	}
@@ -550,4 +551,28 @@ func appendAgyPermissionMode(parts []string, mode string, autoOK bool) []string 
 		slog.Warn("dropping unsupported permission mode for agy agent", "mode", mode)
 		return parts
 	}
+}
+
+// agyInlinePromptMax is the longest prompt (in characters, as the argv carries it) agy is given as its -i text on Windows. PowerShell expands the prompt file into the program's argv, and CreateProcess
+// takes 32,767 characters for the whole line ("The filename or extension is too long", #27993): the rest of the line (the options, --add-dir folders, the program's path) stays well inside it at this size.
+const agyInlinePromptMax = 24000
+
+// agyPromptText is the text of agy's -i argument. agy has no option that reads its prompt from a file or from stdin, so on PowerShell a prompt over agyInlinePromptMax stays whole in a launch file and
+// agy is told, in a short -i text, to read that file first. Nothing is cut. Elsewhere (and for a short prompt) it is the prompt itself.
+func agyPromptText(files *launchFiles, sessionID, prompt string) string {
+	if detectShell() != ShellPowerShell {
+		return prompt
+	}
+	argvLen := len(prompt) // bytes, never fewer than the UTF-16 units CreateProcess counts
+	if legacyNativeArgs() {
+		argvLen = len(psquote.NativeArg(prompt)) // promptArg writes it escaped, and the escapes count
+	}
+	if argvLen <= agyInlinePromptMax {
+		return prompt
+	}
+	path := files.write("agy_brief", sessionID, "md", []byte(prompt))
+	if path == "" {
+		return prompt // the launch fails with the write error
+	}
+	return "Your full instructions and first message are in the file " + path + ". Read that whole file now, before anything else, and follow it exactly as if it had been typed here."
 }
