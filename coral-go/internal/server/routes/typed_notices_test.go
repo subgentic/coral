@@ -47,6 +47,7 @@ func TestTypedNoticeCensus(t *testing.T) {
 		typedcensus.C("no-team comment", typedNoTeamComment(strings.Repeat("a", 64), "Please add the Q4 table.", "report.md"), typedNoTeamComment(strings.Repeat("a", 64), h, h)),
 		typedcensus.C("no-team review", typedNoTeamReview(strings.Repeat("a", 64), "report.md", 2), typedNoTeamReview(strings.Repeat("a", 64), h, 1)),
 		typedcensus.C("single agent answer", typedAgentAskAnswer("Which database?", "Postgres"), typedAgentAskAnswer(h, h)),
+		typedcensus.C("board ask answered from Needs you", typedBoardAskAnswer("Which database?", "Postgres"), typedBoardAskAnswer(h, h)),
 		typedcensus.C("single agent dismissed", typedAgentAskDismissed("Which database?"), typedAgentAskDismissed(h)),
 		typedcensus.C("dialog timeout", dialogTimeoutNotice, dialogTimeoutNotice),
 		typedcensus.C("auto recommend", autoRecommendNotice, autoRecommendNotice),
