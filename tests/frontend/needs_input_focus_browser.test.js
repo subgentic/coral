@@ -25,19 +25,18 @@ const { coralReady } = require('./helpers/wait');
             await ev(`new Promise(res => { const c = document.getElementById('live-history-messages'); let t; const done = () => { mo.disconnect(); res(true); }; const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(done, 600); }); mo.observe(c, { childList: true, subtree: true }); t = setTimeout(done, 600); setTimeout(done, 6000); })`); // sleep-ok: waits for the history draw to go quiet (a mutation observer), capped at 6 s
             for (const [what, summary, options] of [['question', 'Wants to know: Pick a color', [['Red', 'select'], ['Blue', 'select']]], ['permission', 'Wants to run: rm -rf /tmp/x', [['Yes', 'select'], ['No', 'select']]]]) {
                 const check = (ok, msg) => { if (!ok) problems.push(`${w}, ${what}: ${msg}`); };
-                const draw = (sum, open) => ev(`(async () => { const NI = await import(${S} + 'needs_input_card.js'), st = (await import(${S} + 'state.js')).state;
+                const draw = (sum, open, focusSecond) => ev(`(async () => { const NI = await import(${S} + 'needs_input_card.js'), st = (await import(${S} + 'state.js')).state;
                     const row = { ...${JSON.stringify(base)}, waiting_for_input: ${open}, waiting_summary: ${JSON.stringify(sum)} }; st.liveSessions = [row];
                     NI.pendingToolBySession.clear(); NI.promptOptionsBySession.clear(); NI.loginBySession.clear();
                     window.__po = ${open} ? { question: ${JSON.stringify(what === 'question' ? 'Pick a color:' : 'Do you want to proceed?')}, options: ${JSON.stringify(options.map(([label, action], i) => ({ n: i + 1, label, action, selected: i === 0 })))} } : null;
                     if (${open}) NI.setPrompt('o1', { question: ${JSON.stringify(what === 'question' ? 'Pick a color:' : 'Do you want to proceed?')}, options: ${JSON.stringify(options.map(([label, action], i) => ({ n: i + 1, label, action, selected: i === 0 })))} });
+                    if (${!!focusSecond}) document.querySelector('#live-history-messages .cni-answer[data-n="2"]').focus(); // in the same task as the draw: the chat's history draw can lift the card out between two calls on a slow page
                     NI.syncNeedsInputCard(document.getElementById('live-history-messages'), row); return true; })()`);
                 await draw(summary, true);
                 await waitFor(`document.querySelectorAll('#live-history-messages .chat-needs-input .cni-answer').length === 2`, `${w}: the ${what} card`, 5000);
                 // (1) the keyboard is on the second answer; the card is drawn again with new words: still on that answer
                 // the chat's history draw can lift the card out between the focus and the check on a slow page (the keyboard goes with the lifted element): the keyboard is put on the answer until it stays, then the card is drawn again
-                await waitFor(`(() => { const b = document.querySelector('#live-history-messages .cni-answer[data-n="2"]'); if (b && document.activeElement !== b) b.focus(); return !!b && document.activeElement === b; })()`, `${w}: the second answer takes the keyboard`, 5000);
-                check(/cni-answer/.test(await where()), 'the second answer takes the keyboard: ' + await where());
-                await draw(summary + ' (the screen changed)', true);
+                await draw(summary + ' (the screen changed)', true, true);
                 const after = await where();
                 check(/cni-answer/.test(after) && /n=2/.test(after), `the card drawn again with new words keeps the keyboard on the same answer (it is on ${after})`);
                 // (1b) the chat draws its history again and lifts the card out and back between two draws (on a slow page that lands here, after the history has been still): the keyboard is put back on the same answer, not left on the body
