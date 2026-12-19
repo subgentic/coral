@@ -122,7 +122,7 @@ const ALLOWED = [/^GET \/api\/sessions\/live$/, /^GET \/api\/relay\/links$/, /^P
             if (mobile) { const t = await dlg(`(() => { const r = d.getBoundingClientRect(); return { fits: r.left >= 0 && r.right <= innerWidth, revoke: Math.round(d.querySelector('.team-link-revoke').getBoundingClientRect().height) }; })()`); check(t.fits && t.revoke >= 44, `on a phone the dialog fits and Revoke is a 44 px target: ${JSON.stringify(t)}`); }
             // 7. Escape closes and returns the keyboard to the team's menu button
             await key('Escape'); await settle(); const e2 = await act();
-            check(!(await dlg('d.open')), 'Escape closes the dialog'); check(/More actions for alpha/.test(e2.label), `Escape returns the keyboard to the team's menu button (it fell to the page): ${JSON.stringify(e2)}`);
+            check(!(await dlg('d.open')), 'Escape closes the dialog'); check(/(More|Team) actions for alpha/.test(e2.label), `Escape returns the keyboard to the team's menu button (it fell to the page): ${JSON.stringify(e2)}`);
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'the Link team dialog by keyboard and screen reader:\n  ' + problems.join('\n  '));

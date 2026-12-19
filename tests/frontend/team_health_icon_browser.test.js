@@ -54,7 +54,7 @@ const { coralReady } = require('./helpers/wait');
 
             // A long team name ends in an ellipsis, with the whole name as its title, and nothing in the header wraps or leaves it.
             await render(true, LONG);
-            const long = await ev(`(() => { const t = document.querySelector('.group-name-text'); const hdr = document.querySelector('.session-team-group .board-card-header'); const hb = hdr.getBoundingClientRect(); const btn = hdr.querySelector('.group-kebab').getBoundingClientRect();
+            const long = await ev(`(() => { const d = !!document.querySelector('.desktop-team-row'); const t = document.querySelector(d ? '.desktop-team-toggle strong' : '.group-name-text'); const hdr = document.querySelector(d ? '.desktop-team-row .desktop-team-line1' : '.session-team-group .board-card-header'); /* #27886: the desktop list is Teams */ const hb = hdr.getBoundingClientRect(); const btn = hdr.querySelector('.group-kebab').getBoundingClientRect();
                 const cs = getComputedStyle(t); return { title: t.getAttribute('title'), truncated: t.scrollWidth > t.clientWidth, ellipsis: cs.textOverflow, nowrap: cs.whiteSpace, oneLine: t.getBoundingClientRect().height < 28, hdrH: Math.round(hb.height), btnInside: btn.right <= hb.right + 1 && btn.left >= hb.left }; })()`);
             assert.equal(long.title, LONG, `${dev}: the whole name is the title`);
             assert.ok(long.truncated && long.ellipsis === 'ellipsis' && long.nowrap === 'nowrap' && long.oneLine, `${dev}: the long name is cut with an ellipsis on one line ${JSON.stringify(long)}`);
