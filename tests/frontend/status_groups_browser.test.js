@@ -1,4 +1,5 @@
 // #21466 (the Operator's approved concept mocks v3, idea 4): the agent list grouped by status, the default, with Group by as three check boxes (Computer, Team, Task) in the Display panel, all unticked, whose choice is remembered (#21683, then #21685).
+// #27886: desktop Teams is fixed; Status/flat grouping checks below run in phone Agents.
 //   1. a fresh profile opens on Status: Needs you, Working, Idle, then Done today, folded; each heading has its count, no row has a status dot, and a group's rows run newest update first;
 //   2. Done today opens from its heading with a real click; the choice is kept after a reload;
 //   3. the Team button brings back the teams (the orchestrator card), is remembered across a reload, and Status brings the groups back;
@@ -77,16 +78,35 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
             for (const type of ['mousePressed', 'mouseReleased']) await Input.dispatchMouseEvent({ type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
         };
 
-        console.log('computer: with Team and Task unticked the list is by Status');
-        await load({ width: 1440, height: 900, mobile: false });
+        console.log('desktop 1280: saved Status preferences cannot replace Teams');
+        await load({ width: 1280, height: 900, mobile: false });
+        await ev(`localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'false'); true`);
+        assert.equal(await scene(), 14);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
+        const desktopState = await ev(`(() => ({ teams: [...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent), status: document.querySelectorAll('#live-sessions-list .status-head').length, members: [...document.querySelectorAll('#live-sessions-list .desktop-team-agents .session-group-item')].map(e => e.dataset.name), projects: [...document.querySelectorAll('#live-sessions-list > .session-group-item, #live-sessions-list > li:not(.desktop-team-row) .session-group-item')].map(e => e.dataset.name) }))()`);
+        assert.deepEqual(desktopState.teams, ['shop']);
+        assert.equal(desktopState.status, 0, 'the removed desktop Status view is never drawn');
+        assert.deepEqual(desktopState.members, ['Orchestrator'], 'the team roster has its member once');
+        assert.deepEqual([...desktopState.projects].sort(), ['ask-407', 'work-409', 'work-410', 'work-411', 'idle-designer', 'idle-402', 'idle-qa'].sort(), 'all seven non-archived unteamed agents remain in Projects');
+        await click('#live-sessions-list .desktop-team-fold');
+        assert.equal(await ev(`document.querySelector('#live-sessions-list .desktop-team-fold').getAttribute('aria-expanded')`), 'false');
+        assert.equal(await ev(`document.querySelectorAll('#live-sessions-list .desktop-team-agents .session-group-item').length`), 0, 'folded Teams hides its roster');
+        await ev(`document.querySelector('#live-sessions-list .desktop-team-fold').focus(); true`);
+        for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+        await waitFor(`document.querySelector('#live-sessions-list .desktop-team-fold').getAttribute('aria-expanded') === 'true'`, 'Enter opens the desktop roster');
+        assert.equal(await ev(`document.querySelectorAll('#live-sessions-list .desktop-team-agents .session-group-item').length`), 1, 'the member returns once');
+        await shot('teams-desktop-1280');
+
+        console.log('phone Agents: with Team and Task unticked the list is by Status');
+        await load({ width: 390, height: 844, mobile: true });
         await ev(`try { localStorage.removeItem('coral-agent-grouping'); localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'false'); localStorage.setItem('coral_display_panel_open', '1'); } catch (e) {} true`); // a new viewer opens on Team and Task (#22104)
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         assert.equal(await scene(), 14);
-        await waitFor(`!!document.querySelector('.sidebar .status-head')`, 'the status groups', 6000);
+        await waitFor(`!!document.querySelector('#mobile-agent-list .status-head')`, 'the status groups', 6000);
         await ev(`window._coralLoadLiveSessions().then(() => true)`); // a live-list read that lands after the scene (CI's slower first read): the mocked server answers with the scene, so the list does not change (#21725)
-        await waitFor(`!!document.querySelector('.sidebar .status-head')`, 'the groups after the read', 6000);
-        let p = await picture(false);
-        await ev(`document.querySelector('.sidebar-header')?.scrollIntoView(); true`); await shot('groupby-desktop-1440');
+        await waitFor(`!!document.querySelector('#mobile-agent-list .status-head')`, 'the groups after the read', 6000);
+        let p = await picture(true);
+        await ev(`document.querySelector('.mobile-list-header')?.scrollIntoView(); true`); await shot('groupby-phone-390');
         assert.deepEqual(p.out.filter(x => x.head).map(x => [x.head, x.name, x.n]), [['needs', 'Needs you', 1], ['working', 'Working', 4], ['idle', 'Idle', 3], ['done', 'Done today', 6]], 'the four groups, in order, with their counts');
         assert.deepEqual(p.out.filter(x => x.head).map(x => x.open), ['true', 'true', 'true', 'false'], 'Done today is folded');
         assert.deepEqual(p.out.filter(x => x.row).map(x => x.row), ['ask-407', 'Orchestrator', 'work-409', 'work-410', 'work-411', 'idle-designer', 'idle-402', 'idle-qa'], 'newest update first inside each group');
@@ -94,95 +114,26 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         assert.equal(p.out.find(x => x.row === 'work-410').time, '2 min');
         assert.deepEqual(p.switchOn, [], 'no Group by box is ticked: the Status view');
         assert.equal(p.oldSwitch, 0, 'no segmented switch is drawn any more');
-        const row = JSON.parse(await ev(`(() => { const f = document.querySelector('#agent-list-bar fieldset[data-group-by]'), cnt = document.querySelector('#agent-list-bar .list-bar-count'); return JSON.stringify({ label: f.querySelector('legend').textContent, opts: [...f.querySelectorAll('label')].map(l => l.textContent.trim()), above: !!(cnt.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING) }); })()`));
+        const row = JSON.parse(await ev(`(() => { const f = document.querySelector('#mobile-agent-list-bar fieldset[data-group-by]'), cnt = document.querySelector('#mobile-agent-list-bar .list-bar-count'); return JSON.stringify({ label: f.querySelector('legend').textContent, opts: [...f.querySelectorAll('label')].map(l => l.textContent.trim()), above: !!(cnt.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING) }); })()`));
         assert.deepEqual([row.label, row.opts], ['Group by', ['Computer', 'Team', 'Task']]);
         assert.ok(row.above, 'above the count, with the other display controls ' + JSON.stringify(row));
-        await shot('status-desktop-1440');
+        await shot('status-phone-390');
 
-        console.log('computer: Done today opens from its heading, and the choice stays after a reload');
-        await click('.sidebar .status-head[data-status="done"] button');
-        await shot('status-desktop-1440-done-open');
-        await waitFor(`document.querySelectorAll('.sidebar .session-group-item[data-group="__status__"]').length === 14`, 'the six that finished today', 4000);
+        console.log('phone Agents: Done today opens from its heading, and the choice stays after a reload');
+        await click('#mobile-agent-list .status-head[data-status="done"] button');
+        await shot('status-phone-390-done-open');
+        await waitFor(`document.querySelectorAll('#mobile-agent-list .session-group-item[data-group="__status__"]').length === 14`, 'the six that finished today', 4000);
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
-        await scene(); await waitFor(`!!document.querySelector('.sidebar .status-head')`, 'the groups again', 6000);
-        p = await picture(false);
+        await scene(); await waitFor(`!!document.querySelector('#mobile-agent-list .status-head')`, 'the groups again', 6000);
+        p = await picture(true);
         assert.equal(p.out.find(x => x.head === 'done').open, 'true', 'Done today stays open after a reload');
 
-        console.log('computer: Team brings back the teams, and it is remembered');
-        await pick('team', 'agent-list-bar');
-        await waitFor(`!document.querySelector('.sidebar .status-head') && !!document.querySelector('.sidebar .session-board-card')`, 'the teams', 6000);
-        assert.deepEqual((await picture(false)).switchOn, ['team']);
-        await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
-        await scene(); await waitFor(`!!document.querySelector('#agent-list-bar fieldset[data-group-by]')`, 'the Group by boxes in the Team view', 6000);
-        assert.deepEqual((await picture(false)).switchOn, ['team'], 'Team is kept after a reload');
-        console.log('computer: the team folds its workers under the orchestrator');
-        await ev(`(() => { for (const n of ['ask-407', 'work-409', 'work-410', 'work-411', 'idle-402']) window.__patch(n, { board_project: 'shop' }); for (const s of T.state.liveSessions) if (s.archived) window.__patch(s.name, { board_project: 'shop' }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-        const ORCH = `.sidebar .session-board-card .session-group-item`;
-        const line = () => ev(`(() => { const row = document.querySelector('${ORCH}'); const sum = document.querySelector('.sidebar .status-workers-sum'); const dn = document.querySelector('.sidebar .status-workers-done'); return row && row.hasAttribute('aria-expanded') ? { n: (row.getAttribute('aria-label').match(/, (\\d+ workers)$/) || [])[1], open: row.getAttribute('aria-expanded'), sum: sum ? sum.textContent.replace(/\\s+/g, ' ').trim() : null, done: dn ? dn.textContent.replace(/\\s+/g, ' ').trim() : null, rows: document.querySelectorAll('${ORCH}').length } : null; })()`);
-        const folded = await line();
-        assert.equal(folded.n, '5 workers', 'the orchestrator row says it has 5 workers');
-        assert.equal(folded.sum, '3 working · 1 needs you · 1 ready', 'the line under it, while folded');
-        assert.equal(folded.open, 'false'); assert.equal(folded.done, null); assert.equal(folded.rows, 1, 'only the orchestrator row shows while the workers are folded');
-        const at = JSON.parse(await ev(`JSON.stringify((() => { const sum = document.querySelector('.sidebar .status-workers-sum'); const row = document.querySelector('.sidebar .session-board-card .session-group-item'); const text = document.createRange(); text.selectNodeContents(sum); return { text: Math.round(text.getBoundingClientRect().left), dot: Math.round(row.querySelector('.session-dot').getBoundingClientRect().left) }; })())`));
-        assert.ok(Math.abs(at.text - at.dot) <= 2, `the line under the orchestrator starts under its dot, as the mock has it: ${JSON.stringify(at)}`);
-        await shot('team-folded-desktop-1440');
-        // #22045: no fold button on the orchestrator row (it was "5 workers" and a chevron, #21686); a click on the row once it is selected opens or closes its workers, the first click only selects it, and Enter on the selected row does the same. aria-expanded is on the row.
-        assert.equal(await ev(`document.querySelectorAll('.sidebar .status-workers-toggle, .sidebar .status-workers-n').length`), 0, 'the orchestrator row has no fold button');
-        const orch = () => ev(`(() => { const row = document.querySelector('${ORCH}'); return { expanded: row.getAttribute('aria-expanded'), current: row.getAttribute('aria-current'), focused: document.activeElement === row, rows: document.querySelectorAll('${ORCH}').length }; })()`);
-        let o = await orch();
-        assert.deepEqual([o.expanded, o.current], ['false', null], 'folded and not yet selected: ' + JSON.stringify(o));
-        await click(`${ORCH} .session-label`);
-        await waitFor(`document.querySelector('${ORCH}').getAttribute('aria-current') === 'true'`, 'the first click selects the Orchestrator', 4000);
-        await settle(ev, 300); // sleep-ok: a row click opens the agent through a few async steps
-        o = await orch(); assert.deepEqual([o.expanded, o.rows], ['false', 1], 'the first click does not open the workers: ' + JSON.stringify(o));
-        await click(`${ORCH} .session-label`);
-        await waitFor(`document.querySelectorAll('${ORCH}').length === 6`, 'a click on the selected row opens the workers', 4000);
-        o = await orch(); assert.deepEqual([o.expanded, o.current], ['true', 'true'], 'open, and still the selected agent: ' + JSON.stringify(o));
-        const press = async k => { const code = k === ' ' ? 'Space' : 'Enter'; for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: k, code, windowsVirtualKeyCode: k === ' ' ? 32 : 13, ...(type === 'keyDown' ? { text: k === ' ' ? ' ' : '\r' } : {}) }); };
-        await ev(`document.querySelector('${ORCH}').focus(); true`);
-        await press('Enter');
-        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum')`, 'Enter on the selected row folds the workers', 4000);
-        o = await orch(); assert.deepEqual([o.expanded, o.current, o.rows], ['false', 'true', 1], 'folded by Enter: ' + JSON.stringify(o));
-        await ev(`document.querySelector('${ORCH}').focus(); true`);
-        await press('Enter');
-        await waitFor(`document.querySelectorAll('${ORCH}').length === 6`, 'Enter opens them again', 4000);
-        assert.equal((await orch()).expanded, 'true');
-        const open = await line();
-        assert.equal(open.open, 'true'); assert.equal(open.sum, null, 'the summary line is only for the folded team');
-        assert.equal(open.done, '6 done today', 'the open team ends with its archived workers');
-        await shot('team-open-desktop-1440');
-        await click('.sidebar .status-workers-done button');
-        await waitFor(`document.querySelectorAll('.sidebar .session-board-card .session-group-item').length === 12`, 'the six archived workers', 4000); 
-        await click('.sidebar .status-workers-done button'); await click(`${ORCH} .session-label`);
-        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum')`, 'folded again', 4000);
-        // The Operator (task #22409): the folded line ('3 working · 1 needs you · 1 ready') opens the workers as the selected row does, by click and by key; while folded, the team's 'N sleeping agents' line waits with them.
         const NAP = `(() => { window.__m.add('nap-412', 'N', 1, { sleeping: true, board_project: 'shop' }); const s = T.state.liveSessions.find(x => x.name === 'nap-412'); Object.assign(s, { staleness_seconds: 9000 }); window.__rows['nap-412'] = { ...s }; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`;
         const sumLine = root => ev(`(() => { const sum = document.querySelector('${root} .status-workers-sum'), b = sum && sum.querySelector('button'); return { sum: !!sum, button: !!b && b.getAttribute('aria-expanded'), sleeping: [...document.querySelectorAll('${root} .board-card-agents :is(.sleeping-summary-row, .session-group-item.sleeping)')].filter(r => r.getClientRects().length).length, rows: document.querySelectorAll('${root} .session-board-card .session-group-item').length }; })()`);
-        await ev(NAP);
-        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum') && T.state.liveSessions.some(s => s.name === 'nap-412')`, 'a sleeping worker joins the folded team', 4000);
-        await settle(ev, 200); // sleep-ok: the redraw that follows the scene change
-        let sl = await sumLine('.sidebar');
-        assert.deepEqual([sl.button, sl.sleeping, sl.rows], ['false', 0, 1], 'folded: the line is a button (aria-expanded false) and no sleeping line shows under it: ' + JSON.stringify(sl));
-        await click('.sidebar .status-workers-sum button');
-        await waitFor(`document.querySelector('${ORCH}').getAttribute('aria-expanded') === 'true' && !document.querySelector('.sidebar .status-workers-sum')`, 'a click on the folded line opens the workers', 4000);
-        sl = await sumLine('.sidebar');
-        assert.ok(!sl.sum && sl.sleeping >= 1 && sl.rows >= 6, 'open: the line goes, the workers and the sleeping one are back: ' + JSON.stringify(sl));
-        assert.equal((await orch()).expanded, 'true', 'the row says open');
-        await click(`${ORCH} .session-label`);
-        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum button')`, 'folded by the row', 4000);
-        await ev(`document.querySelector('.sidebar .status-workers-sum button').focus(); true`);
-        await press('Enter');
-        await waitFor(`document.querySelector('${ORCH}').getAttribute('aria-expanded') === 'true' && !document.querySelector('.sidebar .status-workers-sum')`, 'Enter on the folded line opens the workers', 4000);
-        await click(`${ORCH} .session-label`);
-        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum')`, 'folded again by the row', 4000);
-        await ev(`(() => { delete window.__m.agents['nap-412-id']; delete window.__rows['nap-412']; T.state.liveSessions = T.state.liveSessions.filter(s => s.name !== 'nap-412'); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-        await waitFor(`!T.state.liveSessions.some(s => s.name === 'nap-412') && !!document.querySelector('.sidebar .status-workers-sum')`, 'the sleeping worker gone again', 4000);
-        await pick('status', 'agent-list-bar');
-        await waitFor(`!!document.querySelector('.sidebar .status-head')`, 'Status again', 6000);
-
-        console.log('computer: a question moves an agent to Needs you, an update moves it up');
+        let sl;
+        console.log('phone Agents: a question moves an agent to Needs you, an update moves it up');
         await ev(`(() => { window.__patch('work-411', { waiting_for_input: true, staleness_seconds: 5 }); window.__patch('idle-qa', { working: true, staleness_seconds: 0 }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-        p = await picture(false);
+        p = await picture(true);
         const names = g => p.out.filter(x => x.row && x.group === g).map(x => x.row);
         assert.deepEqual(names('needs'), ['work-411', 'ask-407'], 'a new question is at the top of Needs you');
         assert.equal(names('working')[0] === 'Orchestrator' || names('working')[0] === 'idle-qa', true, 'the agent that came back is among the first of Working');
@@ -238,6 +189,15 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         await waitFor(`document.querySelectorAll('${PORCH}').length >= 6`, 'phone: a tap on the folded line opens the workers', 4000);
         sl = await sumLine('#mobile-agent-list');
         assert.ok(sl.sum && sl.button === 'true' && sl.sleeping >= 1 && sl.rows >= 6, 'phone, open: the workers and the sleeping one are back, and the line stays to fold them (task #24570): ' + JSON.stringify(sl));
+        assert.equal(await ev(`document.querySelector('#mobile-agent-list .status-workers-done').textContent.trim()`), '6 done today', 'the expanded phone team retains its six archived workers');
+        await click('#mobile-agent-list .status-workers-done button');
+        await waitFor(`document.querySelectorAll('${PORCH}').length === 12`, 'all six archived workers appear alongside the six awake members');
+        await click('#mobile-agent-list .status-workers-done button');
+        for (const expected of ['false', 'true']) {
+            await ev(`document.querySelector('#mobile-agent-list .status-workers-sum button').focus(); true`);
+            for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+            await waitFor(`document.querySelector('#mobile-agent-list .status-workers-sum button').getAttribute('aria-expanded') === '${expected}'`, 'Enter toggles the phone workers to ' + expected);
+        }
         await shot('team-phone-390-sum-open');
         console.log('ok');
     } finally { await client.close(); }
