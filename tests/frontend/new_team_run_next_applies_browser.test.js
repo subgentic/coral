@@ -86,6 +86,7 @@ const BASE = require('./test_base').BASE;
             // Now accept Bypass on Next, plus stage Orchestrator Provider -> Codex
             check(await set('team-set-workers-mode', 'bypassPermissions'), at + 'Workers mode accepts bypassPermissions again');
             check(await set('team-set-orch-provider', 'codex'), at + 'Orchestrator provider accepts codex');
+            await waitFor(`!document.getElementById('team-set-orch-model').disabled && !document.getElementById('launch-team-next').disabled`, at + 'Codex list loaded before Next', 6000);
             await ev(`(() => { const p = document.getElementById('team-runs-panel'); if (p.open) document.getElementById('team-runs-head').click(); return true; })()`);
             await t.click('button', N.next);
             await waitFor(`getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, at + 'Bypass confirmation modal on second Next', 5000);
