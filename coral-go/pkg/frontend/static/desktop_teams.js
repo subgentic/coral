@@ -2,6 +2,7 @@
 import {loadStyles} from './lazy_styles.js';
 await Promise.all([loadStyles('desktop_teams.css'),loadStyles('chat_status_bar.css')]);
 import {state} from './state.js';
+import {isPhoneLayout,DESKTOP_QUERY} from './phone_layout.js';
 import {getListComparator} from './agent_filter.js';
 import {browserLocal} from './safe_storage.js';
 import {escapeHtml as esc,escapeAttr} from './html_escape.js';
@@ -35,7 +36,7 @@ const memberOf=s=>s?.type==='live'&&!state.selectedTeam&&!state.atWelcome?sessio
 const attention=new Map(), pendingAttention=new Set();
 const blocked=key=>loadedModule('./inbox_sidebar.js')?.teamBlockedCount(key)||0; // the row's bar and words: only what an agent is blocked on (task #27118); the header bar keeps the tab's count
 function refreshAttention(){for(const t of teams.values()){if(pendingAttention.has(t.key)||Date.now()-(attention.get(t.key)?.at||0)<30000)continue;pendingAttention.add(t.key);importOnce('./inbox_sidebar.js').then(m=>m.refreshTeamNeedsCount(t.key)).then(count=>{attention.set(t.key,{...count,at:Date.now()});if(enabled())syncDesktopTeams();}).catch(()=>attention.set(t.key,{at:Date.now(),value:0})).finally(()=>pendingAttention.delete(t.key));}}
-const desktop=()=>innerWidth>=640&&!document.body.classList.contains('popout-mode');
+const desktop=()=>!isPhoneLayout()&&!document.body.classList.contains('popout-mode');
 const enabled=()=>desktop();
 const orch=s=>s.board_is_orchestrator===true||(s.board_is_orchestrator!==false&&/^orchestrator$/i.test(s.role||s.display_name||s.name||''));
 function pulse(t){if(!teamActivity)return 'Loading counts…';const c=teamActivity(t.agents),n=blocked(t.key);return [n?`${n} needs you`:'',c.onTask?`${c.onTask} on a task`:''].filter(Boolean).join(' · ')||(c.awake?'Idle':`${c.asleep} asleep`);}
@@ -99,7 +100,7 @@ registerActions({
     'desktop-team-needs':()=>current&&openPage(current.key,'needs')
 });
 
-matchMedia('(min-width: 640px)').addEventListener('change',()=>{syncHeader(state.currentSession);redrawLiveList();});
+matchMedia(DESKTOP_QUERY).addEventListener('change',()=>{syncHeader(state.currentSession);redrawLiveList();});
 
 document.addEventListener('coral:team-sleep-changed', e => {
     const key = e.detail?.team;
