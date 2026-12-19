@@ -4,6 +4,7 @@ import { importOnce } from './import_once.js';
 
 import { state } from './state.js';
 import { platform } from './platform/detect.js';
+import { agentViewVisible } from './agent_view.js';
 import { serverFetch, sessionServer, isCloud } from './server_base.js';
 import { pollEvery, isPaused, afterPause, isBusyStatus, busyRetryingText } from './overload.js';
 import { backoffTicker } from './poll_backoff.js';
@@ -25,6 +26,8 @@ let initialLoadDone = false; // whether the initial full load has completed
 let frozenFor = '';          // the session id whose chat already took over from an earlier session's (a restart the feed told us of first)
 let shownFor = '';           // the session id whose messages the chat shows: a different id for the same agent is a restart (#10297)
 let loadingMore = false;     // an older page is being fetched
+let catchUpAfterHidden = false; // rows arriving on the first poll after returning from another screen skip #27265's tall-reply stop (#28008)
+let needsCatchUpRefresh = false; // a return happened while a poll was already in flight (#28008)
 
 
 // Messages per page. Tool calls and results each count as one and are folded
@@ -318,7 +321,13 @@ export async function refreshLiveHistory() {
 
         _noteReplyState(session, data);
 
+        const catchingUp = catchUpAfterHidden;
+        if (catchingUp && agentViewVisible()) catchUpAfterHidden = false;
         _renderHistoryReply(container, session, data);
+        if (catchingUp) {
+            // Rows that arrived while the chat was hidden skip #27265's tall-reply stop (#28008).
+            for (const x of container.children) { x._tallSeen = true; x._tallDone = true; }
+        }
         _syncAfterHistory(container, session, data);
     } catch (e) {
         if (e.name === 'AbortError') {
@@ -332,7 +341,13 @@ export async function refreshLiveHistory() {
         if (activeChatAbortController === abortCtrl) {
             activeChatAbortController = null;
         }
-        if (refreshInFlight === generation) refreshInFlight = -1;
+        if (refreshInFlight === generation) {
+            refreshInFlight = -1;
+            if (needsCatchUpRefresh && generation === historyGeneration && agentViewVisible()) {
+                needsCatchUpRefresh = false;
+                refreshLiveHistory();
+            }
+        }
     }
 }
 
@@ -577,13 +592,29 @@ export function startLiveHistoryPoll() {
     // back to every second (#9101: 49 requests in 30 s for one open agent that was saying nothing).
     const ticker = backoffTicker(document, async () => { const before = historyMessageCount; await refreshLiveHistory(); return historyMessageCount !== before || document.querySelector('[data-turn]'); }); // every second while the agent works (#27521)
     historyPollInterval = pollEvery(ticker.tick, 1000, { machine: () => state.currentSession && sessionServer(state.currentSession), agentView: true });
-    stopWake = () => { ticker.stop(); stopWake = null; };
+    // Catch up immediately on returning to the open agent's chat (#28008).
+    const onHidden = () => { catchUpAfterHidden = true; };
+    const onShown = () => {
+        if (!initialLoadDone) return;
+        if (refreshInFlight === historyGeneration) { needsCatchUpRefresh = true; return; }
+        refreshLiveHistory();
+    };
+    document.addEventListener('coral:agent-view-hidden', onHidden);
+    document.addEventListener('coral:agent-view-shown', onShown);
+    stopWake = () => {
+        ticker.stop();
+        document.removeEventListener('coral:agent-view-hidden', onHidden);
+        document.removeEventListener('coral:agent-view-shown', onShown);
+        stopWake = null;
+    };
     return firstLoad;
 }
 let stopWake = null;
 
 export function stopLiveHistoryPoll() {
     if (stopWake) stopWake();
+    catchUpAfterHidden = false;
+    needsCatchUpRefresh = false;
     if (historyPollInterval) {
         clearInterval(historyPollInterval);
         historyPollInterval = null;
