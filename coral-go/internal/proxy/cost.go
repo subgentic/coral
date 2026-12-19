@@ -133,6 +133,7 @@ var modelAliases = map[string]string{
 	// Gemini rate families.
 	"gemini-3.8-flash-high":   "gemini-2.5-flash",
 	"gemini-3.8-flash-medium": "gemini-2.5-flash",
+	"gemini-3.7-flash-high":   "gemini-2.5-flash", // a curated Gemini and agy model (agenttypes) with no price row: priced as the other Flash variants (task #27969)
 	"gemini-3.1-pro-high":     "gemini-2.5-pro",
 }
 
