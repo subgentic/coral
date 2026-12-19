@@ -141,7 +141,7 @@ const SETTINGS_PRELOAD = `(() => {
         // Team view from a prefixed row opens that server's team.
         await ev(`(() => { const l = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li')].find(l => l.querySelector('.group-server-line') && l.textContent.includes('team-m2')); (l.matches('[data-on-click="team-name-open"]') ? l : l.querySelector('[data-on-click="team-name-open"]')).click(); return true; })()`);
         await waitFor(`T.state.selectedTeam === '@m2/team-m2'`, 'team view of @m2/team-m2', 3000, `T.state.selectedTeam`);
-        await ev(`window.exitTeamPage({ force: true }); true`);
+        await ev(`window.exitTeamPage({ force: true }); window.mobileBack?.(); true`);
         console.log('   ✓ ungrouped: "workstation-team-m2", server in italics first, offline dimmed with tooltip + sr text, no dots; team view opens @m2/team-m2');
         // Group by computer.
         await ev(`localStorage.setItem('coral_display_panel_open', '1'); T.render.renderLiveSessions(T.state.liveSessions); true`);

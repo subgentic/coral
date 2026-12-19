@@ -7,7 +7,14 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
 const BASE = require('./test_base').BASE;
 (async () => {
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
- const press=async sel=>{const p=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}),r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:e.contains(document.elementFromPoint(x,y))}})()`);assert.equal(p.hit,true,sel+' is reachable at its centre');await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});};
+ // The preview toolbar receives Comments asynchronously. Aim only after the same
+ // reachable button has held its position on consecutive frames, as a person sees it.
+ const press=async sel=>{
+  const p=await ev(`(async()=>{const find=()=>document.querySelector(${JSON.stringify(sel)});let last='',same=0;for(let i=0;i<60;i++){await new Promise(requestAnimationFrame);const e=find();if(!e)continue;const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,now=[r.x,r.y,r.width,r.height].join(',');same=now===last?same+1:0;last=now;if(same>=2&&r.width&&r.height&&e.contains(document.elementFromPoint(x,y)))return {x,y,hit:true};}return {hit:false};})()`);
+  assert.equal(p.hit,true,sel+' is steady and reachable at its centre');
+  await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});
+  await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});
+ };
  const before=!!process.env.CORAL_SHARE_BEFORE;
  const S=`(window.__coralStatic || '/static/')`;
  try {
