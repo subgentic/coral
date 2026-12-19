@@ -34,6 +34,8 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await showTasksTab(Page);
         for (const [label, w, h, mobile, touch] of [['1280', 1280, 900, false], ['1024 touch', 1024, 768, false, true], ['390', 390, 844, true]]) { // the tablet is a coarse pointer at desktop width (task #23683)
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile || !!touch });
+            // #27886: the Teams list loads inbox_sidebar.js at startup, which reads the saved Goals/Tasks filters then: clear them before the page loads, not after (the 1280 run's Team filter hid the local goal at 1024 touch)
+            await ev(`try { for (const k of Object.keys(localStorage)) if ((k.startsWith('coral-inbox-') || k.startsWith('coral-saved-filters'))) localStorage.removeItem(k); } catch {} true`).catch(() => {});
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady('startup', 'liveList', 'settings');
             await ev(`try { for (const k of Object.keys(localStorage)) if ((k.startsWith('coral-inbox-') || k.startsWith('coral-saved-filters'))) localStorage.removeItem(k); } catch {} true`);
