@@ -10,19 +10,35 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const GOLDEN = path.join(__dirname, 'fixtures', 'select_session_trace.json');
 const sha = t => require('node:crypto').createHash('sha256').update(t).digest('hex');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, waitStable } = require('./helpers/wait');
+const want = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
 
 // Page-level readers that run on their own timers, not because a session was selected: the Hub indicator's poll, the Inbox's local Live links read (#21030) and the auto-wake check (6 s after the page opens). On a slow runner their
 // timers land inside a traced step (v2.1.11 gate: GET /api/live/links), on a fast one they land between steps, so the trace leaves them out. Every other request, new ones included, still changes the pinned trace.
-const BACKGROUND = ['GET /api/cloud/status', 'GET /api/live/links', 'GET /api/system/auto-wake'];
+const BACKGROUND = ['GET /api/cloud/status', 'GET /api/live/links', 'GET /api/system/auto-wake', 'GET /api/team-artifacts?limit&muted&tag&team&versions&waiting'];
 // The files panel follows the session feed on its own timer (changed_files.js followChangedFiles: a changed-file count moved, then a POST .../files/refresh after FOLLOW_DELAY_MS). On a slow shared runner that timer lands
 // inside whichever step is being traced (v2.1.29 gate, epoch part 3/9), on a fast one it does not: it is the page's own follow, like the readers above, not what selecting an agent starts. A selection's own read of the list
 // (GET .../files) stays in the trace.
+// The team list's Needs you count (inbox_sidebar.js refreshTeamNeedsCount)
+// runs after the list draws. Ignore only its exact normalized GET/query shape,
+// not all artifact requests. Per-session/board reads and new requests stay pinned.
 const FOLLOW = String(/^POST \/api\/sessions\/live\/[^/]+\/files\/refresh(\?|$)/);
+// The one-second live-history poll asks only for messages after the held page.
+// It is not selection's first-page read (which has limit, offset and trim).
+// Keep it when the golden explicitly requires it (draft / cached-page steps).
+const CHAT_FOLLOW = String(/^GET (?:\/api\/remote\/[^/]+)?\/api\/sessions\/live\/[^/]+\/chat\?after&agent_type&session_id(?:&working_directory)?$/);
 const RECORD = `(() => {
-    window.__seen = { fetches: [], sockets: [] };
+    window.__seen = { fetches: [], sockets: [], pending: 0 };
+    window.__traceExpected = [];
+    window.__traceRelevant = f => !${JSON.stringify(BACKGROUND)}.includes(f) && !${FOLLOW}.test(f) && (!${CHAT_FOLLOW}.test(f) || window.__traceExpected.includes(f));
     const realFetch = window.fetch;
-    window.fetch = function (u, o) { try { const url = new URL(String(u), location.href); window.__seen.fetches.push(((o && o.method) || 'GET').toUpperCase() + ' ' + url.pathname + (url.search ? '?' + [...url.searchParams.keys()].sort().join('&') : '')); } catch (e) {} return realFetch.apply(this, arguments); };
+    window.fetch = function (u, o) {
+        let tracked = false;
+        try { const url = new URL(String(u), location.href), key = ((o && o.method) || 'GET').toUpperCase() + ' ' + url.pathname + (url.search ? '?' + [...url.searchParams.keys()].sort().join('&') : ''); window.__seen.fetches.push(key); tracked = window.__traceRelevant(key); } catch (e) {}
+        if (tracked) window.__seen.pending++;
+        try { return Promise.resolve(realFetch.apply(this, arguments)).finally(() => { if (tracked) window.__seen.pending--; }); }
+        catch (e) { if (tracked) window.__seen.pending--; throw e; }
+    };
     const RealWS = window.WebSocket;
     window.WebSocket = function (u, p) { try { window.__seen.sockets.push(new URL(String(u), location.href).pathname); } catch (e) {} return new RealWS(u, p); };
     window.WebSocket.prototype = RealWS.prototype; Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
@@ -52,12 +68,16 @@ const RECORD = `(() => {
                 path: location.pathname,
                 commands: JSON.stringify(T.state.currentCommands || null),
                 tasks: [(T.state.currentAgentTasks || []).length, (T.state.currentBoardTasks || []).length, (T.state.currentAgentEvents || []).length],
-                fetches: [...new Set(window.__seen.fetches)].filter(f => !${JSON.stringify(BACKGROUND)}.includes(f) && !${FOLLOW}.test(f)).sort(), sockets: window.__seen.sockets.slice(),
+                fetches: [...new Set(window.__seen.fetches)].filter(window.__traceRelevant).sort(), sockets: window.__seen.sockets.slice(),
             };
         })()`;
         const run = async (name, setup, calls) => {
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
             await ev(RECORD);
+            // These harness agents have no real PTY. Their failed sockets would
+            // retry on a timer while a slow resize settles; reconnect is not
+            // selection. Keep the initial socket assertion, suppress only retries.
+            await ev(`import((window.__coralStatic || '/static/') + 'xterm_renderer.js').then(m => { m.terminalHooks.schedule = () => {}; return true; })`);
             await coralReady(ev, 'startup', 'liveList', 'settings');
             // Home's delayed New goal card reads the teams once (#13087), up to
             // 5 s after it is drawn. Finish that startup request before tracing
@@ -68,10 +88,18 @@ const RECORD = `(() => {
             await sleep(300); // sleep-ok: the list and startup loads settle over frames; there is no completion event
             const steps = [];
             for (const [label, expr] of calls) {
-                await ev(`window.__seen.fetches.length = 0; window.__seen.sockets.length = 0; true`);
+                const scenario = name === 'again' ? 'awake agent, chat view' : name;
+                const line = want.lines[scenario]?.[steps.length];
+                assert.ok(line?.includes(' | fetches '), `${name} / ${label}: golden requests exist`);
+                const expected = line.split(' | fetches ')[1].split(' ; ').filter(Boolean);
+                await waitFor(`window.__seen.pending === 0`, `${name} / ${label}: previous requests complete`, 10000);
+                await ev(`window.__seen.fetches.length = 0; window.__seen.sockets.length = 0; window.__traceExpected = ${JSON.stringify(expected)}; true`);
                 await ev(`(async () => { ${expr} })()`);
-                await sleep(900); // sleep-ok: the selection starts loaders that answer over several frames; there is no completion event
-                const s = await ev(SNAP);
+                // #28099: the terminal's resize can start later than 900 ms under
+                // load. Require every golden request before accepting a quiet
+                // snapshot; missing required fetches still fail, never disappear.
+                await waitFor(`${JSON.stringify(expected)}.every(f => window.__traceRelevant(f) && window.__seen.fetches.includes(f)) && window.__seen.pending === 0`, `${name} / ${label}: expected selection requests complete`, 10000);
+                const s = await waitStable(ev, SNAP, `${name} / ${label}: selection snapshot`, 300, { timeout: 10000 });
                 steps.push({ label, ...s });
             }
             trace[name] = steps;
@@ -115,7 +143,6 @@ const RECORD = `(() => {
             console.log('golden written: ' + Object.keys(hashes).length + ' scenarios');
             return;
         }
-        const want = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
         assert.deepEqual(Object.keys(hashes), Object.keys(want.hashes), 'the same scenarios');
         for (const k of Object.keys(want.hashes)) {
             hashes[k].forEach((h, i) => {
