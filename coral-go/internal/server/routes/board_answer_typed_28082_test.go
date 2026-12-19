@@ -62,10 +62,9 @@ func TestTheOperatorsAnswerFromNeedsYouIsTypedIntoTheAskerAndNoOneElse(t *testin
 	}
 	post(plain.ID) // a reply to a message that is no question: nothing typed
 	post(0)        // a plain post: nothing typed
-	time.Sleep(300 * time.Millisecond)
-	assert.Empty(t, term.sentTo(asker))
 	post(ask.ID)
 	require.Eventually(t, func() bool { return len(term.sentTo(asker)) == 1 }, 5*time.Second, 20*time.Millisecond, "the answer was typed into the asker")
+	assert.Len(t, term.sentTo(asker), 1, "the two earlier posts typed nothing: only the answer to the question did") // they ran first, in order, so any text they typed would be here
 	got := term.sentTo(asker)[0]
 	assert.True(t, strings.HasPrefix(got, "[Coral] The Operator answered your question"), got)
 	assert.Contains(t, got, "Which cut do you want")
