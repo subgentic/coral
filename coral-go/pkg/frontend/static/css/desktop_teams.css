@@ -30,7 +30,7 @@
  .desktop-team-row.is-selected > .desktop-team-line:not(:hover, :focus-within) { background: none; }
  .desktop-team-line1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
  .desktop-team-line button { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
- .desktop-team-toggle { display: flex; align-items: baseline; gap: 5px; flex: 0 1 auto; min-width: 0; padding: 0; text-align: left; white-space: nowrap; }
+ .desktop-team-toggle { display: flex; align-items: baseline; gap: 5px; flex: 1 1 auto; min-width: 0; padding: 0; text-align: left; white-space: nowrap; }
  .desktop-team-head { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
  .desktop-team-toggle strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-primary); } /* plain text: never a link colour; the name opens and closes the agents */
  .desktop-team-row.is-asleep .desktop-team-toggle strong { font-weight: var(--fw-medium); color: var(--text-muted); }
