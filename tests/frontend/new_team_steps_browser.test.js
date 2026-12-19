@@ -62,7 +62,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await ev(`document.querySelector('#dir-browser-team .dir-browser-recent').click(); true`);
             await waitFor(`document.getElementById('launch-team-dir').value === '/work/payments-app'`, 'the recent folder fills the folder', 6000);
             assert.equal(await ev(`document.getElementById('team-where-path').textContent`), '/work/payments-app');
-            assert.match(await ev(`document.getElementById('team-where-hint').textContent`), /The agents read and change the files in this folder\. Use (~\/|[A-Za-z]:\\).*Coral[\\\/]\S+ instead/);
+            assert.match(await ev(`document.getElementById('team-where-hint').textContent`), /The team works in this folder\. Use (~\/|[A-Za-z]:\\).*Coral[\\\/]\S+ instead/);
             await ev(`document.getElementById('team-where-reset').click(); true`);
             assert.match(await ev(`document.getElementById('launch-team-dir').value`), /[\\/]Coral[\\/][^\\/]+$/, 'back to the folder Coral makes');
             assert.match(await ev(`document.getElementById('team-where-hint').textContent`), /^Coral makes this folder and starts git in it\./);

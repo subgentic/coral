@@ -99,7 +99,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
             const v = await ev(`({ value: document.getElementById('launch-team-dir').value, line: document.getElementById('team-where-hint').textContent })`);
             assert.equal(v.value, '/tmp/mine', 'the typed path is the whole value, not added to the suggestion: ' + JSON.stringify(v));
-            assert.match(v.line, /^The agents read and change the files in this folder\./, 'and the line says the agents work in it');
+            assert.match(v.line, /^The team works in this folder\./, 'and the line says the team works in it, no new folder (task #28052)');
             await ev(`(() => { const i = document.getElementById('launch-team-dir'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return true; })()`);
             await client.Input.insertText({ text: '2' });
             assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '/tmp/mine2', 'further typing is ordinary typing');
