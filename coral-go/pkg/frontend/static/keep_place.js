@@ -6,12 +6,39 @@ const KEYED = 'tr[data-key],.ir-row[data-row-key],[data-place-key]', STOP_ON = [
 const topOf = e => (e === document.scrollingElement ? 0 : e.getBoundingClientRect().top);
 let stopLast = null;
 
-function putBack([e, n, top, rows], host) {
-    const keyOf = r => r.dataset.key ?? r.dataset.rowKey ?? r.dataset.placeKey;
-    // Rows by key, in page order, and only the rows of a key looked up are measured, each once a call: it runs on each rows change for 3 s, a key looked up row by row was 312 x
-    // the recorded rows, and measuring every row was slower still (task #27652)
-    const byKey = new Map(), seen = new Map();
+// Rows by key, in page order (task #27652: a key looked up row by row was 312 x the recorded rows). follow() keeps one index while the rows stay the same: a refresh that
+// patches a row's words or classes leaves it, so the 3 s of putBack calls after a Goals read do not walk all 312 goals' rows again for each scroller and each change (task #27988)
+const KEY_ATTRS = ['data-key', 'data-row-key', 'data-place-key'];
+const keyOf = r => r.dataset.key ?? r.dataset.rowKey ?? r.dataset.placeKey;
+function indexRows(host) {
+    const byKey = new Map();
     for (const r of host.querySelectorAll(KEYED)) { const k = keyOf(r), l = byKey.get(k); if (l) l.push(r); else byKey.set(k, [r]); }
+    return byKey;
+}
+// The rows a change added or removed: a node and the keyed rows under it
+const keyedIn = n => (n.nodeType !== 1 ? [] : [...(n.matches(KEYED) ? [n] : []), ...n.querySelectorAll(KEYED)]);
+// The index brought up to date with a change in place: a refresh that rewrites one goal's row replaces that row, and walking the other 311 goals' rows again for it was the cost
+// (task #27988). A row moved within the change is taken out and put back; a key's copies keep page order. A rewritten key rebuilds it; null when the index is better built again (most of the rows went at once).
+function updateIndex(byKey, records, host) {
+    const out = new Set(), back = new Set();
+    for (const r of records) {
+        if (r.type === 'attributes') { if (KEY_ATTRS.includes(r.attributeName)) return null; continue; }
+        for (const n of r.removedNodes) for (const x of keyedIn(n)) out.add(x);
+        for (const n of r.addedNodes) for (const x of keyedIn(n)) back.add(x);
+    }
+    if (out.size + back.size > 64) return null;
+    for (const x of out) { const k = keyOf(x), l = byKey.get(k); if (!l) continue; const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); if (!l.length) byKey.delete(k); }
+    for (const x of back) {
+        if (!x.isConnected || !host.contains(x)) continue;
+        const k = keyOf(x), l = byKey.get(k);
+        if (!l) byKey.set(k, [x]);
+        else { if (!l.includes(x)) l.push(x); l.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)); }
+    }
+    return byKey;
+}
+function putBack([e, n, top, rows], host, byKey = indexRows(host)) {
+    // only the rows of a key looked up are measured, each once a call: measuring every row was slower still (task #27652)
+    const seen = new Map();
     const shownOf = key => { let l = seen.get(key); if (!l) seen.set(key, l = (byKey.get(key) || []).filter(r => r.getClientRects().length)); return l; };
     const here = key => shownOf(key).length > 0;
     // The first row that was in view; when it is no longer shown (answered or withdrawn while a review window was open), the next recorded row that is, so the list does not
@@ -56,10 +83,11 @@ export function follow(host, scrolls) {
     const k = host.dataset.pointerRests && host.dataset.pointerKey;
     if (k) scrolls = scrolls.map(([e, n, top, rows, sel]) => { const at = rows.findIndex(([x]) => x === k); return [e, n, top, at > 0 ? [...rows.slice(at), ...rows.slice(0, at).reverse()] : rows, sel]; }); // when it leaves, the next row, then the nearest above, as in placeOf (task #27214)
     for (const [e] of scrolls) set.delete(e); // the place a last follower left is not this one's: the redraw itself may move the scroller
-    const group = host.dataset.group, again = () => { if (host.dataset.group !== group || foreign()) stop(); else for (const p of scrolls) putBack(p, host); };
+    let index = null;
+    const group = host.dataset.group, again = records => { if (host.dataset.group !== group || foreign()) { stop(); return; } index = index && records ? updateIndex(index, records, host) || indexRows(host) : indexRows(host); for (const p of scrolls) putBack(p, host, index); };
     const mo = new MutationObserver(again), t = setTimeout(() => stop(), 3000); // interval-ok: one bounded wait for the rows a table mounts after its draw, not a poll
     function stop() { mo.disconnect(); clearTimeout(t); for (const k of STOP_ON) host.removeEventListener(k, stop); for (const w of where) w.removeEventListener('scroll', moved); if (stopLast === stop) stopLast = null; }
-    mo.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    mo.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', ...KEY_ATTRS] });
     for (const k of STOP_ON) host.addEventListener(k, stop, { passive: true });
     // a scroll this did not make (the wheel's, a key's, another module's) ends it, checked before each write too: a rows change can come before the scroll event, and writing
     // then took a wheel step back (task #26775); the browser stopping short at the bottom while the rows are not drawn yet is not one

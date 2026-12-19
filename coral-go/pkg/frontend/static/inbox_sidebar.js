@@ -1497,11 +1497,13 @@ function reviewPagingSignature() {
     return [reviewPages(), savedReviewPages()].map(pages => pages.map(p => [p.server, p.error, p.has_more, p.next_cursor, p.loadedCount, p.has_more || p.error || p.truncated ? p.total : null, p.truncated])); // a page's total is drawn only on its Show more line or a cut-short note: a total that lands as 0 behind a whole page (the first open of Needs you) drew every row again (task #25542)
 }
 function syncReviewPagingControls() {
+    const host = $('group-table-view');
+    if (!/:(needs|saved)$/.test(host?.dataset.group || '')) return; // the paging buttons are drawn on Needs you and Saved only: a Goals read does not search its 312 goals' rows for them (task #27988)
     const pages = new Map();
     for (const [stream, items] of [['review', reviewPages()], ['saved', savedReviewPages()]]) {
         for (const page of items) pages.set(JSON.stringify([stream, page.server]), page);
     }
-    for (const button of $('group-table-view')?.querySelectorAll('[data-review-more]') || []) {
+    for (const button of host.querySelectorAll('[data-review-more]')) {
         const page = pages.get(JSON.stringify([button.dataset.reviewStream, button.dataset.reviewMore]));
         if (!page) continue;
         const action = page.error ? 'Retry' : 'Show more';
