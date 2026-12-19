@@ -42,6 +42,13 @@ const TEAM = 'fold-' + Date.now().toString(36);
             if (!open) await shot(`${name}-${at}-collapsed`, w, h);
         }
     };
+    const resized = async (at, name) => { // a resize (a window dragged narrow, a phone turned) fires no click and redraws nothing: only the resize listener has the button placed again, so the page is left idle, a resize is sent, and the buttons' syncs are counted (task #28135)
+        await ev(framesJs(3));
+        await ev(`(() => { window.__foldSyncs = 0; window.__foldSaved = [...document.querySelectorAll('.inbox-fold-all')].filter(b => typeof b.sync === 'function').map(b => { const f = b.sync; b.sync = (...a) => { window.__foldSyncs++; return f.apply(b, a); }; return [b, f]; }); window.dispatchEvent(new Event('resize')); return true; })()`);
+        await ev(framesJs(3));
+        const reads = await ev(`(() => { for (const [b, f] of window.__foldSaved) b.sync = f; return window.__foldSyncs; })()`);
+        assert.ok(reads > 0, `${at}: ${name}: a window resize has the fold button placed and worded again (${reads} syncs)`);
+    };
     const select = v => ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(v)})).then(() => true)`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -89,6 +96,7 @@ const TEAM = 'fold-' + Date.now().toString(36);
             await ev(`(async () => { const t0 = Date.now(); while (!document.querySelector('.al-visible-group [role=menu]:not([hidden])')) { document.querySelector('.al-visible-group > button')?.click(); if (Date.now() - t0 > 10000) throw new Error('Group by did not open'); await new Promise(r => setTimeout(r, 50)); } [...document.querySelectorAll('.al-visible-group [role=menuitemcheckbox]')].find(b => b.textContent.trim() === 'Goal').click(); return true; })()`);
             await waitFor(`document.querySelectorAll('.activity-folder .al-group-head').length >= 2`, `${at}: Activity by Goal`, 8000);
             await cycle(at, 'activity', w, h, mobile);
+            if (!mobile) await resized(at, 'activity');
 
             // Goals: each goal folds its tasks; Flat tasks has nothing to fold
             await select('goals');
