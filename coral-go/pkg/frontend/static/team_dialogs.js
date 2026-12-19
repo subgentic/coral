@@ -24,7 +24,7 @@ const { _syncFlagButtons } = await importOnce('./flag_shortcuts.js');
 const { showSettingsModal } = await importOnce('./settings_dialog.js');
 const { modelName, levelName } = await importOnce('./model_labels.js');
 const { launchedMode } = await importOnce('./preset_enforcement.js');
-const { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker } = await importOnce('./team_templates_ui.js');
+const { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker, syncMemberCount } = await importOnce('./team_templates_ui.js');
 const { showTeamStep, currentTeamStep, TEAM_STEPS } = await importOnce('./team_steps.js');
 const { mountTeamLaunchSettings, readTeamLaunchSettings, setTeamLaunchMode, teamWorkerCount } = await importOnce('./team_launch_settings.js');
 const { offerCreateFolder, syncSuggestionLine, usesSuggestion, tildeFolder } = await importOnce('./folder_suggestion.js');
@@ -119,6 +119,8 @@ function _updateTeamAgentSummary(row) {
     if (del) { del.setAttribute('aria-label', `Remove ${name}`); del.classList.toggle('team-agent-delete-off', isOrchestrator(rowRole(row))); }
 }
 
+let _lastTeamProvidersSig = '';
+
 /** The things that follow the list of members: each row's summary, the badge on the one that gets the first task, the Orchestrator's own limits, the buttons of the ends, the line above the list, and the gate. */
 function _syncTeamMembers() {
     const rows = teamRows(), lead = leadRow();
@@ -132,11 +134,18 @@ function _syncTeamMembers() {
     const count = document.getElementById('team-agents-count');
     if (count) count.textContent = rows.length ? `${rows.length} ${rows.length === 1 ? 'member' : 'members'}` : '';
     const line = document.getElementById('team-orchestrator-line'); if (line) line.hidden = hasOrchestrator();
+    syncMemberCount();
     showTeamRuns(rows.some(r => _kindOf(r) === 'worker'), rows.some(r => _kindOf(r) === 'orch'));
     _fillRuns(); // the two rows show what the workers and the Orchestrators hold
     _applyOrchNew();
     _syncRunsSummary();
     _syncTeamGate();
+    const fallbackType = document.getElementById('team-agent-type')?.value || 'claude';
+    const sig = [...new Set(rows.map(r => getAgentConfig(r.dataset.acfId).agentType || fallbackType).filter(Boolean))].sort().join(',');
+    if (sig !== _lastTeamProvidersSig) {
+        _lastTeamProvidersSig = sig;
+        if (document.getElementById('launch-step-team')?.dataset.providersReady !== '0') document.dispatchEvent(new CustomEvent('team-providers-changed'));
+    }
 }
 
 let _teamStepPressed = false; // Next was pressed with step 1 wrong: only then does the line under the buttons name the first thing wrong (nothing is said before the first press)
@@ -551,6 +560,9 @@ async function _showNoCli(show, server, preferred, generation) {
 async function _initTeamForm() {
     const providerGeneration = ++_teamProviderGeneration;
     _teamProviders = null;
+    _lastTeamProvidersSig = '';
+    const stepTeamEl = document.getElementById('launch-step-team');
+    if (stepTeamEl) stepTeamEl.dataset.providersReady = '0';
     // Hide generated-team banner on normal opens
     const banner = document.getElementById('generated-team-banner');
     if (banner) banner.style.display = 'none';
@@ -631,14 +643,22 @@ async function _initTeamForm() {
     // Only a type nobody changed moves to the installed one, and the members that follow the team's type go with it.
     const modeEl = document.getElementById('team-permission-mode'), typeAtOpen = typeSelect?.value, modeAtOpen = modeEl?.value;
     const boardsLoaded = _loadExistingTeamBoards(); // the board names load beside the provider check, not after it: the sign-in ask takes a second or more (task #26035), and the name's "exists" hint must not wait for it
-    const providers = await checkTeamProviders(_effectiveServer(launch.server), serverFetch, s.default_agent_type);
-    if (providerGeneration !== _teamProviderGeneration) return;
-    _teamProviders = providers;
-    if (typeSelect && typeSelect.value === typeAtOpen && modeEl?.value === modeAtOpen) {
-        if (providers.type && providers.type !== typeSelect.value) { typeSelect.value = providers.type; typeSelect.onchange?.(); }
+    let providers = null;
+    try {
+        providers = await checkTeamProviders(_effectiveServer(launch.server), serverFetch, s.default_agent_type);
+        if (providerGeneration !== _teamProviderGeneration) return;
+        _teamProviders = providers;
+        if (typeSelect && typeSelect.value === typeAtOpen && modeEl?.value === modeAtOpen) {
+            if (providers.type && providers.type !== typeSelect.value) { typeSelect.value = providers.type; typeSelect.dispatchEvent(new Event('change', { bubbles: true })); }
+        }
+    } finally {
+        if (providerGeneration === _teamProviderGeneration && stepTeamEl) {
+            stepTeamEl.dataset.providersReady = '1';
+            document.dispatchEvent(new CustomEvent('team-providers-changed'));
+        }
     }
-    if (!providers.type && providers.unknown) showToast('Could not check installed providers. Check the connection and try again.', true);
-    _showNoCli(!providers.type && !providers.unknown, _effectiveServer(launch.server), s.default_agent_type, providerGeneration); // none installed: the tools and their install commands, here (task #23974)
+    if (providers && !providers.type && providers.unknown) showToast('Could not check installed providers. Check the connection and try again.', true);
+    _showNoCli(!!providers && !providers.type && !providers.unknown, _effectiveServer(launch.server), s.default_agent_type, providerGeneration); // none installed: the tools and their install commands, here (task #23974)
 
     // Existing boards, for uniqueness validation (started above)
     await boardsLoaded;
@@ -937,12 +957,13 @@ async function _fillRunLists(kind, provider, want, staged = false) {
     const m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking), types = _rowTypes(kind, provider), from = types.length === 1 ? types[0] : provider;
     _fillRunModes(kind, types, want.mode ?? _eo(_RUNS[kind].mode)?.value ?? '', staged);
     try {
-        if (![from, ...types].every(p => _lists.has(p))) for (const sel of [m, t]) if (sel) { sel.replaceChildren(new Option('Loading\u2026', '')); sel.disabled = true; sel.setAttribute('aria-busy', 'true'); } // the lists come from the server: the two selects say so while it answers
+        if (![from, ...types].every(p => _lists.has(p)) && (staged || m?.dataset.listProvider !== from)) for (const sel of [m, t]) if (sel) { sel.replaceChildren(new Option('Loading\u2026', '')); sel.disabled = true; sel.setAttribute('aria-busy', 'true'); } // the lists come from the server: the two selects say so while it answers
         const [{ models }, ...each] = await Promise.all([from, ...types].map(_listFor));
         if (gen !== _rsListGen[kind]) return; // a newer refill or apply superseded this one
         const levels = each.map(x => x.levels).reduce((a, b) => a.filter(l => b.includes(l)));
         for (const sel of [m, t]) if (sel) { sel.disabled = false; sel.removeAttribute('aria-busy'); }
         if (!m || !t) return;
+        m.dataset.listProvider = from;
         m.replaceChildren(new Option('Default model', ''), ...models.map(x => new Option(x.display_name || x.value, x.value)));
         t.replaceChildren(new Option('Provider default', ''), ...levels.map(l => new Option(levelName(l), l)));
         m.value = [...m.options].some(o => o.value === want.model) ? want.model : ''; t.value = [...t.options].some(o => o.value === want.thinking) ? want.thinking : '';
@@ -951,7 +972,7 @@ async function _fillRunLists(kind, provider, want, staged = false) {
 }
 /** The eight selects show what the members hold (called as members change; staged edits stay until applied or discarded). */
 function _fillRuns(force = false) {
-    if (_rsFilled && !force && _runsDirty()) { _syncRunsPending(); return; }
+    if (_rsFilled && !force && (_rsBusy || _runsDirty())) { if (!_rsBusy) _syncRunsPending(); return; }
     const a = _runsApplied(), types = _eo('team-agent-type'), typeLabel = o => o.textContent.replace(/ \(.*\)$/, '');
     _rsFilled = true; _rsTouched = false;
     for (const kind of _KINDS) {
@@ -1016,7 +1037,7 @@ async function _applyRunSettings({ focus = true } = {}) {
             if (w.mode !== h.mode && !(await _setRunsMode(kind, w.mode))) { confirmed = false; const sel = _eo(_RUNS[kind].mode); if (sel) { sel.value = _runsApplied()[kind].mode; if (!declinedPick) declinedPick = sel; } } // a Mode that was not confirmed stays as it was
         }
     } finally { _rsBusy--; _rsApplying--; }
-    _syncTeamMembers(); _fillRuns(true);
+    _fillRuns(true); _syncTeamMembers();
     const st = _eo('team-runs-applied'); if (st && confirmed) { st.textContent = 'Settings applied to members following these defaults.'; st.hidden = false; }
     if (declinedPick) { const p = _eo('team-runs-panel'); if (p) p.open = true; declinedPick.scrollIntoView({ block: 'nearest' }); declinedPick.focus(); }
     else if (focus) _eo(_RUNS.orch.provider)?.focus();
@@ -1081,8 +1102,9 @@ function _syncRunsValues() {
     const out = _eo('team-runs-values'); if (!out) return;
     const word = id => { const sel = _eo(id); const o = sel && sel.selectedOptions && sel.selectedOptions[0]; return o ? o.textContent.trim() : ''; };
     const line = kind => [word(`team-set-${kind}-provider`), word(`team-set-${kind}-model`) || 'default model', word(`team-set-${kind}-mode`)].filter(Boolean).join(' \u00b7 ');
-    const orch = line('orch'), workers = line('workers');
-    out.textContent = !orch ? '' : workers && workers !== orch ? `Orchestrator: ${orch} \u00b7 Workers: ${workers}` : orch;
+    const hasO = _kindRows('orch').length > 0, hasW = _kindRows('worker').length > 0;
+    const orch = hasO ? line('orch') : '', workers = hasW ? line('workers') : '';
+    out.textContent = orch && workers ? (workers !== orch ? `Orchestrator: ${orch} \u00b7 Workers: ${workers}` : orch) : (orch || workers);
 }
 
 function _validateTeamName() {

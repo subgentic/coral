@@ -20,10 +20,17 @@ let seq = 0;
 const panels = {};
 // The CLI was checked again (Check again, Set path, the dialog opening): a Setup check that drew its 'not installed' line from an older read draws again, or Launch stays off for a CLI that is there
 // (task #24850: cli_first_run, when the panel's own read came before the one that found it). When a read is still out its answer may be older than this one; otherwise only when the answer differs from what the panel shows.
-if (typeof document !== 'undefined') document.addEventListener('cli-checked', e => { for (const p of Object.values(panels)) if (p.host.isConnected && kindType(p.kind) === e.detail?.type && (p.done !== p.seq || (p.cli && p.cli.found !== e.detail.found))) refresh(p); });
+if (typeof document !== 'undefined') document.addEventListener('cli-checked', e => {
+    for (const p of Object.values(panels)) {
+        if (!p.host.isConnected || !panelTypes(p.kind).includes(e.detail?.type)) continue;
+        const cur = (p.clis || []).find(c => c.type === e.detail?.type);
+        if (p.done !== p.seq || (cur && cur.found !== e.detail.found)) refresh(p);
+    }
+});
 const AGENT_TYPE = '#launch-agent-acf .acf-agent-type'; // New agent's type: its agent form's select (#596)
 // the computer or the agent type changed: every open panel asks again (the folder is another computer's folder now). New agent's type is its form's own select, on step 3 (#596)
 if (typeof document !== 'undefined') document.addEventListener('change', e => { if (['launch-server', 'team-agent-type'].includes(e.target?.id) || e.target?.matches?.(AGENT_TYPE)) setTimeout(() => { for (const p of Object.values(panels)) if (p.host.isConnected) p.refresh(); }, 150); });
+if (typeof document !== 'undefined') document.addEventListener('team-providers-changed', () => { const p = panels.team; if (p?.host.isConnected) refresh(p); });
 
 /** Words for the state of a folder: clean, changed, ahead, behind. */
 export function stateTags(w) {
@@ -47,7 +54,7 @@ async function ask(server, path, query) {
 export async function mountLaunchWhere(kind) {
     const m = MOUNTS[kind], input = document.getElementById(m?.input);
     if (!m || !input) return null;
-    if (panels[kind]?.host.isConnected) return panels[kind];
+    if (panels[kind]?.host.isConnected) { refresh(panels[kind]); return panels[kind]; }
     await loadStyles('launch_where.css').catch(() => {});
     const host = node('section', 'launch-where'); host.dataset.launchWhere = kind; host.setAttribute('aria-label', 'Where it launches'); host.hidden = true;
     const row = input.closest('.form-row') || input.closest('.sv-row');
@@ -86,21 +93,24 @@ async function read(p, mine) {
     drawComputer(p);
     const server = _effectiveServer(launch.server), dir = p.input.value.trim();
     if (!dir) { p.host.hidden = true; p.host.replaceChildren(); p.blockers = []; announce(p); return; }
+    if (p.kind === 'team' && document.getElementById('launch-step-team')?.dataset.providersReady === '0') { p.host.hidden = true; p.host.replaceChildren(); p.blockers = []; announce(p); return; } // wait for checkTeamProviders to pick the team's starting provider so a signed-out unused CLI does not flash a warning (#27974)
     if (p.kind !== 'team') p.host.hidden = false; // New team shows its check only when something needs the person (task #24302): while it reads (a sign-in ask takes seconds) the box stays as it was, not an empty box (task #26114)
     let where;
-    try { where = await ask(server, '/api/launch/where', { path: dir }); } catch { if (p.seq === mine) draw(p, null, [], null, '', null); return; }
+    try { where = await ask(server, '/api/launch/where', { path: dir }); } catch { if (p.seq === mine) draw(p, null, [], [], null); return; }
     if (p.seq !== mine) return;
     // the recents' own branch and state: a few more reads, each its own repository (a computer that cannot answer leaves that row bare)
     const recents = p.kind === 'team' ? [] : (where.recent || []).filter(r => r !== where.path).slice(0, 3);
     const states = await Promise.all(recents.map(r => ask(server, '/api/launch/where', { path: r }).catch(() => null)));
     if (p.seq !== mine) return;
-    const type = kindType(p.kind);
-    let cli = null;
-    if (type) { try { cli = await ask(server, '/api/system/cli-check', { type, signin: '1' }); } catch { cli = null; } }
-    const refused = cli && cli.found === false && typeof cli.refused === 'string' && cli.refused; // found and not used (an agent works in its folder, #12053): its own words, as the banner under the provider says them (task #25524)
-    if (refused) { try { cli.refusedWords = (await importOnce('./cli_refused_words.js')).refusedWords(cli.install_note); } catch { cli.refusedWords = null; } }
-    if (p.seq !== mine) return;
-    const others = cli && cli.found === false && cli.supported !== false ? await installedOthers(server, p.kind, type) : []; // a way out: the agents that computer has (#596)
+    const types = panelTypes(p.kind);
+    const clis = await Promise.all(types.map(async type => {
+        let cli = null;
+        try { cli = await ask(server, '/api/system/cli-check', { type, signin: '1' }); } catch { cli = null; }
+        const refused = cli && cli.found === false && typeof cli.refused === 'string' && cli.refused; // found and not used (an agent works in its folder, #12053): its own words, as the banner under the provider says them (task #25524)
+        if (refused) { try { cli.refusedWords = (await importOnce('./cli_refused_words.js')).refusedWords(cli.install_note); } catch { cli.refusedWords = null; } }
+        const others = cli && cli.found === false && cli.supported !== false ? await installedOthers(server, p.kind, type) : []; // a way out: the agents that computer has (#596)
+        return { type, cli, others };
+    }));
     if (p.seq !== mine) return;
     // the server's own checks for what was chosen: the branch exists and is free, the worktree's folder is free, the folder is trusted
     let checks = null;
@@ -108,12 +118,13 @@ async function read(p, mine) {
         const q = { path: dir };
         if (p.choice === 'new') { q.new_worktree = p.name || ''; if (p.base) q.base = p.base; if (p.folderEdited && p.folder) q.worktree_path = p.folder; }
         else if (p.choice === 'other' && p.other) q.branch = p.other;
-        if (type) q.type = type;
+        if (types[0]) q.type = types[0];
         if (p.choice !== 'new' || p.name) { try { checks = await ask(server, '/api/launch/check', q); } catch { checks = null; } }
     }
     if (p.seq !== mine) return;
-    p.cli = cli ? { type, found: cli.found } : null; // what this drawing says about the CLI: a later check that disagrees draws it again
-    draw(p, where, recents.map((path, i) => ({ path, where: states[i] })), cli, type, checks, others);
+    p.clis = clis.map(c => ({ type: c.type, found: c.cli?.found })); // what this drawing says about each checked CLI: a later check that disagrees draws it again
+    p.cli = p.clis[0] || null;
+    draw(p, where, recents.map((path, i) => ({ path, where: states[i] })), clis, checks);
 }
 
 /** The agent type this launch will run, when it runs one (a terminal runs none): New team's own select; New agent's is its agent form's (step 3), which starts on the default and moves to
@@ -122,6 +133,18 @@ const typeSelect = kind => kind === 'terminal' ? null : kind === 'team' ? docume
 function kindType(kind) {
     if (kind === 'terminal') return '';
     return typeSelect(kind)?.value || 'claude';
+}
+/** The distinct providers the team's members actually use (falling back to #team-agent-type before rows exist): Setup check checks only the providers the team uses (#27974). */
+function teamTypes() {
+    const fallback = kindType('team');
+    const rows = [...document.querySelectorAll('#team-agents-list .team-agent-row')];
+    const types = [...new Set(rows.map(r => document.getElementById(r.dataset.acfId)?.querySelector('.acf-agent-type')?.value || fallback).filter(Boolean))];
+    return types.length ? types : (fallback ? [fallback] : []);
+}
+function panelTypes(kind) {
+    if (kind === 'team') return teamTypes();
+    const t = kindType(kind);
+    return t ? [t] : [];
 }
 
 const TYPE_NAMES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', pi: 'Pi', opencode: 'OpenCode', hermes: 'Hermes' };
@@ -241,7 +264,7 @@ function drawBranch(p, where, here) {
 }
 
 /** The items of the setup check, from what was read: { tone: 'ok' | 'warn' | 'fail' | 'info' | 'unknown', title, detail, fix: { label, run, primary } }. */
-function checkItems(p, where, cli, type, checks, others = []) {
+function checkItems(p, where, clis, checks) {
     const here = computerName(), items = [];
     if (!where.exists) {
         if (p.kind !== 'team') return [{ tone: 'warn', title: 'This folder does not exist yet', detail: 'Coral can create it when you launch.' }];
@@ -269,7 +292,8 @@ function checkItems(p, where, cli, type, checks, others = []) {
         if (p.choice === 'other' && p.other && where.changed && !p.confirmCheckout) items.push({ tone: 'fail', title: `${where.changed} uncommitted change${where.changed === 1 ? '' : 's'} in this folder`, detail: `Switching to ${p.other} may carry them along or stop on a conflict.`, fix: { label: 'Switch anyway', run: () => { p.confirmCheckout = true; refresh(p); } }, confirm: true });
         if (p.choice === 'other' && !p.other) items.push({ tone: 'fail', title: 'Pick the branch to switch to', detail: '' });
     }
-    if (type && cli) {
+    for (const { type, cli, others = [] } of clis || []) {
+        if (!type || !cli) continue;
         const name = type.charAt(0).toUpperCase() + type.slice(1);
         if (cli.supported === false) items.push({ tone: 'fail', title: `${name} is not offered on ${here}`, detail: cli.message || '' });
         else if (cli.found === false && typeof cli.refused === 'string' && cli.refused) { // found, and a launch refuses it where it is: not 'not installed', which installing again would not fix (task #25524)
@@ -299,7 +323,7 @@ function checkItems(p, where, cli, type, checks, others = []) {
 
 const MARK = { ok: '✓', fail: '✕', warn: '!', info: 'i', unknown: '?' };
 
-function draw(p, where, recents, cli, type, checks, others) {
+function draw(p, where, recents, clis, checks) {
     const host = p.host; host.replaceChildren();
     const here = computerName();
     p.blockers = [];
@@ -307,7 +331,7 @@ function draw(p, where, recents, cli, type, checks, others) {
     const rec = p.kind === 'team' ? null : drawRecents(p, where, recents, here); if (rec) host.append(rec); // New team lists its recent folders itself, by name (team_folder_choice.js)
     if (where.is_repo && p.kind !== 'team') host.append(drawBranch(p, where, here));
 
-    let items = checkItems(p, where, cli, type, checks, others);
+    let items = checkItems(p, where, clis, checks);
     if (p.kind === 'team') items = items.filter(i => i.tone === 'fail'); // New team shows the check only when something needs the person: no passed, not-checked or warning rows (task #24302)
     p.blockers = items.filter(i => i.tone === 'fail');
     if (items.length) {

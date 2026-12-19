@@ -218,11 +218,26 @@ function _renderTeamTemplateSelector(query = '') {
 function syncMemberCount() {
     const sel = document.getElementById('team-template-select'), list = document.getElementById('team-agents-list');
     if (!sel || !list) return;
-    const n = list.querySelectorAll('.team-agent-row').length, words = `${n} ${n === 1 ? 'member' : 'members'}`;
+    const rows = [...list.querySelectorAll('.team-agent-row')], n = rows.length, words = `${n} ${n === 1 ? 'member' : 'members'}`;
     const def = [...sel.options].find(o => o.value === DEFAULT_TEAM_KEY);
     if (def) def.textContent = _chosenTemplate === DEFAULT_TEAM_KEY ? `Default team (${words})` : 'Default team (3 members)';
     const gen = [...sel.options].find(o => o.value === GENERATED_TEAM_KEY);
     if (gen && _chosenTemplate === GENERATED_TEAM_KEY) gen.textContent = `Generated team (${words})`;
+    const liveRoles = rows.map(r => r.querySelector('.team-agent-role-name')?.textContent?.trim()).filter(Boolean);
+    document.querySelectorAll('#team-template-tiles .team-card, #team-more-grid .team-card').forEach(b => {
+        const key = b.dataset.name, c = CARDS[key], el = b.querySelector('.team-card-roles');
+        if (!c || !el) return;
+        const t = key === DEFAULT_TEAM_KEY ? { agents: DEFAULT_TEAM_MEMBERS } : BUILTIN_TEAM_TEMPLATES.find(x => x.name === key);
+        const baseN = t ? t.agents.length : 0;
+        if (key === _chosenTemplate) {
+            const baseNames = t ? t.agents.map(a => a.name) : [];
+            const sameAsTemplate = liveRoles.length === baseNames.length && liveRoles.every((r, i) => r === baseNames[i]);
+            const roleText = sameAsTemplate ? c.roles : liveRoles.slice(0, 4).join(', ') + (liveRoles.length > 4 ? `, +${liveRoles.length - 4}` : '');
+            el.textContent = roleText ? `${words} \u00b7 ${roleText}` : words;
+        } else {
+            el.textContent = `${baseN} ${baseN === 1 ? 'member' : 'members'} \u00b7 ${c.roles}`;
+        }
+    });
 }
 
 /** An AI-generated team is in Members: the template choice says so. */
@@ -316,4 +331,4 @@ async function _confirmSaveTemplate() {
 }
 window._confirmSaveTemplate = _confirmSaveTemplate;
 
-export { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, markGeneratedTeam, resetTeamTemplatePicker };
+export { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, markGeneratedTeam, resetTeamTemplatePicker, syncMemberCount };
