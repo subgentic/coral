@@ -43,11 +43,28 @@ const { openTeams } = require('./helpers/teams_keyboard_setup');
             if (theme === 'dark') await shot('team-section-carets-1280-dark-folded');
             await ev(`(() => { localStorage.clear(); return true; })()`);
         }
+        // touch (UI Accessibility, task #27917): a coarse pointer widens --sb-name to 48px for the 44 px chevron, so the heading starts 14 px further right; its caret must still start at the team name, open and folded
+        await h.Emulation.setTouchEmulationEnabled({ enabled: true });
+        try {
+            await openTeams(h);
+            assert.equal(await ev(`matchMedia('(pointer: coarse)').matches`), true, 'touch: the page sees a coarse pointer');
+            let all = await ev(carets);
+            assert.deepEqual(all.map(c => c.name), ['On a task', 'Sleeping', 'On a task', 'No task', 'Sleeping'], 'touch: the headings of both teams ' + JSON.stringify(all));
+            for (const c of all) assert.ok(c.caret && c.shown && c.before && Math.abs(c.caretX - c.teamX) <= 0.5, 'touch: ' + c.name + ': the caret starts at the team name x ' + JSON.stringify(c));
+            await shot('team-section-carets-1280-touch');
+            await ev(`(document.querySelector('#live-sessions-list .desktop-team-row .status-sub .status-head-toggle').click(), true)`);
+            await waitFor(`(${carets})[0]?.expanded === 'false'`, 'touch: On a task folds', 4000);
+            await ev(framesJs(2));
+            all = await ev(carets);
+            const xs = all.map(c => c.x); assert.ok(Math.max(...xs) - Math.min(...xs) <= 0.5, 'touch: every heading name starts at the same x, folded or open ' + JSON.stringify(xs));
+            for (const c of all) assert.ok(Math.abs(c.caretX - c.teamX) <= 0.5, 'touch: ' + c.name + ' after the toggle: the caret starts at the team name x ' + JSON.stringify(c));
+            await ev(`(() => { localStorage.clear(); return true; })()`);
+        } finally { await h.Emulation.setTouchEmulationEnabled({ enabled: false }); }
         // the Agents view keeps its headings without a caret: the ask is the Teams view (UI Accessibility, round 1)
         await openTeams(h, 1280, 'agents');
         const agentsView = await ev(`[...document.querySelectorAll('#live-sessions-list .status-head-toggle')].filter(b => b.getClientRects().length).map(b => { const c = b.querySelector('.status-caret'); return { name: b.querySelector('.status-name')?.textContent.trim(), caret: !!c && getComputedStyle(c).display !== 'none' }; })`);
         assert.ok(agentsView.length >= 2, 'the Agents view draws its headings ' + JSON.stringify(agentsView));
         assert.ok(agentsView.every(c => !c.caret), 'no caret in the Agents view headings ' + JSON.stringify(agentsView));
     } finally { await client.close(); }
-    console.log('PASS Teams view section headings: a caret at the team name x before On a task / No task / Sleeping that points right folded and down open, light and dark');
+    console.log('PASS Teams view section headings: a caret at the team name x before On a task / No task / Sleeping that points right folded and down open, light and dark, and on touch');
 })().catch(e => { console.error(e); process.exit(1); });
