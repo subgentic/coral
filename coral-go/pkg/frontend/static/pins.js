@@ -19,8 +19,8 @@ export const isPinned = s => !!s.session_id && _pins().some(e => e.team === sess
 const MAX_PINS = 200;
 let _saving = Promise.resolve(); // one change at a time in this window: two quick clicks do not read the same list
 /** Pin the agent (at the end of its team's pins), or unpin it; saved at once. The list is read from the server first (task #23981): another browser's pin is kept, not written over. A 201st pin is refused with a sentence. */
-export const togglePin = s => (_saving = _saving.then(() => _toggle(s)));
-async function _toggle(s) {
+export const togglePin = (s, undo = false) => (_saving = _saving.then(() => _toggle(s, undo)));
+async function _toggle(s, undo) {
     const team = sessionTeamKey(s), id = s.session_id;
     if (!team || !id) return;
     try {
@@ -33,6 +33,8 @@ async function _toggle(s) {
     const next = on ? pins.filter(e => !(e.team === team && e.id === id)) : [...pins, { team, id }];
     state.settings.pinned_agents = JSON.stringify(next);
     redrawLiveList();
+    // the approved list shows no pin at rest (#27667), so Pin and Unpin say what they did, with Undo, as the chat bell's pause does (task #28048); Undo says nothing more
+    if (!undo) showToast(`${s.display_name || s.name} is ${on ? 'unpinned' : 'pinned under the orchestrator'}.`, false, 10000, { action: { label: 'Undo', onClick: () => togglePin(s, true) } });
     try {
         await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pinned_agents: state.settings.pinned_agents }) });
     } catch (e) { console.error("Failed to save the pinned agents:", e); }
