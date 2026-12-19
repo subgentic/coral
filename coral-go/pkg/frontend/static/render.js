@@ -7,7 +7,7 @@ import { state } from './state.js';
 import { refreshGoalCardSoon } from './launch_cards.js';
 import './settings_lists.js';
 import './hub_access.js';
-import { sessionServer, noteBoardLabels, sessionTeamKey } from './server_base.js';
+import { sessionServer, noteBoardLabels, sessionTeamKey, normServer } from './server_base.js';
 import './sleeping_view.js';
 import './knowledge_distill.js';
 import { escapeHtml, showToast } from './utils.js';
@@ -507,7 +507,8 @@ registerActions({
     // A row (or a rail tile) opens its agent.
     'session-open': (el, event) => {
         const sid = textOf(el.dataset.sessionId) || '';
-        const name = textOf(el.dataset.name), type = tokenOf(el.dataset.agentType);
+        const name = textOf(el.dataset.name), type = tokenOf(el.dataset.agentType), c = state.currentSession;
+        if (sid && c?.type === 'live' && c.session_id === sid && c.server === normServer(textOf(el.dataset.server)) && document.getElementById('live-session-view')?.getClientRects().length) return document.getElementById('command-input')?.focus(); // already open: re-entering rebuilt its chat (task #28003)
         if (name && type) window.selectLiveSession(name, type, sid, textOf(el.dataset.server) || '', { pointer: !!event && event.detail > 0, focusChat: !!event && event.detail === 0 }); // a click puts the cursor in the composer; Enter on the row takes the keyboard to the chat too (the box, or the heading on a phone), not leaving it on the row for the next words to go into Search (#10410) (a mouse); Enter on the row leaves focus on it (#9794)
     },
     'history-open': el => { const sid = textOf(el.dataset.sessionId); if (sid) window.selectHistorySession(sid); },
