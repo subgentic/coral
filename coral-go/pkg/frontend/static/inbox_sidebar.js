@@ -1718,6 +1718,8 @@ onArtifactsRev(team => {
 // proposals, finished goals and skills stay in the Needs you tab and its count (teamNeedsCount). Only what the person has not yet seen counts (task #27631, the Operator: "after a user has looked at all the things, they should no longer be in needs you"): a seen item stays listed, dimmed, until answered.
 export const teamBlockedRows = team => [...GR.rows(), ...waitingSessions(), ...askRows()].filter(row => forNeedsTeam(row, team)); // seen or not
 export const teamBlockedCount = team => teamBlockedRows(team).filter(needsUnread).length;
+/** A team's Needs you count as its tab draws it: '' owner only, the number, 'N+' partial, '…' unknown. */
+export const teamNeedsText = count => count.ownerOnly ? '' : count.complete ? count.value : count.value ? `${count.value}+` : '…';
 export function teamNeedsCount(team) {
     const rows = [...GR.rows(), ...waitingSessions(), ...askRows(), ...proposalRows(), ...goalDoneRows(), ...skillRows()].filter(row => forNeedsTeam(row, team));
     const nonReview = rows.filter(needsUnread).length;
