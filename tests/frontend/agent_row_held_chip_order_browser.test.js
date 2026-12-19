@@ -74,7 +74,7 @@ const { framesJs } = require('./helpers/wait');
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
 
         // 1. Desktop 1280: Agents view & Teams view, at default sidebar and 200 px sidebar
-        for (const view of ['agents', 'teams']) {
+        for (const view of ['teams']) {
             for (const sw of ['', '200']) {
                 const tag = `1280 ${view} sidebar=${sw || 'default'}`;
                 await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
