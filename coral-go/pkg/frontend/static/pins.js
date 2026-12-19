@@ -43,9 +43,11 @@ async function _toggle(s, undo) {
 /** Pin / Unpin in the row menu, before Move Up, when it opens (kebab_keys.js calls this): a team's agent that is not its orchestrator stays under the orchestrator, whatever its status (an asleep one too).
  *  The menu is drawn by session_rows.js on the start path; the item is added here so the start path does not carry it. */
 export function addPin(btn, menu) {
-    const s = (state.liveSessions || []).find(x => x.session_id === btn.closest('.session-group-item')?.dataset.sessionId);
-    const up = menu.querySelector('[data-on-click="agent-move"][data-dir="up"]');
-    if (!s || s.archived || !s.board_project || /orchestrator/i.test(s.display_name || s.board_job_title || '') || !up || menu.querySelector('[data-on-click="agent-pin"]')) return;
+    const row = btn.closest('.session-group-item');
+    if (!row) return;
+    const s = (state.liveSessions || []).find(x => x.session_id === row.dataset.sessionId && sessionServer(x) === row.dataset.server);
+    const up = menu.querySelector('[data-on-click="agent-move"][data-dir="up"]') || menu.querySelector('.overflow-menu-item');
+    if (!s || s.archived || !s.board_project || s.agent_type === 'terminal' || /orchestrator/i.test(s.display_name || s.board_job_title || '') || !up || menu.querySelector('[data-on-click="agent-pin"]')) return;
     const on = isPinned(s);
     up.insertAdjacentHTML('beforebegin', `<button class="menu-item overflow-menu-item" data-on-click="agent-pin" data-session-id="${escapeAttr(s.session_id)}" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-server="${escapeAttr(sessionServer(s))}" title="${escapeAttr(on ? 'Back to its group' : 'Keep this agent under the orchestrator')}">
                 ${SVGO.o0}<path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg>
@@ -53,17 +55,16 @@ export function addPin(btn, menu) {
             </button>`);
 }
 
-/** A team's pinned agents as short rows right under its row in the Teams lists (task #27639, the Operator: 'Pinning an agent to the orchestrator should have them show at the team level too'):
- *  the sidebar's Teams view while the team is folded, and the phone's Teams page. One click or tap opens the agent; unpinning takes the row away. An open team draws its pins under the orchestrator already. */
-export function pinnedUnder(team, agents, teamName, phone) {
+/** Short previews under a folded desktop team. Phone uses full cards. */
+export function pinnedUnder(team, agents, teamName) {
     const pins = pinnedIds(team).map(id => agents.find(s => s.session_id === id && !s.archived)).filter(Boolean);
     if (!pins.length) return '';
     let html = '';
     for (const s of pins) {
         const i = sessionStateInfo(s), name = resolveSessionIdentity(s) || s.display_name || s.name || 'Agent';
         const tone = i.attention ? 'needs' : i.key === 'working' || i.key === 'compacting' ? 'working' : '';
-        const row = `<button type="button" class="list-row team-pin-row" ${phone ? 'data-on-click="phone-solo-open"' : 'data-on-click="session-open"'} data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="team-pin-name">${escapeHtml(name)}</span><span class="team-pin-state ${escapeAttr(tone)}">${escapeHtml(i.label)}</span></button>`;
-        html += phone ? row : `<li>${row}</li>`;
+        const row = `<button type="button" class="list-row team-pin-row" data-on-click="session-open" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="team-pin-name">${escapeHtml(name)}</span><span class="team-pin-state ${escapeAttr(tone)}">${escapeHtml(i.label)}</span></button>`;
+        html += `<li>${row}</li>`;
     }
-    return phone ? `<div class="team-pins" role="group" aria-label="${escapeAttr(`Pinned in ${teamName}`)}">${html}</div>` : `<ul class="team-pins" aria-label="${escapeAttr(`Pinned in ${teamName}`)}">${html}</ul>`;
+    return `<ul class="team-pins" aria-label="${escapeAttr(`Pinned in ${teamName}`)}">${html}</ul>`;
 }

@@ -6,7 +6,7 @@ import { browserLocal } from './safe_storage.js';
 import { registerActions, tokenOf, textOf } from './actions.js';
 import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { escapeHtml, escapeAttr } from './utils.js';
-import { sessionTeamKey } from './server_base.js';
+import { sessionTeamKey, sessionServer, normServer } from './server_base.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { sessionStateInfo } from './session_state.js';
 import { DISPLAY_PANEL_OPEN } from './display_panel.js';
@@ -125,7 +125,7 @@ registerActions({
         const name = textOf(el.dataset.name), type = tokenOf(el.dataset.agentType);
         if (name && type) window.selectLiveSession(name, type, textOf(el.dataset.sessionId) || '', textOf(el.dataset.server) || '', { pointer: !!event && event.detail > 0, focusChat: !!event && event.detail === 0 });
     },
-    'agent-pin': (el, event) => { event.stopPropagation(); window.closeSidebarKebabs(); const sid = textOf(el.dataset.sessionId), s = (state.liveSessions || []).find(x => x.session_id === sid); if (s) importOnce('./pins.js').then(m => m.togglePin(s)); }, // Pin / Unpin in a row's menu (task #23895)
+    'agent-pin': (el, event) => { event.stopPropagation(); window.closeSidebarKebabs(); const sid = textOf(el.dataset.sessionId), server = normServer(el.dataset.server), s = (state.liveSessions || []).find(x => x.session_id === sid && sessionServer(x) === server); if (s) importOnce('./pins.js').then(m => m.togglePin(s)); }, // Pin / Unpin in a row's menu (task #23895)
     'row-task-open': (el, event) => { event.stopPropagation(); importOnce('./task_navigation.js').then(m => m.openTask(el.dataset.board, el.dataset.task, el)); }, // the row's #N (#22105): opens the task, never the agent
 });
 
@@ -148,7 +148,7 @@ export function withTaskLine(html, s) {
 }
 /** A pinned agent's row (task #23895): the shared row with a small pin mark after its name; it stays under the orchestrator whatever its status, so it has no status heading of its own. */
 const PIN_MARK = '<svg class="row-pin-mark" role="img" aria-label="Pinned" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><title>Pinned</title><path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg>';
-export const pinMark = (html, s) => html.replace('<span class="session-name-spacer"></span>', () => `<button type="button" class="row-pin-action" data-on-click="agent-pin" data-session-id="${escapeAttr(s.session_id)}" aria-label="${escapeAttr('Unpin ' + (s.display_name || s.name))}" title="Unpin">${PIN_MARK}</button><span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
+export const pinMark = (html, s) => html.replace('<span class="session-name-spacer"></span>', () => `<button type="button" class="row-pin-action" data-on-click="agent-pin" data-server="${escapeAttr(sessionServer(s))}" data-session-id="${escapeAttr(s.session_id)}" aria-label="${escapeAttr('Unpin ' + (s.display_name || s.name))}" title="Unpin">${PIN_MARK}</button><span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 /** where: the team's name, so a heading says which team it is in ("On a task 2 in atlas-team"), as its Sleeping heading does (task #27817, beta report M6: two open teams read alike). */
 const subHead = (key, label, n, folded, where = '') => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"${where ? ` aria-label="${escapeAttr(label + ' ' + Number(n) + ' in ' + where)}"` : ''}><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;

@@ -55,7 +55,7 @@ export function showGoingToSleep(team, label) {
     // the sidebar's rows carry the session id; the team page's agent rows carry the board name or the session id
     const rows = state.liveSessions.filter(s => inTeam(s, team) && !s.archived && !s.sleeping && s.agent_type !== 'terminal')
         .flatMap(s => [`[data-session-id=${q(s.session_id)}]`, ...[s.session_id, s.display_name].filter(Boolean).map(k => `.agents-row[data-row-key=${q(k)}]`)]);
-    rows.push(`.desktop-team-row:has([data-team=${q(team)}])`, `.phone-team-row[data-team-key=${q(team)}]`); // the Teams lists, where a team on another computer has no member rows
+    rows.push(`.desktop-team-row:has([data-team=${q(team)}])`); // the Teams lists, where a team on another computer has no member rows
     const sheet = new CSSStyleSheet(); // a rule, not a class on each row: it holds through every redraw of the lists
     sheet.replaceSync(`${rows.join(',')}{opacity:.6;cursor:progress}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];

@@ -41,8 +41,8 @@ const blocked=key=>loadedModule('./inbox_sidebar.js')?.teamBlockedCount(key)||0;
 let attentionOpen=false,attentionGate=null;
 const afterFirstAsks=()=>attentionGate||=importOnce('./operator_asks.js').then(m=>{m.onOperatorAsksChanged(recountOpen);return m;}).then(m=>new Promise(done=>{const check=()=>{if(!m.operatorAsksSettled())return;off();requestAnimationFrame(()=>setTimeout(done));},off=m.onOperatorAsksChanged(check);m.refreshOperatorAsks();check();})).catch(()=>{}).then(()=>{attentionOpen=true;});
 function refreshAttention(){if(!attentionOpen){afterFirstAsks().then(()=>{if(enabled())refreshAttention();});return;}for(const t of teams.values()){if(pendingAttention.has(t.key)||Date.now()-(attention.get(t.key)?.at||0)<30000)continue;pendingAttention.add(t.key);importOnce('./inbox_sidebar.js').then(m=>m.refreshTeamNeedsCount(t.key)).then(count=>{attention.set(t.key,{...count,at:Date.now()});if(enabled())syncDesktopTeams();}).catch(()=>attention.set(t.key,{at:Date.now(),value:0})).finally(()=>pendingAttention.delete(t.key));}}
-const desktop=()=>!isPhoneLayout()&&!document.body.classList.contains('popout-mode');
 const enabled=()=>!document.body.classList.contains('popout-mode');
+const desktop=()=>enabled()&&!isPhoneLayout();
 const orchTitle=s=>/^orchestrator$/i.test(s.board_job_title||s.role||s.display_name||s.name||''),orch=s=>s.board_is_orchestrator===true||(s.board_is_orchestrator!==false&&orchTitle(s));
 // The lead is the agent titled Orchestrator. board_is_orchestrator is the board's can-peek flag, which a real team gives to more than one agent (DevOps, Release Prep), so the flag alone picks whichever of them is first (task #27878).
 // phone_teams.js has its own copy of leadOf (a lazy module cannot import this one): change the two together (task #27917, UIA INFO on #27904)
@@ -52,7 +52,7 @@ const leadOf=(agents,all)=>agents.find(s=>s.board_is_orchestrator!==false&&orchT
 const load=c=>c.onTask?`${c.onTask} on a task`:c.working?`${c.working} working`:'';
 function pulse(t){if(!teamActivity)return 'Loading counts…';const c=teamActivity(t.agents),n=blocked(t.key);return [n?`${n} needs you`:'',load(c)].filter(Boolean).join(' · ')||(c.awake?'Idle':`${c.asleep} asleep`);}
 // Task #27802 (the Operator): the blue count is the agents on a task (the On a task box's number), not the ones working this second. Task #27667 (the approved Calm Tree list, A1): line 2 says only signals: N needs you (amber, unseen only, #27631) and M working (blue); with neither, Idle, or N asleep on an all-asleep team.
-function pulseHtml(t){if(!teamActivity)return esc(pulse(t));const c=teamActivity(t.agents),needs=blocked(t.key),seg=(cls,text)=>`<span class="${cls}">${text}</span>`,sep=' <span class="pt-sep" aria-hidden="true">·</span> ',parts=[needs?seg('pt-needs-inline',`${needs} needs you`):'',load(c)?seg('pt-working-count',load(c)):''].filter(Boolean);if(!desktop()&&c.working)parts.push(seg('pt-muted-seg',`${c.working} working`));return parts.length?parts.join(sep):seg('pt-muted-seg',esc(pulse(t)));}
+function pulseHtml(t){if(!teamActivity)return esc(pulse(t));const c=teamActivity(t.agents),needs=blocked(t.key),seg=(cls,text)=>`<span class="${cls}">${text}</span>`,sep=' <span class="pt-sep" aria-hidden="true">·</span> ',parts=[needs?seg('pt-needs-inline',`${needs} needs you`):'',load(c)?seg('pt-working-count',load(c)):''].filter(Boolean);return parts.length?parts.join(sep):seg('pt-muted-seg',esc(pulse(t)));}
 function build(rows){teams=new Map();for(const s of rows.filter(s=>!s.archived&&!s.team_archived&&!(s.agent_type==='terminal'&&s.sleeping))){const key=sessionTeamKey(s);if(!key)continue;if(!teams.has(key))teams.set(key,{key,name:keyLabel(key),agents:[]});teams.get(key).agents.push(s);}for(const t of teams.values())t.lead=leadOf(t.agents,state.liveSessions.filter(s=>sessionTeamKey(s)===t.key));}
 const TEAM_ICON='<svg class="desktop-team-glyph" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'; // the Teams glyph, the Operator's pick (Lucide "users": two head-and-shoulders, one behind the other): a team name carries it, a project folder has its own (task #27802)
 const OPEN_ICON='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>';
@@ -66,7 +66,7 @@ const pinsMod=()=>{const v=state.settings?.pinned_agents;if(!v||v==='[]')return 
 function pinsUnder(t) {
     const pins=pinsMod(), groups=loadedModule('./status_groups.js');
     if (!pins) return '';
-    if (desktop() || !groups) return pins.pinnedUnder(t.key,t.agents,t.name,false);
+    if (desktop() || !groups) return pins.pinnedUnder(t.key,t.agents,t.name);
     const rows=pins.pinnedIds(t.key).map(id=>t.agents.find(s=>s.session_id===id)).filter(Boolean);
     if (!rows.length) return '';
     return `<ul class="desktop-team-agents team-pins" aria-label="${escapeAttr('Pinned in '+t.name)}">${rows.map(s=>groups.pinMark(groups.withTaskLine(_renderSessionItem(s,t.key,true,false,''),s),s)).join('')}</ul>`;

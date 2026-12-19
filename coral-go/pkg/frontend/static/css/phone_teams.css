@@ -124,5 +124,12 @@
     #mobile-session-list .desktop-team-line small { white-space: normal; line-height: var(--lh-label); }
     #mobile-session-list .desktop-team-line :is(.desktop-team-open-page, .desktop-team-fold, .group-kebab-btn) { min-width: 44px; min-height: 44px; opacity: 1; pointer-events: auto; }
     #mobile-session-list .desktop-team-line button > svg { width: 18px; height: 18px; }
-    #mobile-session-list .desktop-team-agents .status-head-toggle { min-height: 44px; }
+    #mobile-session-list .desktop-team-agents .status-head-toggle { min-height: 44px; align-items: center; }
+    #mobile-session-list .desktop-team-agents .status-sub .status-caret { display: block; width: 8px; height: 8px; margin: 0 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+    #mobile-session-list .desktop-team-agents [aria-expanded="true"] .status-caret { transform: rotate(45deg); }
+    #mobile-session-list .desktop-team-agents .session-need-line { color: var(--warning-text); overflow-wrap: anywhere; }
+    #mobile-session-list.desktop-teams-list .desktop-team-agents .session-group-item.list-row .session-dot.mk-idle { background: var(--text-muted); border: 3px solid var(--bg-secondary); }
+    #mobile-session-list .desktop-team-agents .session-group-item.list-row .session-task-line { overflow-wrap: anywhere; white-space: normal; }
+    #mobile-session-list .desktop-team-agents .row-pin-action .row-pin-mark { width: 16px; height: 16px; }
+    #mobile-session-list .desktop-team-agents .task-id-link { color: var(--link-text); }
 }
