@@ -20,7 +20,7 @@ export const HELP = {
     'Restart with changes': 'Starts a fresh conversation with the settings you choose; the instructions are sent again. A Claude agent\'s model or thinking level changes live, without a restart: use Model and thinking.',
     'Wake': 'Continues the conversation.',
     'Sleep': 'Stops the terminal. The chat and files stay; Wake continues the conversation.',
-    'Stop terminal': 'Ends the terminal process. Its log stays in History.',
+    'Stop terminal': 'Ends the terminal process. Its terminal log is kept.',
     'Stop agent': 'Ends its session and archives it: it can be started again.',
 };
 const LABELS = Object.keys(HELP).sort((a, b) => b.length - a.length); // longest first: "Wake Team" before "Wake"
