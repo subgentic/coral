@@ -72,3 +72,13 @@ func TestTheOperatorsAnswerFromNeedsYouIsTypedIntoTheAskerAndNoOneElse(t *testin
 	assert.Contains(t, got, "the shorter one")
 	assert.Empty(t, term.sentTo(other), "no one else is told")
 }
+
+// Task #28141: the typed line reads as clean sentences: no space before a full stop, and no doubled stop when the answer ends with one.
+func TestTheTypedAnswerLineHasNoStraySpaceBeforeAFullStop(t *testing.T) {
+	for _, answer := range []string{"Postgres", "Postgres."} {
+		got := typedBoardAskAnswer("Which database?", answer)
+		assert.NotContains(t, got, " .", answer)
+		assert.NotContains(t, got, "..", answer)
+		assert.Contains(t, got, "Their answer: Postgres", answer)
+	}
+}
