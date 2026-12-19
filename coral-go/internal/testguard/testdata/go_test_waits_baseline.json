@@ -723,9 +723,6 @@
   "coral-go/internal/server/routes/hermes_first_message_test.go": {
     "sleep": 9
   },
-  "coral-go/internal/server/routes/hub_limits_test.go": {
-    "sleep": 1
-  },
   "coral-go/internal/server/routes/hub_provision_datahome_test.go": {
     "sleep": 1
   },
