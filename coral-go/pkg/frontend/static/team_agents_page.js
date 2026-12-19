@@ -17,10 +17,9 @@ import { OPERATOR_ID } from './utils.js';
 import { isPhoneLayout } from './phone_layout.js';
 const { taskLabel, taskText } = await importOnce('./task_label.js');
 import { refreshTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
-const { isArchivedAgent, shownAgentCount } = await importOnce('./team_counts.js'); // the tab's count and this list use one rule (task #27884)
 const { openRemindDialog, REPEATS } = await importOnce('./team_remind_dialog.js');
 const { searchChip, readSearchLevels, readBoardLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
-const { isArchived: archivedTeam } = await importOnce('./archived_teams.js');
+const { isArchivedAgent, shownAgentCount, teamIsArchived } = await importOnce('./archived_teams.js'); // the tab's count and this list use one rule (tasks #27884, #27929)
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const { el } = await importOnce('./team_table.js');
 const { rowHeader } = await importOnce('./inbox_row.js'); // an agent is a row of the shared library (task #22432, mock v4)
@@ -48,7 +47,7 @@ const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type 
 // One status per agent (#10603, the Beta tester): an agent that is idle with a task already in progress is working on it, not "Task assigned, idle" beside "#1 in progress".
 const startedTask = (a) => (a.tasks || []).find(t => t.status === 'in_progress'); const doingTask = (a) => startedTask(a) || (a.tasks || [])[0]; // the task in progress, else the first queued: the Doing column never shows a queued task while another is under way (walk 3 M2)
 // Archived (#19674): ended, out of the list; the server's offline + ended_session is one too
-const includeArchived = () => archivedTeam(model.team) || (state.liveSessions || []).some(a => inTeam(a, model.team) && a.team_archived);
+const includeArchived = () => teamIsArchived(model.team); // the rule the tab's count uses (task #27929)
 const isArchived = isArchivedAgent;
 const bucket = (a) => { if (isArchived(a)) return 'archived'; const v = a.availability === 'waiting' && !(a.tasks || []).length ? 'available' : a.availability || 'unknown'; return v === 'busy' || (v === 'task_idle' && startedTask(a)) ? 'working' : v === 'task_idle' ? 'has_task' : v; }; // exclusive: every agent is in one, so the counts add up
 const statusWord = (a) => BUCKET_WORD[bucket(a)] || 'Not reported';
@@ -107,7 +106,7 @@ async function load() {
         model.levels = await readSearchLevels(team);
         const adHoc = data.agents.filter(a => a.session_id && !model.levels.has(a.name) && a.availability !== 'archived'); // agents that joined a board have no member row: their level is a row of their session (task #26557)
         if (adHoc.length) { const byRow = await readBoardLevels(team); if (team !== model.team) return; for (const a of adHoc) model.levels.set(a.name, { sessionId: a.session_id, level: byRow.get(a.session_id) || 'own' }); }
-        hooks.onCount?.(shownAgentCount(data, includeArchived())); // the sidebar group lists a team's live agents and keeps an archived one in its own section: the tab says the same number (#10164); the Archived chip still finds it
+        hooks.onCount?.(shownAgentCount(data, model.team)); // the sidebar group lists a team's live agents and keeps an archived one in its own section: the tab says the same number (#10164); the Archived chip still finds it
     } catch (e) {
         if (team !== model.team) return;
         model.failed = 'The agents could not be read.';

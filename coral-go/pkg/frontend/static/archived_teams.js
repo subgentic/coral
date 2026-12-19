@@ -1,6 +1,7 @@
 /* Which teams are archived (#21850), by team key. The projects list says it (archived, archived_at on each team: fetchProjects notes it here); Archive team and Restore team set it at once. Lazy: loaded by the
    Teams page, the team page and the archive module, not at start. The sidebar does not use it: the live list's rows carry team_archived. */
-import { splitKey, identityKey } from './server_base.js';
+import { splitKey, identityKey, boardFetch, inTeam, teamFetch } from './server_base.js';
+import { state } from './state.js';
 
 const at = new Map(); // team key -> when it was archived ('' when unknown)
 const kept = new Map(); // team key -> how many goals the archived team keeps (the projects list says it, #21924)
@@ -31,4 +32,30 @@ export function noteArchivedRows(rows, server = null) {
         if (p.goals_brief && Number.isFinite(Number(p.goals_brief.open))) open.set(key, Number(p.goals_brief.open)); else open.delete(key);
         setArchived(key, !!p.archived, p.archived_at || '');
     }
+}
+
+// The team page's tab counts, by the same rules as the lists they stand for (tasks #27884 and #27929, the Operator on 2.1.53-rc1: 'This number is bouncing around').
+
+const OPEN = ['proposed', 'active', 'blocked'];
+/** Archived: archived, or offline with its session ended. The Agents list and the tab both use it. */
+export const isArchivedAgent = (a) => a.availability === 'archived' || (a.availability === 'offline' && !!a.ended_session);
+/** An archived team shows its archived agents too: the board's flag (the projects list, Archive team) or its live rows' (#21850). One function for the poll and the list (task #27929). */
+export const teamIsArchived = (team) => isArchived(team) || (state.liveSessions || []).some(s => inTeam(s, team) && s.team_archived);
+/** The Agents tab's number: every agent that is not archived, or every agent of an archived team. null: unknown. The Archived chip changes the rows shown, not this number. */
+export const shownAgentCount = (data, team) => Array.isArray(data?.agents) ? data.agents.filter(a => teamIsArchived(team) || !isArchivedAgent(a)).length : null;
+
+/** The open goals. One read: the goals read across boards, narrowed to this board, answers each state's total on its first page (state_counts, task #27929).
+ * A Coral without it: every page of the board's open goals (the route answers oldest first, 200 a page, task #27884). null: unknown, the tab keeps its number. */
+export async function openGoalCount(team) {
+    const r = await teamFetch(team, n => `/api/goals?board=${encodeURIComponent(n)}&state=${OPEN.join(',')}&limit=1`), data = await r.json().catch(() => null);
+    if (r.ok && data?.state_counts && typeof data.state_counts === 'object') return OPEN.reduce((n, s) => n + (Number(data.state_counts[s]) || 0), 0);
+    let n = 0, cursor = '';
+    for (let page = 0; page < 20; page++) {
+        const r = await boardFetch(team, `/goals?state=${OPEN.join(',')}&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`), data = await r.json();
+        if (!r.ok) return null;
+        n += (Array.isArray(data) ? data : data.goals || []).filter(x => OPEN.includes(String(x.state).toLowerCase())).length;
+        cursor = Array.isArray(data) ? '' : String(data.next_cursor || '');
+        if (!cursor) return n;
+    }
+    return null;
 }

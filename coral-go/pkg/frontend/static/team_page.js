@@ -22,7 +22,7 @@ import { setPreviewSession } from './preview_pane.js';
 import { renderLiveSessions } from './render.js';
 import { watchScrollCue } from './scroll_cue.js';
 import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
-const { isArchived } = await importOnce('./archived_teams.js');
+const { isArchived, openGoalCount, shownAgentCount } = await importOnce('./archived_teams.js');
 await loadStyles('team_archived.css');
 await loadStyles('team_phone_compact.css');
 await loadStyles('team_tabs.css'); // the tab strip's steady widths (count room, no width animation): not at start (page_weight), loaded with the page before the strip is built (#15494)
@@ -393,8 +393,8 @@ function drawCounts() {
 
 /** Needs you from every source by one rule (task #27884): a known number is kept; '…' or 'N+' (a read in flight, partial or failed) keeps this team's last known one. */
 function setNeeds(text) {
-    if (text === '' || (text !== '…' && !/\+$/.test(String(text)))) S.needsKnown = { team: S.team, text };
-    S.counts.needs = S.needsKnown?.team === S.team ? S.needsKnown.text : text;
+    if (!/^…$|\+$/.test(text)) S.needsAt = { team: S.team, text };
+    S.counts.needs = S.needsAt?.team === S.team ? S.needsAt.text : text;
 }
 /** The counts on the tabs and the header's status: three light reads, repeated while the page is on screen.
  * Consume failed JSON replies too: discarding a Response leaves its stream alive across page visits (#8169). */
@@ -402,28 +402,25 @@ async function readCounts() {
     const team = S.team, seq = ++S.countSeq;
     if (!team) return;
     S.counts.needs ??= '…';
-    const needs = importOnce('./inbox_sidebar.js');
-    Promise.all([needs, needs.then(m => m.refreshTeamNeedsCount(team))]).then(([m, count]) => {
+    importOnce('./inbox_sidebar.js').then(m => m.refreshTeamNeedsCount(team).then(count => {
         if (seq !== S.countSeq || team !== S.team) return;
         S.attention = count; setNeeds(m.teamNeedsText(count)); drawCounts(); drawStatus(S.statusData);
-    }).catch(() => { if (seq === S.countSeq && team === S.team) { setNeeds('…'); drawCounts(); } });
+    })).catch(() => { if (seq === S.countSeq && team === S.team) { setNeeds('…'); drawCounts(); } });
     const knowledge = S.knowledgeFor === team ? null : (S.knowledgeFor = team, teamFetch(team, n => `/api/teams/detail/${encodeURIComponent(n)}/knowledge`).then(async r => { const data = await r.json(); return r.ok ? data : null; }).catch(() => null)); // the Knowledge tab's count once per team, with the others (the notes are read again when the tab opens)
     importOnce('./team_pause.js').then(m => m.readTeamPause(team)); // the pause is read on every poll, so a pause made elsewhere (another tab, a restart) shows here too
-    const counts = importOnce('./team_counts.js');
-    const [goals, tasks, avail, kn, cm] = await Promise.allSettled([
-        counts.then(m => m.openGoalCount(team)),
+    const [goals, tasks, avail, kn] = await Promise.allSettled([
+        openGoalCount(team),
         boardFetch(team, '/tasks?counts=1').then(async r => { const data = await r.json(); return r.ok ? data : null; }),
         refreshTeamAvailability(team, true),
         knowledge,
-        counts,
     ]);
     if (seq !== S.countSeq || team !== S.team) return;
     if (Number.isFinite(goals.value)) S.counts.goals = goals.value; // open goals, as the sidebar's Goals and the Goals list count them (#15340)
     const t = tasks.value;
     if (t && Number.isFinite(t.total_completed)) S.tasksDone = t.total_completed; // for the header's Finished state (#15304)
     if (t && Number.isFinite(t.total_open)) S.counts.tasks = (state.teamTasksOpen && state.teamTasksOpen.team === String(team) && Number.isFinite(state.teamTasksOpen.n) ? state.teamTasksOpen.n : t.total_open); // the list's own Open count when it has been read, so the tab and the list agree (#12248)
-    if (cm.value && avail.value && Array.isArray(avail.value.agents)) {
-        S.counts.agents = cm.value.shownAgentCount(avail.value, teamArchived()); // the Agents list's own rule, so the tab holds one number whichever source drew it last (task #27884)
+    if (avail.value && Array.isArray(avail.value.agents)) {
+        S.counts.agents = shownAgentCount(avail.value, team); // the Agents list's own rule, so the tab holds one number whichever source drew it last (task #27884)
     }
     const k = kn.value;
     if (k) S.counts.knowledge = k.exists ? ((k.index ? 1 : 0) + (Array.isArray(k.agents) ? k.agents.length : 0)) : 0;
