@@ -54,19 +54,21 @@ const ALLOWED = [/^GET \/api\/sessions\/live$/, /^GET \/api\/relay\/links$/, /^P
                 return true; })()`);
 
             // 1. the menu item: absent until the account says so, then after Team settings
+            const teamRowSel = mobile ? '.session-board-card' : '#live-sessions-list .desktop-team-row';
+            const teamMenuSel = mobile ? '.session-board-card .sidebar-kebab-menu' : '#live-sessions-list .desktop-team-row .desktop-team-tools .sidebar-kebab-menu';
             await ev(`(() => { window.switchNavTab('agents'); window._coralSetLiveSessions([{ session_id: 'a-dev', name: 'dev-1', agent_type: 'claude', working_directory: '/tmp/alpha', sleeping: false, board_project: 'alpha', display_name: 'Frontend Dev' }]); return true; })()`);
-            await waitFor(`document.querySelectorAll('.session-board-card').length >= 1`, 'the team card', 10000);
-            const menu = () => ev(`[...document.querySelectorAll('.session-board-card .sidebar-kebab-menu button[data-on-click]')].map(b => b.dataset.onClick)`);
+            await waitFor(`document.querySelectorAll(${JSON.stringify(teamRowSel)}).length >= 1`, 'the team card', 10000);
+            const menu = () => ev(`[...document.querySelectorAll(${JSON.stringify(teamMenuSel + ' button[data-on-click]')})].map(b => b.dataset.onClick)`);
             assert.ok(!(await menu()).includes('team-link'), `${label}: no Link team item while the account says nothing`);
             await ev(`(async () => { window.__flag = true; window.__localRow = false; const m = await import((window.__coralStatic || '/static/') + 'team_link_flag.js'); await m.initTeamLinkFlag(); return true; })()`);
             assert.ok(!(await menu()).includes('team-link'), `${label}: the switch is on but this team's computer is not one of the viewer's own (a share grantee): no Link team item`);
             await ev(`(async () => { window.__localRow = true; const m = await import((window.__coralStatic || '/static/') + 'team_link_flag.js'); await m.initTeamLinkFlag(); return true; })()`);
-            await waitFor(`[...document.querySelectorAll('.session-board-card .sidebar-kebab-menu button[data-on-click]')].some(b => b.dataset.onClick === 'team-link')`, 'the Link team item', 6000);
+            await waitFor(`[...document.querySelectorAll(${JSON.stringify(teamMenuSel + ' button[data-on-click]')})].some(b => b.dataset.onClick === 'team-link')`, 'the Link team item', 6000);
             const order = await menu();
             assert.ok(order.indexOf('team-link') === order.indexOf('team-working-mode') + 1, `${label}: Link team... is right after Team settings: ${order}`);
-            assert.equal(await ev(`[...document.querySelectorAll('.session-board-card .sidebar-kebab-menu button[data-on-click="team-link"]')][0].textContent.replace(/\\s+/g, ' ').trim()`), 'Link team...');
+            assert.equal(await ev(`[...document.querySelectorAll(${JSON.stringify(teamMenuSel + ' button[data-on-click="team-link"]')})][0].textContent.replace(/\\s+/g, ' ').trim()`), 'Link team...');
             await ev(`window.__asked = null; window.__realLink = window.showTeamLinkDialog; window.showTeamLinkDialog = (b) => { window.__asked = b; }; true`);
-            await ev(`document.querySelector('.session-board-card .sidebar-kebab-menu button[data-on-click="team-link"]').click(); true`);
+            await ev(`document.querySelector(${JSON.stringify(teamMenuSel + ' button[data-on-click="team-link"]')}).click(); true`);
             assert.equal(await ev(`window.__asked`), 'alpha', `${label}: the item opens the dialog for its team`);
             await ev(`window.showTeamLinkDialog = window.__realLink; true`);
 

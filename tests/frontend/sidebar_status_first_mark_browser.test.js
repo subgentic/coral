@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 
 (async () => {
     const { client, Page, ev, waitFor, PRELOAD, install } = await connect();
@@ -18,6 +19,7 @@ const BASE = require('./test_base').BASE;
             for (const id of Object.keys(m.agents)) delete m.agents[id];
             m.add('ended-a', 'A', 3, { sleeping: true, sleep_reason: 'agent_exited', board_project: 'sleepy-team' });
             T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams: open the team to draw its row
         await waitFor(`!!document.querySelector('.session-group-item .terminal-gone-chip')`, 'the marked row is drawn', 6000);
         await new Promise(r => setTimeout(r, 400)); // sleep-ok: the held sheet does not arrive; the mark is what is checked meanwhile
         assert.ok(held, 'the sheet was asked for when the first mark was drawn');

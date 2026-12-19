@@ -38,6 +38,10 @@ const SESSIONS = [
             };
             state.settings = {}; state.liveSessions = JSON.parse(JSON.stringify(window.__served));
             render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions); return true; })()`);
+        if (!mobile) {
+            await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the team row', 5000);
+            await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+        }
     };
     const shot = async name => {
         if (!process.env.KILL_SHOT_DIR) return;
@@ -76,14 +80,14 @@ const SESSIONS = [
             assert.deepEqual(await rows(), ['sid-2', 'sid-3', 'sid-4'], `${w}: still gone after a redraw`);
 
             // A team: Kill all takes every member and the team's card.
-            await ev(`document.querySelector('.session-board-card .group-kebab-btn').click()`);
+            await ev(`document.querySelector('.desktop-team-row .group-kebab-btn, .session-board-card .group-kebab-btn').click()`);
             await waitFor(`!!document.querySelector('[data-on-click="team-kill"]')`, `${w}: the team's menu`);
             assert.equal(await ev(`!!document.querySelector('[data-on-click="team-dismiss"]')`), false, `${w}: no Dismiss All in the team menu`);
             await ev(`document.querySelector('[data-on-click="team-kill"]').click()`);
             await confirm();
             await waitFor(`!document.querySelector('.session-group-item[data-session-id="sid-3"]') && !document.querySelector('.session-group-item[data-session-id="sid-4"]')`, `${w}: both members to go`);
             assert.deepEqual(await rows(), ['sid-2'], `${w}: only the agent that was not killed is left`);
-            assert.equal(await ev(`document.querySelectorAll('.session-board-card').length`), 0, `${w}: the team card goes with its last member`);
+            assert.equal(await ev(`document.querySelectorAll('.desktop-team-row, .session-board-card').length`), 0, `${w}: the team card goes with its last member`);
             await shot(`team-killed-${w}`);
             await noKilledUi(w);
             await redraw();

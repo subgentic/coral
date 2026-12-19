@@ -196,15 +196,16 @@
 1	cost_charts.js	points[points.length - 1].split(',')[1]
 1	cost_dashboard.js	checked
 1	desktop_teams.js	CHEV_DOWN
-1	desktop_teams.js	_renderGroups(solo,false,false,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="
 1	desktop_teams.js	cls
 1	desktop_teams.js	d
+1	desktop_teams.js	distillChip(t.key)
 1	desktop_teams.js	kebab(t)
 1	desktop_teams.js	members(t)
 1	desktop_teams.js	open?CHEV_DOWN:CHEV_RIGHT
 1	desktop_teams.js	picked.map(([k])=>row(byKey.get(k))).join('')
 1	desktop_teams.js	picked.row||''
 1	desktop_teams.js	pulseHtml(t)
+1	desktop_teams.js	soloHtml
 1	desktop_teams.js	text
 1	editions.js	ASK_MODES.map(([value, name, text]) => `<label class="editions-ask-opt"><input type="radio" name="editions-mod
 1	editions.js	switchRow({ label: 'Allow Hub auto-accept', labelClass: 'editions-auto-accept', attrs: ' data-cloud="allow-aut
@@ -333,10 +334,13 @@
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	asleepHtml
 1	phone_teams.js	asleepRow
-5	phone_teams.js	attrs(t)
+6	phone_teams.js	attrs(t)
+1	phone_teams.js	[...needs.by].map(([s, words]) => sheetAgentRow(s, words)).join('')
+1	phone_teams.js	more
+2	phone_teams.js	needsGroup(t, needs)
 2	phone_teams.js	avatar(t.name)
 1	phone_teams.js	d
-2	phone_teams.js	expanded ? asleep.map(sheetAgentRow).join('') : ''
+2	phone_teams.js	expanded ? asleep.map(s => sheetAgentRow(s)).join('') : ''
 1	phone_teams.js	fold
 1	phone_teams.js	open ? CHEV_DOWN : CHEV_RIGHT
 1	phone_teams.js	open ? teamAgents(t) : ''
@@ -346,9 +350,9 @@
 1	phone_teams.js	t.awake
 2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
-1	phone_teams.js	terms.map(sheetAgentRow).join('')
+1	phone_teams.js	terms.map(s => sheetAgentRow(s)).join('')
 1	phone_teams.js	termsHtml
-2	phone_teams.js	visible.map(sheetAgentRow).join('')
+2	phone_teams.js	visible.map(s => sheetAgentRow(s)).join('')
 1	desktop_teams.js	OPEN_ICON
 1	desktop_teams.js	TEAM_ICON
 1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul>`:pinsUnder(t)
@@ -685,3 +689,4 @@
 1	workflows.js	retriggerBtn
 1	workflows.js	runMetaHtml(run, signInFailure, errorExcerpt, job && job.name)
 1	workflows.js	stepsHtml
+1	desktop_teams.js	_rowServerLine(t.key)

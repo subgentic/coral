@@ -15,7 +15,7 @@ const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset
     const { Input } = client, problems = [];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [width, height, mobile, view] of [[1280, 800, false, 'agents'], [1280, 800, false, 'teams'], [390, 844, true, 'agents']]) {
+        for (const [width, height, mobile, view] of [[1280, 800, false, 'teams'], [390, 844, true, 'agents']]) {
             const at = `${width} ${view}`, set = (asleep, extra) => ev(`window._coralSetLiveSessions(${JSON.stringify(sessions(asleep, extra))}); true`);
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });

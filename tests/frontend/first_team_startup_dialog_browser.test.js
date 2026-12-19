@@ -40,6 +40,10 @@ const DIALOG="  Trust this folder? Codex can read, edit, and run files here, sub
    await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.documentElement.setAttribute('data-theme','dark');true`);
    await waitFor(`!!document.querySelector('#live-history-messages > .chat-needs-input, #live-history-messages > .chat-empty')`,'the chat says something',20000).catch(()=>{});
    await waitFor(`!!document.querySelector('#live-history-messages > .chat-needs-input')`,'the waiting card',20000).catch(()=>{});
+   if(width===1280){ // the desktop sidebar is the Teams list (task #27886): the team is folded until opened, so open it to see the agent's row
+    await ev(`(()=>{const r=document.querySelector('#live-sessions-list .desktop-team-row:not(.is-open)');if(r)r.querySelector('[data-on-click="desktop-team-fold"]')?.click();return true;})()`);
+    await waitFor(`!!document.querySelector('#live-sessions-list .session-group-item[data-session-id="'+${JSON.stringify(session.session_id)}+'"]')`,'the agent row in the open team',10000).catch(()=>{});
+   }
    await ev(framesJs(4));
    const m=await ev(`(()=>{const chat=document.getElementById('live-history-messages'),shown=e=>!!e&&!!e.getClientRects().length,card=chat.querySelector(':scope > .chat-needs-input'),empty=chat.querySelector(':scope > .chat-empty');
      const open=[...(card?.querySelectorAll('button,a')||[])].filter(shown).map(b=>b.textContent.trim()).filter(t=>/terminal/i.test(t));

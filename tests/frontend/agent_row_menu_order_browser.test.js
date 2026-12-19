@@ -15,6 +15,8 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/agents' }); await Page.loadEventFired(); await install(); // the Agents page: a bare start is the Inbox now (#11594)
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
+        await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the team row', 10000);
+        await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         await waitFor(`!!document.querySelector('.session-group-item .sidebar-kebab-btn')`, 'the agent row', 10000);
         await ev(`document.querySelector('.session-group-item .sidebar-kebab-btn').click(); true`);
         await waitFor(`[...document.querySelectorAll('.sidebar-kebab-menu')].some(m => getComputedStyle(m).display !== 'none')`, 'the menu opens', 4000);

@@ -213,6 +213,7 @@ function _rowSession(item) {
 const HOVER_CARD_DELAY_MS = 800; // how long the pointer rests on an agent row before its card opens (#9999)
 
 // Puts the markup in the list and wires what is new: tooltips, drag and drop, team token usage, the keyboard focus the redraw took, and the phone's page.
+export function applyListHtml(list, html, focusedSid, focusedInMenu) { return _applyListHtml(list, html, focusedSid, focusedInMenu); } // the Teams list (desktop_teams.js) draws through the same path: morph, tooltips, drag and drop, the last html (task #27886, item 4)
 function _applyListHtml(list, html, focusedSid, focusedInMenu) {
     // Only the parts that changed are re-parsed; unchanged rows keep their nodes,
     // listeners and late-filled text (#3121). `added` is what is new.
@@ -336,26 +337,28 @@ function _renderLiveSessions(sessions) {
     // (an empty section shuts itself, below) unless the person shut it.
     if (!_listLoaded && !_listFailed && !unfilteredCount) { const s = liveListEl()?.closest('.sidebar-section'); if (s && !s.dataset.manualCollapse) s.classList.remove('collapsed'); return; }
     updateSectionVisibility('live-sessions', unfilteredCount + pinnedFolders().length); // before the Teams draw too: the first draw has no agents and shuts the section, which only this reopens (task #26468)
-    if (SG && SG.renderTeams(_filteredMatches)) return;
     const list = liveListEl();
-    // Re-render replaces every row: remember which row had keyboard focus.
-    const focusedRow = document.activeElement?.closest?.('.session-group-item[data-session-id]');
-    const focusedSid = focusedRow?.dataset.sessionId;
-    // Focus inside the row's action menu (or on its button) goes back to the button when the row is redrawn, not to the row (#4621).
-    const focusedInMenu = !!(focusedRow && document.activeElement.closest('.sidebar-kebab-wrapper'));
-    _wireListKeyboard(list);
-    _wireListKeyboard(document.getElementById('mobile-agent-list'));
-
     // Pinned folders count too: the list shows them with no agents (#3630).
     const pinsShown = pinnedFolders().filter(_pinMatchesFilter).length;
 
     if (!sessions.length && !archived.length && !pinsShown) {
+        list.classList.remove('desktop-teams-list');
+        loadedModule('./desktop_teams.js')?.syncHeader(null);
         // Coral Hub with no machine connected: say what to do (the same list is the phone's Agents page), not just that there is nothing
         list.innerHTML = (!unfilteredCount && hubEmptyListHtml(machineState())) || `<li class="empty-state empty-state-tight empty-plain">${emptyListHtml(unfilteredCount)}</li>${unfilteredCount ? '' : phoneWelcome()}`; if (!unfilteredCount) refreshGoalCardSoon();
         fillHubPending(list); // a waiting computer's name, as text (#11463)
         syncGroupToggle(); // no groups drawn: the header toggle goes
         return;
     }
+
+    _wireListKeyboard(list);
+    _wireListKeyboard(document.getElementById('mobile-agent-list'));
+    if (SG && SG.renderTeams(_filteredMatches)) { _refreshTeamBadges(sessions); return; }
+    // Re-render replaces every row: remember which row had keyboard focus.
+    const focusedRow = document.activeElement?.closest?.('.session-group-item[data-session-id]');
+    const focusedSid = focusedRow?.dataset.sessionId;
+    // Focus inside the row's action menu (or on its button) goes back to the button when the row is redrawn, not to the row (#4621).
+    const focusedInMenu = !!(focusedRow && document.activeElement.closest('.sidebar-kebab-wrapper'));
 
     const groupByTeam = browserLocal.get('coral-group-by-team') !== 'false';
 

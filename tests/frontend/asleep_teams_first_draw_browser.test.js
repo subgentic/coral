@@ -14,15 +14,19 @@ const { alone } = require('./helpers/bundle_files'); // modules merged into one 
     const check = (ok, msg) => { if (!ok) found.push(msg); };
     try {
         await Page.enable();
-        const views = [['teams', `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '.desktop-team-row'],
-            ['list', `[...document.querySelectorAll('li.session-board-card')].filter(li => !li.closest('.board-card-agents')).map(li => li.querySelector('.board-card-header').dataset.groupName)`, 'li.session-board-card']];
-        for (const [mode, names, rowSel] of views) {
-            const added = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-desktop-agent-view', '${mode === 'teams' ? 'teams' : 'agents'}'); localStorage.setItem('coral-group-team', 'true'); localStorage.removeItem('coral-teams-show-all');` });
+        const views = [
+            ['teams', 1280, 900, false, `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '#live-sessions-list .desktop-team-row'],
+            ['list', 390, 844, true, `[...document.querySelectorAll('#mobile-session-list li.session-board-card')].filter(li => !li.closest('.board-card-agents')).map(li => li.querySelector('.board-card-header').dataset.groupName)`, '#mobile-session-list li.session-board-card'],
+        ];
+        await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
+        for (const [mode, width, height, mobile, names, rowSel] of views) {
+            const added = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-group-team', 'true'); localStorage.removeItem('coral-teams-show-all');` });
             let held = [], hold = true;
             await Page.addScriptToEvaluateOnNewDocument({ source: alone('active_teams.js') });
             await Fetch.enable({ patterns: [{ urlPattern: '*/active_teams.js*', requestStage: 'Request' }] });
             safePaused(client, e => { if (hold) held.push(e.requestId); else Fetch.continueRequest({ requestId: e.requestId }); });
-            await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+            await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
+            await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             const draw = async (extra) => {
                 await ev(`(() => { const m = window.__m; m.agents = {};
@@ -30,7 +34,7 @@ const { alone } = require('./helpers/bundle_files'); // modules merged into one 
                     m.add('beta-orch', 'B', 3, { sleeping: true, board_project: 'beta', board_is_orchestrator: true, display_name: 'Orchestrator' });
                     T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a));
                     T.state.selectedTeam = null; T.state.currentSession = null; ${extra}
-                    T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+                    T.render.renderLiveSessions(T.state.liveSessions); window.syncMobileAgentList?.(); return true; })()`);
                 await waitFor(`document.querySelectorAll('${rowSel}').length >= 1`, mode + ': the list is drawn', 6000);
                 return ev(names);
             };

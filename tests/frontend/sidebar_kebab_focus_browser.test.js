@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -21,7 +22,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await Page.navigate({ url: BASE + '/agents' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             const setList = () => ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
-            await setList();
+            await setList(); await openDesktopTeams(ev); // #27886: the desktop list is Teams: open the team to draw the agent row
             await waitFor(`!!document.querySelector('.session-group-item[data-session-id="w-sid"] .sidebar-kebab-btn')`, at + 'the agent row', 10000);
             const clickIt = async () => { const row = await ev(`(() => { const r = document.querySelector('.session-group-item[data-session-id="w-sid"]').getBoundingClientRect(); return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) }; })()`); await Input.dispatchMouseEvent({ type: 'mouseMoved', x: row.x, y: row.y }); await ev(framesJs(2)); const q = await ev(`(() => { const e = document.querySelector('.session-group-item[data-session-id="w-sid"] .sidebar-kebab-btn'); const r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`); await Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.x, y: q.y }); await Input.dispatchMouseEvent({ type: 'mousePressed', x: q.x, y: q.y, button: 'left', clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: q.x, y: q.y, button: 'left', clickCount: 1 }); };
             // The click is made where the row's button is once the list has stopped moving (the team's card draws after the agent list and shifts it: a click at a stale place opened the team's menu)

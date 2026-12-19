@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {installDom,importUi} from './helpers/jsdom_env.mjs';
-const dom=installDom({mode:'cloud'});const {state}=await importUi('state');const {wakeMember}=await importUi('operator_asks');
+// This routing fixture has no sidebar lifecycle; keep the phone Agents layout so
+// waking a member does not start the default desktop Teams list's lazy redraws.
+const dom=installDom({mode:'cloud'});globalThis.innerWidth=390;Object.defineProperty(window,'innerWidth',{value:390,configurable:true});const {state}=await importUi('state');const {wakeMember}=await importUi('operator_asks');
 let liveRows=[];let calls=[];const name='Planner',id='same-id',member={subscriber_id:name,session_name:'claude-'+id};
 const agent=(server,sleeping=true)=>({server,agent_type:'claude',session_id:id,sleeping});
 const mock=(source,refusal=false)=>{calls=[];globalThis.fetch=window.fetch=async(url,opts={})=>{calls.push({url:String(url),method:opts.method||'GET'});if(String(url)===source+'/api/board/team%20a/subscribers')return Response.json([member]);if(String(url)===source+'/api/sessions/live/'+id+'/wake')return refusal?Response.json({error:'This computer needs a configured CLI.'},{status:409}):Response.json({ok:true});if(String(url)===source+'/api/sessions/live')return Response.json(liveRows);return Response.json({error:'Wrong computer'},{status:403});};};

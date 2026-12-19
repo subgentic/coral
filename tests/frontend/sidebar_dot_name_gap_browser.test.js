@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { framesJs } = require('./helpers/wait');
 
 (async () => {
@@ -21,6 +22,7 @@ const { framesJs } = require('./helpers/wait');
                     m.add('DevOps Engineer', 'D', 2, { sleeping: true, sleep_reason: 'agent_exited', board_project: 'gap-team', board_is_orchestrator: false });
                     const base = m.entry.__base || m.entry; T.state.liveSessions = Object.values(m.agents).map(a => { const e = m.entry(a); return a.name === 'QA Reviewer 2' ? { ...e, board_task: { id: 22680, title: 'Store ra', status: 'in_progress' } } : e; }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
                 if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+                else await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the team to see its agents
                 await waitFor(`document.querySelectorAll('${list} .session-group-item .session-dot').length >= 2`, `${w}/${wval}: the rows`, 6000);
                 await ev(framesJs(4));
                 if (process.env.CORAL_SCREENSHOT_DIR && zoom === 1 && team && task) require('node:fs').writeFileSync(require('node:path').join(process.env.CORAL_SCREENSHOT_DIR, `sidebar_${process.env.CORAL_SHOT_TAG || 'after'}_${w}_${wval}.png`), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));

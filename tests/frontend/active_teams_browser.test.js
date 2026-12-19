@@ -19,18 +19,21 @@ const IDLE = ['cli-msg-1', 'cli-msg-2', 'orch-notify-1', 'orch-notify-2', 'old-b
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const NAMES = `[...new Set([...document.querySelectorAll('li.session-team-group > .session-group-header')].map(h => h.dataset.groupName))]`;
     const ROW = `(document.querySelector('li.teams-show-all button') || {}).textContent || ''`;
     const draw = sessions => ev(`window._coralSetLiveSessions(${JSON.stringify(sessions)}); true`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [width, mobile] of [[390, true], [1440, false]]) {
+            const CARD = mobile ? 'li.session-team-group' : '#live-sessions-list .desktop-team-row';
+            const NAMES = mobile
+                ? `[...new Set([...document.querySelectorAll('li.session-team-group > .session-group-header')].map(h => h.dataset.groupName))]`
+                : `[...new Set([...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim()))]`;
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             const at = `${width}px: `;
             await ev(`(() => { localStorage.removeItem('coral-teams-show-all'); localStorage.removeItem('coral-group-by-team'); localStorage.removeItem('coral_collapsed_groups'); window.switchNavTab('agents'); return true; })()`);
             await draw(SESSIONS);
-            await waitFor(`document.querySelectorAll('li.session-team-group').length >= 3`, at + 'the team cards', 10000);
+            await waitFor(`document.querySelectorAll('${CARD}').length >= 3`, at + 'the team cards', 10000);
             await waitFor(`${ROW}.length > 0`, at + 'the Show all teams row (the module loads, then the list is drawn again)', 10000);
             assert.deepEqual(await ev(NAMES), ['beta', 'alpha', 'gamma'], at + 'only the active teams, the newest message first');
             assert.equal(await ev(ROW), '5 asleep teams', at + 'the row says how many are left out');

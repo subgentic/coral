@@ -43,6 +43,10 @@ const BASE = require('./test_base').BASE;
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await ev(`window.T.render.renderLiveSessions(window.T.state.liveSessions); true`);
             await ev(framesJs(2));
+            if (!mobile) {
+                await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+                await ev(framesJs(2));
+            }
             const r = await rowInfo('ended-1-id');
             assert.ok(r && r.chip === 'Ended', `${width}: the ended agent is a row with its Ended chip: ${JSON.stringify(r)}`);
             assert.ok(r.sleepBtn && r.sleepBtn.text === 'Sleep' && r.sleepBtn.tag === 'BUTTON' && !r.sleepBtn.disabled && /^Put .+ to sleep$/.test(r.sleepBtn.aria), `${width}: a Sleep button named for the agent: ${JSON.stringify(r.sleepBtn)}`);

@@ -17,6 +17,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
             const setList = () => ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
             await ev(`import((window.__coralStatic || '/static/') + 'menu_help.js').then(() => true)`); // the help lines module is in, as it is a moment after the page loads
             await setList();
+            if (!mobile) { // Desktop defaults to Teams (#27886): open team-x so its agent row is visible.
+                await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-x"]')`, 'the desktop team row', 10000);
+                await ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-x"][aria-expanded="false"]'); if (f) f.click(); document.activeElement?.blur(); return true; })()`);
+            }
             await waitFor(`!!document.querySelector('.session-group-item .sidebar-kebab-btn')`, 'the agent row', 10000);
             await ev(framesJs(40)); // rc4's sidebar finishes its first builds and redraws a moment after the row appears: the click comes after, as a person's would
             const click = async p => { await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await Input.dispatchMouseEvent({ type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 }); };

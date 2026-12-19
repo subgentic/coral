@@ -45,6 +45,8 @@
     .phone-team-needs-text { flex: none; white-space: nowrap; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--warning-text); }
     .pt-working-count { color: var(--working, var(--accent)); font-weight: var(--fw-strong); }
     .pt-needs-inline { font-weight: var(--fw-strong); color: var(--warning-text); }
+    .phone-team-needs-section strong { color: var(--warning-text); } /* the team's Needs you group (task #27984): its heading in the amber of the row's "N needs you" */
+    .phone-team-needs-more { min-height: 44px; width: 100%; justify-content: flex-start; text-align: left; padding-inline: 16px; }
     .pt-muted-seg { color: var(--text-muted); }
     .pt-sep { color: var(--text-muted); opacity: 0.7; }
     .phone-solo-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team sheet's agent rows keep their initial tile */

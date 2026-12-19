@@ -75,7 +75,7 @@ async function session(noMorph) {
                 const list = (document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list'));
                 const r = await import((window.__coralStatic || '/static/') + 'render.js');
                 const fresh = document.createElement('div'); fresh.innerHTML = r.lastLiveListHtml();
-                const flags = h => h.replace(/ data-(?:kids|deep)="[^"]*"/g, '');
+                const flags = h => h.replace(/ data-(?:kids|deep)="[^"]*"/g, '').replace(/ tabindex="[^"]*"/g, ''); // the Teams list sets its Tab stops by script after the draw (syncTeamStops, #27813)
                 const stops = root => [...root.querySelectorAll('.session-group-item[tabindex="0"]')].map(e => e.dataset.sessionId);
                 const selected = ${JSON.stringify(selected)};
                 if (selected) {
@@ -90,6 +90,7 @@ async function session(noMorph) {
                 }
                 return {
                     stops: stops(list),
+                    teamStops: [...list.querySelectorAll('li.desktop-team-row')].map(t => ({ rows: t.querySelectorAll('.session-group-item').length, shown: [...t.querySelectorAll('.session-group-item')].filter(e => e.getClientRects().length).length, stops: t.querySelectorAll('.session-group-item[tabindex="0"]').length })),
                     equalsFresh: flags(list.innerHTML) === flags(fresh.innerHTML),
                     visible: [...list.querySelectorAll('.session-group-item')].filter(e => e.offsetParent).map(e => e.dataset.sessionId),
                     active: list.querySelector('.session-group-item.active')?.dataset.sessionId || null,
@@ -101,11 +102,12 @@ async function session(noMorph) {
         const click = sel => `(document.querySelector(${JSON.stringify(sel)}) || { click() { throw new Error('missing ' + ${JSON.stringify(sel)}); } }).click(); true`;
         const tick = (sid, fields) => `window._coralHandleWsMessage({ type: 'coral_diff', changed: [${JSON.stringify(Object.assign({ name: 'team-a', agent_type: 'claude', session_id: sid }, fields))}], removed: [] }); true`;
 
+        await ev(`(() => { localStorage.setItem('coral-teams-show-all', 'true'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__sessions))); for (let i = 0; i < 100; i++) { const b = document.querySelector('#live-sessions-list [data-on-click=\"desktop-team-fold\"][aria-expanded=\"false\"]'); if (!b) break; b.click(); } return true; })()`); // the desktop list is Teams only (#27886): rows are drawn inside an open team, all of them
         await step('initial');
         await step('search "agent 1"', `window.filterLiveAgents('agent 1'); true`);
         await step('search cleared', `window.filterLiveAgents(''); true`);
-        await step('collapse the first group', click('#live-sessions-list [data-on-click="group-collapse"]'));
-        await step('expand it again', click('#live-sessions-list [data-on-click="group-collapse"]'));
+        await step('collapse the first group', click('#live-sessions-list [data-on-click="desktop-team-fold"]'));
+        await step('expand it again', click('#live-sessions-list [data-on-click="desktop-team-fold"]'));
         await step('expand sleeping', click('#live-sessions-list [data-on-click="group-sleeping-expand"]'));
         await step('select sid-12', `window.selectLiveSession('team-b', 'claude', 'sid-12'); true`, { selected: 'sid-12' });
         await step('Move Down sid-12', `window.moveSessionDown('sid-12'); true`);
@@ -156,8 +158,14 @@ async function session(noMorph) {
     for (const steps of [morph, plain]) {
         const selected = steps.find(s => s.label === 'select sid-12');
         const redrawn = steps.find(s => s.label === 'Move Down sid-12');
-        assert.deepEqual(selected.stops, ['sid-12'], 'the live selection moves the single Tab stop');
-        assert.deepEqual(redrawn.stops, selected.stops, 'the next render writes the same Tab stop');
+        assert.ok(selected.stops.includes('sid-12'), 'the live selection holds its team\'s Tab stop (one stop per team, #27813)');
+        assert.equal(selected.stops.filter(id => id === 'sid-12').length, 1);
+        assert.ok(selected.stops.every(id => redrawn.stops.includes(id)), 'the next render keeps those Tab stops (it also writes the stops of teams the selection did not touch): ' + JSON.stringify([selected.stops, redrawn.stops]));
+        assert.equal(redrawn.stops.filter(id => id === 'sid-12').length, 1);
+        // one Tab stop per team (#27813): never two in a team; after a render every team that shows a row has exactly one
+        assert.ok(selected.teamStops.every(t => t.stops <= 1), 'no team has two Tab stops after the selection moved: ' + JSON.stringify(selected.teamStops));
+        assert.ok(redrawn.teamStops.some(t => t.shown > 0), 'teams show rows');
+        assert.ok(redrawn.teamStops.filter(t => t.shown > 0).every(t => t.stops === 1), 'after a render every team that shows a row has exactly one Tab stop: ' + JSON.stringify(redrawn.teamStops));
     }
     const pos = (s, id) => s.visible.indexOf(id);
     const before = at('feed tick 5'), dragged = at('drag sid-1 below sid-6');

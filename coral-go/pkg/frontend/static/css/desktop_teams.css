@@ -1,10 +1,7 @@
-/* #26271: desktop opt-in team rows, scoped away from the phone. */
-.desktop-team-choice, #desktop-team-needs { display: none; }
+/* Desktop Teams and Projects rows, scoped away from the phone (#27886). */
+#desktop-team-needs { display: none; }
 @media (min-width: 640px) {
  #desktop-team-needs { display: block; width: 100%; text-align: left; padding: 8px 16px; border: 0; background: var(--bg-tertiary); color: var(--warning); cursor: pointer; }
- .desktop-team-choice { display: flex; align-items: center; gap: 4px; padding: 6px 12px 2px; color: var(--text-muted); } /* over the list, Teams first (task #27817, beta report M1: it was inside Group and filter) */
- .desktop-team-choice button { flex: 1; border: 1px solid var(--control-border); border-radius: var(--radius-md); padding: 4px 10px; background: var(--bg-tertiary); color: var(--text-primary); font: inherit; font-size: var(--fs-md); cursor: pointer; } /* a 3:1 border (the control border), and the page's text size so it grows with 200% text (#26381) */
- .desktop-team-choice [aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); } /* The selected view is filled: an edge alone could not be told apart (Operator, #27115). */
  .desktop-teams-list { padding: 4px 8px; }
  .desktop-teams-list > .session-group-header { min-height: 44px; }
  .desktop-teams-list > .session-group-header .group-name-text { font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-secondary); } /* a folder is named like a team (task #27667, the Operator): the same size and weight, one step quieter, no pill on its count */
@@ -23,19 +20,20 @@
  .desktop-team-pulse .pt-muted-seg, .desktop-team-pulse .pt-sep { color: var(--text-muted); }
  .desktop-team-pulse .pt-sep { opacity: .55; margin: 0 3px; }
  [data-theme="light"] .desktop-team-pulse .pt-working-count { color: var(--link-text); } /* the light theme's accent blue was 4.44:1 on the list and 3.74:1 on a lit header; its darker link blue is 5.47:1 or more (task #27871, re-walk R3); the dark theme keeps its blue */
- .desktop-team-line:is(:hover, :focus-within) :is(.desktop-team-count, .desktop-team-computer, .desktop-team-pulse .pt-muted-seg) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* muted grey on the lit header was 4.38:1 (dark) and 4.13:1 (light): a fifth of primary in secondary is 5.37:1 or more (task #27871) */
- .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; }
+ :is(.desktop-team-line:is(:hover, :focus-within), .desktop-team-row.is-selected > .desktop-team-line) :is(.desktop-team-count, .desktop-team-pulse .pt-muted-seg) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* muted grey on the lit header was 4.38:1 (dark) and 4.13:1 (light): a fifth of primary in secondary is 5.37:1 or more (task #27871) */
+ .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; cursor: pointer; }
  .desktop-team-row:not(.is-asleep) > .desktop-team-line:hover, .desktop-team-line:focus-within { background: var(--bg-hover); }
- /* Only the row under the pointer lights (Operator, task #27802): the selected team's header stays flat; the selected agent keeps its blue edge. */
- .desktop-team-row.is-selected > .desktop-team-line:not(:hover, :focus-within) { background: none; }
+ /* Selection is the hover fill, kept on while selected (Operator, task #28037: no blue edge); aria-current carries it for a screen reader. */
+ .desktop-team-row.is-selected > .desktop-team-line { background: var(--bg-hover); }
  .desktop-team-line1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
  .desktop-team-line button { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
  .desktop-team-toggle { display: flex; align-items: baseline; gap: 5px; flex: 1 1 auto; min-width: 0; padding: 0; text-align: left; white-space: nowrap; }
  .desktop-team-head { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
  .desktop-team-toggle strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-primary); } /* plain text: never a link colour; the name opens and closes the agents */
  .desktop-team-row.is-asleep .desktop-team-toggle strong { font-weight: var(--fw-medium); color: var(--text-muted); }
- .desktop-team-count, .desktop-team-computer { color: var(--text-muted); font-size: var(--fs-meta); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; flex: none; }
- .desktop-team-computer { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0 3px; }
+ .desktop-team-count { color: var(--text-muted); font-size: var(--fs-meta); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; flex: none; }
+ .desktop-team-label { display: block; flex: 1 1 auto; min-width: 0; }
+ .desktop-team-label .group-server-line { display: block; }
  .desktop-team-open-page, .desktop-team-tools > button, .desktop-team-tools .group-kebab-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; min-width: 22px; height: 24px; min-height: 24px; padding: 0; border-radius: var(--radius-sm); }
  .desktop-team-line .desktop-team-open-page { color: var(--text-secondary); opacity: 0; pointer-events: none; transition: opacity .12s ease; } /* the space stays: nothing moves when it shows */
  .desktop-team-row:is(.is-open, :hover, :focus-within) .desktop-team-open-page { opacity: 1; pointer-events: auto; }
@@ -48,36 +46,36 @@
  .desktop-team-tools .desktop-team-fold { color: var(--text-muted); }
  @media (prefers-reduced-motion: reduce) { .desktop-team-line .desktop-team-open-page, .desktop-team-tools .group-kebab-btn { transition: none; } }
  .desktop-team-line button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
- .desktop-team-pulse-line { display: block; width: 100%; padding: 0 0 0 21px; text-align: left; } /* the status line stays under the name: the 16 px glyph and its gap */
+ .desktop-team-pulse-line { display: block; padding: 0 0 0 21px; text-align: left; } /* the status line stays under the name: the 16 px glyph and its gap. Not a button (task #27886): a click on it is a click on the row, which opens the team as its name button does */
  .desktop-team-glyph { flex: none; align-self: center; color: var(--text-muted); } /* the Teams glyph, muted like the row icons nearby, centred on the name's line (task #27802) */
  .desktop-team-line small { display: block; color: var(--text-muted); font-size: var(--fs-meta); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
  .desktop-team-menu-page { font-weight: var(--fw-strong); color: var(--link-text); }
  .desktop-team-menu-page .material-icons { font-size: var(--fs-lg); vertical-align: -2px; }
  #live-sessions-list .desktop-team-row:hover { box-shadow: none; background: none; } /* the generic .list-row:hover filled the whole open team (header, rows and bars) */
- /* The agents under a team (task #27667, Calm Tree): no left rail, the mark in a 10 px gutter and the text from 28 px; a name 13 px / 500 (600 when selected or needing you); the model is not on the row; the selected row is a neutral card with a 2.5 px accent bar; the group headings are plain uppercase words over a hairline. */
+ /* The agents under a team (task #27667, Calm Tree): no left rail, the mark in a 10 px gutter and the text from 28 px; a name 13 px / 500 (600 when selected or needing you); Show model, Show summary and Show task honoured, on a Projects agent as on a team member (task #27886); the selected row is a neutral card with a 2.5 px accent bar; the group headings are plain uppercase words over a hairline. */
  #live-sessions-list .desktop-team-agents { margin-top: 2px; padding: 0; display: flex; flex-direction: column; gap: 1px; border: 0; }
- #live-sessions-list .desktop-team-agents .session-group-item { border-radius: var(--radius-md); min-height: 0; }
- #live-sessions-list .desktop-team-agents .session-group-item .session-label { font-size: var(--fs-md); font-weight: var(--fw-medium); }
- #live-sessions-list .desktop-team-agents .session-group-item:is(.active, .needs-attention):not(.archived-row) .session-label { font-weight: var(--fw-strong); }
- #live-sessions-list .desktop-team-agents .session-group-item .session-model { display: none; }
- #live-sessions-list .desktop-team-agents .session-group-item :is(.session-task-line, .session-line2) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
- #live-sessions-list .desktop-team-agents .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
- #live-sessions-list .desktop-team-agents .session-group-item.active:not(:hover) { background: none; }
- #live-sessions-list .desktop-team-agents .session-group-item:hover .task-id-link:not(:hover) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* a hovered row's #N: muted grey was 4.47:1 on the light row fill; 5.81:1 (task #27871, re-walk R3) */
- #live-sessions-list .desktop-team-agents .task-id-link:hover { color: var(--link-text); } /* the light accent is 4.1:1 on the row fill; the link blue 5.9 (the same blue in the dark theme) */
- #live-sessions-list .desktop-team-agents .session-group-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
- /* A folded team that holds the selected agent shows that agent's blue edge on its header, the selected row being hidden; the header stays flat (#27802) (task #27870 R2) */
- #live-sessions-list .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line { position: relative; }
- #live-sessions-list .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
+ #live-sessions-list.desktop-teams-list .session-group-item { border-radius: var(--radius-md); min-height: 0; }
+ #live-sessions-list.desktop-teams-list .session-group-item .session-label { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+ #live-sessions-list.desktop-teams-list .session-group-item:is(.active, .needs-attention):not(.archived-row) .session-label { font-weight: var(--fw-strong); }
+ #live-sessions-list.desktop-teams-list .session-group-item :is(.session-task-line, .session-line2, .session-model) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
+ #live-sessions-list.desktop-teams-list .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+ #live-sessions-list.desktop-teams-list .session-group-item.active, #live-sessions-list.desktop-teams-list .session-group-item.active:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); } /* the same fill a hovered row gets */
+ #live-sessions-list.desktop-teams-list .session-group-item:hover .task-id-link:not(:hover) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* a hovered row's #N: muted grey was 4.47:1 on the light row fill; 5.81:1 (task #27871, re-walk R3) */
+ #live-sessions-list.desktop-teams-list .task-id-link:hover { color: var(--link-text); } /* the light accent is 4.1:1 on the row fill; the link blue 5.9 (the same blue in the dark theme) */
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) { margin: 5px 0 0; padding: 0; }
  /* a smaller status mark on the desktop Teams list (task #27890, team and Projects rows alike): 7 px, on the 9 px mark's centre */
  #live-sessions-list.desktop-teams-list .session-group-item .session-dot[class*="mk-"] { left: calc(var(--sb-dot) + 1px); top: 13px; width: 7px; height: 7px; }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle { gap: 6px; padding: 7px 8px 4px 10px; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle:hover { color: var(--text-primary); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .session-group-count { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); opacity: .85; font-variant-numeric: tabular-nums; }
+ /* the team's Needs you group (task #27984): its heading starts where On a task's words do, in the Needs you amber; each row's line says what the agent needs */
+ #live-sessions-list .desktop-team-agents :is(.desktop-team-needs-head, .desktop-team-rest-head) { display: flex; gap: 6px; align-items: baseline; padding: 7px 8px 4px 44px; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--warning-text); }
+ #live-sessions-list .desktop-team-agents .desktop-team-needs-head .session-group-count { color: var(--warning-text); opacity: 1; }
+ #live-sessions-list .desktop-team-agents .desktop-team-rest-head { color: var(--text-muted); } /* the rows after the Needs you group, when no task heading follows it (task #27984) */
+ #live-sessions-list .desktop-team-agents .session-need-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); line-height: 18px; color: var(--text-secondary); }
+ #live-sessions-list .desktop-team-agents .desktop-team-needs-more .btn { padding: 4px 8px 4px 44px; font-size: var(--fs-md); color: var(--text-secondary); background: none; }
  #live-sessions-list .desktop-team-agents .sleeping-summary-row, #live-sessions-list .desktop-team-agents .sleeping-summary-row:hover { border-radius: 0; background: none; } /* a hairline as On a task / No task have, not a rounded box (task #27817, beta report M6); the words brighten under the mouse */
  @media (pointer: coarse) {
-    .desktop-team-choice button { min-width: 44px; min-height: 44px; } /* #27874: the view switch stays compact for a mouse, with touch-sized targets on a tablet. */
     :is(#live-sessions-list, #mobile-session-list) .desktop-team-agents .sleeping-summary-row .status-head-toggle { min-height: 44px; align-items: center; }
  }
  .sidebar-kebab-menu .overflow-menu-item:disabled, .sidebar-kebab-menu .overflow-menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }
@@ -85,8 +83,8 @@
 @media (forced-colors: active) {
  .pt-needs-inline { color: Highlight; }
  .pt-working-count, .desktop-team-pulse .pt-muted-seg { color: CanvasText; }
- .desktop-team-row.is-selected, .desktop-team-choice [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
- .desktop-team-choice [aria-pressed="true"]:focus-visible { outline-width: 4px; } /* The selected edge outranks the focus ring: thicker says both (#27160). */
+ .desktop-team-row.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
+ #live-sessions-list.desktop-teams-list .session-group-item.active { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 /* A folded team's pinned agents, one short row each under the team row (task #27639): the pin, the name, the state word; a click opens the agent. The row look (height, radius, hover, focus ring) is .list-row's; indented to the team name's edge. */
 @media (min-width: 640px) {

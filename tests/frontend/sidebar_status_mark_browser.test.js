@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -25,6 +26,7 @@ const BASE = require('./test_base').BASE;
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;
         })()`);
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams: open the team and its sleeping heading to draw the rows
         await waitFor(`document.querySelectorAll('.session-group-item .terminal-gone-chip').length >= 6`, 'the six marked rows', 6000);
         const read = () => ev(`(() => {
             const rgb = v => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
@@ -48,7 +50,7 @@ const BASE = require('./test_base').BASE;
         for (const [label, w, h, mobile, theme, zoom] of MODES) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; T.render.renderLiveSessions(T.state.liveSessions); true`);
+            await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; T.render.renderLiveSessions(T.state.liveSessions); true`); await openDesktopTeams(ev);
             await waitFor(`(() => { const c = document.querySelector('.session-group-item .terminal-gone-chip'); return !!c && c.getClientRects().length > 0; })()`, `${label}: the marks are laid out`, 6000);
             const d = await read();
             const at = label + ': ';
@@ -69,7 +71,7 @@ const BASE = require('./test_base').BASE;
         await ev(`document.documentElement.style.fontSize = ''; document.documentElement.setAttribute('data-theme', 'dark'); true`);
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Emulation.setEmulatedMedia({ features: [{ name: 'forced-colors', value: 'active' }] });
-        await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
+        await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`); await openDesktopTeams(ev);
         const f = await read();
         check(f.rows.length === 6 && f.rows.every(r => r.forceAdjust === 'none'), 'forced-colors: the shape keeps its drawing (forced-color-adjust none): ' + JSON.stringify(f.rows.map(r => r.forceAdjust)));
         await Emulation.setEmulatedMedia({ features: [{ name: 'forced-colors', value: 'none' }] });

@@ -28,8 +28,9 @@ const { BASE } = require('./test_base');
                 session_id: team + i, name: team + i, agent_type: 'claude', working_directory: '/tmp/' + team,
                 board_project: team, sleeping: false, last_message: { role: 'agent', text: order[0], at: new Date(Date.now() - order.indexOf(team) * 3600000).toISOString() }
             })));
-            const headers = () => [...document.querySelectorAll('#live-sessions-list li.session-team-group > .session-group-header')];
-            window.cards = () => headers().map(h => ({ key: h.dataset.groupName, y: Math.round(h.getBoundingClientRect().top), height: h.parentElement.offsetHeight }));
+            // Desktop defaults to Teams (#27886): read desktop team rows and expand them so alpha (3 agents) is taller than epsilon (1 agent).
+            const rowsEl = () => [...document.querySelectorAll('#live-sessions-list li.desktop-team-row')];
+            window.cards = () => rowsEl().map(r => ({ key: r.querySelector('[data-on-click="desktop-team-open"]').dataset.team, y: Math.round(r.getBoundingClientRect().top), height: r.offsetHeight }));
             window.reorder = () => {
                 state.currentSession = { type: 'live', session_id: 'beta0', name: 'beta0' };
                 window._coralSetLiveSessions(rows([...teams].reverse()));
@@ -42,6 +43,7 @@ const { BASE } = require('./test_base');
             return true;
         })()`);
         await waitFor("cards().map(c => c.key).join() === 'alpha,beta,gamma,delta,epsilon'", 'five teams in activity order');
+        await ev(`(() => { for (let b; (b = document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded="false"]')); ) b.click(); document.activeElement?.blur(); return true; })()`);
         await ev(framesJs(3));
         const before = await ev('cards()');
         assert.ok(before[0].height > before[4].height && before[4].height > 0, JSON.stringify(before));

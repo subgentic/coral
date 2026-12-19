@@ -14,7 +14,8 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
 (async () => {
-    const { client, Page, ev, waitFor, sleep, PRELOAD, install, reqs, clearReqs } = await connect();
+    const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install, reqs, clearReqs } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // phone Agents view exercises flat folder mode (#16419)
 
     // Every agent is in a folder named 'repo' except o1; ids are session ids.
     const AGENTS = `[
@@ -30,22 +31,25 @@ const BASE = require('./test_base').BASE;
         T.state.liveSessions = []; window.__m.agents = {};
         for (const [id, opts, name] of ${AGENTS}) window.__m.add(name || 'repo', 'K', 5, { ...opts, session_id: id });
         T.render.renderLiveSessions(T.state.liveSessions);
+        window.syncMobileAgentList?.();
         return true;
     })()`);
     // Clicks the group's Kill all and confirms; returns the confirm text and the killed session ids.
-    const killAll = async group => {
+    const killAll = async (group, root = '#live-sessions-list') => {
         await clearReqs();
         const found = await ev(`(() => {
-            const b = [...document.querySelectorAll('#live-sessions-list .overflow-menu-item')].find(x => x.getAttribute('onclick')?.includes("killGroup('${group}')") || (x.getAttribute('data-on-click') === 'group-kill' && x.dataset.group === ${JSON.stringify(group)}));
+            const b = [...document.querySelectorAll('${root} .overflow-menu-item')].find(x => x.getAttribute('onclick')?.includes("killGroup('${group}')") || (x.getAttribute('data-on-click') === 'group-kill' && x.dataset.group === ${JSON.stringify(group)}));
             if (!b) return false;
             b.click();
             return true;
         })()`);
-        assert.ok(found, `Stop all for group ${group} is in its menu`);
+        assert.ok(found, `Stop all for group ${group} is in its menu (${root})`);
         await waitFor(`getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, 'confirm');
+        const beforeLen = await ev(`T.state.liveSessions.length`);
         const message = await ev(`document.getElementById('confirm-modal-message').textContent`);
         await ev(`document.getElementById('confirm-modal-yes').click()`);
-        await sleep(300);
+        await waitFor(`T.state.liveSessions.length < ${beforeLen}`, 'killed rows dropped', 5000);
+        await sleep(100);
         const kills = (await reqs()).filter(r => r.kind === 'kill').map(r => ({ sid: JSON.parse(r.body).session_id, remote: r.remote }));
         return { message, kills };
     };
@@ -54,17 +58,19 @@ const BASE = require('./test_base').BASE;
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
         await install();
         await ev(`localStorage.clear(); localStorage.setItem('coral-live-view-mode', 'chat'); true`);
 
-        console.log('1. Group by Team on: the folder group kills its standalone agents only');
+        console.log('1. Desktop Teams: the Projects folder group kills its standalone agents only');
         await seed();
         let r = await killAll('repo');
         assert.deepEqual(r.kills.map(k => k.sid).sort(), ['s1', 's2'], `killed exactly the standalone agents shown in 'repo' (got ${JSON.stringify(r.kills)})`);
         assert.match(r.message, /Stop all 2 agents in/, `the confirm counts what will be killed: ${r.message}`);
         assert.deepEqual(await remaining(), ['a1', 'o1', 'r1', 't1', 'w1'], 'team, workflow, archived, remote and other-folder agents are untouched');
+        await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         assert.ok(await ev(`!!document.querySelector('#live-sessions-list li[data-session-id="t1"]')`), 'the team agent is still listed');
         console.log('   ✓ killed s1, s2; kept t1 (team), w1 (workflow), a1 (archived), r1 (remote), o1');
 
@@ -91,20 +97,35 @@ const BASE = require('./test_base').BASE;
         await ev(`window.filterLiveAgents(''); true`);
         console.log('   ✓ search "zeta": killed s1 only');
 
-        console.log('5. Group by Team off: flat folders include team members in Stop all (#16419)');
+        console.log('5. Desktop Teams with stale coral-group-by-team=false: Projects Stop all still never stops hidden team or workflow members (#27886)');
         await ev(`localStorage.setItem('coral-group-by-team', 'false'); true`);
         await seed();
-        const nested = await ev(`(() => ({
-            shown: !!document.querySelector('#live-sessions-list li[data-session-id="t1"]'),
-            killTeam: !!document.querySelector('#live-sessions-list [onclick*="killBoard("], #live-sessions-list [data-on-click="team-kill"]'),
-        }))()`);
-        assert.ok(nested.shown, 'the team member is listed in folder mode');
-        assert.equal(nested.killTeam, false, 'no nested team section remains');
         r = await killAll('repo');
-        assert.deepEqual(r.kills.map(k => k.sid).sort(), ['s1', 's2', 't1', 'w1'], `folder Kill all: every shown agent in the folder (got ${JSON.stringify(r.kills)})`);
+        assert.deepEqual(r.kills.map(k => k.sid).sort(), ['s1', 's2'], `desktop Projects Stop all kills standalone agents only even with coral-group-by-team=false (got ${JSON.stringify(r.kills)})`);
+        assert.match(r.message, /Stop all 2 agents in/, `confirm must not include hidden team members: ${r.message}`);
+        assert.deepEqual(await remaining(), ['a1', 'o1', 'r1', 't1', 'w1'], 'hidden team and workflow agents remain untouched');
+        console.log('   ✓ desktop Projects with stale coral-group-by-team=false: killed s1, s2 only; kept t1, w1');
+
+        console.log('6. Phone 390 Group by Team off: flat folders include team members in Stop all (#16419)');
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await Emulation.setTouchEmulationEnabled({ enabled: true });
+        await Page.navigate({ url: BASE });
+        await Page.loadEventFired();
+        await install();
+        await ev(`localStorage.setItem('coral-group-by-team', 'false'); true`);
+        await seed();
+        await waitFor(`!!document.querySelector('#mobile-session-list li[data-session-id="t1"]')`, 'phone flat folder shows team member', 5000);
+        const nested = await ev(`(() => ({
+            shown: !!document.querySelector('#mobile-session-list li[data-session-id="t1"]'),
+            killTeam: !!document.querySelector('#mobile-session-list [onclick*="killBoard("], #mobile-session-list [data-on-click="team-kill"]'),
+        }))()`);
+        assert.ok(nested.shown, 'the team member is listed in phone folder mode');
+        assert.equal(nested.killTeam, false, 'no nested team section remains');
+        r = await killAll('repo', '#mobile-session-list');
+        assert.deepEqual(r.kills.map(k => k.sid).sort(), ['s1', 's2', 't1', 'w1'], `phone folder Kill all: every shown agent in the folder (got ${JSON.stringify(r.kills)})`);
         assert.match(r.message, /Stop all 4 agents, including 1 team member in/, `the confirm counts what will be killed: ${r.message}`);
         assert.deepEqual(await remaining(), ['a1', 'o1', 'r1'], 'archived, remote and other-folder agents are untouched');
-        console.log('   ✓ killed s1, s2, t1, w1; kept a1, r1, o1');
+        console.log('   ✓ phone flat folder: killed s1, s2, t1, w1; kept a1, r1, o1');
 
         console.log('\nAll kill-group checks passed');
     } finally {

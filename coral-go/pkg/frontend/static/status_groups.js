@@ -138,7 +138,7 @@ const SPLIT = [['on', 'On a task'], ['no', 'No task']];
 const ROW_END = /\s*<\/div>\s*<div class="session-tooltip">/; // the end of a row's info column: a second line goes before it (a function replacer: a $& in a title or a question is text)
 /** The startup trust question is the row's second line, where a task line sits (task #22179: task #22105 dropped it with the hidden preview line). Here, not in session_rows.js: this module loads lazily (start JS net zero). */
 const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, m => `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>` + m) : html);
-function withTaskLine(html, s) {
+export function withTaskLine(html, s) {
     if (!hasTask(s) || !isRowLineShown('task')) return html; // Show task (task #22337): the line is the box's, in every grouping; the Task box only splits
     importOnce('./chat_ref_preview.js').catch(() => {}); // the chat's task preview card, on hover and keyboard focus (task #23893)
     const t = s.board_task, id = Number(t.id), queued = t.status === 'pending', lab = taskLabel(id, t.title);

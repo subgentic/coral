@@ -44,6 +44,7 @@ const { coralReady } = require('./helpers/wait');
                 board_project: i % 9 === 8 ? null : teams[i % 6], workflow_name: i % 13 === 0 ? 'nightly' : null,
                 waiting_for_input: false, sleeping: false, archived: false, branch: 'main' });
             T.next = 60;
+            T.open = () => { localStorage.setItem('coral-teams-show-all', 'true'); T.render.flushLiveSessionsRender(); for (let i = 0; i < 100; i++) { const b = document.querySelector('#live-sessions-list [data-on-click=\"desktop-team-fold\"][aria-expanded=\"false\"]'); if (!b) break; b.click(); } T.render.flushLiveSessionsRender(); }; // the desktop list is Teams only (#27886): its rows are drawn inside an open team, all of them
             T.ws.handleCoralMessage({ type: 'coral_update', servers: T.serverList, sessions: Array.from({ length: 60 }, (_, i) => T.mk(i)) });
             T.render.flushLiveSessionsRender();
             // What the DOM must equal: a fresh parse of the last render's markup. Late-filled
@@ -52,7 +53,7 @@ const { coralReady } = require('./helpers/wait');
                 const list = document.getElementById('live-sessions-list');
                 const fresh = document.createElement('ul');
                 fresh.innerHTML = T.render.lastLiveListHtml();
-                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); for (const t of [c, ...c.querySelectorAll("[data-kids],[data-deep]")]) { t.removeAttribute("data-kids"); t.removeAttribute("data-deep"); } return c.innerHTML; };
+                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('li.session-group-item[tabindex], .task-id-link[tabindex], li.sleeping-summary-row > button[tabindex]')) t.removeAttribute('tabindex');/* the Teams list sets its one Tab stop per team by script after the draw (syncTeamStops, #27813); other suites cover the stops */ for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); for (const t of [c, ...c.querySelectorAll("[data-kids],[data-deep]")]) { t.removeAttribute("data-kids"); t.removeAttribute("data-deep"); } return c.innerHTML; };
                 return norm(list) === norm(fresh);
             };
             return true;
@@ -79,7 +80,7 @@ const { coralReady } = require('./helpers/wait');
                 const key = s => ({ name: s.name, session_id: s.session_id, server: s.server });
                 const marks = ['<b>bold</b> & "quotes" \\'single\\'', 'a < b > c', 'emoji 🚀 ✓', '', 'plain'];
                 const list = document.getElementById('live-sessions-list');
-                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); for (const t of [c, ...c.querySelectorAll("[data-kids],[data-deep]")]) { t.removeAttribute("data-kids"); t.removeAttribute("data-deep"); } return c.innerHTML; };
+                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('li.session-group-item[tabindex], .task-id-link[tabindex], li.sleeping-summary-row > button[tabindex]')) t.removeAttribute('tabindex');/* the Teams list sets its one Tab stop per team by script after the draw (syncTeamStops, #27813); other suites cover the stops */ for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); for (const t of [c, ...c.querySelectorAll("[data-kids],[data-deep]")]) { t.removeAttribute("data-kids"); t.removeAttribute("data-deep"); } return c.innerHTML; };
                 let failedAt = null, failedOp = null;
                 for (let step = 0; step < 80; step++) {
                     const op = T.rnd(11); const s = pick(); let msg;
@@ -123,7 +124,7 @@ const { coralReady } = require('./helpers/wait');
         const keep = await ev(`(() => {
             const T = window.__mt;
             T.ws.handleCoralMessage({ type: 'coral_update', servers: T.serverList, sessions: Array.from({ length: 60 }, (_, i) => T.mk(i)) });
-            T.render.flushLiveSessionsRender();
+            T.render.flushLiveSessionsRender(); T.open();
             const rows = () => new Map([...document.querySelectorAll('#live-sessions-list .session-group-item[data-session-id]')].map(r => [r.dataset.sessionId, r]));
             const before = rows();
             T.ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'mo-5', session_id: 'mo-5', server: T.servers[5 % 3], display_name: 'only me' }] });

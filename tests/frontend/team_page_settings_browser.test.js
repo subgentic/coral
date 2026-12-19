@@ -163,7 +163,7 @@ const TEAM = `qa-settings-${Date.now() % 100000}`;
                 await openFor('Require a goal');
                 const was = await state('Require a goal');
                 await ev(`${sw('Require a goal')}.click(); true`); await settle(250);
-                const go = () => ev(`(() => { const r = document.querySelector('#live-sessions-list li[data-session-id]'); if (!r) return false; r.click(); return true; })()`);
+                const go = () => ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded=false]'); if (f) f.click(); const r = document.querySelector('#live-sessions-list li[data-session-id]'); if (!r) return false; r.click(); return true; })()`); // the Teams list folds a team's agents: open the first team, then leave for one of its rows (#27886)
                 assert.ok(await go(), 'a row in the sidebar to leave for');
                 await waitFor(shown, 'the unsaved-settings question', 5000);
                 assert.match(await ev(`document.getElementById('confirm-modal').innerText`), /Team settings have unsaved changes\. Leave without saving\?/, 'the question is the unsaved-settings one');

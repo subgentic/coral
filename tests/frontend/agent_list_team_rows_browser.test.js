@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -32,7 +33,7 @@ const { connect } = require('./agent_view_harness');
         const rows = view => ev(`(() => {
             const root = document.querySelector(${JSON.stringify(list(view))});
             const out = {};
-            for (const li of root.querySelectorAll('.board-card-agents li.session-group-item')) {
+            for (const li of root.querySelectorAll('.board-card-agents li.session-group-item, .desktop-team-agents li.session-group-item')) {
                 const name = (li.dataset.name || li.querySelector('.session-label')?.textContent || '').trim();
                 out[name] = { h: Math.round(li.getBoundingClientRect().height), lines: ['.session-model', '.session-worktree-line', '.session-goal', '.session-activity-text'].filter(q => li.querySelector(q) && li.querySelector(q).getClientRects().length), chips: [...li.querySelectorAll('.session-state-pill')].map(c => c.textContent.trim()) };
             }
@@ -49,7 +50,8 @@ const { connect } = require('./agent_view_harness');
             console.log(`${view.name}: a team group of four one-line rows`);
             await load(view);
             assert.equal(await scene(), 4);
-            await waitFor(`document.querySelectorAll(${JSON.stringify(list(view) + ' .board-card-agents li.session-group-item')}).length === 4`, `${view.name}: the four team rows`, 4000);
+            if (!view.mobile) await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the roster
+            await waitFor(`document.querySelectorAll(${JSON.stringify(list(view) + ' .board-card-agents li.session-group-item, .desktop-team-agents li.session-group-item')}).length === 4`, `${view.name}: the four team rows`, 4000);
             await openPanel(view);
             const s = await rows(view);
             const want = view.mobile ? 0 : 33; // the approved sidebar mock v2 (#22105): a computer's one-line row is 33 px (6 + a 21 px name + 6), a phone's at least 48

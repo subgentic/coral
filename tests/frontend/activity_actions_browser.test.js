@@ -9,6 +9,8 @@ const BASE = require('./test_base').BASE;
     const missing=[];
     try {
         await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+        // Set the saved choice before desktop Teams eagerly loads Inbox state (#27886).
+        await Page.addScriptToEvaluateOnNewDocument({source: `localStorage.setItem('coral-inbox-activity-filters', JSON.stringify({important:false}));`});
         for(const width of [1280,390]) {
             await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
             await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();
@@ -22,7 +24,7 @@ const BASE = require('./test_base').BASE;
                 window.__activityRows.push({...window.__activityRows[0],id:-1,action:'run_seen',item_kind:'job_run',item_id:'41:73',title:'Check release readiness',note:''},{...window.__activityRows[0],id:-2,action:'run_seen',item_kind:'job_run',item_id:'42:74',title:'__oneshot__',note:''});
                 const original=window.fetch;
                 window.fetch=(url,opts)=>new URL(String(url),location.origin).pathname==='/api/activity'?Promise.resolve(new Response(JSON.stringify({actions:window.__activityRows,check:{intact:true,rows:window.__activityRows.length}}),{headers:{'Content-Type':'application/json'}})):original(url,opts);
-                localStorage.setItem('coral-inbox-activity-filters', JSON.stringify({ important: false })); // Everything: this suite reads every kind of recorded action (Important is the default, #19149)
+                // Everything was seeded before startup: every recorded kind is in scope.
                 window.switchNavTab('hub-inbox');
                 await (await import(prefix+'inbox_sidebar.js')).openInboxGroup('activity');
             })()`);

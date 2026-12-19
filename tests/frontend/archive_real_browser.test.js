@@ -25,6 +25,8 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         const qa = launched.agents.find(a => /QA/.test(a.name || a.display_name || '')) || launched.agents[1];
         const row = sid => `document.querySelector('#live-sessions-list [data-on-click="session-open"][data-session-id="${sid}"]')`;
         const sidebar = () => ev(`(() => { const main = []; for (const li of document.querySelectorAll('#live-sessions-list li')) { const sid = li.dataset.sessionId; if (sid) main.push(sid); } return { main, fold: !!document.querySelector('#live-sessions-list .archived-summary-row') }; })()`);
+        await ev(`window._coralLoadLiveSessions().then(() => true)`);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
         await until(`!!${row(qa.session_id)}`, 'QA Engineer in the list');
         assert.ok((await sidebar()).main.includes(qa.session_id), 'QA Engineer is listed before it is archived');
         // The shard's server is shared: suites before this one leave chats and archived agents behind, so nothing here is an absolute count; it is what THIS archive changes (#11000: 'the agent is not an All chats row  1 !== 0' in CI, a row an earlier suite left).

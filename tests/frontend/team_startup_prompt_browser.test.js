@@ -33,6 +33,9 @@ if (process.platform === 'win32') { console.log('team_startup_prompt_browser: SK
         await ev(`window.openTeamPage(${JSON.stringify(team)},{tab:'agents'}).then(()=>true)`);
         await waitFor(`document.querySelector('#team-page-head [data-team-startup]')?.textContent.includes('Lead Developer')`,'team header names startup wait',{timeout:10000});
         assert.match(await ev(`document.querySelector('#team-page-head [data-team-startup]').textContent`),/trust/i);
+        // the desktop sidebar is the Teams list (task #27886): the team is folded until opened, so open it before reading the agent's row
+        await ev(`(() => { const r = [...document.querySelectorAll('#live-sessions-list .desktop-team-row')].find(x => x.querySelector('[data-team=${JSON.stringify(team)}]')); if (r && !r.classList.contains('is-open')) r.querySelector('[data-on-click="desktop-team-fold"]').click(); return true; })()`);
+        await waitFor(`!!document.querySelector('#live-sessions-list [data-session-id="${agent.session_id}"]')`,'the agent row in the open team',{timeout:10000});
         assert.match(await ev(`document.querySelector('#live-sessions-list [data-session-id="${agent.session_id}"]').textContent`),/trust/i,'agent row gives the question');
         // The Agents tab is on the shared rows (9a5e7f0b88, mock v4): the agent's row gives the startup question in its Doing column, not a table cell
         await waitFor(`[...document.querySelectorAll('#team-panel-agents .ir-row')].some(r=>r.textContent.includes('Lead Developer'))`,'the agent row on the Agents tab',{timeout:10000});

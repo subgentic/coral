@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { coralReady } = require('./helpers/wait');
 
 (async () => {
@@ -20,10 +21,11 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(async () => { for (let i = 1; i <= 3; i++) window.__m.add('rb' + i, 'R' + i, 3, { sleeping: false, agent_type: 'claude', session_id: 'rb-' + i, server: 'box-b', board_project: 'team-x' });
             const ws = await import((window.__coralStatic || '/static/') + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_diff', changed: [], servers: [{ id: 'box-b', label: 'box-b.lan', status: 'unreachable' }] });
             T.state.liveSessions.forEach(s => { s.stale = true; }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the team's roster
         await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item.session-stale').length === 3`, 'three stale agents in one team', 8000);
         const pos = () => ev(`(() => { const b = document.querySelector('.sidebar-new-btn-full'); const l = document.getElementById('live-sessions-list'); return { top: Math.round(b.getBoundingClientRect().top * 10) / 10, scroll: l.scrollHeight, client: l.clientHeight }; })()`);
         const base = await pos();
-        const spots = await ev(`[...document.querySelectorAll('#live-sessions-list .session-board-card, #live-sessions-list .session-group-item, #live-sessions-list .session-label-name')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.className.split(' ')[0], Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })`);
+        const spots = await ev(`[...document.querySelectorAll('#live-sessions-list .session-board-card, #live-sessions-list .desktop-team-line, #live-sessions-list .session-group-item, #live-sessions-list .session-label-name')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.className.split(' ')[0], Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })`);
         check('the team card and its three stale rows are on screen to hover', spots.length >= 4, String(spots.length));
         const moved = [], tips = [];
         for (const [name, x, y] of spots) {

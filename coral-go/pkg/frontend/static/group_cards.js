@@ -246,7 +246,7 @@ export function _renderGroups(sessions, groupByTeam, withPins = true, endChevron
     // Secondary sort: if no saved order, put sleeping teams after active
     if (!_getGroupOrder().length) teamEntries.sort((a, b) => a[1].every(s => s.sleeping) - b[1].every(s => s.sleeping)); // false - true: a stable sort that keeps the order inside each kind
 
-    const AT = loadedModule('./active_teams.js'), shown = AT?.pick(teamEntries) ?? quickPick(teamEntries); // the asleep teams are one row away (#26576), once the module is in
+    const AT = loadedModule('./active_teams.js'), shown = teamEntries.length ? (AT?.pick(teamEntries) ?? quickPick(teamEntries)) : []; // the asleep teams are one row away (#26576), once the module is in; empty teams (e.g. desktop Projects solo pass) must not call AT.pick([]) and clear active_teams' held order (#26951, #27886)
     if (!AT && teamEntries.length) importOnce('./active_teams.js');
     for (const [boardName, boardSessions] of shown) html += _renderTeamCard(boardName, boardSessions);
     html += shown.row || '';
