@@ -287,7 +287,7 @@ export function buildSessionTooltip(s, opts = {}) {
     const modelName = modelDisplayName(s.model, s.model_display);
     if (modelName) chips.push({ label: 'Model', text: modelName, title: typeof s.model === 'string' ? s.model.trim() : '', hideLabel: true });
     const level = sessionLevel(s);
-    if (level) chips.push({ label: 'Thinking', text: `Thinking: ${level.name}${level.requested ? ' (as started)' : ''}`, hideLabel: true });
+    if (level) chips.push({ label: 'Thinking', text: `Thinking: ${level.name}${level.requested ? ' (as started)' : ''}`, title: level.tip, hideLabel: true });
     // Usage, quiet: context window usage moved out of the row (AGENT_LIST_COMPACT); explicit null (unknown model) must read "unknown", never 0% or full.
     const usage = [];
     if (s.context_pct !== null && s.context_pct !== undefined) usage.push({ label: 'Context', text: s.context_window ? `${s.context_pct}% of ${formatTokens(s.context_window)}` : `${s.context_pct}%` }); // no row while it is unknown: a word that says nothing is noise

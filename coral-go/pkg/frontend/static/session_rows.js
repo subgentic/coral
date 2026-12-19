@@ -413,8 +413,8 @@ function modelWithLevel(s) {
     return level ? `${name} · ${level.name}` : name;
 }
 function rowLinesHtml(s) {
-    const line = (cls, text) => text ? `<div class="${cls}">${escapeHtml(text)}</div>` : '';
-    return line('session-line2', isRowLineShown('summary') && sessionGoalText(s)) + line('session-model', isRowLineShown('model') && s.agent_type !== 'terminal' && (modelWithLevel(s) || typeName(s.agent_type))); // no model on record yet (a mock agent, a new one): its provider (task #22337)
+    const line = (cls, text, tip) => text ? `<div class="${cls}"${tip ? ` title="${escapeAttr(tip)}"` : ''}>${escapeHtml(text)}</div>` : '';
+    return line('session-line2', isRowLineShown('summary') && sessionGoalText(s)) + line('session-model', isRowLineShown('model') && s.agent_type !== 'terminal' && (modelWithLevel(s) || typeName(s.agent_type)), sessionLevel(s)?.tip); // no model on record yet (a mock agent, a new one): its provider (task #22337)
 }
 
 /** 'Show server' (setting show_session_server): unset = on with 2+ servers, off with one. */
