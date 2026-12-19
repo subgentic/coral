@@ -4,12 +4,12 @@
 // before the Teams list (v2.1.52); it is fixed on main with its own test (task #28003, second part).
 const assert = require('node:assert/strict');
 const {connect} = require('./agent_view_harness');
+const {waitStable, framesJs} = require('./helpers/wait');
 const BASE = require('./test_base').BASE;
 
 (async () => {
     const {client, Page, Emulation, ev, waitFor, PRELOAD, install} = await connect();
     const {Input} = client;
-    const frames = n => ev(`new Promise(r => { let i = 0; const f = () => ++i >= ${n} ? r(true) : requestAnimationFrame(f); requestAnimationFrame(f); })`);
     // a real mouse press and release on the control, so the list's pointerdown handler runs as it does for a person
     const clickAt = async (selector, action, what) => {
         const b = await ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({block: 'nearest'}); const r = e.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2;
@@ -55,13 +55,13 @@ const BASE = require('./test_base').BASE;
         await ev(`document.querySelector('${row}').click(), true`);
         const img = `#live-history-messages .chat-attachment-thumb img`;
         await waitFor(`T.state.currentSession?.name === 'Orchestrator' && !!document.querySelector('${img}')?.complete && document.querySelector('${img}').naturalWidth > 0`, "the Orchestrator's chat with its image", 10000);
-        await frames(10);
-        await ev(`new Promise(r => setTimeout(r, 600))`);
+        await waitStable(ev, `document.querySelectorAll('#live-history-messages *').length`, 'the chat drawn and still');
 
         const mark = () => ev(`(() => { window.__kept = [...document.querySelectorAll('#live-history-messages *')]; window.__img = document.querySelector('${img}'); window.__seen = window.__uploads; window.getSelection().removeAllRanges(); return window.__kept.length; })()`);
         const check = async what => {
-            await frames(10);
-            await ev(`new Promise(r => setTimeout(r, 800))`);
+            await ev(framesJs(10, 1000));
+            // whatever the click starts (a re-enter rebuilds the chat and fetches the image) has run once the chat and the fetch count hold still
+            await waitStable(ev, `[document.querySelectorAll('#live-history-messages *').length, window.__kept.filter(e => !e.isConnected).length, window.__uploads, T.state.currentSession?.name].join()`, what + ': the chat holds still', 800);
             const r = await ev(`(() => { const now = [...document.querySelectorAll('#live-history-messages *')], i = document.querySelector('${img}');
                 return {gone: window.__kept.filter(e => !e.isConnected).length, added: now.filter(e => !window.__kept.includes(e)).length, sameImg: i === window.__img, src: !!i && i.getAttribute('src') === window.__img?.getAttribute('src'),
                     fetched: window.__uploads - window.__seen, selected: window.getSelection().toString(), agent: T.state.currentSession?.name}; })()`);
