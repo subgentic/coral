@@ -46,6 +46,7 @@ const SESSIONS = [
             const st = window.__coralStatic || '/static/';
             const ws = await import(st + 'websocket.js'); const render = await import(st + 'render.js'); const { state } = await import(st + 'state.js'); const pf = await import(st + 'pinned_folders.js');
             const filt = await import(st + 'agent_filter.js');
+            if (innerWidth >= 640) { const {importOnce} = await import(st + 'import_once.js'); await importOnce('./team_activity.js'); await importOnce('./desktop_teams.js'); await importOnce('./computer_order.js'); await importOnce('./team_row_needs.js'); await importOnce('./inbox_sidebar.js'); await importOnce('./active_teams.js'); } // #27886: the desktop list is Teams; its render returns before legacy lastLiveListHtml is set.
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             localStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(settings)})) localStorage.setItem(k, v);
             const real = window.fetch; window.fetch = (u, o) => String(u).includes('/api/pinned-folders') ? Promise.resolve(new Response(JSON.stringify({ folders: [{ path: '/repo/pinned', name: 'pinned', exists: true }, { path: '/repo/x', name: 'x', exists: true }] }), { status: 200, headers: { 'content-type': 'application/json' } })) : real(u, o);
@@ -58,7 +59,7 @@ const SESSIONS = [
             render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions);
             const el = document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list');
             const empty = el && el.querySelector(':scope > .empty-state');
-            return render.lastLiveListHtml() + (empty ? '\\n<!--empty: ' + empty.textContent + '-->' : '');
+            return (innerWidth >= 640 ? el.innerHTML : render.lastLiveListHtml()) + (empty ? '\\n<!--empty: ' + empty.textContent + '-->' : '');
         })()`);
         // A team's menu carries "Needs you" only once inbox_sidebar.js has arrived (team_row_needs.js asks for it after the first team is drawn), so each page draws once and waits for it before any list is kept (#27158).
         const settle = async () => {
