@@ -493,9 +493,11 @@
     body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { flex-wrap: wrap; row-gap: 4px; }
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: min(6em, 100%); }
 }
-/* A busy Needs you (230 questions, about 14,000 nodes): isolate each laid row's layout, style and paint so inserting a new question does not re-layout unchanged rows (#27563), without
- * content-visibility: auto display-locking off-screen rows (which caused a 0.36+ layout shift when scrolling them into view at 390 px, #28056). Row menus open in the top layer or on the body. */
-.needs-ledger .ir-row[data-laid] { contain: content; }
+/* A busy Needs you (230 questions, about 14,000 nodes): keep contain: content on every row from initial paint so adding content-visibility: auto when data-laid is set does not
+ * reparent row children into a new paint layer (which caused a 0.36+ layout shift when scrolling at 390 px, #28056; removing content-visibility: auto gave back ~75-85% of the #27563
+ * new-question win, #28134). Off-screen laid rows skip layout, style and paint while keeping their drawn height. Row menus open in the top layer or on the body. */
+.needs-ledger .ir-row { contain: content; contain-intrinsic-size: auto 72px; }
+.needs-ledger .ir-row[data-laid] { content-visibility: auto; }
 /* A Needs you item the person has seen and not answered stays listed with its actions, quieter than an unseen one (task #27631, the Operator). */
 .needs-ledger .nl-row.ir-seen { opacity: .62; }
 .needs-ledger .nl-row.ir-seen:hover, .needs-ledger .nl-row.ir-seen:focus-within { opacity: 1; }
