@@ -20,6 +20,7 @@ const BASE = require('./test_base').BASE;
  try {
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   for(const width of [1280,390]) for(const theme of ['dark','light']) {
+   console.log('Share scene',width,theme);
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
    const setup=async()=>{
    await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(STUB);
@@ -56,7 +57,7 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.artifact-viewer-morewrap .artifact-viewer-dropbox-share')===null`),true,'Dropbox lives only in Share');
    await ev(`document.querySelector('.artifact-viewer-share').click();true`);
    await waitFor(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded')==='true'`,'Share opens');
-   await waitFor(`document.activeElement===document.querySelector('.artifact-viewer-dropbox-share')`,'first option focused');
+   await waitFor(`document.activeElement===document.querySelector('.artifact-viewer-dropbox-share')`,'first option focused',6000,`JSON.stringify({width:innerWidth,active:document.activeElement?.outerHTML,button:document.querySelector('.artifact-viewer-share')?.outerHTML,menu:document.querySelector('#artifact-viewer-share-menu')?.outerHTML})`);
    assert.equal(await ev(`(()=>{const r=document.querySelector('#artifact-viewer-share-menu').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()`),true,'menu fits viewport');
    if(width===390) assert.equal(await ev(`[...document.querySelectorAll('#artifact-viewer-share-menu .menu-item:not([hidden])')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})`),true,'phone Share options have 44px targets (Share itself is an item of ⋯, task #26218)');
    await shot('menu');
