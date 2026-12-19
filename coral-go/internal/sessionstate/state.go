@@ -125,6 +125,11 @@ type Input struct {
 	// more than MovedOnMargin before it is over (#14345): Claude does not write another assistant entry while its own question waits, because the next model call needs the answer. Only a transcript
 	// the agent wrote counts, so only the agent's own evidence clears the wait (#14203); the Operator's Dismiss still marks it ignored, never resolved.
 	AssistantEntryAt time.Time
+	// ReplyQuestion is an explicit question in a successfully completed Codex
+	// reply. Unlike a CLI dialog, it is answered by an ordinary chat message:
+	// it raises NeedsInput for display, never OwnRequest or an input gate.
+	ReplyQuestion   string
+	ReplyQuestionAt time.Time
 }
 
 // MovedOnMargin is how long after a question an assistant entry must have been written to say the agent went on: the entry that carries the question's own tool call is written by another writer than
@@ -557,6 +562,12 @@ func (d *deriver) summarise(in Input) {
 
 // override applies what outranks the events: a sign-in the agent waits on, a startup prompt, an archived session.
 func (d *deriver) override(in Input) {
+	if in.ReplyQuestion != "" && !d.state.NeedsInput && !d.state.InTurn && !d.state.Gone && !d.state.LastTurnFailed && !in.Sleeping && !in.Archived {
+		d.state.NeedsInput, d.state.AwaitingUser, d.state.Working, d.state.NotStarted = true, false, false, false
+		d.state.WaitingKind, d.state.WaitingReason, d.state.WaitingSummary = "question", "question", in.ReplyQuestion
+		d.state.WaitingSince, d.state.Since = in.ReplyQuestionAt, in.ReplyQuestionAt
+	}
+
 	if in.NeedsLogin {
 		// Nothing runs until the user signs in: whatever the events say, the agent waits
 		// on this, and automated input is held (an Enter would answer the login screen).

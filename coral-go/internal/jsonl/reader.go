@@ -88,6 +88,9 @@ type piTurnCache struct {
 }
 
 type codexTurnCache struct {
+	assistantMessage string // latest assistant message in this turn, display only
+	question         string // explicit request in a successfully completed final reply
+
 	approvalPolicy    string
 	approvalsReviewer string
 	liveApproval      string // the newest turn_context's approval policy, kept across task_started (display only, #14051)

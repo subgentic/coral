@@ -141,7 +141,8 @@ const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_
 function withTaskLine(html, s) {
     if (!hasTask(s) || !isRowLineShown('task')) return html; // Show task (task #22337): the line is the box's, in every grouping; the Task box only splits
     importOnce('./chat_ref_preview.js').catch(() => {}); // the chat's task preview card, on hover and keyboard focus (task #23893)
-    const t = s.board_task, id = Number(t.id), queued = t.status === 'pending', lab = taskLabel(id, t.title);
+    // A pending task is not the agent's state: its working/question signal wins (#27972).
+    const t = s.board_task, id = Number(t.id), queued = t.status === 'pending' && !s.working && !s.waiting_for_input, lab = taskLabel(id, t.title);
     return html.replace('<span class="session-name-spacer"></span>', `<span class="session-name-spacer"></span>${queued ? `<span class="status-queued" title="Task #${Number(id)} is queued: not started yet">queued</span>` : ''}`)
         .replace(ROW_END, m => `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(lab.target)}" aria-label="Open task #${Number(lab.target)}" data-ref-preview data-kind="task" data-id="${Number(lab.target)}" data-team="${escapeAttr(sessionTeamKey(s) || '')}" data-server="local">${escapeHtml(lab.before + lab.head)}</button>${escapeHtml(lab.review ? lab.tail : String(t.title || ''))}</span>${queued ? '<span class="status-queued task-line-queued">queued</span>' : ''}` + m); // inside the row's info column, after its last line; a phone card shows "queued" at the end of this line, not on the name's (task #24652, agent_rows.css)
 }
