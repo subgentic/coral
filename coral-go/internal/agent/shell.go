@@ -323,10 +323,16 @@ func (l *launchFiles) promptArg(prefix, id, ext, lead, content string) string {
 	if !promptLeadOK(lead) {
 		panic(fmt.Sprintf("promptArg: lead %q is not plain text", lead))
 	}
+	raw := content
 	if detectShell() == ShellPowerShell && legacyNativeArgs() {
 		content = psquote.NativeArg(content)
 	}
-	return lead + FormatPromptFileArg(l.write(prefix, id, ext, []byte(content)))
+	path := l.write(prefix, id, ext, []byte(content))
+	arg := lead + FormatPromptFileArg(path)
+	if path != "" && launchLineLimited() {
+		l.prompts = append(l.prompts, inlinePrompt{arg: arg, file: path, prefix: prefix, id: id, ext: ext, lead: lead, raw: raw, size: utf16Len(content)})
+	}
+	return arg
 }
 
 // promptLeadOK reports whether lead is only letters, digits and _ . = - (see promptArg).

@@ -7,8 +7,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"strings"
+	"unicode/utf16"
 
+	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/logsafe"
 	"github.com/subgentic/coral/internal/protocol"
 )
@@ -95,9 +99,65 @@ func writeTempFile(prefix, id, ext string, content []byte) (string, error) {
 // it writes nothing more, and done removes the files already made and returns the error,
 // so a launch never starts without its prompt, settings or instructions.
 type launchFiles struct {
-	made []string
-	dirs []string
-	err  error
+	made    []string
+	dirs    []string
+	prompts []inlinePrompt // prompts promptArg read back into the line (only where the line has a length limit)
+	err     error
+}
+
+// launchLineMax is how long (in UTF-16 units, as Windows counts) a launch line may be once the shell has
+// expanded its prompt files. Windows refuses a process command line over 32,767 units ("The filename or
+// extension is too long", agy and codex on a large team's first prompt); this leaves room for the
+// program path and the parts of the line that are not the program's own arguments.
+var launchLineMax = 30000
+
+// launchLineLimited reports whether the launch line runs where the operating system limits one command
+// line: Windows, with any shell.
+func launchLineLimited() bool {
+	return runtime.GOOS == "windows" || detectShell() == ShellPowerShell
+}
+
+func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
+
+// inlinePrompt is one prompt promptArg gave the line as the text of a file (arg), with what done needs
+// to give it as a short pointer to the file instead.
+type inlinePrompt struct {
+	arg, file, prefix, id, ext, lead, raw string
+	size                                  int // the UTF-16 length of the text the shell puts in place of arg
+}
+
+// shortenPrompts keeps the expanded line under launchLineMax: while it is over, the largest prompt
+// becomes a short argument that names a file holding its text, as it was meant to reach the CLI (the
+// copy the line read back is escaped for Windows PowerShell 5.1), and the agent reads the file. A prompt
+// that fits is untouched. The Coral session marker, which Coral's history reader looks for in a
+// session's first text, stays in the pointer.
+func (l *launchFiles) shortenPrompts(cmd string) string {
+	if len(l.prompts) == 0 || l.err != nil {
+		return cmd
+	}
+	expanded := utf16Len(cmd)
+	for _, p := range l.prompts {
+		expanded += p.size - utf16Len(p.arg)
+	}
+	sort.SliceStable(l.prompts, func(i, j int) bool { return l.prompts[i].size > l.prompts[j].size })
+	for _, p := range l.prompts {
+		if expanded <= launchLineMax {
+			break
+		}
+		full := l.write(p.prefix+"_full", p.id, p.ext, []byte(p.raw))
+		if full == "" {
+			return cmd // l.err is set: done removes the files and reports it
+		}
+		note := "Your full instructions are in the file " + full + ". Read the whole file first, then follow it."
+		if p.id != "" && strings.Contains(p.raw, at.CoralSessionMarkerPrefix+" "+p.id) {
+			note += " " + at.CoralSessionMarkerPrefix + " " + p.id
+		}
+		ptr := p.lead + shellQuoteLiteral(note)
+		cmd = strings.Replace(cmd, p.arg, ptr, 1)
+		expanded += utf16Len(ptr) - p.size
+		os.Remove(p.file)
+	}
+	return cmd
 }
 
 func (l *launchFiles) write(prefix, id, ext string, content []byte) string {
@@ -131,6 +191,7 @@ func (l *launchFiles) dir(d string, err error) string {
 }
 
 func (l *launchFiles) done(cmd string) (string, error) {
+	cmd = l.shortenPrompts(cmd)
 	if l.err != nil {
 		for _, p := range l.made {
 			os.Remove(p)
