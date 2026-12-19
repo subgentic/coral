@@ -1,6 +1,6 @@
 /* The keyboard keys that move about the dashboard, loaded on first use (shortcuts.js keeps only the keydown that matches them, so the start bundle does not carry them):
  * Cmd/Ctrl+1 to 9 open the top tabs (task #23249), Alt/Option+Down and Up the next agent or team, Cmd/Ctrl+Shift+F Search all chats. */
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { state } from './state.js';
 import { sessionTeamKey } from './server_base.js';
 
@@ -58,9 +58,15 @@ export function searchAllChats() {
 
 /** The next or previous agent of the list, as it is drawn (Alt/Option+Down and Up), and the next or previous team. */
 export function moveAgent(by) {
-    const rows = [...document.querySelectorAll('.session-group-item[data-session-id]')].filter(r => r.getClientRects().length && r.dataset.name);
-    const at = rows.findIndex(r => r.getAttribute('aria-current') === 'true'), to = rows[(at + by + rows.length) % rows.length] || null;
-    if (to) window.selectLiveSession(to.dataset.name, to.dataset.agentType, to.dataset.sessionId, to.dataset.server || '', { focusChat: true }); // the keyboard goes to its message box (task #25989); the next press moves on from the empty box too (shortcuts.js)
+    // The desktop Teams list folds a team (task #27886): a folded team's row is a step too, and stepping onto it opens its roster and goes on into it, so every agent is reached, folded or not.
+    const list = document.getElementById('live-sessions-list'), DT = loadedModule('./desktop_teams.js'), teamsList = !!(DT && list && list.classList.contains('desktop-teams-list') && list.getClientRects().length);
+    const steps = () => [...(teamsList ? list : document).querySelectorAll(teamsList ? 'li.desktop-team-row:not(.is-open), .session-group-item[data-session-id]' : '.session-group-item[data-session-id]')].filter(r => r.getClientRects().length && (r.dataset.name || r.classList.contains('desktop-team-row')));
+    for (let tries = 0; tries < 100; tries++) {
+        const rows = steps(), at = rows.findIndex(r => r.getAttribute('aria-current') === 'true'), to = rows[(at + by + rows.length) % rows.length] || null;
+        if (!to) return;
+        if (!to.classList.contains('desktop-team-row')) return window.selectLiveSession(to.dataset.name, to.dataset.agentType, to.dataset.sessionId, to.dataset.server || '', { focusChat: true }); // the keyboard goes to its message box (task #25989); the next press moves on from the empty box too (shortcuts.js)
+        if (!DT.unfoldTeam(to.querySelector('[data-team]')?.dataset.team)) return; // opened: its rows now sit next to the current one; a team that would not open ends the step
+    }
 }
 export function moveTeam(by) {
     const teams = [...new Set((state.liveSessions || []).map(s => sessionTeamKey(s)).filter(Boolean))];

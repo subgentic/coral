@@ -83,6 +83,8 @@ function teamRows(t){
  *  toggle is reached with the arrows (LIST_STOPS). Up, Down, Home and End are unchanged. render.js, controls.js and kbd_areas.js call this after they move the list's stop. */
 export function syncTeamStops(list=liveListEl()){if(!list)return;const a=document.activeElement,oneStop=all=>{const rows=all.filter(r=>r.getClientRects().length),stop=rows.find(r=>r.contains(a))||rows.find(r=>r.classList.contains('active'))||rows[0];for(const r of all){const on=r===stop;r.tabIndex=on?0:-1;for(const l of r.querySelectorAll('.task-id-link'))l.tabIndex=on?0:-1;}};for(const team of list.querySelectorAll('li.desktop-team-row')){oneStop([...team.querySelectorAll('li.session-group-item[data-session-id]')]);for(const b of team.querySelectorAll('li.sleeping-summary-row > button'))b.tabIndex=-1;}
  if(list.classList.contains('desktop-teams-list'))oneStop([...list.querySelectorAll('li.session-group-item[data-session-id]')].filter(r=>!r.closest('li.desktop-team-row')));} // the Projects rows, outside every team, are one more stop (task #27886): drawn with tabindex 0 each, they were a stop apiece
+/** Open a folded team's roster (Alt/Option+Down and Up step into it, nav_keys.js, task #27886): true when it was folded. */
+export function unfoldTeam(k){if(!k||folds.has(k))return false;folds.add(k);syncDesktopTeams();return true;}
 export function syncDesktopTeams(rows){
  const list=liveListEl();if(!list)return;
  if(rows===undefined&&!list.classList.contains('desktop-teams-list'))return;
