@@ -189,7 +189,7 @@ const keep = flag('--keep');
 // accepted by a marker in the shard's throwaway home, telemetry off. It runs STRICT_SUITES plus PROD_TIER_EXTRA, only what needs neither a test hook nor seeded data.
 const prodTier = flag('--prod-tier');
 const strictOnly = flag('--strict') || prodTier;
-const PROD_TIER_EXTRA = ['settings_autosave_browser.test.js'];
+const PROD_TIER_EXTRA = ['settings_autosave_browser.test.js', 'first_password_session_browser.test.js']; // #27958: real first-password flow, own empty install, no test hooks or seeded data
 // Left out of the prod-tier shard, each with its reason (printed at the start of the shard): they need what a default build does not have.
 // v2.1.28 only (Operator yes on task #23984, msg #308863): ask_answer_leaves_browser.test.js is left out of every run. It failed in four gates in a row (rows stay 2 after an answer) and its fix, task #24154 round 3, did not cure it in CI. Task #24154 round 4 takes this entry out again in the next release.
 const GATE_SKIPPED = { 'ask_answer_leaves_browser.test.js': 'a known red in the v2.1.28 trial gates; fix in task #24154 round 4',
