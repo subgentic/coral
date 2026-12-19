@@ -35,8 +35,7 @@
 #info-memory-block .info-lab { margin-top: 12px; }
 #info-prompt-block + #info-memory-block .info-lab { margin-top: 12px; }
 #info-memory-block:first-child .info-lab { margin-top: 0; }
-.info-prompt { margin: 0; color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
-.info-prompt.info-clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.info-files .info-prompt-open { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the prompt's first line on one line; the whole prompt opens in the preview (task #28178) */
 .info-files { list-style: none; margin: 0; padding: 0; }
 .info-files li { display: flex; gap: 2px 8px; align-items: baseline; min-height: 26px; flex-wrap: wrap; padding: 2px 0; }
 .info-files .info-memory-open { overflow-wrap: anywhere; }

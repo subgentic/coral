@@ -124,9 +124,8 @@
                             </div>
                             <div class="info-sec-body" id="info-sec-instr-body">
                                 <div id="info-prompt-block" hidden>
-                                    <div class="info-lab">Prompt</div>
-                                    <p id="info-prompt" class="info-prompt info-clamp"></p>
-                                    <button type="button" class="info-act" id="info-prompt-more" data-on-click="m-info-act" data-act="prompt" aria-expanded="false" hidden>Show more</button>
+                                    <div class="info-lab" id="info-prompt-label">Prompt</div>
+                                    <ul class="info-files" aria-labelledby="info-prompt-label"><li><button type="button" class="info-link info-memory-open info-prompt-open" id="info-prompt" data-on-click="m-info-act" data-act="prompt" aria-pressed="false"></button><span class="info-meta" id="info-prompt-meta"></span></li></ul>
                                 </div>
                                 <div id="info-memory-block" hidden>
                                     <div class="info-lab" id="info-memory-label">Files it reads</div>
