@@ -64,7 +64,8 @@ function asleepFold(asleep,t){
     if(!asleep.length)return '';
     const expanded=browserLocal.get(`coral-sleeping-expanded:${t.key}`)==='true',ordered=[...asleep.filter(orch),...asleep.filter(s=>!orch(s))];
     // Keep sleeping-summary-row for arrow navigation, with the same heading as On a task / No task.
-    return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" aria-label="${escapeAttr('Sleeping '+asleep.length+' in '+t.name)}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
+    const restarted=asleep.filter(s=>s.sleep_reason==='coral_stopped').length,reason=restarted?`, ${restarted===asleep.length?'all':restarted} after Coral restarted`:'',label=`Sleeping ${asleep.length}${reason} in ${t.name}`; // The compact heading keeps the restart explanation in its hover text and accessible name (#10057, #27886).
+    return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
 }
 function members(t){return withNameTitles(()=>teamRows(t));} // its rows show a cut name in full on hover (task #27817, M2)
 function teamRows(t){
