@@ -9,7 +9,6 @@ import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity, sessionSta
 import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { agentRowMark, inView } from './session_rows.js';
-import { teamNeeds } from './team_needs.js';
 import { quickPick } from './group_cards.js';
 import { _sortByOrder, _sortGroups } from './list_order.js';
 
@@ -100,6 +99,8 @@ const teamOpen = key => browserLocal.get(openKey(key)) === '1';
 const isCurrent = s => s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession);
 const leadFirst = list => [...list.filter(orchestrator), ...list.filter(s => !orchestrator(s))];
 // The team's Needs you group first (task #27984, team_needs.js): its number is the row's count, each agent behind it once with what it needs; they leave the groups below.
+const NO_NEEDS = {n: 0, by: new Map(), loose: 0}, teamNeeds = t => loadedModule('./team_needs.js')?.teamNeeds(t) || NO_NEEDS; // loaded with importOnce, so a failed load is retried (import_hygiene); the list redraws when it arrives (task #27984)
+importOnce('./team_needs.js').then(() => syncPhoneTeams(), () => {});
 function needsGroup(t, needs) {
     if (!needs.n) return '';
     const more = needs.loose ? `<button type="button" class="btn btn-quiet phone-team-needs-more" data-on-click="phone-team-needs-page" ${attrs(t)}>${needs.loose === needs.n ? 'Open Needs you' : esc(`${needs.loose} more in Needs you`)}</button>` : '';
