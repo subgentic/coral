@@ -44,6 +44,7 @@ const BASE = require('./test_base').BASE;
             document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed');
             return true;
         })()`);
+        await ev(`for (let i = 0, b; i < 10 && (b = document.querySelector('#live-sessions-list .desktop-team-row:not(.is-open) [data-on-click="desktop-team-fold"]')); i++) b.click(); true`); // the desktop list is Teams (#27886): a team's task-split rows are drawn once it is open
         await waitFor(`document.querySelectorAll('#live-sessions-list li.session-group-item[data-in="1"]').length >= 3`, 'task-split rows rendered', 8000);
         await select('orch-a');
 

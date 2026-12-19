@@ -15,6 +15,7 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
         await ev(`document.querySelector('.tablet-sidebar-toggle').click(); true`); await waitFor(`!!document.querySelector('.sidebar.tablet-open')`, 'the drawer opens', 4000);
+        await ev(`for (let i = 0, b; i < 10 && (b = document.querySelector('#live-sessions-list .desktop-team-row:not(.is-open) [data-on-click="desktop-team-fold"]')); i++) b.click(); true`); // 820 px is the desktop Teams list (#27886): team-x's rows are drawn once it is open
         await waitFor(`!!document.querySelector('.session-group-item .sidebar-kebab-btn') && document.querySelector('.sidebar').getBoundingClientRect().left === 0`, 'the agent row is in view', 10000);
         await ev(`document.querySelector('.session-group-item .sidebar-kebab-btn').click(); true`);
         await waitFor(`[...document.querySelectorAll('.sidebar-kebab-menu')].some(m => getComputedStyle(m).display !== 'none' && getComputedStyle(m).visibility !== 'hidden')`, 'the menu opens', 4000);
