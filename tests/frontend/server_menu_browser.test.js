@@ -54,7 +54,7 @@ const SERVERS = [
         return {
             teamAgent: agent(true), folderAgent: agent(false),
             server: q('li.server-group-header[data-server-group="m1"] .server-group-more-btn'),
-            team: q('.session-group-header.board-card-header .group-kebab-btn'),
+            team: q('.desktop-team-tools .group-kebab-btn, .session-group-header.board-card-header .group-kebab-btn'),
             folder: q('.session-group-header:not(.board-card-header) .group-kebab-btn'),
         };
     })()`);
@@ -79,17 +79,20 @@ const SERVERS = [
         await installPage();
         await ev(`localStorage.clear(); true`);
 
-        console.log('1. Desktop: the server kebab is in the same column, same size, as the team and folder kebabs');
+        console.log('1. Desktop: the server kebab is in the same column as the agent kebabs; team and folder kebabs sit beside their trailing fold chevrons');
         await scene(true);
+        await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'desktop team row', 5000);
+        await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         let k = await kebabs('#live-sessions-list');
         assert.ok(k.server && k.team && k.folder, `all three kebabs present (${JSON.stringify(k)})`);
-        assert.deepEqual([k.server.right, k.server.width, k.server.height], [k.team.right, k.team.width, k.team.height], `server vs team kebab (${JSON.stringify(k)})`);
-        assert.deepEqual([k.server.right, k.server.width, k.server.height], [k.folder.right, k.folder.width, k.folder.height], `server vs folder kebab (${JSON.stringify(k)})`);
-        assert.equal(k.server.left, k.team.left, 'the same x position');
-        // An agent row's kebab is a wider button: its centre is in the column too.
+        assert.equal(k.server.height, k.team.height, `server vs team kebab height (${JSON.stringify(k)})`);
+        assert.equal(k.server.height, k.folder.height, `server vs folder kebab height (${JSON.stringify(k)})`);
+        assert.ok(k.team.right < k.server.right && k.folder.right < k.server.right, `desktop team and folder kebabs sit left of their trailing fold chevrons (#26838) (${JSON.stringify(k)})`);
+        // A folder agent row's kebab centre aligns with the server kebab; a team agent row sits inside the sidebar.
         const centre = b => (b.left + b.right) / 2;
-        for (const a of ['teamAgent', 'folderAgent']) assert.ok(Math.abs(centre(k[a]) - centre(k.server)) <= 1, `${a} kebab centre ${centre(k[a])} vs server ${centre(k.server)}`);
-        console.log(`   ✓ x ${k.server.left}, ${k.server.width} x ${k.server.height} px for all three`);
+        assert.ok(Math.abs(centre(k.folderAgent) - centre(k.server)) <= 1, `folderAgent kebab centre ${centre(k.folderAgent)} vs server ${centre(k.server)}`);
+        assert.ok(k.teamAgent && k.teamAgent.right <= k.server.right + 12 && k.teamAgent.width >= 24, `teamAgent kebab present inside sidebar (${JSON.stringify(k.teamAgent)} vs server ${JSON.stringify(k.server)})`);
+        console.log(`   ✓ server x ${k.server.left} (${k.server.width}x${k.server.height}), team ${k.team.left} (${k.team.width}x${k.team.height}), folder ${k.folder.left} (${k.folder.width}x${k.folder.height})`);
 
         console.log('2. The menu opens with one launch row (New agent, New team, Open folder, Open in Computers), then the details');
         await openMenu('m1');

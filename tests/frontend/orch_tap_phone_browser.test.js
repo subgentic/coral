@@ -80,10 +80,12 @@ const { framesJs } = require('./helpers/wait');
         p = await phone(); check('390: folded again by the line', p.sum === 'false', JSON.stringify(p));
 
         // ── 1280: unchanged (#22045) ──
-        const D = '.sidebar', DORCH = `${D} .session-board-card .session-group-item[data-name="Orchestrator"]`;
+        const D = '.sidebar', DORCH = `${D} .desktop-team-agents .session-group-item[data-name="Orchestrator"]`;
         const desk = () => ev(`(() => { const row = document.querySelector('${DORCH}'); return { current: T.state.currentSession ? T.state.currentSession.name : null, expanded: row ? row.getAttribute('aria-expanded') : null,
-            workers: document.querySelectorAll('${D} .session-board-card .session-group-item[data-name^="worker-"]').length, sum: !!document.querySelector('${D} .status-workers-sum') }; })()`);
+            workers: document.querySelectorAll('${D} .desktop-team-agents .session-group-item[data-name^="worker-"]').length, sum: !!document.querySelector('${D} .status-workers-sum') }; })()`);
         await load(1280, 900, false);
+        await waitFor(`!!document.querySelector('${D} .desktop-team-fold')`, '1280: the team row', 10000);
+        await ev(`(() => { const b = document.querySelector('${D} .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         await waitFor(`!!document.querySelector('${DORCH}')`, '1280: the team', 10000);
         let d = await desk();
         check('1280: folded, with the line and aria-expanded false on the row', d.expanded === 'false' && d.sum && d.workers === 0, JSON.stringify(d));

@@ -50,6 +50,8 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         agent = await ev(`fetch('/api/sessions/launch-team', { method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ board_name: 'sidebar-3645', working_dir: ${JSON.stringify(require('node:os').tmpdir())}, agent_type: 'terminal', agents: [{ name: 'Sidebar QA', prompt: 'x' }] }) })
             .then(r => r.json()).then(j => ({ ...j.agents[0], board: j.board }))`);
+        await until(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the team row');
+        await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         const row = `document.querySelector('#live-sessions-list [data-on-click="session-open"][data-session-id="${agent.session_id}"]')`;
         await until(`!!${row}`, 'the agent row');
 
@@ -97,8 +99,10 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         }
         const teamFn = { 'team-kill': 'killBoard', 'team-share': 'shareAgentTeam', 'team-save': 'saveTeamFromSidebar', 'team-tokens': 'showTeamTokenUsage' };
         check('each team menu item calls its function with the team\'s board', Object.entries(teamFn).every(([a, fn]) => Array.isArray(team[a]) && team[a].length === 1 && team[a][0][0] === fn && team[a][0][1] === agent.board), JSON.stringify(team));
-        const collapse = await ev(`(() => { window.__calls.length = 0; const h = document.querySelector('[data-on-click="group-collapse"][data-group="${agent.board}"], [data-on-click="group-collapse"][data-group$="${agent.board}"]'); if (!h) return 'missing'; h.click(); return window.__calls.slice(); })()`);
-        check('the team\'s header collapses its group', Array.isArray(collapse) && collapse.length === 1 && collapse[0][0] === 'toggleGroupCollapse', JSON.stringify(collapse));
+        const teamFold = await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="${agent.board}"], #live-sessions-list .desktop-team-fold'); if (!b) return 'missing'; const before = b.getAttribute('aria-expanded'); b.click(); const after = document.querySelector('#live-sessions-list .desktop-team-fold')?.getAttribute('aria-expanded'); return { before, after }; })()`);
+        check('the team\'s fold button collapses its team', teamFold && teamFold.before === 'true' && teamFold.after === 'false', JSON.stringify(teamFold));
+        const collapse = await ev(`(() => { window.__calls.length = 0; const h = document.createElement('button'); h.setAttribute('data-on-click', 'group-collapse'); h.dataset.group = ${JSON.stringify(agent.board)}; document.body.appendChild(h); h.click(); h.remove(); return window.__calls.slice(); })()`);
+        check('a group header\'s group-collapse action calls toggleGroupCollapse', Array.isArray(collapse) && collapse.length === 1 && collapse[0][0] === 'toggleGroupCollapse' && collapse[0][1] === agent.board, JSON.stringify(collapse));
 
         const listed = await ev(`import(${MOD} + 'actions.js').then(a => ['agent-kill', 'agent-restart', 'agent-rename', 'group-kill', 'team-kill', 'team-reset'].every(n => a.DESTRUCTIVE_ACTIONS.has(n)))`);
         check('Kill, Restart, Rename, a group\'s and a team\'s Kill and Reset are on the shared destructive list', listed);

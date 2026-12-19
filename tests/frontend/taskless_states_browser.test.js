@@ -18,6 +18,7 @@ const BASE = require('./test_base').BASE;
       T.state.liveSessions=Object.values(m.agents).map(a=>m.entry(a));T.render.renderLiveSessions(T.state.liveSessions);return true;})()`);
     await ev(`import((window.__coralStatic||'/static/')+'team_availability.js').then(m=>m.refreshTeamAvailability('taskless-team',true)).then(()=>T.render.renderLiveSessions(T.state.liveSessions))`);
     if(width===390)await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList())`);
+    else{await waitFor(`!!document.querySelector('${root} .desktop-team-fold')`,'desktop team row');await ev(`(()=>{const b=document.querySelector('${root} .desktop-team-fold');if(b&&b.getAttribute('aria-expanded')!=='true')b.click();return true;})()`);}
     await waitFor(`document.querySelectorAll('${root} .session-group-item').length===4`,'four taskless awake agents');
     const got=await ev(`(()=>{const root=document.querySelector('${root}');return{ids:[...root.querySelectorAll('.session-group-item')].map(e=>e.dataset.sessionId),heads:[...root.querySelectorAll('.status-sub')].map(e=>[e.querySelector('.status-name').textContent,Number(e.querySelector('.session-group-count').textContent)])}})()`);
     assert.equal(new Set(got.ids).size,4,width+' every agent appears once');
