@@ -9,4 +9,6 @@ export const isQuestionItem = s => !!s.operatorAsk || ['ask', 'question'].includ
 let keptRaw = null, marks = [];
 const read = () => { const raw = browserLocal.get(KEY) || '[]'; if (raw === keptRaw) return marks; keptRaw = raw; try { const value = JSON.parse(raw); marks = Array.isArray(value) ? value.filter(x => typeof x === 'string').slice(-500) : []; } catch { marks = []; } return marks; };
 export const questionWasRead = s => isQuestionItem(s) && read().includes(key(s));
-export function markQuestionRead(s, on = true) { if (!isQuestionItem(s) || questionWasRead(s) === on) return; const next = read().filter(k => k !== key(s)); if (on) next.push(key(s)); browserLocal.set(KEY, JSON.stringify(next.slice(-500))); document.dispatchEvent(new CustomEvent('coral:question-read')); }
+let announcing = false; // the redraw the mark causes (Needs you, its count, the team rows) runs after the first frame: the click that marks it paints its busy state first (task #28055)
+const announceRead = () => { if (announcing) return; announcing = true; const go = () => { if (!announcing) return; announcing = false; document.dispatchEvent(new CustomEvent('coral:question-read')); }; requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 250); }; // a hidden page has no frames: the timer still sends it
+export function markQuestionRead(s, on = true) { if (!isQuestionItem(s) || questionWasRead(s) === on) return; const next = read().filter(k => k !== key(s)); if (on) next.push(key(s)); browserLocal.set(KEY, JSON.stringify(next.slice(-500))); announceRead(); }
