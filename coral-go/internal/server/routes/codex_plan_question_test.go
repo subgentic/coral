@@ -97,3 +97,37 @@ func TestCodexPlanQuestionReachesNeedsYouAfterTurnEnds(t *testing.T) {
 	require.Empty(t, items)
 
 }
+
+func TestCodexConversationalQuestionHasAnEnd(t *testing.T) {
+	for _, age := range []time.Duration{10 * time.Minute, 31 * time.Minute} {
+		t.Run(age.String(), func(t *testing.T) {
+			_, h, terminal, ss := setupSessionsTestServer(t)
+			home := t.TempDir()
+			t.Setenv("CODEX_HOME", home)
+			dir := filepath.Join(home, "sessions", "2026", "12", "19")
+			require.NoError(t, os.MkdirAll(dir, 0700))
+			sid := uuid.NewString()
+			ctx := context.Background()
+			require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: sid, AgentName: "Orchestrator", AgentType: "codex", WorkingDir: t.TempDir()}))
+			terminal.addSession("codex-"+sid, "/tmp")
+			line, err := json.Marshal(map[string]any{"timestamp": time.Now().Add(-age).UTC().Format(time.RFC3339Nano), "type": "event_msg", "payload": map[string]any{"type": "task_complete", "last_agent_message": "Please approve this plan before I proceed."}})
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "rollout-"+sid+".jsonl"), append(line, '\n'), 0600))
+			// Native prompts keep their existing lifetime, even when the
+			// conversational fallback from the same old rollout has expired.
+			native := SessionStateInput{Events: []StateEvent{{Type: "permission_request", Kind: "permission", Summary: "Native permission", At: time.Now().Add(-age)}}}
+			h.applyCodexFinalQuestion(&native, sid)
+			require.True(t, DeriveSessionState(native).NeedsInput)
+			require.True(t, DeriveSessionState(native).OwnRequest)
+			want := age < 30*time.Minute
+			require.Equal(t, want, h.deriveSingleSessionState(ctx, sid, 0).NeedsInput)
+			items, err := h.NeedsYouAgents(httptest.NewRequest("GET", "/api/needs-you", nil))
+			require.NoError(t, err)
+			if want {
+				require.Len(t, items, 1)
+			} else {
+				require.Empty(t, items)
+			}
+		})
+	}
+}

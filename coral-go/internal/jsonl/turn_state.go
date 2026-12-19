@@ -310,14 +310,23 @@ func (r *SessionReader) CodexFinalQuestion(sessionID string) (string, time.Time)
 func codexFinalQuestion(message string) string {
 	paragraphs := strings.Split(strings.TrimSpace(message), "\n\n")
 	last := strings.TrimSpace(paragraphs[len(paragraphs)-1])
-	if len(last) == 0 || len(last) > 1000 || strings.ContainsAny(last, "`\n") {
+	if len(last) == 0 || len(last) > 1000 || (strings.Contains(last, "\n") || strings.Contains(last, "```")) {
 		return ""
 	}
 	lower := strings.ToLower(last)
-	for _, prefix := range []string{"please approve this plan", "please approve the plan", "please confirm", "please choose", "could you confirm", "would you like me to", "which option would you", "i’m still waiting for your approval", "i'm still waiting for your approval"} {
+	// Only an explicit approval or a decision that blocks proceeding, not a
+	// conversational offer after completed work. Inline code is ordinary text.
+	for _, prefix := range []string{"please approve this plan", "please approve the plan", "i’m still waiting for your approval", "i'm still waiting for your approval"} {
 		if strings.HasPrefix(lower, prefix) {
-			return last
+			tail := strings.TrimPrefix(lower, prefix)
+			if tail == "" || strings.ContainsAny(tail[:1], " :.,;!?") {
+				return last
+			}
 		}
 	}
+	if strings.HasPrefix(lower, "please decide ") && (strings.Contains(lower, " before i proceed") || strings.Contains(lower, " before we proceed")) {
+		return last
+	}
+
 	return ""
 }

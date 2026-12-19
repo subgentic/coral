@@ -7,7 +7,9 @@ const { connect } = require('./agent_view_harness');
 const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
 const { coralReady } = require('./helpers/wait');
 
-const REPLY = 'Please approve this plan before I post the assignment.';
+const REPLY = 'Please approve this plan: `plan.md`';
+// Representative trailing offer, not captured output. It must remain idle.
+const DONE = 'The implementation is complete.\n\nWould you like me to add more tests?';
 (async () => {
     const { client, Page, ev, waitFor } = await connect();
     const settingsGuard = await require('./helpers/settings_guard').guardSettings();
@@ -21,7 +23,7 @@ const REPLY = 'Please approve this plan before I post the assignment.';
         assert.match(nodePath.basename(mockPath || ''), /^mock-agent(?:\.exe)?$/, 'the runner configures its own mock-agent, never a real CLI');
         dir = fs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'codex-mock-'));
         const q = x => "'" + x.replace(/'/g, "'\\''") + "'";
-        fs.writeFileSync(nodePath.join(dir, 'replies.json'), JSON.stringify([{ text: REPLY }, { when: 'Approved, go ahead', text: 'The implementation is complete.' }]));
+        fs.writeFileSync(nodePath.join(dir, 'replies.json'), JSON.stringify([{ text: REPLY }, { when: 'Approved, go ahead', text: DONE }]));
         const mockEnv = { MOCK_AGENT_CODEX: '1', MOCK_AGENT_FIRST_TURN: '1', MOCK_AGENT_READY: '1', MOCK_AGENT_QUIET: '1', MOCK_AGENT_REPLIES: nodePath.join(dir, 'replies.json') };
         if (process.env.CODEX_HOME) mockEnv.CODEX_HOME = process.env.CODEX_HOME;
         let cliPath = nodePath.join(dir, 'codex');
@@ -53,7 +55,7 @@ const REPLY = 'Please approve this plan before I post the assignment.';
         const sent = await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(started[0].name)})+'/send', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent_type:'codex',session_id:${JSON.stringify(sid)},command:'Approved, go ahead.'})}).then(async r=>({status:r.status,body:await r.json()}))`);
         assert.equal(sent.status,200,'the person can answer the plain question: '+JSON.stringify(sent));
         assert.ok(!sent.body.held,'an ordinary chat answer is not held behind a fabricated dialog');
-        await waitFor(`fetch('/api/sessions/live').then(r=>r.json()).then(l=>(Array.isArray(l)?l:l.sessions||[]).some(x=>x.session_id===${JSON.stringify(sid)} && x.last_message?.text==='The implementation is complete.' && !x.waiting_for_input && x.awaiting_user))`, 'a real chat reply clears the question and a normal answer stays idle', 30000);
+        await waitFor(`fetch('/api/sessions/live').then(r=>r.json()).then(l=>(Array.isArray(l)?l:l.sessions||[]).some(x=>x.session_id===${JSON.stringify(sid)} && x.last_message?.text===${JSON.stringify(DONE.replace(/\s+/g, ' '))} && !x.waiting_for_input && x.awaiting_user))`, 'a real chat reply clears the question and a normal answer stays idle', 30000, `fetch('/api/sessions/live').then(r=>r.json()).then(l=>(Array.isArray(l)?l:l.sessions||[]).find(x=>x.session_id===${JSON.stringify(sid)}))`);
         await waitFor(`fetch('/api/needs-you').then(r=>r.json()).then(d=>!d.items.some(i=>i.id===${JSON.stringify('agent:'+sid)}))`, 'the answered question leaves Needs you', 15000);
         console.log('PASS scripted Codex final plan question reaches live state, Needs you feed and Inbox; ordinary reply clears it');
     } finally {
