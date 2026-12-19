@@ -66,13 +66,10 @@ const PROMPT = 'You are the DevOps engineer of this team. You own the release wo
         assert.equal(await text('#info-instr-sub'), '1 prompt · 4 files');
         assert.equal(await text('#info-skills'), 'None yet');
 
-        console.log('Instructions and memory: the prompt is four lines with Show more; the files are links with what they are');
-        assert.equal(await ev(`document.getElementById('info-prompt').classList.contains('info-clamp')`), true);
-        await waitFor(`!document.getElementById('info-prompt-more').hidden`, 'Show more on a long prompt');
-        assert.equal(await text('#info-prompt-more'), 'Show more');
-        await ev(`document.getElementById('info-prompt-more').click(); true`);
-        assert.equal(await ev(`document.getElementById('info-prompt').classList.contains('info-clamp')`), false); assert.equal(await text('#info-prompt-more'), 'Show less');
-        await ev(`document.getElementById('info-prompt-more').click(); true`);
+        console.log('Instructions and memory: the prompt is one row, its first line, that opens as a file does (task #28178); the files are links with what they are');
+        assert.equal(await ev(`document.getElementById('info-prompt').tagName`), 'BUTTON');
+        assert.equal(await text('#info-prompt'), 'You are the DevOps engineer of this team. You own the release workflow, the test machines and the gate runs. Keep exactly one batch run in flight. When a run is red, trace it to its patch and send it back to its author. Tag a release only when the gate is green on the tagged commit, and post the release summary for the Operator. Never cancel a gate run on the release commit.');
+        assert.equal(await text('#info-prompt-meta'), '1 line');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory li')].map(li => li.querySelector('button').textContent + ' | ' + li.querySelector('.info-meta').textContent)`),
             ['CLAUDE.md | Instructions · parent folder', 'MEMORY.md | Memory · project', 'feedback-demo-tooling-lives-in-coral-internal.md | Memory · project', 'reference-elevenlabs-voiceover.md | Memory · project']);
         assert.equal(await hiddenOf('#info-memory-more'), true, 'four files: no Show all');
@@ -119,7 +116,7 @@ const PROMPT = 'You are the DevOps engineer of this team. You own the release wo
         await ev(`window.__tab_.showInfoTab().then(() => true)`); await waitFor(`document.querySelectorAll('#info-memory li').length === 4`, 'filled at 390');
         for (const theme of ['dark', 'light']) {
             await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); true`);
-            const m = await ev(`(() => { const vw = window.innerWidth, box = document.getElementById('agentic-panel-info').getBoundingClientRect(); const h = [...document.querySelectorAll('.info-sec-toggle')].map(b => Math.round(b.getBoundingClientRect().height)); const acts = [...document.querySelectorAll('#info-reminders-action button, #info-prompt-more, #info-copy-folder')].filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().height)); return { wide: document.documentElement.scrollWidth > vw + 1, h, acts, inside: [...document.querySelectorAll('#info-tab-grid *')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().right <= box.right + 1) }; })()`);
+            const m = await ev(`(() => { const vw = window.innerWidth, box = document.getElementById('agentic-panel-info').getBoundingClientRect(); const h = [...document.querySelectorAll('.info-sec-toggle')].map(b => Math.round(b.getBoundingClientRect().height)); const acts = [...document.querySelectorAll('#info-reminders-action button, #info-copy-folder')].filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().height)); return { wide: document.documentElement.scrollWidth > vw + 1, h, acts, inside: [...document.querySelectorAll('#info-tab-grid *')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().right <= box.right + 1) }; })()`);
             assert.equal(m.wide, false, `${theme}: no sideways scroll: ${JSON.stringify(m)}`); assert.ok(m.inside, `${theme}: everything inside the sheet`);
             assert.ok(m.h.length === 5 && m.h.every(x => x >= 44), `${theme}: section headings 44 px: ${JSON.stringify(m)}`); assert.ok(m.acts.length >= 2 && m.acts.every(x => x >= 32), `${theme}: actions 32 px: ${JSON.stringify(m)}`);
             await shot(`info-390-${theme}`);

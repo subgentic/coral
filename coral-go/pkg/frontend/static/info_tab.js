@@ -32,14 +32,15 @@ let backgroundJobs = null;
 let tabGen = 0, focusRemindersFor = null, remindersOpener = null;
 const getJson = async (server, path) => { try { const r = await serverFetch(server, path); return r.ok ? await r.json() : null; } catch { return null; } };
 
-const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-state', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-folder', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-hash', 'info-git-commit', 'info-prompt', 'info-mode', 'info-keep-text', 'info-reminders-count', 'info-reminders-action', 'info-instr-sub'];
-const ROW_IDS = ['info-row-board', 'info-row-task', 'info-row-folder', 'info-row-branch', 'info-row-commit', 'info-row-perm', 'info-row-search', 'info-prompt-block', 'info-memory-block', 'info-prompt-more', 'info-memory-more', 'info-keep', 'info-keep-off', 'info-attach-note'];
+const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-state', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-folder', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-hash', 'info-git-commit', 'info-prompt', 'info-prompt-meta', 'info-mode', 'info-keep-text', 'info-reminders-count', 'info-reminders-action', 'info-instr-sub'];
+const ROW_IDS = ['info-row-board', 'info-row-task', 'info-row-folder', 'info-row-branch', 'info-row-commit', 'info-row-perm', 'info-row-search', 'info-prompt-block', 'info-memory-block', 'info-memory-more', 'info-keep', 'info-keep-off', 'info-attach-note'];
 /** Nothing of an earlier agent stays on screen while the next one is read: every field emptied and the whole body hidden (UI Reviewer, #13917). */
 function clearFields() {
     backgroundJobs?.clearBackgroundJobs();
     $('info-reminders')?.replaceChildren(); // the reminders of the agent before
     for (const id of FIELD_IDS) { const el = $(id); if (el) el.textContent = ''; }
     for (const id of ROW_IDS) setHidden($(id), true);
+    promptFor = null;
     $('info-board')?.replaceChildren(); $('info-task')?.replaceChildren(); $('info-memory')?.replaceChildren();
     setHidden($('info-tab-grid'), true);
 }
@@ -115,10 +116,11 @@ function fillFields(info, server, s) {
     show('info-row-branch', !!branch); set('info-git-branch', branch); // no git: no row, not a dash
     const hash = info.git_commit_hash ? info.git_commit_hash.substring(0, 8) : '';
     show('info-row-commit', !!hash); set('info-git-hash', hash); set('info-git-commit', hash ? (info.git_commit_subject || '') : '');
-    const promptShown = !!info.prompt, pr = $('info-prompt');
-    pr.textContent = promptShown ? info.prompt : ''; pr.classList.add('info-clamp'); setHidden($('info-prompt-block'), !promptShown);
-    const more = $('info-prompt-more'); more.setAttribute('aria-expanded', 'false'); setText(more, 'Show more'); setHidden(more, true);
-    if (promptShown) requestAnimationFrame(() => { if (pr.isConnected && pr.scrollHeight > pr.clientHeight + 1) setHidden(more, false); }); // only a prompt that is cut has Show more
+    // The prompt opens as the memory files do (task #28178, the Operator: "open the same way we open memory files, as md previews"): one row, its first line, that opens the whole prompt in the preview pane as Markdown, read-only.
+    const promptShown = !!info.prompt, pr = $('info-prompt'), lines = promptShown ? info.prompt.split('\n').length : 0;
+    promptFor = promptShown ? { text: info.prompt, label: `Prompt: ${info.agent_name || ''}`.replace(/: $/, '') } : null;
+    pr.textContent = promptShown ? promptExcerpt(info.prompt) : ''; pr.setAttribute('aria-pressed', 'false');
+    setText($('info-prompt-meta'), lines ? `${lines} line${lines === 1 ? '' : 's'}` : ''); setHidden($('info-prompt-block'), !promptShown);
     const boardShown = !!info.board_name, boardVal = $('info-board');
     show('info-row-board', boardShown); boardVal.replaceChildren();
     if (boardShown) boardVal.append(link(info.board_label || keyLabel(identityKey(server, info.board_name)), () => { if (window.selectBoardProject) window.selectBoardProject(identityKey(server, info.board_name)); }));
@@ -128,6 +130,16 @@ function fillFields(info, server, s) {
     else $('info-task').textContent = 'No task';
     updateInstrSub();
 }
+
+/** The prompt's first line of words, without its Markdown marks or a front-matter block: the row's name for the prompt, whose whole text opens in the preview (task #28178). */
+export function promptExcerpt(prompt) {
+    const lines = String(prompt).split('\n'), rule = l => /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l);
+    let i = 0;
+    if (rule(lines[0])) { const end = lines.findIndex((l, j) => j > 0 && rule(l)); if (end > 0) i = end + 1; }
+    for (; i < lines.length; i++) { const t = lines[i].replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+)/, '').trim(); if (t && !rule(t)) return t; }
+    return 'Prompt';
+}
+let promptFor = null;
 
 /** "1 prompt · 4 files" for the Instructions and memory heading, from what is shown. */
 function updateInstrSub() {
@@ -244,7 +256,7 @@ export function infoAction(el) {
     else if (act === 'folder') copy($('info-working-dir').textContent);
     else if (act === 'log') copy(text('info-log-path'));
     else if (act === 'open-log') importOnce('./preview_pane.js').then(m => m.openPreviewTab(text('info-log-path')));
-    else if (act === 'prompt') { const open = el.getAttribute('aria-expanded') !== 'true'; $('info-prompt').classList.toggle('info-clamp', !open); el.setAttribute('aria-expanded', String(open)); el.textContent = open ? 'Show less' : 'Show more'; }
+    else if (act === 'prompt' && promptFor) { const { text: body, label } = promptFor; importOnce('./memory_tab.js').then(m => m.openMemoryFile(label, async () => ({ text: body, ok: true }), [el], el, true)); }
     else if (act === 'search') openSearchAccessDialog(el);
     else if (act === 'files') { const open = el.getAttribute('aria-expanded') !== 'true'; el.setAttribute('aria-expanded', String(open)); showFiles(open); }
 }
