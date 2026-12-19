@@ -245,6 +245,9 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 	}
 	// freeBox: a capable, healthy box with a slot free for spreadFreeFor straight, somewhere inside [from, to]
 	freeBox := func(k string, hook bool, from, to time.Time, live bool) string {
+		if from.Before(since) { // the events are read from since on (#27932): before it nothing is known, so a box is never called free there
+			from = since
+		}
 		for _, c := range candidates(k, hook, live) {
 			pts := []time.Time{from, to}
 			for _, e := range capacities[c] {

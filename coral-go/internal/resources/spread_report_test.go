@@ -82,3 +82,18 @@ func TestLiveWaitIsCountedOnlyUnderItsOwnResource(t *testing.T) {
 	require.Len(t, report.LongWaits, 1)
 	assert.Equal(t, "go-pool", report.LongWaits[0].Resource)
 }
+
+// #27932: events are read only from since. A wait that began before since saw a free box in the part of it before since (nothing is known there) and was reported as a long wait the box could have ended.
+func TestAWaitThatBeganBeforeSinceIsNotCalledLongOnTheStrengthOfTheTimeBeforeIt(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	since := now.Add(-30 * time.Minute)
+	evs := []resourcequeue.Event{
+		// epoch's two slots are held from 30 s after since until 10 minutes ago
+		{At: now.Add(-10 * time.Minute), Kind: "released", Resource: "go-pool", Member: "epoch", Agent: "x", Held: 19*time.Minute + 30*time.Second},
+		{At: now.Add(-10 * time.Minute), Kind: "released", Resource: "go-pool", Member: "epoch", Agent: "y", Held: 19*time.Minute + 30*time.Second},
+		// the wait began 35 minutes ago, 5 minutes before since, and ended 10 minutes ago
+		{At: now.Add(-10 * time.Minute), Kind: "granted", Resource: "mac", Agent: "a", Via: "hook", Wait: 25 * time.Minute},
+	}
+	r := BuildSpread(evs, spreadFixture(), since, now)
+	assert.Empty(t, r.LongWaits, "inside [since, now] no box was free for a minute")
+}
