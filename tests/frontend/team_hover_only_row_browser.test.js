@@ -28,11 +28,11 @@ const { framesJs, coralReady } = require('./helpers/wait');
         await ev(framesJs(4));
         // Every painted box taller than a text line inside the list.
         const paintedExcept = skip => `[...document.querySelectorAll('#live-sessions-list *')].filter(e => { const r = e.getBoundingClientRect(); return getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.height > 12 && r.width > 100 && !e.matches('${skip}'); }).map(e => e.tagName + '.' + String(e.className).split(' ').slice(0, 3).join('.'))`;
-        const painted = paintedExcept('.session-group-item.active, .desktop-team-row.is-selected > .desktop-team-line'), paintedBesidesAgent = paintedExcept('.session-group-item.active');
+        const painted = paintedExcept('.session-group-item.active'), paintedBesidesAgent = paintedExcept('.session-group-item.active');
         const at = async sel => { const b = await ev(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: b.x, y: b.y }); await ev(`Promise.all(document.getAnimations().filter(a => a.transitionProperty).map(a => a.finished.catch(() => {})))`); await ev(framesJs(3)); };
         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 900, y: 600 }); await ev(framesJs(3));
         assert.deepEqual(await ev(painted), [], 'at rest nothing else in the open team is filled');
-        assert.equal(await ev(`document.querySelectorAll('.session-group-item.active, .desktop-team-row.is-selected > .desktop-team-line').length`), 2, 'only the selected agent and its team are filled at rest (task #28037: the hover fill marks the selection, no blue edge)');
+        assert.equal(await ev(`document.querySelectorAll('.session-group-item.active, .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line').length`), 1, 'only the selected agent is filled at rest; its open team header stays flat (tasks #28037 and #28074: the hover fill marks the selection, no blue edge)');
         await at('.desktop-team-agents .session-group-item:not(.active)');
         const hovered = await ev(painted);
         assert.equal(hovered.length, 1, 'hovering an agent row lights that row only ' + JSON.stringify(hovered));

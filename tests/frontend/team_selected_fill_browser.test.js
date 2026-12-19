@@ -10,7 +10,7 @@ const { foldTeams, team, isOpenJs, selectedJs, redrawJs } = require('./helpers/t
     const shot = require('./helpers/browser_shot')(Page);
     const look = sel => `(() => { const e = ${sel}; if (!e) return null; const s = getComputedStyle(e), b = getComputedStyle(e, '::before'); return { fill: s.backgroundColor, bar: b.content !== 'none', shadow: s.boxShadow, current: e.closest('[aria-current]') ? e.closest('[aria-current]').getAttribute('aria-current') : null }; })()`;
     const hover = async sel => { const b = await ev(`(() => { const r = ${sel}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: b.x, y: b.y }); await ev(`Promise.all(document.getAnimations().filter(a => a.transitionProperty).map(a => a.finished.catch(() => {})))`); await ev(framesJs(2)); };
-    const away = async () => { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1100, y: 800 }); await ev(framesJs(3)); };
+    const away = async () => { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1100, y: 800 }); await ev(`Promise.all(document.getAnimations().filter(a => a.transitionProperty).map(a => a.finished.catch(() => {})))`); await ev(framesJs(3)); }; // a fill that fades out is read once it has settled
     const line = t => `${team(t)}.querySelector(':scope > .desktop-team-line')`;
     const agent = (t, n) => `[...${team(t)}.querySelectorAll('li.session-group-item')].find(r => r.textContent.includes('${n}'))`;
     try {
@@ -31,7 +31,7 @@ const { foldTeams, team, isOpenJs, selectedJs, redrawJs } = require('./helpers/t
             assert.equal(sa.fill, hAgent, theme + ': the selected agent row wears the hover fill ' + JSON.stringify(sa));
             assert.ok(!sa.bar && sa.shadow === 'none', theme + ': the selected agent row has no blue edge ' + JSON.stringify(sa));
             assert.equal(sa.current, 'true', theme + ': the selected agent row is aria-current');
-            assert.equal(st.fill, hTeam, theme + ': the selected team header wears the hover fill ' + JSON.stringify(st));
+            assert.equal(st.fill, 'rgba(0, 0, 0, 0)', theme + ': an open team\'s header stays flat, only the selected agent is lit (task #28074) ' + JSON.stringify(st));
             assert.ok(!st.bar && st.shadow === 'none', theme + ': the selected team header has no blue edge ' + JSON.stringify(st));
             assert.equal(st.current, 'true', theme + ': the selected team is aria-current');
             const other = await ev(look(agent('alpha-team', 'Alpha Dev'))), otherT = await ev(look(line('docs-team')));
