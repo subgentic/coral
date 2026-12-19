@@ -520,8 +520,10 @@ export function syncNeedsInputCard(container, session) {
     if (loadedModule(HOLD)) loadedModule(HOLD).place(container, el);
     else { container.append(el); importOnce(HOLD); }
     if (refocus !== null) focusAfterCard(el, refocus);
+    const back = el._wantsKeyboard && heldKey(session.session_id), at = back && el.querySelector(back); // a card drawn new for the question the keyboard was on takes it back now, not when the lazy module has loaded
+    if (at) { at.focus({ preventScroll: true }); el._wantsKeyboard = false; }
     watchCardInView(el);
-    if (el._wantsKeyboard) importOnce(FOCUS).then(m => { if (m.takeKeyboard(el, heldKey(session.session_id))) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
+    if (el._wantsKeyboard) importOnce(FOCUS).then(m => { if (m.takeKeyboard(el)) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
 }
 
 // The numbers a question's answers are labelled with pick them (1 Red, 2 Blue), from the keyboard in the card (#10410).
