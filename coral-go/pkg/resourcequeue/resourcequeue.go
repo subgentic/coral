@@ -691,6 +691,7 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		}
 		if !e.Away.IsZero() { // the agent is back (#13706): its place, still where it was, is its own again, and a free slot is its now
 			e.Away = time.Time{}
+			q.note("returned", e) // the end of the span "stepped_away" began (task #28081)
 			q.fill(e.Resource)
 		}
 		res := q.resultOf(e)
@@ -1056,8 +1057,9 @@ func (q *Queue) leaveLocked(key, agent string, grace time.Duration, why string) 
 		return err
 	}
 	e.Away = q.now().Add(grace)
+	q.note("stepped_away", e) // task #28081: the spread report does not count the time an agent is away as waiting
 	err := q.save()
-	q.mu.Unlock()
+	q.unlockEmit()
 	return err
 }
 
