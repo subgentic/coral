@@ -218,7 +218,7 @@ const makeSession = (overrides) => ({
                 const row = document.querySelector('.desktop-team-row:has([data-team="local-mixed"])');
                 const box = row.querySelector('.desktop-team-tools');
                 const rect = e => { const r = e.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height}; };
-                return {row:rect(row), box:rect(box), buttons:[...box.querySelectorAll('button')].map(rect)};
+                return {row:rect(row), box:rect(box), buttons:[...box.querySelectorAll('.group-kebab-btn, .desktop-team-fold')].map(rect)};
             })()`);
             const inside = (b, r) => b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom;
             check(tools.buttons.length === 2 && tools.buttons.every(b => b.width >= 44 && b.height >= 44 && inside(b, tools.box) && inside(b, tools.row)) && tools.buttons[0].right <= tools.buttons[1].left,
