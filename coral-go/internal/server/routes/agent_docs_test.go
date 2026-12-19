@@ -238,9 +238,10 @@ func TestHowDoIStepsNameTheRealControls(t *testing.T) {
 	}
 	rows, err := os.ReadFile(filepath.Join("..", "..", "..", "pkg", "frontend", "static", "session_rows.js"))
 	require.NoError(t, err)
-	for _, item := range []string{"Sleep", "Wake", "Stop agent"} {
+	for _, item := range []string{"Sleep", "Wake"} {
 		assert.Contains(t, string(rows), "\n                "+item+"\n", "the row menu really has "+item)
 	}
+	assert.Contains(t, string(rows), "${s.agent_type === 'terminal' ? 'Stop terminal' : 'Stop agent'}", "the shared menu names Stop agent for agents and Stop terminal for terminals (#27995)")
 }
 
 // #10484 (Desktop pass 16:26): How do I...? answers three more questions a newcomer asks, and each step names a control the dashboard really has.
