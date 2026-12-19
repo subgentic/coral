@@ -133,7 +133,10 @@ export function openNewTeam() { window.showLaunchModal?.(); window._selectLaunch
 const modelLine = () => { const p = el('p', 'first-team-note first-team-model', `The team runs on ${label(view.type)}'s default model. To choose another, use `); const b = button('New team', 'first-team-link', openNewTeam); b.setAttribute('aria-label', 'Open New team to choose the model'); p.append(b, '.'); return [p]; };
 /** A provider that is installed and not signed in, beside the ready ones: named with its own sign-in, not left out of "found" (task #27973, walk #27970: Setup said Claude Code was installed). */
 const signedOutLines = () => (view.signedOut || []).filter(t => !view.found.includes(t)).map(t => { const p = el('p', 'first-team-note first-team-signedout', `${label(t)} is installed but not signed in. `); p.append(button(`Sign in to ${label(t)}`, 'first-team-link', () => signIn(t)), '.'); return p; });
-const codexLine = () => (view.type === 'codex' ? [el('p', 'first-team-note first-team-codex-auto', `Codex starts in ${CODEX_AUTO}`)] : []);
+/** Antigravity's Auto, in the words of its mode picker (permission_flags.js permissionDescription): the card's --permission-mode auto becomes agy's own --mode auto where agy has it, else agy asks; no safety check (that is Claude's), task #28054. */
+const AGY_AUTO = 'Auto: Antigravity uses its own Auto mode when supported; otherwise it asks before acting.';
+/** The provider's own mode sentence before Launch: Codex and Antigravity each say what their Auto is (Claude's is the notice's); picking one shows its own, never none (task #28054, agy walk #28041 finding 4). */
+const codexLine = () => (view.type === 'codex' ? [el('p', 'first-team-note first-team-codex-auto', `Codex starts in ${CODEX_AUTO}`)] : view.type === 'agy' ? [el('p', 'first-team-note first-team-agy-auto', `Antigravity starts in ${AGY_AUTO}`)] : []);
 const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
 
 function drawChoice() {
@@ -186,7 +189,7 @@ function drawLaunching() {
     const steps = el('div', 'first-team-state'); steps.setAttribute('role', 'status'); steps.dataset.state = 'launching';
     steps.append(statusLine('✓', 'ok', `${label(view.type)} found`), statusLine(view.folderReady ? '✓' : '◌', view.folderReady ? 'ok' : 'wait', view.folderMade ? `Folder made: ${shownFolder()}, new and empty` : view.folderReady ? `Folder: ${shownFolder()}` : `Making the folder ${shownFolder()}…`), statusLine('◌', 'wait', 'Starting the Orchestrator…'));
     const facts = el('dl', 'facts first-team-facts');
-    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? CODEX_AUTO : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
+    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? CODEX_AUTO : type === 'agy' ? AGY_AUTO : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
     host.append(steps, el('p', 'first-team-note', 'Coral chose these for you. You can change each one later.'), facts, el('p', 'first-team-note', 'The Orchestrator’s chat opens when it is ready.'));
 }
 

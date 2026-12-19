@@ -171,6 +171,18 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await ev(`window.fetch = window.__heldFetch; window.__releaseLaunch && window.__releaseLaunch(); window.__releaseLaunch = null; true`);
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never'])`, `${tag}: it launches on Codex, in Auto`, 8000);
 
+            // only Antigravity (task #28054, agy walk #28041 finding 4): its own mode sentence, and no Claude safety check, before Launch and on the Mode line
+            await load({ agy: 'in' });
+            const agy = await text();
+            check(/Antigravity starts in Auto: Antigravity uses its own Auto mode when supported; otherwise it asks before acting\./.test(agy) && !/safety check/.test(agy), `${tag}: before Launch, Antigravity's row says what its Auto is, with no Claude safety check: ` + agy);
+            await ev(`window.__heldFetch = window.fetch; window.fetch = (u, o) => String(u).includes('/api/sessions/launch-team') ? new Promise(r => { window.__releaseLaunch = () => r(window.__heldFetch(u, o)); }) : window.__heldFetch(u, o); true`);
+            await button('Launch');
+            try { await waitFor(`!!window.__releaseLaunch && /Mode/.test(${facts})`, `${tag}: Antigravity's launching facts`, 8000); } catch (e) { /* reported below */ }
+            const agyMode = await ev(facts);
+            check(/ModeAuto: Antigravity uses its own Auto mode when supported; otherwise it asks before acting\./.test(agyMode) && !/safety check/.test(agyMode), `${tag}: Antigravity's Mode line says what its Auto is, not Claude's safety check: ` + JSON.stringify(agyMode));
+            await ev(`window.fetch = window.__heldFetch; window.__releaseLaunch && window.__releaseLaunch(); window.__releaseLaunch = null; true`);
+            await waitFor(`window.__launched && window.__launched.agent_type === 'agy'`, `${tag}: it launches on Antigravity`, 8000);
+
             // none: how to install, and Check again finds it
             await load({});
             const none = await text();
