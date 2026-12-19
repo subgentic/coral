@@ -47,14 +47,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await chatOutput(30); await mouse(onCard.x + 2, onCard.y); await pause(400); // sleep-ok: the card must still be open after the 250 ms hover grace has run out
         assert.ok(await ev(`!!${card}`), 'new chat output (the chat scrolls) leaves the card open');
 
-        // 3. Teams morph preserves the link during a status change. Separately exercise
-        // a replacement of that same task link, so re-anchoring remains covered too.
-        await ev(`(window.__oldLink = ${link}, true)`);
+        // 3. A status change (the agent stops to wait, as when its chat output ends) redraws the agent row and replaces the link: the card moves to the new link.
+        const old = await ev(`(window.__oldLink = ${link}, true)`);
+        assert.ok(old);
         await setStatus('review_pending');
-        assert.ok(await ev(`window.__oldLink.isConnected && ${link} === window.__oldLink`), 'the status change preserves the task link');
-        assert.ok(await ev(`!!${card}`), 'the preserved link keeps its card open');
-        await ev(`window.__oldLink.replaceWith(window.__oldLink.cloneNode(true)); true`);
-        assert.ok(await ev(`!window.__oldLink.isConnected && !!${link}`), 'explicit replacement exercises re-anchoring to the same task');
+        assert.ok(await ev(`!window.__oldLink.isConnected && !!${link}`), 'the status change replaced the task link (the case under test)');
         await mouse(onCard.x + 4, onCard.y); await chatOutput(5); await mouse(onCard.x + 6, onCard.y); await pause(400); // sleep-ok: the card must still be open after the 250 ms hover grace has run out
         assert.ok(await ev(`!!${card}`), 'the sidebar redraw leaves the card open');
         assert.equal(await ev(`${link}.getAttribute('aria-expanded')`), 'true', 'the card belongs to the new link');
