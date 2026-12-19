@@ -55,8 +55,6 @@ function _followTeamType() {
 
 /** "Everyone runs as" (LT1, #15892): what the workers that were not set by hand take. Provider and Mode are the team's own fields; Model and Thinking are kept here ('' is each provider's default). */
 const _everyone = { model: '', thinking: '' };
-let _rsSaid = false; // the line beside Next says the run settings hold it (task #26036)
-const RUNS_PENDING = 'Apply or discard the run-setting changes first';
 /** Whether a member's Mode was set by hand: else it follows the team's Mode (#16147: that includes the built-in Orchestrator). */
 const _ownMode = row => row.dataset.permissionExplicit === '1' || (document.getElementById(row.dataset.acfId || '')?.querySelector('.acf-permission-mode')?.value || 'default') !== 'default';
 /** The things a member holds that differ from Everyone runs as AND were set by hand: a value that merely equals it is not a difference. */
@@ -165,7 +163,6 @@ function _teamGateReason() {
         if (boardNameProblem(name)) return 'Fix the team name to continue'; // the field above says what is wrong, once
         if (!dir) return 'Choose a folder for the team';
     } else if (step === 'members') {
-        if (_runsDirty()) return RUNS_PENDING; // Next waits for them: said beside it, as Apply and Discard may be scrolled out of view (task #26036)
         if (_membersPressed && !hasOrchestrator()) return 'Add an Orchestrator to continue';
     }
     return '';
@@ -194,9 +191,7 @@ function _syncTeamGate() {
         const blocked = step === 'start' ? (_firstLaunchBlocker()?.textContent || '').trim().match(/^(claude|codex|agy|antigravity|gemini|pi)\b/i) : null; // a member's CLI blocks Launch team: the fix is one tap away, on this line (#10013)
         const setPath = blocked && cliPathButton(blocked[1].toLowerCase(), () => document.querySelectorAll('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot) button:not(.cli-set-path)').forEach(b => b.click()), () => !!document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)')); // when Settings closes: every blocked member's own Check again (a team has one warning per member), again while it is still blocked
         if (setPath) line.append(' ', setPath);
-        const show = reason === RUNS_PENDING && Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-quiet btn-small team-runs-show', textContent: 'Show changes' });
-        if (show) { show.addEventListener('click', () => { const p = _eo('team-runs-panel'), a = _eo('team-runs-apply'); if (p) p.open = true; a?.scrollIntoView({ block: 'nearest' }); _eo('team-runs-apply-btn')?.focus({ preventScroll: true }); }); line.append(' ', show); } // the panel may have been shut after the change: Show changes opens it
-        put(!!setPath || !!show);
+        put(!!setPath);
         return;
     }
     if (step === 'team') { put(false); return; }
@@ -263,7 +258,14 @@ async function teamStepMove(dir) {
         const generation = ++_teamFolderGeneration;
         if (!await _checkNewTeamFolder({ validate: true }) || generation !== _teamFolderGeneration || currentTeamStep() !== 'team') return;
     }
-    if (dir > 0 && step === 'members' && !hasOrchestrator()) { _membersPressed = true; document.getElementById('team-add-orchestrator')?.focus(); _syncTeamGate(); return; } // the button that fixes it takes the focus, and the one red line says what is missing
+    if (dir > 0 && step === 'members') {
+        if (!hasOrchestrator()) { _membersPressed = true; document.getElementById('team-add-orchestrator')?.focus(); _syncTeamGate(); return; } // the button that fixes it takes the focus, and the one red line says what is missing
+        if (_rsApplying > 0) return;
+        if (_runsDirty()) {
+            const ok = await _applyRunSettings({ focus: false });
+            if (!ok || currentTeamStep() !== 'members') return; // a risky Mode was declined (reverted in place), or the step moved/closed
+        }
+    }
     const to = TEAM_STEPS[Math.min(TEAM_STEPS.length - 1, Math.max(0, i + dir))];
     if (to === 'members') _syncTeamMembers();
     showTeamStep(to, { focus: true });
@@ -891,9 +893,10 @@ function _applyOrchMode(rows = _kindRows('orch')) {
         row.dataset.permissionExplicit = '1'; // an own Mode, Default included, so the launch names it
     }
 }
-/** Run settings (mock v5, task #23238): per Orchestrator and for the Workers a Provider, Model, Thinking and Permission mode. A change is staged in the select; Apply changes puts the staged values on the members that follow these defaults (a member set by hand keeps its own), Discard changes puts the applied values back, and Next waits while changes are pending. */
+/** Run settings (mock v5, task #23238; Apply-on-Next, task #27947): per Orchestrator and for the Workers a Provider, Model, Thinking and Permission mode. A change is staged in the select; Apply changes puts the staged values on the members that follow these defaults (a member set by hand keeps its own), Discard changes puts the applied values back, and Next applies pending changes directly without gating. */
 const _FIELDS = ['provider', 'model', 'thinking', 'mode'], _KINDS = ['orch', 'worker'];
 let _rsFilled = false, _rsBusy = 0, _rsTouched = false, _rsApplying = 0; // _rsTouched: the person staged a change (the selects otherwise follow what the members hold)
+const _rsListGen = { orch: 0, worker: 0 };
 const _lists = new Map(); // a provider's models and thinking levels, as the server lists them (the same list the member form shows)
 async function _listFor(provider) {
     if (_lists.has(provider)) return _lists.get(provider);
@@ -928,18 +931,21 @@ function _fillRunModes(kind, types, held, staged) {
 }
 /** A kind's Model and Thinking choices, with a value chosen where it is on the list: the models of the one CLI its members run (else the row's provider), and the thinking levels all its CLIs share. */
 async function _fillRunLists(kind, provider, want, staged = false) {
+    const gen = ++_rsListGen[kind];
     if (!staged) _rsBusy++; // a refill from the members is not a change; a Provider the person staged is one, and stays pending while its lists load
     const m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking), types = _rowTypes(kind, provider), from = types.length === 1 ? types[0] : provider;
     _fillRunModes(kind, types, want.mode ?? _eo(_RUNS[kind].mode)?.value ?? '', staged);
     try {
         if (![from, ...types].every(p => _lists.has(p))) for (const sel of [m, t]) if (sel) { sel.replaceChildren(new Option('Loading\u2026', '')); sel.disabled = true; sel.setAttribute('aria-busy', 'true'); } // the lists come from the server: the two selects say so while it answers
         const [{ models }, ...each] = await Promise.all([from, ...types].map(_listFor));
+        if (gen !== _rsListGen[kind]) return; // a newer refill or apply superseded this one
         const levels = each.map(x => x.levels).reduce((a, b) => a.filter(l => b.includes(l)));
         for (const sel of [m, t]) if (sel) { sel.disabled = false; sel.removeAttribute('aria-busy'); }
         if (!m || !t) return;
         m.replaceChildren(new Option('Default model', ''), ...models.map(x => new Option(x.display_name || x.value, x.value)));
         t.replaceChildren(new Option('Provider default', ''), ...levels.map(l => new Option(levelName(l), l)));
         m.value = [...m.options].some(o => o.value === want.model) ? want.model : ''; t.value = [...t.options].some(o => o.value === want.thinking) ? want.thinking : '';
+        _syncRunsValues();
     } finally { if (!staged) _rsBusy--; }
 }
 /** The eight selects show what the members hold (called as members change; staged edits stay until applied or discarded). */
@@ -954,14 +960,19 @@ function _fillRuns(force = false) {
     }
     _syncRunsPending();
 }
-/** Apply changes and Discard changes show only while something is staged; Next waits; the Bypass note shows while a Mode is Bypass. */
+/** Apply changes and Discard changes show only while something is staged; Next stays enabled (disabled only while applying); the Bypass note shows while a Mode is Bypass. */
 function _syncRunsPending() {
     const dirty = _runsDirty(), apply = _eo('team-runs-apply'), next = _eo('launch-team-next'), note = _eo('team-runs-note');
     if (apply) apply.hidden = !dirty;
-    if (next) { next.disabled = (dirty || _rsApplying > 0) && currentTeamStep() === 'members'; if (dirty || _rsApplying > 0) next.title = 'Apply or discard the run-setting changes first'; else next.removeAttribute('title'); }
+    if (next) {
+        const busy = _rsApplying > 0 && currentTeamStep() === 'members';
+        next.disabled = busy;
+        if (busy) next.setAttribute('aria-busy', 'true'); else next.removeAttribute('aria-busy');
+        next.removeAttribute('title');
+    }
     if (note) note.hidden = !_KINDS.some(k => _eo(_RUNS[k].mode)?.value === 'bypassPermissions');
     if (dirty) { const st = _eo('team-runs-applied'); if (st) st.hidden = true; }
-    if (dirty !== _rsSaid) { _rsSaid = dirty; _syncTeamGate(); } // the line beside Next says why it waits, and stops saying it
+    _syncRunsValues();
 }
 
 const _runsChange = el => {
@@ -987,8 +998,9 @@ function _setOrchProvider(provider, was) {
         row.dataset.followsTeamType = provider === teamType ? '1' : '';
     }
 }
-async function _applyRunSettings() {
+async function _applyRunSettings({ focus = true } = {}) {
     const want = _runsPending(), had = _runsApplied(), typeSel = _eo('team-agent-type'), { setThinking } = await importOnce('./model_picker.js');
+    let confirmed = true, declinedPick = null;
     _rsBusy++; _rsApplying++; _syncRunsPending(); // Next waits while the values go onto the members
     try {
         if (typeSel && want.worker.provider !== had.worker.provider) { typeSel.value = want.worker.provider; typeSel.dispatchEvent(new Event('change', { bubbles: true })); } // the workers with no provider of their own follow the team's
@@ -1000,12 +1012,14 @@ async function _applyRunSettings() {
                 if (kind === 'orch') _orch.thinking = w.thinking; else _everyone.thinking = w.thinking;
                 for (const r of rows) { const c = _eo(r.dataset.acfId); if (c && r.dataset.thinkingHand !== '1') setThinking(c, w.thinking === '' ? undefined : w.thinking); }
             }
-            if (w.mode !== h.mode && !(await _setRunsMode(kind, w.mode))) { const sel = _eo(_RUNS[kind].mode); if (sel) sel.value = _runsApplied()[kind].mode; } // a Mode that was not confirmed stays as it was
+            if (w.mode !== h.mode && !(await _setRunsMode(kind, w.mode))) { confirmed = false; const sel = _eo(_RUNS[kind].mode); if (sel) { sel.value = _runsApplied()[kind].mode; if (!declinedPick) declinedPick = sel; } } // a Mode that was not confirmed stays as it was
         }
     } finally { _rsBusy--; _rsApplying--; }
     _syncTeamMembers(); _fillRuns(true);
-    const st = _eo('team-runs-applied'); if (st) { st.textContent = 'Settings applied to members following these defaults.'; st.hidden = false; }
-    _eo(_RUNS.orch.provider)?.focus();
+    const st = _eo('team-runs-applied'); if (st && confirmed) { st.textContent = 'Settings applied to members following these defaults.'; st.hidden = false; }
+    if (declinedPick) { const p = _eo('team-runs-panel'); if (p) p.open = true; declinedPick.scrollIntoView({ block: 'nearest' }); declinedPick.focus(); }
+    else if (focus) _eo(_RUNS.orch.provider)?.focus();
+    return confirmed;
 }
 function _discardRunSettings() { _fillRuns(true); _eo(_RUNS.orch.provider)?.focus(); }
 function _setRunsModel(kind, value) {
@@ -1024,10 +1038,10 @@ const _RISKY_MODES = {
     dontAsk: { label: "Don't ask", text: 'Permission questions are off for {who}. Tools that need permission are denied instead of asking.' },
 };
 async function _setRunsMode(kind, value) {
-    const cur = kind === 'orch' ? _orch.mode : (_eo('team-permission-mode')?.value || 'default'), risky = _RISKY_MODES[value], pick = _eo(_RUNS[kind].mode);
+    const cur = _runsApplied()[kind].mode, risky = _RISKY_MODES[value], pick = _eo(_RUNS[kind].mode);
     const who = kind === 'orch' ? 'the Orchestrators' : 'the workers';
     if (risky && cur !== value) { // ask first; Cancel puts the box back
-        const back = () => { if (pick) { pick.value = cur; pick.focus(); } };
+        const back = () => { const p = _eo('team-runs-panel'); if (p) p.open = true; if (pick) { pick.value = cur; pick.scrollIntoView({ block: 'nearest' }); pick.focus(); } };
         if (pick) pick.value = cur;
         const { showConfirmModal } = await importOnce('./confirm_dialog.js');
         return new Promise(done => showConfirmModal(`Turn on ${risky.label} for ${who}?`, risky.text.replace('{who}', who), () => { if (pick) pick.value = value; _applyRunsMode(kind, value); pick?.focus(); done(true); }, () => { back(); done(false); }, { label: 'Turn on', danger: false }));

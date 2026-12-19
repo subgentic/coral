@@ -1,6 +1,6 @@
-// New team step 2, Run settings (task #26036, Codex walk #25966 Medium 3). Switching a row's Provider to Codex offered only "Default model" while Edit member listed nine Codex models: the server's
+// New team step 2, Run settings (task #26036, Codex walk #25966 Medium 3; updated for task #27947). Switching a row's Provider to Codex offered only "Default model" while Edit member listed nine Codex models: the server's
 // first answer for a list it is refreshing is a short builtin one, and Run settings kept it while Edit member asked again. Both now use one loader (model_picker.js modelListFor), so they list the
-// same models. And Next waits while a change is staged, but Apply and Discard could be scrolled out of view: the line beside Next now says why, with a button that brings Apply into view.
+// same models. And a staged change keeps Apply/Discard inside Run settings while leaving Next enabled (task #27947 dropped the Apply-first Next gate; Next applies pending changes directly).
 // 1280 and 390, isolated dev server, the models reply stubbed (refreshing first, then the CLI's own list).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -35,20 +35,12 @@ const CODEX = ['gpt-5.5-codex', 'gpt-5.5', 'gpt-5.4-mini'];
             const runs = await waitFor(`(() => { const s = document.getElementById('team-set-workers-model'); return !!s && [...s.options].some(o => o.value === ${JSON.stringify(CODEX[0])}); })()`, `${at}: Codex's models in Run settings`, 12000)
                 .then(() => listed(`document.getElementById('team-set-workers-model')`), async () => { const got = await listed(`document.getElementById('team-set-workers-model')`); problems.push(`${at}: Run settings > Workers > Model lists ${JSON.stringify(got)} for Codex, not its models`); return got; });
 
-            // 2. the staged change holds Next, and the line beside Next says why; its button brings Apply into view
-            const gate = await ev(`(() => { const n = document.getElementById('launch-team-next'), r = document.getElementById('team-recap'); return { disabled: !!n?.disabled, line: (r?.textContent || '').trim(), shown: !!r && r.getClientRects().length > 0, button: !!r?.querySelector('button.team-runs-show') }; })()`);
-            check(gate.disabled, `${at}: Next waits while a run setting is staged: ${JSON.stringify(gate)}`);
-            check(gate.shown && /Apply or discard the run-setting changes first/.test(gate.line) && gate.button, `${at}: the line beside Next says why it waits, with Show changes: ${JSON.stringify(gate)}`);
-            // scrolled to the bottom, as the walker was: Apply is out of view until Show changes
-            await ev(`(() => { let e = document.getElementById('team-runs-apply'); while (e && !(e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; window.__box = e; if (e) e.scrollTop = 0; return true; })()`);
-            await ev(`(() => { const e = window.__box; if (e) e.scrollTop = e.scrollHeight; return true; })()`);
-            await ev(`(() => { const p = document.getElementById('team-runs-panel'); if (p.open) document.getElementById('team-runs-head').click(); return true; })()`); // and shuts it again: Apply is now in a closed panel
-            await ev(`document.querySelector('#team-recap button.team-runs-show')?.click(); true`);
-            const seen = await ev(`(() => { const a = document.getElementById('team-runs-apply-btn'), r = a.getBoundingClientRect(), b = (window.__box || document.documentElement).getBoundingClientRect(); return { inView: r.top >= Math.max(0, b.top) - 1 && r.bottom <= Math.min(innerHeight, b.bottom) + 1, focused: document.activeElement === a, open: !!document.getElementById('team-runs-panel')?.open }; })()`);
-            check(seen.open && seen.inView && seen.focused, `${at}: Show changes opens Run settings and brings Apply changes into view and to the keyboard: ${JSON.stringify(seen)}`);
+            // 2. the staged change keeps Apply/Discard in Run settings and leaves Next enabled with no Apply-first trap (task #27947)
+            const gate = await ev(`(() => { const n = document.getElementById('launch-team-next'), r = document.getElementById('team-recap'), a = document.getElementById('team-runs-apply'); return { disabled: !!n?.disabled, title: n?.title || '', line: (r?.textContent || '').trim(), applyShown: !!a && !a.hidden }; })()`);
+            check(!gate.disabled && !/Apply or discard/.test(gate.title) && !/Apply or discard/.test(gate.line) && gate.applyShown, `${at}: Next stays enabled with no Apply-first trap while Apply/Discard show in Run settings: ${JSON.stringify(gate)}`);
             await ev(`document.getElementById('team-runs-discard').click(); true`);
-            await waitFor(`!document.getElementById('launch-team-next').disabled && !/Apply or discard/.test(document.getElementById('team-recap').textContent)`, `${at}: Discard frees Next and the line`, 5000)
-                .catch(async () => problems.push(`${at}: after Discard: ${JSON.stringify(await ev(`({ disabled: document.getElementById('launch-team-next').disabled, line: document.getElementById('team-recap').textContent })`))}`));
+            await waitFor(`document.getElementById('team-runs-apply').hidden && !document.getElementById('launch-team-next').disabled`, `${at}: Discard clears pending bar and keeps Next on`, 5000)
+                .catch(async () => problems.push(`${at}: after Discard: ${JSON.stringify(await ev(`({ disabled: document.getElementById('launch-team-next').disabled, applyHidden: document.getElementById('team-runs-apply').hidden })`))}`));
 
             // 3. Edit member on Codex lists the same models as Run settings did
             await ev(`(() => { const b = window.__nt.rows(window.__nt.dlg(${N.team})).find(x => /^Edit /.test(window.__na.name(x))); b.click(); return true; })()`);
@@ -62,5 +54,5 @@ const CODEX = ['gpt-5.5-codex', 'gpt-5.5', 'gpt-5.4-mini'];
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'Run settings models and Next:\n  ' + problems.join('\n  '));
-    console.log("PASS Run settings lists Codex's models as Edit member does, and Next waiting on staged run settings says why beside it, with Show changes bringing Apply into view, at 1280 and 390");
+    console.log("PASS Run settings lists Codex's models as Edit member does, and staged run settings keep Next enabled while Apply/Discard stay available, at 1280 and 390");
 })().catch(e => { console.error(e); process.exit(1); });
