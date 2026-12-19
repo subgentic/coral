@@ -34,7 +34,8 @@ const { coralReady } = require('./helpers/wait');
                 await draw(summary, true);
                 await waitFor(`document.querySelectorAll('#live-history-messages .chat-needs-input .cni-answer').length === 2`, `${w}: the ${what} card`, 5000);
                 // (1) the keyboard is on the second answer; the card is drawn again with new words: still on that answer
-                await ev(`document.querySelector('#live-history-messages .cni-answer[data-n="2"]').focus(); true`);
+                // the chat's history draw can lift the card out between the focus and the check on a slow page (the keyboard goes with the lifted element): the keyboard is put on the answer until it stays, then the card is drawn again
+                await waitFor(`(() => { const b = document.querySelector('#live-history-messages .cni-answer[data-n="2"]'); if (b && document.activeElement !== b) b.focus(); return !!b && document.activeElement === b; })()`, `${w}: the second answer takes the keyboard`, 5000);
                 check(/cni-answer/.test(await where()), 'the second answer takes the keyboard: ' + await where());
                 await draw(summary + ' (the screen changed)', true);
                 const after = await where();
