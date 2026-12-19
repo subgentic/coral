@@ -1,5 +1,5 @@
-// Task #23238 (the Operator-approved mock v5, task #23236): New team step 2's Run settings: the Orchestrator above the Workers, each with a Provider, Model, Thinking and Permission mode; changes are staged, Apply changes puts
-// them on the members that follow these defaults, Discard changes puts the applied values back, and Next waits while changes are pending. 1280 and 390, light and dark. The dialog is the real one (helpers/new_team.js).
+// Task #23238 (the Operator-approved mock v5, task #23236) & task #27947: New team step 2's Run settings: the Orchestrator above the Workers, each with a Provider, Model, Thinking and Permission mode; changes are staged, Apply changes puts
+// them on the members that follow these defaults, Discard changes puts the applied values back, and Next stays enabled (applying pending changes on click instead of gating behind Apply). 1280 and 390, light and dark. The dialog is the real one (helpers/new_team.js).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -45,13 +45,13 @@ const BASE = require('./test_base').BASE;
             if (!mobile && Math.abs(sp.pitch - 82) > 1) problems.push(at + 'the field rows are 82 px apart (mock v5): ' + JSON.stringify(sp));
             if (mobile && sp.sel < 44) problems.push(at + 'a phone select keeps its 44 px target: ' + JSON.stringify(sp));
             if (a.apply?.shown || a.next.disabled) problems.push(at + 'nothing staged: no Apply changes, and Next is on: ' + JSON.stringify([a.apply, a.next]));
-            // stage a Workers change: Apply changes and Discard changes show, Next waits, the members still show what they hold
+            // stage a Workers change: Apply changes and Discard changes show, Next stays enabled (task #27947: Next applies pending changes), the members still show what they hold until Apply or Next
             const before = a.rows;
             const okSet = (await set('worker', 'model', 'claude-big')) && (await set('worker', 'thinking', 'high'));
             if (!okSet) { problems.push(at + 'the Workers row offers claude-big and High'); continue; }
             await settle(300);
             const b = await state();
-            if (!b.apply?.shown || !b.next.disabled || !/Apply or discard/.test(b.next.title)) problems.push(at + 'a staged change shows Apply changes and Discard changes and Next waits: ' + JSON.stringify([b.apply, b.next]));
+            if (!b.apply?.shown || b.next.disabled || /Apply or discard/.test(b.next.title)) problems.push(at + 'a staged change shows Apply changes and Discard changes while Next stays enabled: ' + JSON.stringify([b.apply, b.next]));
             if (JSON.stringify(b.rows) !== JSON.stringify(before)) problems.push(at + 'the members still show what they hold until Apply: ' + JSON.stringify([before, b.rows]));
             await shot(`run-settings-pending-${w}-${theme}`);
             // Discard changes puts the applied values back
@@ -71,10 +71,10 @@ const BASE = require('./test_base').BASE;
             await shot(`run-settings-applied-${w}-${theme}`);
             // the Orchestrator's own provider, applied on its own
             const loading = await ev(`(() => { const p = document.getElementById('team-set-orch-provider'); if (![...p.options].some(o => o.value === 'codex')) return null; p.value = 'codex'; p.dispatchEvent(new Event('change', { bubbles: true })); const m = document.getElementById('team-set-orch-model'), t = document.getElementById('team-set-orch-thinking'); return { m: m.disabled && /Loading/.test(m.textContent), t: t.disabled && /Loading/.test(t.textContent), next: document.getElementById('launch-team-next').disabled, apply: document.getElementById('team-runs-apply').hidden === false }; })()`);
-            if (!loading || !loading.next || !loading.apply) problems.push(at + 'while a staged Provider loads its lists Next stays off and Apply changes shows: ' + JSON.stringify(loading));
+            if (!loading || loading.next || !loading.apply) problems.push(at + 'while a staged Provider loads its lists Apply changes shows and Next stays enabled: ' + JSON.stringify(loading));
             if (!loading || !loading.m || !loading.t) problems.push(at + 'a Provider change shows Loading in the Model and Thinking selects while the lists come: ' + JSON.stringify(loading));
             await waitFor(`!document.getElementById('team-set-orch-model').disabled && !document.getElementById('team-set-orch-thinking').disabled`, at + 'the lists arrive and the selects are on again', 8000).catch(() => problems.push(at + 'the selects stay on Loading'));
-            { const after = await state(); if (!after.apply?.shown || !after.next.disabled) problems.push(at + 'once the lists have come the staged Provider is still pending: ' + JSON.stringify([after.apply, after.next])); }
+            { const after = await state(); if (!after.apply?.shown || after.next.disabled) problems.push(at + 'once the lists have come the staged Provider is still pending and Next stays enabled: ' + JSON.stringify([after.apply, after.next])); }
             if (!(await set('orch', 'provider', 'codex'))) { problems.push(at + 'the Orchestrator row offers Codex'); continue; }
             await waitFor(`[...document.getElementById('team-set-orch-model').options].some(o => o.value === 'codex-big')`, at + 'the Orchestrator model list for Codex', 8000).catch(() => problems.push(at + 'a Provider change brings its own Model list'));
             await ev(`document.getElementById('team-runs-apply-btn').click(); true`); await settle(1200);
@@ -87,5 +87,5 @@ const BASE = require('./test_base').BASE;
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'New team Run settings:\n  ' + problems.join('\n  '));
-    console.log('PASS New team Run settings: Orchestrator above Workers, four fields each, staged changes with Apply and Discard, Next waits');
+    console.log('PASS New team Run settings: Orchestrator above Workers, four fields each, staged changes with Apply and Discard, Next stays enabled');
 })().catch(e => { console.error(e); process.exit(1); });
