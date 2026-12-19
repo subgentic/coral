@@ -75,7 +75,61 @@ func TestFolderTrustMenu_ByStructure(t *testing.T) {
 	assert.Empty(t, s.TrustFolder, "the question is not a folder")
 }
 
-func TestFolderTrust_RowOffer_And_Answer(t *testing.T) {
+// Claude Code 2.1.353's folder-trust menu (task #27949): the question is "Trust this folder?" and the folder is the next line, with no "Accessing workspace:".
+// Found by the same structure; look-alikes, two headings and a missing folder line get nothing.
+func TestFolderTrustMenu2153_ByStructure(t *testing.T) {
+	base := claudeUnnumbered(t, "trust_2153.txt")
+	s, ok := parsePromptScreen(base)
+	require.True(t, ok)
+	assert.Equal(t, "Trust this folder?", s.Question)
+	assert.True(t, isFolderTrustMenu(s))
+	markFolderTrust(base, &s)
+	assert.Equal(t, trustFixtureFolder, s.TrustFolder)
+	assert.True(t, isTrustYes(s, s.Options[1]))
+	assert.False(t, isTrustYes(s, s.Options[0]), "No is not the grant")
+
+	lookAlike := func(name, screen string) {
+		t.Helper()
+		s, ok := parsePromptScreen(screen)
+		if !ok {
+			return
+		}
+		markFolderTrust(screen, &s)
+		assert.False(t, isFolderTrustMenu(s), name)
+		assert.Empty(t, s.TrustFolder, name)
+	}
+	lookAlike("Codex's own trust menu", strings.Replace(base, "Yes, I trust this folder", "Trust and continue", 1))
+	lookAlike("more words after the question", strings.Replace(base, " Trust this folder?\n", " Trust this folder? And every folder under it?\n", 1))
+	lookAlike("a lasting Yes with other words", strings.Replace(base, "Yes, I trust this folder", "Yes, always trust this folder", 1))
+	lookAlike("a third option", strings.Replace(base, "   Yes, I trust this folder\n", "   Yes, I trust this folder\n   Yes, and every folder under it\n", 1))
+
+	menuNoFolder := func(name, screen string) {
+		t.Helper()
+		s, ok := parsePromptScreen(screen)
+		require.True(t, ok, name)
+		assert.True(t, isFolderTrustMenu(s), name)
+		markFolderTrust(screen, &s)
+		assert.Empty(t, s.TrustFolder, name)
+	}
+	menuNoFolder("no folder line: the warning is not a folder", strings.Replace(base, " "+trustFixtureFolder+"\n\n", "", 1))
+	menuNoFolder("a spoofed copy of the heading above it", " Trust this folder?\n\n /Users/someone/elsewhere\n\n"+base)
+	menuNoFolder("an older heading above it", " Accessing workspace:\n\n /Users/someone/elsewhere\n\n"+base)
+}
+
+func TestFolderTrust_RowOffer_And_Answer(t *testing.T) { folderTrustRowOfferAndAnswer(t, "trust.txt") }
+
+// TestFolderTrust2153_RowOffer_And_Answer: Claude Code 2.1.353's menu ("Trust this folder?", the folder on the next line, no "Accessing workspace:"; Beta Tester 1's capture,
+// task #27949) gets the same offer and the same refusals as the older one: the dashboard only, the session's own folder, foldertrust.Check, one heading.
+func TestFolderTrust2153_RowOffer_And_Answer(t *testing.T) {
+	folderTrustRowOfferAndAnswer(t, "trust_2153.txt")
+}
+
+// folderTrustRowOfferAndAnswer is #14110's row offer and answer over one capture of Claude's folder-trust menu.
+func folderTrustRowOfferAndAnswer(t *testing.T, fixture string) {
+	trustScreen := func(t *testing.T, folder string) string {
+		t.Helper()
+		return strings.ReplaceAll(claudeUnnumbered(t, fixture), trustFixtureFolder, folder)
+	}
 	const sid = "00000000-0000-0000-0000-00000000a5c3"
 	home := t.TempDir()
 	t.Setenv("HOME", home)
