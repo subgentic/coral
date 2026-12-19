@@ -27,7 +27,8 @@ const HELPERS = `(() => {
     const name = e => { const t = (e.getAttribute('aria-label') || e.title || e.textContent || e.value || e.placeholder || '').replace(/\\s+/g, ' ').trim().slice(0, 40); return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/)[0] : '') + (t ? ' "' + t + '"' : ''); };
     const snap = e => { const cs = getComputedStyle(e); return [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow, cs.borderTopColor, cs.borderTopWidth, cs.backgroundColor, cs.color, cs.textDecorationLine, cs.opacity, cs.transform].join('|'); };
     const snapAll = e => { const out = [snap(e)]; let p = e.parentElement; for (let i = 0; i < 3 && p && p !== document.body; i++, p = p.parentElement) out.push(snap(p)); return out.join('||'); }; // a ring may be drawn on the control's wrapper (:focus-within)
-    window.__kb = { vis, name, snap: snapAll };
+    const at = e => { const a = []; for (let x = e; x && x.parentElement; x = x.parentElement) a.push(Array.prototype.indexOf.call(x.parentElement.children, x)); return a.join('/'); }; // where a control sits: a redrawn copy sits where its original did
+    window.__kb = { vis, name, snap: snapAll, key: e => name(e) + ' @' + at(e) };
     return true; })()`;
 
 /** Put the page's tab order back at its start, so the first Tab press lands on the first control. */
@@ -38,13 +39,13 @@ async function reset(ev) {
 /** Walk the screen with Tab, `max` presses at most (it stops when the order comes round to a control it has visited). Returns { stops, unreachable, noFocus, offscreen, positive }. */
 async function walk(ev, Input, { max = 250, within = null } = {}) {
     await ev(HELPERS);
-    await ev(`(() => { if (!document.getElementById('__kbnotrans')) { const st = document.createElement('style'); st.id = '__kbnotrans'; st.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }'; document.head.appendChild(st); } window.__kbSeen = []; return true; })()`); // a ring caught mid-fade is not the ring the control has
+    await ev(`(() => { if (!document.getElementById('__kbnotrans')) { const st = document.createElement('style'); st.id = '__kbnotrans'; st.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }'; document.head.appendChild(st); } window.__kbSeen = []; window.__kbAt = []; return true; })()`); // a ring caught mid-fade is not the ring the control has
     await reset(ev);
     let dateParts = 0;
     const stops = []; let trapped = '', escaped = false, terminalEscape = ''; const extra = [];
     for (let i = 0; i < max; i++) {
         await press(Input, 'Tab');
-        const s = await ev(`(() => { const e = document.activeElement; if (!e || e === document.body || e === document.documentElement) return { body: true }; const i = window.__kbSeen.indexOf(e); if (i >= 0) return { again: i }; window.__kbSeen.push(e);
+        const s = await ev(`(() => { const e = document.activeElement; if (!e || e === document.body || e === document.documentElement) return { body: true }; const i = window.__kbSeen.indexOf(e); if (i >= 0) return { again: i }; window.__kbSeen.push(e); window.__kbAt.push(window.__kb.key(e));
             const b = e.getBoundingClientRect(); return { n: window.__kbSeen.length - 1, d: window.__kb.name(e), on: window.__kb.snap(e), inside: ${within ? `!!e.closest(${JSON.stringify(within)})` : 'true'},
                 onScreen: b.width > 0 && b.height > 0 && b.bottom > 0 && b.right > 0 && b.top < innerHeight && b.left < innerWidth, tab: e.tabIndex }; })()`);
         if (s.again !== undefined) {
@@ -76,11 +77,11 @@ async function walk(ev, Input, { max = 250, within = null } = {}) {
     stops.forEach((s, i) => { if (off[i] === s.on && !/^iframe/.test(s.d)) noFocus.push(s.d); // a frame hands focus to its own page, which draws its own ring
          if (!s.onScreen) offscreen.push(s.d); if (s.tab > 0) positive.push(s.d); });
     // every control a person sees that Tab never reached, unless a member of its composite widget was
-    const unreachable = await ev(`(() => { const seen = new Set(window.__kbSeen); const out = []; const reachedComposite = new Set(); const replaced = new Set(window.__kbSeen.filter(e => !e.isConnected).map(e => window.__kb.name(e))); for (const e of seen) { const c = e.closest(${JSON.stringify(COMPOSITE)}); if (c) reachedComposite.add(c); if (e.type === 'radio' && e.name) document.querySelectorAll('input[type=radio][name="' + CSS.escape(e.name) + '"]').forEach(r => seen.add(r)); }
+    const unreachable = await ev(`(() => { const seen = new Set(window.__kbSeen); const out = []; const reachedComposite = new Set(); const replaced = new Set(window.__kbSeen.map((e, i) => e.isConnected ? '' : window.__kbAt[i]).filter(Boolean)); for (const e of seen) { const c = e.closest(${JSON.stringify(COMPOSITE)}); if (c) reachedComposite.add(c); if (e.type === 'radio' && e.name) document.querySelectorAll('input[type=radio][name="' + CSS.escape(e.name) + '"]').forEach(r => seen.add(r)); }
         const modal = [...document.querySelectorAll('dialog[open], .modal.show, .modal[style*="flex"], [aria-modal=true]')].find(m => window.__kb.vis(m)); // under an open dialog the page behind it is out of reach on purpose
         for (const e of document.querySelectorAll(${JSON.stringify(SELECTOR)})) {
             if (modal && !modal.contains(e)) continue;
-            if (replaced.has(window.__kb.name(e))) continue; // a redraw during the walk swapped a control Tab had reached for an identical copy (the board's task list redraws when a row's "5 min ago" ticks, and keeps the focus; task #28073)
+            if (replaced.has(window.__kb.key(e))) continue; // a redraw during the walk swapped a control Tab had reached for an identical copy in the same place (a twin elsewhere with the same name is still reported) (the board's task list redraws when a row's "5 min ago" ticks, and keeps the focus; task #28073)
             if (seen.has(e) || !window.__kb.vis(e) || e.disabled || e.closest('.sr-only, .xterm, [data-census-skip], [inert]')) continue;
             if (e.parentElement && e.parentElement.closest('button, a[href], summary, [role=button]') && e.tagName !== 'INPUT') continue; // a part of a control
             if (e.tagName === 'A' && !e.getAttribute('href')) continue;
