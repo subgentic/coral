@@ -50,17 +50,13 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             const ids = await ev(`Object.fromEntries(T.state.liveSessions.map(s => [s.display_name, s.session_id]))`);
             assert.ok(!g.rows.some(id => ['Lead Developer', 'QA Engineer', 'UI UX', 'Beta Tester', 'Old Worker'].map(n => ids[n]).includes(id)), at + 'no asleep or archived row while folded ' + JSON.stringify(g));
             assert.deepEqual(g.subs.find(x => x[0] === 'No task'), ['No task', 4], at + 'No task counts the awake ' + JSON.stringify(g));
-            // the same rows as the Agents view's card for this team (the Operator: "the way the Agents view does")
-            await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'agents'); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-            await waitFor(`!document.querySelector('.desktop-team-row') && !!document.querySelector('.board-card-agents .session-group-item')`, at + 'the Agents view draws the team card', 4000);
-            await shot(shotName(width, side, 'agents-view'));
-            const agentsView = await ev(`[...document.querySelector('.board-card-agents').querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId)`);
-            const agentsCount = await ev(`document.querySelector('.board-card-header .session-group-count').textContent.trim()`);
-            await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item')`, at + 'back to Teams, the team still open', 4000);
+            // #27886: the old Agents preference keeps the open Teams roster and awake count.
+            await ev(`localStorage.setItem('coral-desktop-agent-view', 'agents'); T.render.renderLiveSessions(T.state.liveSessions); true`);
+            await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`, at + 'saved Agents preference keeps the open roster', 4000);
+            assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), '8', at + 'the team counts its eight awake agents');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].map(e => e.dataset.sessionId)`), g.rows, at + 'saved preference keeps the same rows and order');
+            assert.deepEqual([...g.rows].sort(), ['Orchestrator', 'Backend Dev', 'DevOps', 'Frontend Dev', 'Security', 'UI Accessibility', 'Docs Writer', 'Waiting One'].map(n => ids[n]).sort(), at + 'every awake member is present');
             await shot(shotName(width, side, 'teams-view'));
-            assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), agentsCount, at + 'the team count is the Agents view card\'s count (the asleep are not counted)');
-            assert.deepEqual(g.rows, agentsView, at + 'the open team lists the Agents view card\'s rows, in its order');
 
             // the team row (task #27667, Calm Tree A1): no time, no summary or model line, only the signal line; line 1 is the name (it opens and closes the agents), the Open team page icon, the menu and the chevron
             const line = await ev(`(() => { const l = document.querySelector('.desktop-team-row .desktop-team-line'); return { smalls: [...l.querySelectorAll('small')].map(x => x.textContent), times: l.querySelectorAll('time').length, order: [...l.querySelectorAll('.desktop-team-line1 button')].filter(b => !b.closest('.sidebar-kebab-menu')).map(c => c.dataset.onClick) }; })()`);

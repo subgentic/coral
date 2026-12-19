@@ -13,7 +13,7 @@ import { checkEnv, APP_TIMERS } from './run_cloud_checks.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// 1. Which timers: a long one the page starts is un-ref'd; a short one, and any the test starts itself, stay ref'd (a test waiting on its own timer keeps waiting).
+// 1. Which timers: a long one the page starts is un-ref'd; a short timeout, and any timer the test starts itself, stay ref'd (a test waiting on its own timer keeps waiting).
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'app-timers-'));
 try {
   const page = path.join(tmp, 'coral-go', 'pkg', 'frontend', 'static');
@@ -24,6 +24,8 @@ try {
   const keep = t => (made.push(t), t);
   assert.equal(keep(m.later(30000)).hasRef(), false, 'a 30 s timer the page starts does not hold node open');
   assert.equal(keep(m.every(30000)).hasRef(), false, 'nor a 30 s interval');
+  assert.equal(keep(m.every(1000)).hasRef(), false, 'the Teams path Hub join display clock does not hold node open (#27886)');
+  assert.equal(keep(setInterval(() => {}, 1000)).hasRef(), true, "the test's own short interval stays ref'd");
   assert.equal(keep(m.later(LONG_MS)).hasRef(), false, `${LONG_MS} ms is long`);
   assert.equal(keep(m.later(LONG_MS - 1)).hasRef(), true, 'a short page timer stays as it is');
   assert.equal(keep(setTimeout(() => {}, 30000)).hasRef(), true, "the test's own long timer stays ref'd");
@@ -36,8 +38,8 @@ assert.equal(calledFromApp('Error\n    at wrapped (x)\n    at file:///C:/a/coral
 assert.equal(calledFromApp('Error\n    at wrapped (x)\n    at C:\\a\\coral-go\\pkg\\frontend\\static\\render.js:167:1'), true, 'a Windows path');
 assert.equal(calledFromApp('Error\n    at wrapped (x)\n    at file:///a/tests/frontend/x.test.mjs:3:1\n    at file:///a/coral-go/pkg/frontend/static/render.js:1:1'), false, 'only the frame that called counts');
 
-// 2. The real case: a jsdom test that imports render.js (its 30 s module timer) ends in seconds, with and without the runner's NODE_OPTIONS.
-const probe = `import { installDom, importUi } from './helpers/jsdom_env.mjs'; installDom(); await importUi('render'); console.log('imported');`;
+// 2. A real Teams render (render.js's 30 s timeout and Hub join's 1 s interval) ends in seconds with and without the runner's NODE_OPTIONS.
+const probe = `await import('./live_list_compact_ask.test.mjs'); console.log('imported');`; // real desktop Teams render, including its page-owned 1 s Hub join interval (#27886)
 for (const env of [{ ...process.env, NODE_OPTIONS: '' }, checkEnv({ ...process.env, NODE_OPTIONS: '' })]) {
   const start = Date.now();
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { cwd: here, encoding: 'utf8', env, timeout: 25000 });
