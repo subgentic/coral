@@ -14,7 +14,8 @@ const row = (n, o) => Object.assign({ name: 'ag-' + n, session_id: uid(n), agent
     const found = [];
     const check = (ok, msg) => { if (!ok) found.push(msg); };
     const shot = require('./helpers/browser_shot')(Page);
-    const show = async sessions => { await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(sessions)}; T.render.renderLiveSessions(T.state.liveSessions); window.syncMobileAgentList?.(); return true; })()`); await new Promise(r => setTimeout(r, 300)); /* sleep-ok: the list is drawn */ };
+    const show = async sessions => { await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(sessions)}; T.render.renderLiveSessions(T.state.liveSessions); window.syncMobileAgentList?.(); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); await new Promise(r => setTimeout(r, 300)); /* sleep-ok: the list is drawn */ };
     const list = (root = '#live-sessions-list') => ev(`(() => ({ order: [...document.querySelectorAll('${root} .session-group-item')].map(li => ({ name: li.querySelector('.session-label-name')?.textContent.trim(), asleep: li.classList.contains('sleeping'), chip: [...li.querySelectorAll('.chip')].map(c => c.textContent.trim()), mark: li.querySelector('.session-dot')?.getAttribute('aria-label'), wake: (() => { const b = li.querySelector('.session-name-row > .btn[data-mode="wake"]'); return b ? { name: b.getAttribute('aria-label'), display: getComputedStyle(b).display } : null; })() })), summary: [...document.querySelectorAll('${root} .sleeping-summary-row')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()) }))()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });

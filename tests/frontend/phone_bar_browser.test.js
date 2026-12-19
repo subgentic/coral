@@ -42,7 +42,7 @@ const TEAM = `header-${Date.now() % 100000}`;
             for (const [tab, name] of [['agents', 'Agents'], ['skills', 'Skills']]) {
                 await ev(`window.switchNavTab('${tab}'); true`); await settle(200);
                 const host = tab === 'agents' ? '#mobile-agent-list .phone-bar' : '#top-phone-bar';
-                if (tab === 'agents') { assert.equal(await ev(`document.querySelectorAll('.phone-teams-toggle button').length`), 2, 'Teams and Agents replace the title pill'); continue; }
+                if (tab === 'agents') { assert.equal(await ev(`document.querySelectorAll('.phone-teams-toggle button, [data-on-click="phone-teams-mode"]').length`), 0, 'Teams-only has no view mode controls'); continue; }
                 if (tab === 'skills') await waitFor(`!!document.getElementById('phone-library-more')`, 'Skills compact header');
                 const headerAction = tab === 'skills' ? '#phone-library-more' : '.phone-account-btn';
                 await check(tag, name, host, '.phone-menu-btn', '.phone-bar-title', headerAction);

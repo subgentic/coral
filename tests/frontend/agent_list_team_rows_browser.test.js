@@ -50,7 +50,7 @@ const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
             console.log(`${view.name}: a team group of four one-line rows`);
             await load(view);
             assert.equal(await scene(), 4);
-            if (!view.mobile) await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the roster
+            await openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); // #27886: the desktop list is Teams; open the roster
             await waitFor(`document.querySelectorAll(${JSON.stringify(list(view) + ' .board-card-agents li.session-group-item, .desktop-team-agents li.session-group-item')}).length === 4`, `${view.name}: the four team rows`, 4000);
             await openPanel(view);
             const s = await rows(view);

@@ -26,7 +26,9 @@ const { framesJs } = require('./helpers/wait');
                 m.add('nap-task', 'N', 2, { sleeping: true, board_project: 'jump-team', board_is_orchestrator: false, ...task(950) });
                 for (const n of ['nap-1', 'nap-2', 'nap-3', 'beta-tester-codex']) m.add(n, 'N', 2, { sleeping: true, board_project: 'jump-team', board_is_orchestrator: false });
                 T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-            const sync = async () => { await ev(`T.render.renderLiveSessions(T.state.liveSessions), true`); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await ev(framesJs(4)); };
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+            const sync = async () => { await ev(`T.render.renderLiveSessions(T.state.liveSessions), true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await ev(framesJs(4)); };
             await sync();
             const team = mobile ? `${list} .session-team-group:has(> .board-card-header[data-group-name="jump-team"])` : `${list} .desktop-team-row:has(.desktop-team-toggle[data-team="jump-team"])`;
             if (!mobile) await ev(`(() => { const b = document.querySelector('${team} [data-on-click="desktop-team-fold"][aria-expanded="false"]'); if (b) b.click(); return true; })()`); // open only the jump team: its sleeping heading and groups stay as folded as the checks below set them

@@ -23,15 +23,15 @@ const BASE = require('./test_base').BASE;
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(() => { const m = window.__m; m.agents = {}; m.add('Orchestrator', 'O', 2, { board_project: 'atlas', board_is_orchestrator: true }); T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed'); return true; })()`);
-            const host = width === 1280 ? '#live-sessions-list' : '#mobile-agent-list';
-            const action = width === 1280 ? 'desktop-teams-retry' : 'phone-teams-retry';
+            const host = width === 1280 ? '#live-sessions-list' : '#mobile-session-list';
+            const action = 'desktop-teams-retry';
             await waitFor(`!!document.querySelector('${host} [data-on-click="${action}"]')?.getClientRects().length`, width + ' inline load error and Retry', 5000);
             assert.match(await ev(`document.querySelector('${host} [role="alert"]').textContent`), /Could not load team counts/);
             // A background redraw keeps the error without issuing another request.
             await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
             assert.equal(requests.length, 1, width + ': one failed request until Retry');
             await ev(`document.querySelector('${host} [data-on-click="${action}"]').click(); true`);
-            const row = width === 1280 ? '.desktop-team-row' : '.phone-team-row';
+            const row = '.desktop-team-row';
             await waitFor(`!!document.querySelector('${host} ${row}') && !document.querySelector('${host} [data-on-click="${action}"]')`, width + ' team row after Retry');
             assert.equal(requests.length, 2, width + ': Retry makes one request');
             assert.equal(new URL(requests[1]).searchParams.get('retry'), '1');

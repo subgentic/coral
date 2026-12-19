@@ -22,9 +22,9 @@ const PATCH = `(() => {
             await waitFor(`typeof window.switchNavTab === 'function' && !!window.__coralReady`, `${label}: the dashboard`);
             await coralReady(ev, 'startup', 'liveList', 'settings');
             // Task #27667: the team header is the name, the awake count, the icons and the signal line only; the newest message is not on it.
-            await waitFor(`[...document.querySelectorAll('.phone-team-row')].some(e => /remote-team/.test(e.textContent))`, `${label}: the remote team's row`, 10000)
-                .catch(async e => { throw new Error(e.message + ' | rows: ' + await ev(`JSON.stringify([...document.querySelectorAll('.phone-team-row, .desktop-team-row')].map(r => r.textContent.trim().slice(0, 120)))`)); });
-            const row = await ev(`(() => { const r = [...document.querySelectorAll('.phone-team-row')].find(e => /remote-team/.test(e.textContent)); return { text: r.textContent.trim(), summary: !!r.querySelector('.phone-team-summary') }; })()`);
+            await waitFor(`[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].some(e => /remote-team/.test(e.textContent))`, `${label}: the remote team's row`, 10000)
+                .catch(async e => { throw new Error(e.message + ' | rows: ' + await ev(`JSON.stringify([...document.querySelectorAll('#mobile-session-list .desktop-team-row, .desktop-team-row')].map(r => r.textContent.trim().slice(0, 120)))`)); });
+            const row = await ev(`(() => { const r = [...document.querySelectorAll('#mobile-session-list .desktop-team-row')].find(e => /remote-team/.test(e.textContent)); return { text: r.textContent.trim(), summary: !!r.querySelector('.phone-team-summary') }; })()`);
             assert.equal(row.summary, false, `${label}: the team header has no summary line ${JSON.stringify(row)}`);
             assert.ok(!/No messages yet|Merged the checkout fix/.test(row.text), `${label}: the team header does not carry the message preview ${JSON.stringify(row)}`);
         } finally { try { client.close(); } catch {} }

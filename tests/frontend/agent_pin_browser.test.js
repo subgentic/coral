@@ -155,10 +155,10 @@ async function run() {
       await boot(mobile ? 390 : 1280, 900, mobile);
       await ev(`localStorage.setItem('coral-desktop-agent-view','teams'); localStorage.setItem('coral-phone-agents-view','teams'); window.switchNavTab('${mobile ? 'home' : 'agents'}'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); true`);
       await ev(`window.__fixture.find(s=>s.session_id==='${D}').working=false; window.__fixture.find(s=>s.session_id==='${D}').status='task_idle'; window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); true`);
-      const fold = mobile ? '.phone-team-row' : '.desktop-team-fold';
+      const fold = mobile ? '#mobile-session-list .desktop-team-fold' : '#live-sessions-list .desktop-team-fold';
       await until(`!!document.querySelector('${fold}')`, 'A1 team header');
       await ev(`(() => { const b=document.querySelector('${fold}'); if(b.getAttribute('aria-expanded')!=='true') b.click(); return true; })()`);
-      const scope = mobile ? '.phone-team-agents' : '.desktop-team-agents';
+      const scope = mobile ? '#mobile-session-list .desktop-team-agents' : '#live-sessions-list .desktop-team-agents';
       await until(`!!document.querySelector('${scope} [data-session-id="${D}"] .sidebar-kebab-btn')`, 'nested team agent More');
       const menu = await ev(`(async () => { const b=document.querySelector('${scope} [data-session-id="${D}"] .sidebar-kebab-btn'); await window.toggleSidebarKebab(b); return [...b.nextElementSibling.querySelectorAll('.overflow-menu-item')].map(e=>e.textContent.trim()); })()`);
       check('27801 A1 nested team menu has Pin/Unpin at '+(mobile?390:1280), menu.some(t=>t==='Unpin'||t==='Pin to the orchestrator'), JSON.stringify(menu));

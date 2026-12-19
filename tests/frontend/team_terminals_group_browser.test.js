@@ -24,7 +24,7 @@ const sessions = [
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true]]) {
-            const at = String(width), ROW = mobile ? '.phone-team-row' : '.desktop-team-row';
+            const at = String(width), ROW = mobile ? '#mobile-session-list .desktop-team-row' : '#live-sessions-list .desktop-team-row';
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -46,9 +46,9 @@ const sessions = [
                 assert.ok(seen.last, `${at}: Terminals is the last group, after Sleeping (${seen.heads})`);
                 assert.equal(seen.sleepLabel, `Sleeping 1 in ${TEAM}`, `${at}: Sleeping holds the asleep agent only`);
             } else {
-                await ev(`document.querySelector('.phone-team-row').click(); true`); // the row opens and closes the team's agents (the approved Calm Tree list, task #27667); a team agent's row opens the team chat
-                await waitFor(`!!document.querySelector('.phone-team-agents button')`, `${at}: the open team lists its agents`, 5000);
-                await ev(`document.querySelector('.phone-team-agents button').click(); true`);
+                await ev(`document.querySelector('#mobile-session-list .desktop-team-fold').click(); true`); // the row opens and closes the team's agents (the approved Calm Tree list, task #27667); a team agent's row opens the team chat
+                await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-agents .session-group-item')`, `${at}: the open team lists its agents`, 5000);
+                await ev(`document.querySelector('#mobile-session-list .desktop-team-agents .session-group-item').click(); true`);
                 await waitFor(`!!document.querySelector('[data-phone-team-roster]')`, `${at}: the team chat`, 5000);
                 assert.equal(await ev(`document.querySelector('[data-phone-team-roster]').getAttribute('aria-label')`), 'Team roster, 4 agents', `${at}: the roster counts agents, not terminals`);
                 await ev(`document.querySelector('[data-phone-team-roster]').click(); true`);

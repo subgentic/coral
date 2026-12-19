@@ -43,7 +43,7 @@ const BASE = require('./test_base').BASE;
                 if (innerWidth < 640) await (await import(base + 'mobile.js')).syncMobileAgentList();
                 return true;
             })()`);
-            const row = phone ? '.phone-team-row' : '.desktop-team-row';
+            const row = phone ? '#mobile-session-list .desktop-team-row' : '#live-sessions-list .desktop-team-row';
             const read = `(() => Object.fromEntries([...document.querySelectorAll('${row}')].map(r => {
                 const name = ['review-team', 'ask-team'].find(t => r.textContent.includes(t));
                 return [name, {bar: r.classList.contains('needs-you'), words: /needs you/.test(r.textContent)}];
@@ -53,7 +53,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => { const k = T.state.liveSessions.find(s => s.board_project === 'review-team'); return m.teamNeedsCount(k.board_project).value === 1; })`, 'the review file is counted for the team page at ' + width, 5000);
             await waitFor(`${read}['ask-team']?.words`, 'the ask lights its team at ' + width, 5000);
             const rows = await ev(read);
-            assert.deepEqual(rows['ask-team'], {bar: phone, words: true}, 'an unseen question marks the row (the phone keeps its amber mark; the desktop row has no bar, task #27667) at ' + width);
+            assert.deepEqual(rows['ask-team'], {bar: false, words: true}, 'an unseen question marks the row (the shared Teams row has no bar; its Needs you words remain, #28179) at ' + width);
             // Open it (the Needs you list marks it seen): the row stops saying it, no reload.
             await ev(`(async () => { const base = window.__coralStatic || '/static/'; const m = await import(base + 'inbox_sidebar.js'), q = await import(base + 'needs_question_read.js'); for (const r of m.teamBlockedRows('ask-team')) q.markQuestionRead(r); return true; })()`);
             await waitFor(`!${read}['ask-team']?.words`, 'the seen question leaves the row at ' + width, 5000);

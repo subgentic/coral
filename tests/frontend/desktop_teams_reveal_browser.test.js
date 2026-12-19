@@ -93,9 +93,9 @@ const add = `(() => { localStorage.removeItem('coral-phone-agents-view'); const 
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await setTheme(ev, theme);
             await ev(add);
-            await waitFor(`document.querySelectorAll('.phone-team-row').length === 3`, at + 'three team rows', 6000);
-            const phone = await ev(`[...document.querySelectorAll('.phone-team-row')].map(r => r.querySelectorAll('button, svg, .material-icons, .sidebar-kebab-btn').length)`);
-            assert.deepEqual(phone, [0, 0, 0], at + 'phone team rows have no icons ' + JSON.stringify(phone));
+            await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length === 3`, at + 'three team rows', 6000);
+            const phone = await ev(`[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].map(r => [...r.querySelectorAll('.desktop-team-fold,.desktop-team-open-page,.desktop-team-tools > .sidebar-kebab-btn')].filter(b => b.getClientRects().length && b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44).length)`);
+            assert.deepEqual(phone, [3, 3, 3], at + 'phone team rows expose the three named 44px actions ' + JSON.stringify(phone));
             await shot(`desktop-teams-reveal-390-${theme}`);
         }
     } finally { await client.close(); }

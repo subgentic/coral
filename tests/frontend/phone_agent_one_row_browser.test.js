@@ -16,6 +16,7 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev);
         await ev(`document.documentElement.style.fontSize = '${fs}px'; window.__m.add('orchestrator-with-a-long-name', 'A', 12, { sleeping: false, session_id: 'o-id', board_project: 'a-team-with-a-long-name' }); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`(window.__qaState.liveSessions || []).some(s => s.name === 'orchestrator-with-a-long-name')`, 'the agent', 10000);
         await ev(`window.selectLiveSession('orchestrator-with-a-long-name', 'claude', 'o-id', 'local'); true`);
         await waitFor(`document.getElementById('terminal-header-label')?.textContent === 'orchestrator-with-a-long-name' && document.querySelector('.terminal-header').getClientRects().length > 0`, `${w}@${fs}: the agent's header`, 10000);
@@ -76,6 +77,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.getElementById('agent-bar-more').click(); true`);
         // a chat with nothing said yet (the Mobile Beta Tester's server): ⋯ still opens the card
         await ev(`window.__m.add('empty-chat', 'E', 0, { sleeping: false, session_id: 'e-id', board_project: 'a-team' }); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`(window.__qaState.liveSessions || []).some(s => s.name === 'empty-chat')`, '1000: the empty chat agent', 10000);
         await ev(`window.selectLiveSession('empty-chat', 'claude', 'e-id', 'local'); true`);
         await waitFor(`document.getElementById('terminal-header-label')?.textContent === 'empty-chat' && getComputedStyle(document.getElementById('agent-bar-more')).display !== 'none'`, '1000: ⋯ for the empty chat', 10000);

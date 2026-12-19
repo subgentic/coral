@@ -28,6 +28,7 @@ const { connect } = require('./agent_view_harness');
             await waitFor(`document.querySelectorAll('${root} .empty-launch').length===3`, 'the empty list shows its launch cards');
             await ev(`localStorage.removeItem('coral-usage-limit-dismissed');localStorage.setItem('coral-agent-grouping','team');localStorage.setItem('coral-group-by-team','true');true`);
             await ev(`(()=>{const start=performance.now();Date.now=()=>${now.getTime()}+performance.now()-start;T.state.liveSessions=${JSON.stringify(rows)};T.render.renderLiveSessions(T.state.liveSessions);return true})()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             if (!mobile) {
                 await waitFor(`document.querySelectorAll('${root} .desktop-team-fold').length >= 3`, `${width}: the team rows`);
                 await ev(`(() => { while (document.querySelector('${root} .desktop-team-fold[aria-expanded="false"]')) document.querySelector('${root} .desktop-team-fold[aria-expanded="false"]').click(); return true; })()`);

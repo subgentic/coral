@@ -18,8 +18,10 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`(() => { const entry = window.__m.entry.bind(window.__m); window.__m.entry = a => ({ ...entry(a), ...(a.name === 'Orchestrator' ? { waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to run npm test', status: 'Waiting for input' } : a.name === 'Lead Developer' ? { working: true, status: 'Working', summary: 'Refactoring the sidebar rows' } : {}) });
             window.__m.add('Orchestrator', 'O', 4, { sleeping: false, board_project: 'team-a' }); window.__m.add('Lead Developer', 'L', 4, { sleeping: false, board_project: 'team-a' }); window.__m.add('QA Engineer', 'Q', 4, { sleeping: true, board_project: 'team-a' }); window.__m.add('solo', 'S', 4, { sleeping: false }); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await sleep(1200); // sleep-ok: the list draws over frames
         await ev(`Promise.all([import((window.__coralStatic || '/static/') + 'render.js'), import((window.__coralStatic || '/static/') + 'state.js')]).then(([r, st]) => { r.renderLiveSessions(st.state.liveSessions); return true; })`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await ev(`window.switchMobileTab && window.switchMobileTab('agents'); true`);
         await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item[data-session-id]').length >= 3`, 'the phone list', 8000);
         for (const theme of ['dark', 'light']) {

@@ -45,6 +45,7 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
 
         // ── 390: the cards ──
         await open(390, 844, true);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await ev(`(() => { const i = document.querySelector('#mobile-agent-list-bar input[data-box="team"]'); if (i && !i.checked) i.click(); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
         await waitFor(`document.querySelectorAll('#mobile-session-list li.server-group-header').length === 2 && document.querySelectorAll('#mobile-session-list .session-group-item .session-task-line').length >= 3 && document.querySelectorAll('#mobile-session-list .session-group-item .session-avatar').length >= 5`, 'two computers, phone avatars and the task lines', 6000);
         const cards = () => ev(`(() => {

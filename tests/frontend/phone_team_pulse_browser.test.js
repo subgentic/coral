@@ -12,9 +12,9 @@ const { connect } = require('./agent_view_harness');
         await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         await ev(`(async () => { T.state.liveSessions=${JSON.stringify(rows)}; T.render.renderLiveSessions(T.state.liveSessions); await import((window.__coralStatic||'/static/')+'team_activity.js'); const m=await import((window.__coralStatic||'/static/')+'phone_teams.js'); m.syncPhoneTeams(); return true; })()`);
-        await waitFor(`document.querySelectorAll('.phone-team-row').length===7 && !document.querySelector('.phone-team-pulse').textContent.includes('Loading')`, 'seven Teams cards with loaded pulses', 10000);
+        await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length===7 && !document.querySelector('.desktop-team-pulse').textContent.includes('Loading')`, 'seven Teams cards with loaded pulses', 10000);
         await shot('phone-team-pulse-390');
-        const cards = await ev(`(() => Object.fromEntries([...document.querySelectorAll('.phone-team-row')].map(b=>{const p=b.querySelector('.phone-team-pulse'),r=b.getBoundingClientRect();return [b.querySelector('strong').textContent,{text:p.textContent.trim(),working:!!p.querySelector('.pt-working-count'),height:r.height,width:r.width}]})))()`);
+        const cards = await ev(`(() => Object.fromEntries([...document.querySelectorAll('#mobile-session-list .desktop-team-row')].map(b=>{const p=b.querySelector('.desktop-team-pulse'),r=b.getBoundingClientRect();return [b.querySelector('strong').textContent,{text:p.textContent.trim(),working:p.firstElementChild?.classList.contains('pt-working-count') || false,height:r.height,width:r.width}]})))()`);
         // Task #27667 (the approved Calm Tree list): line 2 is the signal only: "N needs you" (an asking member counts), "M working", else "Idle".
         for (const id of ['question-team', 'ready-team', 'permission-team']) {
             assert.match(cards[id].text, /^1 needs you/, id+' says it needs you, whichever member asks');

@@ -16,7 +16,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await Page.navigate({ url: BASE + '/agents' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
-            await waitFor(`!!document.querySelector('.session-group-item .sidebar-kebab-btn')`, at + 'the agent row', 10000);
+            await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+        await waitFor(`!!document.querySelector('.session-group-item .sidebar-kebab-btn')`, at + 'the agent row', 10000);
             await ev(`document.querySelector('.session-group-item .sidebar-kebab-btn').click(); true`);
             await waitFor(`[...document.querySelectorAll('.sidebar-kebab-menu')].some(m => { const c = getComputedStyle(m); return c.display !== 'none' && c.visibility !== 'hidden'; })`, at + 'the menu opens and is placed', 10000); // a menu is display:block but visibility:hidden until kebab_keys.js has loaded and sized it (placeSidebarMenu): measured before that it was whole and unsized (Windows CI, #25203)
             await ev(`(() => { const m = [...document.querySelectorAll('.sidebar-kebab-menu')].find(x => getComputedStyle(x).display !== 'none'); const more = [...m.querySelectorAll('.menu-item')].find(e => e.textContent.trim() === 'More'); if (more) more.click(); return true; })()`);

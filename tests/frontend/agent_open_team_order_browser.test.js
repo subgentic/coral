@@ -31,6 +31,7 @@ const BASE = require('./test_base').BASE;
     window.__orderDraw(0);
     return true;
    })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:width-2,y:790});
    const list=width===390?'#mobile-session-list':'#live-sessions-list';
    // Desktop is always Teams (#27886); phone Agents keeps its grouped list.

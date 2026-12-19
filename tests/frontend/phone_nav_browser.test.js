@@ -91,7 +91,7 @@ const { coralReady } = require('./helpers/wait');
         }
         // Desktop rows may omit lazy phone-card markup entirely after the resize redraw.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
-        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`(() => {
             const nav = document.getElementById('phone-nav');
             if (!nav || getComputedStyle(nav).display !== 'none') return false;

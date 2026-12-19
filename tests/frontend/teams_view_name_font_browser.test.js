@@ -163,24 +163,24 @@ const { framesJs } = require('./helpers/wait');
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;
         })()`);
-        await waitFor(`document.querySelectorAll('.phone-team-row').length === 2 && document.querySelectorAll('.phone-solo-row').length === 1`, 'phone Teams rows rendered', 6000);
-        await waitFor(`!!document.querySelector('.phone-team-row.needs-you')`, 'phone Teams needs-you row rendered', 6000);
+        await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length === 2 && document.querySelectorAll('#mobile-session-list .session-group-item:not(.desktop-team-row .session-group-item)').length === 1`, 'phone Teams rows rendered', 6000);
+        await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-row .pt-needs-inline')`, 'phone Teams needs-you row rendered', 6000);
         await ev(framesJs(4));
         await shot('teams-name-font-phone-390');
 
         const phoneTeams = await ev(`(() => {
             const read = sel => { const e = document.querySelector(sel); const cs = getComputedStyle(e); return { size: cs.fontSize, weight: cs.fontWeight }; };
             return {
-                teamRest: read('.phone-team-row:not(.needs-you) .phone-team-copy strong'),
-                teamNeeds: read('.phone-team-row.needs-you .phone-team-copy strong'),
-                solo: read('.phone-solo-row .phone-team-copy strong'),
+                teamRest: read('#mobile-session-list .desktop-team-row:not(:has(.pt-needs-inline)) .desktop-team-toggle strong'),
+                teamNeeds: read('#mobile-session-list .desktop-team-row:has(.pt-needs-inline) .desktop-team-toggle strong'),
+                solo: read('#mobile-session-list .session-group-item:not(.desktop-team-row .session-group-item) .session-label-name'),
                 noHScroll: document.documentElement.scrollWidth <= innerWidth + 1,
             };
         })()`);
 
-        // Switch to Phone Agents view to compare against agent row names and verify Agents view group header unchanged
-        await ev(`document.querySelector('.phone-teams-toggle [data-mode="agents"]').click(); true`);
-        await waitFor(`document.getElementById('mobile-agent-list')?.dataset.phoneTeams === 'agents' && !!document.querySelector('#mobile-session-list .session-group-item.list-row .session-label') && !!document.querySelector('#mobile-session-list .session-team-group > .board-card-header .group-name-text')`, 'phone Agents view rendered', 6000);
+        // Shared Teams lists retain full cards under each team's fold.
+        await ev(`document.querySelectorAll('#mobile-session-list .desktop-team-fold[aria-expanded="false"]').forEach(b=>b.click()); true`);
+        await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-agents .session-group-item.needs-attention')`, 'phone team cards rendered',6000);
         await ev(framesJs(4));
 
         const phoneAgents = await ev(`(() => {
@@ -188,7 +188,7 @@ const { framesJs } = require('./helpers/wait');
             return {
                 agentRest: read('#mobile-session-list .session-group-item.list-row:not(.needs-attention) .session-label'),
                 agentNeeds: read('#mobile-session-list .session-group-item.list-row.needs-attention .session-label'),
-                agentsGroupHead: read('#mobile-session-list .session-team-group > .board-card-header .group-name-text'),
+                agentsGroupHead: read('#mobile-session-list .desktop-team-toggle strong'),
             };
         })()`);
 

@@ -55,7 +55,7 @@ const BASE = require('./test_base').BASE;
                 if (innerWidth < 640) await (await import(base + 'mobile.js')).syncMobileAgentList();
                 return true;
             })()`);
-            const team = phone ? '.phone-team-row' : '.desktop-team-row';
+            const team = phone ? '#mobile-session-list .desktop-team-row' : '#live-sessions-list .desktop-team-row';
             if (cold) {
                 await waitFor(`[...document.querySelectorAll('${team}')].some(r => r.textContent.includes('hub-team'))`, 'the hub-team row, its question read still held, at ' + at, 8000);
                 const held = await ev(`import((window.__coralStatic || '/static/') + 'import_once.js').then(m => ({loaded: !!m.loadedModule('./inbox_sidebar.js'), group: !!document.querySelector('.desktop-team-needs-head, .phone-team-needs-section')}))`);
@@ -64,20 +64,19 @@ const BASE = require('./test_base').BASE;
             }
             await waitFor(`[...document.querySelectorAll('${team}')].some(r => r.textContent.includes('hub-team') && /2 needs you/.test(r.textContent))`, 'hub-team says 2 needs you at ' + at, 8000);
             // open the team's agents
-            if (phone) await ev(`(() => { const b = [...document.querySelectorAll('.phone-team-row')].find(r => r.textContent.includes('hub-team')); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
-            else await ev(`(() => { const b = [...document.querySelectorAll('.desktop-team-row')].find(r => r.textContent.includes('hub-team')).querySelector('.desktop-team-fold'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
-            const agents = phone ? '.phone-team-agents' : '.desktop-team-agents';
+            await ev(`(() => { const b = [...document.querySelectorAll('${team}')].find(r => r.textContent.includes('hub-team')).querySelector('.desktop-team-fold'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+            const agents = phone ? '#mobile-session-list .desktop-team-agents' : '#live-sessions-list .desktop-team-agents';
             await waitFor(`!!document.querySelector('${agents}') && document.querySelector('${agents}').textContent.includes('QA')`, "the team's agents at " + width, 8000);
             // the agents' list in order: a heading is one entry, an agent row is its name and its line
             const read = await ev(`(() => {
                 const box = document.querySelector('${agents}'), out = [];
-                const rows = ${phone ? `box.querySelectorAll('.phone-teams-section, .phone-team-sheet-agent')` : `box.querySelectorAll(':scope > li')`};
+                const rows = box.querySelectorAll(':scope > li');
                 for (const r of rows) {
-                    const head = ${phone ? `r.classList.contains('phone-teams-section')` : `r.classList.contains('status-sub') || r.classList.contains('sleeping-summary-row')`};
+                    const head = r.classList.contains('status-sub') || r.classList.contains('sleeping-summary-row');
                     if (head) { out.push({head: r.textContent.replace(/\\s+/g, ' ').trim()}); continue; }
                     if (!r.getClientRects().length) continue;
-                    const name = ${phone ? `r.querySelector('strong')?.textContent.trim()` : `(r.querySelector('.session-label') || r).textContent.trim()`};
-                    const need = r.querySelector(${phone ? `'.phone-team-need-line'` : `'.session-need-line'`});
+                    const name = (r.querySelector('.session-label-name') || r).textContent.trim();
+                    const need = r.querySelector('.session-need-line');
                     out.push({name, need: need ? need.textContent.trim() : '', task: r.querySelector('.task-id-link')?.dataset.task || ''});
                 }
                 return out;
@@ -96,7 +95,7 @@ const BASE = require('./test_base').BASE;
             assert.match(byName['Sleeper'], /Merge the Hub branch\?/, `Sleeper's line is its question at ${width}`);
             assert.equal(read.filter(x => x.name === 'Lead Dev').length, 1, `Lead Dev is listed once (not again under On a task) at ${width}`);
             assert.ok(read.some(x => x.name === 'QA' && !x.need), `QA stays in the groups below, with no need line, at ${width}`);
-            if (!phone) { // a row in Needs you keeps its task line, as it has under On a task (task #27984, Frontend Dev: task #412's link went when it moved to Needs you)
+            { // a row in Needs you keeps its task line, as it has under On a task (task #27984, Frontend Dev: task #412's link went when it moved to Needs you)
                 assert.equal(read.find(x => x.name === 'QA')?.task, '102', `QA's row below shows its task link (Show task is on) at ${width}: ${JSON.stringify(read)}`);
                 assert.equal(group.find(x => x.name.replace(/\s+/g, ' ') === 'Lead Dev')?.task, '101', `Lead Dev's row in Needs you keeps its task link, #101 at ${width}: ${JSON.stringify(read)}`);
             }

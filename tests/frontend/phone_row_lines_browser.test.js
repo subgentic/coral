@@ -18,6 +18,7 @@ const { connect } = require('./agent_view_harness');
         const draw = async (summary, model) => {
             await ev(`try { localStorage.setItem('coral-show-summary', '${summary}'); localStorage.setItem('coral-show-model', '${model}'); } catch (e) {} true`);
             await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); const m = await import((window.__coralStatic || '/static/') + 'mobile.js'); m.syncMobileAgentList(); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length === 2`, 'the rows', 6000);
             return ev(`(() => { const rows = [...document.querySelectorAll('#mobile-session-list .session-group-item')]; const de = document.documentElement;
                 const left = e => e ? Math.round(e.getBoundingClientRect().left * 10) / 10 : null;

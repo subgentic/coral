@@ -50,14 +50,14 @@ const BASE = require('./test_base').BASE;
                 await shot('1280-member-jump');
                 if (!jump.visible || !jump.inside) problems.push('1280: jump does not reveal and scroll the member: ' + JSON.stringify(jump));
             } else {
-                await waitFor(`document.querySelector('.phone-team-needs-text')?.textContent === '1 needs you'`, 'phone attention count');
-                const text = await ev(`document.querySelector('.phone-team-row').textContent`); // the row says "1 needs you" on its top line (task #26888), then the counts
-                if (!/1 needs you.*4 working/.test(text)) problems.push('390: phone signal line names what needs you and what is working: ' + text);
+                await waitFor(`document.querySelector('#mobile-session-list .pt-needs-inline')?.textContent === '1 needs you'`, 'phone attention count');
+                const text = await ev(`document.querySelector('#mobile-session-list .desktop-team-row').textContent`); // the row says "1 needs you" on its top line (task #26888), then the counts
+                if (!/1 needs you.*4 on a task/.test(text)) problems.push('390: phone signal line names what needs you and what is working: ' + text);
                 await shot('390-team-counts');
-                await ev(`(() => { const r = document.querySelector('.phone-team-row'); if (r.getAttribute('aria-expanded') !== 'true') r.click(); return true; })()`);
-                await waitFor(`!!document.querySelector('.phone-team-agents .phone-team-sheet-agent')`, 'the name opens the agents');
+                await ev(`(() => { const r = document.querySelector('#mobile-session-list .desktop-team-fold'); if (r.getAttribute('aria-expanded') !== 'true') r.click(); return true; })()`);
+                await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-agents .session-group-item')`, 'the name opens the agents');
                 // the Needs you group comes first (task #27984), so the first row is not the Orchestrator: open the Orchestrator, whose chat carries the team identity
-                await ev(`[...document.querySelectorAll('.phone-team-agents .phone-team-sheet-agent')].find(b => /Orchestrator/.test(b.textContent)).click(); true`);
+                await ev(`[...document.querySelectorAll('#mobile-session-list .desktop-team-agents .session-group-item')].find(b => /Orchestrator/.test(b.textContent)).click(); true`);
                 await waitFor(`!!document.querySelector('#phone-team-chat-identity')?.getClientRects().length`, 'phone team identity'); await ev(framesJs(4));
                 const v = await ev(`(() => { const e = document.querySelector('#phone-team-chat-identity strong'), b = e.getBoundingClientRect(); return { name: e.textContent, width: b.width, clipped: e.scrollWidth > e.clientWidth + 1, counts: document.querySelector('#phone-team-chat-identity small').textContent, sideways: document.documentElement.scrollWidth > innerWidth }; })()`);
                 measurements.push({ viewport: width, ...v });

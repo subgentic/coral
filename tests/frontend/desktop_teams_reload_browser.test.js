@@ -25,8 +25,8 @@ const shot = Page => require('./helpers/browser_shot')(Page);
      await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-row').length === 3`, `${width}, ${load}: three team rows are drawn`);
      await waitFor(`!!document.querySelector('#live-sessions-list')?.getClientRects().length && [...document.querySelectorAll('#live-sessions-list .desktop-team-row')].every(r => r.getClientRects().length)`, `${width}, ${load}: the Teams list and its rows are visible, not inside a shut section`, 4000);
     } else {
-     await waitFor(`[...document.querySelectorAll('.phone-team-row')].filter(r => r.getClientRects().length).length === 3`, `${width}, ${load}: the phone's own Teams list shows the three teams (no desktop Teams on a phone, task #26217)`, 4000);
-     assert.equal(await ev(`document.querySelectorAll('.desktop-team-row').length`), 0, `${width}: no desktop team rows on a phone`);
+     await waitFor(`[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].filter(r => r.getClientRects().length).length === 3`, `${width}, ${load}: the shared Teams list shows the three teams on phone`, 4000);
+     assert.equal(await ev(`document.querySelectorAll('#mobile-session-list .phone-team-row').length`), 0, `${width}: no legacy phone team rows`);
     }
     const sec = `document.querySelector('[data-section="live-sessions"]')`;
     await waitFor(`!${sec}.classList.contains('collapsed')`, `${width}, ${load}: the Agents section is open`, 4000);

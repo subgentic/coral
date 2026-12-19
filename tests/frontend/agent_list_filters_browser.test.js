@@ -43,6 +43,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
                 ws.handleCoralMessage({ type: 'coral_update', servers: ${hub ? "[{ id: 'local', label: 'here', status: 'online' }, { id: 's1', label: 'box-one', status: 'online' }]" : '[]'}, sessions: ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))} });
                 render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions);
                 return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         };
         const ids = () => ev(`[...document.querySelectorAll('#mobile-session-list li.session-group-item[data-session-id]')].map(li => li.dataset.sessionId)`);
         const count = () => ev(`(document.querySelector('#mobile-agent-list-bar .list-bar-count, #mobile-agent-list-bar .list-bar-count') || {}).textContent`);
@@ -64,6 +65,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         console.log('1. The bar under the search box: 30 agents, no filter, the list\'s own order');
         await open(700, true, false);
         await ev(`for (const [k, v] of Object.entries(${JSON.stringify(sleepKeys)})) localStorage.setItem(k, v); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length === 30`, 'the list with its 30 agents', 8000);
         assert.equal(await ev(`document.getElementById('mobile-agent-list-bar').childElementCount`), 0, 'the filter bar is not drawn while the Display panel stays shut (#4995)');
         assert.equal(await badge(), ''); assert.deepEqual(await chips(), []); assert.equal(await noSummary(), true, 'no summary line under the search, ever');
@@ -96,6 +98,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await waitFor(`document.querySelector('#mobile-agent-list-bar .list-bar-live').textContent === ${JSON.stringify(`${byState('asleep').length} of 30 agents`)}`, 'the region says the count after the last filter change', { timeout: 4000 });
         await ev(`window.__live = 0; new MutationObserver(m => { window.__live += m.length; }).observe(document.querySelector('#mobile-agent-list-bar .list-bar-live'), { childList: true, characterData: true, subtree: true });
             window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await settle();
         assert.equal(await ev(`window.__live`), 0, 'a redraw of the list without a change by the person is not announced again');
         await shot('agent-list-filters-open-desktop');
@@ -183,6 +186,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await open(700, true, true);
         await toggleBtn();
         await ev(`for (const [k, v] of Object.entries(${JSON.stringify(sleepKeys)})) localStorage.setItem(k, v); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`document.querySelector('#mobile-agent-list-bar .list-bar-count') && document.querySelector('#mobile-agent-list-bar .list-bar-count').textContent === '30 agents'`, 'the hub bar', 8000);
         assert.equal(await ev(`getComputedStyle(document.querySelector('#mobile-agent-list-bar #alm-machine').closest('label')).display`) !== 'none', true, 'the Machine field shows on a hub');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar #alm-machine option')].map(o => o.value)`), ['', 'local', 's1']);
@@ -198,6 +202,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         console.log('10. A phone: the same expander in the Agents page\'s header, at touch size');
         await open(390, true, false);
         await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`!!document.querySelector('.mobile-list-header [data-display-button]') && !!document.getElementById('mobile-agent-list-bar')`, 'the phone header', 8000);
         assert.equal(await ev(`document.getElementById('mobile-agent-list-bar').childElementCount`), 0, 'the phone\'s bar is not drawn either until the panel opens');
         assert.equal(await panelOpen('phone'), false); await toggleBtn('phone'); assert.equal(await panelOpen('phone'), true);
@@ -217,6 +222,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await open(700, true, false);
         await ev(`(() => { const st = document.createElement('style'); st.textContent = 'html{font-size:200% !important}'; document.head.appendChild(st); })()`);
         await ev(`for (const [k, v] of Object.entries(${JSON.stringify(sleepKeys)})) localStorage.setItem(k, v); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await toggleBtn(); // the bar is drawn as the panel opens (#4995)
         await waitFor(`!!document.querySelector('#mobile-agent-list-bar #alm-state')`, 'the bar at 200%', 8000);
         await set('#alm-state', 'needs_input'); await set('#alm-board', 'team-a');

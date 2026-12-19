@@ -50,11 +50,11 @@ const { connect } = require('./agent_view_harness');
             const words = await ev(`(() => { const i = T.render.sessionStateInfo(${JSON.stringify(ROWS[0])}); return { key: i.key, label: i.label, attention: i.attention, dot: i.dot }; })()`);
             assert.deepEqual(words, { key: 'turn_failed', label: 'Last turn failed: rate limit', attention: true, dot: 'stuck' }, `${label}: one resolver says it for every surface`);
             if (mobile) { // the phone's Teams home lists a solo agent as a card: it says so where Ready would be, and the card is the size of any other (task #26727)
-                const card = id => `(() => { const b = document.querySelector('.phone-solo-row[data-session-id="${id}"]'); if (!b) return null; const q = b.getBoundingClientRect(); return { pulse: b.querySelector('.phone-team-pulse').textContent.trim(), h: Math.round(q.height), w: Math.round(q.width) }; })()`;
-                await waitFor(`!!document.querySelector('.phone-solo-row[data-session-id="f6"]')`, `${label}: the phone's solo cards`, 6000);
+                const card = id => `(() => { const b = document.querySelector('#mobile-session-list .session-group-item[data-session-id="${id}"]'); if (!b) return null; const q = b.getBoundingClientRect(); return { pulse: b.querySelector('.session-status-line').textContent.trim(), h: Math.round(q.height), w: Math.round(q.width) }; })()`;
+                await waitFor(`!!document.querySelector('#mobile-session-list .session-group-item[data-session-id="f6"]')`, `${label}: the phone's solo cards`, 6000);
                 const [c1, c2, c6] = [await ev(card('f1')), await ev(card('f2')), await ev(card('f6'))];
-                assert.match(c1.pulse, /^! Last turn failed: rate limit · claude$/, `${label}: the solo card says the turn failed, not Ready: ${JSON.stringify(c1)}`);
-                assert.match(c2.pulse, /^! Last turn failed: HTTP 529/, `${label}: and which error: ${JSON.stringify(c2)}`);
+                assert.match(c1.pulse, /^Last turn failed: rate limit$/, `${label}: the solo card says the turn failed, not Ready: ${JSON.stringify(c1)}`);
+                assert.match(c2.pulse, /^Last turn failed: HTTP 529/, `${label}: and which error: ${JSON.stringify(c2)}`);
                 assert.match(c6.pulse, /^Ready/, `${label}: a fine agent is still Ready: ${JSON.stringify(c6)}`);
                 assert.deepEqual([c1.h, c1.w], [c6.h, c6.w], `${label}: the failed card is the size of any other`);
             }

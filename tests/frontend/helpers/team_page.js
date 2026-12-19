@@ -68,17 +68,8 @@ async function openTeam(ev, waitFor, team) {
         await goTab(ev, ms => new Promise(resolve => setTimeout(resolve, ms)), 'Goals');
         return;
     }
-    // Teams mode: the team row's icon opens the Team page.
-    const teamsMode = await ev(`innerWidth < 640 && document.getElementById('mobile-agent-list')?.dataset.phoneTeams === 'teams'`);
-    if (teamsMode) {
-        await waitFor(`[...document.querySelectorAll('.phone-team-row')].some(b => b.querySelector('strong')?.textContent === ${JSON.stringify(team)})`, 'the phone team card', 8000);
-        await ev(`([...document.querySelectorAll('.phone-team-row')].find(b => b.querySelector('strong')?.textContent === ${JSON.stringify(team)})).closest('.phone-team-line').querySelector('.phone-team-open-page').click(); true`); // the row's icon opens the Team page (task #27667: the name only opens the agents)
-        await waitFor(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`, 'the full Team page', 6000);
-        await goTab(ev, ms => new Promise(resolve => setTimeout(resolve, ms)), 'Goals');
-        return;
-    }
-    // The desktop list is Teams and Projects (#27886, no Agents view): a team's page opens from the row's "Open <team> team page" button (also the first item of its menu).
-    await ev(`(() => { const side = window.__tp.sidebar() || document; const vis = [...side.querySelectorAll('button, a, [role=button]')].filter(window.__na.vis); const b = vis.find(x => window.__na.name(x) === ${JSON.stringify('Open ' + team + ' team page')}) || vis.find(x => window.__na.name(x).replace(/^Open team\\s+/i, '').startsWith(${JSON.stringify(team)}) && !/^(Collapse|Expand)/i.test(window.__na.name(x))); /* the phone's Agents view keeps its team card names */ if (!b) return false; b.click(); return true; })()`);
+    // Both lists are Teams and Projects (#27886, #28179): a team's page opens from the row's "Open <team> team page" button (also the first item of its menu).
+    await ev(`(() => { const side = window.__tp.sidebar() || document; const vis = [...side.querySelectorAll('button, a, [role=button]')].filter(window.__na.vis); const b = vis.find(x => window.__na.name(x) === ${JSON.stringify('Open ' + team + ' team page')}) || vis.find(x => window.__na.name(x).replace(/^Open team\\s+/i, '').startsWith(${JSON.stringify(team)}) && !/^(Collapse|Expand)/i.test(window.__na.name(x))); if (!b) return false; b.click(); return true; })()`);
     await waitFor(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`, `the team page of ${team} (a main region with the team's h1)`, 6000);
     await panelDrawn(ev); // (its first tab, Goals, is a lazy page too: #19761)
 }

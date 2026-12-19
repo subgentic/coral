@@ -51,6 +51,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await coralReady();
             await ev(`(async () => { for (const c of ['hello team', 'a longer second message with some words']) await fetch('/api/board/${board}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'pl', as: 'QA', content: c }) });
                 localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('phone-bot-with-a-long-name', 'A', 8, { sleeping: false, board_project: '${board}' }); window.__m.add('second-bot', 'B', 5, { sleeping: true }); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await settle(900);
             tag = String(w);
             // The amber 'something waits' dot sits 3 px outside the menu icon's box (#9829); with the icon clipping it the scan saw 'span.material-icons 21>18 menu' whenever an Inbox item waited at that moment (#14933). Force the dot on, so the scan always covers it.
@@ -96,7 +97,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await coralReady();
             const now = new Date().toISOString();
-            await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('phone-bot-with-a-long-name', 'A', 8, { sleeping: false }); window.__m.add('sleepy-bot', 'B', 5, { sleeping: true }); window.__m.add('archived-bot', 'C', 3, { archived: true }); true`); await settle(900);
+            await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('phone-bot-with-a-long-name', 'A', 8, { sleeping: false }); window.__m.add('sleepy-bot', 'B', 5, { sleeping: true }); window.__m.add('archived-bot', 'C', 3, { archived: true }); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); await settle(900);
             tag = '375 extra';
             await ev(`window.selectLiveSession('sleepy-bot', 'claude', 'sleepy-bot-id', 'local'); true`); await settle(1500);
             await scan('sleeping agent (wake bar)');
@@ -150,7 +152,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
             // 200 percent page zoom on a 390 px phone is a 195 px wide page: a probe of how far the layout holds
             await Emulation.setDeviceMetricsOverride({ width: 195, height: 422, deviceScaleFactor: 2, mobile: true });
             tag = '195 (390 px at 200% zoom)';
-            await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`); await settle(800);
+            await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); await settle(800);
             await ev(`window.selectLiveSession('', '', '', 'local'); true`).catch(() => {});
             await scan('home / agents list');
             await ev(`window.selectLiveSession('phone-bot-with-a-long-name', 'claude', 'phone-bot-with-a-long-name-id', 'local'); true`); await settle(1500);
