@@ -289,15 +289,48 @@ const FOREIGN = '.amd-pm, [contenteditable]';
 const foreign = el => !!el.closest(FOREIGN);
 const OWN = new Set(['data-kids', 'data-deep']); // what this module writes: never a reason to flag again
 export function flagElement(fam, el) { if (!foreign(el)) flagNames(fam, el); }
+// Whether a `:scope > a > b` name can turn for a change at these targets: the chain reads the elements n levels down along a path whose elements match its compounds, so a change turns it only
+// on such a path and above its end (at its end too for :empty and position rules, which read the target's own children). A chain with a descendant or sibling step, or a :has, is not narrowed.
+const chains = new Map();
+const chainOf = sel => {
+    let c = chains.get(sel); if (c !== undefined) return c;
+    const parts = []; let d = 0, cur = '';
+    for (const ch of sel.trim()) { if (ch === '(' || ch === '[') d++; else if (ch === ')' || ch === ']') d--; if (!d && ch === '>') { parts.push(cur.trim()); cur = ''; } else { if (!d && (ch === '~' || ch === '+')) { chains.set(sel, null); return null; } cur += ch; } }
+    parts.push(cur.trim());
+    c = parts.some(p => !p || /\s/.test(p.replace(/\([^)]*\)|\[[^\]]*\]/g, ''))) ? null : parts; chains.set(sel, c); return c;
+};
+const nearEnough = (sel, el, targets) => {
+    const chain = chainOf(sel);
+    if (!targets || !chain || testOf(sel).always) return true; // a :has or a sibling rule reads past its chain
+    const pos = testOf(sel).pos;
+    return targets.some(t => {
+        const path = []; for (let n = t; n && n !== el; n = n.parentElement) path.unshift(n);
+        if (!path.length) return t === el; // the element itself: its children came or went
+        if (path[0].parentElement !== el || path.length > (pos ? chain.length : chain.length - 1)) return false;
+        try { return path.every((n, i) => n.matches(i === chain.length - 1 ? without(chain[i]) : chain[i])); } catch { return true; }
+    });
+};
 // affected(sel), when given, says which selectors a change can have turned; every other name keeps what the element has now (task #27652: a goal row's error line removed
 // under .ir-list ran all of F3's 20 descendant searches over the 312-row list, 10 ms at CPU x4, twice on each Goals read)
-function flagNames(fam, el, affected) {
+// change, with affected: the added and removed elements and their targets. A list of 312 goals is searched only where the change can turn a name (task #27988: a refresh that rewrote
+// one goal's row ran F3's searches over the whole list, about 4 ms each at CPU x4, every Goals read): a `:scope > a > b` name only for a change no deeper than its chain, and a
+// descendant name that cannot hang on position or siblings only in the added nodes when it was off (an addition elsewhere cannot make a match) and not at all when it was on and
+// nothing removed was of it (an addition cannot end a match).
+function flagNames(fam, el, affected, change) {
     const kids = [], deep = [];
     const had = affected && new Set([...(el.getAttribute('data-kids') || '').split(' '), ...(el.getAttribute('data-deep') || '').split(' ')]);
     for (const f of FAMILIES) {
         if (f !== fam && !el.matches(f.at)) continue; // an element in two families gets both families' names
-        for (const [name, sel] of Object.entries(f.kids)) { if (affected && !affected(sel)) { if (had.has(name)) kids.push(name); continue; } try { if (el.querySelector(':scope > ' + sel)) kids.push(name); } catch { /* a selector this browser cannot read */ } }
-        for (const [name, sel] of Object.entries(f.deep)) { if (affected && !affected(sel)) { if (had.has(name)) deep.push(name); continue; } try { if (el.querySelector(sel)) deep.push(name); } catch { /* as above */ } }
+        for (const [name, sel] of Object.entries(f.kids)) { if (affected && (!affected(sel) || !nearEnough(sel, el, change?.targets))) { if (had.has(name)) kids.push(name); continue; } try { if (el.querySelector(':scope > ' + sel)) kids.push(name); } catch { /* a selector this browser cannot read */ } }
+        for (const [name, sel] of Object.entries(f.deep)) {
+            if (affected && !affected(sel)) { if (had.has(name)) deep.push(name); continue; }
+            const plain = change && !testOf(sel).pos && !testOf(sel).always;
+            try {
+                if (plain && !had.has(name)) { if (change.added.some(n => n.isConnected && el.contains(n) && (n.matches(sel) || n.querySelector(sel)))) deep.push(name); }
+                else if (plain && !change.removed.some(n => testOf(sel).keys.some(k => hits(n, k)))) deep.push(name);
+                else if (el.querySelector(sel)) deep.push(name);
+            } catch { /* as above */ }
+        }
     }
     put(el, 'data-kids', kids); put(el, 'data-deep', deep);
 }
@@ -351,14 +384,16 @@ function watchRoot(fam, root) {
             if (t && foreign(t)) continue;
             const nodes = r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].filter(n => n.nodeType === 1) : null; // text nodes count only for their parent's :empty (the target)
             for (let a = t && t.closest(fam.at); a; a = a.parentElement && a.parentElement.closest(fam.at)) {
-                if (!changes.has(a)) changes.set(a, { nodes: [], targets: [] });
+                if (!changes.has(a)) changes.set(a, { nodes: [], added: [], removed: [], targets: [] });
                 const c = changes.get(a); if (!c) continue;
                 if (!nodes) { changes.set(a, null); continue; }
                 c.nodes.push(...nodes); if (t) c.targets.push(t);
+                for (const n of r.addedNodes) if (n.nodeType === 1) c.added.push(n);
+                for (const n of r.removedNodes) if (n.nodeType === 1) c.removed.push(n);
             }
             // an added node is flagged by the page's own observer below (scan: every family, the whole added tree), not here a second time (task #27105: a Needs you redraw of 230 rows flagged each row twice)
         }
-        for (const [a, c] of changes) if (!foreign(a)) flagNames(fam, a, c && affectedBy(c.nodes, c.targets));
+        for (const [a, c] of changes) if (!foreign(a)) flagNames(fam, a, c && affectedBy(c.nodes, c.targets), c);
     }).observe(root, fam.attrs ? { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: fam.attrs } : { childList: true, subtree: true, attributes: true, attributeOldValue: true }); // a page-level family (body) hears only the attributes its selectors read (task #25535)
 }
 /** Several families can match one element: each has its own names, and an element's two attributes are the union of what its families set (flagNames). Each family watches the element from its root. */
