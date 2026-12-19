@@ -14,9 +14,9 @@
  .desktop-teams-list > .session-group-header > :is(.folder-copy-btn, .group-kebab) { align-self: flex-start; } .desktop-teams-list > .session-group-header > .folder-copy-btn { margin-top: -4px; } /* the copy and ⋯ icons on the name and chevron's line, as a team row's (the Operator on task #26838) */
  .desktop-teams-list .desktop-teams-section { display: flex; justify-content: space-between; gap: 6px; padding: 16px 8px 4px; color: var(--text-muted); font-size: var(--fs-sm); }
  .desktop-teams-section strong { text-transform: uppercase; font-size: var(--fs-sm); }
-/* Task #27667 (the approved Calm Tree list, A1): one hairline between teams, no left bar, no tint, no dot; a header of two lines. */
+/* Task #27667 (the approved Calm Tree list, A1), with no line between teams since task #27890: no left bar, no tint, no dot; a header of two lines. */
  .desktop-teams-list .desktop-team-row { display: block; margin: 0; padding: 0; border-radius: 0; }
- .desktop-teams-list .desktop-team-row + .desktop-team-row { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+ .desktop-teams-list .desktop-team-row + .desktop-team-row { margin-top: 8px; padding-top: 6px; } /* no line between teams (task #27890, the approved #27880 preview) */
  .desktop-team-agents { padding: 0; margin: 2px 0 0; list-style: none; }
  .pt-needs-inline { font-weight: var(--fw-strong); color: var(--warning-text); }
  .pt-working-count { color: var(--working, var(--accent)); font-weight: var(--fw-strong); }
@@ -69,7 +69,9 @@
  /* A folded team that holds the selected agent shows that agent's blue edge on its header, the selected row being hidden; the header stays flat (#27802) (task #27870 R2) */
  #live-sessions-list .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line { position: relative; }
  #live-sessions-list .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
- #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) { margin: 5px 0 0; padding: 0; border-top: 1px solid var(--border-subtle, var(--border)); }
+ #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) { margin: 5px 0 0; padding: 0; }
+ /* a smaller status mark on the desktop Teams list (task #27890, team and Projects rows alike): 7 px, on the 9 px mark's centre */
+ #live-sessions-list.desktop-teams-list .session-group-item .session-dot[class*="mk-"] { left: calc(var(--sb-dot) + 1px); top: 13px; width: 7px; height: 7px; }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle { gap: 6px; padding: 7px 8px 4px 10px; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle:hover { color: var(--text-primary); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .session-group-count { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); opacity: .85; font-variant-numeric: tabular-nums; }
