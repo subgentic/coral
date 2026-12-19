@@ -11,7 +11,7 @@ export async function check(type, signin, recheck) {
     } catch { return null; }
 }
 
-/** What this computer can run: { kind: 'ready', type, found: [types] } | { kind: 'signin', type } | { kind: 'none', commands, urls, notes, installNotes } | { kind: 'unknown' }. A check that could not be made never blocks the launch.
+/** What this computer can run: { kind: 'ready', type, found: [types], signedOut: [types] } | { kind: 'signin', type } | { kind: 'none', commands, urls, notes, installNotes } | { kind: 'unknown' }. A check that could not be made never blocks the launch.
  *  The providers are asked side by side, each its sign-in check right after its own found answer (task #24509, beta walk #24473: one after another, a slow sign-in check held "Looking for…" 6.3 s).
  *  onReady, when given, hears { kind: 'ready', type, found } as soon as one provider is ready, and again as more are, before the slowest has answered. */
 export async function detect(recheck = false, types = TYPES, preferred = '', onReady = null) {
@@ -32,7 +32,7 @@ export async function detect(recheck = false, types = TYPES, preferred = '', onR
     };
     await Promise.all(types.map(one));
     const found = readyNow(), signedOut = types.filter((t, i) => states[i] === 'signedout');
-    if (found.length) return { kind: 'ready', type: found[0], found, paths };
+    if (found.length) return { kind: 'ready', type: found[0], found, paths, signedOut }; // signedOut: installed and not signed in, so the card names them beside the ready ones (task #27973)
     if (signedOut.length) return { kind: 'signin', type: signedOut[0], signedOut };
     return states.every(x => x === 'unknown') ? { kind: 'unknown' } : { kind: 'none', commands, urls, notes, installNotes };
 }

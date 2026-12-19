@@ -125,11 +125,14 @@ async function acknowledge() {
     } catch { return 'Coral did not answer. Nothing was launched.'; }
 }
 
-/** Before Launch, on Codex only: Auto lets it use the network (task #24500, the Codex beta walk #24156; the words of the Mode line after the click, task #24480). */
-const CODEX_AUTO = 'Auto: the team works inside its folder without asking you, and can use the network.';
+/** Before Launch, on Codex only: what Auto is for Codex (task #24500, the Codex beta walk #24156; the words of the Mode line after the click, task #24480). Coral starts Codex's Auto with no sandbox
+ *  and no approvals, so it is Full access, as the agent's chip and permission_flags.js's CODEX_AUTO_DESCRIPTION say (the Operator's decision, task #26030); never "inside its folder" (task #27973). */
+const CODEX_AUTO = 'Auto, which for Codex is Full access: no sandbox and no approvals, so it can change files outside its folder and use the network.';
 /** The card has no model choice (no second picker, task #27946): it says the team runs on the provider's default model and links to New team, whose Run settings choose one. */
 export function openNewTeam() { window.showLaunchModal?.(); window._selectLaunchType?.('team'); }
 const modelLine = () => { const p = el('p', 'first-team-note first-team-model', `The team runs on ${label(view.type)}'s default model. To choose another, use `); const b = button('New team', 'first-team-link', openNewTeam); b.setAttribute('aria-label', 'Open New team to choose the model'); p.append(b, '.'); return [p]; };
+/** A provider that is installed and not signed in, beside the ready ones: named with its own sign-in, not left out of "found" (task #27973, walk #27970: Setup said Claude Code was installed). */
+const signedOutLines = () => (view.signedOut || []).filter(t => !view.found.includes(t)).map(t => { const p = el('p', 'first-team-note first-team-signedout', `${label(t)} is installed but not signed in. `); p.append(button(`Sign in to ${label(t)}`, 'first-team-link', () => signIn(t)), '.'); return p; });
 const codexLine = () => (view.type === 'codex' ? [el('p', 'first-team-note first-team-codex-auto', `Codex starts in ${CODEX_AUTO}`)] : []);
 const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
 
@@ -146,7 +149,7 @@ function drawChoice() {
         const where = view.found.filter(t => view.paths?.[t]).map(t => `${label(t)}: ${view.paths[t]}`); // where each is, as the check found it (task #24693)
         const details = el('details', 'first-team-programs');
         details.append(el('summary', null, 'Agent program details'), el('p', 'first-team-note first-team-paths', where.join('\n')));
-        actions.append(go); host.append(live, ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...modelLine(), ...codexLine(), note(), ...noticeLine());
+        actions.append(go); host.append(live, ...signedOutLines(), ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...modelLine(), ...codexLine(), note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());
