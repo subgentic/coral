@@ -943,6 +943,7 @@ func parseAgentScreen(agentType, text string) (promptScreen, bool) {
 	}
 	if ok {
 		markApprovalKinds(agentType, text, &s)
+		markPermissionKind(&s)
 		if agentType == at.Claude {
 			markFolderTrust(text, &s)
 		}
@@ -1540,6 +1541,23 @@ func markApprovalKinds(agentType, screenText string, s *promptScreen) {
 		case allowLabel.MatchString(strings.TrimSpace(s.Options[i].Label)):
 			s.Options[i].Kind = "allow_always" // the other Yes rows (don't ask again, always allow, switch mode): they last past this one answer
 		}
+	}
+}
+
+// markPermissionKind says a recognised approval or a trust dialog is one (Kind "approval") where the parse gave no kind, so the card is headed Permission needed from the first screen read, before the
+// row's waiting flag comes, and stays so if the flag goes while the dialog is still drawn (task #28052: agy's "Do you trust the contents of this project?" card flipped Needs your input -> Permission needed -> back).
+func markPermissionKind(s *promptScreen) {
+	if s.Kind != "" {
+		return
+	}
+	for _, o := range s.Options {
+		if o.Kind == "allow_once" || o.Kind == "allow_always" || o.Kind == "reject" {
+			s.Kind = promptKindApproval
+			return
+		}
+	}
+	if trustDialogOf(*s) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(s.Question)), "do you trust the ") {
+		s.Kind = promptKindApproval
 	}
 }
 

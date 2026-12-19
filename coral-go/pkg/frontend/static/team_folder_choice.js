@@ -35,7 +35,7 @@ function paint() {
     const hint = document.getElementById('team-where-hint'); if (!hint) return;
     const reset = document.getElementById('team-where-reset'), line = document.getElementById('team-where-line');
     const again = mode === 'existing' && !!d?.dataset.coralRoot && teamWhereMode() === 'existing';
-    line.textContent = mode === 'new' ? (currentName() ? 'Coral makes this folder and starts git in it.' : 'The team gets a new folder here.') : 'The agents read and change the files in this folder.';
+    line.textContent = mode === 'new' ? (currentName() ? 'Coral makes this folder and starts git in it.' : 'The team gets a new folder here.') : 'The team works in this folder.';
     reset.hidden = !again; if (again) reset.textContent = suggestedPath() ? `Use ${tilde(suggestedPath())} instead` : 'Use a new folder instead';
 }
 

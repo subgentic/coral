@@ -85,7 +85,8 @@ function needsInputInfo(session) {
         // The event says it is a question ("Wants to know: ...", or the tool's own name): the card is headed Question, not Permission needed (#10195).
         return { kind: /^(Wants to know:|Has a question for you$)/.test(summary) || (screen && screen.kind === "question") ? "question" : "permission", tool: pt, screen, summary };
     }
-    if ((readsPromptsFromScreen(session) || screen?.po?.usage_limit) && screen && screen.options.length) return { kind: pt ? "permission" : "prompt", tool: pt, screen };
+    // Kind approval: a trust or approval dialog the server marked (markPermissionKind) is a permission before the waiting flag comes and after it goes (task #28052)
+    if ((readsPromptsFromScreen(session) || screen?.po?.usage_limit) && screen && screen.options.length) return { kind: pt || screen.kind === "approval" ? "permission" : "prompt", tool: pt, screen };
     if (key === "check_terminal") {
         // A new Claude agent that has not started: when the server says Claude is not signed in (#5838's check after the first launch), the card says that, not the generic "startup prompt" (#5852).
         // Only for a session on THIS computer: claude_signed_in is this computer's Claude, and an agent on another server (or seen through Coral Hub) must not send the person to the wrong terminal.

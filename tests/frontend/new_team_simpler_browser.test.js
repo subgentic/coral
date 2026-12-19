@@ -110,7 +110,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(await ev(`(() => { const w = document.querySelector('[data-launch-where="team"]'); return !!w && !w.hidden && w.getClientRects().length > 0; })()`), false, at + 'no setup check shown: ' + await ev(`(document.querySelector('[data-launch-where="team"]') || {}).textContent`));
             await ev(`document.querySelector('#dir-browser-team .dir-browser-recent').click(); true`); await settle(600);
             assert.equal(await ev(`document.getElementById('launch-team-dir').value`), RH);
-            assert.equal(await txt('#team-where-hint'), 'The agents read and change the files in this folder. Use ' + where + ' instead', at + 'the line after a folder is picked, with the way back');
+            assert.equal(await txt('#team-where-hint'), 'The team works in this folder. Use ' + where + ' instead', at + 'the line after a folder is picked: the team works in it, no new folder is made (task #28052), with the way back');
             assert.equal(await ev(`(() => { const l = document.getElementById('launch-team-trust-line'); return !!l && l.getClientRects().length > 0 && l.textContent.trim() !== ''; })()`), false, at + 'no always-on warning line under the folder');
             await shot(`step1-project-${width}`);
             if (shotDir) { // the step 1 to step 2 resize, for the side-by-side: the dialog's rectangle and its title's position every frame, and four pictures while it runs
