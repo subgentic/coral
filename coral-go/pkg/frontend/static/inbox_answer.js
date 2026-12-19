@@ -344,9 +344,9 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
             cell.append(note);
         }
         const shown = picks.length > 3 ? picks.slice(0, 2) : picks; // N5 (#19247): more than three choices: the first two, then More choices, which opens the agent
-        for (const o of shown) {
+        for (const [i, o] of shown.entries()) { // the folder-trust menu lists No first: its way forward (Yes, or Review and trust when Yes is not offered here) is the primary button and No the secondary one (task #27949)
             const b = document.createElement('button');
-            b.type = 'button'; b.className = 'btn btn-small inbox-answer'; b.textContent = plainLabel(o.label).length > 500 ? `${o.label.slice(0, 499).trimEnd()}\u2026` : plainLabel(o.label); b.title = o.label; // the whole label is the title and the name; only after 500 characters is the words cut (#14574)
+            b.type = 'button'; b.className = trust && o === trust.yes ? 'btn btn-small btn-primary inbox-answer inbox-forward' : (trust || typeof trustWhy === 'string') && i === 0 ? 'btn btn-small inbox-answer inbox-trust-no' : 'btn btn-small inbox-answer'; b.textContent = plainLabel(o.label).length > 500 ? `${o.label.slice(0, 499).trimEnd()}\u2026` : plainLabel(o.label); b.title = o.label; // the whole label is the title and the name; only after 500 characters is the words cut (#14574)
             b.dataset.session = s.session_id; b.dataset.n = String(Number(o.n)); // what finds this choice again after a redraw keeps the keyboard on it (sidebar_groups.js)
             b.setAttribute('aria-label', `Answer ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}`);
             const isYes = gateOpt => !REJECT_FORM.test(wholeLabel(String(gateOpt.label)));
@@ -359,7 +359,7 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
         if (shown !== picks) { const m = document.createElement('button'); m.type = 'button'; m.className = 'btn btn-small inbox-more-choices'; m.textContent = 'More choices'; m.setAttribute('aria-label', `More choices: open ${resolveSessionIdentity(s)} to see all ${picks.length}`); m.addEventListener('click', e => { e.stopPropagation(); openAgent(s); }); m.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); cell.append(m); }
         gate?.apply();
         if (held) { const more = document.createElement('span'); more.className = 'inbox-only-reject'; more.textContent = trustWhy ? `Folder trust is unavailable here. ${trustWhy} Open the agent to review it.` : 'More choices: open the agent.'; cell.append(more);
-            if (typeof trustWhy === 'string') { const r = document.createElement('button'); r.type = 'button'; r.className = 'btn btn-small inbox-review-trust'; r.textContent = 'Review and trust'; r.setAttribute('aria-label', `Review and trust the folder of ${resolveSessionIdentity(s)}`); // the full card in a dialog over the Inbox, with Yes, I trust this folder (#15090; the row keeps #14110's rule)
+            if (typeof trustWhy === 'string') { const r = document.createElement('button'); r.type = 'button'; r.className = 'btn btn-small btn-primary inbox-review-trust inbox-forward'; r.textContent = 'Review and trust'; r.setAttribute('aria-label', `Review and trust the folder of ${resolveSessionIdentity(s)}`); // the full card in a dialog over the Inbox, with Yes, I trust this folder (#15090; the row keeps #14110's rule)
                 r.addEventListener('click', e => { e.stopPropagation(); importOnce('./inbox_agent_card.js').then(m => (m.canOpenCard(s) ? m.openAgentCard(s) : openAgent(s))); });
                 r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); cell.append(r); } } // some of the question's choices are left to Open: said, so these do not read as all of them
         if (onlyReject) { // said in words, set as text: the full request is under Open; with the time Claude Code's own timer blocks it, and one tap to the agent
