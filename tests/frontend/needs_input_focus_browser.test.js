@@ -39,6 +39,11 @@ const { coralReady } = require('./helpers/wait');
                 await draw(summary + ' (the screen changed)', true);
                 const after = await where();
                 check(/cni-answer/.test(after) && /n=2/.test(after), `the card drawn again with new words keeps the keyboard on the same answer (it is on ${after})`);
+                // (1b) the chat draws its history again and lifts the card out and back between two draws (on a slow page that lands here, after the history has been still): the keyboard is put back on the same answer, not left on the body
+                await ev(`(() => { document.querySelector('#live-history-messages .cni-answer[data-n="2"]').focus(); const c = document.querySelector('#live-history-messages > .chat-needs-input'), p = c.parentElement, next = c.nextSibling; c.remove(); p.insertBefore(c, next); return true; })()`);
+                await draw(summary + ' (the screen changed again)', true);
+                const lifted = await where();
+                check(/cni-answer/.test(lifted) && /n=2/.test(lifted), `a card lifted out and back, then drawn again with new words, keeps the keyboard on the same answer (it is on ${lifted})`);
                 // (2) the card is answered and goes away: the keyboard is on the message box
                 await ev(`document.querySelector('#live-history-messages .cni-answer[data-n="1"]').focus(); true`);
                 await draw('', false);

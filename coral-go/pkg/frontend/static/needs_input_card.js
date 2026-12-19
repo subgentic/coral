@@ -451,6 +451,15 @@ function cardFocusKey(card) {
     const cls = [...a.classList].find(c => c.startsWith("cni-"));
     return cls ? `.${cls}${a.dataset.n ? `[data-n="${CSS.escape(a.dataset.n)}"]` : ""}` : "";
 }
+// The chat draws its history again and lifts the card out and back (a slow page draws it between two of the card's own draws): the keyboard falls to the body while the card is out, and the card drawn again next
+// found it nowhere. The answer the keyboard was on is kept for a moment, and a card drawn again while the keyboard is on the body puts it back there (task #27975's frontier flake in needs_input_focus).
+const HELD_MS = 1500;
+function noteHeld(card) {
+    const key = cardFocusKey(card);
+    if (key !== null) card._held = { key, at: Date.now() };
+    else if (document.activeElement && document.activeElement !== document.body) card._held = null; // the keyboard went somewhere on purpose
+}
+const heldKey = card => (card._held && Date.now() - card._held.at < HELD_MS && (!document.activeElement || document.activeElement === document.body) ? card._held.key : null);
 function focusAfterCard(card, key) {
     const now = document.activeElement;
     if (now && now !== document.body) return; // something took it: leave it
@@ -465,6 +474,7 @@ export function syncNeedsInputCard(container, session) {
     const raw = needsInputInfo(session), info = loadedModule(HOLD)?.read(session.session_id, raw) ?? raw;
     if (info && session.hubReadOnly) info.readOnly = (session.hubReadOnly.chip || "View only"); // part of the card's key: a change of access draws it again
     let el = container.querySelector(":scope > .chat-needs-input");
+    if (el) noteHeld(el);
     if (!info) {
         if (el) { const key = cardFocusKey(el); el.remove(); if (key !== null) focusAfterCard(el, null); }
         if (cardAttach) cardAttach.clearCardImages(session.session_id); // the question is gone: so are the images that were to answer it (none, while the module has not loaded)
@@ -480,6 +490,7 @@ export function syncNeedsInputCard(container, session) {
         el.className = "chat-needs-input";
         el.setAttribute("role", "alert");
         ownPromptCards.add(el);
+        el.addEventListener("focusin", () => noteHeld(el)); // where the keyboard is on the card, for a card lifted out and back (heldKey)
     }
     if (el.dataset.key !== key && el._shape === shape && info.screen && info.screen.multi) {
         // Only a box's mark changed (a multi-select toggle): change it in place, so the control that has focus keeps it and the alert is not read out again.
@@ -497,7 +508,7 @@ export function syncNeedsInputCard(container, session) {
         const open = Array.from(el.querySelectorAll(".cni-text-form")).find(f => f.querySelector("input.cni-text-input").value || document.activeElement === f.querySelector("input.cni-text-input"));
         const typing = open ? { n: open.dataset.n, value: open.querySelector("input.cni-text-input").value, focused: document.activeElement === open.querySelector("input.cni-text-input") } : null;
         el.dataset.key = key; el._shape = shape;
-        const focusKey = cardFocusKey(el);
+        const focusKey = cardFocusKey(el) ?? heldKey(el);
         el.innerHTML = needsInputHtml(info, session);
         if (focusKey !== null) focusAfterCard(el, focusKey);
         const form = typing && el.querySelector(`.cni-text-form[data-n="${typing.n}"]`);
