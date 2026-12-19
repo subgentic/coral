@@ -493,12 +493,9 @@
     body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { flex-wrap: wrap; row-gap: 4px; }
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: min(6em, 100%); }
 }
-/* A busy Needs you (230 questions, about 14,000 nodes): only the rows in view are laid out when a question arrives, not the whole list (task #27563: 70 ms of layout per new question at 1280,
- * 11 ms with this). A row is skipped out of view only once it has been drawn in full (data-laid, set by needs_ledger.js a frame later), so it keeps its real height, not a guess: the list's
- * scroller turns native anchoring off (keep_place keeps the place), and a row above the view that grew from a guessed height would move the rows in view. Row menus open in the top layer or
- * on the body, so the row's paint clip does not cut them. */
-.needs-ledger .ir-row { contain-intrinsic-size: auto 72px; }
-.needs-ledger .ir-row[data-laid] { content-visibility: auto; }
+/* A busy Needs you (230 questions, about 14,000 nodes): isolate each laid row's layout, style and paint so inserting a new question does not re-layout unchanged rows (#27563), without
+ * content-visibility: auto display-locking off-screen rows (which caused a 0.36+ layout shift when scrolling them into view at 390 px, #28056). Row menus open in the top layer or on the body. */
+.needs-ledger .ir-row[data-laid] { contain: content; }
 /* A Needs you item the person has seen and not answered stays listed with its actions, quieter than an unseen one (task #27631, the Operator). */
 .needs-ledger .nl-row.ir-seen { opacity: .62; }
 .needs-ledger .nl-row.ir-seen:hover, .needs-ledger .nl-row.ir-seen:focus-within { opacity: 1; }

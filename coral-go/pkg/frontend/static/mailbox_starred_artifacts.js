@@ -45,7 +45,8 @@ export function ensureStarredArtifacts(done) {
 function forgetStarredArtifacts() { state.at = 0; }
 document.addEventListener('artifact-star-changed', forgetStarredArtifacts);
 
-export const starredArtifactsSignature = () => JSON.stringify([state.busy, state.error, state.total, state.rows.map(r => [r.id, r.name, r.board_id, r.created_at])]);
+// A background refresh changes no visible control unless an error's Retry button is shown (#28056).
+export const starredArtifactsSignature = () => JSON.stringify([!!state.error && state.busy, state.error, state.total, state.rows.map(r => [r.id, r.name, r.board_id, r.created_at])]);
 // An error is visible content too: do not show “Nothing starred yet” beside a failed read.
 export const hasStarredArtifacts = () => state.rows.length > 0 || !!state.error;
 

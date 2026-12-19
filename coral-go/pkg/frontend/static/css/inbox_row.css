@@ -75,7 +75,7 @@
 /* a right track holds its gap: R3 + gap + R4 = 186 px */
 .ir-side > * { grid-row: 1; align-self: start; min-height: 22px; display: inline-flex; align-items: center; min-width: 0; font-size: var(--fs-ledger-meta); }
 .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: var(--ir-gap); }
-.ir-side > :is(.ir-star, .ir-team, .ir-agent, .ir-time, .ir-fold, .ir-actions) { justify-self: end; }
+.ir-side > :is(.ir-star, .ir-team, .ir-agent, .ir-fold, .ir-actions) { justify-self: end; }
 .ir-side > .ir-prog { grid-column: prog; gap: 0; white-space: nowrap; }
 .ir-prog:not(.ir-cols)::before { content: ""; flex: none; margin-right: 6px; width: 44px; height: 5px; border-radius: var(--radius-lg); background: linear-gradient(to right, var(--ir-bar, var(--success)) var(--ir-p, 0%), var(--ir-track) 0); } /* the bar is the strip's own pseudo-element (one element fewer a row); its fill takes the goal's tone */
 .ir-prog-blue { --ir-bar: var(--accent); }
@@ -95,7 +95,7 @@
 .ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; gap: 4px; min-width: 0; }
 .ir-status > .chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long action ("UI/UX saved a new version of") ends in an ellipsis inside its track, never over the team or avatar (task #22766) */ /* gap: the New label beside a status (task #22510) */
 .ir-list:not(.ir-table):not([data-deep~="d-ir-time-not-empty"][data-deep~="d-ir-time-not-empty"]) .ir-side > .ir-status { grid-column: status / fold; } /* no row has a time: the status takes the empty track and ends at the card's edge (R2-MUST-3) */
-.ir-side > .ir-time { grid-column: time; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ir-side > .ir-time { grid-column: time; justify-self: stretch; justify-content: flex-end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ir-side > .ir-fold { grid-column: fold; }
 .ir-fold[aria-expanded=false] svg { transform: rotate(-90deg); } /* the icon turns, not the button: a 28 x 32 button turned would shift 2 px */
 .ir-tone-blue { --ir-tone: var(--link-text); } /* the light theme's darker blue: the accent on its own 14% tint is 4.25:1, this holds 4.5:1 (needs_read_state, proposals) */
@@ -327,7 +327,7 @@
     .ir-row.ir-mode-row.ir-has-refs .ir-mode-title { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* inline references keep the title on one line */
     .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: 62px; }
     .ir-row.ir-mode-row .ir-mode-details { margin-right: var(--ir-phone-target); }
-    .ir-row.ir-mode-row .ir-side > .ir-time { position: absolute; top: 10px; right: 12px; }
+    .ir-row.ir-mode-row .ir-side > .ir-time { position: absolute; top: 10px; right: 12px; min-width: 56px; justify-content: flex-end; }
     .ir-row.ir-mode-row :is(.ir-more, .ir-fold:not(:empty)) { top: auto; bottom: 0; right: 0; width: var(--ir-phone-target); height: var(--ir-phone-target); }
     .ir-row.ir-mode-row[data-deep~="d-ir-fold-not-empty"][data-deep~="d-ir-fold-not-empty"] .ir-more { right: var(--ir-phone-target); }
     .ir-row.ir-mode-row[data-deep~="d-ir-more"] > .ir-side { padding-right: calc(var(--ir-phone-target) - 12px); }
@@ -365,7 +365,7 @@
     :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-side > .ir-team.ir-team-inherited:not(.ir-mode-omitted) { display: inline-flex; }
     :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact):is(:hover, :focus-within):is([data-deep~="d-ir-actions-not-hidden"][data-deep~="d-ir-actions-not-hidden"],[data-deep~="d-ir-choices-btn-not-hidden"][data-deep~="d-ir-choices-btn-not-hidden"][data-deep~="d-ir-choices-btn-not-hidden"]) .ir-time { visibility: hidden; } /* the row's button sits in the time's place while it shows, as on a touch screen: the time gives way instead of peeking out beside it (task #24523) */
     :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-id { order: -1; }
-    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-time,
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-time { justify-self: stretch; justify-content: flex-end; }
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head [data-col=updated] { justify-self: end; }
     :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-mode-progress-words { display: none; }
     :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-prog b { font-size: var(--fs-ledger-meta); }
