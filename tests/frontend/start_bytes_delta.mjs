@@ -100,7 +100,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #28003 (agent row re-click keeps the chat): Orchestrator approved +45 gz start JS (2026-12-19 16:23Z), render.js gains an import; main 400879 -> 400924 (go1.26.11), start CSS unchanged.
 // Task #28045 (chat-header bell wording and Undo): Orchestrator approved +176 gz start JS (2026-12-19 16:44Z); main 400924 -> 401100 (go1.26.11), start CSS unchanged.
 // Task #28052 (agy trust card kicker): Orchestrator approved +10 gz start JS (2026-12-19 16:49Z); main 401100 -> 401110 (go1.26.11), start CSS unchanged.
-export const ACCEPTED_START_APP = 401110;
+// Task #27969 (lowest-cost model mark): Orchestrator approved +21 gz start JS (2026-12-19 17:32Z); main 401110 -> 401131 (go1.26.11), start CSS unchanged.
+export const ACCEPTED_START_APP = 401131;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
