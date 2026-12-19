@@ -281,7 +281,10 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		if msg = newFolderCallerRefusal(r); msg == "" {
 			// A folder the person typed and Coral made is NOT one Coral suggested: only the suggested folder is trusted without the tick (#11889). This one follows the Trust switch like any other folder (#12882:
 			// the switch said off, the launch trusted it anyway and showed an error for it in a shared place), so its being made does not go into madeDir.
-			msg, _ = createChosenFolder(body.WorkingDir)
+			var made bool
+			if msg, made = createChosenFolder(body.WorkingDir); made {
+				startGit(filepath.Clean(body.WorkingDir)) // step 1 says Coral makes the folder and starts git in it: a typed folder as the suggested one (task #27951)
+			}
 		}
 	}
 	if msg != "" {

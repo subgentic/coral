@@ -467,7 +467,7 @@ async function _checkNewTeamFolder({ validate = false } = {}) {
         if (parentData.entries.includes(m[2])) return refuse('This folder exists but cannot be read. Choose an accessible folder.');
     } catch { return refuse('The folder could not be checked. Check the computer and try again.'); }
     input.dataset.createNew = dir;
-    line.textContent = 'Coral creates this folder.';
+    line.textContent = 'Coral makes this folder and starts git in it.'; // as the suggested folder's line says: the launch starts git in a typed folder too (task #27951)
     line.hidden = false;
     teamForm()?.refresh();
     return true;

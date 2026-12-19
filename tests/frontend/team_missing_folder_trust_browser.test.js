@@ -29,7 +29,7 @@ const BASE = require('./test_base').BASE;
    await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m.teamStepMove(-1))`);
    await setDir('/work/new-team',false);
    v=await inspect();
-   if(v.toggle||v.line||!(await ev(`document.getElementById('launch-team-dir-new').textContent==='Coral creates this folder.'`))) failures.push(`${width}: typed new folder: ${JSON.stringify(v)}`);
+   if(v.toggle||v.line||!(await ev(`document.getElementById('launch-team-dir-new').textContent==='Coral makes this folder and starts git in it.'`))) failures.push(`${width}: typed new folder: ${JSON.stringify(v)}`);
    await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m.teamStepMove(-1))`);
    await ev(`document.getElementById('launch-team-dir').scrollIntoView({block:'center'});true`);await shot(`team-new-folder-${width}`);
    await setDir('/work/existing',false); v=await inspect();
