@@ -35,7 +35,11 @@ let teams=new Map(), shown=[], current=null, renderedHTML=null, revealedMember=n
 const memberOf=s=>s?.type==='live'&&!state.selectedTeam&&!state.atWelcome?sessionServer(s)+':'+s.session_id:null; // the selected agent the reveal has seen
 const attention=new Map(), pendingAttention=new Set();
 const blocked=key=>loadedModule('./inbox_sidebar.js')?.teamBlockedCount(key)||0; // the row's bar and words: only what an agent is blocked on (task #27118); the header bar keeps the tab's count
-function refreshAttention(){for(const t of teams.values()){if(pendingAttention.has(t.key)||Date.now()-(attention.get(t.key)?.at||0)<30000)continue;pendingAttention.add(t.key);importOnce('./inbox_sidebar.js').then(m=>m.refreshTeamNeedsCount(t.key)).then(count=>{attention.set(t.key,{...count,at:Date.now()});if(enabled())syncDesktopTeams();}).catch(()=>attention.set(t.key,{at:Date.now(),value:0})).finally(()=>pendingAttention.delete(t.key));}}
+// Each team's review count is one read per team on each computer; on a Hub they would hold back Needs you's first paint (hub_inbox_first_paint_requests: six remote calls per computer before it, task #27886).
+// The first round waits until every computer has answered its first question read, then a frame for the paint.
+let attentionOpen=false,attentionGate=null;
+const afterFirstAsks=()=>attentionGate||=importOnce('./operator_asks.js').then(m=>new Promise(done=>{const check=()=>{if(!m.operatorAsksSettled())return;off();requestAnimationFrame(()=>setTimeout(done));},off=m.onOperatorAsksChanged(check);m.refreshOperatorAsks();check();})).catch(()=>{}).then(()=>{attentionOpen=true;});
+function refreshAttention(){if(!attentionOpen){afterFirstAsks().then(()=>{if(enabled())refreshAttention();});return;}for(const t of teams.values()){if(pendingAttention.has(t.key)||Date.now()-(attention.get(t.key)?.at||0)<30000)continue;pendingAttention.add(t.key);importOnce('./inbox_sidebar.js').then(m=>m.refreshTeamNeedsCount(t.key)).then(count=>{attention.set(t.key,{...count,at:Date.now()});if(enabled())syncDesktopTeams();}).catch(()=>attention.set(t.key,{at:Date.now(),value:0})).finally(()=>pendingAttention.delete(t.key));}}
 const desktop=()=>!isPhoneLayout()&&!document.body.classList.contains('popout-mode');
 const enabled=()=>desktop();
 const orchTitle=s=>/^orchestrator$/i.test(s.board_job_title||s.role||s.display_name||s.name||''),orch=s=>s.board_is_orchestrator===true||(s.board_is_orchestrator!==false&&orchTitle(s));
