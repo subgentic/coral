@@ -37,13 +37,29 @@ func TestHubLimitsFromSettings(t *testing.T) {
 	ss := store.NewSessionStore(db)
 	ctx := context.Background()
 
-	get := HubLimitsFromSettings(ss)
+	// A stepped clock: the cache's age is what the test says, never how long the writes took under load (task #27940).
+	clock := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	get := hubLimitsFromSettings(ss, func() time.Time { return clock })
 	assert.Equal(t, tunnel.HubLimits{}, get(), "nothing set: the defaults")
 
 	require.NoError(t, ss.SetSetting(ctx, HubLimitGlobalSetting, "100"))
 	require.NoError(t, ss.SetSetting(ctx, HubLimitLongSetting, "9999"))
 	require.NoError(t, ss.SetSetting(ctx, HubLimitSearchSetting, "8"))
+	clock = clock.Add(999 * time.Millisecond)
 	assert.Equal(t, tunnel.HubLimits{}, get(), "cached for a second")
-	time.Sleep(1100 * time.Millisecond)
-	assert.Equal(t, tunnel.HubLimits{Global: 100, Search: 8}, get(), "an out-of-range value is the default")
+	clock = clock.Add(time.Millisecond)
+	assert.Equal(t, tunnel.HubLimits{Global: 100, Search: 8}, get(), "a second on, the settings are read again; an out-of-range value is the default")
+}
+
+// The exported reader runs on the real clock: a change shows within a second.
+func TestHubLimitsFromSettingsUsesTheRealClock(t *testing.T) {
+	t.Parallel()
+	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "s.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	ss := store.NewSessionStore(db)
+	get := HubLimitsFromSettings(ss)
+	assert.Equal(t, tunnel.HubLimits{}, get())
+	require.NoError(t, ss.SetSetting(context.Background(), HubLimitGlobalSetting, "100"))
+	assert.Eventually(t, func() bool { return get().Global == 100 }, 5*time.Second, 50*time.Millisecond, "a change applies within a second")
 }

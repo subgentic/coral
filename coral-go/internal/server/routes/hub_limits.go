@@ -81,17 +81,23 @@ func hubLimitErr(key string, min, max int) error {
 // most a second old (a change applies within a second). A missing, unreadable or out-of-range
 // value is the default.
 func HubLimitsFromSettings(ss *store.SessionStore) func() tunnel.HubLimits {
+	return hubLimitsFromSettings(ss, time.Now)
+}
+
+// hubLimitsFromSettings reads the cache's age from now, so a test steps the clock instead of
+// racing the real one (task #27940: slow setting writes under load let a 1 s cache expire).
+func hubLimitsFromSettings(ss *store.SessionStore, now func() time.Time) func() tunnel.HubLimits {
 	var mu sync.Mutex
 	var at time.Time
 	var cur tunnel.HubLimits
 	return func() tunnel.HubLimits {
 		mu.Lock()
 		defer mu.Unlock()
-		if time.Since(at) < time.Second {
+		if now().Sub(at) < time.Second {
 			return cur
 		}
 		s, err := ss.GetSettings(context.Background())
-		cur, at = tunnel.HubLimits{}, time.Now()
+		cur, at = tunnel.HubLimits{}, now()
 		if err != nil {
 			return cur
 		}
