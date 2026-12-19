@@ -14,13 +14,24 @@ const popups = new Map(); // id -> { el, sid, srv, since }: the popup up for tha
 // (see the top), so it closes only when the wait has stayed gone, or another prompt has stood in its place, for GONE_MS.
 const GONE_MS = 3000;
 const goneAt = new Map();
+/** A popup closes with its spoken line: the polite region keeps the last words said ("Lead needs your answer: ..."), which would stand there after the prompt is answered (the Codex beta walk, task #27975). */
+function closePopup(id, p) {
+    p.el?.remove(); popups.delete(id); goneAt.delete(id);
+    const said = document.getElementById('notice-live');
+    if (said && /needs your answer/.test(said.textContent)) said.textContent = '';
+}
+// The Operator answered in Coral (a Needs you row, an agent's card or the chat's question card): its popup closes at once, not after the wait has stayed gone.
+document.addEventListener('coral:inbox-answered', e => {
+    const d = e.detail || {};
+    for (const [id, p] of [...popups]) if (p.sid === d.session_id && (!d.server || d.server === p.srv)) closePopup(id, p);
+});
 function closeGonePopups() {
     for (const [id, p] of popups) {
         if (!p.el?.isConnected) { popups.delete(id); goneAt.delete(id); continue; }
         const row = (state.liveSessions || []).find(x => x.session_id === p.sid && sessionServer(x) === p.srv);
         if (row && needsInputAttention(row) && (row.waiting_since || null) === p.since) { goneAt.delete(id); continue; }
         if (!goneAt.has(id)) { goneAt.set(id, Date.now()); setTimeout(closeGonePopups, GONE_MS); continue; }
-        if (Date.now() - goneAt.get(id) >= GONE_MS) { p.el.remove(); popups.delete(id); goneAt.delete(id); }
+        if (Date.now() - goneAt.get(id) >= GONE_MS) closePopup(id, p);
     }
 }
 window.addEventListener('coral:live-list-rendered', closeGonePopups);
