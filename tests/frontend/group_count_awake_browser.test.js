@@ -60,7 +60,7 @@ const { framesJs } = require('./helpers/wait');
                 return { ended: st('ended-one-id'), awake: st('awake-one-id') }; })()`);
             assert.deepEqual(marks.ended, { moon: true, border: '0px', anim: 'none', shown: true }, `${w}: Ended has a stationary moon`);
             assert.deepEqual(marks.awake, { moon: false, border: '0px', anim: 'none', shown: true }, `${w}: awake and idle leaves the slot empty`);
-            await ev(`(() => { const b = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row) button, ${list} .sleeping-summary-row:not(.archived-summary-row)'); b.click(); return true; })()`);
+            await ev(`(() => { const b = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row) button') || document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row)'); b.click(); return true; })()`);
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')`, `${w}: the asleep rows open`, 6000);
             const napStyle = await ev(`getComputedStyle(document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot'), '::before').content`);
             assert.match(napStyle, /☾/, `${w}: an agent asleep has a moon`);

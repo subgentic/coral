@@ -55,6 +55,7 @@
 :is(#live-sessions-list, #mobile-session-list) .task-id-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--radius-sm); }
 /* the "N sleeping agents" line is one of the team's rows (#19791): its 12 px moon where a row's mark is and its words where a name is */
 :is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row { margin-inline: 0; padding-left: calc(var(--sb-dot) - 1.5px); gap: calc(var(--sb-name) - var(--sb-dot) - 10.5px); }
+:is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row > .row-btn { padding: 0; } /* do not double-pad with session.css's .session-list > li > .row-btn on Projects folders (#27886) */
 :is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row:is(.folder-more-row, .sleep-gone-row) { padding-left: var(--sb-name); } /* no moon: the words start where a name does */
 /* group headings like the other pages: "On a task 7", the count beside the words */
 :is(#live-sessions-list, #mobile-session-list) .status-sub, :is(#live-sessions-list, #mobile-session-list) .status-head { min-height: 0; margin: 14px 8px 4px calc(var(--sb-name) - 1px); padding: 0; }

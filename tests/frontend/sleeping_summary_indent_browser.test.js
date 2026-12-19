@@ -23,15 +23,16 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         await sleep(600); // sleep-ok: the list draws over frames
         const m = await ev(`(() => { const L = '#live-sessions-list ', x = (el, sel) => { const e = el && el.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().left) : null; };
+            const cx = (el, sel) => { const e = el && el.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); };
             const row = document.querySelector(L + '> .session-group-item:not(.sleeping)'), sum = document.querySelector(L + '> .sleeping-summary-row:not(.archived-summary-row)');
             const teamFold = document.querySelector(L + '.desktop-team-agents .sleeping-summary-row:not(.archived-summary-row)');
             const teamBtn = teamFold?.querySelector('button[data-on-click="group-sleeping-expand"]');
-            return { dot: x(row, '.session-dot'), name: x(row, '.session-label'), moon: x(sum, 'svg'), label: x(sum, '.sleeping-summary-label'), rowLeft: Math.round(row.getBoundingClientRect().left), sumLeft: Math.round(sum.getBoundingClientRect().left), bg: getComputedStyle(sum).backgroundColor, text: sum.textContent.trim(),
+            return { dot: x(row, '.session-dot'), dotCx: cx(row, '.session-dot'), name: x(row, '.session-label'), moon: x(sum, 'svg'), moonCx: cx(sum, 'svg'), label: x(sum, '.sleeping-summary-label'), rowLeft: Math.round(row.getBoundingClientRect().left), sumLeft: Math.round(sum.getBoundingClientRect().left), bg: getComputedStyle(sum).backgroundColor, text: sum.textContent.trim(),
                 teamBg: teamFold ? getComputedStyle(teamFold).backgroundColor : null, teamTitle: teamBtn ? teamBtn.title : '', teamText: teamFold ? teamFold.textContent.replace(/\\s+/g, ' ').trim() : '' }; })()`);
         console.log(JSON.stringify(m));
         await shot('sleeping-summary-indent');
         assert.equal(m.text, '4 sleeping agents, all after Coral restarted');
-        assert.ok(Math.abs(m.moon - m.dot) <= 2, `the moon sits where an agent's dot does: moon ${m.moon}, dot ${m.dot}`);
+        assert.ok(Math.abs(m.moonCx - m.dotCx) <= 2, `the moon sits centred where an agent's dot does: moonCx ${m.moonCx}, dotCx ${m.dotCx}`);
         assert.ok(Math.abs(m.label - m.name) <= 2, `the words sit where an agent's name does: label ${m.label}, name ${m.name}`);
         assert.ok(/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(m.bg), `no box at rest: ${m.bg}`);
         assert.equal(m.teamText, 'Sleeping 4');
