@@ -259,7 +259,7 @@ function agentModel(ag, table, searchShown) {
     const t0 = doingTask(ag), doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(shortDoing(ag, doing), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', taskLabel(t0.id, t0.title).target))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
     const cols = table ? [
         { key: 'doing', node: doingNode },
-        { key: 'open', align: 'end', node: open || el('span', null, '0') },
+        { key: 'open', align: 'end', node: open ? (open.append(el('span', 'agents-open-word', ' open')), open) : el('span', 'agents-open-zero', '0') }, // the default row size draws its fields in one line with no heads: "1 open", and no bare 0 (task #28048); Compact's Tasks column keeps the number
         { key: 'model', node: modelChip || el('span', null, '\u2014') },
         ...(searchShown ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) || el('span') }] : []),
     ] : [...(modelChip ? [{ key: 'model', node: modelChip }] : []), ...(n ? [{ key: 'open', text: `${n} open` }] : []), ...(searchShown && searchChip((model.levels.get(ag.name) || {}).level) ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) }] : [])]; // a phone: the model and the open count sit in the strip beside the status
