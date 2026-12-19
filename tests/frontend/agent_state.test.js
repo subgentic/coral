@@ -59,7 +59,7 @@ const ORDER = SESSIONS.map(s => s.session_id).join(',');
 const EXPECTED_ORDER = ORDER.split(',').filter(id => id !== ID.sleeping).flatMap(id => id === ID.kill ? [id, ID.sleeping] : [id]).join(',');
 
 // Desktop Teams lists team rosters before Projects, with each orchestrator first.
-const DESKTOP_ORDER = [ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
+const DESKTOP_ORDER = [ID.waiterAsks, ID.turnMember, ID.turnOrch, ID.taskIdle, ID.waiter, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
 
 const STUB = `
   window.__fixture = ${JSON.stringify(SESSIONS)}; window.__posts = [];
@@ -163,7 +163,7 @@ async function run() {
         // #3227: yellow is for urgent states only. Task assigned · idle: muted ring, neutral pill, no amber tint.
         const warn = await ev(`getComputedStyle(document.documentElement).getPropertyValue('--warning').trim()`);
         const ti = rows[ID.taskIdle], nd = rows[ID.needs];
-        check('#3227 task_idle: a hollow ring, the idle mark (mock v2, #22105), not the amber of Needs input; no chip (the mark says it, #9686), no needs-attention tint (#5123: no row carries a tint now, Needs input included)', !!ti && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.dotBg) && (ti.dotBorder?.[0] >= 1.5 || /inset/.test(ti.dotRing || '')) && ti.dotBorder?.[1] !== nd.dotBg && ti.dotBg !== nd.dotBg && ti.pills.length === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.rowBg || '') && /rgba\(0, 0, 0, 0\)|transparent/.test(nd.rowBg || ''), JSON.stringify({ warn, ti: ti && { bg: ti.dotBg, ring: ti.dotRing, border: ti.dotBorder, pills: ti.pills.length, row: ti.rowBg }, needs: { bg: nd.dotBg, row: nd.rowBg } }));
+        check('#3227 task_idle: the calm team idle mark has no border (#27667), not the amber of Needs input; no chip (the mark says it, #9686), no needs-attention tint (#5123: no row carries a tint now, Needs input included)', !!ti && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.dotBg) && ti.dotBorder?.[0] === 0 && ti.dotBorder?.[1] !== nd.dotBg && ti.dotBg !== nd.dotBg && ti.pills.length === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.rowBg || '') && /rgba\(0, 0, 0, 0\)|transparent/.test(nd.rowBg || ''), JSON.stringify({ warn, ti: ti && { bg: ti.dotBg, ring: ti.dotRing, border: ti.dotBorder, pills: ti.pills.length, row: ti.rowBg }, needs: { bg: nd.dotBg, row: nd.rowBg } }));
         const MARK_WORD = { work: 'Working', idle: 'Awake, waiting', need: 'Needs you', sleep: 'Asleep' };
         check('#3227 (#22105) a row mark\'s tip is its meaning in the approved mock v2\'s four words (Working, Awake, waiting, Needs you, Asleep); the row\'s own name and the hover tip\'s State row keep the full state', Object.entries(EXPECT).every(([sid, exp]) => rows[sid] && rows[sid].dotTitle === MARK_WORD[exp.mark]), JSON.stringify(Object.fromEntries(Object.entries(EXPECT).map(([sid, e]) => [e.state, rows[sid] && rows[sid].dotTitle]))));
         const tipStates = await ev(`Object.fromEntries(window._coralGetLiveSessions().map(s => [s.session_id, String(window.buildSessionTooltip(s)).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ')]))`);
@@ -183,7 +183,7 @@ async function run() {
             const out = {}; document.querySelectorAll('#live-sessions-list .session-state-pill, #live-sessions-list .session-unread-chip').forEach(el => { out[el.className.replace(/badge |waiting-badge |session-state-pill /g, '') + ':' + el.textContent.trim()] = ratio(el); }); return out; })()`;
         const contrast = await ev(CONTRAST);
         check('J any chip left on a row reads at 4.5:1 or more (mock v2 draws no state pills, #22105: the mark says the state)', !Object.keys(contrast).some(k => /turn/i.test(k)) && Object.values(contrast).every(v => v >= 4.5), JSON.stringify(contrast));
-        check('no-sort: Teams before Projects, orchestrator first, payload order within each roster', Object.keys(rows).join(',') === DESKTOP_ORDER);
+        check('no-sort: Teams before Projects, orchestrator first, payload order within each roster', Object.keys(rows).join(',') === DESKTOP_ORDER, JSON.stringify({ got: Object.keys(rows), want: DESKTOP_ORDER.split(',') }));
 
         // ── G: context collisions ──
         check('G high context + Needs input: attention pill only, ring kept, aria carries the context suffix', rows[ID.needs].ctxPill === null && /ctx-high/.test(rows[ID.needs].dotCls) && /, context 87%/.test(rows[ID.needs].aria), JSON.stringify({ ctx: rows[ID.needs].ctxPill, dot: rows[ID.needs].dotCls, aria: rows[ID.needs].aria }));

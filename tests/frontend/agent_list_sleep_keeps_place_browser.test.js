@@ -31,7 +31,7 @@ const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset
             const step = async (what, act) => {
                 await ev(framesJs(3));
                 const before = await top(); await act(); await ev(framesJs(6)); const now = await top();
-                if (now == null || Math.abs(now - before) > 1) problems.push(`${at}: ${what} moved the row being read ${now == null ? 'away' : Math.round(now - before) + ' px'}`);
+                if (now == null || Math.abs(now - before) > 1) problems.push(`${at}: ${what} moved the row being read ${now == null ? 'away' : Math.round(now - before) + ' px'}: ` + JSON.stringify(await ev(`({key:${JSON.stringify(read.key)},scroll:window.__box.scrollTop,rows:${ROWS}.map(r=>[${KEY}(r),r.getBoundingClientRect().top,r.getBoundingClientRect().height])})`)));
             };
             // The person's own collapse and expand (a tap or the keyboard, no pointer on the row) leave the toggled header where it is.
             if (view === 'agents') {

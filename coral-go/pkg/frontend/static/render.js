@@ -227,7 +227,7 @@ function _applyListHtml(list, html, focusedSid, focusedInMenu) {
         const show = () => {
             // Built when the pointer (or the keyboard) comes, from the session as it is now: a row carries an empty tooltip until then (#4497; the table was built for every row on every render).
             const sess = _rowSession(item), label = item.querySelector('.session-label');
-            if (sess) tip.innerHTML = buildSessionTooltip(sess, { nameCut: !!label && [label, ...label.querySelectorAll('*')].some(e => e.scrollWidth > e.clientWidth + 1), inTeam: !!item.closest('.session-board-card') });
+            if (sess) tip.innerHTML = buildSessionTooltip(sess, { nameCut: !!label && [label, ...label.querySelectorAll('*')].some(e => e.scrollWidth > e.clientWidth + 1), inTeam: !!item.closest('.session-board-card, .desktop-team-row') });
             const rect = item.getBoundingClientRect();
             tip.style.left = rect.right + 8 + "px";
             tip.style.top = rect.top + "px";

@@ -4,7 +4,7 @@ module.exports = async function expandDesktopTeams(ev, { sleeping = false } = {}
     await ev(`(async () => {
         const st = window.__coralStatic || '/static/';
         const { importOnce } = await import(st + 'import_once.js');
-        await Promise.all(['./desktop_teams.js', './status_groups.js', './active_teams.js', './team_activity.js'].map(p => importOnce(p)));
+        await Promise.all(['./desktop_teams.js', './status_groups.js', './active_teams.js', './team_activity.js', './computer_order.js'].map(p => importOnce(p)));
         const { state } = await import(st + 'state.js');
         const render = await import(st + 'render.js');
         localStorage.setItem('coral-teams-show-all', 'true');

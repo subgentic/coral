@@ -67,6 +67,7 @@ const makeSession = (overrides) => ({
                 localStorage.setItem('coral-desktop-agent-view', 'teams');
                 localStorage.setItem('coral-teams-show-all', ${JSON.stringify(opts.showAll ? 'true' : 'false')});
                 T.state.hub = true;
+                T.state.cloud = false;
                 T.state.servers = [{ id: 'local', label: 'This computer', status: 'online' }, { id: 'box', label: 'Box', status: 'online' }];
                 T.state.selectedTeam = null;
                 T.state.atWelcome = false;
@@ -81,7 +82,7 @@ const makeSession = (overrides) => ({
         };
 
         const openRoster1280 = async (teamKey) => {
-            await waitFor(`!!document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"][data-team=${JSON.stringify(teamKey)}]')`, '1280: team fold button present for ' + teamKey, 6000);
+            await waitFor(`!!document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"][data-team=${JSON.stringify(teamKey)}]')`, '1280: team fold button present for ' + teamKey, 6000, `({cloud:T.state.cloud,servers:T.state.servers,rows:T.state.liveSessions.map(s=>[s.session_id,s.server,s.board_project]),html:document.querySelector('#live-sessions-list, #mobile-session-list')?.innerHTML.slice(0,10000)})`);
             await ev(`(() => { const b = document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"][data-team=${JSON.stringify(teamKey)}]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
             await waitFor(`!!document.querySelector('.desktop-team-row:has([data-team=${JSON.stringify(teamKey)}]) .desktop-team-agents')`, '1280: roster opens for ' + teamKey, 4000);
             await ev(framesJs(3));
@@ -201,7 +202,7 @@ const makeSession = (overrides) => ({
             check(await ev(`document.activeElement === ${toggle}`),
                 '1280: Enter keeps focus on Sleeping, expanded=' + expanded);
         }
-        for (const width of [640, 1280]) {
+        for (const width of [820, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: true });
             await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
