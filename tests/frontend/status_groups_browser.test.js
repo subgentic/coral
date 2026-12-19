@@ -156,7 +156,7 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         assert.ok(p.overflow <= 0, `no horizontal overflow: ${p.overflow}`);
         await shot('status-phone-390');
         console.log('phone 390: the Team view says the same, folded');
-        await ev(`(() => { for (const n of ['ask-407', 'work-409', 'work-410', 'work-411', 'idle-402']) window.__patch(n, { board_project: 'shop' }); return true; })()`);
+        await ev(`(() => { for (const n of ['ask-407', 'work-409', 'work-410', 'work-411', 'idle-402']) window.__patch(n, { board_project: 'shop' }); for (const row of T.state.liveSessions) if (row.archived) window.__patch(row.name, { board_project: 'shop' }); return true; })()`);
         await pick('team', 'mobile-agent-list-bar');
         await waitFor(`!!document.querySelector('#mobile-agent-list .status-workers-sum')`, 'the folded line on the phone', 6000);
         assert.equal(await ev(`document.querySelector('#mobile-agent-list .status-workers-sum').textContent.replace(/\\s+/g, ' ').trim()`), '3 working · 1 needs you · 1 ready');
