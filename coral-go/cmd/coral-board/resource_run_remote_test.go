@@ -209,3 +209,26 @@ func TestAPlainResourceWithAMachineAndNoWhereStillRunsHere(t *testing.T) {
 		t.Fatalf("a resource with no machine runs here: exited=%v %q", exited, out)
 	}
 }
+
+// #27918: a box's prelude (the Operator's setup line) only ran on a remote run; a run on this computer ignored it, so a prelude that refuses (exit 1) let the command through.
+func TestAClaimWithRunOnThisComputerRunsThePreludeFirstAndARefusingOneStopsIt(t *testing.T) {
+	inTempRepo(t)
+	s := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: "echo prelude-ran; exit 1"}
+	out, exited := runResourceBoth(t, s, "claim", "epoch-rig", "--run", "--", "echo should-not-run")
+	if !exited || !strings.Contains(out, "prelude-ran") || strings.Contains(out, "should-not-run") || !strings.Contains(out, "the box's prelude failed") {
+		t.Fatalf("a refusing prelude stops the run: exited=%v %q", exited, out)
+	}
+	if !strings.Contains(out, "given back (exit 122)") {
+		t.Fatalf("the slot is given back with the setup-failed code: %q", out)
+	}
+	ok := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: "export FROM_PRELUDE=yes"}
+	out, exited = runResource(t, ok, "claim", "epoch-rig", "--run", "--", "echo got-$FROM_PRELUDE")
+	if exited || !strings.Contains(out, "got-yes") {
+		t.Fatalf("a passing prelude's setup reaches the command: exited=%v %q", exited, out)
+	}
+	none := &resStub{grantAt: 1, entry: `{"id":1}`}
+	out, exited = runResource(t, none, "claim", "epoch-rig", "--run", "--", "echo plain")
+	if exited || !strings.Contains(out, "plain") {
+		t.Fatalf("no prelude, runs as before: exited=%v %q", exited, out)
+	}
+}

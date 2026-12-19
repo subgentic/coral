@@ -32,6 +32,7 @@ type resStub struct {
 	hangRenew  time.Duration // a renew is answered only after this long (#24259: a stuck server)
 	list       string        // the answer to the list when set (#24452)
 	silentGone bool          // a claim that names its place is answered "not granted, place 0, no entry": the claim is gone but the server does not say so (#26607)
+	prelude    string        // the answer to POST /api/resources/<name>/prelude when set (#27918)
 	goneAt     int           // from this claim on, a claim that names its place (poll_entry) is answered 410 cancelled (#20345)
 }
 
@@ -82,6 +83,11 @@ func (s *resStub) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(http.StatusAccepted)
 		w.Write([]byte(`{"granted":false,"place":2,"entry":{"id":1}}`))
+		return
+	}
+	if s.prelude != "" && strings.HasSuffix(r.URL.Path, "/prelude") {
+		b, _ := json.Marshal(map[string]string{"prelude": s.prelude})
+		w.Write(b)
 		return
 	}
 	if s.how != "" && r.Method == "GET" && strings.Count(r.URL.Path, "/") == 3 {
