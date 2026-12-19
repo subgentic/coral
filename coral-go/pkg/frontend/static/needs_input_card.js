@@ -466,6 +466,7 @@ function focusAfterCard(card, key) {
     const now = document.activeElement;
     if (now && now !== document.body) return; // something took it: leave it
     const again = key && card.isConnected ? card.querySelector(key) : null;
+    if (key && !again) return; // the card is drawn without that answer for a moment (a read that came before the screen's answers): the message box is not where the keyboard goes; the next draw puts it back on the answer (heldKey)
     const box = document.getElementById("command-input");
     const to = again || (box && box.getClientRects().length > 0 ? box : null);
     if (to) to.focus();
