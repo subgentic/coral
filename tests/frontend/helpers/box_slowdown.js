@@ -9,17 +9,34 @@ const LOOP = 400000; // about 24 ms at CPU x4 on epoch: under the 50 ms long-tas
 const QUIET_MS = 24; // the lowest median of that loop on epoch at CPU x4 (24.1 to 28.8 ms at load 0.67 per core, task #27652): a quieter box is 1x
 const MAX_FACTOR = 2;
 
+// The box's own quiet speed (task #27979): the lowest median this suite has timed on it. A box faster than epoch (the mini) is quiet well under
+// QUIET_MS, so measured against epoch's number it read 1x while contention slowed it and the busy refresh went from 125 to 307 ms. The reference
+// is the lower of the two: a box never seen quicker than epoch keeps epoch's number.
+let fastest = Infinity;
+const LOOP_JS = `{const a=performance.now();let x=1;for(let i=0;i<${LOOP};i++)x=(x*48271+i)%2147483647;window.__boxSlowdownSink=x;t.push(performance.now()-a);}`;
+const median = t => [...t].sort((a, b) => a - b)[t.length >> 1];
+const keep = t => { if (!t.length) return 0; const m = median(t); fastest = Math.min(fastest, m); return m; }; // a median, not one lucky sample: a quiet box stays 1x
+
 /** The median time of the fixed loop on the page, in ms: `samples` short tasks, 100 ms apart. */
 async function loopMs(ev, samples = 7) {
-    return ev(`(async()=>{const t=[];for(let s=0;s<${samples};s++){await new Promise(r=>setTimeout(r,100)); /* sleep-ok: samples spread over the window, each its own task */
-const a=performance.now();let x=1;for(let i=0;i<${LOOP};i++)x=(x*48271+i)%2147483647;window.__boxSlowdownSink=x;t.push(performance.now()-a);}
-t.sort((a,b)=>a-b);return t[t.length>>1];})()`);
+    return keep(await ev(`(async()=>{const t=[];for(let s=0;s<${samples};s++){await new Promise(r=>setTimeout(r,100)); /* sleep-ok: samples spread over the window, each its own task */
+${LOOP_JS}}return t;})()`));
 }
 
-/** factor = clamp(ms / QUIET_MS, 1, MAX_FACTOR); budget = base * factor. */
+/** Times the loop every 250 ms while the measured work runs (task #27979): a slowdown that starts and ends inside a run is seen by neither loopMs around it. */
+function startSampling(ev) {
+    return ev(`(()=>{const t=[],w={t,on:true};window.__boxSampler=w;(async()=>{while(w.on){await new Promise(r=>setTimeout(r,250)); /* sleep-ok: one short sample every 250 ms */ if(w.on)${LOOP_JS}}})();return true;})()`);
+}
+/** Stops the sampler; the median of its samples, in ms (0 when it took none). */
+async function stopSampling(ev) {
+    return keep(await ev(`(()=>{const w=window.__boxSampler;if(!w)return [];w.on=false;window.__boxSampler=null;return w.t;})()`));
+}
+
+/** factor = clamp(ms / ref, 1, MAX_FACTOR), ref the lower of QUIET_MS and the lowest median seen; budget = base * factor. */
 function scaledBudget(base, ms) {
-    const factor = Math.min(MAX_FACTOR, Math.max(1, ms / QUIET_MS));
-    return { factor: Math.round(factor * 100) / 100, budget: Math.round(base * factor), loopMs: Math.round(ms * 10) / 10, quietMs: QUIET_MS };
+    const ref = Math.min(QUIET_MS, fastest);
+    const factor = Math.min(MAX_FACTOR, Math.max(1, ms / ref));
+    return { factor: Math.round(factor * 100) / 100, budget: Math.round(base * factor), loopMs: Math.round(ms * 10) / 10, quietMs: Math.round(ref * 10) / 10 };
 }
 
 /** Times the loop now and prints the factor and the scaled budget (BOX_SLOWDOWN ...). */
@@ -41,4 +58,4 @@ function busyVerdict(runs) {
     return { ok: runs.length > 0 && median <= 1 && !over.length, median: Math.round(median * 100) / 100, over };
 }
 
-module.exports = { boxBudget, scaledBudget, loopMs, busyVerdict, QUIET_MS, MAX_FACTOR };
+module.exports = { boxBudget, scaledBudget, loopMs, startSampling, stopSampling, busyVerdict, QUIET_MS, MAX_FACTOR, resetFastest: () => { fastest = Infinity; } };
