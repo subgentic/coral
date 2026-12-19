@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This task could use your Chrome browser.', title: 'Claude wants to use your browser', ask_id: 'browser-ask', unnumbered: true, browser_menu: true, options: [{ n: 1, label: 'Install extension', action: 'select' }, { n: 2, label: 'Not now', action: 'select', selected: true }, { n: 3, label: "Don't ask again", action: 'select' }], ...extra });
 
@@ -45,7 +45,10 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
             // a real click on a button of the row: scrolled into view, the point on it is the button itself, never something over it
             const click = async text => {
                 await waitFor(`!document.querySelector('#group-table-view .inbox-answers button.inbox-arming')`, `${at}a freshly drawn Yes is armed after 400 ms (#14302)`, 3000).catch(() => {});
-                const p = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, ok: !!hit && (hit === b || b.contains(hit)), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right) }; })()`);
+                // a real pointer comes to the button before it presses: the row's choices are drawn while the row is hovered or focused (ir-choices-hover), so a press with no move raced the hover (task #27951)
+                const at0 = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+                if (at0) { await Input.dispatchMouseEvent({ type: 'mouseMoved', x: at0.x, y: at0.y }); await ev(framesJs(2)); }
+                const p = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, ok: !!hit && (hit === b || b.contains(hit)), hit: hit ? hit.tagName + '.' + String(hit.className).slice(0, 60) : null, dis: b.disabled, w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right) }; })()`);
                 if (!p) return null;
                 await Input.dispatchMouseEvent({ type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 });
                 return p;
@@ -74,8 +77,8 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
 
             // 1b) the server refuses with 409 browser_choice (the row sent an answer the route does not take): the toast says it in the row's own words and sends the person to the agent, like the other refusals, not the generic "Could not send"
             await ev(`window.__status = 409; window.__code = 'browser_choice'; window.__answers = []; true`);
-            await click('Not now');
-            await waitFor(`window.__answers.length === 1`, `${at}the refused answer is sent`, 5000);
+            const refusedClick = await click('Not now');
+            await waitFor(`window.__answers.length === 1`, `${at}the refused answer is sent ` + JSON.stringify(refusedClick), 5000);
             await waitFor(`!!document.querySelector('#toast-host .toast')`, `${at}the refusal is toasted`, 5000);
             const refused = await ev(`[...document.querySelectorAll('#toast-host .toast')].map(t => t.textContent).join(' | ')`);
             check(/Only Not now can be answered from here/.test(refused) && /Open the agent/.test(refused) && !/Could not send the answer/.test(refused), `${at}the 409 browser_choice toast uses its own wording, like the other refusals: ` + JSON.stringify(refused));
