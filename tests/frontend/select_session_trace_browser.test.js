@@ -109,6 +109,7 @@ const RECORD = `(() => {
                 const expected = line.split(' | fetches ')[1].split(' ; ').filter(Boolean);
                 await waitFor(`window.__seen.pending === 0`, `${name} / ${label}: previous requests complete`, 10000);
                 await ev(`window.__seen.fetches.length = 0; window.__seen.sockets.length = 0; window.__seen.nativeResizes.length = 0; window.__traceExpected = ${JSON.stringify(expected)}; true`);
+                const selectedAt = Date.now();
                 await ev(`(async () => { ${expr} })()`);
                 // #28099: the terminal's resize can start later than 900 ms under
                 // load. Require every golden request before accepting a quiet
@@ -119,7 +120,11 @@ const RECORD = `(() => {
                     console.error('TRACE_WAIT_DIAG ' + JSON.stringify(await ev(`(async () => { const base = window.__coralStatic || '/static/', o = await import(base + 'ownership.js'), x = await import(base + 'xterm_renderer.js'), v = await import(base + 'vendor_loader.js'); return { missing: ${JSON.stringify(expected)}.filter(f => !window.__traceHas(f)), nativeResizes: window.__seen.nativeResizes, pending: window.__seen.pending, owner: o.isInteractiveOwner(), group: o.ownershipSessionId(), cols: x.getTerminalCols(), xtermReady: v.xtermReady(), fit: T.state.settings.fit_pane_width }; })()`)));
                     throw error;
                 }
-                const s = await waitStable(ev, SNAP, `${name} / ${label}: selection snapshot`, 300, { timeout: 10000 });
+                // #28127: retain the old observation horizon on fast runners so
+                // an extra request at 600 ms cannot escape a 300 ms snapshot.
+                const s = await waitStable(ev, SNAP, `${name} / ${label}: selection snapshot`, 300, {
+                    timeout: 10000, accept: () => Date.now() - selectedAt >= 900,
+                });
                 const nativeResizes = await ev(`window.__seen.nativeResizes.slice()`);
                 rawSteps.push({ label, ...s, observedFetches: await ev(`window.__seen.fetches.slice()`), nativeResizes });
                 // The legacy golden's POST /resize key represents size sync.
