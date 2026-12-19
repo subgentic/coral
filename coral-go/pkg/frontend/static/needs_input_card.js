@@ -451,15 +451,17 @@ function cardFocusKey(card) {
     const cls = [...a.classList].find(c => c.startsWith("cni-"));
     return cls ? `.${cls}${a.dataset.n ? `[data-n="${CSS.escape(a.dataset.n)}"]` : ""}` : "";
 }
-// The chat draws its history again and lifts the card out and back (a slow page draws it between two of the card's own draws): the keyboard falls to the body while the card is out, and the card drawn again next
-// found it nowhere. The answer the keyboard was on is kept for a moment, and a card drawn again while the keyboard is on the body puts it back there (task #27975's frontier flake in needs_input_focus).
+// The chat draws its history again and lifts the card out and back, or draws a new card element for the same question (a slow page does it between two of the card's own draws): the keyboard falls to
+// the body, and the card drawn next found it nowhere or put it on its first answer. The answer the keyboard was on is kept for a moment, per agent, and a card drawn while the keyboard is on the body puts
+// it back there (task #27975: the frontier flake of needs_input_focus, seen on plain main too).
 const HELD_MS = 1500;
+let _held = null; // { sid, key, at }
 function noteHeld(card) {
     const key = cardFocusKey(card);
-    if (key !== null) card._held = { key, at: Date.now() };
-    else if (document.activeElement && document.activeElement !== document.body) card._held = null; // the keyboard went somewhere on purpose
+    if (key !== null) _held = { sid: card._sid, key, at: Date.now() };
+    else if (document.activeElement && document.activeElement !== document.body && _held?.sid === card._sid) _held = null; // the keyboard went somewhere on purpose
 }
-const heldKey = card => (card._held && Date.now() - card._held.at < HELD_MS && (!document.activeElement || document.activeElement === document.body) ? card._held.key : null);
+const heldKey = sid => (_held && _held.sid === sid && Date.now() - _held.at < HELD_MS && (!document.activeElement || document.activeElement === document.body) ? _held.key : null);
 function focusAfterCard(card, key) {
     const now = document.activeElement;
     if (now && now !== document.body) return; // something took it: leave it
@@ -474,7 +476,7 @@ export function syncNeedsInputCard(container, session) {
     const raw = needsInputInfo(session), info = loadedModule(HOLD)?.read(session.session_id, raw) ?? raw;
     if (info && session.hubReadOnly) info.readOnly = (session.hubReadOnly.chip || "View only"); // part of the card's key: a change of access draws it again
     let el = container.querySelector(":scope > .chat-needs-input");
-    if (el) noteHeld(el);
+    if (el) { el._sid = session.session_id; noteHeld(el); }
     if (!info) {
         if (el) { const key = cardFocusKey(el); el.remove(); if (key !== null) focusAfterCard(el, null); }
         if (cardAttach) cardAttach.clearCardImages(session.session_id); // the question is gone: so are the images that were to answer it (none, while the module has not loaded)
@@ -486,7 +488,7 @@ export function syncNeedsInputCard(container, session) {
     promptLive();
     if (!el) {
         el = document.createElement("div");
-        el._wantsKeyboard = true;
+        el._wantsKeyboard = true; el._sid = session.session_id;
         el.className = "chat-needs-input";
         el.setAttribute("role", "alert");
         ownPromptCards.add(el);
@@ -508,7 +510,7 @@ export function syncNeedsInputCard(container, session) {
         const open = Array.from(el.querySelectorAll(".cni-text-form")).find(f => f.querySelector("input.cni-text-input").value || document.activeElement === f.querySelector("input.cni-text-input"));
         const typing = open ? { n: open.dataset.n, value: open.querySelector("input.cni-text-input").value, focused: document.activeElement === open.querySelector("input.cni-text-input") } : null;
         el.dataset.key = key; el._shape = shape;
-        const focusKey = cardFocusKey(el) ?? heldKey(el);
+        const focusKey = cardFocusKey(el) ?? heldKey(session.session_id);
         el.innerHTML = needsInputHtml(info, session);
         if (focusKey !== null) focusAfterCard(el, focusKey);
         const form = typing && el.querySelector(`.cni-text-form[data-n="${typing.n}"]`);
@@ -526,6 +528,7 @@ export function syncNeedsInputCard(container, session) {
     if (loadedModule(HOLD)) loadedModule(HOLD).place(container, el);
     else { container.append(el); importOnce(HOLD); }
     watchCardInView(el);
+    if (el._wantsKeyboard ) { const back = heldKey(session.session_id), to = back && el.querySelector(back); if (to) { to.focus({ preventScroll: true }); el._wantsKeyboard = false; } } // a card element drawn new for the same question takes the keyboard back to the answer it was on, not to its first one
     if (el._wantsKeyboard) importOnce('./needs_input_focus.js').then(m => { if (m.takeKeyboard(el)) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
 }
 

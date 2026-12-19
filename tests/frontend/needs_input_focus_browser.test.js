@@ -44,6 +44,12 @@ const { coralReady } = require('./helpers/wait');
                 await draw(summary + ' (the screen changed again)', true);
                 const lifted = await where();
                 check(/cni-answer/.test(lifted) && /n=2/.test(lifted), `a card lifted out and back, then drawn again with new words, keeps the keyboard on the same answer (it is on ${lifted})`);
+                // (1c) the chat's history draw drops the card's element and the next sync draws a new one for the same question: the keyboard is on the answer it was on, not on the body or the first answer
+                await ev(`(() => { document.querySelector('#live-history-messages .cni-answer[data-n="2"]').focus(); document.querySelector('#live-history-messages > .chat-needs-input').remove(); return true; })()`);
+                await draw(summary + ' (the screen changed a third time)', true);
+                await waitFor(`document.querySelectorAll('#live-history-messages .chat-needs-input .cni-answer').length === 2`, `${w}: the ${what} card, new`, 5000);
+                const fresh = await where();
+                check(/cni-answer/.test(fresh) && /n=2/.test(fresh), `a card drawn new for the same question puts the keyboard on the answer it was on (it is on ${fresh})`);
                 // (2) the card is answered and goes away: the keyboard is on the message box
                 await ev(`document.querySelector('#live-history-messages .cni-answer[data-n="1"]').focus(); true`);
                 await draw('', false);
