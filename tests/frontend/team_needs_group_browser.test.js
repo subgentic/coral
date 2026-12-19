@@ -78,7 +78,7 @@ const BASE = require('./test_base').BASE;
                     if (!r.getClientRects().length) continue;
                     const name = ${phone ? `r.querySelector('strong')?.textContent.trim()` : `(r.querySelector('.session-label') || r).textContent.trim()`};
                     const need = r.querySelector(${phone ? `'.phone-team-need-line'` : `'.session-need-line'`});
-                    out.push({name, need: need ? need.textContent.trim() : ''});
+                    out.push({name, need: need ? need.textContent.trim() : '', task: r.querySelector('.task-id-link')?.dataset.task || ''});
                 }
                 return out;
             })()`);
@@ -96,6 +96,10 @@ const BASE = require('./test_base').BASE;
             assert.match(byName['Sleeper'], /Merge the Hub branch\?/, `Sleeper's line is its question at ${width}`);
             assert.equal(read.filter(x => x.name === 'Lead Dev').length, 1, `Lead Dev is listed once (not again under On a task) at ${width}`);
             assert.ok(read.some(x => x.name === 'QA' && !x.need), `QA stays in the groups below, with no need line, at ${width}`);
+            if (!phone) { // a row in Needs you keeps its task line, as it has under On a task (task #27984, Frontend Dev: task #412's link went when it moved to Needs you)
+                assert.equal(read.find(x => x.name === 'QA')?.task, '102', `QA's row below shows its task link (Show task is on) at ${width}: ${JSON.stringify(read)}`);
+                assert.equal(group.find(x => x.name.replace(/\s+/g, ' ') === 'Lead Dev')?.task, '101', `Lead Dev's row in Needs you keeps its task link, #101 at ${width}: ${JSON.stringify(read)}`);
+            }
             if (!phone) { // (b) the same two are in the Inbox's Needs you, and the sign-in's row says to answer it in the agent's terminal (Coral never answers one)
                 await ev(`window.switchNavTab('hub-inbox'); true`);
                 await waitFor(`document.getElementById('group-table-view')?.dataset.group === 'hub-inbox:needs' && [...document.querySelectorAll('#group-table-view .nl-row')].some(r => r.textContent.includes('Lead Dev')) && [...document.querySelectorAll('#group-table-view .nl-row')].some(r => r.textContent.includes('Merge the Hub branch'))`, 'the two in Needs you', 10000);
