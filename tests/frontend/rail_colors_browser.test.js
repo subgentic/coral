@@ -48,10 +48,10 @@ const { coralReady } = require('./helpers/wait');
             const keys = await ev(`(() => {
                 if (document.querySelector('.layout').classList.contains('sidebar-collapsed')) window.toggleSidebarRail();
                 T.state.liveSessions = window.__RAIL_LIVE; T.render.renderLiveSessions(window.__RAIL_LIVE);
-                return [...document.querySelectorAll('#live-sessions-list .session-group-header[data-group]')].map(h => h.dataset.group);
+                return [...new Set([...document.querySelectorAll('#live-sessions-list .session-group-header[data-group], #sidebar-rail-list .sidebar-rail-group[data-group]')].map(h => h.dataset.group))]; // the desktop list is Teams (#27886): a team is a row there, not a header, so its key comes from the rail's chip
             })()`);
             const picked = keys.find(k => /picked-team/.test(k)), plain = keys.find(k => /plain-team/.test(k)), folder = keys.find(k => !/team/.test(k));
-            assert.ok(picked && plain && folder, `${theme}: a header per team and the folder: ${keys}`);
+            assert.ok(picked && plain && folder, `${theme}: a chip per team and the folder: ${keys}`);
             await ev(`localStorage.setItem('coral-board-colors', JSON.stringify({ ${JSON.stringify(picked)}: '#d08770' })); true`);
             // One synchronous step per view: render (with the name colour and the selection) and read, so
             // the page's own poll (whose mock entries carry no name colour) cannot re-render in between.
@@ -72,6 +72,7 @@ const { coralReady } = require('./helpers/wait');
                         out.agents[sid] = t && { color: t.color, bg: t.backgroundColor, border: t.borderTopWidth, shadow: t.boxShadow, w: t.width };
                     }
                 } else {
+                    for (let i = 0, b; i < 10 && (b = document.querySelector('#live-sessions-list .desktop-team-row:not(.is-open) [data-on-click="desktop-team-fold"]')); i++) b.click(); // a team's rows are drawn once it is open (#27886)
                     const head = k => document.querySelector('#live-sessions-list .session-group-header[data-group="' + CSS.escape(k) + '"] .group-name-line');
                     for (const [n, k] of Object.entries(keys)) { const c = cs(head(k)); out.groups[n] = c && { color: c.color }; }
                     for (const sid of ['sid-p1', 'sid-p2', 'sid-c1']) {
@@ -86,12 +87,16 @@ const { coralReady } = require('./helpers/wait');
             const rail = await read(true);
             await shot('#sidebar-rail-list', `rail_colors_${theme}_rail.png`);
             const clear = 'rgba(0, 0, 0, 0)';
-            for (const g of ['plain', 'picked', 'folder']) {
-                assert.ok(list.groups[g] && rail.groups[g], `${theme}: ${g} is in both views`);
-                assert.equal(rail.groups[g].color, list.groups[g].color, `${theme}: the ${g} chip's letter is its list header's colour`);
-                assert.equal(rail.groups[g].bg, clear, `${theme}: the ${g} chip has no fill`);
-            }
-            assert.notEqual(list.groups.picked.color, list.groups.plain.color, `${theme}: the picked team colour shows in the list (and so in the rail)`);
+            // The Teams list (#27886, the Operator-approved look) draws a team as a row with no colour of its own, so a team chip is held to the team's stored colour:
+            // the picked one, or the neutral colour of a header (the folder's); the folder chip is still its list header's colour.
+            assert.ok(list.groups.folder && rail.groups.folder, `${theme}: the folder is in both views`);
+            assert.equal(rail.groups.folder.color, list.groups.folder.color, `${theme}: the folder chip's letter is its list header's colour`);
+            const stored = await ev(`(() => { const e = document.createElement('i'); e.style.color = '#d08770'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; })()`);
+            assert.ok(rail.groups.picked && rail.groups.plain, `${theme}: a chip for each team`);
+            assert.equal(rail.groups.picked.color, stored, `${theme}: the picked-team chip's letter is the colour picked for it`);
+            assert.equal(rail.groups.plain.color, list.groups.folder.color, `${theme}: a team with no colour picked has the neutral header colour`);
+            for (const g of ['plain', 'picked', 'folder']) assert.equal(rail.groups[g].bg, clear, `${theme}: the ${g} chip has no fill`);
+            assert.notEqual(rail.groups.picked.color, rail.groups.plain.color, `${theme}: the picked team colour shows in the rail`);
             for (const sid of ['sid-p1', 'sid-p2', 'sid-c1']) {
                 assert.equal(rail.agents[sid].color, list.agents[sid].color, `${theme}: ${sid}'s initials are its name's colour in the list`);
                 assert.equal(rail.agents[sid].border, '0px', `${theme}: ${sid}'s tile has no border`);
