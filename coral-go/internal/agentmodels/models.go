@@ -33,6 +33,8 @@ type Model struct {
 	Custom bool `json:"custom,omitempty"`
 	// Group is the provider a model is listed under (Pi lists many: a picker shows one group of choices per provider, #11338); empty for a CLI whose models have no provider.
 	Group string `json:"group,omitempty"`
+	// LowestCost marks the model of its provider in this list that costs least (task #27969, MarkLowestCost): a picker says so beside its name.
+	LowestCost bool `json:"lowest_cost,omitempty"`
 }
 
 const (
