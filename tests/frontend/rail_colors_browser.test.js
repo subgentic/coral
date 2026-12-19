@@ -79,6 +79,7 @@ const { coralReady } = require('./helpers/wait');
                         const li = document.querySelector('#live-sessions-list li[data-session-id="' + sid + '"]');
                         out.agents[sid] = li && { color: cs(li.querySelector('.session-label-name')).color, bg: cs(li).backgroundColor };
                     }
+                    const tint = document.createElement('i'); tint.style.background = 'color-mix(in srgb, var(--accent-dim) 20%, transparent)'; document.body.appendChild(tint); out.selectedBg = cs(tint).backgroundColor; tint.remove(); // the selection tint (agent_rows.css): a selected desktop Teams list row shows its bar, no fill (desktop_teams.css, #27886), so the tile is held to the tint itself
                 }
                 return out;
             })()`);
@@ -101,7 +102,8 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(rail.agents[sid].color, list.agents[sid].color, `${theme}: ${sid}'s initials are its name's colour in the list`);
                 assert.equal(rail.agents[sid].border, '0px', `${theme}: ${sid}'s tile has no border`);
             }
-            assert.equal(rail.agents['sid-p2'].bg, list.agents['sid-p2'].bg, `${theme}: the selected tile has the selected row's background`);
+            assert.ok(list.selectedBg && list.selectedBg !== clear, `${theme}: the selection tint is a colour: ${list.selectedBg}`);
+            assert.equal(rail.agents['sid-p2'].bg, list.selectedBg, `${theme}: the selected tile has the selection tint`);
             assert.equal(rail.agents['sid-p1'].bg, clear, `${theme}: an unselected tile has no fill`);
             assert.match(rail.agents['sid-p2'].shadow, /inset/, `${theme}: the selected tile has the row's 3 px inset accent bar`);
             assert.equal(rail.agents['sid-p1'].shadow, 'none', `${theme}: an unselected tile has no bar`);
