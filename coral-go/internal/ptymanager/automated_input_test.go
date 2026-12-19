@@ -424,6 +424,26 @@ func TestAgySurveyDoesNotKeepTheBoardFromAnAgent(t *testing.T) {
 	assert.Len(t, a.sent(), 1)
 }
 
+// #28177: a second automated send arriving right behind Coral's previous one (such as a new team's goal notice followed immediately by its task-claim notice) must give the CLI a brief settle window to clear the box before concluding the previous Enter did not take and pressing a spurious second Enter.
+func TestBackToBackSendWaitsForBoxToClearBeforeLeftoverEnter(t *testing.T) {
+	setWaits(t, func(w *waitTimings) {
+		w.leftoverSettle, w.leftoverStep = 250*time.Millisecond, 10*time.Millisecond
+	})
+	n := "claude-t-backtoback-leftover"
+	freshSession(t, n)
+	a := &fakeAgent{screen: idleInputBox}
+	assert.Equal(t, Sent, deliver(t, a, n, "Read the board"))
+	// Immediately after the first send, the pane still echoes Coral's text until the CLI finishes redrawing.
+	a.show(claudeMonitorWithText)
+	go func() {
+		time.Sleep(35 * time.Millisecond)
+		a.show(idleInputBox)
+	}()
+	assert.Equal(t, Sent, deliver(t, a, n, "Run 'coral-board task claim 1'"), "second send waits for the box to clear instead of dropping behind a spurious leftover Enter")
+	assert.Zero(t, a.enters, "no spurious extra Enter while the previous send is still settling")
+	assert.Equal(t, []string{"Read the board", "Run 'coral-board task claim 1'"}, a.sent())
+}
+
 const agyQuotaSurveyScreen = `● Ran (coral-board read && echo "=== TASK 22386 ===") (ctrl+o to expand)
 
   Registered coral-board wait --task 22386 and pausing for Operator review feedback.

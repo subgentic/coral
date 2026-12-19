@@ -5,7 +5,7 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('launch_recap_phone.css'); // the phone's one-line recap and its toggle: not at start (#18082)
 const { TYPE, fetchFlags, flagsNodes } = await importOnce('./permission_flags_line.js'); // the flags line is shared with Restart and Resume (#15761)
-const { permissionDescription, PI_NO_PERMISSIONS } = await importOnce('./permission_flags.js');
+const { permissionDescription } = await importOnce('./permission_flags.js');
 
 const container = () => document.getElementById('launch-agent-acf');
 
@@ -82,7 +82,7 @@ function paintRecap() {
     if (!el || !p) return;
     const folder = shortPath(p.folder), text = `${p.name ? p.name + ': ' : ''}${p.provider}, ${folder}, ${p.model}${p.mode ? ', ' + p.mode + ' mode' : ''}`;
     const SAYS_MORE = /^(pi|agy|antigravity|gemini)$/.test(p.type) || /isolated/i.test(p.modeNote); // the field label says the mode (#19238); a sentence stays only where the label misleads: no checks at all, no permissions, or safe only in a container
-    const note = !p.mode || !p.modeNote || !SAYS_MORE ? '' : p.modeNote === PI_NO_PERMISSIONS.replace(/\.$/, '') ? PI_NO_PERMISSIONS : `${p.mode} mode allows: ${p.modeNote.charAt(0).toLowerCase() + p.modeNote.slice(1)}.`; // Pi has no modes to allow: its sentence stands alone
+    const note = !p.mode || !p.modeNote || !SAYS_MORE ? '' : /^(Pi|Antigravity) /.test(p.modeNote) ? `${p.modeNote}.` : `${p.mode} mode allows: ${p.modeNote.charAt(0).toLowerCase() + p.modeNote.slice(1)}.`; // Pi and Antigravity Auto are whole sentences starting with the CLI's name (#28177)
     if (el.dataset.recap === text + note) return;
     el.dataset.recap = text + note;
     const b = s => { const e = document.createElement('b'); e.textContent = s; return e; };

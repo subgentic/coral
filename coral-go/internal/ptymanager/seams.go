@@ -36,6 +36,8 @@ type waitTimings struct {
 	treeGrace time.Duration
 	// noticeHoldMax and noticeHoldStep: how long a notice for an agent that was just launched is held until its process is recorded, and how often it is checked again (NoticeBlockedWait).
 	noticeHoldMax, noticeHoldStep time.Duration
+	// leftoverSettle and leftoverStep: how long after Coral typed text+Enter a back-to-back send waits for the CLI to clear its input box before treating the text as a missed-Enter leftover (#28177).
+	leftoverSettle, leftoverStep time.Duration
 }
 
 var waitsP atomic.Pointer[waitTimings]
@@ -57,6 +59,8 @@ func init() {
 		treeGrace:             3 * time.Second,
 		noticeHoldMax:         15 * time.Second,
 		noticeHoldStep:        200 * time.Millisecond,
+		leftoverSettle:        500 * time.Millisecond,
+		leftoverStep:          50 * time.Millisecond,
 	})
 }
 

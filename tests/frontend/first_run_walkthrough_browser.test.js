@@ -42,7 +42,7 @@ if (a === '--version') { console.log('2.0.0 (stand-in)'); process.exit(0); }
 if (a === 'auth') { console.log('{"loggedIn": true}'); process.exit(0); }
 process.stdout.write('stand-in claude ready\\n> ');
 const fs = require('node:fs'); let buf = '';
-process.stdin.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.startsWith('{"type":"control_request"')) { fs.appendFileSync(GOT, line + '\\n'); process.stdout.write('> '); } } });
+process.stdin.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.startsWith('{"type":"control_request"')) { fs.appendFileSync(GOT, line + '\\n'); process.stdout.write('\\n\\n> '); } } });
 setInterval(() => {}, 1 << 30);
 `;
     fs.writeFileSync(path.join(dirs.bin, 'claude'), standIn, { mode: 0o755 });
@@ -94,7 +94,7 @@ setInterval(() => {}, 1 << 30);
     const clickVisible = async sel => { assert.ok(await ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.getClientRects().length); if (!b) return false; b.click(); return true; })()`), `no visible ${sel} to click (screen: ${JSON.stringify(await screen())})`); };
     const setValue = (id, v) => ev(`(() => { const d = document.getElementById(${JSON.stringify(id)}); d.value = ${JSON.stringify(v)}; d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     const gotText = async s => { try { return fs.readFileSync(s.got, 'utf8'); } catch { return ''; } };
-    const gotContains = async (s, text, ms = 30000) => { const until = Date.now() + ms; let t = ''; while (Date.now() < until) { t = await gotText(s); if (t.includes(text)) return t; await sleep(100); } return t; };
+    const gotContains = async (s, text, ms = 30000) => { const until = Date.now() + ms; let t = ''; while (Date.now() < until) { t = await gotText(s); if (typeof text === 'string' ? t.includes(text) : text.test(t)) return t; await sleep(100); } return t; };
     // A fresh install must explicitly read and acknowledge the current server notice before its first launch (the launch is blocked until the person presses Continue launch; setup does not bypass the gate, #14758),
     // and then whatever else stands between Launch and the launch itself (the permission question) is answered the way a first-timer would: the recommended button.
     let noticeAcknowledged = false; // the first launch of a fresh install asks; every later launch must not
@@ -224,7 +224,7 @@ setInterval(() => {}, 1 << 30);
         const posted = await ev(`fetch('/api/board/' + encodeURIComponent(${JSON.stringify(orch.board)}) + '/messages/all').then(r => r.json()).then(l => (Array.isArray(l) ? l : l.messages || []).map(m => String(m.content || '')))`);
         assert.ok(posted.some(c => c.includes(GOAL)), `${tag}: the team's board holds the first task (${JSON.stringify(posted).slice(0, 300)})`);
         // The first task is also a real task assigned to the Orchestrator (#10007), so its CLI is told to claim it; the unread-message nudge for the board line waits for the end of that turn. Either tells it.
-        const told = await gotContains(s, "coral-board task claim", 45000);
+        const told = await gotContains(s, /coral-board task claim|unread messages? on the message board/, 45000);
         assert.ok(told.includes('coral-board task claim') || /unread messages? on the message board/.test(told), `${tag}: the Orchestrator's CLI was never told about the first task (it got ${JSON.stringify(await gotText(s))}; the server's lines about nudges and typed input: ${JSON.stringify(fs.readFileSync(s.log, 'utf8').split('\n').filter(l => /nudge|automated input|not typed|available|Task #|retry/i.test(l)).slice(-12).map(l => l.slice(0, 260)))})`);
         const tasks = await ev(`fetch('/api/board/' + encodeURIComponent(${JSON.stringify(orch.board)}) + '/tasks').then(r => r.json()).then(l => (Array.isArray(l) ? l : l.tasks || []).map(t => ({ title: String(t.title || ''), assigned_to: t.assigned_to })))`);
         assert.ok(tasks.some(t => t.title.includes(GOAL) && /orchestrator/i.test(String(t.assigned_to || ''))), `${tag}: the Tasks tab has the first task, assigned to the Orchestrator (${JSON.stringify(tasks).slice(0, 300)})`);
