@@ -1,7 +1,7 @@
 // Task #27884 (the Operator on 2.1.53-rc1, the team page's tabs: "This number is bouncing around"). The team page's tab counts hold one number across live updates and change only on a real change:
 // - Needs you: a refresh in flight (its read held open here), then a live update, drew '…' or 'N+' until the read came back; the last known number now holds.
 // - Goals: the page's poll read one page of 200 goals of every state, oldest first, and counted the open ones among them, while the Goals list reads every page: on a team of 210 finished goals and 30 open
-//   ones the tab went 30, 0, 30. The poll now reads the open goals, every page.
+//   ones the tab went 30, 0, 30. The poll now reads the open goals' total (task #27929: one read of the board's state_counts; every page on a Coral without it).
 // - Agents: the poll counted live sessions, the Agents list every member not archived; a member with no terminal made the tab go 1, 0, 1. Both use one rule now.
 // 20 live updates (Needs you's own event, a held Needs you read, the page's poll) on the Goals tab and on the Agents tab: every chip shows one value; then a new open goal and a new review file move them once.
 // Real isolated board (removed afterwards); the review-file count is the only stubbed answer. 1280 px.
@@ -54,7 +54,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                     if (u.pathname === '/api/team-artifacts' && u.searchParams.get('waiting') === '1' && u.searchParams.get('limit') === '1') // the review-file count: held until the test lets it go
                         return new Promise(r => window.__holds.push(r)).then(() => json({ artifacts: [{ id: 'a'.repeat(64), name: 'Plan.md' }], total: window.__reviews, limit: 1, offset: 0, has_more: window.__reviews > 1 }));
                     const p = original(url, opts);
-                    if (/\\/api\\/board\\/[^/]+\\/goals$/.test(u.pathname) && u.searchParams.get('state') && !u.searchParams.get('cursor')) p.then(() => { window.__polls++; }, () => { window.__polls++; });
+                    if (((/\\/api\\/board\\/[^/]+\\/goals$/.test(u.pathname) && u.searchParams.get('state')) || (u.pathname === '/api/goals' && u.searchParams.get('board'))) && !u.searchParams.get('cursor')) p.then(() => { window.__polls++; }, () => { window.__polls++; });
                     return p;
                 }; })()` });
         const open = async (tab, goals) => {
