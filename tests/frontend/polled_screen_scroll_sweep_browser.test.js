@@ -1,6 +1,6 @@
 // #26328: deleting a board reserves its name until server restart.
 const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-// cdp-manual: a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour); run it by hand with --only polled_screen_scroll_sweep and a long limit (task #25228)
+// cdp-manual: a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour, past the cdp-pool cap); run it one screen at a time, each under the cap (task #27953): SCROLL_SWEEP_SCREEN=<Queue|Agents|Inbox|Board|Team|Automations> with --only polled_screen_scroll_sweep --timeout 2400 (task #25228)
 // cdp-timeout: 6000
 // #25228: diagnostic sweep. Each populated screen is left untouched for 60s at both widths.
 const fs = require('node:fs');
@@ -50,7 +50,7 @@ const FIXTURE = `(() => {
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  const shot=require('./helpers/scene_shots')(Page,'polled-sweep');const results=[];
- const duration=Number(process.env.SCROLL_SWEEP_MS||61000), only=process.env.SCROLL_SWEEP_ONLY;
+ const duration=Number(process.env.SCROLL_SWEEP_MS||61000), only=process.env.SCROLL_SWEEP_ONLY, screen=process.env.SCROLL_SWEEP_SCREEN; // SCREEN: one screen by its exact name (task #27953); ONLY: scenes whose name holds any of the comma-separated words
  const open=async url=>{await Page.navigate({url:BASE+url});await Page.loadEventFired();await install();await coralReady(ev);await ev(`(()=>{window.__m.seed();T.state.liveSessions=Object.values(window.__m.agents).map(a=>window.__m.entry(a));T.render.renderLiveSessions(T.state.liveSessions);return true;})()`);};
  try{
  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Page.addScriptToEvaluateOnNewDocument({source:FIXTURE});
@@ -59,16 +59,19 @@ const FIXTURE = `(() => {
  await post('subscribe',{subscriber_id:'Orchestrator',job_title:'Orchestrator'});await post('subscribe',{subscriber_id:'Operator',job_title:'Operator'});
  for(let i=0;i<40;i++){const g=await post('goals',{title:'Sweep goal '+i,outcome:'Keep the list stable',done_when:'Reviewed',state:'active',subscriber_id:'Orchestrator',created_by:'Orchestrator'});await post('tasks',{title:'Sweep task '+i,goal_id:g.id||g.goal?.id,created_by:'Orchestrator'});await post('messages',{subscriber_id:'Orchestrator',content:'@Operator please check change '+i+' before the next release.',ask:true});}
  return true;})()`);
- const queue=(name,url,setup='true')=>({name,url,setup,root:'#queue-tab-body'});
- const inbox=tab=>({name:'Inbox '+tab,url:tab==='chats-group'?'/inbox/boards':tab.startsWith('chats-')?'/inbox/chats/'+tab.slice(6):'/inbox/'+tab,root:'#group-table-view, #inbox-page'});
+ const queue=(name,url,setup='true')=>({screen:'Queue',name,url,setup,root:'#queue-tab-body'});
+ const inbox=tab=>({screen:'Inbox',name:'Inbox '+tab,url:tab==='chats-group'?'/inbox/boards':tab.startsWith('chats-')?'/inbox/chats/'+tab.slice(6):'/inbox/'+tab,root:'#group-table-view, #inbox-page'});
  const cases=[queue('Resources all','/queue'),queue('Resource slots','/queue?resource=computer-0'),queue('Resource spread','/queue?resource=computer-0&view=spread'),queue('Merges','/queue?view=merges'),...['held','rules','records'].map(t=>queue('Spend '+t,'/queue?spend=Daily%20budgets',`document.getElementById('queue-spend-tab-${t}')?.click();true`)),
- {name:'Agents',url:'/',root:'#live-sessions-list, #mobile-session-list',setup:`(()=>{localStorage.setItem('coral-group-team','true');for(let i=0;i<40;i++)window.__m.add('Builder '+i,'A',1,{sleeping:false,session_id:'sweep-'+i,board_project:'${TEAM}'});window.switchNavTab('agents');return true;})()`},
+ {screen:'Agents',name:'Agents',url:'/',root:'#live-sessions-list, #mobile-session-list',setup:`(()=>{localStorage.setItem('coral-group-team','true');for(let i=0;i<40;i++)window.__m.add('Builder '+i,'A',1,{sleeping:false,session_id:'sweep-'+i,board_project:'${TEAM}'});window.switchNavTab('agents');return true;})()`},
  ...['needs','goals','artifacts','saved','activity','chats','chats-group','chats-notes','chats-starred','chats-active','chats-archived'].map(inbox),
- ...['table','chat'].map(mode=>({name:'Board '+mode,url:'/board/'+TEAM,root:'#mb-messages',setup:`document.querySelector('.mb-view-btn[data-view="${mode}"]')?.click();true`})),
- ...Object.entries({goals:'Goals',needs:'Needs you',agents:'Agents',tasks:'Tasks',artifacts:'Artifacts',knowledge:'Knowledge',branches:'Branches',linked:'Linked teams'}).map(([tab,label])=>({name:'Team '+label,url:'/team/'+TEAM+'/'+tab,root:'#team-panel-'+tab,setup:tab==='linked'?`window.__linkedSweep=true;(async()=>{await (await import((window.__coralStatic||'/static/')+'team_page.js')).openTeamPage('${TEAM}',{tab:'linked'});return true;})()`:'true'})),
- ...['running','failed','recent','jobs','workflows','asks'].map(tab=>({name:'Automations '+tab,url:'/automations/'+tab,root:'#group-table-view',setup:`window.openAutomationsFolder('${tab}');true`}))];
+ ...['table','chat'].map(mode=>({screen:'Board',name:'Board '+mode,url:'/board/'+TEAM,root:'#mb-messages',setup:`document.querySelector('.mb-view-btn[data-view="${mode}"]')?.click();true`})),
+ ...Object.entries({goals:'Goals',needs:'Needs you',agents:'Agents',tasks:'Tasks',artifacts:'Artifacts',knowledge:'Knowledge',branches:'Branches',linked:'Linked teams'}).map(([tab,label])=>({screen:'Team',name:'Team '+label,url:'/team/'+TEAM+'/'+tab,root:'#team-panel-'+tab,setup:tab==='linked'?`window.__linkedSweep=true;(async()=>{await (await import((window.__coralStatic||'/static/')+'team_page.js')).openTeamPage('${TEAM}',{tab:'linked'});return true;})()`:'true'})),
+ ...['running','failed','recent','jobs','workflows','asks'].map(tab=>({screen:'Automations',name:'Automations '+tab,url:'/automations/'+tab,root:'#group-table-view',setup:`window.openAutomationsFolder('${tab}');true`}))];
+ const screens=[...new Set(cases.map(c=>c.screen))], picked=cases.filter(c=>(!screen||c.screen.toLowerCase()===screen.trim().toLowerCase())&&(!only||only.split(',').some(part=>c.name.toLowerCase().includes(part.toLowerCase()))));
+ if(!picked.length)throw Error(`No scene matches SCROLL_SWEEP_SCREEN=${screen||''} SCROLL_SWEEP_ONLY=${only||''}: a run that observes nothing must not pass (task #27953). Screens: ${screens.join(', ')}`);
+ console.log(`SWEEP scenes ${picked.length} (${screen?'screen '+screen:'all screens'}): ${picked.map(c=>c.name).join(', ')}`);
  for(const width of [1280,390]){await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
- for(const scene of cases.filter(c=>!only||only.split(',').some(part=>c.name.toLowerCase().includes(part.toLowerCase())))){
+ for(const scene of picked){
  try{await open(scene.url);await waitFor(`!!document.querySelector(${JSON.stringify(scene.root)})`,scene.name+' root',15000);if(scene.setup)await ev(scene.setup);await waitFor(`(()=>{const e=document.querySelector(${JSON.stringify(scene.root)});return e&&!e.hidden&&!!e.getClientRects().length;})()`,scene.name+' visible panel',15000);await ev(framesJs(20));await waitFor(`performance.now()-(window.__sweepLastRead||0)>800`,scene.name+' initial reads settled',15000);
  await ev(`(()=>{const visible=e=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';const roots=[...document.querySelectorAll(${JSON.stringify(scene.root)})].filter(visible);if(!roots.length)throw Error('No visible root');const nodes=[...new Set(roots.flatMap(r=>[r,...r.querySelectorAll('*')]))];const boxes=nodes.filter(e=>visible(e)&&e.scrollHeight>e.clientHeight+2&&/auto|scroll/.test(getComputedStyle(e).overflowY));for(const root of roots)for(let p=root.parentElement;p;p=p.parentElement)if(visible(p)&&p.scrollHeight>p.clientHeight+2&&/auto|scroll/.test(getComputedStyle(p).overflowY)&&!boxes.includes(p))boxes.push(p);
  const rows=nodes.filter(e=>visible(e)&&e.matches('tr.dt-row,.ir-row,.nl-row,.mb-message,.session-group-item,.queue-spend-meter,.branches-row,.plain-table tbody tr,[data-goal-id],[data-task-id]'));
