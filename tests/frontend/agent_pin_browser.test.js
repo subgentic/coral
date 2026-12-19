@@ -65,6 +65,19 @@ async function run() {
     await until(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'the pin mark');
     o = await order(false);
     check('3 Pin: DevOps sits right under the orchestrator, above On a task, with a pin mark; its task line still shows', JSON.stringify(o) === JSON.stringify([O, D, 'head:On a task', F, 'head:No task', Q, S]) && await hasMark(D, false) && await ev(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .session-task-line')`), JSON.stringify(o));
+    // Task #28048 (beta walk #28040, finding 5: "after the click Lead just moved ... with no pin mark or message"): the approved list shows no pin at rest (#27667), so Pin and Unpin say what they did
+    // in a short notice with Undo, as the chat bell's pause does (#28045).
+    const toast = re => `[...document.querySelectorAll('#toast-host .toast')].find(t => ${re}.test(t.textContent))`;
+    const toastOf = async re => { await until(`!!${toast(re)}`, 'the notice ' + re); return ev(`(() => { const t = ${toast(re)}; return t ? { text: (t.querySelector('.toast-message') || t).textContent.trim(), undo: [...t.querySelectorAll('button')].some(b => b.textContent.trim() === 'Undo') } : null; })()`); };
+    const t1 = await toastOf('/is pinned under the orchestrator/');
+    check('3b Pin says so: "DevOps Engineer is pinned under the orchestrator." with Undo', !!t1 && t1.text === 'DevOps Engineer is pinned under the orchestrator.' && t1.undo, JSON.stringify(t1));
+    await ev(`[...(${toast('/is pinned under the orchestrator/')}).querySelectorAll('button')].find(b => b.textContent.trim() === 'Undo').click(); true`);
+    await until(`!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'Undo unpins');
+    o = await order(false);
+    check('3c Undo puts DevOps back in its group', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, S]), JSON.stringify(o));
+    await ev(`document.querySelectorAll('#toast-host .toast').forEach(t => t.remove()); true`);
+    await menuText(D, false); await clickItem(D, false);
+    await until(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'the pin mark again');
     await until(`window.__origFetch('/api/settings').then(r => r.json()).then(j => JSON.parse((j.settings || j).pinned_agents || '[]').length > 0)`, 'the pin saved on the server'); // the save is sent after the list redraws
     const pins = await savedPins();
     check('4 the pin is saved on the server: one { team, id } for DevOps', pins.length === 1 && pins[0].id === D && typeof pins[0].team === 'string' && pins[0].team.includes(TEAM), JSON.stringify(pins));
@@ -85,6 +98,8 @@ async function run() {
     check('8 a pinned agent\'s menu says Unpin', m1.some(t => t === 'Unpin'), JSON.stringify(m1));
     await clickItem(D, false);
     await until(`!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'the pin mark gone');
+    const t2 = await toastOf('/is unpinned/');
+    check('9b Unpin says so: "DevOps Engineer is unpinned." with Undo', !!t2 && t2.text === 'DevOps Engineer is unpinned.' && t2.undo, JSON.stringify(t2));
     o = await order(false);
     check('9 Unpin returns the agent to its group; the other stays pinned', JSON.stringify(o.slice(0, 2)) === JSON.stringify([O, F]) && o.includes(D) && o.indexOf(D) > o.indexOf('head:No task') - 3 && !(await hasMark(D, false)), JSON.stringify(o));
     // asleep stays pinned; archived drops out
