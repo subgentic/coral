@@ -122,7 +122,7 @@ const (
 	rateLimitReadSuffix      = "|ratelimit"
 	rateLimitNoticeSummary   = "Approaching rate limits: Codex asks whether to switch to a cheaper model"
 	hooksBrowserSummary      = "Codex's hooks browser is open: press Esc in the agent's terminal to go back to its question"
-	hooksReviewSummary       = "Hooks need review: Codex asks whether to trust a new or changed hook"
+	hooksReviewSummary       = "Codex wants to run new or changed hooks from your Codex setup" + hooksSafeChoice
 	fullAccessConfirmSummary = "Enable full access?: Codex asks you to confirm Full Access (no sandbox, no approvals). 1. Yes, continue anyway (full access for this session) 2. Cancel. Answer it in the agent's terminal, or send 1 or 2 from here"
 )
 
