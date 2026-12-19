@@ -1714,7 +1714,7 @@ onArtifactsRev(team => {
     for (const [key, entry] of teamReviewTotals) {
         if (team && team !== key) continue;
         entry.at = 0; entry.complete = false; entry.dirty = true;
-        if (!entry.pending && state.selectedTeam === key && $('team-page-view')?.getClientRects().length) refreshTeamNeedsCount(key, true);
+        if (!entry.pending && (state.selectedTeam === key && $('team-page-view')?.getClientRects().length || document.getElementById('desktop-team-needs')?.dataset.team === key)) refreshTeamNeedsCount(key, true); // the team page, or the bar over its Orchestrator's chat (task #28043): a file approved anywhere leaves the count at once
     }
 });
 // A team's row marks only what an agent is blocked on (task #27118, the Operator): a waiting agent (a permission or sign-in prompt, a question), a question posted to the person, an access request. Files in review,
