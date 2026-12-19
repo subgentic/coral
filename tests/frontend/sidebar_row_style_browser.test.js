@@ -24,6 +24,8 @@ const SESSIONS = Array.from({ length: 4 }, (_, i) => { const n = i + 1; return {
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             localStorage.clear(); state.hub = false; window.__T = { ws, render, state };
             ws.handleCoralMessage({ type: 'coral_update', servers: [], sessions: ${JSON.stringify(SESSIONS)} }); render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions); return true; })()`);
+        await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the team row', 8000);
+        await ev(`document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded=false]')?.click(); true`); // #27886: the desktop list is Teams; open the team to see its agents
         await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item').length >= 3`, 'the agents', 8000);
         // the colour a token resolves to, as the page computes it (rgb), and a row's label look
         const tok = name => ev(`(() => { const i = document.createElement('i'); i.style.color = 'var(${name})'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; })()`);
@@ -54,7 +56,7 @@ const SESSIONS = Array.from({ length: 4 }, (_, i) => { const n = i + 1; return {
                 if (name === 'Agents') {
                     const w = await look(l.row, l.label, 'e => e.classList.contains("needs-attention")');
                     ok(w && w.weight === '600' && w.color === primary && w.size === '14px', 'a row that needs input stands out: 14px/600 in the primary colour, with its amber mark (task #22179): ' + JSON.stringify(w));
-                    const head = await ev(`(() => { const e = [...document.querySelectorAll('#live-sessions-list .board-card-header .group-name-text')].find(x => x.getClientRects().length); const c = e && getComputedStyle(e); return c && { size: c.fontSize, weight: c.fontWeight }; })()`);
+                    const head = await ev(`(() => { const e = [...document.querySelectorAll('#live-sessions-list .desktop-team-toggle strong')].find(x => x.getClientRects().length); const c = e && getComputedStyle(e); return c && { size: c.fontSize, weight: c.fontWeight }; })()`);
                     ok(head && head.size === '14px' && head.weight === '600', 'the team heading is 14px/600: ' + JSON.stringify(head));
                 }
                 await shot(`sidebar-${name.toLowerCase()}-${theme}`);
