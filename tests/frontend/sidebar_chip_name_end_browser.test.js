@@ -11,7 +11,7 @@ const { framesJs } = require('./helpers/wait');
     const NAME = 'Frontend Developer Teams', PHONE_NAME = 'Frontend Developer'; // Fable's shot: "Fron…Developer"; the 1280 name is long enough to overrun the line since the rows' indent shrank (task #23884)
     const row = (id, extra = {}) => ({ session_id: id, name: 'harbor-' + id, display_name: NAME, agent_type: 'claude', board_project: 'harbor-web', working_directory: '/work/harbor', repo_name: 'harbor', working: true, ...extra });
     const ROWS = [
-        row('q', { board_task: { id: 2, title: 'Build the pricing page layout', status: 'pending' } }), // queued: the chip
+        row('q', { working: false, board_task: { id: 2, title: 'Build the pricing page layout', status: 'pending' } }), // queued: the chip; not working, since a working agent's state outranks a pending task's chip (#27972)
         row('p', { board_task: { id: 3, title: 'Test the trial button on a phone', status: 'in_progress' } }), // on a task, no chip: the split stays
     ];
     try {
