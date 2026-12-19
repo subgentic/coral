@@ -227,7 +227,7 @@ func (h *SessionsHandler) addNeedsInput(r *http.Request, reply map[string]any, n
 				}
 			}
 		}
-		screen.TrustOffer, screen.TrustWhy = h.trustVerdict(r, sessionID, screen) // per caller: the cached screen is shared, the offer is not (#14110); the reason there is no Yes is said too (#14572)
+		screen.TrustOffer, screen.TrustWhy, screen.TrustFolderResolved = h.trustVerdictResolved(r, sessionID, screen) // per caller: the cached screen is shared, the offer is not (#14110); the reason there is no Yes is said too (#14572); resolved path groups agents by canonical folder (#28085)
 		reply["prompt_options"] = screen
 	}
 }

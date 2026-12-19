@@ -61,18 +61,32 @@ const rereads = new Map(), rereadDue = new Set(), cellsOf = new Map(); // askKey
 const stepClean = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim(); // the dialog's own words, as one clean line, uncut
 const stepCut = t => (t.length > 80 ? `${t.slice(0, 79)}…` : t); // what is drawn: a cut field says so
 
-// Claude's folder-trust menu is the ONE lasting grant a row may answer (#14110, Security): the server says so (trust_offer: the menu is exactly these two options, the person's own dashboard, a folder
-// Coral may trust) and names the folder it read from the screen (trust_folder); this side checks the same two labels again, draws the folder as plain text and asks once more before Yes. Without the offer
-// (a Hub viewer, a folder Coral may not trust) only No is a button and the rest is left to Open.
-const TRUST_NO = 'no, exit', TRUST_YES = 'i trust this folder';
-const trustMenu = po => {
+// Claude's (#14110) and Antigravity's (#28085) folder-trust menus are the named lasting folder grants a row may answer (Security): the server says so (trust_offer: the menu is that agent's exact two options,
+// the person's own dashboard, a folder Coral may trust) and names the folder it read from the screen (trust_folder, plus canonical trust_folder_resolved); this side checks the same exact labels/order again,
+// draws the folder as plain text and asks once more before Yes. Without the offer (a Hub viewer, a folder Coral may not trust, a screen without a folder line) only No is a button and the rest is left to Open.
+const TRUST_NO = 'no, exit', TRUST_YES = 'i trust this folder', TRUST_AGY_YES = 'yes, i trust this folder', TRUST_AGY_QUESTION = 'Do you trust the contents of this project?';
+const trustMenu = (po, agentType = '') => {
     const o = po && po.options;
-    if (!po || !po.unnumbered || !Array.isArray(o) || o.length !== 2) return null;
-    const no = o[0], yes = o[1], said = x => String(x && x.label || '').trim().toLowerCase().replace(/^yes,\s*/, '');
-    if (String(no.label || '').trim().toLowerCase() !== TRUST_NO || said(yes) !== TRUST_YES || !/^yes,/i.test(String(yes.label || '').trim())) return null;
+    if (!po || !po.unnumbered || po.multi || !Array.isArray(o) || o.length !== 2) return null;
+    const isAgy = agentType === 'agy';
+    if (agentType && agentType !== 'claude' && !isAgy) return null;
+    const no = isAgy ? o[1] : o[0], yes = isAgy ? o[0] : o[1];
+    const clean = x => String(x && x.label || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (isAgy) {
+        if (clean(yes) !== TRUST_AGY_YES || clean(no) !== TRUST_NO || stepClean(po.question) !== TRUST_AGY_QUESTION) return null;
+    } else {
+        const said = x => clean(x).replace(/^yes,\s*/, '');
+        if (clean(no) !== TRUST_NO || said(yes) !== TRUST_YES || !/^yes,/i.test(String(yes && yes.label || '').trim())) return null;
+    }
     if (!Number.isInteger(Number(no.n)) || !Number.isInteger(Number(yes.n))) return null;
     const folder = typeof po.trust_folder === 'string' ? po.trust_folder : '';
-    return { no, yes, why: stepClean(po.trust_why).slice(0, 160), folder: po.trust_offer === true && folder && stepClean(folder) === folder ? folder : '' }; // a folder with a hidden or control character is never offered
+    const resolved = typeof po.trust_folder_resolved === 'string' ? po.trust_folder_resolved : '';
+    const offered = po.trust_offer === true && folder && stepClean(folder) === folder; // a folder with a hidden or control character is never offered
+    return {
+        no, yes, why: stepClean(po.trust_why).slice(0, 160),
+        folder: offered ? folder : '',
+        resolved: offered && resolved && stepClean(resolved) === resolved ? resolved : '',
+    };
 };
 
 // Codex's "Approaching rate limits" notice (#14774, #14728 part (a); Security's conditions): the second lasting choice a row may answer, a named exception found by structure. The server says so (rate_limit_offer, with the
@@ -121,8 +135,8 @@ async function readAsk(s) {
     }
     const browser = browserMenu(po);
     if (browser) return { ask: String(po.ask_id || ''), picks: [browser.notNow], onlyReject, browser: true, question: '' }; // only Not now is a button; Install and Don't ask again are left to Open, and the row says so
-    const trust = trustMenu(po);
-    if (trust) return trust.folder ? { ask: String(po.ask_id || ''), picks: [trust.no, trust.yes], onlyReject, trust: { folder: trust.folder, yes: trust.yes } } : { ask: String(po.ask_id || ''), picks: [trust.no], onlyReject, held: true, trustWhy: trust.why }; // No only, and the row says the rest is left to Open
+    const trust = trustMenu(po, s.agent_type);
+    if (trust) return trust.folder ? { ask: String(po.ask_id || ''), picks: [trust.no, trust.yes], onlyReject, trust: { folder: trust.folder, resolved: trust.resolved, yes: trust.yes } } : { ask: String(po.ask_id || ''), picks: [trust.no], onlyReject, held: true, trustWhy: trust.why }; // No only, and the row says the rest is left to Open
     const rl = rateLimitMenu(po);
     if (rl) return { ask: String(po.ask_id || ''), picks: [rl.switchTo, rl.keep, rl.never], onlyReject, rateLimit: rl };
     if (s.waiting_kind === 'dialog' && !po.unnumbered && !onlyReject) { // an agent at a terminal dialog its hooks never reported (Codex's "Hooks need review", #19864): the Operator asked for the menu's own options as buttons, in its order, none made the default and none chosen for the person; each press is the server's answer-prompt, which re-reads the screen first
@@ -224,15 +238,15 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
     } finally { feedback.done(); answering.delete(answerKey); }
 }
 
-/** Yes for a folder asks once more on the row, with the folder as plain text (#14110): a lasting grant is never one click. Cancel draws the choices again; nothing is sent until the second press. */
+/** Yes for a folder asks once more on the row, with the folder as plain text (#14110, #28085): a lasting grant is never one click. Cancel draws the choices again; nothing is sent until the second press. */
 function confirmTrust(s, o, ask, cell, trust) {
-    const who = resolveSessionIdentity(s);
+    const who = resolveSessionIdentity(s), cli = s.agent_type === 'agy' ? 'Antigravity' : 'Claude';
     cell.replaceChildren();
     const q = document.createElement('span'); q.className = 'inbox-trust-note inbox-trust-confirm'; q.setAttribute('role', 'group'); q.setAttribute('aria-label', `Trust this folder for ${who}?`);
     const path = document.createElement('code'); path.className = 'inbox-trust-path'; path.textContent = trust.folder;
-    q.append('Trust ', path, ' for Claude, for every agent that starts there?');
+    q.append('Trust ', path, ` for ${cli}, for every agent that starts there?`);
     const go = document.createElement('button'); go.type = 'button'; go.className = 'btn btn-small inbox-answer inbox-trust-go'; go.textContent = 'Trust this folder';
-    go.dataset.session = s.session_id; go.dataset.n = String(Number(o.n)); go.setAttribute('aria-label', `Trust ${trust.folder} for Claude, for ${who}`);
+    go.dataset.session = s.session_id; go.dataset.n = String(Number(o.n)); go.setAttribute('aria-label', `Trust ${trust.folder} for ${cli}, for ${who}`);
     const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn btn-small inbox-trust-cancel'; cancel.textContent = 'Cancel';
     go.addEventListener('click', e => { e.stopPropagation(); answer(s, o, ask, cell, '', trust.folder); });
     cancel.addEventListener('click', e => { e.stopPropagation(); fill(s, cell).then(() => cell.querySelector('.inbox-answer')?.focus({ preventScroll: true })); });
@@ -344,10 +358,11 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
             gate = { clipped: () => !allowed(), apply };
         }
         if (browser) { const note = document.createElement('span'); note.className = 'inbox-trust-note inbox-browser-note'; note.textContent = BROWSER_NOTE; cell.append(note); } // what the one button does, and why the other two are not buttons (#14151)
-        if (trust) { // the folder, plain text, and what Yes does, before any choice (#14110)
+        if (trust) { // the folder, plain text, and what Yes does, before any choice (#14110, #28085)
             const note = document.createElement('span'); note.className = 'inbox-trust-note';
             const path = document.createElement('code'); path.className = 'inbox-trust-path'; path.textContent = trust.folder;
-            note.append('Folder: ', path, '. Yes adds this folder to Claude’s own trust list.');
+            const cli = s.agent_type === 'agy' ? 'Antigravity' : 'Claude';
+            note.append('Folder: ', path, `. Yes adds this folder to ${cli}\u2019s own trust list.`);
             cell.append(note);
         }
         const shown = picks.length > 3 ? picks.slice(0, 2) : picks; // N5 (#19247): more than three choices: the first two, then More choices, which opens the agent

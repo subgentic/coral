@@ -199,11 +199,15 @@ func TestAgyFolderTrust_OfferChecksAndArrowAnswer(t *testing.T) {
 	t.Run("worktree and symlink spelling of session folder are offered with canonical resolved path", func(t *testing.T) {
 		tree := filepath.Join(home, "work", "tree")
 		require.NoError(t, os.MkdirAll(tree, 0o755))
+		wantTree := tree
+		if canonical, err := filepath.EvalSymlinks(tree); err == nil {
+			wantTree = canonical
+		}
 		e := setup(t, at.Agy, project, tree)
 		e.setScreen(agyTrustScreenFor(t, tree))
 		po, resolved := chatAs(t, e, at.Agy, true)
 		assert.True(t, po.TrustOffer)
-		assert.Equal(t, tree, resolved)
+		assert.Equal(t, wantTree, resolved)
 
 		link := filepath.Join(home, "work", "link")
 		require.NoError(t, os.Symlink(project, link))
@@ -278,8 +282,9 @@ func TestAgyFolderTrust_OfferChecksAndArrowAnswer(t *testing.T) {
 		assert.Equal(t, deep, po.TrustFolder)
 
 		sOver, _ := wrapAt(over)
-		e.setScreen(sOver)
-		poOver, _ := chatAs(t, e, at.Agy, true)
+		eOver := setup(t, at.Agy, deep)
+		eOver.setScreen(sOver)
+		poOver, _ := chatAs(t, eOver, at.Agy, true)
 		assert.False(t, poOver.TrustOffer)
 		assert.Contains(t, poOver.TrustWhy, "too long to read")
 	})
