@@ -42,6 +42,8 @@ async function httpJson(method, path, body, headers = {}) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
             await Emulation.setTouchEmulationEnabled({ enabled: width < 768 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+            // The row and the dialog leave at once when an answer is sent (task #26937); the server closes the question when its claim route finishes. A slow claim (here 1.5 s) makes that gap long, so the test does not depend on a fast box (task #28094).
+            await ev(`(() => { const f0 = window.fetch.bind(window); window.fetch = (u, o) => /\\/buttons\\/[^/]+\\/claim$/.test(String((u && u.url) || u).split('?')[0]) ? new Promise(r => setTimeout(r, 1500)).then(() => f0(u, o)) : f0(u, o); return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
             const row = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(q)}))`;
             await waitFor(`!!(${row})`, width + ': the question has a row', 15000);
@@ -73,7 +75,9 @@ async function httpJson(method, path, body, headers = {}) {
             } else await ev(`${offers}.find(b => b.textContent.trim() === 'Monday').click(); true`);
             await waitFor(`!(${row})`, width + ': the row goes after one click on the choice', 8000);
             await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')`, width + ': the question closes once answered', 4000);
-            assert.ok(!(await mine()).some(a => a.id === id), width + ': the question is closed');
+            // The row left at once; the server closes the question when its claim route is done, so the list is read until it says closed (task #28094), and how long that took is printed.
+            { const t0 = Date.now(); let closed = false; while (!closed && Date.now() - t0 < 5000) { closed = !(await mine()).some(a => a.id === id); if (!closed) await new Promise(r => setTimeout(r, 100)); }
+              console.log('INFO ' + width + ': the server closed the question ' + (Date.now() - t0) + ' ms after the row left'); assert.ok(closed, width + ': the question is closed'); }
             assert.equal((await replies()) - before, 1, width + ': the agent got the reply once');
             await waitFor(`[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Sent: Monday'))`, width + ': the toast says Sent: Monday', 4000);
             console.log('PASS one answer from the opened question at ' + width + (width === 390 ? ' by native centre touch' : ' by click'));
