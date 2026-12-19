@@ -1025,7 +1025,13 @@ async function _applyRunSettings({ focus = true } = {}) {
     let confirmed = true, declinedPick = null;
     _rsBusy++; _rsApplying++; _syncRunsPending(); // Next waits while the values go onto the members
     try {
-        if (typeSel && want.worker.provider !== had.worker.provider) { typeSel.value = want.worker.provider; typeSel.dispatchEvent(new Event('change', { bubbles: true })); } // the workers with no provider of their own follow the team's
+        // Apply keeps the Mode that was shown with the Provider pick. The
+        // provider's shipped default must not silently replace it with Bypass.
+        if (typeSel && want.worker.provider !== had.worker.provider) {
+            const mode = _eo('team-permission-mode');
+            if (mode && modeOffered(want.worker.provider, had.worker.mode)) mode.dataset.pickedByPerson = '1';
+            typeSel.value = want.worker.provider; typeSel.dispatchEvent(new Event('change', { bubbles: true }));
+        } // the workers with no provider of their own follow the team's
         if (want.orch.provider !== (typeSel?.value || '') || _orch.provider !== (want.orch.provider === (typeSel?.value || '') ? '' : want.orch.provider)) _setOrchProvider(want.orch.provider, had.orch.provider);
         for (const kind of _KINDS) {
             const w = want[kind], h = had[kind], changedProvider = w.provider !== h.provider, rows = _kindRows(kind);
@@ -1034,7 +1040,7 @@ async function _applyRunSettings({ focus = true } = {}) {
                 if (kind === 'orch') _orch.thinking = w.thinking; else _everyone.thinking = w.thinking;
                 for (const r of rows) { const c = _eo(r.dataset.acfId); if (c && r.dataset.thinkingHand !== '1') setThinking(c, w.thinking === '' ? undefined : w.thinking); }
             }
-            if (w.mode !== h.mode && !(await _setRunsMode(kind, w.mode))) { confirmed = false; const sel = _eo(_RUNS[kind].mode); if (sel) { sel.value = _runsApplied()[kind].mode; if (!declinedPick) declinedPick = sel; } } // a Mode that was not confirmed stays as it was
+            if ((w.mode !== h.mode || changedProvider) && !(await _setRunsMode(kind, w.mode))) { confirmed = false; const sel = _eo(_RUNS[kind].mode); if (sel) { sel.value = _runsApplied()[kind].mode; if (!declinedPick) declinedPick = sel; } } // a Mode that was not confirmed stays as it was
         }
     } finally { _rsBusy--; _rsApplying--; }
     _fillRuns(true); _syncTeamMembers();
@@ -1076,7 +1082,15 @@ function _applyRunsMode(kind, value) {
     const el = _eo('team-permission-mode');
     if (!el || !value || ![...el.options].some(o => o.value === value)) return;
     if (!_orch.mode) { _orch.mode = el.value; _applyOrchMode(); } // the Orchestrators row keeps the Mode the Orchestrators have: the Workers row sets only the workers
-    el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); // the workers with no Mode of their own follow it
+    el.value = value; el.dispatchEvent(new Event('change', { bubbles: true }));
+    // A provider change also refreshes each member's shipped Mode. Apply the
+    // shown worker choice to followers, keeping members explicitly set by hand.
+    for (const row of _kindRows('worker')) {
+        const mode = _eo(row.dataset.acfId)?.querySelector('.acf-permission-mode');
+        if (row.dataset.permissionExplicit === '1' || mode?.dataset.pickedByPerson === '1' || !mode || ![...mode.options].some(o => o.value === value)) continue;
+        mode.value = value; mode.dispatchEvent(new Event('change', { bubbles: true }));
+        delete mode.dataset.pickedByPerson; // this is still a follower, not an individual override
+    }
     _updatePermModeDescription?.(el);
     _syncTeamMembers();
 }

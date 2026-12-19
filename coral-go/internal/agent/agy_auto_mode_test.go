@@ -137,3 +137,32 @@ func TestTheAutoModeAnswerIsKeptPerFileNotPerPath(t *testing.T) {
 	require.NoError(t, os.Chtimes(p, later, later))
 	assert.True(t, AgySupportsAutoMode(p), "the updated file is asked again, not answered from the old file's entry")
 }
+
+// #28053: the form's generic Auto request, with the actual member capability
+// shape, takes the same guarded path as first-team launch. It never means Bypass.
+func TestFrontendAgyAutoRequestStaysAutoWithMemberCapabilities(t *testing.T) {
+	for _, tc := range []struct {
+		name, help string
+		auto       bool
+	}{
+		{"supported", agyHelpWithAuto, true},
+		{"not supported", agyHelpWithoutAuto, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			withAgyHelp(t, tc.help)
+			for _, caps := range []*Capabilities{nil, {Allow: []string{CapFileRead, CapFileWrite, CapShell, CapWebAccess, CapAgentSpawn}}} {
+				flags := []string{"--permission-mode", "auto"}
+				mode := PermissionModeFromFlags(flags)
+				assert.Equal(t, "auto", mode)
+				cmd := buildLaunch(&AgyAgent{}, LaunchParams{Flags: flags, PermissionMode: mode, Capabilities: caps})
+				if tc.auto {
+					assert.Contains(t, cmd, "--mode auto")
+				} else {
+					assert.NotContains(t, cmd, "--mode auto")
+				}
+				assert.NotContains(t, cmd, "--dangerously-skip-permissions")
+				assert.NotContains(t, cmd, "--yolo")
+			}
+		})
+	}
+}
