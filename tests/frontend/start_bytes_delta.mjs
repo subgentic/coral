@@ -94,7 +94,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #27434 (page split v2): Orchestrator approved on 2026-12-17 17:21Z raising for the module-to-file map in app.js and the loader that runs a merged module on first use: 395793 (538d5d7738) -> 397978 (+2185, go1.26.11). Start CSS unchanged at 105616; page totals are 1 to 94% smaller.
 // Rebased onto ci/v2150 03d62a94c8 (task #27550): re-measured 397121 -> 399285 (+2164, go1.26.11), inside the approved +2185. Start CSS 105523 -> 105523.
 // Rebased onto release/v2151 4e682ebec1 (task #27695): re-measured 397596 -> 399690 (+2094, go1.26.11), inside the approved +2185. Start CSS 105465 unchanged.
-export const ACCEPTED_START_APP = 399690;
+// Task #28008 (chat keeps polling and pinned after a screen switch): Orchestrator approved +108 gz start JS (2026-12-19 10:07Z) for the polling and visibility code on the start path (overload.js, agent_view.js); main 400547 -> 400655 (go1.26.11), start CSS unchanged.
+export const ACCEPTED_START_APP = 400655;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
