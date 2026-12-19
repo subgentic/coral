@@ -76,8 +76,8 @@ async function httpJson(method, path, body, headers = {}) {
             await waitFor(`!(${row})`, width + ': the row goes after one click on the choice', 8000);
             await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')`, width + ': the question closes once answered', 4000);
             // The row left at once; the server closes the question when its claim route is done, so the list is read until it says closed (task #28094), and how long that took is printed.
-            { const t0 = Date.now(); let closed = false; while (!closed && Date.now() - t0 < 5000) { closed = !(await mine()).some(a => a.id === id); if (!closed) await new Promise(r => setTimeout(r, 100)); }
-              console.log('INFO ' + width + ': the server closed the question ' + (Date.now() - t0) + ' ms after the row left'); assert.ok(closed, width + ': the question is closed'); }
+            { const t0 = Date.now(); await waitFor(`fetch('/api/operator-asks').then(r => r.json()).then(list => !list.some(a => a.board === ${JSON.stringify(B)} && a.id === ${JSON.stringify(id)}))`, width + ': the question is closed', 5000);
+              console.log('INFO ' + width + ': the server closed the question ' + (Date.now() - t0) + ' ms after the row left'); }
             assert.equal((await replies()) - before, 1, width + ': the agent got the reply once');
             await waitFor(`[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Sent: Monday'))`, width + ': the toast says Sent: Monday', 4000);
             console.log('PASS one answer from the opened question at ' + width + (width === 390 ? ' by native centre touch' : ' by click'));
