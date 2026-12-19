@@ -36,13 +36,13 @@ const { framesJs } = require('./helpers/wait');
             if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/indent-${w}-${width || 'default'}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             const STEP = 6, near = (a, b, by = 2) => Math.abs(a - b) <= by, say = ' ' + JSON.stringify(g);
             assert.ok(g.rows.length >= 2, at + ': rows' + say);
-            if (!mobile) { // #27886: the Teams list draws the team's glyph, then its name; its agents sit a few px in from the name, their marks under the glyph, the On a task / No task heads to the left of the marks
+            if (!mobile) { // #27886: the Teams list draws the team's glyph, then its name; its agents sit a few px in from the name, their marks under the glyph, the On a task / No task heads from the team's name (caret, then the words)
                 for (const r of g.rows) {
                     assert.ok(r.name >= g.team && r.name - g.team <= 8, `${at}: an agent's name starts a small step in from the team's name` + say);
                     assert.ok(near(r.dot, g.chevron, 4), `${at}: the status mark sits under the team's glyph` + say);
                     assert.ok(r.dotL >= 3, `${at}: the mark stays inside the row` + say);
                 }
-                assert.ok(g.heads.length >= 1 && g.heads.every(x => x <= g.rows[0].dot), `${at}: "On a task" and "No task" start before the marks` + say);
+                assert.ok(g.heads.length >= 1 && g.heads.every(x => x >= g.team), `${at}: "On a task" and "No task" start at or after the team's name, their caret at the name (task #27879: the exact offsets are checked below)` + say);
                 continue;
             }
             for (const r of g.rows) {

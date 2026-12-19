@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -29,6 +30,7 @@ const BASE = require('./test_base').BASE;
                 T.render.renderLiveSessions(T.state.liveSessions);
             })()`);
             if (mobile) await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); })()`);
+            await openDesktopTeams(ev); // #27886: the desktop list is Teams: open every team to draw its agents
             await waitFor(`!!document.querySelector('${list} li[data-session-id="alpha-lead-id"]')`, `${width}: the list is drawn`, 4000);
             const seen = () => ev(`(() => { const l = document.querySelector('${list}'); return { fold: !!l.querySelector('.archived-summary-row, .archived-team-caption'), text: /Archived/.test(l.innerText), ids: [...l.querySelectorAll('li[data-session-id]')].map(li => li.dataset.sessionId), teams: [...l.querySelectorAll('.session-team-group > .board-card-header')].map(h => h.innerText.replace(/\\s+/g, ' ').trim()) }; })()`);
             const gone = ['gone-lead-id', 'gone-dev-id', 'alpha-old-id', 'solo-old-id'];
@@ -38,7 +40,7 @@ const BASE = require('./test_base').BASE;
             // Show all teams: the idle teams come, the archived one does not
             // Show all teams is drawn once active_teams.js is in: the list asks for it after its first paint (group_cards.js, phone_drawer.js), so wait for the row, not the first draw (task #23953)
             await waitFor(`!!document.querySelector('${list} [data-on-click="teams-show-all"]')`, `${width}: Show all teams is drawn`, 8000);
-            await ev(`document.querySelector('${list} [data-on-click="teams-show-all"]').click(); true`);
+            if (mobile) await ev(`document.querySelector('${list} [data-on-click="teams-show-all"]').click(); true`); // #27886: the desktop fixture opened every team with Show all teams already on, so its row reads Hide asleep teams
             await waitFor(`/Hide asleep teams/.test(document.querySelector('${list}').innerText)`, `${width}: Show all teams opens`, 4000);
             v = await seen();
             assert.ok(v.ids.includes('idle1-lead-id') && v.ids.includes('idle2-lead-id') || v.teams.length >= 6, `${width}: the idle teams are listed with Show all teams ` + JSON.stringify(v));
