@@ -26,9 +26,11 @@ async function readCard(s) {
     const po = reply.prompt_options;
     if (!po) return null;
     const onlyReject = !!po.only_reject || !!(reply.pending && reply.pending.input && reply.pending.input.only_reject === true);
-    const options = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)) && (!onlyReject || REJECT_FORM.test(String(o.label).trim())));
+    const reviewHooks = o => s.agent_type === 'codex' && /^review hooks\b/i.test(String(o.label).trim()); // Codex's hooks browser is driven only at the terminal: the server refuses it from here (task #28021)
+    const all = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)) && (!onlyReject || REJECT_FORM.test(String(o.label).trim())));
+    const options = all.filter(o => !reviewHooks(o));
     const unreadable = !!po.unreadable || !!(reply.pending && reply.pending.input && reply.pending.input.unreadable === true); // not read in full: no answer, not even No (#15501)
-    return { title: String(po.title || ''), question: String(po.question || ''), target: String(po.target || ''), ask: String(po.ask_id || ''), options: unreadable ? [] : options, single: !po.multi && !(po.review || []).length, onlyReject, unreadable, note: String(po.note || '') };
+    return { title: String(po.title || ''), question: String(po.question || ''), target: String(po.target || ''), ask: String(po.ask_id || ''), options: unreadable ? [] : options, single: !po.multi && !(po.review || []).length, onlyReject, unreadable, note: String(po.note || ''), hooksHeld: options.length < all.length };
 }
 
 const openAgent = s => { window.switchNavTab?.('agents'); Promise.resolve(window.selectLiveSession?.(s.name, s.agent_type, s.session_id)).catch(() => {}); };
@@ -71,6 +73,7 @@ export function openAgentCard(s) {
         if (card.note) body.append(el('p', 'inbox-ask-sub', card.note));
         if (!card.single || !card.options.length) { body.append(el('p', null, 'This one cannot be answered with one choice here. Open the agent to answer it.')); return; }
         if (card.onlyReject) body.append(el('p', 'inbox-only-reject', 'It can only be rejected here: what it wants to run is cut or hidden, or too long to read in full.'));
+        if (card.hooksHeld) body.append(el('p', 'inbox-ask-sub', 'To review the hooks one by one, open the agent.'));
         const list = el('div', 'inbox-ask-offers-list');
         for (const o of card.options) {
             const primaryTrust = card.options.length === 2 && card.options.some(p => p.label === 'No, exit') && o.label === 'Yes, I trust this folder';

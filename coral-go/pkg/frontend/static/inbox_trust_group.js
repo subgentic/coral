@@ -132,9 +132,30 @@ export const { hooksRows, hooksGroupCell, prepareHooksRows } = (() => {
             const members = same.map(m => ({ session: { ...m }, ask: values.get(key(m)).ask, skip: { ...values.get(key(m)).skip } }));
             out.push({ ...s, hooksGroup: { team, members }, waiting_summary: String(s.waiting_summary || '') || "A plugin in your Codex setup wants to run its own hooks. The safe choice: Continue without trusting (hooks won't run)", display_name: `Codex hooks · ${members.length} agents` }); // a start-up wait as its members are: its line is the plain summary, not a command
         }
+        keepFocus(); // a card the keyboard pressed: its result, or once the card has left, the row beside it
         return out;
     }
     const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+    // The keyboard stays with the card (UI Accessibility's SHOULD on task #27971, done in task #28021): pressed from the keyboard, the result text takes the focus, and again after a redraw draws it anew;
+    // once the card's row has left the list (its agents went on), the row that was beside it does, as Dismiss does (dismiss_wait.js). A pointer's press moves nothing.
+    let held = null; // { gk, go: the button pressed, el: the result text focused last, near: the key of the row beside the card }
+    const results = said => Object.assign(el('span', 'inbox-trust-note inbox-trust-results', said), { tabIndex: -1 });
+    function keepFocus() {
+        if (!held) return;
+        requestAnimationFrame(() => {
+            if (!held) return;
+            const a = document.activeElement, mine = held.el || held.go;
+            if (a === mine && mine.isConnected && !mine.disabled) return; // still on it
+            if (mine.isConnected && !(mine === held.go && mine.disabled)) { held = null; return; } // the person went on (a key, or a click elsewhere): the focus is theirs
+            const cards = [...document.querySelectorAll('.inbox-hooks-group')].filter(c => c.dataset.group === held.gk), card = cards.find(c => c.getClientRects().length) || cards[0], said = card?.querySelector('.inbox-trust-results'); // the copy on screen (a narrow page keeps a hidden table copy too)
+            if (said) { held.el = said; said.focus({ preventScroll: true }); return; }
+            if (card) return; // still answering: the button keeps it
+            const near = held.near; held = null;
+            const rows = near ? [...(document.getElementById('group-table-view')?.querySelectorAll(`tr[data-key="${CSS.escape(near)}"], .nl-row[data-needs-key="${CSS.escape(near)}"]`) || [])] : [], row = rows.find(r => r.getClientRects().length) || rows[0];
+            if (row?.matches('.nl-row')) { row.focus({ preventScroll: true }); return; }
+            [...(row?.querySelectorAll('button, .dt-primary') || [])].find(b => b.getBoundingClientRect().width)?.focus({ preventScroll: true });
+        });
+    }
     function hooksGroupCell(row) {
         const { team, members } = row.hooksGroup;
         const cell = el('div', 'inbox-answers inbox-hooks-group');
@@ -146,11 +167,14 @@ export const { hooksRows, hooksGroupCell, prepareHooksRows } = (() => {
         const gk = JSON.stringify([team, members.map(m => key(m.session))]);
         cell.dataset.group = gk;
         const before = flight.get(gk);
-        if (before?.said) cell.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', before.said));
+        if (before?.said) { cell.replaceChildren(results(before.said)); keepFocus(); }
         else if (before) go.disabled = true;
         go.addEventListener('click', async event => {
-            event.stopPropagation(); go.disabled = true;
-            if (flight.has(gk)) return;
+            event.stopPropagation();
+            if (flight.has(gk)) { go.disabled = true; return; }
+            const tr = cell.closest('tr, .nl-row'), near = tr && (tr.nextElementSibling || tr.previousElementSibling);
+            held = event.detail === 0 && document.activeElement === go ? { gk, go, el: null, near: near ? near.dataset.key || near.dataset.needsKey || '' : '' } : null; // detail 0: Enter or Space, not a pointer's click
+            go.disabled = true;
             flight.set(gk, {});
             if (flight.size > 50) flight.delete(flight.keys().next().value);
             const skipped = [], sent = [];
@@ -167,9 +191,10 @@ export const { hooksRows, hooksGroupCell, prepareHooksRows } = (() => {
             }
             const said = [`Continued without trusting for ${sent.length} of ${members.length} agents.`, skipped.length ? `Not answered: ${skipped.join(', ')}. Open these agents to see their current question.` : ''].filter(Boolean).join(' ');
             flight.set(gk, { said });
-            for (const c of document.querySelectorAll('.inbox-hooks-group')) if (c.dataset.group === gk) c.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said));
-            cell.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said));
+            for (const c of document.querySelectorAll('.inbox-hooks-group')) if (c.dataset.group === gk) c.replaceChildren(results(said));
+            cell.replaceChildren(results(said));
             showToast(said, !!skipped.length, 12000);
+            keepFocus();
         });
         go.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation(); });
         return cell;

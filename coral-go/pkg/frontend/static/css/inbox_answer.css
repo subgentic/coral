@@ -28,4 +28,5 @@
 :is(.inbox-trust-group, .inbox-hooks-group) { min-width: 0; max-width: 100%; white-space: normal; }
 :is(.inbox-trust-group .inbox-trust-go, .inbox-hooks-group .inbox-hooks-go) { min-height: 44px; white-space: normal; }
 :is(.inbox-trust-group, .inbox-hooks-group) .inbox-trust-note { display: block; }
+.inbox-answers.inbox-answers:is(.inbox-trust-group, .inbox-hooks-group) { display: inline-flex; } /* a team card keeps its result on a phone: once its button is replaced, data_table.css's phone rule would hide a choices cell with no .inbox-answer in it, and the person saw only a toast (task #28021) */
 .inbox-answers .inbox-dismiss:focus-visible { outline-offset: -3px; } /* the cell clips what is drawn outside it: the whole ring sits inside the button (#17226) */
