@@ -499,7 +499,7 @@ if (!isCloud()) importOnce('./live_needs.js').then(m => {
 
 const needsRows = () => {
     const all = filteredNeeds(), visible = new Set(needsReviewGroups(all).flatMap(g => g.rows.map(a => a.reviewKey)));
-    return [...trustRows(clusterAgentRows(arrangeReviewRows(all.filter(s => !s.review || s.review.starred || visible.has(s.review.reviewKey)), groupReviews)), () => renderInboxNav(true)), ...(activeNeedsTeam || needsTab !== 'you' || NF.isFiltered(needsFilters) ? [] : welcomeRows())]; // Getting started: on Waiting on you only, last, and only while nothing is filtered: a filtered view lists only what matches (task #23413, the Operator; it was untouched by search and filters, #19274); the tab counts them (walk #20009 item 5), the badges do not
+    return [...trustRows(clusterAgentRows(arrangeReviewRows(all.filter(s => !s.review || s.review.starred || visible.has(s.review.reviewKey)), groupReviews)), () => renderInboxNav(true)), ...(activeNeedsTeam || needsTab !== 'you' || NF.isFiltered(needsFilters) ? [] : welcomeRows())]; // Getting started: on Waiting on you only, last, and only while nothing is filtered: a filtered view lists only what matches (task #23413, the Operator; it was untouched by search and filters, #19274); the total lists them, unread badges do not (#27875)
 };
 /** The Needs you folder's toolbar (#8604): the search, the kind pills (All, Permission, Question, Needs input), the Filters icon (Team, Agent, Waiting longer than, Sort), the chips of what is on. */
 function inboxNeedsToolbar() {
@@ -533,7 +533,7 @@ function inboxNeedsToolbar() {
     const rows = all.filter(s => inTab(s) && matchesNeeds(s, { ...needsFilters, kind: '' }));
     // Kind chips describe the rows selected, including read items.
     // Unread attention remains in the folder and Inbox notification badges.
-    const gettingStarted = needsTab === 'you' && !activeNeedsTeam ? welcomeRows().length + (joinCardsAllowed(true) ? HJ.joinCount(needsFilters.q) : 0) : 0; // the rows Getting started draws on Waiting on you are in All, as in the tab and the line (walk #20067 row 4)
+    const gettingStarted = needsTab === 'you' && !activeNeedsTeam ? welcomeRows().length + (joinCardsAllowed(true) ? HJ.joinCount(needsFilters.q) : 0) : 0; // the rows Getting started draws on Waiting on you are in All and the total, outside unread counts (#27875)
     const shownKinds = needsKinds.filter(k => k === needsFilters.kind || rows.some(s => NF.kindOf(s) === k)); // the kind picked stays listed with nothing of it waiting: the Kind control names it and its menu checks it, the way back to All (task #23567)
     const counts = shownKinds.map(k => rows.filter(s => NF.kindOf(s) === k).length);
     const moreReviews = moreReviewsToCome(), loading = needsCountLoading(); // keep the active-window paging guard from integ
@@ -549,7 +549,7 @@ function inboxNeedsToolbar() {
     const signature = JSON.stringify([needsTab, agentState, agentGroup, agentGoal, all.filter(isAgentRow).map(s => AW.agentWaitState(refOf(s)).state), groupMode, needsFilters, teams, names, goalNames, counts, moreReviews, needsNewOnly, rows.length, rows.filter(needsUnread).length]);
     // The list bar above syncs live choices, including computers. Leave its tablist
     // and tools in place when their inputs are unchanged, preserving keyboard focus.
-    const mine = all.filter(s => !isAgentRow(s)).length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount());
+    const mine = all.filter(s => !isAgentRow(s) && needsUnread(s)).length + (activeNeedsTeam ? 0 : HJ.joinCount()); // the ledger header's unread rule; welcome and read rows stay listed, not counted (#27875)
     const theirs = all.filter(isAgentRow).length;
     // A count settling must not detach the focused question while its first shortcut loads.
     if (needsTable?.el.isConnected) needsTable.setLoading?.(loading);
@@ -585,9 +585,9 @@ function inboxNeedsToolbar() {
     { // the two tabs: what waits on the Operator, and what waits on an agent (the Operator's sent-back files); only the first counts toward the badges
         const bar = DT.el('div', 'inbox-needs-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Needs you');
         for (const [key, label, n] of [['you', 'Waiting on you', mine], ['agent', 'Waiting on an agent', theirs]]) {
-            const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && loading ? 'Loading…' : key === 'you' && moreReviews ? `${n}+` : String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); // Keep the label exact and separate the count in plain text as well as in the flex layout.
-            b.append(DT.el('span', 'inbox-needs-tab-label', label), ' ', count);
-            if (!(key === 'you' && loading)) b.setAttribute('aria-label', `${label}, ${count.textContent} ${n === 1 ? 'item' : 'items'}`); // the badge alone says the count; the name says what it counts
+            const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && loading ? 'Loading…' : key === 'you' && moreReviews ? `${n}+` : String(n)); if (key === 'you') count.hidden = !loading && n === 0; if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); // Keep the label exact and separate the count in plain text as well as in the flex layout.
+            b.append(DT.el('span', 'inbox-needs-tab-label', label)); if (!count.hidden) b.append(' ', count);
+            if (!(key === 'you' && loading)) b.setAttribute('aria-label', count.hidden ? label : `${label}, ${count.textContent} ${key === 'you' ? 'unread' : n === 1 ? 'item' : 'items'}`); // the badge alone says the count; the name says what it counts
             b.addEventListener('click', () => setNeedsTab(key)); bar.append(b);
         }
         (node.querySelector(':scope > .list-bar-search-row') || node).prepend(bar); // on the heading's line, as the mock draws it; the heading itself stays for a screen reader
