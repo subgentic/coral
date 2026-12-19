@@ -198,6 +198,7 @@
 1	desktop_teams.js	CHEV_DOWN
 1	desktop_teams.js	cls
 1	desktop_teams.js	d
+1	desktop_teams.js	distillChip(t.key)
 1	desktop_teams.js	kebab(t)
 1	desktop_teams.js	members(t)
 1	desktop_teams.js	open?CHEV_DOWN:CHEV_RIGHT

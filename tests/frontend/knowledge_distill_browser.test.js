@@ -82,7 +82,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         })()`);
     };
     const panelText = () => ev(`(document.getElementById('team-panel-knowledge') || {}).textContent || ''`);
-    const chip = () => ev(`!!document.querySelector('.session-group-header .team-distill-chip')`);
+    const chip = () => ev(`!!document.querySelector('.desktop-team-row .team-distill-chip, .session-group-header .team-distill-chip')`);
     const toasts = () => ev(`[...document.querySelectorAll('.toast .toast-message')].map(t => t.textContent)`);
     const openKnowledge = () => ev(`window.openTeamPage('alpha', { tab: 'knowledge' }); true`);
     const leave = async () => {
@@ -110,7 +110,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         check('Distill starts one run and the button says Distilling…, off', (await ev('window.__posts')) === 1 && /Distilling…/.test(await panelText()) && (await ev(`document.querySelector('#team-panel-knowledge .team-distill').disabled`)));
 
         await leave();
-        await until(`!!document.querySelector('.session-group-header .team-distill-chip')`, 'the Distilling chip');
+        await until(`!!document.querySelector('.desktop-team-row .team-distill-chip, .session-group-header .team-distill-chip')`, 'the Distilling chip');
         check('away from the team: its header says Distilling…', await chip());
         await ev(`window.__distill.progress = { phase: 'extracting', agent: 'lead', total: 4, completed: 2 }; window.__bundleReads = 0; true`);
         await openKnowledge();
@@ -130,7 +130,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); window.__bundle = ${JSON.stringify(BUNDLE)}; window.__distill = { team_name: 'alpha', status: 'complete', started_at: '2026-10-14T06:00:00Z', finished_at: '2026-10-14T06:05:00Z' }; true`);
         await until(`[...document.querySelectorAll('.toast .toast-message')].some(t => /Knowledge for alpha is ready/.test(t.textContent))`, 'the ready toast');
         check('completed elsewhere: a toast says the knowledge is ready', (await toasts()).some(t => /Knowledge for alpha is ready/.test(t)), JSON.stringify(await toasts()));
-        await until(`!document.querySelector('.session-group-header .team-distill-chip')`, 'the chip gone');
+        await until(`!document.querySelector('.desktop-team-row .team-distill-chip, .session-group-header .team-distill-chip')`, 'the chip gone');
         check('the Distilling chip is gone', !(await chip()));
         await openKnowledge();
         await until(`document.querySelectorAll('#team-panel-knowledge .ir-row').length > 0`, 'the entries');
@@ -168,7 +168,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         await ev(`window.__distill.progress = { phase: 'formatting', total: 4, completed: 4 }; window.__save(); true`);
         await Page.reload({}); await Page.loadEventFired();
         await boot();
-        await until(`!!document.querySelector('.session-group-header .team-distill-chip')`, 'the chip after a reload');
+        await until(`!!document.querySelector('.desktop-team-row .team-distill-chip, .session-group-header .team-distill-chip')`, 'the chip after a reload');
         check('after a reload the running distillation is found: the header says Distilling…', await chip());
         await ev(`window.__distill = { team_name: 'alpha', status: 'complete', finished_at: '2026-10-14T06:20:00Z' }; window.__save(); true`);
         await until(`[...document.querySelectorAll('.toast .toast-message')].some(t => /Knowledge for alpha is ready/.test(t.textContent))`, 'the ready toast after the reload');
@@ -177,11 +177,11 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         // ── The server restarts mid-run: the status goes back to 'none' ──
         await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); window.__distill = { team_name: 'alpha', status: 'running', progress: { phase: 'extracting', agent: 'lead', total: 4, completed: 1 } }; window.__save(); true`);
         await ev(`(async () => { const m = await import((window.__coralStatic||'/static/')+'knowledge_distill.js'); await m.refreshDistill('alpha'); return true; })()`);
-        await until(`!!document.querySelector('.session-group-header .team-distill-chip')`, 'the chip for the new run');
+        await until(`!!document.querySelector('.desktop-team-row .team-distill-chip, .session-group-header .team-distill-chip')`, 'the chip for the new run');
         await ev(`window.__distill = { status: 'none' }; window.__save(); true`);
         await until(`[...document.querySelectorAll('.toast .toast-message')].some(t => /was interrupted/.test(t.textContent))`, 'the interrupted toast');
         check('lost to a restart: a toast says it was interrupted', (await toasts()).some(t => /The distillation for alpha was interrupted \(Coral restarted\); start it again/.test(t)), JSON.stringify(await toasts()));
-        await until(`!document.querySelector('.session-group-header .team-distill-chip')`, 'the chip to go');
+        await until(`!document.querySelector('.desktop-team-row .team-distill-chip, .session-group-header .team-distill-chip')`, 'the chip to go');
         check('and the Distilling chip is gone', !(await chip()));
         check('no page exceptions', exceptions.length === 0, JSON.stringify(exceptions));
     } finally {
