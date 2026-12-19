@@ -289,8 +289,51 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 		}
 		return ""
 	}
+	// An agent that walked away keeps its place (#13706) but is not waiting: the spans between an entry's "stepped_away" or "away" (abandoned) event and its "returned", its grant or its end are taken off what it waited (task #28081).
+	away := map[int64][]span{}
+	opened := map[int64]time.Time{}
+	timeline := append([]resourcequeue.Event(nil), evs...)
+	sort.SliceStable(timeline, func(i, j int) bool { return timeline[i].At.Before(timeline[j].At) })
+	for _, e := range timeline {
+		if e.Entry == 0 {
+			continue
+		}
+		switch {
+		case e.Kind == "away" || e.Kind == "stepped_away": // left a wait, or its command ended (abandoned)
+			if _, open := opened[e.Entry]; !open {
+				opened[e.Entry] = e.At
+			}
+		case e.Kind == "returned" || e.Kind == "granted" || e.Kind == "cancelled" || e.Kind == "kicked" || e.Kind == "gone":
+			if from, open := opened[e.Entry]; open {
+				away[e.Entry] = append(away[e.Entry], span{from, e.At})
+				delete(opened, e.Entry)
+			}
+		}
+	}
+	for id, from := range opened { // still away at the end of the window
+		away[id] = append(away[id], span{from, now})
+	}
+	awayWithin := func(id int64, from, to time.Time) time.Duration {
+		var d time.Duration
+		for _, sp := range away[id] {
+			a, z := sp.from, sp.to
+			if a.Before(from) {
+				a = from
+			}
+			if z.After(to) {
+				z = to
+			}
+			if z.After(a) {
+				d += z.Sub(a)
+			}
+		}
+		return d
+	}
 	for _, e := range evs {
-		waited := e.Wait
+		if e.Kind == "cancelled" && e.Why == "away" { // a place kept for an agent that did not come back: nobody was waiting
+			continue
+		}
+		waited := e.Wait - awayWithin(e.Entry, e.At.Add(-e.Wait), e.At)
 		if (e.Kind != "granted" && e.Kind != "cancelled" && e.Kind != "kicked") || waited < SpreadLongWait || (e.Kind != "granted" && e.Held > 0) {
 			continue
 		}
@@ -300,11 +343,15 @@ func BuildSpread(evs []resourcequeue.Event, all []resourcequeue.Status, since, n
 	}
 	for _, st := range all {
 		for _, e := range st.Queue {
-			if e.Resource != st.Resource.Key || e.Enqueued.IsZero() || now.Sub(e.Enqueued) < SpreadLongWait {
+			if e.Resource != st.Resource.Key || e.Enqueued.IsZero() || !e.Away.IsZero() || e.Skipped != "" {
+				continue // an agent that is away, or that no slot could go to, is not waiting for one (task #28081)
+			}
+			waited := now.Sub(e.Enqueued) - awayWithin(e.ID, e.Enqueued, now)
+			if waited < SpreadLongWait {
 				continue
 			}
 			if f := freeBox(st.Resource.Key, e.Via == "hook", e.Enqueued, now, true); f != "" {
-				r.LongWaits = append(r.LongWaits, SpreadWait{Resource: st.Resource.Key, WaitedS: int64(now.Sub(e.Enqueued).Seconds()), FreeBox: f})
+				r.LongWaits = append(r.LongWaits, SpreadWait{Resource: st.Resource.Key, WaitedS: int64(waited.Seconds()), FreeBox: f})
 			}
 		}
 	}
