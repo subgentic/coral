@@ -27,6 +27,7 @@ const sceneShots = require('./helpers/scene_shots');
                 T.render.renderLiveSessions(T.state.liveSessions); return true;
             })()`);
             if (mobile) await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); })()`);
+            await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
             const link = `document.querySelector('${list} .task-id-link, .mobile-agent-list .task-id-link')`;
             await waitFor(`!!${link}`, `${width}: the task line is drawn`, 5000);
             assert.equal(await ev(`${link}.getAttribute('title')`), null, `${width}: no native tooltip on the task link`);
