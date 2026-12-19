@@ -1,10 +1,7 @@
-/* #26271: desktop opt-in team rows, scoped away from the phone. */
-.desktop-team-choice, #desktop-team-needs { display: none; }
+/* Desktop Teams and Projects rows, scoped away from the phone (#27886). */
+#desktop-team-needs { display: none; }
 @media (min-width: 640px) {
  #desktop-team-needs { display: block; width: 100%; text-align: left; padding: 8px 16px; border: 0; background: var(--bg-tertiary); color: var(--warning); cursor: pointer; }
- .desktop-team-choice { display: flex; align-items: center; gap: 4px; padding: 6px 12px 2px; color: var(--text-muted); } /* over the list, Teams first (task #27817, beta report M1: it was inside Group and filter) */
- .desktop-team-choice button { flex: 1; border: 1px solid var(--control-border); border-radius: var(--radius-md); padding: 4px 10px; background: var(--bg-tertiary); color: var(--text-primary); font: inherit; font-size: var(--fs-md); cursor: pointer; } /* a 3:1 border (the control border), and the page's text size so it grows with 200% text (#26381) */
- .desktop-team-choice [aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); } /* The selected view is filled: an edge alone could not be told apart (Operator, #27115). */
  .desktop-teams-list { padding: 4px 8px; }
  .desktop-teams-list > .session-group-header { min-height: 44px; }
  .desktop-teams-list > .session-group-header .group-name-text { font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-secondary); } /* a folder is named like a team (task #27667, the Operator): the same size and weight, one step quieter, no pill on its count */
@@ -77,7 +74,6 @@
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .session-group-count { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); opacity: .85; font-variant-numeric: tabular-nums; }
  #live-sessions-list .desktop-team-agents .sleeping-summary-row, #live-sessions-list .desktop-team-agents .sleeping-summary-row:hover { border-radius: 0; background: none; } /* a hairline as On a task / No task have, not a rounded box (task #27817, beta report M6); the words brighten under the mouse */
  @media (pointer: coarse) {
-    .desktop-team-choice button { min-width: 44px; min-height: 44px; } /* #27874: the view switch stays compact for a mouse, with touch-sized targets on a tablet. */
     :is(#live-sessions-list, #mobile-session-list) .desktop-team-agents .sleeping-summary-row .status-head-toggle { min-height: 44px; align-items: center; }
  }
  .sidebar-kebab-menu .overflow-menu-item:disabled, .sidebar-kebab-menu .overflow-menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }
@@ -85,8 +81,7 @@
 @media (forced-colors: active) {
  .pt-needs-inline { color: Highlight; }
  .pt-working-count, .desktop-team-pulse .pt-muted-seg { color: CanvasText; }
- .desktop-team-row.is-selected, .desktop-team-choice [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
- .desktop-team-choice [aria-pressed="true"]:focus-visible { outline-width: 4px; } /* The selected edge outranks the focus ring: thicker says both (#27160). */
+ .desktop-team-row.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 /* A folded team's pinned agents, one short row each under the team row (task #27639): the pin, the name, the state word; a click opens the agent. The row look (height, radius, hover, focus ring) is .list-row's; indented to the team name's edge. */
 @media (min-width: 640px) {
