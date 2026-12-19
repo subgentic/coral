@@ -6,7 +6,7 @@
 // Tested for both a remote computer team (@box/enrichment-router) and a local team, at 1280 and 390.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { coralReady, framesJs } = require('./helpers/wait');
+const { coralReady, framesJs, waitStable } = require('./helpers/wait');
 const { TOUCH_AREA } = require('./helpers/touch_area');
 const BASE = require('./test_base').BASE;
 
@@ -208,6 +208,11 @@ const makeSession = (overrides) => ({
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await seed1280(localMixed, { selectId: 'loc-orch' });
             await openRoster1280('local-mixed');
+            if (width === 820) {
+                await ev(`if (!document.querySelector('.sidebar').classList.contains('tablet-open')) document.querySelector('.tablet-sidebar-toggle').click(); true`);
+                await waitFor(`document.querySelector('.desktop-team-row').getBoundingClientRect().left >= 0`, '820: tablet sidebar is on screen', 4000);
+                await waitStable(ev, `JSON.stringify(document.querySelector('.desktop-team-row').getBoundingClientRect().toJSON())`, '820: tablet sidebar has stopped sliding', 150);
+            }
             const target = await ev(`(() => {
                 const b = ${toggle}, r = b.getBoundingClientRect();
                 return {coarse: matchMedia('(pointer: coarse)').matches, height: r.height, width: r.width, min: getComputedStyle(b).minHeight};
@@ -221,7 +226,7 @@ const makeSession = (overrides) => ({
                 return {row:rect(row), box:rect(box), buttons:[...box.querySelectorAll('.group-kebab-btn, .desktop-team-fold')].map(rect)};
             })()`);
             const inside = (b, r) => b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom;
-            check(tools.buttons.length === 2 && tools.buttons.every(b => b.width >= 44 && b.height >= 44 && inside(b, tools.box) && inside(b, tools.row)) && tools.buttons[0].right <= tools.buttons[1].left,
+            check(tools.row.left >= 0 && tools.row.right <= width && tools.buttons.length === 2 && tools.buttons.every(b => b.width >= 44 && b.height >= 44 && inside(b, tools.box) && inside(b, tools.row)) && tools.buttons[0].right <= tools.buttons[1].left,
                 width + ' touch: both 44px team tools fit inside their container and row without overlap ' + JSON.stringify(tools));
             console.log(width + ' coarse team-tool rects: ' + JSON.stringify(tools));
         }
