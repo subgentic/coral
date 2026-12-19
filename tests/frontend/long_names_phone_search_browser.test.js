@@ -23,6 +23,7 @@ const { coralReady } = require('./helpers/wait');
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: 'local', label: 'here', status: 'online' }], sessions: ${JSON.stringify(NAMES)}.map((n, i) => ({ name: 'p-' + i, session_id: 'p-' + i, agent_type: 'claude', server: 'local', status: 'idle', summary: 'Task ' + i, display_name: n, working_directory: '/repo/a', branch: 'main', board_project: 'team-a' })) });
             render.flushLiveSessionsRender(); return true; })()`);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
         await waitFor(`document.querySelectorAll('.session-group-item[data-session-id]').length >= ${NAMES.length}`, 'the rows', 8000);
         await sleep(400); // sleep-ok: layout and the filter redraw settle over frames; there is no completion event
     };
