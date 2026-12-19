@@ -20,7 +20,7 @@
  .desktop-team-pulse .pt-muted-seg, .desktop-team-pulse .pt-sep { color: var(--text-muted); }
  .desktop-team-pulse .pt-sep { opacity: .55; margin: 0 3px; }
  [data-theme="light"] .desktop-team-pulse .pt-working-count { color: var(--link-text); } /* the light theme's accent blue was 4.44:1 on the list and 3.74:1 on a lit header; its darker link blue is 5.47:1 or more (task #27871, re-walk R3); the dark theme keeps its blue */
- .desktop-team-line:is(:hover, :focus-within) :is(.desktop-team-count, .desktop-team-computer, .desktop-team-pulse .pt-muted-seg) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* muted grey on the lit header was 4.38:1 (dark) and 4.13:1 (light): a fifth of primary in secondary is 5.37:1 or more (task #27871) */
+ .desktop-team-line:is(:hover, :focus-within) :is(.desktop-team-count, .desktop-team-pulse .pt-muted-seg) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* muted grey on the lit header was 4.38:1 (dark) and 4.13:1 (light): a fifth of primary in secondary is 5.37:1 or more (task #27871) */
  .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; cursor: pointer; }
  .desktop-team-row:not(.is-asleep) > .desktop-team-line:hover, .desktop-team-line:focus-within { background: var(--bg-hover); }
  /* Only the row under the pointer lights (Operator, task #27802): the selected team's header stays flat; the selected agent keeps its blue edge. */
@@ -31,8 +31,9 @@
  .desktop-team-head { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
  .desktop-team-toggle strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-primary); } /* plain text: never a link colour; the name opens and closes the agents */
  .desktop-team-row.is-asleep .desktop-team-toggle strong { font-weight: var(--fw-medium); color: var(--text-muted); }
- .desktop-team-count, .desktop-team-computer { color: var(--text-muted); font-size: var(--fs-meta); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; flex: none; }
- .desktop-team-computer { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0 3px; }
+ .desktop-team-count { color: var(--text-muted); font-size: var(--fs-meta); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; flex: none; }
+ .desktop-team-label { display: block; flex: 1 1 auto; min-width: 0; }
+ .desktop-team-label .group-server-line { display: block; }
  .desktop-team-open-page, .desktop-team-tools > button, .desktop-team-tools .group-kebab-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; min-width: 22px; height: 24px; min-height: 24px; padding: 0; border-radius: var(--radius-sm); }
  .desktop-team-line .desktop-team-open-page { color: var(--text-secondary); opacity: 0; pointer-events: none; transition: opacity .12s ease; } /* the space stays: nothing moves when it shows */
  .desktop-team-row:is(.is-open, :hover, :focus-within) .desktop-team-open-page { opacity: 1; pointer-events: auto; }
