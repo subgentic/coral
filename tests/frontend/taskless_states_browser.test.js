@@ -19,12 +19,14 @@ const BASE = require('./test_base').BASE;
     await ev(`import((window.__coralStatic||'/static/')+'team_availability.js').then(m=>m.refreshTeamAvailability('taskless-team',true)).then(()=>T.render.renderLiveSessions(T.state.liveSessions))`);
     if(width===390)await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList())`);
     else{await waitFor(`!!document.querySelector('${root} .desktop-team-fold')`,'desktop team row');await ev(`(()=>{const b=document.querySelector('${root} .desktop-team-fold');if(b&&b.getAttribute('aria-expanded')!=='true')b.click();return true;})()`);}
-    await waitFor(`document.querySelectorAll('${root} .session-group-item').length===4`,'four taskless awake agents');
+    // The agent that waits on the person (review) shows once, under Needs you, not again under No task (task #27984); Needs you draws once inbox_sidebar.js has its count, so wait for it.
+    const heads=width===390?[['No task',4]]:[['Needs you',1],['No task',3]];
+    await waitFor(`document.querySelectorAll('${root} .session-group-item').length===4&&JSON.stringify([...document.querySelectorAll('${root} .status-sub')].map(e=>[e.querySelector('.status-name').textContent,Number(e.querySelector('.session-group-count')?.textContent)]))===${JSON.stringify(JSON.stringify(heads))}`,'four taskless awake agents under '+JSON.stringify(heads));
     const got=await ev(`(()=>{const root=document.querySelector('${root}');return{ids:[...root.querySelectorAll('.session-group-item')].map(e=>e.dataset.sessionId),heads:[...root.querySelectorAll('.status-sub')].map(e=>[e.querySelector('.status-name').textContent,Number(e.querySelector('.session-group-count').textContent)])}})()`);
     assert.equal(new Set(got.ids).size,4,width+' every agent appears once');
-    assert.deepEqual(got.heads,[['No task',4]],width+' count matches every awake row');
+    assert.deepEqual(got.heads,heads,width+' count matches every awake row');
    }
   }
-  console.log('PASS taskless idle, board wait, Operator review and off-task work appear once with matching No task count at 1280 and 390');
+  console.log('PASS taskless idle, board wait, Operator review and off-task work appear once with matching Needs you and No task counts at 1280 and 390');
  }finally{await client.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
