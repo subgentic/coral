@@ -334,10 +334,13 @@
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	asleepHtml
 1	phone_teams.js	asleepRow
-5	phone_teams.js	attrs(t)
+6	phone_teams.js	attrs(t)
+1	phone_teams.js	[...needs.by].map(([s, words]) => sheetAgentRow(s, words)).join('')
+1	phone_teams.js	more
+2	phone_teams.js	needsGroup(t, needs)
 2	phone_teams.js	avatar(t.name)
 1	phone_teams.js	d
-2	phone_teams.js	expanded ? asleep.map(sheetAgentRow).join('') : ''
+2	phone_teams.js	expanded ? asleep.map(s => sheetAgentRow(s)).join('') : ''
 1	phone_teams.js	fold
 1	phone_teams.js	open ? CHEV_DOWN : CHEV_RIGHT
 1	phone_teams.js	open ? teamAgents(t) : ''
@@ -347,9 +350,9 @@
 1	phone_teams.js	t.awake
 2	phone_teams.js	t.working
 1	phone_teams.js	tab==='needs'&&t.items?' '+t.items:''
-1	phone_teams.js	terms.map(sheetAgentRow).join('')
+1	phone_teams.js	terms.map(s => sheetAgentRow(s)).join('')
 1	phone_teams.js	termsHtml
-2	phone_teams.js	visible.map(sheetAgentRow).join('')
+2	phone_teams.js	visible.map(s => sheetAgentRow(s)).join('')
 1	desktop_teams.js	OPEN_ICON
 1	desktop_teams.js	TEAM_ICON
 1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul>`:pinsUnder(t)

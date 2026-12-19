@@ -10,7 +10,6 @@ import {LOCAL_SERVER,sessionServer,sessionTeamKey,keyLabel} from './server_base.
 import {serversShown,serverGroupHeaderHtml} from './server_status.js';
 import {_isServerCollapsed,_openServerDetails} from './server_rows.js';
 import {isGroupedByServer,_renderAgentListWithSubgroups,_renderSessionItem,inView,withNameTitles} from './session_rows.js';
-import {teamNeeds} from './team_needs.js';
 import {_sortByOrder,_getGroupOrder,_sortGroups} from './list_order.js';
 import {_renderGroups,quickPick,teamKebab} from './group_cards.js';
 import {_rowServerLine} from './list_card_parts.js';
@@ -73,6 +72,8 @@ function asleepFold(asleep,t){
     return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
 }
 // The team's Needs you group at its top (task #27984, team_needs.js): one heading whose number is the team row's count, each agent behind it once with what it needs.
+const NO_NEEDS={n:0,by:new Map(),loose:0},teamNeeds=t=>loadedModule('./team_needs.js')?.teamNeeds(t)||NO_NEEDS; // loaded with importOnce, so a failed load is retried (import_hygiene); the list redraws when it arrives (task #27984)
+importOnce('./team_needs.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{});
 const ROW_END=/\s*<\/div>\s*<div class="session-tooltip">/;
 function needsGroup(t,needs,renderRow){
     if(!needs.n)return '';
