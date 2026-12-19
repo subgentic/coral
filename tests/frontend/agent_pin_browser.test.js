@@ -43,6 +43,10 @@ async function run() {
     await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
     await until(`typeof window._coralSetLiveSessions === 'function'`, 'the app hooks', 10000);
     await ev(`(async () => { await (await import((window.__coralStatic||'/static/')+'modals.js')).loadSettings(); localStorage.setItem('coral-group-team','true'); localStorage.setItem('coral-group-task','true'); localStorage.setItem('coral-sleeping-expanded:${TEAM}','true'); window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); return true; })()`);
+    if (!mobile) { // Desktop defaults to Teams (#27886): open the folded team so its agent rows are rendered.
+      await until(`!!document.querySelector('#live-sessions-list .desktop-team-fold[data-team="${TEAM}"]')`, 'the desktop team fold', 8000);
+      await ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="${TEAM}"][aria-expanded="false"]'); if (f) f.click(); document.activeElement?.blur(); return true; })()`);
+    }
     await until(`document.querySelectorAll('${LIST(mobile)} .session-group-item').length >= 5`, 'the five rows', 8000); // LIST: the desktop list is #live-sessions-list; the old #live-session-list matched nothing, so each desktop boot waited out the 8 s (task #27570)
   };
   const LIST = (mobile) => mobile ? '#mobile-session-list' : '#live-sessions-list';
@@ -57,14 +61,14 @@ async function run() {
     await put({ pinned_agents: '' });
     await boot(1280, 900, false);
     let o = await order(false);
-    check('1 no pins: the orchestrator, then On a task (DevOps, FD), then No task (QA, Sleeper); nothing changed', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, S]), JSON.stringify(o));
+    check('1 no pins: the orchestrator, then On a task (DevOps, FD), then No task (QA), then Sleeping (Sleeper); nothing changed', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, 'head:Sleeping', S]), JSON.stringify(o));
     await shot('1280-before');
     const m0 = await menuText(D, false);
     check('2 a worker\'s row menu offers Pin; the orchestrator\'s does not', m0.some(t => /^Pin/.test(t)) && !(await menuText(O, false)).some(t => /^Pin|^Unpin/.test(t)), JSON.stringify(m0));
     await menuText(D, false); await clickItem(D, false);
     await until(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'the pin mark');
     o = await order(false);
-    check('3 Pin: DevOps sits right under the orchestrator, above On a task, with a pin mark; its task line still shows', JSON.stringify(o) === JSON.stringify([O, D, 'head:On a task', F, 'head:No task', Q, S]) && await hasMark(D, false) && await ev(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .session-task-line')`), JSON.stringify(o));
+    check('3 Pin: DevOps sits right under the orchestrator, above On a task, with a pin mark; its task line still shows', JSON.stringify(o) === JSON.stringify([O, D, 'head:On a task', F, 'head:No task', Q, 'head:Sleeping', S]) && await hasMark(D, false) && await ev(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .session-task-line')`), JSON.stringify(o));
     await until(`window.__origFetch('/api/settings').then(r => r.json()).then(j => JSON.parse((j.settings || j).pinned_agents || '[]').length > 0)`, 'the pin saved on the server'); // the save is sent after the list redraws
     const pins = await savedPins();
     check('4 the pin is saved on the server: one { team, id } for DevOps', pins.length === 1 && pins[0].id === D && typeof pins[0].team === 'string' && pins[0].team.includes(TEAM), JSON.stringify(pins));
@@ -149,7 +153,7 @@ async function run() {
     await put({ pinned_agents: '' });
     await boot(1280, 900, false);
     o = await order(false);
-    check('15 with no pins the list is as it was', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, S]) && !(await ev(`!!document.querySelector('.row-pin-mark')`)), JSON.stringify(o));
+    check('15 with no pins the list is as it was', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, 'head:Sleeping', S]) && !(await ev(`!!document.querySelector('.row-pin-mark')`)), JSON.stringify(o));
     // task #23981: another browser pinned an agent since this page loaded: pinning here keeps it; and the 201st pin is refused with a sentence
     await put({ pinned_agents: '' });
     await boot(1280, 900, false);

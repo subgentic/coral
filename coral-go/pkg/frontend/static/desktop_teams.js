@@ -58,7 +58,10 @@ function row(t){const lead=t.lead||t.agents[0],open=folds.has(t.key),selected=st
 // The team's menu with Open team page as its first item (task #26605, mock Option 1: the row's people icon is gone), then Needs you, then the rest as the Agents view's.
 function kebab(t){const html=teamKebab(t.key,t.agents,'Team actions for '),needs=loadedModule('./active_teams.js')?.needsItem(t.key)||'',at=html.indexOf('<button class="menu-item overflow-menu-item" data-on-click="team-working-mode"');if(at<0)return html;const page=`<button class="menu-item overflow-menu-item desktop-team-menu-page" data-on-click="desktop-team-page" data-team="${escapeAttr(t.key)}"><span class="material-icons" aria-hidden="true">group</span> Open team page</button><hr class="menu-sep" role="separator">`;return html.slice(0,at)+page+needs+(needs?html.slice(at).replace(needs,''):html.slice(at));}
 /** An open team's members in Teams view (#26436, #26968): awake members keep the Agents view's task split; plain asleep members fold behind one "Sleeping N" heading (unfolded on click), keeping any selected/open asleep agent visible. An all-asleep team omits On a task / No task headers. Its terminals are a Terminals group after them (task #27669). */
-const pinsUnder=t=>{const v=state.settings?.pinned_agents;if(!v||v==='[]')return '';const m=loadedModule('./pins.js');if(!m){importOnce('./pins.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{});return '';}return m.pinnedUnder(t.key,t.agents,t.name,false);}; // a folded team's pinned agents under its row (task #27639); pins.js only when something is pinned
+let pinsLoad=null;
+const pinsMod=()=>{const v=state.settings?.pinned_agents;if(!v||v==='[]')return null;const m=loadedModule('./pins.js');if(!m)pinsLoad||=importOnce('./pins.js').then(()=>{pinsLoad=null;if(enabled())syncDesktopTeams();},()=>{pinsLoad=null;});return m;};
+const pinsUnder=t=>{const m=pinsMod();return m?m.pinnedUnder(t.key,t.agents,t.name,false):'';}; // a folded team's pinned agents under its row (task #27639); pins.js only when something is pinned
+const isPinnedMember=s=>!s.archived&&!!pinsMod()?.isPinned(s);
 const isSelectedAgent=s=>!state.selectedTeam&&!state.atWelcome&&state.currentSession?.type==='live'&&state.currentSession.session_id===s.session_id&&sessionServer(state.currentSession)===sessionServer(s);
 function asleepFold(asleep,t){
     if(!asleep.length)return '';
@@ -68,7 +71,7 @@ function asleepFold(asleep,t){
 }
 function members(t){return withNameTitles(()=>teamRows(t));} // its rows show a cut name in full on hover (task #27817, M2)
 function teamRows(t){
-    const all=_sortByOrder(t.agents),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),visible=sorted.filter(inView),plainAsleep=sorted.filter(s=>!inView(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
+    const all=_sortByOrder(t.agents),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
     let html='';
     if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
     else{html+=openAsleep.map(renderRow).join('')+visible.map(renderRow).join('');}
