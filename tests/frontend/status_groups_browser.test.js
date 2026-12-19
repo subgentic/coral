@@ -191,7 +191,7 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         assert.ok(sl.sum && sl.button === 'true' && sl.sleeping >= 1 && sl.rows >= 6, 'phone, open: the workers and the sleeping one are back, and the line stays to fold them (task #24570): ' + JSON.stringify(sl));
         assert.equal(await ev(`document.querySelector('#mobile-agent-list .status-workers-done').textContent.trim()`), '6 done today', 'the expanded phone team retains its six archived workers');
         await click('#mobile-agent-list .status-workers-done button');
-        await waitFor(`document.querySelectorAll('${PORCH}').length === 12`, 'all six archived workers appear alongside the six awake members');
+        await waitFor(`document.querySelectorAll('${PORCH}').length === 13`, 'six archived workers, six awake members and the sleeping worker appear once');
         await click('#mobile-agent-list .status-workers-done button');
         for (const expected of ['false', 'true']) {
             await ev(`document.querySelector('#mobile-agent-list .status-workers-sum button').focus(); true`);

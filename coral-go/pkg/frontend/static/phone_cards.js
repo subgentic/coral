@@ -1,8 +1,6 @@
 /* The phone's Agents cards (task #24652, the Operator's approved proposal of task #24650; the cards of #11096/#11116 as they were before #22105): at 600 px and narrower each agent row
  * carries a round avatar (the agent's initial in its team's colour) and a two-line preview of its last message, and the list has the "N need you" / "N working" chips over it. Loaded only on such a
  * screen (session_rows.js asks for it, then draws the list again), so a desktop's start path and its rows' markup carry none of it. agent_rows.css draws the card. */
-import { loadStyles } from './lazy_styles.js';
-await loadStyles('agent_rows.css'); // Phone Teams/Agents cannot depend on visiting Status to load their card and row styles (#27886).
 import { escapeHtml, escapeAttr } from './utils.js';
 import { sessionGoalText, presentationSessionState } from './session_state.js';
 import { getListFilters, setListFilters } from './agent_filter.js';
