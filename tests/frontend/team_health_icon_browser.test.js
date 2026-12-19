@@ -26,7 +26,7 @@ const { coralReady } = require('./helpers/wait');
         ...(on === undefined ? {} : { team_health_on: on }) }));
     const render = (on, board) => ev(`import(${MOD} + 'render.js').then(async r => { const { state } = await import(${MOD} + 'state.js');
         state.liveSessions = ${JSON.stringify(rows(on, board))}; r.flushLiveSessionsRender(); r.renderLiveSessions(state.liveSessions); return true; })`);
-    const icon = () => ev(`(() => { const b = document.querySelector('.team-health-item'); if (!b) return null; return { name: b.textContent.trim(), action: b.dataset.onClick, board: b.dataset.board, inMenu: !!b.closest('.board-card-header .sidebar-kebab-menu') }; })()`);
+    const icon = () => ev(`(() => { const b = document.querySelector('.team-health-item'); if (!b) return null; return { name: b.textContent.trim(), action: b.dataset.onClick, board: b.dataset.board, inMenu: !!b.closest('.board-card-header .sidebar-kebab-menu, .desktop-team-row .sidebar-kebab-menu') }; })()`);
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
