@@ -28,7 +28,7 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             const load = async (cli, unseen, slow, delayed = false) => {
                 await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
-                // the card is always drawn here: a laid Needs you row gets content-visibility: auto (needs_ledger.js, task #27563), and headless Chrome decides that a row is in view only
+                // the card is always drawn here: a laid Needs you row gets content-visibility: auto (needs_ledger.css + needs_ledger.js, tasks #27563, #28134), and headless Chrome decides that a row is in view only
                 // when it paints, so between paints the card read as its title alone; a screen paints every frame, and a capture of each such read showed the whole card (task #27946)
                 await ev(`document.head.append(Object.assign(document.createElement('style'), { textContent: '.needs-ledger .ir-row:has(.first-team-content) { content-visibility: visible !important; }' })); true`);
                 await ev(`window.__delayed = ${delayed}; window.__signins = []; window.__releaseNotice = null; window.__cli = ${JSON.stringify(cli)}; window.__slow = ${JSON.stringify(slow || {})}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
