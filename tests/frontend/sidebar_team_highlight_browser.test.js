@@ -20,7 +20,7 @@ const B = `team-b-${Date.now() % 100000}`;
         // seed A, open A and check — then seed B (which replaces the sidebar) and open B
         await seed(ev, A);
 
-        const selected = () => ev(`[...document.querySelectorAll('.board-card-header.team-selected')].map(h => h.dataset.groupName)`);
+        const selected = () => ev(`[...document.querySelectorAll('.desktop-team-row.is-selected .desktop-team-toggle')].map(h => h.dataset.team)`);
 
         // open team A
         await openTeam(ev, waitFor, A);
@@ -33,7 +33,7 @@ const B = `team-b-${Date.now() % 100000}`;
         // open team B's Artifacts tab
         await openTeam(ev, waitFor, B);
         await goTab(ev, settle, 'Artifacts');
-        await waitFor(`(() => { const h = document.querySelectorAll('.board-card-header.team-selected'); return h.length === 1 && h[0].dataset.groupName === ${JSON.stringify(B)}; })()`, 'B is highlighted', 5000);
+        await waitFor(`(() => { const h = document.querySelectorAll('.desktop-team-row.is-selected .desktop-team-toggle'); return h.length === 1 && h[0].dataset.team === ${JSON.stringify(B)}; })()`, 'B is highlighted', 5000);
         const afterB = await selected();
         assert.deepEqual(afterB, [B], 'after opening team B Artifacts, only B is highlighted: ' + JSON.stringify(afterB));
 

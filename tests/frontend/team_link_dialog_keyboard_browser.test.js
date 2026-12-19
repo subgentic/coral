@@ -62,14 +62,15 @@ const ALLOWED = [/^GET \/api\/sessions\/live$/, /^GET \/api\/relay\/links$/, /^P
             const key = async (k, shift) => { const [code, name] = KEYS[k]; const text = k === 'Enter' ? '\r' : undefined; const mods = shift ? 8 : 0; await client.Input.dispatchKeyEvent({ type: text ? 'keyDown' : 'rawKeyDown', key: k, code: name, windowsVirtualKeyCode: code, text, modifiers: mods }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: k, code: name, windowsVirtualKeyCode: code, modifiers: mods }); await new Promise(r => setTimeout(r, 150)); }; // sleep-ok: the key's handlers run
             const settle = () => new Promise(r => setTimeout(r, 300)); // sleep-ok: the dialog is drawn
             const act = () => ev(`(() => { const e = document.activeElement; return e ? { tag: e.tagName, id: e.id || '', cls: String(e.className || ''), label: (e.getAttribute('aria-label') || e.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 90), inDialog: !!e.closest('#team-link-dialog'), linkId: e.dataset ? e.dataset.linkId || '' : '' } : null; })()`);
-            const kebab = `document.querySelector('.session-board-card .sidebar-kebab-btn')`;
+            const card = mobile ? '.session-board-card' : '.desktop-team-row'; // #27886: the desktop list is Teams
+            const kebab = `document.querySelector('${card} .sidebar-kebab-btn')`;
             const check = (ok, msg) => { if (!ok) problems.push(`${label}: ${msg}`); };
             const reopen = async () => { if (await dlg('d && d.open')) return; await ev(`window.showTeamLinkDialog('alpha', {}); true`); await waitFor(`!!document.querySelector('#team-link-dialog .team-link-row')`, `${label}: the links again`, 8000); await settle(); }; // a step that closed the dialog does not stop the steps after it
             const fx = async (sel, nth = 0) => { await reopen(); const ok = await ev(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${nth}]; if (!e) return false; e.focus(); return true; })()`); if (!ok) problems.push(`${label}: no ${sel} to focus`); return ok; };
             await ev(`(() => { window.switchNavTab('agents'); window._coralSetLiveSessions([{ session_id: 'a-dev', name: 'dev-1', agent_type: 'claude', working_directory: '/tmp/alpha', sleeping: false, board_project: 'alpha', display_name: 'Frontend Dev' }]); window.__flag = true; window.__localRow = true; return true; })()`); // the item is for a team on the viewer's own computer: the account lists it (#9888)
-            await waitFor(`document.querySelectorAll('.session-board-card').length >= 1`, 'the team card', 10000);
+            await waitFor(`document.querySelectorAll('${card}').length >= 1`, 'the team card', 10000);
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_link_flag.js'); await m.initTeamLinkFlag(); return true; })()`);
-            await waitFor(`[...document.querySelectorAll('.session-board-card .sidebar-kebab-menu button[data-on-click]')].some(b => b.dataset.onClick === 'team-link')`, 'the Link team item', 6000);
+            await waitFor(`[...document.querySelectorAll('${card} .sidebar-kebab-menu button[data-on-click]')].some(b => b.dataset.onClick === 'team-link')`, 'the Link team item', 6000);
             await ev(`window.__realLink = window.showTeamLinkDialog; window.showTeamLinkDialog = (b, o) => window.__realLink(${JSON.stringify(OWN)}, { ...(o || {}), cloud: true, board: b }); true`); // the item's call, with this test's team in the Hub's words
             const openByKeys = async () => {
                 await ev(`${kebab}.focus(); true`); await key('Enter');

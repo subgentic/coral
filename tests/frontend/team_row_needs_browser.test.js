@@ -4,13 +4,15 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
+const ROW = team => `li.desktop-team-row:has(.desktop-team-toggle[data-team="${team}"])`; // #27886: the desktop list is Teams
 const S = `(window.__coralStatic || '/static/')`;
 const row = (id, team) => ({ session_id: id, name: id, agent_type: 'claude', working_directory: '/tmp/' + team, board_project: team, display_name: id, sleeping: false });
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
-    const chip = team => ev(`(() => { const h = document.querySelector('li.session-team-group > .session-group-header[data-group-name="${team}"]'), c = h && h.querySelector('.team-needs-item'); if (!c) return null; return { text: c.textContent.replace(/\\s+/g, ' ').trim(), action: c.dataset.onClick, inMenu: !!c.closest('.sidebar-kebab-menu'), onLine: !!h.querySelector('.team-row-needs') }; })()`);
+    const chip = team => ev(`(() => { const h = document.querySelector(${JSON.stringify(ROW(team))}), c = h && h.querySelector('.team-needs-item'); if (!c) return null; return { text: c.textContent.replace(/\\s+/g, ' ').trim(), action: c.dataset.onClick, inMenu: !!c.closest('.sidebar-kebab-menu'), onLine: !!h.querySelector('.team-row-needs') }; })()`);
     const mark = id => ev(`document.querySelector('#live-sessions-list .session-group-item[data-session-id="${id}"] .session-dot')?.getAttribute('aria-label')`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -21,15 +23,16 @@ const row = (id, team) => ({ session_id: id, name: id, agent_type: 'claude', wor
             const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify(window.__asks), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
         await ev(`import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`); // the page's own first read was before the stub
         await ev(`window._coralSetLiveSessions(${JSON.stringify([row('Orchestrator', 'alpha'), row('a1', 'alpha'), row('b1', 'beta')])}); true`);
-        await waitFor(`document.querySelectorAll('li.session-team-group').length >= 2`, 'the team rows', 10000);
-        await waitFor(`!!document.querySelector('li.session-team-group > .session-group-header[data-group-name="alpha"] .team-needs-item')`, 'the Needs you item in the team menu', 15000).catch(() => {});
+        await waitFor(`document.querySelectorAll('li.desktop-team-row').length >= 2`, 'the team rows', 10000);
+        await openDesktopTeams(ev); // the asking agent's mark is on its row
+        await waitFor(`!!document.querySelector(${JSON.stringify(ROW('alpha') + ' .team-needs-item')})`, 'the Needs you item in the team menu', 15000).catch(() => {});
         const a = await chip('alpha');
         if (!a || a.text !== 'Needs you 1' || a.action !== 'team-needs-open' || !a.inMenu || a.onLine) problems.push('the question to the Operator puts "Needs you 1" in the team menu, nothing on the team line: ' + JSON.stringify(a));
         if (await mark('Orchestrator') !== 'Needs you') problems.push('the asking agent has the amber Needs you mark: ' + await mark('Orchestrator'));
         if (await mark('a1') === 'Needs you') problems.push('an agent that asks nothing is not amber');
         if (await chip('beta')) problems.push('a team with nothing waiting shows no count');
-        await ev(`localStorage.setItem('coral_collapsed_groups', JSON.stringify(['alpha'])); window._coralSetLiveSessions(${JSON.stringify([row('Orchestrator', 'alpha'), row('a1', 'alpha'), row('b1', 'beta')])}); true`);
-        await waitFor(`!!document.querySelector('li.session-team-group > .session-group-header[data-group-name="alpha"] + ul.board-card-collapsed')`, 'the team folds', 8000).catch(() => {});
+        await ev(`document.querySelector(${JSON.stringify(ROW('alpha') + ' .desktop-team-fold')}).click(); true`);
+        await waitFor(`document.querySelector(${JSON.stringify(ROW('alpha') + ' .desktop-team-fold')})?.getAttribute('aria-expanded') === 'false'`, 'the team folds', 8000).catch(() => {});
         const folded = await chip('alpha');
         if (!folded || folded.text !== 'Needs you 1') problems.push('a collapsed team still has the item: ' + JSON.stringify(folded));
         await ev(`window.__asks = []; import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
