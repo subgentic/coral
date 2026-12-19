@@ -171,13 +171,18 @@ func turnOpenIn(events []sessionstate.Event) bool {
 	return false
 }
 
+// Conversational attention expires after 30 minutes without a new reply.
+// Opening the question must not silently settle a real decision. This timeout
+// is never applied to native CLI prompts or permission requests (#28011).
+const codexReplyQuestionMaxAge = 30 * time.Minute
+
 // A completed Codex reply can explicitly ask the person without firing a
 // request hook. This display fallback never resolves or replaces a native
 // permission request. Newer hooks or a new rollout turn outrank it.
 func (h *SessionsHandler) applyCodexFinalQuestion(input *SessionStateInput, sessionID string) {
 	summary, at := h.jsonl.CodexFinalQuestion(sessionID)
 	state := DeriveSessionState(*input)
-	if summary == "" || at.IsZero() || state.NeedsInput || state.LastTurnFailed || state.Gone {
+	if summary == "" || at.IsZero() || time.Since(at) >= codexReplyQuestionMaxAge || state.NeedsInput || state.LastTurnFailed || state.Gone {
 		return
 	}
 	for _, event := range input.Events {
