@@ -13,13 +13,23 @@ export function selectTeamProvider(checks, preferred = '') {
     return order.find(type => usable(type, true)) || order.find(type => usable(type, false)) || '';
 }
 
+// One bound includes both the request and its body. A slow unused CLI must not
+// keep New team's Setup check hidden; answered providers remain available.
+const PROVIDER_CHECK_TIMEOUT_MS = 8000;
 export async function checkTeamProviders(server, fetcher, preferred = '', recheck = false) {
-    const checks = Object.fromEntries(await Promise.all(TEAM_PROVIDER_TYPES.map(async type => {
+    const checks = Object.fromEntries(TEAM_PROVIDER_TYPES.map(type => [type, null]));
+    const controller = new AbortController();
+    const all = Promise.all(TEAM_PROVIDER_TYPES.map(async type => {
+        let check = null;
         try {
-            const response = await fetcher(server, `/api/system/cli-check?type=${type}${SIGNIN_TYPES.includes(type) ? '&signin=1' : ''}${recheck ? '&source=cli_recheck' : ''}`, { cache: 'no-store' });
-            return [type, response.ok ? await response.json() : null];
-        } catch { return [type, null]; }
-    })));
+            const response = await fetcher(server, `/api/system/cli-check?type=${type}${SIGNIN_TYPES.includes(type) ? '&signin=1' : ''}${recheck ? '&source=cli_recheck' : ''}`, { cache: 'no-store', signal: controller.signal });
+            check = response.ok ? await response.json() : null;
+        } catch { /* A failed check stays unknown, not "not installed". */ }
+        if (!controller.signal.aborted) checks[type] = check;
+    }));
+    let timer;
+    const deadline = new Promise(resolve => { timer = setTimeout(() => { controller.abort(); resolve(); }, PROVIDER_CHECK_TIMEOUT_MS); });
+    try { await Promise.race([all, deadline]); } finally { clearTimeout(timer); }
     return { checks, type: selectTeamProvider(checks, preferred), unknown: Object.values(checks).some(check => !check || typeof check.found !== 'boolean') };
 }
 

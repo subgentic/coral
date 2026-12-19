@@ -25,3 +25,34 @@ const asked = [];
 await checkTeamProviders('local', async (server, url) => { asked.push(new URL(url, 'http://test').searchParams.get('signin')); return { ok: true, json: async () => ({ found: false }) }; });
 assert.deepEqual(asked, ['1', '1', null, null, null, null, null], 'Claude and Codex are asked whether they are signed in; the others cannot be');
 console.log('team_provider: signed in first, installed default, fallback, aliases, all CLIs, target server and unknown checks pass');
+
+// #27987: one deadline covers the fetch and response body, preserves answered
+// providers, aborts pending requests, and ignores late answers after returning.
+const realSetTimeout = globalThis.setTimeout, realClearTimeout = globalThis.clearTimeout;
+const timers = new Map(); let nextTimer = 0;
+globalThis.setTimeout = (fn, ms) => { const id = ++nextTimer; timers.set(id,{fn,ms}); return id; };
+globalThis.clearTimeout = id => timers.delete(id);
+try {
+    let late; const signals = [];
+    const pending = checkTeamProviders('remote', async (server,url,options) => {
+        signals.push(options.signal);
+        const type = new URL(url,'http://test').searchParams.get('type');
+        if(type==='pi') return new Promise(resolve=>{late=resolve;});
+        if(type==='hermes') return {ok:true,json:()=>new Promise(()=>{})};
+        return {ok:true,json:async()=>({found:type==='codex',signed_in:true})};
+    },'claude');
+    for(let i=0;i<10;i++) await Promise.resolve();
+    assert.equal(timers.size,1,'one aggregate deadline, not seven serial waits');
+    const deadline=[...timers.values()][0];assert.ok(deadline.ms>0&&deadline.ms<=10000,'provider selection has a short finite deadline');
+    deadline.fn();
+    const bounded=await pending;
+    assert.equal(bounded.type,'codex','answered ready providers remain selectable');assert.equal(bounded.unknown,true);
+    assert.equal(bounded.checks.pi,null);assert.equal(bounded.checks.hermes,null,'a stalled response body is bounded too');
+    assert.ok(signals.every(signal=>signal?.aborted),'timeout aborts pending requests');
+    assert.equal(timers.size,0,'deadline timer is cleared');
+    late({ok:true,json:async()=>({found:true})});for(let i=0;i<10;i++) await Promise.resolve();
+    assert.equal(bounded.checks.pi,null,'late answer cannot mutate the result after timeout');
+    await checkTeamProviders('local',async()=>({ok:true,json:async()=>({found:false})}));
+    assert.equal(timers.size,0,'successful checks clear the deadline too');
+} finally {globalThis.setTimeout=realSetTimeout;globalThis.clearTimeout=realClearTimeout;}
+console.log('team_provider: stalled fetch/body bounded, answered provider retained, abort and timer cleanup, late answers ignored');
