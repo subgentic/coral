@@ -69,5 +69,5 @@ export const levelName = l => LEVEL_NAMES[l] || l;
  *  agent was started with (thinking), marked requested: the same two fields and the same order as the chat bar's thinking chip. Nothing recorded is null, never a word for it. */
 export function sessionLevel(s) {
     const lvl = s && (s.thinking_actual || s.thinking);
-    return lvl ? { name: levelName(lvl), requested: !s.thinking_actual } : null; // the level in plain words ('Medium'): none asked for is the CLI's own default, which a tooltip says, not the label (#23707); chip, row and header share this
+    return lvl ? { name: levelName(lvl), requested: !s.thinking_actual, tip: s.thinking ? '' : "The CLI's own default level" } : null; // the level in plain words ('Medium'): none asked for is the CLI's own default, which a tooltip says, not the label (#23707); chip, row and header share this
 }

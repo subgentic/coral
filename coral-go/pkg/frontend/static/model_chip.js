@@ -116,7 +116,7 @@ export function updateModelChip(session, server) {
         setText(text, v[k].text);                  // plain text, never markup (a failure message is the CLI's own output)
         chip.classList.toggle('chip-keyed', (k === 'thinking' && !s.thinking) || /default|^model$/i.test(v[k].text)); // "Model: CLI default", "Thinking: Medium": the CLI's own level ("Medium", none asked for) or the word alone does not say what it is for (#7063, #23707)
         setData(chip, 'state', v[k].state);
-        setTitle(chip, v[k].state === 'requested' ? v.note : (k === 'model' && !v.model.state ? modelSourceNote(s) : ''));
+        setTitle(chip, v[k].state === 'requested' ? v.note : (k === 'model' && !v.model.state ? modelSourceNote(s) : k === 'thinking' && !v.thinking.state ? sessionLevel(s)?.tip : ''));
         setAttr(chip, 'aria-label', labels[k]);    // the name holds what the chip shows (label in name), not a fixed phrase that hides it
     }
     setText(p.note, v.note); // the live region stays in the page, empty and out of the way (css), so a note that appears is announced
