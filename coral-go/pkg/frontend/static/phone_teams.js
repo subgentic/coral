@@ -46,7 +46,17 @@ export function teamInitials(name) {
     return words.slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'T';
 }
 const label = s => resolveSessionIdentity(s) || s.display_name || s.name || 'Agent';
-const orchestrator = s => s.board_is_orchestrator === true || (s.board_is_orchestrator !== false && /orchestrator/i.test(s.board_job_title || s.display_name || s.name || '')); 
+// Same lead rule as desktop leadOf (#27878): pick the agent titled Orchestrator (board_job_title, else role/display name/name), shown agents first then all live team agents, falling back to board_is_orchestrator only when none is titled Orchestrator; an explicit false still excludes (#27904).
+const sameSession = (a, b) => !!a && !!b && a.session_id === b.session_id && sessionServer(a) === sessionServer(b);
+const isCurrent = s => sameSession(s, state.currentSession);
+const orchTitle = s => /^orchestrator$/i.test(s.board_job_title || s.role || s.display_name || s.name || '');
+const orchFlag = s => s.board_is_orchestrator === true || (s.board_is_orchestrator !== false && orchTitle(s));
+const leadOf = (agents, all) =>
+    agents.find(s => s.board_is_orchestrator !== false && orchTitle(s))
+    || all.find(s => s.board_is_orchestrator !== false && orchTitle(s))
+    || agents.find(orchFlag)
+    || all.find(orchFlag);
+const isLead = (t, s) => sameSession(t?.lead, s);
 function collect() {
     teams.clear(); const solo = [];
     for (const s of state.liveSessions || []) {
@@ -57,7 +67,9 @@ function collect() {
         teams.get(key).agents.push(s);
     }
     for (const t of teams.values()) {
-        t.lead = t.agents.find(orchestrator);
+        const shown = t.agents.filter(s => inView(s) || isCurrent(s));
+        const all = (state.liveSessions || []).filter(s => sessionTeamKey(s) === t.key && !s.archived && !s.team_archived);
+        t.lead = leadOf(shown, all);
         if (teamActivity) Object.assign(t, teamActivity(t.agents.map(s => {
             const i = sessionStateInfo(s);
             return {...s, working: i.key === 'working' || i.key === 'compacting', waiting_for_input: SESSION_STATES[i.key]?.attention || s.waiting_for_input};
@@ -96,10 +108,9 @@ const chev = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" s
 const OPEN_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>';
 const openKey = key => `coral-phone-team-open:${key}`;
 const teamOpen = key => browserLocal.get(openKey(key)) === '1';
-const isCurrent = s => s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession);
-const leadFirst = list => [...list.filter(orchestrator), ...list.filter(s => !orchestrator(s))];
+const leadFirst = (t, list) => [...list.filter(s => isLead(t, s)), ...list.filter(s => !isLead(t, s))];
 function teamAgents(t) {
-    const sorted = _sortByOrder(t.agents), visible = leadFirst(sorted.filter(s => inView(s) || isCurrent(s))), asleep = leadFirst(sorted.filter(s => !inView(s) && !isCurrent(s)));
+    const sorted = _sortByOrder(t.agents), visible = leadFirst(t, sorted.filter(s => inView(s) || isCurrent(s))), asleep = leadFirst(t, sorted.filter(s => !inView(s) && !isCurrent(s)));
     const expanded = browserLocal.get(`coral-sleeping-expanded:${t.key}`) === 'true';
     const fold = asleep.length ? `<button type="button" class="btn btn-quiet phone-team-agents-asleep" data-on-click="phone-team-row-asleep" ${attrs(t)} aria-expanded="${escapeAttr(String(expanded))}" aria-label="${escapeAttr(asleep.length + ' asleep in ' + t.name)}">${esc(`${asleep.length} asleep`)}</button>${expanded ? asleep.map(sheetAgentRow).join('') : ''}` : '';
     return `<div class="phone-team-agents" role="group" aria-label="${escapeAttr('Agents in ' + t.name)}" ${attrs(t)}>${visible.map(sheetAgentRow).join('')}${fold}</div>`;
@@ -182,7 +193,7 @@ async function openPage(t, tab='messages') {
 export function syncPhoneTeamHeader(s) {
     const identity = document.getElementById('terminal-header-identity'); if (!identity) return;
     const t = s?.board_project && teams.get(sessionTeamKey(s));
-    const on = phone() && t && orchestrator(s);
+    const on = phone() && t && isLead(t, s);
     document.getElementById('live-session-view')?.classList.toggle('phone-team-chat', !!on);
     let teamIdentity = document.getElementById('phone-team-chat-identity');
     let roster = document.querySelector('[data-phone-team-roster]');
@@ -204,14 +215,14 @@ export function syncPhoneTeamHeader(s) {
 function closeSheet() { document.querySelector('.phone-team-sheet')?.close(); document.querySelector('.phone-team-sheet')?.remove(); }
 function sheetAgentRow(s) {
     const [mark, word] = agentRowMark(s);
-    return `<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}<span class="phone-agent-mark ${escapeAttr(mark)}" role="img" aria-label="${escapeAttr(word)}" title="${escapeAttr(word)}"></span></span><span><strong>${esc(label(s))}</strong><small>${esc((s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s)||'No messages yet'))}</small></span><span class="phone-team-agent-state">${esc(orchestrator(s)?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
+    const lead = isLead(teams.get(sessionTeamKey(s)), s);
+    return `<button class="phone-team-sheet-agent${escapeAttr(isCurrent(s) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}<span class="phone-agent-mark ${escapeAttr(mark)}" role="img" aria-label="${escapeAttr(word)}" title="${escapeAttr(word)}"></span></span><span><strong>${esc(label(s))}</strong><small>${esc((s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s)||'No messages yet'))}</small></span><span class="phone-team-agent-state">${esc(lead?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
 }
 function showSheet() {
     const t=currentTeam;if(!t)return;closeSheet();
-    const isCur = s => s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession);
     const agents = t.agents.filter(s => s.agent_type !== 'terminal'), terms = t.agents.filter(s => s.agent_type === 'terminal'); // terminals are their own group, last (task #27669)
-    const visible = agents.filter(s => inView(s) || isCur(s));
-    const asleep = agents.filter(s => !inView(s) && !isCur(s));
+    const visible = leadFirst(t, agents.filter(s => inView(s) || isCurrent(s)));
+    const asleep = leadFirst(t, agents.filter(s => !inView(s) && !isCurrent(s)));
     const termsHtml = terms.length ? `<div class="phone-teams-section"><strong>TERMINALS · ${terms.length}</strong></div>${terms.map(sheetAgentRow).join('')}` : '';
     const expanded = browserLocal.get(`coral-sleeping-expanded:${t.key}`) === 'true';
     const asleepHtml = asleep.length ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="phone-team-sheet-asleep" aria-expanded="${escapeAttr(expanded ? 'true' : 'false')}" aria-label="${escapeAttr(asleep.length + ' asleep in ' + t.name)}">${esc(`${asleep.length} asleep`)}</button>${expanded ? asleep.map(sheetAgentRow).join('') : ''}` : '';
