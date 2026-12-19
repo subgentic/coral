@@ -41,7 +41,7 @@ func TestEndingOneRunLeavesTheSameAgentsOtherClaimsHeld(t *testing.T) {
 	}{
 		{"direct member then its pool", "mini", func(*Queue) string { return "cdp-pool" }, 1},
 		{"pool then the member it granted", "cdp-pool", func(q *Queue) string { return q.entryFor("cdp-pool", "Dev").Member }, 1},
-		{"two pools sharing a member", "go-pool", func(*Queue) string { return "cdp-pool" }, 2}, // go-pool grants epoch-go (listed first), a box cdp-pool does not have: a claim of its own
+		{"two pools sharing a member", "go-pool", func(*Queue) string { return "cdp-pool" }, 2},           // go-pool grants epoch-go (listed first), a box cdp-pool does not have: a claim of its own
 		{"two pools sharing a member, reversed", "cdp-pool", func(*Queue) string { return "go-pool" }, 1}, // cdp-pool grants mac-heavy, which go-pool has: the same hold (#27889)
 		{"unrelated resources", "epoch-go", func(*Queue) string { return "solo" }, 2},
 	} {
