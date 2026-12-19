@@ -113,6 +113,10 @@ async function readAsk(s) {
     const none = { ask: '', picks: [], onlyReject, unreadable, hookNote };
     if (unreadable) return none; // not read in full: no answer of any kind on a row, and none of the request drawn as if it were the request (#15501)
     if (!po || po.multi) return none;
+    // Codex's "Review hooks" opens its hooks browser, a screen only a person at the terminal can drive and leave: the server refuses it from a row (409 hooks_review_in_terminal, task #23578), so the row never offers it
+    // and says where it is done (task #28021: a lone agent's row had it as a button that was always refused).
+    const REVIEW_HOOKS = /^review hooks\b/i, reviewHooks = s.agent_type === 'codex' && (po.options || []).some(o => REVIEW_HOOKS.test(String(o.label || '').trim()));
+    const hooksWhy = picks => !reviewHooks ? '' : picks.some(o => /^trust all\b/i.test(String(o.label || '').trim())) ? 'To review the hooks one by one, open the agent.' : 'To review or trust the hooks, open the agent.';
     if ((po.review || []).length) { // the last step of a multi-question dialog, "Ready to submit your answers?": the row can take it, since a Submit sends only what the person already chose (#11981)
         const submit = (po.options || []).find(o => (o.action || 'select') === 'select' && /^submit\b/i.test(String(o.label || '')) && Number.isInteger(Number(o.n)));
         const full = po.review.map(r => `${stepClean(r.question)}: ${stepClean(r.answer)}`).join(' · '), drawn = po.review.map(r => `${stepCut(stepClean(r.question))}: ${stepCut(stepClean(r.answer))}`).join(' · ');
@@ -126,12 +130,12 @@ async function readAsk(s) {
     const rl = rateLimitMenu(po);
     if (rl) return { ask: String(po.ask_id || ''), picks: [rl.switchTo, rl.keep, rl.never], onlyReject, rateLimit: rl };
     if (s.waiting_kind === 'dialog' && !po.unnumbered && !onlyReject) { // an agent at a terminal dialog its hooks never reported (Codex's "Hooks need review", #19864): the Operator asked for the menu's own options as buttons, in its order, none made the default and none chosen for the person; each press is the server's answer-prompt, which re-reads the screen first
-        const own = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)));
-        if (own.length >= 1 && own.length <= MAX_CHOICES && own.length === (po.options || []).length) return { ask: String(po.ask_id || ''), picks: own, onlyReject, question: stepClean(po.question).slice(0, 120), hookNote: stepClean(po.hook_note).slice(0, 400) }; // hook_note (#21209): the server says whose hooks Codex's review is not about; plain text
+        const all = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n))), own = all.filter(o => !reviewHooks || !REVIEW_HOOKS.test(String(o.label).trim()));
+        if (own.length >= 1 && own.length <= MAX_CHOICES && all.length === (po.options || []).length) return { ask: String(po.ask_id || ''), picks: own, onlyReject, held: own.length < all.length, hooksWhy: hooksWhy(own), question: stepClean(po.question).slice(0, 120), hookNote: stepClean(po.hook_note).slice(0, 400) }; // hook_note (#21209): the server says whose hooks Codex's review is not about; plain text
     }
     if (po.unnumbered && !recognizedArrowApproval(s, { ...po, only_reject: onlyReject, unreadable })) return none; // Unknown arrow menus stay in Open agent; recognized tool approvals retain only the one-time choices filtered below.
     const permission = (po.options || []).some(o => PERMISSION_WORDS.test(String(o.label || ''))); // a permission card: only a plain Yes or No is a button; a question's own choices (Red, Blue) are
-    const picks = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)) && plainlyOneTime(String(o.label), permission) && (!onlyReject || REJECT_FORM.test(wholeLabel(String(o.label)))));
+    const picks = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)) && plainlyOneTime(String(o.label), permission) && (!onlyReject || REJECT_FORM.test(wholeLabel(String(o.label)))) && !(reviewHooks && REVIEW_HOOKS.test(String(o.label).trim())));
     // A question's choice the filter holds back (a lasting one, or one with a word like "Switch to", "from", "all") is left to Open as before, and the row says so: a partial list must not read as the whole list (the Mobile
     // Beta Tester's phone check, #11981).
     const selectable = (po.options || []).filter(o => (o.action || 'select') === 'select' && o.label && Number.isInteger(Number(o.n)));
@@ -141,7 +145,7 @@ async function readAsk(s) {
     const autoBlockAt = permission && typeof po.auto_block_at === 'string' ? po.auto_block_at : ''; // when Claude Code's own timer blocks the request by itself (#15140)
     const targetNote = permission && typeof po.target_note === 'string' ? stepClean(po.target_note).slice(0, 240) : '';
     const tool = permission && typeof po.title === 'string' ? (stepClean(po.title).match(/^(bash|shell|sh|zsh|powershell|pwsh|cmd|terminal) command$/i) || [])[1] || '' : ''; // the agent's own name for the tool ('Bash command'): the row's title echoes only a fixed list of shell words; any other name an MCP tool or a prompt chose is 'a command' (#20001, Security)
-    return picks.length >= 1 && picks.length <= MAX_CHOICES ? { ask: String(po.ask_id || ''), picks, onlyReject, held, hookNote, question: stepClean(po.question).slice(0, 120), target, targetNote, autoBlockAt, tool } : { ...none, target, targetNote, autoBlockAt, tool };
+    return picks.length >= 1 && picks.length <= MAX_CHOICES ? { ask: String(po.ask_id || ''), picks, onlyReject, held, hooksWhy: hooksWhy(picks), hookNote, question: stepClean(po.question).slice(0, 120), target, targetNote, autoBlockAt, tool } : { ...none, target, targetNote, autoBlockAt, tool };
 }
 
 /** The agent's whole question for a row's Show all (#14637): what the chat card says, as one clean line, up to 4096 characters; '' when the read is refused or the agent asks nothing now. Read on the click only. */
@@ -291,7 +295,7 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
     if (!fresh) read.set(key, readAsk(s).catch(() => ({ ask: '', picks: [], onlyReject: false, unreadable: false })).then(r => { lastRead.set(who, { r, about }); return r; }));
     const before = fresh ? null : lastRead.get(who), stale = before && before.about === about ? before.r : null; // only the same question's choices stand in: another question's are never drawn under its words (#669)
     const paint = r => { const sig = key + JSON.stringify(r); if (cell._sig === sig && cell._sigEl?.parentNode === cell) return; draw(r); cell._sig = sig; cell._sigEl = cell.firstChild; }; // the same reading for the same card leaves the choices as they are: a press on a Yes is not lost to a drawing under it (#15309)
-    const draw = ({ ask, picks, onlyReject, unreadable, held, trustWhy, hookNote, step, stepFull, question, later, lines, trust, rateLimit, browser, target, targetNote, autoBlockAt, tool }) => {
+    const draw = ({ ask, picks, onlyReject, unreadable, held, trustWhy, hooksWhy, hookNote, step, stepFull, question, later, lines, trust, rateLimit, browser, target, targetNote, autoBlockAt, tool }) => {
         cell._cmdObserver?.disconnect(); cell._cmdObserver = null; // the earlier block's observer goes with the block (#14173)
         cell.replaceChildren();
         if (hookNote) { const n = document.createElement('span'); n.className = 'inbox-answer-step inbox-hook-note'; n.textContent = hookNote; cell.append(n); } // Codex's hook review: whose hooks these are not, and where they likely come from (#21209)
@@ -365,7 +369,7 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
         }
         if (shown !== picks) { const m = document.createElement('button'); m.type = 'button'; m.className = 'btn btn-small inbox-more-choices'; m.textContent = 'More choices'; m.setAttribute('aria-label', `More choices: open ${resolveSessionIdentity(s)} to see all ${picks.length}`); m.addEventListener('click', e => { e.stopPropagation(); openAgent(s); }); m.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); cell.append(m); }
         gate?.apply();
-        if (held) { const more = document.createElement('span'); more.className = 'inbox-only-reject'; more.textContent = trustWhy ? `Folder trust is unavailable here. ${trustWhy} Open the agent to review it.` : 'More choices: open the agent.'; cell.append(more);
+        if (held) { const more = document.createElement('span'); more.className = 'inbox-only-reject'; more.textContent = trustWhy ? `Folder trust is unavailable here. ${trustWhy} Open the agent to review it.` : hooksWhy || 'More choices: open the agent.'; cell.append(more);
             if (typeof trustWhy === 'string') { const r = document.createElement('button'); r.type = 'button'; r.className = 'btn btn-small btn-primary inbox-review-trust inbox-forward'; r.textContent = 'Review and trust'; r.setAttribute('aria-label', `Review and trust the folder of ${resolveSessionIdentity(s)}`); // the full card in a dialog over the Inbox, with Yes, I trust this folder (#15090; the row keeps #14110's rule)
                 r.addEventListener('click', e => { e.stopPropagation(); importOnce('./inbox_agent_card.js').then(m => (m.canOpenCard(s) ? m.openAgentCard(s) : openAgent(s))); });
                 r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); cell.append(r); } } // some of the question's choices are left to Open: said, so these do not read as all of them
