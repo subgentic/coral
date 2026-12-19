@@ -77,6 +77,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await waitFor(`!${card}`, 'Escape closes it', 3000);
 
         // 7. Moving away still closes it, also after a redraw.
+        await ev(`document.activeElement?.blur(); true`); // Escape handed the focus back to the link, and a keyboard-focused link keeps its card open by design; the Teams list's redraw now keeps that focus on the new link (#27886), as the Agents list's redraw dropped it. This step is about the mouse
         await mouse(10, 880); const at3 = await centre(link); await mouse(at3.x, at3.y);
         await waitFor(`!!${card}`, 'the card opens again', 5000);
         await setStatus('review_pending'); await mouse(1000, 700);
