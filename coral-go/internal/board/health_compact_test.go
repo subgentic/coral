@@ -31,7 +31,7 @@ func TestCompactContextIsOnByDefaultWithA225kThresholdAndIsClamped(t *testing.T)
 }
 
 func TestCompactContextIsStoredPerTeam(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "b.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "b.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -50,7 +50,7 @@ func TestCompactContextIsStoredPerTeam(t *testing.T) {
 
 // #15066: the compaction is on for a team that never saved the setting, and a team that saved it off keeps it off. Upgrade-safe: a body saved before the setting existed carries no compact_context, which is "never saved".
 func TestCompactContextIsOnUnlessTheTeamSavedItOff(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "b.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "b.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -74,7 +74,7 @@ func TestCompactContextIsOnUnlessTheTeamSavedItOff(t *testing.T) {
 
 // The after-task trigger's question (#14849): when a member last finished a task, by completing it or by submitting it for review.
 func TestFinishedTaskAtIsWhenAMemberCompletedOrSubmittedATask(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "b.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "b.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

@@ -13,7 +13,7 @@ import (
 // A wait with no target ends on what reaches the waiter under its receive mode, not on every post (#17503): a member in mentions
 // mode was woken for posts meant for others and answered "Nothing addressed to me", a paid turn each time.
 func TestAWaitWithNoTargetEndsOnlyOnWhatReachesTheWaiter(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

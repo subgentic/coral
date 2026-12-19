@@ -15,7 +15,7 @@ import (
 // the orchestrator by an agent token (recorded "token"). By name alone (log mode) a script that claims
 // to be the orchestrator is trusted; the report says where the two disagree.
 func TestAutoReviewersTrustsByHowTheNameWasBacked(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -80,7 +80,7 @@ func TestAutoReviewersTrustsByHowTheNameWasBacked(t *testing.T) {
 // An amendment counts too: the orchestrator's task amended by a script that claims to be the
 // orchestrator stops being trusted under enforce, and an amendment with no record is not trusted.
 func TestAutoReviewersChecksEveryAmendment(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

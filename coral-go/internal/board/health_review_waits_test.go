@@ -13,7 +13,7 @@ import (
 // ReviewWaits names the tasks in review, with who holds the review and since when: the stale-review rule's data (#11729).
 func TestReviewWaitsListsATaskInReviewWithItsHolder(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	_, err = s.Subscribe(ctx, "team", "reviewer", "Orchestrator", "reviewer-session", nil, "all")

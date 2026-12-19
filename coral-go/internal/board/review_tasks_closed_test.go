@@ -22,7 +22,7 @@ type reviewTeam struct {
 func newReviewTeam(t *testing.T, reviewers ...string) *reviewTeam {
 	t.Helper()
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	_, err = s.Subscribe(ctx, "team", "Lead", "Orchestrator", "lead-session", nil, "all")

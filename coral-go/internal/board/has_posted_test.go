@@ -12,7 +12,7 @@ import (
 )
 
 func TestHasPostedIsTrueOnlyForAMemberThatPostedOnTheBoard(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

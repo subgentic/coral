@@ -12,7 +12,7 @@ import (
 // A sleeper's unread tags are told apart (#11803): a question open to it and a reply to its own post are for it; a message that tags it among
 // others is a broadcast and earns no wake.
 func TestUnreadTagsSeparatesWhatIsForTheMemberFromBroadcasts(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

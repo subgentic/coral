@@ -13,7 +13,7 @@ import (
 // #8942, #9001: the tasks waiting to land are those completed after the time with a success outcome; a failed task and an earlier one are not.
 func TestFinishedSinceCountsSuccessfulWorkAfterTheTime(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	_, err = s.Subscribe(ctx, "team", "Dev", "Dev", "dev-session", nil, "mentions")

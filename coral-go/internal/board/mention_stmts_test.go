@@ -141,7 +141,7 @@ func TestMentionStatementsAfterReopenAndMigration(t *testing.T) {
 // Close closes the mention statements too, and the lazily prepared ones.
 func TestCloseClosesMentionStatements(t *testing.T) {
 	isolateBoardTest(t)
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	buildMentionBoard(t, s, "p", 40, 3)
 	_ = answers(t, s, "p", "backend-dev", 0)

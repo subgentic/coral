@@ -40,7 +40,7 @@ func TestStandardBoardStoreRejectsKeyAndEncryptedFileWithoutMutation(t *testing.
 }
 
 func TestStandardBoardStorePlaintextStillWorks(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "messageboard.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "messageboard.db"))
 	if err != nil {
 		t.Fatalf("standard plaintext board open failed: %v", err)
 	}

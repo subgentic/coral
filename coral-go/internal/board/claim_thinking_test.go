@@ -12,7 +12,7 @@ import (
 // #8915: a claim keeps the thinking level of the agent that made it, from now on; an older claim, a claim with no level and a task that is not in progress record nothing.
 func TestAClaimKeepsTheClaimersThinkingLevel(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	_, err = s.Subscribe(ctx, "team", "Dev", "Dev", "dev-session", nil, "mentions")

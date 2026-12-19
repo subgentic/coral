@@ -16,7 +16,7 @@ import (
 // read did (derived here from the same documents with decodeWorkflow), the open-time backfill derives the same columns saveWorkflow keeps, and the read stays inside a budget.
 func TestEfficiencyTasksAtScaleReadTheFactColumns(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 

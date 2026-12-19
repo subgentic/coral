@@ -14,7 +14,7 @@ import (
 // AwayCounts is what happened on every board of this computer since a time (#17537, "While you were away"): tasks completed (not review tasks) and goals closed as done. Counts only.
 func TestAwayCountsTasksDoneAndGoalsDoneSinceATime(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	done := func(project, title string) *Task {

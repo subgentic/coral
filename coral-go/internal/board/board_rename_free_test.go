@@ -13,7 +13,7 @@ import (
 // #19744: the free label is picked and taken in one statement, so renames at once never share one.
 func TestRenameBoardToFreeNeverGivesTwoBoardsTheSameLabel(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 

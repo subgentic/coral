@@ -13,7 +13,7 @@ import (
 // QA #7118: while a timeout notice is being delivered (a terminal held at a prompt can hold it for the whole 5 s pass), registering or cancelling another agent's wait must not wait for it.
 func TestRegisteringAnotherWaitDoesNotWaitForASlowTimeoutDelivery(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	w, err := s.RegisterWait(ctx, "team", "Slow", "session-slow", "message", "Lead", "", time.Minute)

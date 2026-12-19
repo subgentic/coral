@@ -168,7 +168,7 @@ func TestRegisteredWait_Expiration(t *testing.T) {
 // A question for the Operator (#4175) is listed until the Operator's own message, and no
 // agent's message, even one that tags the asker, ends it.
 func TestOperatorQuestionEndsOnlyWithTheOperator(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -241,7 +241,7 @@ func TestAnExplicitMentionEndsATaskOrCommitWait(t *testing.T) {
 // #17561 (QA INFO at the approval of #17503): `post --to Name msg` reaches the server as the content "@Name msg" (the CLI prefixes it), so a target-less wait of a member in mentions mode ends on it, and
 // the wait of another member does not. The contents here are exactly what --to builds, one name and two.
 func TestAToPostEndsTheTargetlessMentionsWaitOfTheNamedMemberOnly(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
