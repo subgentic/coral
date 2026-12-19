@@ -113,3 +113,27 @@ func TestAWaitingPlaceOnASiblingPoolIsJoinedNotDoubled(t *testing.T) {
 	}
 	assert.Equal(t, 1, held, "a freed slot makes one hold, not two")
 }
+
+// #27910: pools that differ in members make separate entries: a place waiting on a pool that can grant a box the other pool lacks is not the same place.
+func TestAWaitingPlaceOnAPoolWithAnotherMemberIsNotJoined(t *testing.T) {
+	c := &clock{t: time.Date(2026, 12, 19, 1, 30, 0, 0, time.UTC)}
+	q, err := New(Config{Now: c.now})
+	require.NoError(t, err)
+	require.NoError(t, q.Define(Resource{Key: "epoch-go", Slots: 1}))
+	require.NoError(t, q.Define(Resource{Key: "mini", Slots: 1}))
+	require.NoError(t, q.Define(Resource{Key: "frontier", Slots: 1}))
+	require.NoError(t, q.Define(Resource{Key: "wide", Members: []string{"epoch-go", "mini", "frontier"}}))
+	require.NoError(t, q.Define(Resource{Key: "narrow", Members: []string{"epoch-go", "mini"}}))
+	for _, who := range []string{"A", "B", "C"} {
+		r, err := q.Claim("wide", Claimant{Agent: who})
+		require.NoError(t, err)
+		require.True(t, r.Granted, who)
+	}
+	r, err := q.Claim("wide", Claimant{Agent: "D"})
+	require.NoError(t, err)
+	require.False(t, r.Granted)
+	first := r.Entry.ID
+	r, err = q.Claim("narrow", Claimant{Agent: "D"})
+	require.NoError(t, err)
+	assert.NotEqual(t, first, r.Entry.ID, "wide can grant frontier, which narrow lacks: a claim of its own")
+}
