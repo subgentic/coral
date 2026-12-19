@@ -1,6 +1,6 @@
 // #26328: deleting a board reserves its name until server restart.
 const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-// cdp-manual: a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour, past the cdp-pool cap); run it one screen at a time, each under the cap (task #27953): SCROLL_SWEEP_SCREEN=<Queue|Agents|Inbox|Board|Team|Automations> with --only polled_screen_scroll_sweep --timeout 2400 (task #25228)
+// cdp-manual: a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour, past the cdp-pool cap); run it one screen at a time, each under the cap (task #27953): SCROLL_SWEEP_SCREEN=<Queue|Agents|Inbox|Chats|Board|Team|Automations> (Chats: the Inbox chat folders, split from Inbox to stay under the cap, task #28057) with --only polled_screen_scroll_sweep --timeout 2400 (task #25228)
 // cdp-timeout: 6000
 // #25228: diagnostic sweep. Each populated screen is left untouched for 60s at both widths.
 const fs = require('node:fs');
@@ -60,7 +60,7 @@ const FIXTURE = `(() => {
  for(let i=0;i<40;i++){const g=await post('goals',{title:'Sweep goal '+i,outcome:'Keep the list stable',done_when:'Reviewed',state:'active',subscriber_id:'Orchestrator',created_by:'Orchestrator'});await post('tasks',{title:'Sweep task '+i,goal_id:g.id||g.goal?.id,created_by:'Orchestrator'});await post('messages',{subscriber_id:'Orchestrator',content:'@Operator please check change '+i+' before the next release.',ask:true});}
  return true;})()`);
  const queue=(name,url,setup='true')=>({screen:'Queue',name,url,setup,root:'#queue-tab-body'});
- const inbox=tab=>({screen:'Inbox',name:'Inbox '+tab,url:tab==='chats-group'?'/inbox/boards':tab.startsWith('chats-')?'/inbox/chats/'+tab.slice(6):'/inbox/'+tab,root:'#group-table-view, #inbox-page'});
+ const inbox=tab=>({screen:tab.startsWith('chats')?'Chats':'Inbox',name:'Inbox '+tab,url:tab==='chats-group'?'/inbox/boards':tab.startsWith('chats-')?'/inbox/chats/'+tab.slice(6):'/inbox/'+tab,root:'#group-table-view, #inbox-page'});
  const cases=[queue('Resources all','/queue'),queue('Resource slots','/queue?resource=computer-0'),queue('Resource spread','/queue?resource=computer-0&view=spread'),queue('Merges','/queue?view=merges'),...['held','rules','records'].map(t=>queue('Spend '+t,'/queue?spend=Daily%20budgets',`document.getElementById('queue-spend-tab-${t}')?.click();true`)),
  {screen:'Agents',name:'Agents',url:'/',root:'#live-sessions-list, #mobile-session-list',setup:`(()=>{localStorage.setItem('coral-group-team','true');localStorage.setItem('coral-phone-agents-view','agents');for(let i=0;i<40;i++)window.__m.add('Builder '+i,'A',1,{sleeping:false,session_id:'sweep-'+i,board_project:'${TEAM}'});window.switchNavTab('agents');return true;})()`},
  ...['needs','goals','artifacts','saved','activity','chats','chats-group','chats-notes','chats-starred','chats-active','chats-archived'].map(inbox),
