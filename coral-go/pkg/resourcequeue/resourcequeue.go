@@ -642,7 +642,8 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		q.unlockEmit()
 		return Result{}, ErrNotAllowed
 	}
-	if e := q.entryFor(key, who.Agent); e != nil {
+	e := q.entryFor(key, who.Agent)
+	if e != nil {
 		actual := e.Member
 		if actual == "" {
 			actual = e.Resource
@@ -653,10 +654,14 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 				compatible = true
 			}
 		}
-		if !compatible {
+		if !compatible && len(r.Members) > 0 && e.Resource != key && q.res[e.Resource] != nil && len(q.res[e.Resource].Members) > 0 {
+			e = nil // a sibling pool whose hold is on a box this pool does not have (#27889): not the same slot, so this is a claim of its own, not a wrong target
+		} else if !compatible {
 			q.unlockEmit()
 			return Result{}, fmt.Errorf("%w (requested %s, held %s)", ErrWrongTarget, key, actual)
 		}
+	}
+	if e != nil {
 		e.join(who.RunID, who.RunPID)
 		if who.Session != "" { // a restarted agent asks again from a new session
 			e.Session = who.Session
@@ -690,7 +695,7 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		q.unlockEmit()
 		return Result{}, ErrQueueFull
 	}
-	e := &Entry{ID: q.nextID, Resource: key, Claimant: who, Enqueued: q.now(), Polled: q.now()}
+	e = &Entry{ID: q.nextID, Resource: key, Claimant: who, Enqueued: q.now(), Polled: q.now()}
 	e.Claimant.RunID, e.Claimant.RunPID = "", 0
 	e.join(who.RunID, who.RunPID)
 	q.nextID++
@@ -1229,7 +1234,7 @@ func (q *Queue) entryOf(key, agent string) *Entry {
 	return nil
 }
 
-// related are the resources that share slots with key: for a pool, itself and its members; for a member, each pool it is in and those pools' members, and itself.
+// related are the resources that share slots with key: for a pool, itself, its members and every pool that has one of those members (a sibling pool, #27889); for a member, each pool it is in and those pools' members, and itself.
 func (q *Queue) related(key string) map[string]bool {
 	out := map[string]bool{key: true}
 	add := func(pool string) {
@@ -1242,6 +1247,11 @@ func (q *Queue) related(key string) map[string]bool {
 	}
 	if r := q.res[key]; r != nil && len(r.Members) > 0 {
 		add(key)
+		for _, m := range r.Members { // a pool shares slots with every other pool that has one of its members (#27889): the walk is the same from a member and from a pool
+			for _, p := range q.poolsWith(m) {
+				add(p)
+			}
+		}
 	}
 	for _, p := range q.poolsWith(key) {
 		add(p)
