@@ -15,7 +15,7 @@ export function setAttr(el, name, value) {
     if (el && el.getAttribute(name) !== v) el.setAttribute(name, v);
 }
 
-export function setTitle(el, title) {
+export function setTitle(el, title = '') {
     if (el && el.title !== title) el.title = title;
 }
 
