@@ -23,6 +23,37 @@ const { coralReady } = require('./helpers/wait');
                 window.__LIVE = Object.values(window.__m.agents).map(x => window.__m.entry(x)); T.state.liveSessions = window.__LIVE; T.render.renderLiveSessions(window.__LIVE);
                 if (${dev === 'phone'}) window.syncMobileAgentList && window.syncMobileAgentList();
                 window.__entered = []; window.openTeamPage = (b) => { window.__entered.push(b); return true; }; return true; })()`);
+            if (dev === 'desktop') {
+                // Desktop Teams (#27886 / #27667): name button opens the team's lead without folding; Open team page button opens the team page; chevron alone expands/collapses.
+                await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-one"]')`, 'desktop team row');
+                await ev(`window.__selected = []; window.selectLiveSession = (n, t, id) => { window.__selected.push(id || n); return true; }; true`);
+                const chev = `document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-one"]')`;
+                const nameBtn = `document.querySelector('#live-sessions-list .desktop-team-toggle[data-team="team-one"]')`;
+                const pageBtn = `document.querySelector('#live-sessions-list .desktop-team-open-page[data-team="team-one"]')`;
+                const b = await ev(`(() => { const c = ${chev}, n = ${nameBtn}, p = ${pageBtn}; return { tag: c.tagName, expanded: c.getAttribute('aria-expanded'), label: c.getAttribute('aria-label'), nameLabel: n.getAttribute('aria-label'), pageLabel: p.getAttribute('aria-label') }; })()`);
+                assert.deepEqual([b.tag, b.expanded, b.label, b.pageLabel], ['BUTTON', 'false', 'Expand team-one', 'Open team-one team page'], dev + ': ' + JSON.stringify(b));
+                assert.match(b.nameLabel, /^Open team-one/, dev + ': name button aria-label ' + JSON.stringify(b));
+
+                await ev(`${nameBtn}.click(); true`);
+                assert.deepEqual(await ev(`window.__selected`), ['sid-1'], dev + ': clicking the name opens the team lead');
+                assert.equal(await ev(`${chev}.getAttribute('aria-expanded')`), 'false', dev + ': and does not expand/collapse it');
+
+                await ev(`${chev}.click(); true`);
+                await waitFor(`${chev}.getAttribute('aria-expanded') === 'true'`, 'the chevron expands the team');
+                assert.deepEqual(await ev(`window.__selected`), ['sid-1'], dev + ': the chevron does not open the team');
+                assert.equal(await ev(`${chev}.getAttribute('aria-label')`), 'Collapse team-one');
+                assert.equal(await ev(`document.querySelectorAll('#live-sessions-list .desktop-team-agents .session-group-item').length`), 2, dev + ': expanding reveals both agents');
+
+                await ev(`${pageBtn}.click(); true`);
+                await waitFor(`T.state.selectedTeam === 'team-one'`, 'Open team page button opens team page');
+                assert.equal(await ev(`T.state.selectedTeam`), 'team-one', dev + ': Open team page button enters team-one');
+                assert.equal(await ev(`${chev}.getAttribute('aria-expanded')`), 'true', dev + ': Open team page does not collapse the group');
+                await ev(`window.exitTeamPage?.({ force: true }); true`);
+
+                await ev(`${chev}.click(); true`);
+                await waitFor(`${chev}.getAttribute('aria-expanded') === 'false'`, 'the chevron collapses it again');
+                continue;
+            }
             const head = `document.querySelector(${JSON.stringify(root)} + ' .session-group-header[data-group="team-one"]')`;
             const chev = `${head}.querySelector('.group-chevron')`;
             const b = await ev(`(() => { const c = ${chev}, r = c.getBoundingClientRect(); return { tag: c.tagName, expanded: c.getAttribute('aria-expanded'), label: c.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), headerExpanded: ${head}.getAttribute('aria-expanded'), headerLabel: ${head}.getAttribute('aria-label') }; })()`);
