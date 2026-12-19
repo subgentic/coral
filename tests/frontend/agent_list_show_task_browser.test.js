@@ -3,6 +3,7 @@
 // does not move the row. At 1280 px (the sidebar's panel) and 390 px (the phone's). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { framesJs } = require('./helpers/wait');
 
 (async () => {
@@ -18,7 +19,7 @@ const { framesJs } = require('./helpers/wait');
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [tag, w, h, mobile, list, header] of [['1280', 1280, 800, false, '#live-sessions-list', '.sidebar-header'], ['390', 390, 844, true, '#mobile-session-list', '.mobile-list-header']]) {
-            const rows = async () => { await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await waitFor(`document.querySelectorAll('${list} .session-group-item[data-session-id]').length >= 2`, `${tag}: the rows`, 6000); };
+            const rows = async () => { await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); await openDesktopTeams(ev); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await waitFor(`document.querySelectorAll('${list} .session-group-item[data-session-id]').length >= 2`, `${tag}: the rows`, 6000); };
             const B = `(k => document.querySelector('${header} [data-display-input="' + k + '"]'))`; // page side
             const line = () => ev(`(() => { const row = id => document.querySelector('${list} .session-group-item[data-session-id="' + id + '"]'), t = row('t1')?.querySelector('.session-task-line'), link = t?.querySelector('.task-id-link'), cs = t && getComputedStyle(t);
                 return { on: !!t, link: link ? link.textContent : '', text: t ? t.textContent : '', one: !!t && cs.whiteSpace === 'nowrap' && cs.textOverflow === 'ellipsis' && t.scrollWidth > t.clientWidth && t.getBoundingClientRect().height < 24, other: !!row('t2')?.querySelector('.session-task-line') }; })()`);

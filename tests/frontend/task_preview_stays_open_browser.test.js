@@ -3,6 +3,7 @@
 // moving away, and when the task line is really gone. Drives Chrome over CDP (agent_view_harness); run_cdp_suites.mjs finds it by its name.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
@@ -31,6 +32,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             for (let i = 0; i < 40; i++) { const p = document.createElement('div'); p.textContent = 'agent output line ' + (i + 1); chat.append(p); }
             document.body.append(chat); return true;
         })()`);
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the roster
         await waitFor(`!!${link}`, 'the sidebar task line is drawn', 5000);
         await waitFor(`performance.getEntriesByType('resource').some(e => /chat_ref_preview\\.css/.test(e.name))`, 'the card is loaded with the task line', 5000);
 

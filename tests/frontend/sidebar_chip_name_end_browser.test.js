@@ -3,6 +3,7 @@
 // keeps the split. CORAL_SCREENSHOT_DIR saves a shot of each width. At 1280 px (the sidebar) and 390 px (the phone's list); invented rows. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const fs = require('node:fs');
 const { framesJs } = require('./helpers/wait');
 
@@ -21,6 +22,7 @@ const { framesJs } = require('./helpers/wait');
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await ev(`try { localStorage.removeItem('coral-show-task'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'true'); } catch (e) {} true`);
             await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(mobile ? ROWS.map(r => ({ ...r, display_name: PHONE_NAME })) : ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            await openDesktopTeams(ev); // #27886: the desktop list is Teams; open its rosters
             if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="q"] .status-queued')`, `${tag}: the queued row and its chip`, 8000);
             await ev(framesJs(3));
