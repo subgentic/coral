@@ -1,6 +1,6 @@
 /* Interactive inline answers are expanded content, even in Compact. Hiding a
    permission choice or an in-progress answer would remove the way to finish it. */
-.ir-list-modes .ir-mode-row .ir-cols { flex-wrap: wrap; }
+.ir-list-modes .ir-mode-row .ir-cols { display: inline-flex; align-items: center; flex-wrap: wrap; } /* the row keeps .ir-cols but drops .ir-prog (list_row_modes.js), which made it a flex box: without this its 10 px gap did nothing and a task's file count touched the avatar (task #27998) */
 .ir-list-modes .ir-mode-row .ir-mode-details { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .ir-list-modes .ir-mode-row .ir-col { min-width: 0; }
 .ir-list-modes { overflow-x: auto; }

@@ -1,6 +1,7 @@
 /* the Tasks tab's rows (task #22464, mock v4): the table card and sort arrows come from the row library (#22472); no Team or Agent cell in the side (they are columns) */
 .tasks-rows.ir-table .ir-side > :is(.ir-team, .ir-agent) { display: none; }
 .tasks-rows .ir-files { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--text-secondary); cursor: pointer; }
+.tasks-rows .ir-col[data-col=files] { font-variant-numeric: tabular-nums; } .tasks-rows .ir-mode-row:not(.ir-mode-phone) .ir-mode-details .ir-col[data-col=files] { display: inline-flex; min-width: calc(var(--icon-inline-size) + 4px + 3ch); } /* the count has its own slot: 1, 12, 123 and the dash leave the avatar at one place (task #27998) */
 .tasks-rows .ir-files .material-icons { font-size: var(--icon-inline-size); }
 .tasks-rows .ir-files:hover { color: var(--text-primary); }
 .tasks-rows.tasks-no-goal [data-col=goal] { display: none; }
