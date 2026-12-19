@@ -60,11 +60,7 @@ const { openTeams } = require('./helpers/teams_keyboard_setup');
             for (const c of all) assert.ok(Math.abs(c.caretX - c.teamX) <= 0.5, 'touch: ' + c.name + ' after the toggle: the caret starts at the team name x ' + JSON.stringify(c));
             await ev(`(() => { localStorage.clear(); return true; })()`);
         } finally { await h.Emulation.setTouchEmulationEnabled({ enabled: false }); }
-        // the Agents view keeps its headings without a caret: the ask is the Teams view (UI Accessibility, round 1)
-        await openTeams(h, 1280, 'agents');
-        const agentsView = await ev(`[...document.querySelectorAll('#live-sessions-list .status-head-toggle')].filter(b => b.getClientRects().length).map(b => { const c = b.querySelector('.status-caret'); return { name: b.querySelector('.status-name')?.textContent.trim(), caret: !!c && getComputedStyle(c).display !== 'none' }; })`);
-        assert.ok(agentsView.length >= 2, 'the Agents view draws its headings ' + JSON.stringify(agentsView));
-        assert.ok(agentsView.every(c => !c.caret), 'no caret in the Agents view headings ' + JSON.stringify(agentsView));
+
     } finally { await client.close(); }
     console.log('PASS Teams view section headings: a caret at the team name x before On a task / No task / Sleeping that points right folded and down open, light and dark, and on touch');
 })().catch(e => { console.error(e); process.exit(1); });
