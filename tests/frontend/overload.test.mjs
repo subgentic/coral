@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { retryAfterMs, pauseMs, noteResponse, isPaused, pausedForMs, overloadHooks, _resetOverloadForTests, countsAsOverload, overloadScope, machineOf, afterPause, isBusyStatus, isActionLimit } from '../../coral-go/pkg/frontend/static/overload.js';
+import { retryAfterMs, pauseMs, noteResponse, isPaused, pausedForMs, overloadHooks, _resetOverloadForTests, countsAsOverload, overloadScope, machineOf, afterPause, isBusyStatus, isActionLimit, pollEvery } from '../../coral-go/pkg/frontend/static/overload.js';
+import { agentViewVisible } from '../../coral-go/pkg/frontend/static/agent_view.js';
+import { platform } from '../../coral-go/pkg/frontend/static/platform/detect.js';
 
 const lo = () => 0, hi = () => 0.999999;
 
@@ -131,6 +133,50 @@ _resetOverloadForTests();
     assert.equal(isActionLimit(r(429, { 'X-Coral-Limit': 'other' })), false, 'only the action value');
     assert.equal(isActionLimit(r(429, { 'X-Coral-Limit': 'action', 'X-Coral-Hub-Overload': '1' })), false, "the hub's congestion wins");
     assert.equal(isActionLimit(null), false);
+}
+
+// Native WKWebView can report document.hidden=true permanently (#28008): pollEvery and
+// agentViewVisible ignore document.hidden when platform.isNative is true, while still
+// pausing when another screen hides #live-session-view.
+{
+    const prevDoc = globalThis.document;
+    const prevInterval = globalThis.setInterval;
+    const prevNative = platform.isNative;
+    try {
+        let viewDisplay = 'flex';
+        globalThis.document = {
+            hidden: true,
+            body: { classList: { contains: () => false } },
+            getElementById: id => (id === 'live-session-view' ? { style: { display: viewDisplay } } : null),
+        };
+        let tickFn = null;
+        globalThis.setInterval = fn => { tickFn = fn; return 1; };
+        let runs = 0;
+        pollEvery(() => { runs++; }, 1000, { agentView: true });
+
+        platform.isNative = false;
+        assert.equal(agentViewVisible(), false, 'browser hidden tab hides agent view');
+        tickFn();
+        assert.equal(runs, 0, 'browser hidden tab skips pollEvery');
+
+        platform.isNative = true;
+        assert.equal(agentViewVisible(), true, 'native app ignores document.hidden when live view is shown');
+        tickFn();
+        assert.equal(runs, 1, 'native app runs pollEvery even when document.hidden=true');
+
+        viewDisplay = 'none';
+        assert.equal(agentViewVisible(), false, 'native app still pauses when another screen hides live view');
+        tickFn();
+        assert.equal(runs, 1, 'native app skips agentView poller while another screen is shown');
+
+        viewDisplay = 'flex';
+        tickFn();
+        assert.equal(runs, 2, 'native app resumes pollEvery when live view returns');
+    } finally {
+        platform.isNative = prevNative;
+        globalThis.setInterval = prevInterval;
+        if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    }
 }
 
 // Lint: no poller on a bare fixed interval. Every setInterval in static/ goes through
