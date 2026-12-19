@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -230,5 +231,24 @@ func TestAClaimWithRunOnThisComputerRunsThePreludeFirstAndARefusingOneStopsIt(t 
 	out, exited = runResource(t, none, "claim", "epoch-rig", "--run", "--", "echo plain")
 	if exited || !strings.Contains(out, "plain") {
 		t.Fatalf("no prelude, runs as before: exited=%v %q", exited, out)
+	}
+}
+
+// #27925: the prelude runs once on a pass, so a line that is not safe to repeat acts once.
+func TestAClaimWithRunOnThisComputerRunsThePreludeOnlyOnce(t *testing.T) {
+	inTempRepo(t)
+	counter := filepath.Join(t.TempDir(), "count")
+	s := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: "echo x >> " + counter}
+	out, exited := runResource(t, s, "claim", "epoch-rig", "--run", "--", "echo ran-once")
+	if exited || !strings.Contains(out, "ran-once") {
+		t.Fatalf("exited=%v %q", exited, out)
+	}
+	if b, _ := os.ReadFile(counter); strings.Count(string(b), "x") != 1 {
+		t.Fatalf("the prelude runs once: %q", b)
+	}
+	f := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: "false"}
+	out, exited = runResourceBoth(t, f, "claim", "epoch-rig", "--run", "--", "echo should-not-run")
+	if !exited || strings.Contains(out, "should-not-run") || !strings.Contains(out, "given back (exit 122)") {
+		t.Fatalf("a prelude whose last command fails stops the run: exited=%v %q", exited, out)
 	}
 }

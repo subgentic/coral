@@ -23,6 +23,7 @@ type heavyStub struct {
 	renewStatus int    // 0: 200; else the renew answer (409: the slot is no longer ours)
 	statusBody  string // the answer to a GET of the resource itself (its own machine), when set
 	renews      int
+	prelude     string   // the answer to POST /api/resources/<name>/prelude when set (#27925)
 	runIDs      []string // "claim=<run_id>" and "release=<run_id>", in order (#25008)
 }
 
@@ -52,6 +53,11 @@ func (s *heavyStub) handler(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusAccepted)
 		}
 		w.Write([]byte(g))
+		return
+	}
+	if s.prelude != "" && strings.HasSuffix(r.URL.Path, "/prelude") {
+		b, _ := json.Marshal(map[string]string{"prelude": s.prelude})
+		w.Write(b)
 		return
 	}
 	if r.Method == http.MethodGet && s.statusBody != "" {
@@ -348,5 +354,31 @@ func TestHeavyRunClaimsExplicitNamedPoolWhenLegacyPoolIsAbsent(t *testing.T) {
 	}
 	if !s.saw("/go-pool/claim") || !s.saw("/go-pool/release") || s.saw("/heavy/claim") {
 		t.Fatalf("the selected pool must be claimed and released: %v", s.reqs)
+	}
+}
+
+// #27925: heavy run with a grant on this computer went round the box's prelude: an Operator's refusal window did not stop it.
+func TestHeavyRunOnThisComputerRunsThePreludeOnceAndARefusingOneStopsIt(t *testing.T) {
+	s := &heavyStub{grants: []string{macGrant}, prelude: "echo prelude-ran; exit 1"}
+	out, code := runHeavy(t, s, "run", "--", "echo should-not-run")
+	if code != 122 || !strings.Contains(out, "prelude-ran") || strings.Contains(out, "should-not-run") {
+		t.Fatalf("a refusing prelude stops the run: code=%d out=%q", code, out)
+	}
+	if !s.saw("/heavy/release") {
+		t.Fatalf("the slot is given back: %v", s.reqs)
+	}
+	counter := filepath.Join(t.TempDir(), "count")
+	ok := &heavyStub{grants: []string{macGrant}, prelude: "echo x >> " + counter + "; export FROM_PRELUDE=yes"}
+	out, code = runHeavy(t, ok, "run", "--", "echo got-$FROM_PRELUDE")
+	if code != 0 || !strings.Contains(out, "got-yes") {
+		t.Fatalf("a passing prelude's exports reach the command: code=%d out=%q", code, out)
+	}
+	if b, _ := os.ReadFile(counter); strings.Count(string(b), "x") != 1 {
+		t.Fatalf("the prelude runs once on a pass: %q", b)
+	}
+	last := &heavyStub{grants: []string{macGrant}, prelude: "false"}
+	out, code = runHeavy(t, last, "run", "--", "echo should-not-run")
+	if code != 122 || strings.Contains(out, "should-not-run") {
+		t.Fatalf("a prelude whose last command fails stops the run: code=%d out=%q", code, out)
 	}
 }

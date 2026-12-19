@@ -240,7 +240,7 @@ retry:
 			_, _, _ = resourceCall("POST", "/"+*pool+"/unhealthy", map[string]any{"subscriber_id": me})
 		}
 	} else {
-		code = heavyRunLocal(runCtx, command, resourcequeue.HandoutEnv(res.Entry.Handouts), runLimit(command, *timeout))
+		code = heavyRunLocalWithPrelude(runCtx, preludeOf(boxOf(res.Entry.Member, *pool)), command, resourcequeue.HandoutEnv(res.Entry.Handouts), runLimit(command, *timeout))
 	}
 	wasLost := false
 	select {
@@ -289,16 +289,19 @@ func heavyRenewEvery(lease time.Duration) time.Duration {
 
 // heavyRunLocal runs the command here, in this folder, with this environment: the pool gave this machine.
 // At limit its whole process group is killed (never another process) and it returns runLimitExit (#25459).
-// heavyRunLocalWithPrelude runs the box's setup line (the Operator's prelude, #27918) before a run on this computer, as the other computer's wrapper does for a remote one: a prelude that fails means the box cannot run anything, so the command does not start and the code is heavy.ExitSetupFailed. Without a prelude it is heavyRunLocal.
+// preludeThen is one script: the box's setup line (the Operator's prelude, #27918), then the command, so what the prelude exports reaches the command and the prelude runs once. A prelude that fails (a non-zero last
+// status, or an exit of its own) stops the script before the command with heavy.ExitSetupFailed and a line on stderr, as the other computer's wrapper does for a remote run.
+func preludeThen(prelude, command string) string {
+	return "__coral_fail() { echo \"[heavy] the box's prelude failed: the command was not started and the slot is given back\" >&2; exit 122; }\n" +
+		"trap '[ \"$__coral_ok\" = 1 ] || __coral_fail' EXIT\n" + prelude + "\n__coral_rc=$?; [ $__coral_rc -eq 0 ] || __coral_fail\n__coral_ok=1; trap - EXIT; unset __coral_rc __coral_ok\n" + command
+}
+
+// heavyRunLocalWithPrelude is heavyRunLocal behind the box's prelude: a run on this computer starts with the same setup line a remote run does (#27918). Without a prelude it is heavyRunLocal.
 func heavyRunLocalWithPrelude(ctx context.Context, prelude, command string, env map[string]string, limit time.Duration) int {
 	if prelude == "" {
 		return heavyRunLocal(ctx, command, env, limit)
 	}
-	if code := heavyRunLocal(ctx, prelude, env, limit); code != 0 {
-		fmt.Fprintf(os.Stderr, "[heavy] the box's prelude failed (exit %d): the command was not started and the slot is given back\n", code)
-		return heavy.ExitSetupFailed
-	}
-	return heavyRunLocal(ctx, prelude+"\n"+command, env, limit)
+	return heavyRunLocal(ctx, preludeThen(prelude, command), env, limit)
 }
 
 func heavyRunLocal(ctx context.Context, command string, env map[string]string, limit time.Duration) int {
