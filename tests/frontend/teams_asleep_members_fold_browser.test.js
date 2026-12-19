@@ -67,7 +67,7 @@ const makeSession = (overrides) => ({
                 localStorage.setItem('coral-desktop-agent-view', 'teams');
                 localStorage.setItem('coral-teams-show-all', ${JSON.stringify(opts.showAll ? 'true' : 'false')});
                 T.state.hub = true;
-                T.state.servers = [{ id: 'box', label: 'Box', status: 'online' }];
+                T.state.servers = [{ id: 'local', label: 'This computer', status: 'online' }, { id: 'box', label: 'Box', status: 'online' }];
                 T.state.selectedTeam = null;
                 T.state.atWelcome = false;
                 T.state.liveSessions = ${JSON.stringify(sessions)};
@@ -223,7 +223,7 @@ const makeSession = (overrides) => ({
             for (const k of Object.keys(localStorage)) if (k.startsWith('coral-sleeping-expanded:')) localStorage.removeItem(k);
             localStorage.removeItem('coral-phone-agents-view');
             T.state.hub = true;
-            T.state.servers = [{ id: 'box', label: 'Box', status: 'online' }];
+            T.state.servers = [{ id: 'local', label: 'This computer', status: 'online' }, { id: 'box', label: 'Box', status: 'online' }];
             T.state.liveSessions = ${JSON.stringify([...remoteAllAsleep, ...localMixed])};
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;

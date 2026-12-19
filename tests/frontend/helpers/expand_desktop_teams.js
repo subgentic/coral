@@ -15,7 +15,9 @@ module.exports = async function expandDesktopTeams(ev, { sleeping = false } = {}
         return true;
     })()`);
     if (sleeping) await ev(`(() => {
-        for (const b of [...document.querySelectorAll('#live-sessions-list [data-on-click="group-sleeping-expand"][aria-expanded="false"]')]) b.click();
+        for (const b of [...document.querySelectorAll('#live-sessions-list [data-on-click="group-sleeping-expand"][aria-expanded="false"]')]) {
+            document.querySelector('#live-sessions-list [data-on-click="group-sleeping-expand"][data-group="' + CSS.escape(b.dataset.group) + '"]')?.click();
+        }
         return true;
     })()`);
 };
