@@ -334,11 +334,14 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     const approveNote = mk('button', 'menu-item artifact-review-note', 'Approve with a note', { role: 'menuitem' });
     const refuseItem = mk('button', 'menu-item artifact-review-refuse-item', 'Refuse', { role: 'menuitem', title: 'A final no: the agent is told to stop this and not send it again' }); refuseItem.addEventListener('click', () => refuse.click()); // a computer with a decision waiting keeps the header on one line: Refuse is an item of the menu (#20241)
     const waitItem = mk('button', 'menu-item artifact-review-wait', 'Wait for agent', { role: 'menuitem', title: 'Move this file to Waiting on an agent. It comes back to you when the agent sends a new version or replies. Nobody is told.' }); // #20240, the Operator: a button that moves the row over there; no automatic move on send
+    // Dismiss (task #27991, the Operator: "I don't always want things to go to the agent"): out of Needs you with no verdict, no comment and no message; Undo is in the toast (the same silent write as the row's Dismiss, ignoreRow).
+    const dismissItem = mk('button', 'menu-item artifact-review-dismiss', 'Dismiss', { role: 'menuitem', title: 'Take this out of Needs you. The agent is not told.' }); dismissItem.hidden = true;
     // Send for review / Remove from review (#13152): the Operator's own way to put this file in Needs you, or take it out, in the ⋯ menu (artifact_send_review.js)
     const sendItem = mk('button', 'menu-item artifact-review-send', 'Send for review', { role: 'menuitem' }); sendItem.hidden = true;
     (find('.artifact-viewer-menu') || bar).prepend(sendItem);
-    let sendCtx = null; // { team, hex, server, filename, inReview } of the open file
-    const syncSendItem = () => { sendItem.hidden = !sendCtx || decisionNeedsPerson(sendCtx.server); if (sendCtx) sendItem.textContent = sendCtx.inReview ? 'Remove from review' : 'Send for review'; };
+    let sendCtx = null, dismissable = false; // dismissable: the file waits on the person, where Dismiss is the one silent item (Remove from review stays for a file that does not wait on them)
+     // { team, hex, server, filename, inReview } of the open file
+    const syncSendItem = () => { sendItem.hidden = !sendCtx || decisionNeedsPerson(sendCtx.server) || dismissable; if (sendCtx) sendItem.textContent = sendCtx.inReview ? 'Remove from review' : 'Send for review'; };
     const slotted = !!find('.artifact-viewer-chips'); // the controls are on the header row; without it (a bare viewer) they stay in this bar
     stateEl.hidden = approve.hidden = changes.hidden = approveNote.hidden = refuse.hidden = refuseItem.hidden = waitItem.hidden = true;
     const byEl = mk('span', 'artifact-review-by'); byEl.hidden = true; let byToken = 0;
@@ -351,7 +354,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         const got = await P.actorsOf('artifact_decision', [hex], { board: sp.name, server: sp.server }), p = got.has(hex) ? P.personOf(got.get(hex), sp.server) : null;
         if (my === byToken && p) { byEl.append(P.bylineNode(p, { card: false })); byEl.hidden = false; }
     };
-    (find('.artifact-viewer-chips') || bar).append(stateEl, byEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, waitItem);
+    (find('.artifact-viewer-chips') || bar).append(stateEl, byEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, dismissItem, waitItem);
     if (inline) { const text = bar.querySelector('textarea'), label = bar.querySelector('label'); text.id = `goal-review-text-${crypto.randomUUID()}`; label.htmlFor = text.id; }
     const $ = s => s === '#artifact-review-text' ? bar.querySelector('textarea') : bar.querySelector(s);
     const form = $('.artifact-review-form'), text = $('#artifact-review-text'), error = $('.artifact-review-error');
@@ -399,6 +402,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         bar.hidden = !s;
         approve.hidden = changes.hidden = approveNote.hidden = refuse.hidden = refuseItem.hidden = !pending;
         waitItem.hidden = !pending || s.state !== 'pending'; // a file already waiting on the agent has nothing to move
+        dismissItem.hidden = !pending; dismissable = pending; syncSendItem();
         mark('data-review-pending', pending); // the header's one-line rules read it (#20241) // the comment box says where approving is (#15128)
         for (const h of d.querySelectorAll('.ac-hint')) { h.hidden = !pending; const t = h.parentNode.querySelector('textarea'); if (t) { const how = t.dataset.sendhint || ''; if (pending || how) t.setAttribute('aria-describedby', pending ? `${h.id} ${how}`.trim() : how); else t.removeAttribute('aria-describedby'); } } // a box that is open follows the file's state, not the state it was drawn in
         syncHold();
@@ -428,6 +432,12 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         if (!cur || deciding) return;
         deciding = true; syncHold();
         try { await decide(cur.team, cur.row, 'changes'); showToast(`Waiting for ${cur.row.produced_by ? shown(cur.row.produced_by) : 'the agent'}. This file comes back to you when it sends a new version or replies.`); show({ ...cur, state: 'changes', at: new Date().toISOString() }); }
+        catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
+    });
+    dismissItem.addEventListener('click', async () => {
+        if (!cur || deciding) return;
+        const was = cur; deciding = true; syncHold();
+        try { const out = await ignoreRow(was.team, was.row); sayIgnored(was.team, was.row, out); d.querySelector('.artifact-viewer-close')?.click(); } // the file left Needs you: the viewer goes with it, and the toast offers Undo
         catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
     });
     refuse.addEventListener('click', () => { if (cur) openDenyDialog(cur.team, cur.row, () => show({ ...cur, state: 'denied', at: new Date().toISOString() }), { refuse: true }); });
