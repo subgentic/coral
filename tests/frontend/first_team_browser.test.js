@@ -125,14 +125,14 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await key('End'); await key('Home'); await key('ArrowLeft');
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: Home, End and ArrowLeft move it too`);
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: picking Codex chooses it`);
-            check(/can use the network/.test(await text()), `${tag}: with Codex chosen, the row says Auto can use the network before Launch (task #24500)`);
+            check(/use the network/.test(await text()), `${tag}: with Codex chosen, the row says Auto can use the network before Launch (task #24500)`);
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex'`, `${tag}: Launch starts the team on the chosen Codex`, 8000);
             const onCodex = await ev(`window.__launched`);
             check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never']), `${tag}: the member is Codex, in Auto, as its flags (task #24470): ` + JSON.stringify(onCodex.agents[0]));
             await load({ claude: 'in', codex: 'in' });
             await button('Codex'); await button('Claude Code');
-            check(!/can use the network/.test(await text()), `${tag}: with Claude Code chosen, no Codex network line (task #24500)`);
+            check(!/use the network/.test(await text()), `${tag}: with Claude Code chosen, no Codex network line (task #24500)`);
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'claude'`, `${tag}: choosing Claude Code again starts it on Claude Code`, 8000);
             check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && (await ev(`window.__launched`)).agents[0].flags.join(' ') === '--permission-mode auto', `${tag}: the member is Claude Code, in Auto`);
@@ -148,22 +148,26 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await button('Launch');
             await waitFor(`window.__launched?.agent_type === 'codex'`, `${tag}: the delayed picker launches Codex, never the default Claude`, 8000);
             // three ready: the choice still fits the card
+            // task #27973 (walk #27970 finding 8): Claude Code installed but signed out while Codex and Antigravity are ready: the card names it and offers its sign-in, not "Codex and Antigravity found" alone
+            await load({ claude: 'out', codex: 'in', agy: 'in' });
+            const partial = await text();
+            check(/Codex and Antigravity found\./.test(partial) && /Claude Code is installed but not signed in\./.test(partial) && await ev(`[...(${card}).querySelectorAll('button')].some(b => b.textContent === 'Sign in to Claude Code')`), `${tag}: a signed-out provider is named beside the ready ones, with its sign-in: ` + partial);
             await load({ claude: 'in', codex: 'in', agy: 'in' });
             check(await ev(`(() => { const c = ${card}, g = c.querySelector('[role=radiogroup]'), r = g.getBoundingClientRect(), cr = c.getBoundingClientRect(); return g.querySelectorAll('[role=radio]').length === 3 && r.left >= cr.left && r.right <= cr.right && g.scrollWidth <= g.clientWidth + 1; })()`), `${tag}: three providers ready: the three radios fit inside the card`);
             await shot(`first-team-choose-three-${w}`);
             // only Codex
             await load({ codex: 'in' });
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
-            check(/Codex starts in Auto: the team works inside its folder without asking you, and can use the network\./.test(await text()), `${tag}: before Launch, Codex's row says Auto can use the network (task #24500): ` + await text());
+            check(/Codex starts in Auto, which for Codex is Full access: no sandbox and no approvals, so it can change files outside its folder and use the network\./.test(await text()) && !/inside its folder/.test(await text()), `${tag}: before Launch, Codex's row says Auto is Full access, as the agent's chip does, and not that it stays inside its folder (task #27973, walk #27970 finding 2): ` + await text());
             await shot(`first-team-codex-${w}`);
-            // While the launch is on its way the row says what the team will be; Codex's Mode says Auto can use the network (Security on task #24470, task #24480). The launch request is held here until that is read.
+            // While the launch is on its way the row says what the team will be; Codex's Mode says Auto is Full access and can use the network (Security on task #24470, task #24480, task #27973). The launch request is held here until that is read.
             await ev(`window.__heldFetch = window.fetch; window.fetch = (u, o) => String(u).includes('/api/sessions/launch-team') ? new Promise(r => { window.__releaseLaunch = () => r(window.__heldFetch(u, o)); }) : window.__heldFetch(u, o); true`);
             await button('Launch');
             const facts = `[...document.querySelectorAll('.first-team-facts')].map(f => f.textContent).join(' ')`;
             try { await waitFor(`!!window.__releaseLaunch && /Mode/.test(${facts})`, `${tag}: the launching facts`, 8000); } catch (e) { /* reported below */ }
             const mode = await ev(facts);
             await shot(`first-team-codex-launching-${w}`);
-            check(/Auto: the team works inside its folder without asking you, and can use the network\./.test(mode), `${tag}: Codex's Mode line says Auto can use the network (Security on task #24470, task #24480): ` + JSON.stringify(mode));
+            check(/ModeAuto, which for Codex is Full access: no sandbox and no approvals, so it can change files outside its folder and use the network\./.test(mode) && !/inside its folder/.test(mode), `${tag}: Codex's Mode line says Auto is Full access (Security on task #24470, task #24480, task #27973): ` + JSON.stringify(mode));
             await ev(`window.fetch = window.__heldFetch; window.__releaseLaunch && window.__releaseLaunch(); window.__releaseLaunch = null; true`);
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never'])`, `${tag}: it launches on Codex, in Auto`, 8000);
 
@@ -331,7 +335,7 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => b.textContent === 'Dismiss').click(); true`);
         await waitFor(`!${guideRow}`, 'dismissed, the guide leaves Needs you', 8000);
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await coralReady(ev); await needs();
-        check(await waitFor(`!!document.getElementById('group-table-view')`, 'Needs you again', 8000).then(() => ev(`new Promise(r => setTimeout(r, 1500)).then(() => !${guideRow} && ${noCoral})`)), 'after a reload the dismissed guide does not come back, and nothing Coral-made takes its place'); // sleep-ok: a row that must stay away is checked after the Inbox's first refresh has had time to run
+        check(await waitFor(`!!document.getElementById('group-table-view')`, 'Needs you again', 8000).then(() => ev(`new Promise(r => setTimeout(r, 1500)).then(() => !${guideRow} && ${noCoral})`)), 'after a reload the dismissed guide does not come back, and nothing Coral-made takes its place: ' + JSON.stringify(await ev(`({ guide: !!${guideRow}, coralMade: !(${noCoral}), rows: [...document.querySelectorAll('#group-table-view .nl-row')].map(r => (r.dataset.needsKey || '') + ' | ' + r.innerText.slice(0, 70)) })`))); // sleep-ok: a row that must stay away is checked after the Inbox's first refresh has had time to run
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS first open: one item, one click, the Orchestrator\'s chat');
     } finally {
