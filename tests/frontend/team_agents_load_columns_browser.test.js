@@ -54,7 +54,7 @@ const TEAM = `qa-load-${Date.now() % 100000}`;
                 check(await ev(`!!document.querySelector('.ir-row [aria-label="none"]')`), `${at}the dash is named none for a screen reader`);
                 check(await ev(`!![...document.querySelectorAll('button.ir-link')].find(b => b.getAttribute('aria-label') === '3 open tasks: Backend Dev')`), `${at}the number's link is named '3 open tasks: Backend Dev'`);
                 // the number is a link to the Tasks tab filtered to the agent
-                await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).find(r => r.innerText.includes('Backend Dev')).querySelector('button.ir-link:not([data-chat])') && [...[...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Backend Dev')).querySelectorAll('button.ir-link')].find(b => b.textContent.trim() === '3').click(); true`);
+                await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).find(r => r.innerText.includes('Backend Dev')).querySelector('button.ir-link:not([data-chat])') && [...[...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Backend Dev')).querySelectorAll('button.ir-link')].find(b => b.innerText.trim() === '3').click(); true`); // innerText, the drawn number: the link also holds the default row size's " open" word, hidden in Compact (task #28048)
                 await waitFor(`/agent=Backend(\\+|%20)Dev/.test(location.search) && /tasks/.test(location.pathname + location.search)`, `${at}the 3 opens the Tasks tab filtered to Backend Dev`, 8000);
             } else {
                 check(!grid.wide, `${at}nothing is wider than the screen with the two new columns: ${JSON.stringify(grid)}`);
