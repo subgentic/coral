@@ -28,7 +28,12 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             await ev(`(() => { document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); return true; })()`); // the harness's Agents section starts folded (no agents at load): open it, so the rows have a size
             await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, at + 'one team row, on screen', 8000);
             await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(), true`);
-            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item') && !!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'the team opens with the Agents view rows', 4000); // and its Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands
+            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item')`, at + 'the team opens with the Agents view rows', 4000);
+            // Its Needs you group comes with the Needs you count (task #27984) and the rows move when it lands: wait for what it loads (the person's questions settled, the count's
+            // modules), then for the group, so a slow load is waited for, not raced against a timeout.
+            await ev(`import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>new Promise(done=>{const off=m.onOperatorAsksChanged(()=>{if(m.operatorAsksSettled()){off();done(true);}});m.refreshOperatorAsks();if(m.operatorAsksSettled()){off();done(true);}}))`);
+            await ev(`Promise.all(['inbox_sidebar.js','team_needs.js'].map(f=>import((window.__coralStatic||'/static/')+f))).then(()=>true)`);
+            await waitFor(`!!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'the team\'s Needs you group, once its count has loaded');
             await ev(framesJs(4));
 
             // the members under the line, full width

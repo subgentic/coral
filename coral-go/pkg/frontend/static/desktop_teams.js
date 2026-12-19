@@ -75,10 +75,11 @@ function asleepFold(asleep,t){
 const NO_NEEDS={n:0,by:new Map(),loose:0},teamNeeds=t=>loadedModule('./team_needs.js')?.teamNeeds(t)||NO_NEEDS; // loaded with importOnce, so a failed load is retried (import_hygiene); the list redraws when it arrives (task #27984)
 importOnce('./team_needs.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{});
 const ROW_END=/\s*<\/div>\s*<div class="session-tooltip">/;
+const needLine=(h,words)=>h.replace(ROW_END,m=>`<span class="session-need-line">${esc(words.join(' · '))}</span>`+m);
 function needsGroup(t,needs,renderRow){
     if(!needs.n)return '';
     const head=`<li class="status-sub desktop-team-needs-head" data-status="needs:${escapeAttr(t.key)}"><span class="status-name">Needs you</span><span class="session-group-count">${Number(needs.n)}</span></li>`;
-    const rows=[...needs.by].map(([s,words])=>renderRow(s).replace(ROW_END,m=>`<span class="session-need-line">${esc(words.join(' · '))}</span>`+m)).join('');
+    const rows=[...needs.by].map(([s,words])=>needLine(renderRow(s),words)).join('');
     const more=needs.loose?`<li class="desktop-team-needs-more"><button type="button" class="btn btn-quiet" data-on-click="team-needs-open" data-board="${escapeAttr(t.key)}">${needs.loose===needs.n?'Open Needs you':`${Number(needs.loose)} more in Needs you`}</button></li>`:'';
     if(needs.loose)importOnce('./team_row_needs.js').catch(()=>{}); // its team-needs-open action
     return head+rows+more;
@@ -86,8 +87,9 @@ function needsGroup(t,needs,renderRow){
 const restHead=(t,n)=>`<li class="status-sub desktop-team-rest-head" data-status="rest:${escapeAttr(t.key)}"><span class="status-name">Others</span><span class="session-group-count">${Number(n)}</span></li>`;
 function members(t){return withNameTitles(()=>teamRows(t));} // its rows show a cut name in full on hover (task #27817, M2)
 function teamRows(t){
-    const needs=teamNeeds(t),renderNeed=s=>_renderSessionItem(s,t.key,true,false,'');
-    const all=_sortByOrder(t.agents).filter(s=>!needs.by.has(s)),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
+    const found=teamNeeds(t),renderNeed=s=>_renderSessionItem(s,t.key,true,false,''),pinNeed=new Map([...found.by].filter(([s])=>isPinnedMember(s))); // a pinned agent keeps its place under the orchestrator, above Needs you, with what it needs on its row (task #27984: a pin means keep it at the top)
+    const needs=pinNeed.size?{...found,by:new Map([...found.by].filter(([s])=>!pinNeed.has(s))),n:found.n-[...pinNeed.values()].reduce((a,w)=>a+w.length,0)}:found;
+    const all=_sortByOrder(t.agents).filter(s=>!needs.by.has(s)),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>{const h=_renderSessionItem(s,t.key,true,false,''),w=pinNeed.get(s);return w?needLine(h,w):h;},m=loadedModule('./status_groups.js');
     let html='';
     if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
     else{const inViewVisible=visible.filter(inView),pinnedAsleep=visible.filter(s=>!inView(s));html+=openAsleep.map(renderRow).join('')+(inViewVisible.length?_renderAgentListWithSubgroups(inViewVisible,'',true,t.key):'')+pinnedAsleep.map(renderRow).join('');}
