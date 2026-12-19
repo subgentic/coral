@@ -28,6 +28,7 @@ const AGENTS = { 'harbor-web': [['Orchestrator', 'work'], ['UI Designer', 'work'
             if (url.pathname === '/api/launch-disclosure') return Promise.resolve(new Response('', { status: 404 })); // the first-run Auto mode banner is not what this suite measures: it drew between the toolbar and the list when the stub's agents landed before the offer was read (task #26764)
             if (url.pathname === '/api/sessions/history/counts') return json({ all: 0, group: T.length, notes: 0, active: 0, starred: 1, archived: 0, by_agent_type: {}, tags: [] });
             if (url.pathname === '/api/sessions/history') { const g = url.searchParams.get('type') === 'group'; return json({ sessions: g ? sessions : [], total: g ? T.length : 0, page: 1, page_size: 50 }); }
+            if (url.pathname === '/api/team-artifacts') return window.__letNeeds ? json({ artifacts: [], total: 0 }) : new Promise(go => (window.__heldNeeds = window.__heldNeeds || []).push(() => go(json({ artifacts: [], total: 0 })))); // a team's Needs you count: held until the test lets it land (task #28153: it raced the row read)
             if (url.pathname === '/api/board/projects') return json(T.map(([p, , open]) => ({ project: p, board_id: p, board_label: p, subscriber_count: 2, message_count: 4, goals_brief: { open, seq: 1 }, ...(p === 'q2-promo-sprint' ? { archived: true, archived_at: '2026-11-17T10:00:00Z', goals_kept: 3 } : {}) })));
             return R(u, o); }; return true; })()`);
     const live = () => ev(`(() => { const A = ${JSON.stringify(AGENTS)}; const rows = [];
@@ -44,6 +45,13 @@ const AGENTS = { 'harbor-web': [['Orchestrator', 'work'], ['UI Designer', 'work'
         await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length === 5`, 'the five team rows', 15000);
         await waitFor(`/need you/.test(document.querySelector('#group-table-view .ir-row')?.textContent || '')`, 'the first team says it needs you', 8000).catch(() => {});
         await waitFor(`!!document.querySelector('#group-table-view .tl-section')`, 'the Archived teams heading (the projects list read)', 10000).catch(() => {});
+        // Task #28153: "all caught up" waits for the team's Needs you count. Until it lands the line says no more than it knows; once it lands the row draws again (coral:team-needs-count).
+        const billing = `[...document.querySelectorAll('#group-table-view .ir-row')].find(x => x.querySelector('.ir-name')?.textContent === 'billing-hub')?.querySelector('.ir-context')?.textContent || ''`;
+        await waitFor(`(window.__heldNeeds || []).length > 0`, 'the Needs you count read', 8000).catch(() => {});
+        const before = await ev(billing);
+        check(`${w} ${theme}: before its Needs you count lands a quiet team does not say all caught up`, before === '3 active goals · 3 agents', JSON.stringify(before));
+        await ev(`window.__letNeeds = true; (window.__heldNeeds || []).splice(0).forEach(go => go()); true`);
+        await waitFor(`/all caught up$/.test(${billing})`, 'the count lands and the row says all caught up', 8000).catch(() => {});
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
