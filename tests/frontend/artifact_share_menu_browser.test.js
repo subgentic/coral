@@ -7,18 +7,28 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
 const BASE = require('./test_base').BASE;
 (async () => {
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
- const press=async sel=>{const p=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}),r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:e.contains(document.elementFromPoint(x,y))}})()`);assert.equal(p.hit,true,sel+' is reachable at its centre');await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});};
+ // The preview toolbar receives Comments asynchronously. Aim only after the same
+ // reachable button has held its position on consecutive observations, as a person sees it.
+ const press=async sel=>{
+  await ev(`window.__shareAim=null;true`);
+  await waitFor(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return false;const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,key=[r.x,r.y,r.width,r.height].join(',');const old=window.__shareAim;window.__shareAim={key,x,y,hit:!!(r.width&&r.height&&e.contains(document.elementFromPoint(x,y)))};return window.__shareAim.hit&&old?.key===key})()`, 'Share control is steady and reachable');
+  const p=await ev(`window.__shareAim`);
+  assert.equal(p.hit,true,sel+' is steady and reachable at its centre');
+  await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});
+  await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});
+ };
  const before=!!process.env.CORAL_SHARE_BEFORE;
  const S=`(window.__coralStatic || '/static/')`;
  try {
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   for(const width of [1280,390]) for(const theme of ['dark','light']) {
+   console.log('Share scene',width,theme);
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
    const setup=async()=>{
    await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(STUB);
    await ev(`document.documentElement.setAttribute('data-theme','${theme}'); (()=>{const real=window.fetch;window.__revealCount=0;window.__shareAllowed=true;window.__finder=true;window.__gdoc=false; window.fetch=(u,o)=>{const p=new URL(String(u),location.origin).pathname; const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}})); if(p.endsWith('/reveal')){if(o?.method==='POST'){window.__revealCount++;return Promise.resolve(new Response(null,{status:204}));}return window.__shareAllowed?json({local_operator:true,finder:window.__finder}):Promise.resolve(new Response('',{status:403}));} if(p==='/api/dropbox/status')return json({connected:true});if(p==='/api/dropbox/share/${H3}')return json({connected:true,name:'release-plan.md',size:14336,version:3,can_expire:true,team:'Acme',secret:false,folder:'/Shared from Coral/team-a',shares:[]});if(p==='/api/gdoc/status')return json({enabled:window.__gdoc});return real(u,o);};return true;})()`);
    };await setup();
-   const open=async server=>{await ev(`import(${S}+'artifact_viewer.js').then(v=>v.openArtifactViewer('${H3}',{filename:'release-plan.md',mediaType:'text/markdown',server:'${server}',sourceNamed:true})).then(()=>true)`);await waitFor(`!!document.querySelector('#artifact-viewer') && !document.querySelector('#artifact-viewer').hidden`,'viewer opens');if(server==='local')await waitFor(`document.querySelector('.artifact-viewer-body h1')?.textContent==='Release plan'`,'file draws');};
+   const open=async server=>{await ev(`import(${S}+'artifact_viewer.js').then(v=>v.openArtifactViewer('${H3}',{filename:'release-plan.md',mediaType:'text/markdown',server:'${server}',sourceNamed:true})).then(()=>true)`);await waitFor(`!!document.querySelector('#artifact-viewer') && !document.querySelector('#artifact-viewer').hidden`,'viewer opens');if(server==='local')await waitFor(`document.querySelector('.artifact-viewer-body h1')?.textContent==='Release plan'`,'file draws');await waitFor(`!document.querySelector('#artifact-viewer').classList.contains('av-opening')`,'viewer finishes opening before toolbar interaction');};
    await open('local');
    await waitFor(`!document.querySelector('.artifact-viewer-dropbox-share')?.hidden`,'Dropbox capability settles');
    const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/${name}-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
@@ -49,7 +59,7 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.artifact-viewer-morewrap .artifact-viewer-dropbox-share')===null`),true,'Dropbox lives only in Share');
    await ev(`document.querySelector('.artifact-viewer-share').click();true`);
    await waitFor(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded')==='true'`,'Share opens');
-   assert.equal(await ev(`document.activeElement===document.querySelector('.artifact-viewer-dropbox-share')`),true,'first option focused');
+   await waitFor(`document.activeElement===document.querySelector('.artifact-viewer-dropbox-share')`,'first option focused',6000,`JSON.stringify({width:innerWidth,active:document.activeElement?.outerHTML,button:document.querySelector('.artifact-viewer-share')?.outerHTML,menu:document.querySelector('#artifact-viewer-share-menu')?.outerHTML})`);
    assert.equal(await ev(`(()=>{const r=document.querySelector('#artifact-viewer-share-menu').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()`),true,'menu fits viewport');
    if(width===390) assert.equal(await ev(`[...document.querySelectorAll('#artifact-viewer-share-menu .menu-item:not([hidden])')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})`),true,'phone Share options have 44px targets (Share itself is an item of ⋯, task #26218)');
    await shot('menu');
@@ -82,7 +92,7 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.preview-artifact-share').getAttribute('aria-label')==='Share' && !!document.querySelector('.preview-artifact-share svg')`),true,'same accessible icon in preview');
    await shot('after-preview');
    await press('.preview-artifact-share');
-   await waitFor(`document.querySelector('.preview-artifact-share').getAttribute('aria-expanded')==='true'`,'preview menu opens');
+   await waitFor(`document.querySelector('.preview-artifact-share').getAttribute('aria-expanded')==='true'`,'preview menu opens',6000,`JSON.stringify({width:innerWidth,active:document.activeElement?.outerHTML,button:document.querySelector('.preview-artifact-share')?.outerHTML,menu:document.querySelector('#preview-artifact-share-menu')?.outerHTML,dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id)})`);
    assert.equal(await ev(`(()=>{const m=document.querySelector('#preview-artifact-share-menu');const r=m.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&[...m.querySelectorAll('.menu-item:not([hidden])')].every(e=>{const t=e.getBoundingClientRect();return e.contains(document.elementFromPoint(t.left+t.width/2,t.top+t.height/2))})})()`),true,'preview menu is on-screen and not clipped');
    assert.equal(await ev(`(()=>{const m=document.querySelector('#preview-artifact-share-menu');return typeof m.showPopover!=='function'||m.matches(':popover-open')})()`),true,'preview menu uses the top layer when supported');
    if(width===390) assert.equal(await ev(`[document.querySelector('.preview-artifact-share'),...document.querySelectorAll('#preview-artifact-share-menu .menu-item:not([hidden])')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})`),true,'phone preview Share/options are 44px');

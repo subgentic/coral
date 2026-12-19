@@ -44,7 +44,7 @@ const add = `(() => { localStorage.removeItem('coral-phone-agents-view'); const 
             assert.equal(r.fold, 1, at + 'the chevron is always shown ' + JSON.stringify(r));
 
             // a click on the name opens the roster (the row is open: its tools show) and does not open the Team page
-            await ev(`document.querySelectorAll('.desktop-team-row [data-on-click="desktop-team-open"]')[0].click(), true`);
+            await ev(`document.querySelectorAll('.desktop-team-row [data-on-click="desktop-team-fold"]')[0].click(), true`);
             await waitFor(`document.querySelectorAll('.desktop-team-row')[0].classList.contains('is-open') && !!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item')`, at + 'a click on the name opens the team\'s agents', 6000);
             assert.ok(!(await ev(`!!document.querySelector('#team-page-view')?.getClientRects().length`)), at + 'the name does not open the Team page');
             await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 900, y: 600 }); await ev(`document.activeElement?.blur?.(), true`);
@@ -66,7 +66,7 @@ const add = `(() => { localStorage.removeItem('coral-phone-agents-view'); const 
             await settled(hovered, true);
             await shot(`desktop-teams-reveal-1280-${theme}`);
             await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 900, y: 600 }); await settled(hovered, false);
-            await ev(`document.querySelectorAll('.desktop-team-row [data-on-click="desktop-team-open"]')[2].focus(), true`);
+            await ev(`document.querySelectorAll('.desktop-team-row .desktop-team-toggle')[2].focus(), true`);
             await settled(2, true);
             assert.ok((await tools(2)).events === 'auto', at + 'a row holding the keyboard focus shows its tools');
             await ev(`document.activeElement.blur(), true`); await settled(2, false);

@@ -3,11 +3,23 @@ import { menuMove } from './menu_keys.js';
 import { closeSidebarKebabs } from './sidebar_menus.js';
 import { importOnce, loadedModule } from './import_once.js';
 
-await importOnce('./pins.js').catch(console.error); // Pin / Unpin goes into an agent row's menu as it opens (task #23895)
+const pinMenu = await importOnce('./pins.js').catch(console.error); // Pin / Unpin goes into an agent row's menu as it opens (task #23895)
 await importOnce('./team_order.js').catch(console.error); // boundary disabled states on Move Up / Move Down (task #26577)
 await importOnce('./menu_help.js').catch(console.error); // size the first menu with its help sheet before it becomes a pointer target (#19188)
 
 document.addEventListener('keydown', e => {
+    // Escape closes an open menu wherever the focus is, and the key stops there (task #27813): a menu opened with a click leaves the focus on its button, outside the
+    // menu, and the page's Escape (kbd_areas.js goBack) then sent it to the top bar's Agents tab. The focus goes back to the button unless it was somewhere else.
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+        const open = [...document.querySelectorAll('.sidebar-kebab-menu')].find(m => m.style.display !== 'none');
+        if (open) {
+            const btn = open.previousElementSibling, a = document.activeElement, back = !a || a === document.body || a === btn || open.contains(a);
+            e.preventDefault(); e.stopPropagation();
+            closeSidebarKebabs();
+            if (back && btn?.isConnected) btn.focus({ preventScroll: true });
+            return;
+        }
+    }
     const menu = e.target.closest?.('.sidebar-kebab-menu');
     if (!menu) return;
     if (e.key === 'Tab') { closeSidebarKebabs({ restoreFocus: true }); return; }
@@ -18,7 +30,7 @@ document.addEventListener('keydown', e => {
 
 /** Position the opening only after its help has its final size. Cancelled openings never reach here. */
 export function placeSidebarMenu(btn, menu, event) {
-    loadedModule('./pins.js')?.addPin(btn, menu);
+    pinMenu?.addPin(btn, menu);
     loadedModule('./team_order.js')?.syncMoveButtons(menu);
     // Measured hidden; the tablet drawer (#15258) transforms and clips, so its box is the window
     for (const it of menu.querySelectorAll('.overflow-menu-item')) if (!it.hasAttribute('role')) it.setAttribute('role', 'menuitem');

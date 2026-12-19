@@ -37,25 +37,20 @@ const { axName } = require('./helpers/ax_tree');
                 await key(' '); await waitFor(`document.getElementById('phone-agent-more-btn-menu').hidden`, 'Space closes More');
                 continue;
             }
-            await waitFor(`(() => { const d = document.getElementById('agent-phone-details'), m = document.getElementById('agent-header-more-btn'); return !!d && !d.hidden && !!m && m.getClientRects().length > 0; })()`, `${tag}: the header ⋯ button shows`, 8000);
-            await ev(`document.getElementById('agent-phone-details').open = false; true`);
-            await key('Tab'); await ev(`document.getElementById('agent-header-more-btn').focus(); true`);
-            const ax = await axName(client, '#agent-header-more-btn');
-            check(ax && ax.name === 'More agent actions', `${tag}: the header ⋯ button's name is More agent actions (#27640): ${JSON.stringify(ax)}`);
-            const ring = await ev(`(() => { const s = document.getElementById('agent-header-more-btn'), cs = getComputedStyle(s); return { outline: cs.outlineStyle + ' ' + cs.outlineWidth, shadow: cs.boxShadow, focused: document.activeElement === s, h: Math.round(s.getBoundingClientRect().height) }; })()`);
-            check(ring.focused && ((ring.outline && !/^none/.test(ring.outline) && !/ 0px$/.test(ring.outline)) || ring.shadow !== 'none'), `${tag}: the focused header ⋯ shows a ring: ${JSON.stringify(ring)}`);
-            await key('Enter'); await waitFor(`!document.getElementById('agent-header-more-btn-menu').hidden`, `${tag}: Enter opens header ⋯`, 4000);
-            await ev(`document.querySelector('#agent-header-more-btn-menu [data-header-action="details"]').focus(); true`);
-            await key('Enter'); await waitFor(`document.getElementById('agent-phone-details').open`, `${tag}: Enter on Agent details opens Details`, 4000);
+            await waitFor(`(() => { const d = document.getElementById('agent-phone-details'), m = document.getElementById('agent-bar-more'); return !!d && !d.hidden && !!m && m.getClientRects().length > 0; })()`, `${tag}: the ⋯ button for the Details shows`, 8000);
+            await ev(`document.getElementById('agent-phone-details').open = false; document.getElementById('agent-bar-more').setAttribute('aria-expanded', 'false'); true`);
+            await ev(`document.querySelector('#agent-bar-more').focus(); true`);
+            const ax = await (async () => { await ev(`document.querySelector('#agent-bar-more').setAttribute('data-axp', 'x'); true`); return axName(client, '[data-axp="x"]'); })();
+            check(ax && /^More about this agent$/.test(ax.name), `${tag}: the Details button's name is More about this agent (#11056): ${JSON.stringify(ax)}`);
+            const ring = await ev(`(() => { const s = document.querySelector('#agent-bar-more'), cs = getComputedStyle(s); return { outline: cs.outlineStyle + ' ' + cs.outlineWidth, shadow: cs.boxShadow, focused: document.activeElement === s, h: Math.round(s.getBoundingClientRect().height) }; })()`);
+            check(ring.focused && ((ring.outline && !/^none/.test(ring.outline) && !/ 0px$/.test(ring.outline)) || ring.shadow !== 'none'), `${tag}: the focused Details shows a ring: ${JSON.stringify(ring)}`);
+            await key('Enter'); check(await ev(`document.getElementById('agent-phone-details').open`), `${tag}: Enter opens Details`);
             const facts = await ev(`[...document.querySelectorAll('#agent-phone-details .facts-row')].filter(r => !r.hidden).map(r => r.querySelector('dt').textContent)`);
             check(JSON.stringify(facts) === JSON.stringify(['Folder', 'Branch', 'Model']) || facts.slice(0, 3).join() === 'Folder,Branch,Model', `${tag}: the facts come in order Folder, Branch, Model (then Thinking, Context when there are): ${JSON.stringify(facts)}`);
-            await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-            await waitFor(`!document.getElementById('agent-phone-details').open`, `${tag}: Escape closes Details`, 4000);
-            check(await ev(`document.activeElement === document.getElementById('agent-header-more-btn')`), `${tag}: focus stays on header ⋯ after Escape`);
-            await key(' '); await waitFor(`!document.getElementById('agent-header-more-btn-menu').hidden`, `${tag}: Space opens header ⋯`, 4000);
-            await key(' '); await waitFor(`document.getElementById('agent-header-more-btn-menu').hidden`, `${tag}: Space closes header ⋯`, 4000);
+            await key(' '); check(!(await ev(`document.getElementById('agent-phone-details').open`)), `${tag}: Space closes Details`);
+            check(await ev(`document.activeElement === document.querySelector('#agent-bar-more')`), `${tag}: focus stays on Details after it toggles`);
             await key('Tab'); const next = await ev(`(() => { const a = document.activeElement; return a ? (a.tagName + '#' + (a.id || '') + ' ' + (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 30)) : ''; })()`);
-            check(!/^BODY/.test(next) && next !== '', `${tag}: Tab goes on from header ⋯ to a control (${next})`);
+            check(!/^BODY/.test(next) && next !== '', `${tag}: Tab goes on from Details to a control (${next})`);
             console.log(`   ${tag}: done`);
         }
     } finally { await client.close(); }

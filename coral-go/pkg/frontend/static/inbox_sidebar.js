@@ -227,7 +227,10 @@ function openItemRoute(kind, team, id, rowKey) {
 let page = null; // { kind: 'task', project, id } | { kind: 'saved', id }: the item on screen, or null
 
 // ── Needs you ────────────────────────────────────────────────────────────
-const waitingSessions = () => (state.liveSessions || []).filter(s => needsYou(s) && !answeredHere(s)).map(askedRow); // an agent that asked something before Coral restarted is listed with its words (#10368)
+// A sign-in (Claude's account menu included) is answered only in the agent's terminal: Coral never answers one, and its row has no answers (askable). The row says where (task #27984), as an ignored wait's does.
+const IN_TERMINAL = 'Answer in its terminal.';
+const inTerminal = s => (s.waiting_kind === 'login' && !s.sleeping && !/terminal/i.test(s.waiting_summary || '') ? { ...s, waiting_summary: `${String(s.waiting_summary || '').trim()} ${IN_TERMINAL}`.trim() } : s);
+const waitingSessions = () => (state.liveSessions || []).filter(s => needsYou(s) && !answeredHere(s)).map(askedRow).map(inTerminal); // an agent that asked something before Coral restarted is listed with its words (#10368)
 const teamOf = s => s.board_project ? teamLabel(identityKey(sessionServer(s), s.board_project), s.board_label || '') : ''; // with its computer when a hub has more than one (#8774)
 const sentByYou = r => !!r && r.review_sent_by === 'operator'; // the person sent this file for review themselves: the row says so, not who produced the file
 const fromOf = (s, withTeam) => { if (s.operatorAsk) return [`from ${markHidden(s.operatorAsk.asker, { strict: true }).trim() || 'an agent'}`, teamOf(s)].filter(Boolean).join(' \u00b7 '); if (!s.review) return ''; const who = markHidden(s.review.produced_by, { strict: true }).trim(), team = withTeam ? teamOf(s) : ''; const n = (s.review.earlier || []).length; return [sentByYou(s.review) ? 'sent by you' : who ? `from ${who}` : 'sender unknown', team, versionLineOf(s.review), n ? `${n} earlier version${n === 1 ? '' : 's'}` : ''].filter(Boolean).join(' \u00b7 '); }; // who uploaded a file for review, from the upload's record, what hides or reorders the name written out (markHidden strict), and its team (#11456)
@@ -1717,7 +1720,10 @@ onArtifactsRev(team => {
 // A team's row marks only what an agent is blocked on (task #27118, the Operator): a waiting agent (a permission or sign-in prompt, a question), a question posted to the person, an access request. Files in review,
 // proposals, finished goals and skills stay in the Needs you tab and its count (teamNeedsCount). Only what the person has not yet seen counts (task #27631, the Operator: "after a user has looked at all the things, they should no longer be in needs you"): a seen item stays listed, dimmed, until answered.
 export const teamBlockedRows = team => [...GR.rows(), ...waitingSessions(), ...askRows()].filter(row => forNeedsTeam(row, team)); // seen or not
-export const teamBlockedCount = team => teamBlockedRows(team).filter(needsUnread).length;
+export const teamBlockedUnread = team => teamBlockedRows(team).filter(needsUnread); // what the team row's "N needs you" counts, and its Needs you group lists (task #27984)
+export const teamBlockedCount = team => teamBlockedUnread(team).length;
+/** A team's Needs you count as its tab draws it: '' owner only, the number, 'N+' partial, '…' unknown. */
+export const teamNeedsText = count => count.ownerOnly ? '' : count.complete ? count.value : count.value ? `${count.value}+` : '…';
 export function teamNeedsCount(team) {
     const rows = [...GR.rows(), ...waitingSessions(), ...askRows(), ...proposalRows(), ...goalDoneRows(), ...skillRows()].filter(row => forNeedsTeam(row, team));
     const nonReview = rows.filter(needsUnread).length;

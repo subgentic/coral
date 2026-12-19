@@ -53,6 +53,10 @@ const BASE = require('./test_base').BASE;
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await ev(`window.T.render.renderLiveSessions(window.T.state.liveSessions); true`);
             await ev(framesJs(2));
+            if (!mobile) {
+                await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+                await ev(framesJs(2));
+            }
             for (const id of ['gone-1-id', 'gone-2-id', 'gone-3-id']) {
                 const r = await rowInfo(id);
                 assert.ok(r && r.chip, `${width}: ${id} is a Terminal gone row`);
@@ -129,9 +133,14 @@ const BASE = require('./test_base').BASE;
             return true;
         })()`);
         await ev(framesJs(2));
-        const bulkLate = await ev(`(() => { const b = document.querySelector('.sleep-gone-row button'); return b ? b.textContent.trim() : null; })()`);
+        // Also verify all-gone team bulk row on desktop Teams (#27886 Gap 3).
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+        await Emulation.setTouchEmulationEnabled({ enabled: false });
+        await ev(`(() => { window.T.render.renderLiveSessions(window.T.state.liveSessions); const b = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="late-team"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+        await ev(framesJs(2));
+        const bulkLate = await ev(`(() => { const b = document.querySelector('#live-sessions-list .sleep-gone-row button'); return b ? b.textContent.trim() : null; })()`);
         assert.equal(bulkLate, 'Sleep 2 terminal-gone agents');
-        await ev(`document.querySelector('.sleep-gone-row button').click(); true`);
+        await ev(`document.querySelector('#live-sessions-list .sleep-gone-row button').click(); true`);
         await ev(framesJs(4));
         for (const id of ['late-1-id', 'late-2-id']) {
             assert.equal(await ev(`window.T.state.liveSessions.find(s => s.session_id === '${id}').sleep_reason`), 'terminal_gone', `${id}: still Terminal gone: the server moved none`);

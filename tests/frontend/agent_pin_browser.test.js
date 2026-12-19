@@ -43,6 +43,10 @@ async function run() {
     await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
     await until(`typeof window._coralSetLiveSessions === 'function'`, 'the app hooks', 10000);
     await ev(`(async () => { await (await import((window.__coralStatic||'/static/')+'modals.js')).loadSettings(); localStorage.setItem('coral-group-team','true'); localStorage.setItem('coral-group-task','true'); localStorage.setItem('coral-sleeping-expanded:${TEAM}','true'); window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); return true; })()`);
+    if (!mobile) { // Desktop defaults to Teams (#27886): open the folded team so its agent rows are rendered.
+      await until(`!!document.querySelector('#live-sessions-list .desktop-team-fold[data-team="${TEAM}"]')`, 'the desktop team fold', 8000);
+      await ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="${TEAM}"][aria-expanded="false"]'); if (f) f.click(); document.activeElement?.blur(); return true; })()`);
+    }
     await until(`document.querySelectorAll('${LIST(mobile)} .session-group-item').length >= 5`, 'the five rows', 8000); // LIST: the desktop list is #live-sessions-list; the old #live-session-list matched nothing, so each desktop boot waited out the 8 s (task #27570)
   };
   const LIST = (mobile) => mobile ? '#mobile-session-list' : '#live-sessions-list';
@@ -57,14 +61,14 @@ async function run() {
     await put({ pinned_agents: '' });
     await boot(1280, 900, false);
     let o = await order(false);
-    check('1 no pins: the orchestrator, then On a task (DevOps, FD), then No task (QA, Sleeper); nothing changed', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, S]), JSON.stringify(o));
+    check('1 no pins: the orchestrator, then On a task (DevOps, FD), then No task (QA), then Sleeping (Sleeper); nothing changed', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, 'head:Sleeping', S]), JSON.stringify(o));
     await shot('1280-before');
     const m0 = await menuText(D, false);
     check('2 a worker\'s row menu offers Pin; the orchestrator\'s does not', m0.some(t => /^Pin/.test(t)) && !(await menuText(O, false)).some(t => /^Pin|^Unpin/.test(t)), JSON.stringify(m0));
     await menuText(D, false); await clickItem(D, false);
     await until(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'the pin mark');
     o = await order(false);
-    check('3 Pin: DevOps sits right under the orchestrator, above On a task, with a pin mark; its task line still shows', JSON.stringify(o) === JSON.stringify([O, D, 'head:On a task', F, 'head:No task', Q, S]) && await hasMark(D, false) && await ev(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .session-task-line')`), JSON.stringify(o));
+    check('3 Pin: DevOps sits right under the orchestrator, above On a task, with a pin mark; its task line still shows', JSON.stringify(o) === JSON.stringify([O, D, 'head:On a task', F, 'head:No task', Q, 'head:Sleeping', S]) && await hasMark(D, false) && await ev(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .session-task-line')`), JSON.stringify(o));
     await until(`window.__origFetch('/api/settings').then(r => r.json()).then(j => JSON.parse((j.settings || j).pinned_agents || '[]').length > 0)`, 'the pin saved on the server'); // the save is sent after the list redraws
     const pins = await savedPins();
     check('4 the pin is saved on the server: one { team, id } for DevOps', pins.length === 1 && pins[0].id === D && typeof pins[0].team === 'string' && pins[0].team.includes(TEAM), JSON.stringify(pins));
@@ -81,6 +85,18 @@ async function run() {
     o = await order(false);
     check('7 after a reload both stay pinned, in that order', JSON.stringify(o.slice(0, 3)) === JSON.stringify([O, D, F]) && await hasMark(D, false) && await hasMark(F, false), JSON.stringify(o));
     await shot('1280-after');
+    // #27801: the blue pin is an actual pointer target, not just a decorative mark.
+    const pinPoint = await ev(`(() => { const e = document.querySelector('#live-sessions-list [data-session-id="${D}"]'); e.scrollIntoView({block:'center'}); const b = e.getBoundingClientRect(); return {x:b.left+b.width/2,y:b.top+b.height/2}; })()`);
+    await client.Input.dispatchMouseEvent({type:'mouseMoved', ...pinPoint});
+    await ev(require('./helpers/wait').framesJs(2));
+    const markPoint = await ev(`(() => { const b = document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark').getBoundingClientRect(); return {x:b.left+b.width/2,y:b.top+b.height/2}; })()`);
+    await client.Input.dispatchMouseEvent({type:'mousePressed',button:'left',clickCount:1,...markPoint});
+    await client.Input.dispatchMouseEvent({type:'mouseReleased',button:'left',clickCount:1,...markPoint});
+    await until(`!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'clicking the pin removes it');
+    check('27801 clicking the blue pin unpins DevOps', !(await hasMark(D, false)));
+    await until(`window.__origFetch('/api/settings').then(r=>r.json()).then(j=>!JSON.parse(j.settings.pinned_agents||'[]').some(p=>p.id==='${D}'))`, 'unpin saved');
+    await menuText(D, false); await clickItem(D, false);
+    await until(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'repinned for menu check');
     const m1 = await menuText(D, false);
     check('8 a pinned agent\'s menu says Unpin', m1.some(t => t === 'Unpin'), JSON.stringify(m1));
     await clickItem(D, false);
@@ -106,11 +122,38 @@ async function run() {
     check('13 390 px: a pinned agent\'s row menu says Unpin', mm.some(t => t === 'Unpin'), JSON.stringify(mm));
     const tap = await ev(`(() => { const b = document.querySelector('#mobile-session-list [data-session-id="${D}"] .sidebar-kebab-btn').getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })()`);
     check('14 390 px: the row\'s menu button keeps its 44 px target', tap[0] >= 44 && tap[1] >= 44, JSON.stringify(tap));
+    await clickItem(D, true);
+    await until(`!document.querySelector('#mobile-session-list [data-session-id="${D}"] .row-pin-mark')`, 'phone menu unpins');
+    check('27801 phone menu unpins', !(await hasMark(D, true)));
+    await until(`window.__origFetch('/api/settings').then(r=>r.json()).then(j=>!JSON.parse(j.settings.pinned_agents||'[]').some(p=>p.id==='${D}'))`, 'phone unpin saved');
+    await boot(390, 800, true);
+    check('27801 phone unpin survives reload', !(await hasMark(D, true)));
+    await menuText(D, true); await clickItem(D, true);
+    await until(`!!document.querySelector('#mobile-session-list [data-session-id="${D}"] .row-pin-action')`, 'phone repin');
+    await ev(`document.querySelector('#mobile-session-list [data-session-id="${D}"] .row-pin-action').focus(); true`);
+    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Enter',code:'Enter',text:'\r',windowsVirtualKeyCode:13});
+    await client.Input.dispatchKeyEvent({type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    await until(`!document.querySelector('#mobile-session-list [data-session-id="${D}"] .row-pin-mark')`, 'keyboard unpin');
+    check('27801 keyboard pin-button unpin', !(await hasMark(D, true)));
+    // #27801: A1 Teams section, rather than the plain Agents list.
+    for (const mobile of [false]) {
+      await boot(mobile ? 390 : 1280, 900, mobile);
+      await ev(`localStorage.setItem('coral-desktop-agent-view','teams'); localStorage.setItem('coral-phone-agents-view','teams'); window.switchNavTab('${mobile ? 'home' : 'agents'}'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); true`);
+      await ev(`window.__fixture.find(s=>s.session_id==='${D}').working=false; window.__fixture.find(s=>s.session_id==='${D}').status='task_idle'; window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); true`);
+      const fold = mobile ? '.phone-team-row' : '.desktop-team-fold';
+      await until(`!!document.querySelector('${fold}')`, 'A1 team header');
+      await ev(`(() => { const b=document.querySelector('${fold}'); if(b.getAttribute('aria-expanded')!=='true') b.click(); return true; })()`);
+      const scope = mobile ? '.phone-team-agents' : '.desktop-team-agents';
+      await until(`!!document.querySelector('${scope} [data-session-id="${D}"] .sidebar-kebab-btn')`, 'nested team agent More');
+      const menu = await ev(`(async () => { const b=document.querySelector('${scope} [data-session-id="${D}"] .sidebar-kebab-btn'); await window.toggleSidebarKebab(b); return [...b.nextElementSibling.querySelectorAll('.overflow-menu-item')].map(e=>e.textContent.trim()); })()`);
+      check('27801 A1 nested team menu has Pin/Unpin at '+(mobile?390:1280), menu.some(t=>t==='Unpin'||t==='Pin to the orchestrator'), JSON.stringify(menu));
+      await ev(`window.closeSidebarKebabs(); localStorage.setItem('coral-desktop-agent-view','agents'); localStorage.setItem('coral-phone-agents-view','agents'); true`);
+    }
     // no pins: nothing changes
     await put({ pinned_agents: '' });
     await boot(1280, 900, false);
     o = await order(false);
-    check('15 with no pins the list is as it was', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, S]) && !(await ev(`!!document.querySelector('.row-pin-mark')`)), JSON.stringify(o));
+    check('15 with no pins the list is as it was', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, 'head:Sleeping', S]) && !(await ev(`!!document.querySelector('.row-pin-mark')`)), JSON.stringify(o));
     // task #23981: another browser pinned an agent since this page loaded: pinning here keeps it; and the 201st pin is refused with a sentence
     await put({ pinned_agents: '' });
     await boot(1280, 900, false);

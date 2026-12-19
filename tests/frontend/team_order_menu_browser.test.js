@@ -22,8 +22,7 @@ const TEAMS = ['alpha', 'beta', 'gamma', 'delta'];
 
     const saved = () => ev(`fetch('/api/settings').then(r => r.json()).then(j => JSON.parse(j.settings.group_order || '[]'))`);
     const putOrder = v => ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group_order: ${JSON.stringify(JSON.stringify(v))} }) }).then(r => r.ok)`);
-    const desktopOrder = () => ev(`[...document.querySelectorAll('#live-sessions-list .desktop-team-row [data-on-click="desktop-team-open"]')].map(b => b.dataset.team)`);
-    const classicOrder = () => ev(`[...document.querySelectorAll('#live-sessions-list li.session-team-group > .session-group-header[data-group-name]')].map(h => h.dataset.groupName)`);
+    const desktopOrder = () => ev(`[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-toggle')].map(b => b.dataset.team)`);
     const inboxOrder = () => ev(`[...document.querySelectorAll('#group-table-view [data-list="teams"] > .ir-row[data-team]')].map(r => r.dataset.team)`);
     const liveAnnouncement = () => ev(`(document.querySelector('[data-team-order-live]')?.textContent || '').trim()`);
 
@@ -54,11 +53,7 @@ const TEAMS = ['alpha', 'beta', 'gamma', 'delta'];
             document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed');
             return true;
         })()`);
-        if (view === 'teams') {
-            await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-row').length === ${TEAMS.length} && !/Loading/.test(document.querySelector('.desktop-team-pulse')?.textContent || 'Loading')`, 'four desktop team rows rendered', 10000);
-        } else {
-            await waitFor(`document.querySelectorAll('#live-sessions-list li.session-team-group > .session-group-header').length === ${TEAMS.length}`, 'four classic team headers rendered', 10000);
-        }
+        await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-row').length === ${TEAMS.length} && !/Loading/.test(document.querySelector('.desktop-team-pulse')?.textContent || 'Loading')`, 'four desktop team rows rendered', 10000);
         await ev(W.framesJs(3));
     };
 
@@ -133,10 +128,10 @@ const TEAMS = ['alpha', 'beta', 'gamma', 'delta'];
         await openTeamKebabMore(`#live-sessions-list .desktop-team-row:nth-of-type(2)`);
         await ev(`document.querySelector('#live-sessions-list .desktop-team-row:nth-of-type(2) [data-on-click="group-move"][data-dir="down"]').click(); true`);
         const afterDown = [initial[1], initial[0], initial[2], initial[3]];
-        await waitFor(`JSON.stringify([...document.querySelectorAll('#live-sessions-list .desktop-team-row [data-on-click="desktop-team-open"]')].map(b => b.dataset.team)) === ${JSON.stringify(JSON.stringify(afterDown))}`, '1280 Teams view: Move Down reordered the rows', 6000);
+        await waitFor(`JSON.stringify([...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-toggle')].map(b => b.dataset.team)) === ${JSON.stringify(JSON.stringify(afterDown))}`, '1280 Teams view: Move Down reordered the rows', 6000);
         assert.deepEqual(await saved(), afterDown, '1280 Teams view: group_order saved on server');
         await waitFor(`(document.querySelector('[data-team-order-live]')?.textContent || '').includes(${JSON.stringify(`Moved ${initial[0]} to 2 of 4`)})`, '1280 Teams view: live region announces moved position', 4000);
-        const focusedAfterDesktop = await ev(`(() => { const a = document.activeElement; return { isKebab: !!a?.classList?.contains('sidebar-kebab-btn'), team: a?.closest?.('.desktop-team-row')?.querySelector('[data-on-click="desktop-team-open"]')?.dataset.team || null }; })()`);
+        const focusedAfterDesktop = await ev(`(() => { const a = document.activeElement; return { isKebab: !!a?.classList?.contains('sidebar-kebab-btn'), team: a?.closest?.('.desktop-team-row')?.querySelector('.desktop-team-toggle')?.dataset.team || null }; })()`);
         assert.deepEqual(focusedAfterDesktop, { isKebab: true, team: initial[0] }, '1280 Teams view: focus stays on the moved team menu button ' + JSON.stringify(focusedAfterDesktop));
 
         // Live update preserves the saved order
@@ -151,16 +146,9 @@ const TEAMS = ['alpha', 'beta', 'gamma', 'delta'];
         assert.deepEqual([newFirstState.upDisabled, newFirstState.downDisabled], [true, false], '1280 Teams view: new first team has Move Up disabled after reload');
         await shot('team-order-after-1280');
 
-        // 2. Classic Agents list (1280): shares the exact same order, respects boundaries, moves and focuses menu button
+        // #27886: an upgrade from Agents keeps the same team order.
         await seedDesktopTeams('agents');
-        assert.deepEqual(await classicOrder(), afterDown, '1280 classic Agents list: shares the saved group_order');
-        const classicFirst = await openTeamKebabMore(`#live-sessions-list li.session-team-group:nth-of-type(1)`);
-        assert.deepEqual([classicFirst.upDisabled, classicFirst.downDisabled], [true, false], '1280 classic Agents list: first team Move Up disabled');
-        await ev(`document.querySelector('#live-sessions-list li.session-team-group:nth-of-type(1) [data-on-click="group-move"][data-dir="down"]').click(); true`);
-        await waitFor(`JSON.stringify([...document.querySelectorAll('#live-sessions-list li.session-team-group > .session-group-header[data-group-name]')].map(h => h.dataset.groupName)) === ${JSON.stringify(JSON.stringify(initial))}`, '1280 classic Agents list: Move Down reordered back to initial', 6000);
-        assert.deepEqual(await saved(), initial, '1280 classic Agents list: saved shared group_order');
-        const focusedAfterClassic = await ev(`(() => { const a = document.activeElement; return { isKebab: !!a?.classList?.contains('sidebar-kebab-btn'), team: a?.closest?.('.session-group-header')?.dataset.groupName || null }; })()`);
-        assert.deepEqual(focusedAfterClassic, { isKebab: true, team: afterDown[0] }, '1280 classic Agents list: focus stays on the moved team menu button ' + JSON.stringify(focusedAfterClassic));
+        assert.deepEqual(await desktopOrder(), afterDown, 'saved Agents preference uses Teams and preserves group_order');
 
         // 3. Inbox Teams folder (1280): reads shared order, no grip, first/last disabled, Move up focuses .ir-more & announces, fresh menu state on reopen
         await putOrder(afterDown);
@@ -228,7 +216,7 @@ const TEAMS = ['alpha', 'beta', 'gamma', 'delta'];
         assert.deepEqual(await desktopOrder(), afterDown, 'hidden team + non-string entries ignored safely');
         await openTeamKebabMore(`#live-sessions-list .desktop-team-row:nth-of-type(2)`);
         await ev(`document.querySelector('#live-sessions-list .desktop-team-row:nth-of-type(2) [data-on-click="group-move"][data-dir="down"]').click(); true`);
-        await waitFor(`JSON.stringify([...document.querySelectorAll('#live-sessions-list .desktop-team-row [data-on-click="desktop-team-open"]')].map(b => b.dataset.team)) === ${JSON.stringify(JSON.stringify(initial))}`, 'move with hidden team on saved list', 6000);
+        await waitFor(`JSON.stringify([...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-toggle')].map(b => b.dataset.team)) === ${JSON.stringify(JSON.stringify(initial))}`, 'move with hidden team on saved list', 6000);
         assert.deepEqual(await saved(), ['ghost', ...initial], 'hidden team keeps its top slot and non-strings are stripped');
     } finally {
         await guard.restore().catch(e => console.error('settings not put back:', e.message));

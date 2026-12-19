@@ -19,6 +19,8 @@ const BASE = require('./test_base').BASE;
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;
         })()`);
+        await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the team row', 5000);
+        await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         await waitFor(`!!document.querySelector('.session-group-item[data-session-id="ended-one-id"]')`, 'the ended agent\'s row', 5000);
         const read = () => ev(`(() => { const li = document.querySelector('.session-group-item[data-session-id="ended-one-id"]'), row = li.querySelector('.session-name-row');
             const words = [...row.querySelectorAll('.terminal-gone-chip, .session-state-pill, .btn')].filter(e => e.textContent.trim()).map(e => ({ text: e.textContent.trim(), shown: e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', title: e.title || '' }));

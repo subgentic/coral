@@ -432,12 +432,12 @@ function _syncViewedSession(data) {
             setText(nameEl, headerName);
             const termLabel = document.getElementById("terminal-header-label");
             setText(termLabel, formatTerminalLabel(headerName, s.session_id));
-            updateHeaderContext(s);
             const cmdInput = document.getElementById("command-input");
             if (cmdInput) {
                 const starting = agentIsStarting(s), ph = starting ? startingPlaceholder(headerName) : commandPlaceholder(headerName, s.agent_type);
                 setCommandPlaceholder(cmdInput, ph); syncSendStarting(starting); // view only and asleep keep their words (#5856)
             }
+            updateHeaderContext(s);
             updateSessionStatus(s.status);
             updateSessionSummary(s.summary, s.summary_at);
             updateSessionBranch(s.branch, s.repo_name, s.git_state, s.commit_short);

@@ -56,21 +56,22 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 if (work && idle && Math.abs(work.h - idle.h) > 0.5) problems.push(`${at}the line is ${idle.h} px idle and ${work.h} px working`);
                 await shot(`${name}-working-rest`);
 
-                // Terminal becomes a button on hover (a mouse) or a tap of the line (a phone), and on Tab focus
+                // Terminal becomes a button on hover (a mouse) or press (a phone), and on Tab focus (task #27820: tapping the bar itself never lights Terminal)
                 if (!mobile) { await moveTo(work.btn.x, work.btn.y); await ev(frames); }
-                else { await ev(`document.getElementById('chat-status-bar').focus(); true`); await ev(frames); }
+                else { await Input.dispatchMouseEvent({ type: 'mousePressed', x: work.btn.x, y: work.btn.y, button: 'left', clickCount: 1 }); await ev(frames); }
                 const over = await line();
-                if (!over.shown || !over.bordered) problems.push(`${at}Terminal is not a bordered button on ${mobile ? 'a tap of the line' : 'hover'}`);
+                if (!over.shown || !over.bordered) problems.push(`${at}Terminal is not a bordered button on ${mobile ? 'a press' : 'hover'}`);
                 if (over.pill !== work.pill) problems.push(`${at}Terminal moved when it became a button: ${work.pill} -> ${over.pill}`);
                 if (over.label !== 'Terminal') problems.push(`${at}the button reads ${JSON.stringify(over.label)}, not Terminal`);
                 if (mobile && (over.btn.w < 44 || over.btn.h < 44)) problems.push(`${at}Terminal is ${Math.round(over.btn.w)}x${Math.round(over.btn.h)}, under 44 px`);
                 if (!mobile && Math.abs(over.right - (over.btn.x + over.btn.w / 2) - 12) > 1) problems.push(`${at}Terminal ends ${Math.round(over.right - (over.btn.x + over.btn.w / 2))} px from the line's end, not 12 as mock B`);
                 await shot(`${name}-working-${mobile ? 'tap' : 'hover'}`);
+                if (mobile) { await moveTo(5, 5); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: 5, y: 5, button: 'left', clickCount: 1 }); await ev(frames); }
                 if (!mobile) {
-                    await moveTo(5, 5); await ev(`document.activeElement?.blur(); document.getElementById('chat-status-bar').focus(); true`); // Tab from the line itself, a real key: the button's keyboard focus
-                    await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+                    await moveTo(5, 5); await ev(`document.activeElement?.blur(); document.getElementById('command-input').focus(); true`); // Shift+Tab from the message box: the button's keyboard focus
+                    await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 });
                     await ev(frames);
-                    if (!(await ev(`document.activeElement === document.querySelector('#chat-status-bar .chat-status-terminal')`))) problems.push(`${at}Tab from the line does not reach Terminal`);
+                    if (!(await ev(`document.activeElement === document.querySelector('#chat-status-bar .chat-status-terminal')`))) problems.push(`${at}Shift+Tab from the message box does not reach Terminal`);
                     const kb = await line(); if (!kb.bordered || kb.pill !== work.pill) problems.push(`${at}on keyboard focus Terminal is not a bordered button in the same place: ${JSON.stringify({ bordered: kb.bordered, pill: kb.pill, rest: work.pill })}`);
                 }
 

@@ -53,8 +53,8 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             assert.ok(inView, at + 'the open menu is on screen');
             if (width === 1280 && !side) await shot('desktop-teams-row-menu-open-1280');
             // the list is drawn again (a count changes): the menu stays open
-            await ev(`(() => { T.state.liveSessions = T.state.liveSessions.map(s => s.display_name === 'Backend Dev' ? { ...s, working: true } : s); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-            await waitFor(`/1 working/.test(document.querySelector('.desktop-team-pulse')?.textContent || '')`, at + 'the row is drawn again with the new count', 4000);
+            await ev(`(() => { T.state.liveSessions = T.state.liveSessions.map(s => s.display_name === 'Backend Dev' ? { ...s, working: true, board_task: { id: 9, title: 'A task' } } : s); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            await waitFor(`/1 on a task/.test(document.querySelector('.desktop-team-pulse')?.textContent || '')`, at + 'the row is drawn again with the new count', 4000);
             await waitFor(`(() => { const m = document.querySelector('.desktop-team-tools .sidebar-kebab-menu'); return m && m.style.display !== 'none' && document.querySelector('.desktop-team-tools .sidebar-kebab-btn').getAttribute('aria-expanded') === 'true'; })()`, at + 'the team menu is still open after the redraw', 4000);
             await key('Escape');
             await waitFor(`document.querySelector('.desktop-team-tools .sidebar-kebab-menu').style.display === 'none'`, at + 'Escape closes it', 4000);

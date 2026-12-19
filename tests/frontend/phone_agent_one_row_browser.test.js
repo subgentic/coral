@@ -62,29 +62,24 @@ const { coralReady } = require('./helpers/wait');
         await open(1000, 16, false); // the Details are offered up to 1100 px: wider, the header holds the branch and the folder is the name's tip
         const d = await ev(`({ top: getComputedStyle(document.querySelector('header.top-bar')).display, menu: getComputedStyle(document.getElementById('agent-bar-menu')).display })`);
         assert.deepEqual(d, { top: 'flex', menu: 'none' }, '1000: the top bar is there and the phone row\'s menu button is not');
-        const geo = () => ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header').getBoundingClientRect(), p = document.getElementById('pane-capture').getBoundingClientRect(), det = document.getElementById('agent-phone-details'), c = det.getBoundingClientRect(), more = document.getElementById('agent-header-more-btn'), chip = document.getElementById('selection-pause-badge');
-            const cb = chip.getBoundingClientRect(); return { headerBottom: Math.round(h.bottom), headerH: Math.round(h.height), paneTop: Math.round(p.top), detailsPos: getComputedStyle(det).position, detailsShown: getComputedStyle(det).display !== 'none', detailsTop: Math.round(c.top), detailsBottom: Math.round(c.bottom), moreShown: !!more && more.getClientRects().length > 0, chipTop: Math.round(cb.top), chipShown: getComputedStyle(chip).display !== 'none' }; })()`);
-        await waitFor(`!!document.getElementById('agent-header-more-btn') && document.getElementById('agent-header-more-btn').getClientRects().length > 0`, '1000: header ⋯ button', 8000);
+        const geo = () => ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header').getBoundingClientRect(), p = document.getElementById('pane-capture').getBoundingClientRect(), det = document.getElementById('agent-phone-details'), c = det.getBoundingClientRect(), more = document.getElementById('agent-bar-more'), chip = document.getElementById('selection-pause-badge');
+            const cb = chip.getBoundingClientRect(); return { headerBottom: Math.round(h.bottom), headerH: Math.round(h.height), paneTop: Math.round(p.top), detailsPos: getComputedStyle(det).position, detailsShown: getComputedStyle(det).display !== 'none', detailsTop: Math.round(c.top), detailsBottom: Math.round(c.bottom), moreShown: getComputedStyle(more).display !== 'none', chipTop: Math.round(cb.top), chipShown: getComputedStyle(chip).display !== 'none' }; })()`);
         let g = await geo();
         assert.ok(g.moreShown, `1000: ⋯ is in the header while there are details: ` + JSON.stringify(g));
         assert.ok(!g.detailsShown && g.paneTop - g.headerBottom <= 8, `1000: Details has no row: the chat starts within 8 px of the header's bottom: ` + JSON.stringify(g));
         const before = g.paneTop;
-        await ev(`document.getElementById('agent-header-more-btn').click(); true`);
-        await waitFor(`!document.getElementById('agent-header-more-btn-menu').hidden`, '1000: header ⋯ menu opens', 4000);
-        await ev(`document.querySelector('#agent-header-more-btn-menu [data-header-action="details"]').click(); true`);
+        await ev(`document.getElementById('agent-bar-more').click(); true`);
         await waitFor(`document.getElementById('agent-phone-details').open && getComputedStyle(document.getElementById('agent-phone-details')).display !== 'none'`, '1000: ⋯ opens the Details', 4000);
         g = await geo();
         assert.equal(g.detailsPos, 'absolute', '1000: the Details are a card over the chat: ' + JSON.stringify(g));
         assert.ok(g.paneTop === before && Math.abs(g.detailsTop - g.headerBottom) <= 2, `1000: opening them moves nothing under the header: ` + JSON.stringify(g));
-        await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
+        await ev(`document.getElementById('agent-bar-more').click(); true`);
         // a chat with nothing said yet (the Mobile Beta Tester's server): ⋯ still opens the card
         await ev(`window.__m.add('empty-chat', 'E', 0, { sleeping: false, session_id: 'e-id', board_project: 'a-team' }); true`);
         await waitFor(`(window.__qaState.liveSessions || []).some(s => s.name === 'empty-chat')`, '1000: the empty chat agent', 10000);
         await ev(`window.selectLiveSession('empty-chat', 'claude', 'e-id', 'local'); true`);
-        await waitFor(`document.getElementById('terminal-header-label')?.textContent === 'empty-chat' && document.getElementById('agent-header-more-btn')?.getClientRects().length > 0`, '1000: ⋯ for the empty chat', 10000);
-        await ev(`document.getElementById('agent-header-more-btn').click(); true`);
-        await waitFor(`!document.getElementById('agent-header-more-btn-menu').hidden`, '1000: header ⋯ menu opens', 4000);
-        await ev(`document.querySelector('#agent-header-more-btn-menu [data-header-action="details"]').click(); true`);
+        await waitFor(`document.getElementById('terminal-header-label')?.textContent === 'empty-chat' && getComputedStyle(document.getElementById('agent-bar-more')).display !== 'none'`, '1000: ⋯ for the empty chat', 10000);
+        await ev(`(() => { const m = document.getElementById('agent-bar-more'); if (m.getAttribute('aria-expanded') !== 'true') m.click(); return true; })()`);
         await waitFor(`document.getElementById('agent-phone-details').open && getComputedStyle(document.getElementById('agent-phone-details')).display !== 'none'`, '1000: ⋯ opens the card even in a chat with nothing said yet', 4000);
         // the paused chip: under the header, over none of its text
         for (const [w, mobile] of [[1000, false], [390, true]]) {

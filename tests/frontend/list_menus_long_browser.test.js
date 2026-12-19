@@ -20,6 +20,7 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev);
         await ev(`(() => { T.state.liveSessions = []; window.__m.agents = {}; for (let i = 0; i < 48; i++) window.__m.add('agent-' + String(i).padStart(2, '0'), 'A', 3, { sleeping: false });
             T.state.liveSessions.forEach((s, i) => { s.board_name = 'team-' + Math.floor(i / 6); s.board_project = s.board_name; }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
         await waitFor(`document.querySelectorAll('#live-sessions-list > li').length >= 8`, 'the groups', 8000);
         await sleep(500); // sleep-ok: a layout settle; there is no event for it
         const scrollTo = frac => ev(`(() => { const l = document.getElementById('live-sessions-list'); let s = l; while (s && s.scrollHeight <= s.clientHeight + 1) s = s.parentElement; if (!s) return null; s.scrollTop = Math.round((s.scrollHeight - s.clientHeight) * ${frac}); return s.scrollTop; })()`);

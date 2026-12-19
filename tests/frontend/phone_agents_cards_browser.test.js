@@ -46,7 +46,7 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
         // ── 390: the cards ──
         await open(390, 844, true);
         await ev(`(() => { const i = document.querySelector('#mobile-agent-list-bar input[data-box="team"]'); if (i && !i.checked) i.click(); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-        await waitFor(`document.querySelectorAll('#mobile-session-list li.server-group-header').length === 2 && document.querySelectorAll('#mobile-session-list .session-group-item .session-task-line').length >= 3`, 'two computers and the task lines', 6000);
+        await waitFor(`document.querySelectorAll('#mobile-session-list li.server-group-header').length === 2 && document.querySelectorAll('#mobile-session-list .session-group-item .session-task-line').length >= 3 && document.querySelectorAll('#mobile-session-list .session-group-item .session-avatar').length >= 5`, 'two computers, phone avatars and the task lines', 6000);
         const cards = () => ev(`(() => {
             const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
             const R = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
@@ -97,6 +97,8 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
 
         // ── 1280: the sidebar keeps the approved rows ──
         await open(1280, 800, false);
+        await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-fold').length >= 2`, 'the desktop team rows', 6000);
+        await ev(`(() => { while (document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded="false"]')) document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded="false"]').click(); return true; })()`);
         await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item .session-task-line').length >= 3`, 'the sidebar rows', 6000);
         const desk = await ev(`(() => {
             const vis = e => !!e && e.getClientRects().length > 0;

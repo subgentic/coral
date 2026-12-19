@@ -1,6 +1,7 @@
 // #21676: the usage-limit summary can be dismissed (per browser, until the limited agents or their reset time change).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { framesJs } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 (async () => {
@@ -22,7 +23,7 @@ const { connect } = require('./agent_view_harness');
    await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile });
    await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
    await waitFor(`document.querySelectorAll('${root} .empty-launch').length===3`, 'the empty list shows its launch cards');
-   const draw = (at, more) => ev(`(()=>{const start=performance.now();Date.now=()=>${now.getTime()}+performance.now()-start;T.state.liveSessions=${JSON.stringify(rows(at, more))};T.render.renderLiveSessions(T.state.liveSessions);return true})()`);
+   const draw = async (at, more) => { await ev(`(()=>{const start=performance.now();Date.now=()=>${now.getTime()}+performance.now()-start;T.state.liveSessions=${JSON.stringify(rows(at, more))};T.render.renderLiveSessions(T.state.liveSessions);return true})()`); if(!mobile) await openDesktopTeams(ev); };
    const shot = async name => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await ev(framesJs(3)); fs.writeFileSync(`${shots}/${name}-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } };
    for (const mode of ['team', 'status']) {
     await ev(`localStorage.removeItem('coral-usage-limit-dismissed');localStorage.setItem('coral-agent-grouping','${mode}');true`);

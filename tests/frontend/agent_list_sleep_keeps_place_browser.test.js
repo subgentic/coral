@@ -6,7 +6,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
 const sessions = (asleep, extra) => 'abcdefghijklmnop'.split('').flatMap((t, i) => [0, 1, 2, 3, ...(extra === t ? [4] : [])].map(j => ({ session_id: `${t}-${j}`, name: `${t}-${j}`, agent_type: 'claude', working_directory: '/tmp/' + t, board_project: 'team-' + t, display_name: j ? `Dev ${t}${j}` : 'Orchestrator', sleeping: (asleep || []).includes(t), last_message: { at: new Date(Date.UTC(2026, 0, 1, 12, 30 - i)).toISOString() } })));
-const LIST = `(document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list'))`;
+const LIST = `(matchMedia('(max-width:767px)').matches ? document.getElementById('mobile-session-list') : document.getElementById('live-sessions-list'))`;
 const ROWS = `[...${LIST}.querySelectorAll('.session-group-item[data-session-id], .desktop-team-row')].filter(r => r.getClientRects().length)`;
 const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset.team)`;
 
@@ -15,7 +15,7 @@ const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset
     const { Input } = client, problems = [];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [width, height, mobile, view] of [[1280, 800, false, 'agents'], [1280, 800, false, 'teams'], [390, 844, true, 'agents']]) {
+        for (const [width, height, mobile, view] of [[1280, 800, false, 'teams'], [390, 844, true, 'agents']]) {
             const at = `${width} ${view}`, set = (asleep, extra) => ev(`window._coralSetLiveSessions(${JSON.stringify(sessions(asleep, extra))}); true`);
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
@@ -31,7 +31,7 @@ const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset
             const step = async (what, act) => {
                 await ev(framesJs(3));
                 const before = await top(); await act(); await ev(framesJs(6)); const now = await top();
-                if (now == null || Math.abs(now - before) > 1) problems.push(`${at}: ${what} moved the row being read ${now == null ? 'away' : Math.round(now - before) + ' px'}`);
+                if (now == null || Math.abs(now - before) > 1) problems.push(`${at}: ${what} moved the row being read ${now == null ? 'away' : Math.round(now - before) + ' px'}: ` + JSON.stringify(await ev(`({key:${JSON.stringify(read.key)},scroll:window.__box.scrollTop,rows:${ROWS}.map(r=>[${KEY}(r),r.getBoundingClientRect().top,r.getBoundingClientRect().height])})`)));
             };
             // The person's own collapse and expand (a tap or the keyboard, no pointer on the row) leave the toggled header where it is.
             if (view === 'agents') {

@@ -31,7 +31,8 @@ const { connect } = require('./agent_view_harness');
                 return { state: r.dataset.state, width: Math.round(name.getBoundingClientRect().width), cut: [name, ...name.querySelectorAll('span')].some(e => e.scrollWidth > e.clientWidth + 1), // a split name's head ("Resear…") counts too
                     tag: [...r.querySelectorAll('.usage-limit-vendor')].filter(e => e.getClientRects().length).map(e => ({ text: e.textContent.trim(), cut: e.scrollWidth > e.clientWidth + 1 })), pill: pill ? { text: pill.textContent.trim(), onLine1: p.top < line1.bottom - 1 } : null,
                     detail: r.querySelector('.usage-limit-detail')?.textContent.trim() || '', status: r.querySelector('.session-status-line')?.textContent.trim() || '' }; })()`);
-            await paint(false); await ev(framesJs(3));
+            await ev(`T.state.cloud=false; true`);
+            await paint(false); if (!mobile) await require('./helpers/expand_desktop_teams')(ev); await ev(framesJs(3));
             const plain = { writer: await measure('writer'), solo: await measure('solo') };
             await paint(true);
             await waitFor(`document.querySelector('${root} [data-session-id="writer"]')?.dataset.state==='usage_limit'`, `${width}: the limited rows`); await ev(framesJs(3));

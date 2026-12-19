@@ -28,14 +28,20 @@ const { connect } = require('./agent_view_harness');
             await waitFor(`document.querySelectorAll('${root} .empty-launch').length===3`, 'the empty list shows its launch cards');
             await ev(`localStorage.removeItem('coral-usage-limit-dismissed');localStorage.setItem('coral-agent-grouping','team');localStorage.setItem('coral-group-by-team','true');true`);
             await ev(`(()=>{const start=performance.now();Date.now=()=>${now.getTime()}+performance.now()-start;T.state.liveSessions=${JSON.stringify(rows)};T.render.renderLiveSessions(T.state.liveSessions);return true})()`);
+            if (!mobile) {
+                await waitFor(`document.querySelectorAll('${root} .desktop-team-fold').length >= 3`, `${width}: the team rows`);
+                await ev(`(() => { while (document.querySelector('${root} .desktop-team-fold[aria-expanded="false"]')) document.querySelector('${root} .desktop-team-fold[aria-expanded="false"]').click(); return true; })()`);
+            }
             await waitFor(`document.querySelector('${root} [data-session-id="writer"]')?.dataset.state==='usage_limit' && !!document.querySelector('${root} .usage-limit-summary')`, `${width}: the limited rows and the summary`);
             for (const theme of ['light', 'dark']) {
                 await ev(`import((window.__coralStatic||'/static/')+'settings_core.js').then(m=>m.applyTheme('${theme}'))`); await ev(framesJs(3));
                 if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(`${shots}/limit-in-team-${width}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             }
-            // which team each row sits in: the team group (li.session-team-group) that holds it, named by its header
-            const at = await ev(`(() => { const out = {}; for (const li of document.querySelectorAll('${root} li[data-session-id]')) out[li.dataset.sessionId] = li.closest('li.session-team-group')?.querySelector(':scope > .session-group-header')?.dataset.groupName ?? null;
-                return { team: out, heading: !!document.querySelector('${root} .usage-limit-heading'), headers: [...document.querySelectorAll('${root} li.session-team-group > .session-group-header')].map(h => h.dataset.groupName), order: [...document.querySelectorAll('${root} li[data-session-id]')].map(li => li.dataset.sessionId) }; })()`);
+            // which team each row sits in: the team row (desktop) or team group (phone) that holds it, named by its header
+            const at = await ev(`(() => { const out = {}; for (const li of document.querySelectorAll('${root} li[data-session-id]')) out[li.dataset.sessionId] = li.closest('li.desktop-team-row')?.querySelector('.desktop-team-head strong')?.textContent.trim() ?? li.closest('li.session-team-group')?.querySelector(':scope > .session-group-header')?.dataset.groupName ?? null;
+                const headers = [...document.querySelectorAll('${root} li.desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim());
+                if (!headers.length) headers.push(...[...document.querySelectorAll('${root} li.session-team-group > .session-group-header')].map(h => h.dataset.groupName));
+                return { team: out, heading: !!document.querySelector('${root} .usage-limit-heading'), headers, order: [...document.querySelectorAll('${root} li[data-session-id]')].map(li => li.dataset.sessionId) }; })()`);
             assert.ok(!at.heading, `${width}: no separate "Waiting for a usage limit to reset" section: ${JSON.stringify(at)}`);
             assert.equal(at.team.writer, 'coral-go-team', `${width}: Technical Writer (limited) is inside its team's group, not pushed out of it: ${JSON.stringify(at)}`);
             assert.equal(at.team.lead, 'coral-go-team', `${width}: its teammates are in the same group: ${JSON.stringify(at)}`);

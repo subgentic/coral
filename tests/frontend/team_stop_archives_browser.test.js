@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam } = require('./helpers/team_page');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { removeBoards } = require('./helpers/board_cleanup');
 const TEAM = `qa-stop-${Date.now() % 100000}`;
 
@@ -20,7 +21,7 @@ const TEAM = `qa-stop-${Date.now() % 100000}`;
         await ev(`(() => { window.__calls = []; const R = window.fetch.bind(window); window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
             if (o.method === 'POST' && /^\\/api\\/sessions\\/live\\/[^/]+\\/(archive|kill)$/.test(url.pathname)) { window.__calls.push(url.pathname.split('/').pop()); return Promise.resolve(new Response(JSON.stringify({ ok: true, sleeping: true, archived: true }), { status: 200, headers: { 'content-type': 'application/json' } })); }
             return R(u, o); }; return true; })()`);
-        await openTeam(ev, waitFor, TEAM); await settle(500);
+        await openTeam(ev, waitFor, TEAM); await settle(500); await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the roster
         const row = `document.querySelector('#live-sessions-list [data-on-click="session-open"][data-session-id="${sid}"]')`;
         await waitFor(`!!${row}`, 'the agent row', 8000);
         await ev(`${row}.querySelector('[data-on-click="kebab-toggle"]').click(); true`);

@@ -11,7 +11,10 @@ const BASE = require('./test_base').BASE;
     const shot = require('./helpers/browser_shot')(Page);
     const open = async (w, theme, keep) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 }); await Emulation.setTouchEmulationEnabled({ enabled: w < 500 });
+        // Teams reads Needs you at startup, which loads the Inbox modules: seed filters before that first import (#27886).
+        const init = keep ? null : await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-activity-filters', JSON.stringify({ important: false }));` });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+        if (init) await Page.removeScriptToEvaluateOnNewDocument({ identifier: init.identifier });
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`(async () => {
             const prefix = window.__coralStatic || '/static/', ago = m => new Date(Date.now() - m * 60000).toISOString(), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
@@ -19,7 +22,6 @@ const BASE = require('./test_base').BASE;
             const rows = [row(7, 'answer', 'question', 7, 'Ship it?', 'yes'), row(6, 'task_complete', 'task', 12, 'Ship release', ''), row(5, 'prompt_allow', 'agent', 'claude-ada', 'claude-ada', 'Yes, once'), row(4, 'prompt_reject', 'agent', 'claude-bob', 'claude-bob', 'No'), row(3, 'chat_send', 'chat', 'board:tm', 'tm', 'hello'), row(2, 'approve', 'file', 'a'.repeat(64), 'plan.md', ''), row(1, 'file_star', 'file', 'b'.repeat(64), 'notes.md', '')];
             const original = window.fetch;
             window.fetch = (url, opts = {}) => new URL(String(url), location.origin).pathname === '/api/activity' ? json({ actions: rows, check: { intact: true, rows: rows.length } }) : original(url, opts);
-            ${keep ? '' : "localStorage.setItem('coral-inbox-activity-filters', JSON.stringify({ important: false }));"} // Everything, as a browser that kept the earlier default has it (Important is the default of a browser that kept nothing, #19149)
             const m = await import(prefix + 'settings_core.js'); m.applyTheme('${theme}');
             window.switchNavTab('hub-inbox');
             await (await import(prefix + 'inbox_sidebar.js')).openInboxGroup('activity');

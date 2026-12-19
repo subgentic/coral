@@ -63,6 +63,7 @@ const TEAM = `qa-distill-one-${Date.now() % 100000}`;
             await ev(`window.exitTeamPage({ force: true }); true`);
             if (mobile) continue; // the phone's agent list is its own drawer; the menu's markup is the same one
             const row = sid => `document.querySelector('#live-sessions-list li[data-session-id="${sid}"]')`;
+            await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
             const menu = async sid => { await waitFor(`!!${row(sid)}`, 'the row of ' + sid, 8000); await ev(`${row(sid)}.querySelector('.sidebar-kebab-btn').click(); true`); await waitFor(`!!${row(sid)}.querySelector('[data-on-click="agent-info"]')`, 'the row menu', 6000);
                 return ev(`[...${row(sid)}.querySelectorAll('.sidebar-kebab-menu [data-on-click]')].map(b => b.dataset.onClick)`); };
             assert.ok((await menu('sid-solo')).every(a => a !== 'team-distill'), w + ': an agent on no team has no Distill knowledge in its menu');

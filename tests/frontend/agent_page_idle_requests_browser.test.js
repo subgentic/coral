@@ -48,6 +48,7 @@ async function httpJson(method, p, body, headers = {}) {
         const out = {};
         {
             const loaded = Page.loadEventFired(); await Page.navigate({ url: BASE + '/' }); await loaded; await coralReady();
+            await require('./helpers/expand_desktop_teams')(ev);
             await waitFor(`!!document.querySelector('.session-group-item[data-session-id="${standIn.sid}"]')`, 'the agent in the list', { timeout: 15000 });
             await ev(`document.querySelector('.session-group-item[data-session-id="${standIn.sid}"]').click(); true`);
             // the chat poll's reads, from CDP Network: the page's resource timing buffer holds 250 entries and a page that loads more stops recording

@@ -37,7 +37,12 @@ const { setTheme } = require('./helpers/contrast');
     T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
    await scene();
    const root = `#${listId}`;
+   if (!mobile) { // Desktop defaults to Teams (#27886): open shop-site and its Sleeping fold so all 12 rows are rendered.
+    await waitFor(`!!document.querySelector('${root} .desktop-team-fold[data-team="shop-site"]')`, `${width}: shop-site team row`);
+    await ev(`(() => { const f = document.querySelector('${root} .desktop-team-fold[data-team="shop-site"][aria-expanded="false"]'); if (f) f.click(); const s = document.querySelector('${root} .sleeping-summary-row > button[aria-expanded="false"]'); if (s) s.click(); document.activeElement?.blur(); return true; })()`);
+   }
    await waitFor(`document.querySelectorAll('${root} .session-group-item').length === 12`, `${width}: every agent is a row (no fold)`);
+   if (!mobile) await waitFor(`!!document.querySelector('${root} .desktop-team-needs-head')`, `${width}: the team's Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands`);
    const R = n => `[...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === '${n}')`;
    // 1. one mark, four meanings, named
    const marks = await ev(`Object.fromEntries(['Designer','Frontend Dev','QA','Copy Editor'].map(n => { const d = [...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === n).querySelector('.session-dot'); return [n, [d.getAttribute('aria-label'), d.getClientRects().length > 0]]; }))`);
@@ -54,8 +59,8 @@ const { setTheme } = require('./helpers/contrast');
        lr = line.getBoundingClientRect();
        return shown.length + ':' + (q && q.textContent) + ':' + !!(q && Math.abs(qr.top - lr.top) < 4) + ':' + !!(q && qr.left >= lr.right - 1 && qr.left >= a.getBoundingClientRect().right) + ':' + !!(q && qr.right <= rr.right); })()`), '1:queued:true:true:true', `${width}: "queued" is one tag at the end of the card's task line (after its #N) and inside the card`);
    // 4. headings like the other pages, the team line quiet, no Archived fold (task #23868), Group by names the grouping
-   assert.deepEqual(await ev(`[...document.querySelectorAll('${root} .status-sub')].map(h => h.querySelector('.status-name').textContent + ' ' + h.querySelector('.session-group-count').textContent)`), ['On a task 7', 'No task 2', 'Terminals 1'], `${width}: the headings (asleep agents stay in their group; a heading counts the agents awake, task #22328; the awake terminal is its own Terminals group, last, task #27669)`);
-   assert.deepEqual(await ev(`(() => { const h = document.querySelector('${root} .session-team-group > .board-card-header'); return [h.querySelector('.session-group-count').textContent, !!h.querySelector('.team-group-icon, .team-health-btn')]; })()`), ['11', false], `${width}: the team line is its name and count (its agents awake: 12 less the 1 asleep, task #22328)`);
+   assert.deepEqual(await ev(`[...document.querySelectorAll('${root} .status-sub')].map(h => h.querySelector('.status-name').textContent + ' ' + h.querySelector('.session-group-count').textContent)`), mobile ? ['On a task 7', 'No task 2', 'Terminals 1'] : ['Needs you 1', 'On a task 6', 'No task 2', 'Sleeping 1', 'Terminals 1'], `${width}: the headings (QA, who waits on a question, is its team's Needs you group and is not counted again under On a task, task #27984; a heading counts the agents awake, task #22328; desktop Teams folds asleep agents behind Sleeping N; the awake terminal is its own Terminals group, last, task #27669)`);
+   assert.deepEqual(await ev(mobile ? `(() => { const h = document.querySelector('${root} .session-team-group > .board-card-header'); return [h.querySelector('.session-group-count').textContent, !!h.querySelector('.team-group-icon, .team-health-btn')]; })()` : `(() => { const h = document.querySelector('${root} .desktop-team-row'); return [h.querySelector('.desktop-team-count').textContent, !!h.querySelector('.team-group-icon, .team-health-btn')]; })()`), ['11', false], `${width}: the team line is its name and count (its agents awake: 12 less the 1 asleep, task #22328)`);
    assert.equal(await ev(`!!document.querySelector('${root} .archived-summary-row')`), false, `${width}: no Archived fold in the sidebar (task #23868: the Inbox lists them)`);
    if (!mobile) { // the search hint is never cut mid-word: "Search" where "Search agents" would not fit (task #22155, 1024: "Search ager"); since Group and filter is an icon (task #22208) the box has room for the whole hint at 1024 too; the box keeps its full name for a screen reader
     await waitFor(`(() => { const i = document.getElementById('agent-search-input'), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, `${width}: the whole search hint, and it fits`);
@@ -116,7 +121,7 @@ const { setTheme } = require('./helpers/contrast');
     assert.ok(clear.fab === null || clear.last <= clear.fab, `390: scrolled to the end, the last row is above the New button ` + JSON.stringify(clear));
    } else await mouseTo(R('Writer'));
    await snap('states');
-   if (!mobile) { await mouseTo(`document.querySelector('${root} .session-team-group > .board-card-header')`); await snap('team-hover'); }
+   if (!mobile) { await mouseTo(`document.querySelector('${root} .desktop-team-row .desktop-team-line')`); await snap('team-hover'); }
    await ev(`[...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length).click(); true`);
    await waitFor(`[...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length).getAttribute('aria-expanded') === 'true'`, `${width}: Group by opens its menu`);
    await snap('groupby');

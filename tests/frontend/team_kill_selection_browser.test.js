@@ -1,4 +1,5 @@
 // #16360: the team header and Board selection follow Kill all; Escape and team actions end selection.
+// After Kill all the status answers as the server does (team_availability.go: an ended session is Archived, with its ended_session), so the Agents tab counts no one, by the Agents list's own rule (task #27884).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -18,7 +19,7 @@ const BASE = require('./test_base').BASE;
         await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await seed(ev,B);
         await ev(`(()=>{const original=fetch.bind(window),json=b=>Promise.resolve(new Response(JSON.stringify(b),{headers:{'Content-Type':'application/json'}}));window.__ended=false;window.__statusReads=0;window.fetch=(u,o={})=>{const p=new URL(String(u),location.origin).pathname;
-            if(p==='/api/board/${B}/status'){window.__statusReads++;return json({agents:['Orchestrator','Backend Dev'].map((name,i)=>({name,subscriber_id:name,session_id:'sid-'+(i+1),availability:window.__ended?'offline':'available',open_tasks:0,tasks:[]}))});}
+            if(p==='/api/board/${B}/status'){window.__statusReads++;return json({agents:['Orchestrator','Backend Dev'].map((name,i)=>({name,subscriber_id:name,session_id:'sid-'+(i+1),...(window.__ended?{availability:'archived',ended_session:{session_id:'sid-'+(i+1),agent_type:'claude'}}:{availability:'available'}),open_tasks:0,tasks:[]}))});}
             if(p==='/api/sessions/live/team/${B}/kill'&&o.method==='POST'){window.__ended=true;window.__LIVE=[];window.__m.agents={};return json({ok:true,sessions_killed:2});}
             return original(u,o);};return true;})()`);
         for (const width of [1280,390]) for (const theme of ['light','dark']) {

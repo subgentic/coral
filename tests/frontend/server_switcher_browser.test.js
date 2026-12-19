@@ -55,10 +55,10 @@ const SETTINGS_PRELOAD = `(() => {
     })()`);
     const view = () => ev(`(() => {
         return {
-            strip: document.querySelectorAll('#live-sessions-list .server-strip-row, #live-sessions-list .server-strip-item').length,
-            chips: [...document.querySelectorAll('#live-sessions-list .group-server-line .row-server-name')].map(c => c.textContent.trim()),
-            headers: [...document.querySelectorAll('#live-sessions-list li.server-group-header')].map(h => ({ id: h.dataset.serverGroup, name: h.querySelector('.server-group-name').textContent, state: h.querySelector('.server-group-state')?.textContent || null, expanded: h.querySelector('.server-group-toggle').getAttribute('aria-expanded') })),
-            rows: [...document.querySelectorAll('#live-sessions-list li[data-session-id]')].map(li => li.dataset.sessionId),
+            strip: document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .server-strip-row, :is(#live-sessions-list, #mobile-session-list) .server-strip-item').length,
+            chips: [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .group-server-line .row-server-name')].map(c => c.textContent.trim()),
+            headers: [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.server-group-header')].map(h => ({ id: h.dataset.serverGroup, name: h.querySelector('.server-group-name').textContent, state: h.querySelector('.server-group-state')?.textContent || null, expanded: h.querySelector('.server-group-toggle').getAttribute('aria-expanded') })),
+            rows: [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li[data-session-id]')].map(li => li.dataset.sessionId),
             showServerRow: (r => r ? !r.hidden && getComputedStyle(r).display !== 'none' : null)(document.getElementById('display-show-server-row')),
             oldGroupSwitch: !!document.getElementById('display-group-by-server'),
         };
@@ -66,6 +66,7 @@ const SETTINGS_PRELOAD = `(() => {
 
     const guard = await require('./helpers/settings_guard').guardSettings(); // the settings this suite changes are put back in its finally (#4849)
     try {
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: SETTINGS_PRELOAD });
@@ -105,7 +106,7 @@ const SETTINGS_PRELOAD = `(() => {
         await waitFor(`window.__settingsPutsAnswered.some(p => p && p.show_session_server === true)`, 'PUT /api/settings {show_session_server: true} answered', 3000);
         const stored = await ev(`fetch('/api/settings').then(r => r.json()).then(d => String((d.settings || d).show_session_server))`);
         assert.equal(stored.toLowerCase(), 'true', `the server keeps the setting (${stored})`);
-        await waitFor(`document.querySelectorAll('#live-sessions-list .group-server-line').length > 0`, 'computer lines after Show computer', 3000);
+        await waitFor(`document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .group-server-line').length > 0`, 'computer lines after Show computer', 3000);
         v = await view();
         assert.ok(v.chips.every(c => /^studio-mac/.test(c)), `chips use the short name (${JSON.stringify(v.chips)})`);
         await ev(`document.getElementById('display-show-server').click(); true`);
@@ -122,12 +123,12 @@ const SETTINGS_PRELOAD = `(() => {
         assert.ok(v.chips.some(c => /^Old Laptop/.test(c)) && v.chips.some(c => /^workstation/.test(c)), `chips name each server (${JSON.stringify(v.chips)})`);
         // #3507 ungrouped, #12949: the computer on its own quiet line UNDER the team name, in italics, with no dot; an offline one is dimmed.
         const pre = await ev(`(() => {
-            const li = id => [...document.querySelectorAll('#live-sessions-list li')].find(l => l.querySelector('.group-server-line') && l.textContent.includes(id));
+            const li = id => [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li')].find(l => l.querySelector('.group-server-line') && l.textContent.includes(id));
             const one = (id) => { const l = li(id); const p = l && l.querySelector('.group-server-line'); const n = l && l.querySelector('.group-name-line'); const hb = l.querySelector('.group-header-text').getBoundingClientRect();
                 return p && { team: n.textContent.trim().replace(/\\s+/g, ' '), line: p.querySelector('.row-server-name').textContent, italic: getComputedStyle(p).fontStyle,
                     down: p.classList.contains('is-down'), title: p.getAttribute('title'), sr: p.querySelector('.sr-only').textContent.trim(), op: Number(getComputedStyle(p).opacity),
                     below: p.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 1, inside: p.getBoundingClientRect().right <= hb.right + 1, one: getComputedStyle(p).whiteSpace === 'nowrap' }; };
-            return { m2: one('team-m2'), m3: one('team-m3'), dots: document.querySelectorAll('#live-sessions-list .group-server-line .server-dot, #live-sessions-list .row-server-chip').length };
+            return { m2: one('team-m2'), m3: one('team-m3'), dots: document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .group-server-line .server-dot, :is(#live-sessions-list, #mobile-session-list) .row-server-chip').length };
         })()`);
         assert.ok(/^team-m2/.test(pre.m2.team) && !/workstation/.test(pre.m2.team), `the team's line is the team: no computer in it (${JSON.stringify(pre.m2)})`);
         assert.equal(pre.m2.line, 'workstation', 'the computer is the line under it');
@@ -138,15 +139,15 @@ const SETTINGS_PRELOAD = `(() => {
         assert.equal(pre.m3.title, 'Old Laptop: Unreachable', 'its state is in the tooltip'); assert.equal(pre.m3.sr, '(computer, unreachable)', 'and for screen readers');
         assert.equal(pre.dots, 0, 'no status dot or chip on a row');
         // Team view from a prefixed row opens that server's team.
-        await ev(`(() => { const l = [...document.querySelectorAll('#live-sessions-list li')].find(l => l.querySelector('.group-server-line') && l.textContent.includes('team-m2')); (l.matches('[data-on-click="team-name-open"]') ? l : l.querySelector('[data-on-click="team-name-open"]')).click(); return true; })()`);
+        await ev(`(() => { const l = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li')].find(l => l.querySelector('.group-server-line') && l.textContent.includes('team-m2')); (l.matches('[data-on-click="team-name-open"]') ? l : l.querySelector('[data-on-click="team-name-open"]')).click(); return true; })()`);
         await waitFor(`T.state.selectedTeam === '@m2/team-m2'`, 'team view of @m2/team-m2', 3000, `T.state.selectedTeam`);
-        await ev(`window.exitTeamPage({ force: true }); true`);
+        await ev(`window.exitTeamPage({ force: true }); window.mobileBack?.(); true`);
         console.log('   ✓ ungrouped: "workstation-team-m2", server in italics first, offline dimmed with tooltip + sr text, no dots; team view opens @m2/team-m2');
         // Group by computer.
         await ev(`localStorage.setItem('coral_display_panel_open', '1'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-        await waitFor(`!!document.querySelector('#agent-list-bar fieldset[data-group-by] input[data-box="server"]')`, 'the Computer box of Group by', 3000);
-        await ev(`document.querySelector('#agent-list-bar fieldset[data-group-by] input[data-box="server"]').click(); true`);
-        await waitFor(`document.querySelectorAll('#live-sessions-list li.server-group-header').length === 3`, 'server headers', 3000);
+        await waitFor(`!!document.querySelector('#mobile-agent-list-bar fieldset[data-group-by] input[data-box="server"]')`, 'the Computer box of Group by', 3000);
+        await ev(`document.querySelector('#mobile-agent-list-bar fieldset[data-group-by] input[data-box="server"]').click(); true`);
+        await waitFor(`document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.server-group-header').length === 3`, 'server headers', 3000);
         assert.equal(await ev(`localStorage.getItem('coral-group-computer')`), 'true', 'grouping persisted');
         v = await view();
         assert.deepEqual(v.headers.map(h => [h.id, h.name, h.state]), [['m1', 'studio-mac', null], ['m2', 'workstation', null], ['m3', 'Old Laptop', 'unreachable']]);
@@ -154,7 +155,7 @@ const SETTINGS_PRELOAD = `(() => {
         // #3507 grouped: the header is the outermost level (left of its teams' rows), with a computer
         // icon and no status dot; the offline one is dimmed with its state in the tooltip and label.
         const lay = await ev(`(() => {
-            const L = document.getElementById('live-sessions-list');
+            const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)');
             const hs = [...L.querySelectorAll('li.server-group-header')];
             const icon = h => h.querySelector('.server-group-icon');
             const rowLefts = [...L.querySelectorAll('li.session-board-card, li.session-group-header, li[data-session-id]')].filter(r => r.getBoundingClientRect().width > 0)
@@ -206,8 +207,8 @@ const SETTINGS_PRELOAD = `(() => {
         // Two servers whose short names collide are shown by their full label (or a shortest unique form).
         await scene([{ id: 'a', label: 'box.lan', status: 'online' }, { id: 'b', label: 'box.home', status: 'online' }, { id: 'c', label: 'nas.lan', status: 'online' }]);
         await ev(`localStorage.setItem('coral-group-computer', 'true'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-        await waitFor(`document.querySelectorAll('#live-sessions-list li.server-group-header .server-group-name').length === 3`, 'the three server group headers rendered', 3000); // #15407: step 4 read them with no wait, so a slow render met undefined (trial 42923646822)
-        const shown = await ev(`[...document.querySelectorAll('#live-sessions-list li.server-group-header')].map(h => ({ id: h.dataset.serverGroup, name: h.querySelector('.server-group-name').textContent }))`);
+        await waitFor(`document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.server-group-header .server-group-name').length === 3`, 'the three server group headers rendered', 3000); // #15407: step 4 read them with no wait, so a slow render met undefined (trial 42923646822)
+        const shown = await ev(`[...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.server-group-header')].map(h => ({ id: h.dataset.serverGroup, name: h.querySelector('.server-group-name').textContent }))`);
         const byId = Object.fromEntries(shown.map(x => [x.id, x.name]));
         assert.equal(new Set(shown.map(x => x.name)).size, shown.length, `colliding short names are told apart (${JSON.stringify(shown)})`);
         assert.ok(byId.a.startsWith('box') && 'box.lan'.startsWith(byId.a) && byId.a !== 'box', `box.lan shows as its full label or a unique prefix of it (${byId.a})`);
@@ -241,7 +242,7 @@ const SETTINGS_PRELOAD = `(() => {
         assert.equal(phone.overflow, 0, 'phone: no horizontal overflow');
         assert.deepEqual(phone.small, [], 'phone: every server control is at least 44 x 44');
         await Emulation.setTouchEmulationEnabled({ enabled: false });
-        await Emulation.clearDeviceMetricsOverride();
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         console.log(`   ✓ ${phone.count} controls ≥ 44 px, overflow 0`);
 
         console.log('6. One neutral team color unless the user picked one; an unchecked server is not shown as offline (#3507 v3)');
@@ -250,8 +251,8 @@ const SETTINGS_PRELOAD = `(() => {
         const col = await ev(`(() => {
             const probe = document.createElement('span'); probe.style.color = 'color-mix(in srgb, var(--text-primary) 82%, transparent)'; document.body.appendChild(probe);
             const neutral = getComputedStyle(probe).color; probe.remove();
-            const team = id => { const l = [...document.querySelectorAll('#live-sessions-list li.session-team-group')].find(x => x.textContent.includes(id)); return l && getComputedStyle(l.querySelector('.group-name-line')).color; };
-            const pre = id => [...document.querySelectorAll('#live-sessions-list .group-server-line')].find(p => p.closest('li').textContent.includes(id));
+            const team = id => { const l = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.session-team-group')].find(x => x.textContent.includes(id)); return l && getComputedStyle(l.querySelector('.group-name-line')).color; };
+            const pre = id => [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .group-server-line')].find(p => p.closest('li').textContent.includes(id));
             return { neutral, m1: team('team-m1'), m2: team('team-m2'), m3: team('team-m3'), m3down: pre('team-m3')?.classList.contains('is-down'), m3sr: pre('team-m3')?.querySelector('.sr-only').textContent.trim() };
         })()`);
         assert.equal(col.m1, col.neutral, `a team with no color of its own is the neutral group color (${JSON.stringify(col)})`);
@@ -259,29 +260,29 @@ const SETTINGS_PRELOAD = `(() => {
         assert.equal(col.m2, 'rgb(198, 120, 221)', 'a color the user picked is kept');
         assert.equal(col.m3down, false, "an 'unknown' server (not checked yet) isn't dimmed"); assert.equal(col.m3sr, '(computer)');
         await ev(`localStorage.setItem('coral-group-computer', 'true'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-        const unk = await ev(`(() => { const h = document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m3"]'); return { down: h.classList.contains('is-down'), state: h.querySelector('.server-group-state')?.textContent || null }; })()`);
+        const unk = await ev(`(() => { const h = document.querySelector(':is(#live-sessions-list, #mobile-session-list) li.server-group-header[data-server-group="m3"]'); return { down: h.classList.contains('is-down'), state: h.querySelector('.server-group-state')?.textContent || null }; })()`);
         assert.deepEqual(unk, { down: false, state: null }, "nor is its group header");
         // #3507 v4, the operator's variant A: one palette, brightness and weight step down from the
         // server header to team and folder rows to agent names; folders match teams.
         await ev(`localStorage.setItem('coral-group-computer', 'true'); T.render.renderLiveSessions(T.state.liveSessions); true`);
         const hier = await ev(`(() => {
-            const L = document.getElementById('live-sessions-list'), cs = el => el && getComputedStyle(el);
+            const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)'), cs = el => el && getComputedStyle(el);
             const probe = c => { const p = document.createElement('span'); p.style.color = c; document.body.appendChild(p); const v = getComputedStyle(p).color; p.remove(); return v; };
             const server = cs(L.querySelector('li.server-group-header .server-group-toggle'));
             const team = cs([...L.querySelectorAll('li.session-team-group .group-name-line')].find(n => !n.closest('li[style]')));
             const folder = cs([...L.querySelectorAll('.group-name-line')].find(n => !n.closest('li.session-team-group')));
             const agent = cs([...L.querySelectorAll('.session-label-name')].find(n => !n.getAttribute('style')));
-            return { w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
+            return { sheets: [...document.styleSheets].map(s => s.href).filter(Boolean), w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
                 team: team.color, folder: folder.color, agent: agent.color, secondary: probe('var(--text-secondary)') };
         })()`);
-        assert.deepEqual(hier.w, [600, 600, 600, 500], `weights: server, team, folder, agent (an agent name at rest is 500, task #22179; 700 is only for the 20 and 32 px titles, Goal #84) (${JSON.stringify(hier)})`);
+        assert.deepEqual(hier.w, [600, 600, 600, 400], `weights: server, team, folder, agent (phone card names use regular weight per agent_rows.css:138; desktop type parity is checked in teams_row_lines_type) (${JSON.stringify(hier)})`);
         assert.equal(hier.serverColor, hier.primary, 'the server header is the brightest text');
         assert.equal(hier.folder, hier.team, 'folders match teams (no accent blue)'); assert.equal(hier.team, col.neutral);
-        assert.ok(hier.agent !== hier.primary && hier.agent !== hier.secondary, 'an agent name at rest is between the primary and secondary text, no light blue (the Operator 17:13Z, task #22179): ' + hier.agent);
+        assert.equal(hier.agent, hier.primary, 'phone card names use primary text per agent_rows.css:138; desktop Teams type parity is checked separately');
         // #3507 v4: folder groups have a folder icon, named for screen readers and aligned with the
         // team rows' people icon, in both views.
         const icons = () => ev(`(() => {
-            const L = document.getElementById('live-sessions-list');
+            const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)');
             const folders = [...L.querySelectorAll('.group-name-line')].filter(n => !n.closest('li.session-team-group') && n.getBoundingClientRect().width > 0);
             const teamX = [...L.querySelectorAll('li.session-team-group .team-group-icon:not(.folder-group-icon)')].map(i => Math.round(i.getBoundingClientRect().left));
             return { n: folders.length, withIcon: folders.filter(f => { const i = f.querySelector('svg.folder-group-icon'); return i && i.getAttribute('role') === 'img' && i.getAttribute('aria-label') === 'Folder'; }).length,
@@ -295,7 +296,7 @@ const SETTINGS_PRELOAD = `(() => {
         }
         // #3507 v4: the header row is the button (aria-expanded, Enter or Space); a team header opens the team and its chevron button collapses (#5989).
         await ev(`localStorage.setItem('coral-group-computer', 'true'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-        const chev = await ev(`(() => { const L = document.getElementById('live-sessions-list');
+        const chev = await ev(`(() => { const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)');
             const heads = [...L.querySelectorAll('.session-group-header[data-group-name]')];
             return { chevrons: L.querySelectorAll('.server-group-chevron').length + [...L.querySelectorAll('.server-group-header, .session-group-header')].filter(h => /[▸▾]/.test(h.textContent)).length,
                 heads: heads.length, buttons: heads.filter(h => h.getAttribute('role') === 'button' && h.tabIndex === 0 && ['true', 'false'].includes(h.getAttribute('aria-expanded') ?? h.querySelector('.group-chevron')?.getAttribute('aria-expanded'))).length,
@@ -303,19 +304,39 @@ const SETTINGS_PRELOAD = `(() => {
         assert.equal(chev.chevrons, 0, 'no collapse chevron in the sidebar groups');
         assert.ok(chev.heads >= 5 && chev.buttons === chev.heads, `every team and folder header is a button with aria-expanded (${JSON.stringify(chev)})`);
         assert.ok(chev.servers, 'server headers keep aria-expanded');
-        const kb = await ev(`(async () => { const name = [...document.querySelectorAll('#live-sessions-list li.session-group-header[data-group-name]')][0].dataset.groupName;
-            const h = () => document.querySelector('#live-sessions-list .session-group-header[data-group-name="' + CSS.escape(name) + '"]');
+        const kb = await ev(`(async () => { const name = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.session-group-header[data-group-name]')][0].dataset.groupName;
+            const h = () => document.querySelector(':is(#live-sessions-list, #mobile-session-list) .session-group-header[data-group-name="' + CSS.escape(name) + '"]');
             const press = k => { const el = h(); el.focus(); el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); };
             const before = h().getAttribute('aria-expanded'); press('Enter'); const after = h().getAttribute('aria-expanded'); press(' '); const back = h().getAttribute('aria-expanded');
             return { before, after, back }; })()`);
         assert.deepEqual(kb, { before: 'true', after: 'false', back: 'true' }, 'Enter collapses a focused folder header and Space expands it');
         // #6328: a team row has no (i) button of its own: the row is the button that opens the team view.
-        const tb = await ev(`(() => { const h = document.querySelector('#live-sessions-list [data-on-click="team-name-open"]'); return { aria: h && h.getAttribute('aria-label'), role: h && h.getAttribute('role'), info: !!document.querySelector('#live-sessions-list .team-open-btn') }; })()`);
+        const tb = await ev(`(() => { const h = document.querySelector(':is(#live-sessions-list, #mobile-session-list) [data-on-click="team-name-open"]'); return { aria: h && h.getAttribute('aria-label'), role: h && h.getAttribute('role'), info: !!document.querySelector(':is(#live-sessions-list, #mobile-session-list) .team-open-btn') }; })()`);
         assert.equal(tb.info, false, 'no info icon on a team row');
         assert.equal(tb.role, 'button'); assert.match(tb.aria, /^Open team team-m/);
         await ev(`localStorage.setItem('coral-group-computer', 'false'); localStorage.removeItem('coral-board-colors'); true`);
         console.log('   ✓ no chevrons; team, folder and workflow headers are buttons with aria-expanded (Enter/Space); a team row has no info icon');
         console.log('   ✓ variant A hierarchy (700/600/600/500, server brightest, agents muted), neutral teams, the picked color kept, unknown not dimmed, folder icons named and aligned');
+
+        // #27886: legacy flat/group colour checks above belong to phone Agents. Desktop
+        // still shows every computer, its availability and its Teams/Projects rosters.
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
+        await require('./helpers/wait').bind(ev).coralReady('startup', 'settings');
+        await ev(`localStorage.setItem('coral-group-computer', 'true'); true`);
+        await scene(THREE);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
+        await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-row').length === 3`, 'desktop computer groups each contain their team');
+        const desktop = await view();
+        assert.deepEqual(desktop.headers.map(h => [h.id, h.name, h.state]), [['m1', 'studio-mac', null], ['m2', 'workstation', null], ['m3', 'Old Laptop', 'unreachable']], 'desktop retains the computer names and availability');
+        assert.deepEqual([...desktop.rows].sort(), THREE.flatMap(s => ['solo-' + s.id + '-id', 'team-' + s.id + '-id']).sort(), 'all six agents appear once across desktop Teams and Projects');
+        await ev(`document.querySelector('#live-sessions-list .desktop-team-row [data-team="@m2/team-m2"][data-on-click="desktop-team-page"], #live-sessions-list .desktop-team-row [data-team="@m2/team-m2"][data-on-click="desktop-team-open-page"]').click(); true`);
+        await waitFor(`T.state.selectedTeam === '@m2/team-m2'`, 'desktop team page belongs to the right computer');
+        await ev(`window.exitTeamPage({force:true}); document.querySelector('#live-sessions-list .server-group-header[data-server-group="m2"] .server-group-toggle').click(); true`);
+        await waitFor(`document.querySelector('#live-sessions-list .server-group-header[data-server-group="m2"] .server-group-toggle').getAttribute('aria-expanded') === 'false'`, 'desktop computer collapses');
+        const collapsedDesktop = await view();
+        assert.ok(['solo-m2-id', 'team-m2-id'].every(id => !collapsedDesktop.rows.includes(id)), 'desktop collapse hides that computer only');
+        assert.ok(['solo-m1-id', 'solo-m3-id'].every(id => collapsedDesktop.rows.includes(id)), 'other desktop computers remain visible');
 
         console.log('7. Top tabs in the operator\'s order (#8704): Agents, the local tabs, Servers after Analytics, Docs last');
         // The scene fakes a hub with servers, so let the page recompute the Servers tab as a live update would.

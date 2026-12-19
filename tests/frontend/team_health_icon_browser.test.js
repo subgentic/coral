@@ -26,7 +26,7 @@ const { coralReady } = require('./helpers/wait');
         ...(on === undefined ? {} : { team_health_on: on }) }));
     const render = (on, board) => ev(`import(${MOD} + 'render.js').then(async r => { const { state } = await import(${MOD} + 'state.js');
         state.liveSessions = ${JSON.stringify(rows(on, board))}; r.flushLiveSessionsRender(); r.renderLiveSessions(state.liveSessions); return true; })`);
-    const icon = () => ev(`(() => { const b = document.querySelector('.team-health-item'); if (!b) return null; return { name: b.textContent.trim(), action: b.dataset.onClick, board: b.dataset.board, inMenu: !!b.closest('.board-card-header .sidebar-kebab-menu') }; })()`);
+    const icon = () => ev(`(() => { const b = document.querySelector('.team-health-item'); if (!b) return null; return { name: b.textContent.trim(), action: b.dataset.onClick, board: b.dataset.board, inMenu: !!b.closest('.board-card-header .sidebar-kebab-menu, .desktop-team-row .sidebar-kebab-menu') }; })()`);
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
@@ -54,7 +54,7 @@ const { coralReady } = require('./helpers/wait');
 
             // A long team name ends in an ellipsis, with the whole name as its title, and nothing in the header wraps or leaves it.
             await render(true, LONG);
-            const long = await ev(`(() => { const t = document.querySelector('.group-name-text'); const hdr = document.querySelector('.session-team-group .board-card-header'); const hb = hdr.getBoundingClientRect(); const btn = hdr.querySelector('.group-kebab').getBoundingClientRect();
+            const long = await ev(`(() => { const d = !!document.querySelector('.desktop-team-row'); const t = document.querySelector(d ? '.desktop-team-toggle strong' : '.group-name-text'); const hdr = document.querySelector(d ? '.desktop-team-row .desktop-team-line1' : '.session-team-group .board-card-header'); /* #27886: the desktop list is Teams */ const hb = hdr.getBoundingClientRect(); const btn = hdr.querySelector('.group-kebab').getBoundingClientRect();
                 const cs = getComputedStyle(t); return { title: t.getAttribute('title'), truncated: t.scrollWidth > t.clientWidth, ellipsis: cs.textOverflow, nowrap: cs.whiteSpace, oneLine: t.getBoundingClientRect().height < 28, hdrH: Math.round(hb.height), btnInside: btn.right <= hb.right + 1 && btn.left >= hb.left }; })()`);
             assert.equal(long.title, LONG, `${dev}: the whole name is the title`);
             assert.ok(long.truncated && long.ellipsis === 'ellipsis' && long.nowrap === 'nowrap' && long.oneLine, `${dev}: the long name is cut with an ellipsis on one line ${JSON.stringify(long)}`);
@@ -121,7 +121,7 @@ const { coralReady } = require('./helpers/wait');
         await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
         await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
         await waitFor(`!document.querySelector('.team-settings-modal')`, 'health settings closed');
-        assert.equal(await ev(`!!document.activeElement.closest('.session-team-group > .board-card-header')`), true, 'closing settings puts the focus back on the team line');
+        assert.equal(await ev(`!!document.activeElement.closest('.session-team-group > .board-card-header, .desktop-team-row .desktop-team-line')`), true, 'closing settings puts the focus back on the team line');
 
         // The Agent Team dialog's step 3 has the Health check tab (#7407, the design): the switch is on, and a launch sends health_monitor only when it is unticked (false).
         await ev(`(async () => { window.__launches = []; const real = window.fetch; const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } }));

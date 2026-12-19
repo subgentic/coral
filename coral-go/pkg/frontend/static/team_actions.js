@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { registerDialog } from './modal_chrome.js';
 import { sessionFolderKey, keyLabel, splitKey, inTeam, teamFetch } from './server_base.js';
 import { browserLocal } from './safe_storage.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { launchBlockedReason } from './hub_access.js';
 import { copyText, showToast, escapeHtml } from './utils.js';
@@ -19,7 +20,8 @@ import { importOnce } from './import_once.js';
 // Archived section, and with Group by Team on, workflow-run agents in their
 // workflow group. A search narrows the group as it does in the list.
 function _groupMembers(groupName) {
-    const byTeam = browserLocal.get('coral-group-by-team') !== 'false';
+    // Desktop always keeps Teams, workflows and Projects separate (#27886): Stop all on a Projects folder must never kill hidden team or workflow members even if a stale coral-group-by-team=false remains in storage.
+    const byTeam = (!isPhoneLayout() && !document.body.classList.contains('popout-mode')) || browserLocal.get('coral-group-by-team') !== 'false';
     const shown = state.liveSessions.filter(s => !s.archived && (!byTeam || !s.board_project) && _passesFilters(s));
     if (groupName.startsWith('wf:')) {
         const wf = groupName.slice(3);

@@ -1,5 +1,5 @@
 // Task #27115 (Operator: "Hard to tell which one is selected"): the Agents | Teams view buttons differed only by a slightly darker border. The selected one is filled: its fill is 3:1 or better
-// against what the other button shows and its label 4.5:1 on that fill, dark and light, at 1280 and 390; in forced colours it alone has the Highlight edge. aria-pressed says which.
+// against what the other button shows and its label 4.5:1 on that fill, dark and light, on the phone at 390; in forced colours it alone has the Highlight edge. aria-pressed says which.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,8 +14,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name + '.png'), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true]]) {
-            const BUTTONS = mobile ? `[...document.querySelectorAll('#mobile-agent-list .phone-teams-toggle button')]` : `[...document.querySelectorAll('#display-panel [data-desktop-view]')]`;
+        for (const [width, height, mobile] of [[390, 844, true]]) {
+            const BUTTONS = `[...document.querySelectorAll('#mobile-agent-list .phone-teams-toggle button')]`;
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -56,6 +56,6 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await client.Emulation.setEmulatedMedia({ features: [] });
         }
         assert.deepEqual(problems, [], problems.join('\n'));
-        console.log('PASS the selected view button is filled and readable, dark, light and forced colours, at 1280 and 390');
+        console.log('PASS the selected view button is filled and readable, dark, light and forced colours, on the phone at 390');
     } finally { await client.close(); }
 })().catch(e => { console.error(e.message || e); process.exit(1); });

@@ -88,7 +88,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         const idB = another && another.board_project;
         check('"Create another" starts a new board with that label', !!another && /^b-/.test(idB) && idB !== idA && another.board_label === NAME, JSON.stringify(another && { board: idB, label: another.board_label }));
         await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'api.js'); await m.loadLiveSessions(); return true; })()`);
-        const headerText = id => `[...document.querySelectorAll('#live-sessions-list .session-group-header')].filter(h => h.dataset.groupName === ${JSON.stringify('')} + ${JSON.stringify(id)}).map(h => h.querySelector('.group-name-line') ? h.querySelector('.group-name-line').textContent.trim() : h.textContent.trim())[0] || null`;
+        const headerText = id => `[...document.querySelectorAll('#live-sessions-list .desktop-team-toggle')].filter(h => h.dataset.team === ${JSON.stringify(id)}).map(h => h.querySelector('strong')?.textContent.trim())[0] || null`;
         await until(`!!(${headerText(idA)}) && !!(${headerText(idB)})`, 'both team groups');
         const hA = await ev(headerText(idA)), hB = await ev(headerText(idB));
         check('the agent list shows each board by its label, told apart by a short id',

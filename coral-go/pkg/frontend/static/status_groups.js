@@ -138,7 +138,7 @@ const SPLIT = [['on', 'On a task'], ['no', 'No task']];
 const ROW_END = /\s*<\/div>\s*<div class="session-tooltip">/; // the end of a row's info column: a second line goes before it (a function replacer: a $& in a title or a question is text)
 /** The startup trust question is the row's second line, where a task line sits (task #22179: task #22105 dropped it with the hidden preview line). Here, not in session_rows.js: this module loads lazily (start JS net zero). */
 const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, m => `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>` + m) : html);
-function withTaskLine(html, s) {
+export function withTaskLine(html, s) {
     if (!hasTask(s) || !isRowLineShown('task')) return html; // Show task (task #22337): the line is the box's, in every grouping; the Task box only splits
     importOnce('./chat_ref_preview.js').catch(() => {}); // the chat's task preview card, on hover and keyboard focus (task #23893)
     // A pending task is not the agent's state: its working/question signal wins (#27972).
@@ -148,16 +148,17 @@ function withTaskLine(html, s) {
 }
 /** A pinned agent's row (task #23895): the shared row with a small pin mark after its name; it stays under the orchestrator whatever its status, so it has no status heading of its own. */
 const PIN_MARK = '<svg class="row-pin-mark" role="img" aria-label="Pinned" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><title>Pinned</title><path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg>';
-const pinMark = html => html.replace('<span class="session-name-spacer"></span>', () => `${PIN_MARK}<span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
+const pinMark = (html, s) => html.replace('<span class="session-name-spacer"></span>', () => `<button type="button" class="row-pin-action" data-on-click="agent-pin" data-session-id="${escapeAttr(s.session_id)}" aria-label="${escapeAttr('Unpin ' + (s.display_name || s.name))}" title="Unpin">${PIN_MARK}</button><span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
-const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
+/** where: the team's name, so a heading says which team it is in ("On a task 2 in atlas-team"), as its Sleeping heading does (task #27817, beta report M6: two open teams read alike). */
+const subHead = (key, label, n, folded, where = '') => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"${where ? ` aria-label="${escapeAttr(label + ' ' + Number(n) + ' in ' + where)}"` : ''}><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
 /** The agent open in the main pane (task #26402): its row is drawn whatever folds it (a group, the workers, the sleeping line, its team), so an agent reached by a jump (search, a link, the URL) is always in the list. */
 export const openId = () => (state.currentSession && state.currentSession.type === 'live' && !state.selectedTeam && !state.atWelcome ? state.currentSession.session_id : null);
 const isOpen = s => !!s && s.session_id === openId();
 /** The Task box inside one scope (a team, a computer, the whole list): On a task, then No task, each with its rows. rows(list) draws agents as that scope always does.
  *  asleep(list), a team's: its asleep members leave the groups and are drawn after them as the team draws them without the Task box (rows up to three, then "N sleeping agents"), so a team
  *  with both groups folded still shows them (task #26402); without it (the whole list, a computer) they stay in their group, last (#22105). A folded group still draws the open agent's row. */
-function taskSplit(list, scope, rows, asleep = null) {
+function taskSplit(list, scope, rows, asleep = null, where = '') {
     groupByStyles();
     const last = l => [...l.filter(s => !s.sleeping), ...l.filter(s => s.sleeping)];
     const own = asleep ? list.filter(inView) : list, napping = asleep ? list.filter(s => !inView(s)) : [];
@@ -166,7 +167,7 @@ function taskSplit(list, scope, rows, asleep = null) {
     for (const [k, label] of SPLIT) {
         if (!by[k].length) continue;
         const key = `t:${scope}:${k}`, folded = isFolded(key), drawn = folded ? by[k].filter(isOpen) : by[k];
-        html += subHead(key, label, by[k].filter(inView).length, folded) + (drawn.length ? rows(drawn).replace(/<li /g, '<li data-in="1" ') : '');
+        html += subHead(key, label, by[k].filter(inView).length, folded, where) + (drawn.length ? rows(drawn).replace(/<li /g, '<li data-in="1" ') : '');
     }
     return html + (napping.length ? asleep(napping) : '');
 }
@@ -210,7 +211,7 @@ export function lay(regular, archived, renderRow, wrap) {
     if (g.team) return null;
     const all = [...regular, ...archived.filter(doneToday)];
     const rows = list => list.map(s => withTaskLine(rowHtml(s, renderRow), s)).join('');
-    const pinnedRows = list => list.map(s => pinMark(withTaskLine(rowHtml(s, renderRow), s))).join('').replace(/<li /g, '<li data-in="1" '); // task #23895: the pinned agents follow the orchestrators, in the order they were pinned
+    const pinnedRows = list => list.map(s => pinMark(withTaskLine(rowHtml(s, renderRow), s), s)).join('').replace(/<li /g, '<li data-in="1" '); // task #23895: the pinned agents follow the orchestrators, in the order they were pinned
     const view = own => { if (!g.task) return renderStatusGroups(own, renderRow); const pins = own.filter(s => !isOrch(s) && !s.archived && isPinned(s)).sort((a, b) => pinnedIds(sessionTeamKey(a)).indexOf(a.session_id) - pinnedIds(sessionTeamKey(b)).indexOf(b.session_id)); return rows(own.filter(isOrch)) + pinnedRows(pins) + taskSplit(own.filter(s => !isOrch(s) && !pins.includes(s)).sort((a, b) => age(a) - age(b)), '*', rows); }; // the Task box without Team: the orchestrators are the first rows of the list (or of their computer), above the split and in neither group
     return { h: wrap(all, view), a: archived.filter(s => !doneToday(s)) };
 }
@@ -224,14 +225,15 @@ const eachRow = (html, list, f) => { const by = new Map(list.map(s => [escapeAtt
 const isOrch = s => /orchestrator/i.test(s.display_name || s.board_job_title || '');
 /** Plain terminals (task #27669) are not agents: they leave On a task / No task / Sleeping and are their own Terminals group, last. An asleep or archived one (its shell is gone; Coral never sleeps a terminal) is not listed. */
 export const isTerminal = s => s?.agent_type === 'terminal';
-export function terminalGroup(list, scope, rows) {
+/** where: the team's name, given only by the Teams view (desktop_teams.js), so its headings name their team for a screen reader (task #27817, M6); the Agents view's headings stay as they were. */
+export function terminalGroup(list, scope, rows, where = '') {
     const t = list.filter(s => isTerminal(s) && !s.sleeping && !s.archived);
     if (!t.length) return '';
     const key = `t:${scope}:term`, folded = isFolded(key), drawn = folded ? t.filter(isOpen) : t;
-    return subHead(key, 'Terminals', t.length, folded) + (drawn.length ? rows(drawn).replace(/<li /g, '<li data-in="1" ') : '');
+    return subHead(key, 'Terminals', t.length, folded, where) + (drawn.length ? rows(drawn).replace(/<li /g, '<li data-in="1" ') : '');
 }
-export function teamList(saved, board, drawList, row) {
-    if (saved.some(isTerminal)) { const agents = saved.filter(s => !isTerminal(s)); return (agents.length ? teamList(agents, board, drawList, row) : '') + terminalGroup(saved, board, l => l.map(row).join('')); }
+export function teamList(saved, board, drawList, row, where = '') {
+    if (saved.some(isTerminal)) { const agents = saved.filter(s => !isTerminal(s)); return (agents.length ? teamList(agents, board, drawList, row, where) : '') + terminalGroup(saved, board, l => l.map(row).join(''), where); }
     // a folded "N sleeping agents" line (more than three asleep, session_rows.js) keeps the open agent's row under it (task #26402): one reached by a jump is in the list
     const drawRows = l => { const nap = l.filter(s => !inView(s)), o = nap.find(isOpen); return drawList(l) + (o && nap.length > 3 && read(`coral-sleeping-expanded:${board}`, '') !== 'true' ? drawList([o]) : ''); };
     const task = groupBy().task, draw = l => eachRow(drawRows(l), l, (h, s) => withTaskLine(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line
@@ -240,10 +242,10 @@ export function teamList(saved, board, drawList, row) {
     // Pinned agents (task #23895): right under the orchestrator, above every group, in the order they were pinned, whatever their status (asleep ones too; an archived one is not in this list).
     const pinned = isOrch(orch) ? pinnedIds(sessionTeamKey(orch)).map(id => others.find(s => s.session_id === id && !s.archived)).filter(Boolean) : [];
     const rest = pinned.length ? others.filter(s => !pinned.includes(s)) : others, all = [orch, ...pinned, ...rest];
-    const drawPinned = () => { const h = pinned.map(s => pinMark(withTaskLine(startupLine(row(s), s), s))).join(''); return task ? h.replace(/<li /g, '<li data-in="1" ') : h; }; // each pinned agent is its own row, an asleep one too (it is not folded into a sleeping line)
+    const drawPinned = () => { const h = pinned.map(s => pinMark(withTaskLine(startupLine(row(s), s), s), s)).join(''); return task ? h.replace(/<li /g, '<li data-in="1" ') : h; }; // each pinned agent is its own row, an asleep one too (it is not folded into a sleeping line)
     const workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
     revealOpen();
-    const split = list => taskSplit(list, board, draw, draw); // the Task box: the team's awake workers split On a task / No task, its asleep ones after them (task #26402)
+    const split = list => taskSplit(list, board, draw, draw, where); // the Task box: the team's awake workers split On a task / No task, its asleep ones after them (task #26402)
     const openRow = () => { const o = rest.find(isOpen); return o ? draw([o]) : ''; }; // folded workers keep the open agent's row (task #26402)
     if (task && !isOrch(orch)) return split(saved);
     if (!task && (!isOrch(orch) || workers.length < WORKERS_MIN)) return pinned.length ? draw([orch]) + drawPinned() + draw(rest) : draw(all);
@@ -281,8 +283,8 @@ export function renderTeams(rows) { return loadedModule('./desktop_teams.js')?.s
 
 // Task #27081: a team that sleeps above the row being read takes its rows out and the list does not scroll, so every row below jumped (469 px on a phone). A redraw of the list takes a hold first
 // (lay below, and desktop_teams.js) and lets it put the row back. The row is the one under a resting mouse; with none, the list moves as most rows on screen moved, so one team re-sorting to the top does not take the list with it.
-const HELD = '.session-group-item[data-session-id],.board-card-header[data-group-name],.desktop-team-line>[data-team]';
-const heldRows = list => [...list.querySelectorAll(HELD)].filter(r => r.getClientRects().length).map(r => [r.dataset.sessionId ?? r.dataset.groupName ?? r.dataset.team, r.getBoundingClientRect().top, r]);
+const HELD = '.session-group-item[data-session-id],.board-card-header[data-group-name],.desktop-team-row';
+const heldRows = list => [...list.querySelectorAll(HELD)].filter(r => r.getClientRects().length).map(r => [r.dataset.sessionId ?? r.dataset.groupName ?? r.querySelector('[data-team]')?.dataset.team, r.getBoundingClientRect().top, r]);
 export function hold(list) {
     if (/^(click|key|change|input|pointer|mouse|touch)/.test(window.event?.type)) return null; // a person's own expand, filter or view change: what they acted on stays where it is, the rows below are what moves
     let box = list;

@@ -42,7 +42,7 @@ const { BASE } = require('./test_base');
                 return true;
             })()`);
             const root = mobile ? '.phone-team-agents' : '.desktop-team-agents';
-            const toggle = mobile ? '.phone-team-row' : '.desktop-team-toggle';
+            const toggle = mobile ? '.phone-team-row' : '.desktop-team-fold';
             const sleepToggle = mobile ? '.phone-team-agents-asleep' : '.sleeping-summary-row button';
             await waitFor(`!!document.querySelector('${toggle}')`, 'team header', 8000);
             if (!await ev(`!!document.querySelector('${root}')`)) await ev(`document.querySelector('${toggle}').click(); true`);

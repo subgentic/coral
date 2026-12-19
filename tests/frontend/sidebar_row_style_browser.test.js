@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { coralReady } = require('./helpers/wait');
 
 const uid = n => '0000' + String(n).padStart(4, '0') + '-0000-4000-8000-000000000000';
@@ -24,6 +25,7 @@ const SESSIONS = Array.from({ length: 4 }, (_, i) => { const n = i + 1; return {
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             localStorage.clear(); state.hub = false; window.__T = { ws, render, state };
             ws.handleCoralMessage({ type: 'coral_update', servers: [], sessions: ${JSON.stringify(SESSIONS)} }); render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions); return true; })()`);
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams; open its rosters to see the agents
         await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item').length >= 3`, 'the agents', 8000);
         // the colour a token resolves to, as the page computes it (rgb), and a row's label look
         const tok = name => ev(`(() => { const i = document.createElement('i'); i.style.color = 'var(${name})'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; })()`);
@@ -46,16 +48,17 @@ const SESSIONS = Array.from({ length: 4 }, (_, i) => { const n = i + 1; return {
                 const rest = await look(l.row, l.label, l.rest), cur = await look(l.row, l.label, name === 'Agents' ? 'e => e.classList.contains("active")' : l.cur);
                 const at = `${theme} ${name}: `;
                 const ok = (cond, what) => { if (!cond) failures.push(at + what); };
-                if (name === 'Agents') ok(rest && rest.size === '14px' && rest.weight === '500' && rest.color !== primary, 'an agent row at rest is 14px/500, quieter than the primary colour (the Operator 17:13Z, task #22179: the bright names drew too much attention): ' + JSON.stringify(rest) + ' wanted ' + primary);
+                const px = name === 'Agents' ? '13px' : '14px'; // #27886: the Teams list's agent rows are 13px and its team names 13.5px (the approved Calm Tree list, #27667)
+                if (name === 'Agents') ok(rest && rest.size === px && rest.weight === '500' && rest.color !== primary, 'an agent row at rest is 14px/500, quieter than the primary colour (the Operator 17:13Z, task #22179: the bright names drew too much attention): ' + JSON.stringify(rest) + ' wanted ' + primary);
                 else ok(rest && rest.size === '14px' && rest.weight === '400' && rest.color === secondary, 'a row at rest is 14px/400 in the secondary colour: ' + JSON.stringify(rest) + ' wanted ' + secondary);
-                ok(cur && cur.size === '14px' && cur.weight === '600' && cur.color === primary, 'the current row is 14px/600 in the primary colour: ' + JSON.stringify(cur) + ' wanted ' + primary);
+                ok(cur && cur.size === px && cur.weight === '600' && cur.color === primary, 'the current row is 14px/600 in the primary colour: ' + JSON.stringify(cur) + ' wanted ' + primary);
                 const rowH = name === 'Agents' ? 33 : 36; // the agent list's one-line row is the mock's: 6 + a 21 px name + 6 (#22105); an agent row is measured less its model line (Show model is on by default, #14977, and an agent with no model on record shows its provider there, task #22337; mock v2 draws no model line)
                 ok(rest && rest.h === rowH && cur && cur.h === rowH, `rows are ${rowH} px: ` + JSON.stringify([rest && rest.h, cur && cur.h]));
                 if (name === 'Agents') {
                     const w = await look(l.row, l.label, 'e => e.classList.contains("needs-attention")');
-                    ok(w && w.weight === '600' && w.color === primary && w.size === '14px', 'a row that needs input stands out: 14px/600 in the primary colour, with its amber mark (task #22179): ' + JSON.stringify(w));
-                    const head = await ev(`(() => { const e = [...document.querySelectorAll('#live-sessions-list .board-card-header .group-name-text')].find(x => x.getClientRects().length); const c = e && getComputedStyle(e); return c && { size: c.fontSize, weight: c.fontWeight }; })()`);
-                    ok(head && head.size === '14px' && head.weight === '600', 'the team heading is 14px/600: ' + JSON.stringify(head));
+                    ok(w && w.weight === '600' && w.color === primary && w.size === px, 'a row that needs input stands out: 14px/600 in the primary colour, with its amber mark (task #22179): ' + JSON.stringify(w));
+                    const head = await ev(`(() => { const e = [...document.querySelectorAll('#live-sessions-list .desktop-team-toggle strong')].find(x => x.getClientRects().length); const c = e && getComputedStyle(e); return c && { size: c.fontSize, weight: c.fontWeight }; })()`);
+                    ok(head && head.size === '13.5px' && head.weight === '600', 'the team heading is 13.5px/600: ' + JSON.stringify(head));
                 }
                 await shot(`sidebar-${name.toLowerCase()}-${theme}`);
             }

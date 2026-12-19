@@ -41,7 +41,7 @@ const BASE = require('./test_base').BASE;
                 measurements.push({ viewport: width, ...v });
                 await shot('1280-expanded-counts');
                 if (v.clipped) problems.push('1280: desktop counts are clipped: ' + JSON.stringify(v));
-                if (v.count !== '6' || !/1 needs you.*4 working/.test(v.text)) problems.push('1280: wrong counts: ' + JSON.stringify(v));
+                if (v.count !== '6' || !/1 needs you.*4 on a task/.test(v.text)) problems.push('1280: wrong counts: ' + JSON.stringify(v));
                 // #27004: Teams puts the count after Sleeping. The fifth sleeping member is archived.
                 if (v.fold !== 'Sleeping 4' || v.archived) problems.push('1280: Sleeping heading/archived exclusion: ' + JSON.stringify(v));
                 await ev(`(() => { const m = window.__m; for (let n = 0; n < 22; n++) m.add('Filler ' + n, 'F', 2, { board_project: 'aaa-filler', sleeping: false, board_is_orchestrator: n === 0 }); T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); document.querySelector('[data-on-click="desktop-team-fold"][data-team="aaa-filler"]').click(); document.querySelector('[data-on-click="desktop-team-fold"][data-team="atlas"]').click(); return true; })()`);
@@ -56,7 +56,8 @@ const BASE = require('./test_base').BASE;
                 await shot('390-team-counts');
                 await ev(`(() => { const r = document.querySelector('.phone-team-row'); if (r.getAttribute('aria-expanded') !== 'true') r.click(); return true; })()`);
                 await waitFor(`!!document.querySelector('.phone-team-agents .phone-team-sheet-agent')`, 'the name opens the agents');
-                await ev(`document.querySelector('.phone-team-agents .phone-team-sheet-agent').click(); true`);
+                // the Needs you group comes first (task #27984), so the first row is not the Orchestrator: open the Orchestrator, whose chat carries the team identity
+                await ev(`[...document.querySelectorAll('.phone-team-agents .phone-team-sheet-agent')].find(b => /Orchestrator/.test(b.textContent)).click(); true`);
                 await waitFor(`!!document.querySelector('#phone-team-chat-identity')?.getClientRects().length`, 'phone team identity'); await ev(framesJs(4));
                 const v = await ev(`(() => { const e = document.querySelector('#phone-team-chat-identity strong'), b = e.getBoundingClientRect(); return { name: e.textContent, width: b.width, clipped: e.scrollWidth > e.clientWidth + 1, counts: document.querySelector('#phone-team-chat-identity small').textContent, sideways: document.documentElement.scrollWidth > innerWidth }; })()`);
                 measurements.push({ viewport: width, ...v });

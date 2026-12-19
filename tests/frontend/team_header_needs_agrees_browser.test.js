@@ -14,11 +14,13 @@ const TEAM = 'needs-agree-' + Date.now().toString(36);
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 820, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-        await installTP(ev); await seed(ev, TEAM);
+        await installTP(ev);
+        // #27886: the desktop sidebar's Teams list reads the team's count as soon as it exists and keeps it 30 s: the stub goes in before the team is made
         await ev(`globalThis.__coralAttentionGraceMs = 0; { const real = window.fetch; window.fetch = (u, o = {}) => { const url = new URL(String(u), location.href), p = url.pathname, json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
             if (p === '/api/board/${TEAM}/status') return json({ agents: [1, 2].map(i => ({ session_id: 'sid-' + i, subscriber_id: 'Agent ' + i, name: 'Agent ' + i, availability: 'needs_input' })).concat(window.__endedHolder ? [{ subscriber_id: 'Gone One', name: 'Gone One', availability: 'offline', available: false, reason: 'No registered local session', tasks: [], open_tasks: 1 }] : []) });
             if (p === '/api/team-artifacts') return json({ total: 1, items: [], partial: false, truncated: false, failed_boards: [] });
             return real(u, o); }; } true`);
+        await seed(ev, TEAM);
         await openTeam(ev, waitFor, TEAM);
         await waitFor(`(document.querySelector('#team-tab-needs .team-tab-count') || {}).textContent === '1'`, 'the Needs you tab says 1', 10000);
         await waitFor(`/attention/.test((document.getElementById('team-page-status') || {}).textContent || '')`, 'the header says how many need attention', 10000);

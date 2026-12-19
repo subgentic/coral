@@ -3,6 +3,7 @@
 // moving away, and when the task line is really gone. Drives Chrome over CDP (agent_view_harness); run_cdp_suites.mjs finds it by its name.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
@@ -31,6 +32,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             for (let i = 0; i < 40; i++) { const p = document.createElement('div'); p.textContent = 'agent output line ' + (i + 1); chat.append(p); }
             document.body.append(chat); return true;
         })()`);
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the roster
         await waitFor(`!!${link}`, 'the sidebar task line is drawn', 5000);
         await waitFor(`performance.getEntriesByType('resource').some(e => /chat_ref_preview\\.css/.test(e.name))`, 'the card is loaded with the task line', 5000);
 
@@ -55,6 +57,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
         assert.equal(await ev(`${link}.getAttribute('aria-expanded')`), 'true', 'the card belongs to the new link');
         assert.equal(await ev(`${link}.getAttribute('aria-controls')`), 'chat-ref-preview', 'the new link controls the card');
 
+        // 3b. The card kept its place while the pointer was on it (task #27984: a row moving into Needs you moved its link); once the pointer leaves, it sits at the new link.
+        await mouse(1000, 700);
+        const sits = await ev(`(() => { const c = document.querySelector('.ref-preview')?.getBoundingClientRect(), l = ${link}.getBoundingClientRect(); return c ? { c: [c.top, c.bottom].map(Math.round), l: [l.top, l.bottom].map(Math.round) } : null; })()`);
+        assert.ok(sits && (Math.abs(sits.c[0] - (sits.l[1] + 10)) <= 1 || Math.abs(sits.c[1] - (sits.l[0] - 10)) <= 1), 'once the pointer leaves the card, the card sits at the new link ' + JSON.stringify(sits));
+
         // 4. Back on the new link, through another redraw: no reload, no Loading flash.
         const reads = await ev(`window.__reads`);
         const at2 = await centre(link); await mouse(at2.x, at2.y);
@@ -75,6 +82,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await waitFor(`!${card}`, 'Escape closes it', 3000);
 
         // 7. Moving away still closes it, also after a redraw.
+        await ev(`document.activeElement?.blur(); true`); // Escape handed the focus back to the link, and a keyboard-focused link keeps its card open by design; the Teams list's redraw now keeps that focus on the new link (#27886), as the Agents list's redraw dropped it. This step is about the mouse
         await mouse(10, 880); const at3 = await centre(link); await mouse(at3.x, at3.y);
         await waitFor(`!!${card}`, 'the card opens again', 5000);
         await setStatus('review_pending'); await mouse(1000, 700);

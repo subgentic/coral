@@ -5,8 +5,9 @@
     box-sizing: border-box;
     min-height: 44px; /* 44 px at the usual text size, working or not; it grows with 200% text rather than cut the words (WCAG 1.4.4) */
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 0 8px;
     width: 100%;
     margin: 0 auto;
     padding: 0 12px;
@@ -24,30 +25,37 @@
     .capture-wrapper.chat-mode .chat-status-bar { width: calc(100% - 56px); max-width: 780px; }
 }
 .capture-wrapper:not(.chat-mode) .chat-status-bar { background: var(--bg-secondary); box-shadow: inset 0 1px 0 var(--border); } /* a line above, drawn inside: no border adds to the 44 px */
-.chat-status-bar:focus { outline: none; }
-.chat-status-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.chat-status-label { font-weight: var(--fw-strong); color: var(--text-primary); }
-.chat-status-meta { font-variant-numeric: tabular-nums; }
-/* The switch, one place both ways (task #26742, Option A v2): in the chat ">_ Terminal" always shows as quiet text, a bordered button on hover, keyboard focus or a tap,
+.chat-status-text { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
+.chat-status-label { flex: none; display: inline-flex; align-items: center; min-height: 28px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; font-weight: var(--fw-strong); color: var(--text-primary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat-status-label[hidden], .chat-status-wait-label[hidden] { display: none; }
+.chat-status-label:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-status-wait-label { flex: none; font-weight: var(--fw-strong); color: var(--text-primary); }
+.chat-status-step { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-status-step:not(:empty) { margin-left: 0.3em; }
+.chat-status-time-tip { position: absolute; left: 12px; bottom: calc(100% + 4px); z-index: 20; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated, var(--bg-secondary)); color: var(--text-primary); box-shadow: var(--shadow-lg); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat-status-time-tip::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
+.chat-status-time-tip[hidden] { display: none; }
+/* The switch, one place both ways (task #26742, Option A v2): in the chat ">_ Terminal" always shows as quiet text, a bordered button on hover, keyboard focus or press,
    with no shift (its border is there, transparent, at rest); in the terminal "Chat" the same way (the Operator 09:11Z, on the review file), always shown: the way back. The page's 32 px control (44 on touch), the 28 px face drawn inside. */
 :is(.chat-status-terminal, .desktop-team-page) { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; min-width: 32px; margin: 0; padding: 0;
     border: 0; background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
 .chat-status-face { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; box-sizing: border-box; white-space: nowrap; padding: 0 9px; border: 1px solid transparent; border-radius: var(--radius-md);
     font-size: var(--fs-base); font-weight: var(--fw-medium); transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
-:is(.chat-status-terminal, .desktop-team-page):is(:hover, :focus-visible, :active) .chat-status-face, .chat-status-bar:focus .chat-status-face {
+:is(.chat-status-terminal, .desktop-team-page):is(:hover, :focus-visible, :active) .chat-status-face {
     background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 48%, transparent); color: var(--link-text); }
 :is(.chat-status-terminal, .desktop-team-page):focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: var(--radius-lg); } /* the button's own ring (keyboard census), drawn round the face */
 .chat-status-to-chat, .capture-wrapper:not(.chat-mode) .chat-status-to-terminal { display: none; }
 .capture-wrapper:not(.chat-mode) .chat-status-to-chat { display: inline-flex; } /* quiet text too, a button on hover or focus, the same as Terminal (the Operator 09:11Z) */
 @media (pointer: coarse), (max-width: 767px) {
-    .chat-status-bar { gap: 6px; }
+    .chat-status-bar { gap: 0 6px; }
     .chat-status-face { padding: 0 7px; gap: 4px; }
+    .chat-status-label { min-height: 44px; min-width: 44px; }
     :is(.chat-status-terminal, .desktop-team-page) { min-height: 44px; min-width: 44px; }
 }
 
-/* Keep the clock and both facts visible on narrow chats. Only the trailing step is clipped. */
+/* Keep Working… and both facts visible on narrow chats. Only the trailing step is clipped. */
 @media (max-width: 480px) {
-    .chat-status-bar[data-state="working"] { gap: 4px; padding-inline: 6px; }
+    .chat-status-bar[data-state="working"] { gap: 0 4px; padding-inline: 6px; }
     .chat-status-bar[data-state="working"] .chat-status-stat { padding-inline: 3px; font-size: var(--fs-sm); }
     .chat-status-bar[data-state="working"] .chat-status-face { padding-inline: 3px; }
 }
@@ -64,11 +72,10 @@
 }
 @media (prefers-reduced-motion: reduce) { .chat-status-dot i { animation: none; opacity: 0.7; } }
 
-/* The turn's steps wait out of the chat while it works: the line says them (shown when the turn ends, or above a reply written mid-turn) */
-@media not all and (max-height: 500px) and (orientation: landscape) { #live-history-messages > .turn-live { display: none !important; } }
 
-/* Jump to latest floats over the chat, clear of the line (it took a 56 px lane from the chat before, which moved the text: task #26640) */
-.capture-wrapper.chat-mode .chat-jump-latest { bottom: calc(44px + 12px); }
+/* Jump to latest floats over the chat, clear of the line (it took a 56 px lane from the chat before, which moved the text: task #26640); --chat-status-h tracks the bar when it wraps at 200% text (#27873) */
+.capture-wrapper.chat-mode { --chat-status-h: 44px; }
+.capture-wrapper.chat-mode .chat-jump-latest { bottom: calc(var(--chat-status-h, 44px) + 12px); }
 
 /* A phone turned sideways (500 px tall at most) has no 44 px to give: the chat keeps the room it had before the line (task #26692: the landscape chat, fold and
    question minimums), so the line is not drawn there and the turn's steps show in the chat as they did. The phone's switch still opens the terminal. */

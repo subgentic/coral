@@ -17,6 +17,8 @@ const { coralReady } = require('./helpers/wait');
     const shot = require('./helpers/scene_shots')(Page); // the gate's uploaded output in CI, CORAL_SCREENSHOT_DIR locally
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        // Desktop Teams imports Inbox state during startup; pick flat rows before that import (#27886).
+        await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-group-mode', 'none');` });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await showTasksTab(Page); // the Tasks tab is shown again for this suite (#22109)
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -29,7 +31,7 @@ const { coralReady } = require('./helpers/wait');
             window.__m.add('fe', 'F', 4, { sleeping: false, session_id: 'fe-id' }); window.__m.add('qa', 'Q', 4, { sleeping: false, session_id: 'qa-id' }); return true; })()`);
         await waitFor(`(window.__qaState && window.__qaState.liveSessions || []).length === 2`, 'two agents in the live list', 8000);
         await ev(`window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); document.getElementById('nav-tab-hub-inbox').click(); true`);
-        await ev(`localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); true`);
+        await ev(`window.switchNavTab('hub-inbox'); true`);
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, 'two agents waiting', 10000);
 
         console.log('1. Needs you, flat: the agent with a goal has a "#N <title>" goal link on its context line, the other has none');
