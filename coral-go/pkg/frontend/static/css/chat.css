@@ -626,7 +626,7 @@ body[data-deep~="d-model-menu"]:not(._) .chat-jump-latest-btn { visibility: hidd
     border: none;
     border-radius: 0;
     padding: 0;
-    margin: 0 auto 22px;
+    margin: 0 auto calc(var(--chat-ib) - 2px);
     max-width: 780px;
 }
 
@@ -677,7 +677,7 @@ body[data-deep~="d-model-menu"]:not(._) .chat-jump-latest-btn { visibility: hidd
 .chat-prose.chat-messages .chat-bubble.human {
     background: var(--chat-prose-human);
     color: var(--text-primary);
-    margin: 28px 0 22px auto;
+    margin: 28px 0 calc(var(--chat-ib) - 2px) auto;
     /* 85% of the 780px reading column, or of the screen when it is narrower (#4208) */
     max-width: calc(min(100%, 780px) * 0.85);
     border: none;
@@ -722,7 +722,6 @@ body[data-deep~="d-model-menu"]:not(._) .chat-jump-latest-btn { visibility: hidd
     .chat-prose.chat-messages .chat-bubble.human .edit-btn { top: 0; right: 0; transform: none; }
     .chat-prose.chat-messages .chat-bubble.human:hover .edit-btn,
     .chat-prose.chat-messages .chat-bubble.human:focus-within .edit-btn { position: static; display: block; margin: 8px 0 0 auto; }
-    .chat-prose.chat-messages .chat-bubble:is(.human, .assistant) > .message-time { margin-top: 4px; }
 }
 
 /* File references in the live Chat view open in the Files preview */
@@ -1255,6 +1254,9 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
     right: -4px;
     margin-top: -2px; /* as Save's: inside the bubble's 22 px (#9643) */
 }
+@media (max-width: 600px) {
+    .chat-prose.chat-messages .chat-bubble.assistant .chat-copy-btn { margin-top: 4px; } /* phone rounded bubble: clear of the bottom edge; coarse pointer moves Copy inside below (#16701) */
+}
 @media (hover: none) {
     .chat-bubble.assistant.copy-revealed .chat-copy-btn { opacity: 1; pointer-events: auto; } /* a tap on the reply shows it; a tap elsewhere hides it (copy_reveal.js) */
 }
@@ -1550,14 +1552,14 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
     white-space: nowrap; color: var(--text-secondary); font-size: var(--fs-sm); opacity: 0;
 }
 .chat-bubble.human > .message-time { right: calc(var(--chat-ib) + 10px); }
-.chat-prose.chat-messages .chat-bubble > .message-time { top: 100%; margin-top: 1px; right: calc(2 * var(--chat-ib) + 6px); }
+.chat-prose.chat-messages .chat-bubble > .message-time { top: 100%; margin-top: -2px; min-height: var(--chat-ib); right: calc(2 * var(--chat-ib) + 6px); }
 .chat-prose.chat-messages .chat-bubble.human > .message-time { right: calc(2 * var(--chat-ib) + 4px); } /* left of the menu, which is left of Save (task #27677: the time sat under the menu's three dots) */
 .chat-bubble:hover > .message-time,
 .chat-bubble:focus-within > .message-time { opacity: 1; }
 @media (hover: none) {
     .chat-bubble > .message-time { opacity: 1; min-height: 44px; right: 102px; }
     .chat-bubble.human > .message-time { right: 54px; }
-    .chat-prose.chat-messages .chat-bubble > .message-time { right: 92px; }
+    .chat-prose.chat-messages .chat-bubble > .message-time { min-height: var(--chat-ib); right: 92px; } /* matches the dense .btn-icon.btn-xs row so the time aligns with the buttons instead of dropping 16 px below them into the next bubble (#28051) */
     .chat-prose.chat-messages .chat-bubble.human > .message-time { right: calc(2 * var(--chat-ib) + 4px); } /* beside the menu, as on a desktop (task #27677) */
 }
 /* Only a coarse pointer reserves a touch-sized slot for Copy. A desktop without hover still uses the dense buttons (#27060). */
@@ -1616,9 +1618,13 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
 /* ── The phone's chat in Google Chat's language (#11128, slice D): rounded bubbles, yours in the accent's tint on the right, the agent's neutral on the left, 600 px and below ─────────────────────────────────────────
    The tool steps keep their quiet dashed row; the composer's pill and round Send are in mobile.css. Wider screens keep the reading column (the agent's words as plain prose). */
 @media (max-width: 600px) {
-    .chat-prose.chat-messages .chat-bubble.assistant { background: var(--bg-secondary); border-radius: 20px 20px 20px 6px; padding: 10px 12px; margin: 0 auto 10px 0; max-width: 94%; }
-    .chat-prose.chat-messages .chat-bubble.human { background: color-mix(in srgb, var(--accent) 12%, transparent); /* over the page itself, not over --bg-primary: a theme answer that sets the backgrounds and not the ink (the Hub's Dark on a light phone) cannot leave dark ink on a dark bubble */ border-radius: 20px 20px 6px 20px; padding: 10px 14px; margin: 14px 0 10px auto; max-width: 85%; }
+    /* Reserve the footer row's height below every phone bubble regardless of pointer type (#28051: 10 px left the time and buttons over the next bubble whenever touch.css's pointer:coarse did not match), and set the footer 4 px clear of the rounded bubble edge. */
+    .chat-prose.chat-messages .chat-bubble.assistant { background: var(--bg-secondary); border-radius: 20px 20px 20px 6px; padding: 10px 12px; margin: 0 auto calc(var(--chat-ib) + 14px) 0; max-width: 94%; }
+    .chat-prose.chat-messages .chat-bubble.human { background: color-mix(in srgb, var(--accent) 12%, transparent); /* over the page itself, not over --bg-primary: a theme answer that sets the backgrounds and not the ink (the Hub's Dark on a light phone) cannot leave dark ink on a dark bubble */ border-radius: 20px 20px 6px 20px; padding: 10px 14px; margin: 14px 0 calc(var(--chat-ib) + 14px) auto; max-width: 85%; }
     .chat-prose.chat-messages > .chat-bubble.human { margin-right: 0; }
+    .chat-prose.chat-messages .chat-bubble:is(.human, .assistant) > .message-time,
+    .chat-prose.chat-messages .chat-bubble:is(.human, .assistant) :is(.chat-save-btn, .chat-msg-menu-btn),
+    .chat-prose.chat-messages .chat-bubble.human.pending .pending-label { margin-top: 4px; }
     .chat-prose.chat-messages .chat-bubble.assistant .message-text .code-block { margin-inline: -4px; } /* a code card keeps its width inside the bubble: Wrap, Copy and the hint share its row (code_buttons_phone at 200% text) */
     .chat-prose.chat-messages .chat-bubble.human .pending-label, .chat-prose.chat-messages .chat-bubble.human .message-text, .chat-prose.chat-messages .chat-bubble.human p { color: var(--text-primary); } /* the ink on the tint: 4.5:1 (the pending message's Sent was 3.99) */
 }
