@@ -2,18 +2,20 @@
  * Sizes and colours follow the Operator-approved mock of task #25840 on the app's own tokens and families (.chip, .notice, .btn). */
 .agent-live-slot{display:inline-flex;align-items:center;gap:6px}
 .agent-live-slot[hidden],.agent-live-slot:empty{display:none!important}
-.agent-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--error);flex:none}
-.agent-live-dot-off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--text-muted)}
-.agent-live-go,.agent-live-stop,.agent-live-review{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.agent-live-stop,.agent-live-review{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .agent-live-go:disabled{opacity:.5;cursor:default}
 .agent-live-stop{color:var(--error)}
-.agent-live-chip{gap:6px;color:var(--error);background:color-mix(in srgb,var(--error) 14%,transparent);border:1px solid color-mix(in srgb,var(--error) 55%,transparent);cursor:pointer;font-family:inherit}
-.agent-live-chip-paused,.alp-pausechip{color:var(--warning-text);background:color-mix(in srgb,var(--warning) 14%,transparent);border:1px solid color-mix(in srgb,var(--warning) 55%,transparent);cursor:default}
+/* Go live, Live and Live paused are icons the size of the header's other icons (task #27994): the state is the icon's colour and centre, so it shows without a hover */
+#agent-live-slot .agent-live-on{color:var(--error)}
+#agent-live-slot .agent-live-chip-paused{color:var(--warning-text)}
+#agent-live-slot .agent-live-on:is(:hover,:focus-visible){color:var(--error-text)}
+#agent-live-slot span.agent-live-chip{cursor:default;background:transparent}
+.alp-pausechip{color:var(--warning-text);background:color-mix(in srgb,var(--warning) 14%,transparent);border:1px solid color-mix(in srgb,var(--warning) 55%,transparent);cursor:default}
 .agent-live-note{margin:6px 12px}
 .agent-live-why{font-size:var(--fs-md);color:var(--text-muted)}
 .agent-live-note-ok{--notice-tone:var(--success)}
 .alp-lnk{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:var(--fw-strong);cursor:pointer}
-@media (max-width:767px),(pointer:coarse){#agent-live-slot .agent-live-go,#agent-live-slot .agent-live-stop,#agent-live-slot .agent-live-review,#agent-live-slot .agent-live-chip{min-height:var(--control-touch-height);height:auto}}
+@media (max-width:767px),(pointer:coarse){#agent-live-slot .agent-live-go,#agent-live-slot .agent-live-stop,#agent-live-slot .agent-live-review,#agent-live-slot .agent-live-chip{min-height:var(--control-touch-height);height:auto}#agent-live-slot .agent-live-go,#agent-live-slot .agent-live-chip{min-width:var(--control-touch-height)}}
 /* The phone viewer header (two rows) shows only its own items: Go live, or Live and Stop sharing, stays one of them, in view without opening a menu (task #26421) */
 @media (max-width:639px){body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions>#agent-live-slot:not([hidden]){display:inline-flex!important;order:5;flex:0 0 auto;min-height:44px;margin:0}}
 
