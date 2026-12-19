@@ -76,10 +76,11 @@ async function walk(ev, Input, { max = 250, within = null } = {}) {
     stops.forEach((s, i) => { if (off[i] === s.on && !/^iframe/.test(s.d)) noFocus.push(s.d); // a frame hands focus to its own page, which draws its own ring
          if (!s.onScreen) offscreen.push(s.d); if (s.tab > 0) positive.push(s.d); });
     // every control a person sees that Tab never reached, unless a member of its composite widget was
-    const unreachable = await ev(`(() => { const seen = new Set(window.__kbSeen); const out = []; const reachedComposite = new Set(); for (const e of seen) { const c = e.closest(${JSON.stringify(COMPOSITE)}); if (c) reachedComposite.add(c); if (e.type === 'radio' && e.name) document.querySelectorAll('input[type=radio][name="' + CSS.escape(e.name) + '"]').forEach(r => seen.add(r)); }
+    const unreachable = await ev(`(() => { const seen = new Set(window.__kbSeen); const out = []; const reachedComposite = new Set(); const replaced = new Set(window.__kbSeen.filter(e => !e.isConnected).map(e => window.__kb.name(e))); for (const e of seen) { const c = e.closest(${JSON.stringify(COMPOSITE)}); if (c) reachedComposite.add(c); if (e.type === 'radio' && e.name) document.querySelectorAll('input[type=radio][name="' + CSS.escape(e.name) + '"]').forEach(r => seen.add(r)); }
         const modal = [...document.querySelectorAll('dialog[open], .modal.show, .modal[style*="flex"], [aria-modal=true]')].find(m => window.__kb.vis(m)); // under an open dialog the page behind it is out of reach on purpose
         for (const e of document.querySelectorAll(${JSON.stringify(SELECTOR)})) {
             if (modal && !modal.contains(e)) continue;
+            if (replaced.has(window.__kb.name(e))) continue; // a redraw during the walk swapped a control Tab had reached for an identical copy (the board's task list redraws when a row's "5 min ago" ticks, and keeps the focus; task #28073)
             if (seen.has(e) || !window.__kb.vis(e) || e.disabled || e.closest('.sr-only, .xterm, [data-census-skip], [inert]')) continue;
             if (e.parentElement && e.parentElement.closest('button, a[href], summary, [role=button]') && e.tagName !== 'INPUT') continue; // a part of a control
             if (e.tagName === 'A' && !e.getAttribute('href')) continue;
