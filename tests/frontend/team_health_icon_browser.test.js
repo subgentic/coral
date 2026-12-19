@@ -121,7 +121,7 @@ const { coralReady } = require('./helpers/wait');
         await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
         await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
         await waitFor(`!document.querySelector('.team-settings-modal')`, 'health settings closed');
-        assert.equal(await ev(`!!document.activeElement.closest('.session-team-group > .board-card-header')`), true, 'closing settings puts the focus back on the team line');
+        assert.equal(await ev(`!!document.activeElement.closest('.session-team-group > .board-card-header, .desktop-team-row .desktop-team-line')`), true, 'closing settings puts the focus back on the team line');
 
         // The Agent Team dialog's step 3 has the Health check tab (#7407, the design): the switch is on, and a launch sends health_monitor only when it is unticked (false).
         await ev(`(async () => { window.__launches = []; const real = window.fetch; const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } }));
