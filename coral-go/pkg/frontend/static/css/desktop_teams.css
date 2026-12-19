@@ -76,6 +76,11 @@
  #live-sessions-list .desktop-team-agents .desktop-team-needs-more .btn { padding: 4px 8px 4px 44px; font-size: var(--fs-md); color: var(--text-secondary); background: none; }
  #live-sessions-list .desktop-team-agents .sleeping-summary-row, #live-sessions-list .desktop-team-agents .sleeping-summary-row:hover { border-radius: 0; background: none; } /* a hairline as On a task / No task have, not a rounded box (task #27817, beta report M6); the words brighten under the mouse */
  @media (pointer: coarse) {
+    .desktop-team-tools { width: 92px; } /* two 44px targets and their gap stay inside the team row */
+    .desktop-team-tools > button, .desktop-team-tools .group-kebab-btn { min-width: 44px; min-height: 44px; }
+    .desktop-team-tools button svg { width: var(--fs-lg); height: var(--fs-lg); flex-shrink: 0; }
+    #live-sessions-list.desktop-teams-list .group-name-line > svg { width: .9375rem; height: .9375rem; flex-shrink: 0; }
+    #live-sessions-list.desktop-teams-list .session-group-item { min-height: 44px; } /* touch tablets use Teams too: preserve the 44px agent target */
     :is(#live-sessions-list, #mobile-session-list) .desktop-team-agents .sleeping-summary-row .status-head-toggle { min-height: 44px; align-items: center; }
  }
  .sidebar-kebab-menu .overflow-menu-item:disabled, .sidebar-kebab-menu .overflow-menu-item:disabled:hover { color: var(--text-muted); opacity: 0.55; cursor: default; background: none; }

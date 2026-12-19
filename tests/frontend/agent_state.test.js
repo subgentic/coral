@@ -58,6 +58,9 @@ const ORDER = SESSIONS.map(s => s.session_id).join(',');
 // later, which is not sleeping, stays with the awake rows).
 const EXPECTED_ORDER = ORDER.split(',').filter(id => id !== ID.sleeping).flatMap(id => id === ID.kill ? [id, ID.sleeping] : [id]).join(',');
 
+// Desktop Teams lists team rosters before Projects, with each orchestrator first.
+const DESKTOP_ORDER = [ID.waiterAsks, ID.turnMember, ID.turnOrch, ID.taskIdle, ID.waiter, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
+
 const STUB = `
   window.__fixture = ${JSON.stringify(SESSIONS)}; window.__posts = [];
   (function(){ const Real = window.WebSocket; function Dead(u){ this.url=String(u); this.readyState=0; }
@@ -125,6 +128,7 @@ async function run() {
         await ev(`(async () => { await window.__origFetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ show_session_summary: true }) }); await (await import((window.__coralStatic||'/static/')+'modals.js')).loadSettings(); return true; })()`);
         await ev(`['coral-go','other-proj','ui-team','team-a','team-b'].forEach(g => localStorage.setItem('coral-sleeping-expanded:' + g, 'true')); true`);
         await ev(`localStorage.setItem('coral-group-by-team','${grouped ? 'true' : 'false'}'); window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); true`);
+        await require('./helpers/expand_desktop_teams')(ev, { sleeping: true });
         // A late startup load can re-render the list: wait for the rendered rows to hold still (a real wait with a
         // generous timeout, not a swallowed one — a never-settling list is a bug to surface, not to race past).
         await waitStable(`[...document.querySelectorAll('#live-sessions-list .session-group-item, #mobile-session-list .session-group-item')].map(li => li.dataset.sessionId + ':' + li.getAttribute('data-state')).join()`, 'the fixture rows', 300, { timeout: 10000 });
@@ -159,7 +163,7 @@ async function run() {
         // #3227: yellow is for urgent states only. Task assigned · idle: muted ring, neutral pill, no amber tint.
         const warn = await ev(`getComputedStyle(document.documentElement).getPropertyValue('--warning').trim()`);
         const ti = rows[ID.taskIdle], nd = rows[ID.needs];
-        check('#3227 task_idle: a hollow ring, the idle mark (mock v2, #22105), not the amber of Needs input; no chip (the mark says it, #9686), no needs-attention tint (#5123: no row carries a tint now, Needs input included)', !!ti && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.dotBg) && (ti.dotBorder?.[0] >= 1.5 || /inset/.test(ti.dotRing || '')) && ti.dotBorder?.[1] !== nd.dotBg && ti.dotBg !== nd.dotBg && ti.pills.length === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.rowBg || '') && /rgba\(0, 0, 0, 0\)|transparent/.test(nd.rowBg || ''), JSON.stringify({ warn, ti: ti && { bg: ti.dotBg, ring: ti.dotRing, border: ti.dotBorder, pills: ti.pills.length, row: ti.rowBg }, needs: { bg: nd.dotBg, row: nd.rowBg } }));
+        check('#3227 task_idle: the calm team idle mark has no border (#27667), not the amber of Needs input; no chip (the mark says it, #9686), no needs-attention tint (#5123: no row carries a tint now, Needs input included)', !!ti && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.dotBg) && ti.dotBorder?.[0] === 0 && ti.dotBorder?.[1] !== nd.dotBg && ti.dotBg !== nd.dotBg && ti.pills.length === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.rowBg || '') && /rgba\(0, 0, 0, 0\)|transparent/.test(nd.rowBg || ''), JSON.stringify({ warn, ti: ti && { bg: ti.dotBg, ring: ti.dotRing, border: ti.dotBorder, pills: ti.pills.length, row: ti.rowBg }, needs: { bg: nd.dotBg, row: nd.rowBg } }));
         const MARK_WORD = { work: 'Working', idle: 'Awake, waiting', need: 'Needs you', sleep: 'Asleep' };
         check('#3227 (#22105) a row mark\'s tip is its meaning in the approved mock v2\'s four words (Working, Awake, waiting, Needs you, Asleep); the row\'s own name and the hover tip\'s State row keep the full state', Object.entries(EXPECT).every(([sid, exp]) => rows[sid] && rows[sid].dotTitle === MARK_WORD[exp.mark]), JSON.stringify(Object.fromEntries(Object.entries(EXPECT).map(([sid, e]) => [e.state, rows[sid] && rows[sid].dotTitle]))));
         const tipStates = await ev(`Object.fromEntries(window._coralGetLiveSessions().map(s => [s.session_id, String(window.buildSessionTooltip(s)).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ')]))`);
@@ -179,7 +183,7 @@ async function run() {
             const out = {}; document.querySelectorAll('#live-sessions-list .session-state-pill, #live-sessions-list .session-unread-chip').forEach(el => { out[el.className.replace(/badge |waiting-badge |session-state-pill /g, '') + ':' + el.textContent.trim()] = ratio(el); }); return out; })()`;
         const contrast = await ev(CONTRAST);
         check('J any chip left on a row reads at 4.5:1 or more (mock v2 draws no state pills, #22105: the mark says the state)', !Object.keys(contrast).some(k => /turn/i.test(k)) && Object.values(contrast).every(v => v >= 4.5), JSON.stringify(contrast));
-        check('no-sort: row order equals payload order (sleeping agents last in their group)', Object.keys(rows).join(',') === EXPECTED_ORDER);
+        check('no-sort: Teams before Projects, orchestrator first, payload order within each roster', Object.keys(rows).join(',') === DESKTOP_ORDER, JSON.stringify({ got: Object.keys(rows), want: DESKTOP_ORDER.split(',') }));
 
         // ── G: context collisions ──
         check('G high context + Needs input: attention pill only, ring kept, aria carries the context suffix', rows[ID.needs].ctxPill === null && /ctx-high/.test(rows[ID.needs].dotCls) && /, context 87%/.test(rows[ID.needs].aria), JSON.stringify({ ctx: rows[ID.needs].ctxPill, dot: rows[ID.needs].dotCls, aria: rows[ID.needs].aria }));
@@ -219,7 +223,7 @@ async function run() {
         const x0 = (await stateOf()).nameX; const seq = [];
         for (const [patch, want] of [[{ working: true }, 'working'], [{ working: false, awaiting_user: true, done: true }, 'your_turn'], [{ waiting_for_input: true }, 'needs_input'], [{ waiting_for_input: false, awaiting_user: false, done: false, working: true }, 'working']]) {
             await diff(Object.assign({}, P, patch)); await nextFrame(); const r = await stateOf();
-            seq.push({ want, got: r.state, dx: Math.abs(r.nameX - x0), h: r.h, modelH: r.modelH, model: r.model, focus: await ev(`(document.activeElement.dataset || {}).sessionId === '${ID.idle}'`), order: (await ev(`Array.from(document.querySelectorAll('#live-sessions-list .session-group-item')).map(l => l.dataset.sessionId).join(',')`)) === EXPECTED_ORDER });
+            seq.push({ want, got: r.state, dx: Math.abs(r.nameX - x0), h: r.h, modelH: r.modelH, model: r.model, focus: await ev(`(document.activeElement.dataset || {}).sessionId === '${ID.idle}'`), order: (await ev(`Array.from(document.querySelectorAll('#live-sessions-list .session-group-item')).map(l => l.dataset.sessionId).join(',')`)) === DESKTOP_ORDER });
         }
         // one line (33 px in mock v2, #22105) besides the Show model line, which is on unless turned off (#14977) and says the provider when no model is on record (task #22337: these agents have none); the row's height does not change from state to state
         check('F Idle -> Working -> Ready for input -> Needs input -> Working: state, name x ±0.5px, one line (33 px in mock v2, #22105) plus the Show model line, the same height in every state, focus kept, order kept', seq.every(s => s.want === s.got && s.dx <= 0.5 && s.h - s.modelH >= 32.5 && s.h - s.modelH <= 38 && s.model === 'Claude' && Math.abs(s.h - seq[0].h) <= 0.5 && s.focus && s.order), JSON.stringify(seq));
@@ -274,6 +278,7 @@ async function run() {
         // ── mobile clone ──
         await boot(390, 844, true, false);
         const m = await ev(ROWS('mobile-session-list'));
+        check('phone Agents no-sort retains payload order, sleepers last in their group', Object.keys(m).join(',') === EXPECTED_ORDER);
         const words = { [ID.working]: 'Working', [ID.idle]: 'Idle', [ID.needs]: 'Needs input', [ID.sleeping]: 'Sleeping' };
         const banners = { [ID.check]: 'Check terminal', [ID.stuck]: 'Stuck' }; // the phone row has no banner line for these (#9686)
         const said = sid => (m[sid]?.aria || '').split(', ')[1];

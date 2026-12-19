@@ -21,6 +21,7 @@ const { connect } = require('./agent_view_harness');
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         await ev(`(async () => { T.state.liveSessions = ${JSON.stringify([base({ session_id: 'h1', display_name: 'Orchestrator' }), base({ session_id: 'h2', display_name: 'Worker', board_job_title: 'Backend', summary: 'Fix the build', status: 'Running tests', branch: 'feat/x' })])}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+        await require('./helpers/expand_desktop_teams')(ev, { sleeping: false });
         await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item').length >= 2`, 'the rows', 6000);
         await hover('h1'); await sleep(300); // sleep-ok: part of the 800 ms the card waits
         check((await labels()) === null, 'the card is not open 300 ms after the pointer reaches a row: ' + JSON.stringify(await labels()));

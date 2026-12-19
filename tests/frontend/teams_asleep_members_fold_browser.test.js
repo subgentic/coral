@@ -6,7 +6,7 @@
 // Tested for both a remote computer team (@box/enrichment-router) and a local team, at 1280 and 390.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { coralReady, framesJs } = require('./helpers/wait');
+const { coralReady, framesJs, waitStable } = require('./helpers/wait');
 const { TOUCH_AREA } = require('./helpers/touch_area');
 const BASE = require('./test_base').BASE;
 
@@ -67,7 +67,8 @@ const makeSession = (overrides) => ({
                 localStorage.setItem('coral-desktop-agent-view', 'teams');
                 localStorage.setItem('coral-teams-show-all', ${JSON.stringify(opts.showAll ? 'true' : 'false')});
                 T.state.hub = true;
-                T.state.servers = [{ id: 'box', label: 'Box', status: 'online' }];
+                T.state.cloud = false;
+                T.state.servers = [{ id: 'local', label: 'This computer', status: 'online' }, { id: 'box', label: 'Box', status: 'online' }];
                 T.state.selectedTeam = null;
                 T.state.atWelcome = false;
                 T.state.liveSessions = ${JSON.stringify(sessions)};
@@ -76,11 +77,12 @@ const makeSession = (overrides) => ({
                 document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed');
                 return true;
             })()`);
+            await ev(`(async()=>{await (await import((window.__coralStatic||'/static/')+'import_once.js')).importOnce('./active_teams.js'); T.render.renderLiveSessions(T.state.liveSessions); return true})()`);
             await ev(framesJs(4));
         };
 
         const openRoster1280 = async (teamKey) => {
-            await waitFor(`!!document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"][data-team=${JSON.stringify(teamKey)}]')`, '1280: team fold button present for ' + teamKey, 6000);
+            await waitFor(`!!document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"][data-team=${JSON.stringify(teamKey)}]')`, '1280: team fold button present for ' + teamKey, 6000, `({cloud:T.state.cloud,servers:T.state.servers,rows:T.state.liveSessions.map(s=>[s.session_id,s.server,s.board_project]),html:document.querySelector('#live-sessions-list, #mobile-session-list')?.innerHTML.slice(0,10000)})`);
             await ev(`(() => { const b = document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"][data-team=${JSON.stringify(teamKey)}]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
             await waitFor(`!!document.querySelector('.desktop-team-row:has([data-team=${JSON.stringify(teamKey)}]) .desktop-team-agents')`, '1280: roster opens for ' + teamKey, 4000);
             await ev(framesJs(3));
@@ -200,18 +202,33 @@ const makeSession = (overrides) => ({
             check(await ev(`document.activeElement === ${toggle}`),
                 '1280: Enter keeps focus on Sleeping, expanded=' + expanded);
         }
-        for (const width of [640, 1280]) {
+        for (const width of [820, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: true });
             await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await seed1280(localMixed, { selectId: 'loc-orch' });
             await openRoster1280('local-mixed');
+            if (width === 820) {
+                await ev(`if (!document.querySelector('.sidebar').classList.contains('tablet-open')) document.querySelector('.tablet-sidebar-toggle').click(); true`);
+                await waitFor(`document.querySelector('.desktop-team-row').getBoundingClientRect().left >= 0`, '820: tablet sidebar is on screen', 4000);
+                await waitStable(ev, `JSON.stringify(document.querySelector('.desktop-team-row').getBoundingClientRect().toJSON())`, '820: tablet sidebar has stopped sliding', 150);
+            }
             const target = await ev(`(() => {
                 const b = ${toggle}, r = b.getBoundingClientRect();
                 return {coarse: matchMedia('(pointer: coarse)').matches, height: r.height, width: r.width, min: getComputedStyle(b).minHeight};
             })()`);
             check(target.coarse && target.height >= 44 && target.width >= 44,
                 width + ' touch: Sleeping is a 44px target ' + JSON.stringify(target));
+            const tools = await ev(`(() => {
+                const row = document.querySelector('.desktop-team-row:has([data-team="local-mixed"])');
+                const box = row.querySelector('.desktop-team-tools');
+                const rect = e => { const r = e.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height}; };
+                return {row:rect(row), box:rect(box), buttons:[...box.querySelectorAll('.group-kebab-btn, .desktop-team-fold')].map(rect)};
+            })()`);
+            const inside = (b, r) => b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom;
+            check(tools.row.left >= 0 && tools.row.right <= width && tools.buttons.length === 2 && tools.buttons.every(b => b.width >= 44 && b.height >= 44 && inside(b, tools.box) && inside(b, tools.row)) && tools.buttons[0].right <= tools.buttons[1].left,
+                width + ' touch: both 44px team tools fit inside their container and row without overlap ' + JSON.stringify(tools));
+            console.log(width + ' coarse team-tool rects: ' + JSON.stringify(tools));
         }
 
         // ── 390: Phone Teams roster sheet ──
@@ -222,7 +239,7 @@ const makeSession = (overrides) => ({
             for (const k of Object.keys(localStorage)) if (k.startsWith('coral-sleeping-expanded:')) localStorage.removeItem(k);
             localStorage.removeItem('coral-phone-agents-view');
             T.state.hub = true;
-            T.state.servers = [{ id: 'box', label: 'Box', status: 'online' }];
+            T.state.servers = [{ id: 'local', label: 'This computer', status: 'online' }, { id: 'box', label: 'Box', status: 'online' }];
             T.state.liveSessions = ${JSON.stringify([...remoteAllAsleep, ...localMixed])};
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;

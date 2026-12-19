@@ -197,7 +197,7 @@ const PROD_TIER_SKIPPED = { 'agent_state.test.js': 'drives the list through wind
 const STRICT_SUITES = [
   'phone_landscape_fold_browser.test.js', // folding must preserve the real authenticated disclosure gate
   'permissions_default_browser.test.js', // the real disclosure gate requires a dashboard sign-in cookie
-  'strict_mode_browser.test.js', 'server_switcher_browser.test.js', 'agent_state.test.js',
+  'strict_mode_browser.test.js', 'server_switcher_browser.test.js', 'agent_state.test.js', 'terminal_gone_browser.test.js',
   'team_view_consolidation.test.js', 'a11y_dashboard_browser.test.js',
   'auth_local_open_browser.test.js', // #289: the button turns a browser that is refused (401) into a signed-in one; only a strict server refuses it first
 ];
@@ -207,10 +207,11 @@ const STRICT_SUITES = [
 const tmuxOnly = flag('--tmux');
 // TMUX_ONLY_SUITES drive tmux itself: they run only in the tmux phase (on pty they cannot pass). CROSS_SUITES run in the main run and again on tmux.
 const TMUX_ONLY_SUITES = [
-  'terminal_pane_size_browser.test.js', 'terminal_fit_width_browser.test.js', 'terminal_gone_browser.test.js', 'terminal_gone_ws_browser.test.js', 'terminal_gone_asleep_browser.test.js',
+  'terminal_pane_size_browser.test.js', 'terminal_fit_width_browser.test.js', 'terminal_gone_ws_browser.test.js', 'terminal_gone_asleep_browser.test.js',
   'terminal_silent_socket_browser.test.js', 'terminal_reconnect_browser.test.js', 'terminal_restart_replay_browser.test.js', 'terminal_first_screen_browser.test.js', 'terminal_first_paint_diff_browser.test.js', 'terminal_first_paint_snapshot_browser.test.js',
 ];
 const CROSS_SUITES = [
+  'terminal_gone_browser.test.js', // mocks the gone response: composer and row behavior must hold on pty, tmux, and strict auth
   'first_run_browser.test.js', 'terminal_backend_browser.test.js', 'tmux_first_run_browser.test.js', 'auto_wake_browser.test.js', 'kill_log_note_browser.test.js',
   'update_ui_browser.test.js', 'terminal_open_from_card_browser.test.js',
   'terminal_switch_desktop_agent_browser.test.js', 'terminal_switch_desktop_browser.test.js', 'terminal_switch_desktop_stream_browser.test.js',

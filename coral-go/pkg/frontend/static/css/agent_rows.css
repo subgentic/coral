@@ -164,7 +164,7 @@
     #live-sessions-list .session-group-item .session-name-row[data-kids~="k-btn-data-mode-restart"] > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: inline-flex; visibility: hidden; }
     #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row[data-kids~="k-btn-data-mode-restart"] > .btn:is([data-mode="wake"], [data-mode="sleep"]) { visibility: visible; }
 }
-#live-sessions-list .session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-restart"] > .terminal-gone-chip { display: inline-flex; visibility: hidden; }
+#live-sessions-list .session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .terminal-gone-chip { display: inline-flex; visibility: hidden; }
 .session-group-header .folder-copy-btn { display: inline-flex; align-items: center; visibility: hidden; }
 .session-group-header:is(:hover, :focus-within) .folder-copy-btn { visibility: visible; }
 /* A folded team keeps the open agent's row (task #26402): one reached by a jump (search, a link, the URL) is in the list; the team's other rows stay folded. data-kids is has_flags.js's (F3), not a :has() */

@@ -282,8 +282,8 @@ export function renderTeams(rows) { return loadedModule('./desktop_teams.js')?.s
 
 // Task #27081: a team that sleeps above the row being read takes its rows out and the list does not scroll, so every row below jumped (469 px on a phone). A redraw of the list takes a hold first
 // (lay below, and desktop_teams.js) and lets it put the row back. The row is the one under a resting mouse; with none, the list moves as most rows on screen moved, so one team re-sorting to the top does not take the list with it.
-const HELD = '.session-group-item[data-session-id],.board-card-header[data-group-name],.desktop-team-line>[data-team]';
-const heldRows = list => [...list.querySelectorAll(HELD)].filter(r => r.getClientRects().length).map(r => [r.dataset.sessionId ?? r.dataset.groupName ?? r.dataset.team, r.getBoundingClientRect().top, r]);
+const HELD = '.session-group-item[data-session-id],.board-card-header[data-group-name],.desktop-team-row';
+const heldRows = list => [...list.querySelectorAll(HELD)].filter(r => r.getClientRects().length).map(r => [r.dataset.sessionId ?? r.dataset.groupName ?? r.querySelector('[data-team]')?.dataset.team, r.getBoundingClientRect().top, r]);
 export function hold(list) {
     if (/^(click|key|change|input|pointer|mouse|touch)/.test(window.event?.type)) return null; // a person's own expand, filter or view change: what they acted on stays where it is, the rows below are what moves
     let box = list;
