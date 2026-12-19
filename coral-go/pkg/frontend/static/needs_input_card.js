@@ -452,6 +452,8 @@ function cardFocusKey(card) {
     return cls ? `.${cls}${a.dataset.n ? `[data-n="${CSS.escape(a.dataset.n)}"]` : ""}` : "";
 }
 const FOCUS = './needs_input_focus.js';
+let _held; // { sid, key, at }: the chat's history draw lifts the card out or draws a new one between two of its draws; the card drawn next puts the keyboard back on that answer for 1.5 s
+const heldKey = sid => _held?.sid === sid && Date.now() - _held.at < 1500 && (!document.activeElement || document.activeElement === document.body) ? _held.key : null;
 function focusAfterCard(card, key) {
     const now = document.activeElement;
     if (now && now !== document.body) return; // something took it: leave it
@@ -481,7 +483,7 @@ export function syncNeedsInputCard(container, session) {
         el.className = "chat-needs-input";
         el.setAttribute("role", "alert");
         ownPromptCards.add(el);
-        importOnce(FOCUS).then(m => m.keepKeyboard(el, session.session_id, cardFocusKey)); // the answer the keyboard is on is kept for a card lifted out and drawn again (task #27975)
+        el.addEventListener("focusin", () => { const key = cardFocusKey(el); if (key) _held = { sid: session.session_id, key, at: Date.now() }; }); // the answer the keyboard is on is kept for a card lifted out and drawn again (task #27975)
     }
     if (el.dataset.key !== key && el._shape === shape && info.screen && info.screen.multi) {
         // Only a box's mark changed (a multi-select toggle): change it in place, so the control that has focus keeps it and the alert is not read out again.
@@ -499,7 +501,7 @@ export function syncNeedsInputCard(container, session) {
         const open = Array.from(el.querySelectorAll(".cni-text-form")).find(f => f.querySelector("input.cni-text-input").value || document.activeElement === f.querySelector("input.cni-text-input"));
         const typing = open ? { n: open.dataset.n, value: open.querySelector("input.cni-text-input").value, focused: document.activeElement === open.querySelector("input.cni-text-input") } : null;
         el.dataset.key = key; el._shape = shape;
-        const focusKey = cardFocusKey(el) ?? (el.isConnected ? loadedModule(FOCUS)?.heldKey(session.session_id) ?? null : null); // a card element not in the page yet is focused once it is (below)
+        const focusKey = cardFocusKey(el) ?? (el.isConnected ? heldKey(session.session_id) : null); // a card element not in the page yet is focused once it is (below)
         el.innerHTML = needsInputHtml(info, session);
         if (focusKey !== null) focusAfterCard(el, focusKey);
         const form = typing && el.querySelector(`.cni-text-form[data-n="${typing.n}"]`);
@@ -517,7 +519,7 @@ export function syncNeedsInputCard(container, session) {
     if (loadedModule(HOLD)) loadedModule(HOLD).place(container, el);
     else { container.append(el); importOnce(HOLD); }
     watchCardInView(el);
-    if (el._wantsKeyboard) importOnce(FOCUS).then(m => { if (m.takeKeyboard(el, session.session_id)) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
+    if (el._wantsKeyboard) importOnce(FOCUS).then(m => { if (m.takeKeyboard(el, heldKey(session.session_id))) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
 }
 
 // The numbers a question's answers are labelled with pick them (1 Red, 2 Blue), from the keyboard in the card (#10410).
