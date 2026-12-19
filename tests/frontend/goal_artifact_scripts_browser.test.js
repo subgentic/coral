@@ -64,6 +64,7 @@ const HEX = crypto.createHash('sha256').update(TODO_HTML).digest('hex');
             assert.equal(plain.frameSandbox, '', at + 'until allowed the file is drawn with scripts off (an empty sandbox)');
             assert.doesNotMatch(plain.notice, /Download the file/, at + 'no advice a phone cannot follow: ' + plain.notice);
             assert.match(plain.notice, /Scripts are off in this preview/, at + 'the notice says scripts are off: ' + plain.notice);
+            assert.match(plain.notice, /do not work yet\. Allow scripts to try it\./, at + 'a file with scripts says plainly that its buttons do not work until scripts are allowed, so the app does not just look dead beside Approve (task #28054, agy walk #28041 finding 9): ' + plain.notice);
             await ev(`[...document.querySelectorAll('${P} button')].find(b => b.textContent.trim() === 'Allow scripts' && b.getClientRects().length > 0).click(); true`);
             await waitFor(`!!document.querySelector('${P} .artifact-scripts-bar')`, at + 'the Scripts are on bar', 10000);
             const on = await ev(`(() => { const f = document.querySelector('${P} .artifact-linked-preview iframe'); return { src: f.getAttribute('src') || '', sandbox: f.getAttribute('sandbox'), allow: f.getAttribute('allow') }; })()`);

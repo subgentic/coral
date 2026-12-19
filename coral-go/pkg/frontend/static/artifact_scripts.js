@@ -260,7 +260,7 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
     // The offer is a button on the notice's own line, not a row of its own: a row above the frame took 60 px of an HTML file's preview (artifact_viewer_slim_footer: the frame fell under 75% of the dialog, #14916).
     // When the notice is hidden the button moves to its own slim row so it stays reachable (#16735). A phone keeps the row: its notice is folded behind the header's Sandboxed chip.
     const notice = wrapper.querySelector('.artifact-linked-notice');
-    if (notice?.dataset.preview === 'file' && notice.firstChild?.nodeType === 3) notice.firstChild.nodeValue = 'Scripts are off in this preview, so its buttons and forms may not work. '; // what is off and what the button beside it does, in words a phone can act on (task #25096)
+    if (notice?.dataset.preview === 'file' && notice.firstChild?.nodeType === 3) notice.firstChild.nodeValue = 'Scripts are off in this preview, so its buttons and forms do not work yet. Allow scripts to try it. '; // what is off and what the button beside it does, in words a phone can act on (task #25096); "do not work yet", not "may not": the offer is drawn only for a file with scripts, which looked dead beside Approve (task #28054, agy walk #28041 finding 9)
     if (notice && !isPhoneLayout()) {
         if (notice.hidden) { row.append(ask); notice.after(row); }
         else {
