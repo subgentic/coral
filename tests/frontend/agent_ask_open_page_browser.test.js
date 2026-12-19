@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -48,6 +48,18 @@ const BASE = require('./test_base').BASE;
                 await ev(`(() => { const d = ${dlg}; if (d) { d.close(); d.remove(); } return true; })()`);
             }
         }
+        // #28147: on a cold phone page, clicking Open Analytics the moment openAskDialog resolves must not race overlay_hold.js with popOverlay's Back.
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+        await ev(`(async () => {
+            const m = await import((window.__coralStatic || '/static/') + 'operator_asks.js');
+            const dlg = await m.openAskDialog({ board: '', asker: 'Getting started', kind: 'agent', id: 3, at: new Date(Date.now() - 60000).toISOString(), text: 'Open Analytics and look around.', options: ['Done'], open_page: 'analytics' }, undefined, {});
+            dlg.querySelector('.inbox-ask-open-page').click();
+            return true;
+        })()`);
+        await waitFor(`location.pathname === '/analytics' && !history.state?.coralOverlay`, '390 cold immediate click: Analytics opens', 8000);
+        await ev(framesJs(3));
+        assert.equal(await ev(`location.pathname`), '/analytics', '390 cold immediate click: Analytics stays open after popOverlay Back settles');
         console.log('\nPASS the Open Analytics button opens Analytics, answers nothing, and the question stays open');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
