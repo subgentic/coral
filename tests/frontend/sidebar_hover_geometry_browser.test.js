@@ -1,7 +1,7 @@
 // #26136: hover actions never change any folder/computer/agent row geometry.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { framesJs, coralReady } = require('./helpers/wait');
+const { framesJs, coralReady, waitStable } = require('./helpers/wait');
 (async () => {
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  const shot=require('./helpers/browser_shot')(Page), failures=[];
@@ -21,6 +21,9 @@ const { framesJs, coralReady } = require('./helpers/wait');
     await ev(`import((window.__coralStatic||'/static/')+'settings_core.js').then(m=>m.applyTheme('${theme}')).then(()=>true)`);
     await client.Input.dispatchMouseEvent({type:'mouseMoved',x:width-5,y:5});await ev(framesJs(3));
     const geometry=async()=>{await ev(decorate);return ev(`Array.from(document.querySelectorAll('${list} .desktop-team-line,${list} .server-group-header,${list} .session-group-header,${list} .session-group-item')).filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return [e.dataset.sessionId||e.textContent.trim().slice(0,40),r.top,r.height,...Array.from(e.querySelectorAll('.session-label,.status-queued,.chip,.row-pin-mark')).map(n=>{const b=n.getBoundingClientRect();return [n.className,b.x,b.y,b.width,b.height]})]})`);};
+    await ev(`document.fonts.ready.then(()=>true)`);
+    await ev(decorate);
+    await waitStable(ev, `JSON.stringify([...document.querySelectorAll('${list} .session-label')].map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}))`, 'fixture geometry settled before hover', 300);
     const before=await geometry();assert.ok(before.length>=3,'visible row geometry');
     if(width===1280)assert.ok(await ev(`!!document.querySelector('${list} .folder-copy-btn') && !!document.querySelector('${list} .server-group-header')`),'folder and computer fixture headings');
     const targets=await ev(`Array.from(document.querySelectorAll('${list} .desktop-team-line,${list} .server-group-header,${list} .session-group-header,${list} .session-group-item,${list} .folder-copy-btn,${list} .group-kebab')).map((e,i)=>i)`);
