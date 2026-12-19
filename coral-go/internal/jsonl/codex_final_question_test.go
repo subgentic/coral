@@ -10,6 +10,7 @@ import (
 func TestCodexFinalQuestion(t *testing.T) {
 	for _, text := range []string{
 		"Please approve this plan before I post the assignment.",
+		"Should I go ahead with this plan?",
 		"Proposed delegation:\n1. Assign Lead.\n\nPlease approve this plan before I post the assignment.",
 		"I’m still waiting for your approval of the proposed assignment before delegating implementation.",
 		"Please approve this plan: `plan.md`",

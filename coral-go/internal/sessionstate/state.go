@@ -125,7 +125,7 @@ type Input struct {
 	// more than MovedOnMargin before it is over (#14345): Claude does not write another assistant entry while its own question waits, because the next model call needs the answer. Only a transcript
 	// the agent wrote counts, so only the agent's own evidence clears the wait (#14203); the Operator's Dismiss still marks it ignored, never resolved.
 	AssistantEntryAt time.Time
-	// ReplyQuestion is an explicit question in a successfully completed Codex
+	// ReplyQuestion is an explicit question in a successfully completed assistant
 	// reply. Unlike a CLI dialog, it is answered by an ordinary chat message:
 	// it raises NeedsInput for display, never OwnRequest or an input gate.
 	ReplyQuestion   string

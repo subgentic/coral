@@ -65,12 +65,13 @@ func (r *SessionReader) scanClaudeTranscript(sessionID, workingDir string) claud
 		c.claudeState.event, c.claudeState.at, c.claudeState.version, c.claudeState.model, c.claudeState.effort = "", time.Time{}, "", "", ""
 		c.claudeState.turnAt = time.Time{}
 		c.claudeState.assistantAt = time.Time{}
+		c.claudeState.questionCandidate, c.claudeState.question, c.claudeState.questionAt = "", "", time.Time{}
 		c.claudeState.apiErr = ClaudeAPIError{}
 		c.claudeState.permMode, c.claudeState.permAt = "", time.Time{}
 	}
 	consume := func(line []byte) { updateClaudeTranscriptState(&c.claudeState, line) }
 	// Every field is the newest value in the file, so a transcript not read before is read from its end, in longer and longer
-	// tails, until the turn end, the version and the model each have a value (a model comes from an assistant record, so the API
+	// tails, until the turn end, version, model and a main-thread assistant have a value (the API
 	// error, the latest user or assistant record's, is the file's too): the same state as the whole file gives, without decoding
 	// tens of megabytes at the first board status (#4788). A file that lacks a field is read whole, as before. Once read, the file
 	// is followed by what is appended.
@@ -82,7 +83,7 @@ func (r *SessionReader) scanClaudeTranscript(sessionID, workingDir string) claud
 			tail = claudeTailWindows[i]
 		}
 		scanTranscriptAppendTail(c.path, &s.transcriptReadState, reset, consume, tail)
-		if !first || tail == 0 || !s.initialized || s.from == 0 || (s.event != "" && s.version != "" && s.model != "") {
+		if !first || tail == 0 || !s.initialized || s.from == 0 || (s.event != "" && s.version != "" && s.model != "" && !s.assistantAt.IsZero()) {
 			break
 		}
 		s.transcriptReadState = transcriptReadState{} // the tail missed something an older record may hold
