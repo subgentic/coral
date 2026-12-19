@@ -283,6 +283,7 @@ export function rowOf(m, x = {}) {
         title.append(meta);
     }
     const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table || !!m.agent.showName || !!(x.modes?.nestedAgentColumn && m.kind !== 'goal' && m.depth > 0)) : table ? make('span', 'ir-agent') : null;
+    if (!table && !team && agent?.querySelector(':scope > .ir-agent-name')) agent.classList.add('ir-agent-wide'); // a named owner with no team beside it takes the team's empty track too, so a long title ends before it (task #27951)
     const stat = m.status || (m.unread ? { text: 'New', tone: 'blue' } : null); // an unread row says 'New' in the status slot when it has no status of its own (task #22510)
     let status = stat ? parts.statusChip(stat.text, stat.tone) : null;
     if (m.unread && m.status && m.status.text !== 'New') { const pair = document.createDocumentFragment(); pair.append(parts.statusChip('New', 'blue'), status); status = pair; } // every unread row says New on its right, beside its status when it has one (task #22510: the Operator's decision, no rail, tint or bold)

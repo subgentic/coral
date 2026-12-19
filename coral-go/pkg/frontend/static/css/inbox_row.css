@@ -297,6 +297,7 @@
 .ir-title > .chip.ir-title-new { display: none; flex: none; align-self: center; margin-inline-start: 8px; color: var(--link-text); background: transparent; padding-inline: 0 2px; } /* task #24562: shown only in a desktop's Normal rows, below */
 .ir-title-new::after { content: 'New'; } /* drawn, not text: the title reads the same to tests, copy and a screen reader */
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
+    :root:not([data-row-size=compact]) .ir-row:not(.ir-trow) > .ir-side > .ir-agent.ir-agent-wide { grid-column: team / status; max-width: 100%; } /* the owner's name is wider than the avatar's track: it takes the empty team track too, and the title's 1fr gives way (task #27951, the Goals walk at 1440) */
     .ir-row:not(.ir-mode-phone) .ir-title > .chip.ir-title-new { display: inline-flex; }
     .ir-row:not(.ir-mode-phone) .ir-status > .chip.ir-new { position: absolute; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Normal: New sits right after the title text, not at the far right by the status (the Operator, task #24562) */
     :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-title > .chip.ir-title-new { display: none; }
