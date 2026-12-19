@@ -71,7 +71,7 @@ const GONE = 'term-gone-id', OLD = 'term-old-id';
         const menuId = await ev(`(() => { const b = ${row(GONE)}.querySelector('.sidebar-kebab-btn'); b.click(); return b.getAttribute('aria-controls'); })()`);
         await waitFor(`(() => { const m = document.getElementById(${JSON.stringify(menuId)}); return !!m && m.querySelectorAll('.menu-item').length > 0; })()`, 'the gone terminal menu', 4000);
         const menu = await ev(`[...document.getElementById(${JSON.stringify(menuId)}).querySelectorAll('.menu-item')].map(e => e.textContent.trim())`);
-        assert.ok(menu.some(t => /^Restart/.test(t)) && menu.includes('Stop agent'), `its menu is a terminal's: Restart, and Stop takes it off the list: ${JSON.stringify(menu)}`);
+        assert.ok(menu.some(t => /^Restart/.test(t)) && menu.includes('Stop terminal'), `its menu is a terminal's: Restart, and Stop takes it off the list: ${JSON.stringify(menu)}`);
         assert.ok(!menu.some(t => /^(Sleep|Wake)$|auto-sleep/.test(t)), `its menu has no Sleep, Wake or auto-sleep: ${JSON.stringify(menu)}`);
         console.log('   ✓ its menu: ' + menu.join(', '));
 
