@@ -5,14 +5,14 @@ const http = require('node:http');
 const path = require('node:path');
 const CDP = require('./helpers/cdp');
 const staticRoot = path.resolve(__dirname, '../../coral-go/pkg/frontend/static');
-const html = '<!doctype html><html><body><section data-section="live-sessions"><span class="section-count-badge"></span><ul id="live-sessions-list"></ul></section></body></html>';
+const html = '<!doctype html><html><body><input id="command-input"><section data-section="live-sessions"><span class="section-count-badge"></span><ul id="live-sessions-list"></ul></section></body></html>';
 (async () => {
     const server = http.createServer(async (req, res) => {
         if (req.url === '/') {res.setHeader('Content-Type','text/html');res.end(html);return;}
         const pathname = new URL(req.url, 'http://localhost').pathname;
         const file = path.resolve(staticRoot, '.' + pathname.replace(/^\/static/, ''));
         if (!pathname.startsWith('/static/') || !file.startsWith(staticRoot + path.sep)) {res.writeHead(404).end();return;}
-        try {res.setHeader('Content-Type','text/javascript');res.end(await fs.readFile(file));}
+        try {res.setHeader('Content-Type', file.endsWith('.css') ? 'text/css' : 'text/javascript');res.end(await fs.readFile(file));}
         catch {res.writeHead(404).end();}
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -51,11 +51,12 @@ const html = '<!doctype html><html><body><section data-section="live-sessions"><
             window.load=()=>api.loadLiveSessions(reason=>failures.push(reason));
             window.inspect=()=>({
                 state:s.liveSessions.map(x=>({id:x.session_id,name:x.display_name,team:x.board_project})),
-                rows:[...document.querySelectorAll('#live-sessions-list .session-group-item[data-session-id]')].map(x=>({id:x.dataset.sessionId,text:x.textContent,team:x.closest('.session-team-group')?.querySelector('.group-name-line')?.textContent})),
+                rows:[...document.querySelectorAll('#live-sessions-list .session-group-item[data-session-id]')].map(x=>({id:x.dataset.sessionId,text:x.textContent,team:x.closest('.desktop-team-row')?.querySelector('.desktop-team-label strong')?.textContent})),
                 badge:document.querySelector('.section-count-badge').textContent
             });
         })()`);
         assert.equal(await ev('load()'),true);
+        await require('./helpers/expand_desktop_teams')(ev);
         const before=await ev('inspect()');
         assert.equal(before.rows.length,2);assert.equal(before.badge,'2');
         for(const [id,name] of [['fixture-lead','Lead Developer'],['fixture-ui','UI Specialist']]) {
@@ -70,6 +71,7 @@ const html = '<!doctype html><html><body><section data-section="live-sessions"><
         assert.deepEqual(await ev('failures'),['sessions_fetch_http','sessions_fetch_http','sessions_fetch_http']);
         await ev(`metadataUnavailable=false;snapshot=[{...snapshot[0],display_name:'Lead Updated',board_project:'recovered-team'}]`);
         assert.equal(await ev('load()'),true);
+        await require('./helpers/expand_desktop_teams')(ev);
         const after=await ev('inspect()');
         assert.deepEqual(after.state,[{id:'fixture-lead',name:'Lead Updated',team:'recovered-team'}]);
         assert.equal(after.rows.length,1);assert.equal(after.badge,'1');

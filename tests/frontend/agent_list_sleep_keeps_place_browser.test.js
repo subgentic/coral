@@ -6,7 +6,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
 const sessions = (asleep, extra) => 'abcdefghijklmnop'.split('').flatMap((t, i) => [0, 1, 2, 3, ...(extra === t ? [4] : [])].map(j => ({ session_id: `${t}-${j}`, name: `${t}-${j}`, agent_type: 'claude', working_directory: '/tmp/' + t, board_project: 'team-' + t, display_name: j ? `Dev ${t}${j}` : 'Orchestrator', sleeping: (asleep || []).includes(t), last_message: { at: new Date(Date.UTC(2026, 0, 1, 12, 30 - i)).toISOString() } })));
-const LIST = `(document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list'))`;
+const LIST = `(matchMedia('(max-width:767px)').matches ? document.getElementById('mobile-session-list') : document.getElementById('live-sessions-list'))`;
 const ROWS = `[...${LIST}.querySelectorAll('.session-group-item[data-session-id], .desktop-team-row')].filter(r => r.getClientRects().length)`;
 const KEY = `(r => r.dataset.sessionId || r.querySelector('[data-team]').dataset.team)`;
 

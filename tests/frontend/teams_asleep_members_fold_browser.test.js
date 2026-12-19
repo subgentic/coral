@@ -76,6 +76,7 @@ const makeSession = (overrides) => ({
                 document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed');
                 return true;
             })()`);
+            await ev(`(async()=>{await (await import((window.__coralStatic||'/static/')+'import_once.js')).importOnce('./active_teams.js'); T.render.renderLiveSessions(T.state.liveSessions); return true})()`);
             await ev(framesJs(4));
         };
 
