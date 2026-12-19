@@ -30,7 +30,7 @@ const { coralReady } = require('./helpers/wait');
                     NI.pendingToolBySession.clear(); NI.promptOptionsBySession.clear(); NI.loginBySession.clear();
                     window.__po = ${open} ? { question: ${JSON.stringify(what === 'question' ? 'Pick a color:' : 'Do you want to proceed?')}, options: ${JSON.stringify(options.map(([label, action], i) => ({ n: i + 1, label, action, selected: i === 0 })))} } : null;
                     if (${open}) NI.setPrompt('o1', { question: ${JSON.stringify(what === 'question' ? 'Pick a color:' : 'Do you want to proceed?')}, options: ${JSON.stringify(options.map(([label, action], i) => ({ n: i + 1, label, action, selected: i === 0 })))} });
-                    if (${!!focusSecond}) document.querySelector('#live-history-messages .cni-answer[data-n="2"]').focus(); // in the same task as the draw: the chat's history draw can lift the card out between two calls on a slow page
+                    if (${!!focusSecond}) { let b; for (let i = 0; i < 100 && !b; i++) { b = document.querySelector('#live-history-messages .cni-answer[data-n="2"]'); if (!b) await new Promise(r => setTimeout(r, 50)); } b.focus(); } // in the same task as the draw: the chat's history draw can lift the card out between two calls on a slow page
                     NI.syncNeedsInputCard(document.getElementById('live-history-messages'), row); return true; })()`);
                 await draw(summary, true);
                 await waitFor(`document.querySelectorAll('#live-history-messages .chat-needs-input .cni-answer').length === 2`, `${w}: the ${what} card`, 5000);
