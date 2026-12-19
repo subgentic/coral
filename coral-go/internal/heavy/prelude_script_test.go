@@ -34,3 +34,11 @@ func TestPreludeScriptPassesAnExplicitExitZeroWithItsExportsAndRefusesAFailure(t
 		}
 	}
 }
+
+// A prelude that turns on set -u still passes: the marker variable is read as unset-safe when no marker is given (the remote wrapper gives none).
+func TestPreludeScriptWorksUnderSetUWithNoMarker(t *testing.T) {
+	out, code := runScript(t, "set -u; export Y=2; exit 0", "echo y-$Y; exit 5")
+	if code != 5 || !strings.Contains(out, "y-2") {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+}

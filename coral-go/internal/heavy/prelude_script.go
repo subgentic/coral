@@ -12,7 +12,7 @@ func PreludeScript(prelude, command string) string {
 	const fail = `echo "[heavy] the box's prelude failed: the command was not started and the slot is given back" >&2; exit 122`
 	return "__coral_fail() { " + fail + "; }\n" +
 		"__coral_cmd() {\n" + command + "\n}\n" +
-		"__coral_go() { trap - EXIT; unset -f __coral_fail; unset __coral_rc; if [ -n \"$" + MarkEnv + "\" ]; then : > \"$" + MarkEnv + "\"; unset " + MarkEnv + "; fi; __coral_cmd; exit $?; }\n" +
+		"__coral_go() { trap - EXIT; unset -f __coral_fail; unset __coral_rc; if [ -n \"${" + MarkEnv + ":-}\" ]; then : > \"${" + MarkEnv + ":-}\"; unset " + MarkEnv + "; fi; __coral_cmd; exit $?; }\n" +
 		"trap '__coral_rc=$?; if [ $__coral_rc -eq 0 ]; then __coral_go; else __coral_fail; fi' EXIT\n" +
 		prelude + "\n" +
 		"__coral_rc=$?; if [ $__coral_rc -eq 0 ]; then __coral_go; else __coral_fail; fi\n"
