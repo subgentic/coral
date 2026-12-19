@@ -8,6 +8,8 @@ const detail2 = t => t;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        // Set Activity's saved choice before desktop Teams eagerly loads Inbox state (#27886).
+        await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-activity-filters', JSON.stringify({ important: false }));` });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -16,7 +18,7 @@ const detail2 = t => t;
                 { id: 2, action: 'prompt_allow', item_kind: 'agent', item_id: 'sid-2', title: 'Dev\\u200Beloper', note: '', at: new Date(Date.now() - 120000).toISOString(), ...base },
                 { id: 3, action: 'wait_send', item_kind: 'agent', item_id: 'sid-3', title: 'Wai\\u200Bter', note: '', at: new Date(Date.now() - 180000).toISOString(), ...base, team: 'te\\u200Bam' }];
             const real = window.fetch; window.fetch = (u, o) => new URL(String(u), location.origin).pathname === '/api/activity' ? Promise.resolve(new Response(JSON.stringify({ actions: window.__rows, check: { intact: true, rows: 1 } }), { headers: { 'Content-Type': 'application/json' } })) : real(u, o);
-            localStorage.setItem('coral-inbox-activity-filters', JSON.stringify({ important: false })); window.switchNavTab('hub-inbox'); return import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('activity')).then(() => true); })()`);
+            window.switchNavTab('hub-inbox'); return import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('activity')).then(() => true); })()`);
         await waitFor(`document.querySelectorAll('#group-table-view .al-row').length === 3`, 'the cards', 15000);
         const detail = await ev(`[...document.querySelectorAll('.activity-folder .al-row')].map(d => d.textContent).join(' | ')`); // the cards show the words whole: there is no expanded row
         assert.ok(!detail.includes('\u200b'), 'no raw zero-width space in the cards: ' + JSON.stringify(detail));

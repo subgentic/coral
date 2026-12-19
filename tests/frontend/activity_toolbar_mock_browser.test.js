@@ -11,7 +11,10 @@ const BASE = require('./test_base').BASE;
     const shot = require('./helpers/browser_shot')(Page);
     const open = async (w, theme) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: 800, deviceScaleFactor: 1, mobile: w < 500 }); await Emulation.setTouchEmulationEnabled({ enabled: w < 500 });
+        // Teams loads Inbox state at startup; a fresh browser's default must be seeded before app modules (#27886).
+        const init = await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.removeItem('coral-inbox-activity-filters');` });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+        if (init) await Page.removeScriptToEvaluateOnNewDocument({ identifier: init.identifier });
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`(async () => {
             const prefix = window.__coralStatic || '/static/', ago = m => new Date(Date.now() - m * 60000).toISOString(), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
@@ -19,7 +22,6 @@ const BASE = require('./test_base').BASE;
             const rows = [row(4, 'answer', 'question', 4, 'Ship it?', 'yes'), row(3, 'prompt_allow', 'agent', 'claude-ada', 'claude-ada', 'Yes, once'), row(2, 'approve', 'file', 'a'.repeat(64), 'plan.md', ''), row(1, 'changes', 'file', 'b'.repeat(64), 'notes.md', 'tighten it')];
             const original = window.fetch;
             window.fetch = (url, opts = {}) => new URL(String(url), location.origin).pathname === '/api/activity' ? json({ actions: rows, check: { intact: true, rows: rows.length } }) : original(url, opts);
-            localStorage.removeItem('coral-inbox-activity-filters');
             const m = await import(prefix + 'settings_core.js'); m.applyTheme('${theme}');
             window.switchNavTab('hub-inbox');
             await (await import(prefix + 'inbox_sidebar.js')).openInboxGroup('activity');

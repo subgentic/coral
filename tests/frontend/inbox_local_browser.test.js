@@ -119,9 +119,14 @@ const hex = i => i.toString(16).padStart(20, '0');
             await ev(`document.querySelector('#group-table-view .nl-row').click(); true`);
             await settle(`window.T && T.state.currentSession && T.state.currentSession.session_id === 'qa-b-id' && document.querySelector('.top-nav-tab.active').dataset.arg === 'agents'`, 'the waiting agent opened');
             check(`${dev}: a Needs you row opens that agent (the Agents tab, the agent selected)`, true);
-            await settle(`!!document.querySelector('.sidebar .session-group-item.list-row-current, #mobile-session-list .session-group-item.list-row-current')`, 'a highlighted row').catch(() => {});
-            const cur = await ev(`[...document.querySelectorAll('.session-group-item.list-row-current, .session-group-item.active')].filter(e => e.getClientRects().length).map(e => e.dataset.sessionId || e.getAttribute('data-session-id') || e.textContent.trim().slice(0, 20))`);
-            if (!mobile) check(`${dev}: the open agent's row is the highlighted one, only that one (#10273)`, cur.length === 1 && /qa-b-id|QA Beta/.test(cur[0]), JSON.stringify(cur)); // a phone's list is the page itself: no row is on screen beside an open chat
+            if (!mobile) {
+                // Teams is the desktop list: open the selected team's roster before checking its agent highlight (#27886).
+                await settle(`!!document.querySelector('.sidebar .desktop-team-row.is-selected .desktop-team-fold')`, 'the selected team');
+                await ev(`document.querySelector('.sidebar .desktop-team-row.is-selected .desktop-team-fold[aria-expanded="false"]')?.click(); true`);
+                await settle(`!!document.querySelector('.sidebar .desktop-team-agents .session-group-item.list-row-current')?.getClientRects().length`, 'a highlighted roster row');
+                const cur = await ev(`[...document.querySelectorAll('.sidebar .desktop-team-agents .session-group-item.list-row-current, .sidebar .desktop-team-agents .session-group-item.active')].filter(e => e.getClientRects().length).map(e => e.dataset.sessionId || e.textContent.trim().slice(0, 20))`);
+                check(`${dev}: the open agent's roster row is the highlighted one, only that one (#10273)`, cur.length === 1 && /qa-b-id|QA Beta/.test(cur[0]), JSON.stringify(cur));
+            } // a phone's list is the page itself: no row is on screen beside an open chat
             await ev(`window.selectLiveSession('', '', '', 'local'); true`);
 
             // the Inbox's Saved folder, from home; Escape does nothing there (task #26608: the Inbox is a page, not a layer)
