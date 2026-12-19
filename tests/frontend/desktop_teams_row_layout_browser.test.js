@@ -28,7 +28,7 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             await ev(`(() => { document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); return true; })()`); // the harness's Agents section starts folded (no agents at load): open it, so the rows have a size
             await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, at + 'one team row, on screen', 8000);
             await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(), true`);
-            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item') && !!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'the team opens with the Agents view rows', 8000); // and its Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands
+            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item') && !!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'the team opens with the Agents view rows', 4000); // and its Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands
             await ev(framesJs(4));
 
             // the members under the line, full width
@@ -55,7 +55,7 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             assert.deepEqual(g.subs.find(x => x[0] === 'No task'), ['No task', 3], at + 'No task counts the awake not in Needs you ' + JSON.stringify(g));
             // #27886: the old Agents preference keeps the open Teams roster and awake count.
             await ev(`localStorage.setItem('coral-desktop-agent-view', 'agents'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-            await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item') && !!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'saved Agents preference keeps the open roster', 8000); // and its Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands
+            await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item') && !!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'saved Agents preference keeps the open roster', 4000); // and its Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands
             assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), '8', at + 'the team counts its eight awake agents');
             assert.deepEqual(await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].map(e => e.dataset.sessionId)`), g.rows, at + 'saved preference keeps the same rows and order');
             assert.deepEqual([...g.rows].sort(), ['Orchestrator', 'Backend Dev', 'DevOps', 'Frontend Dev', 'Security', 'UI Accessibility', 'Docs Writer', 'Waiting One'].map(n => ids[n]).sort(), at + 'every awake member is present');

@@ -42,7 +42,7 @@ const { setTheme } = require('./helpers/contrast');
     await ev(`(() => { const f = document.querySelector('${root} .desktop-team-fold[data-team="shop-site"][aria-expanded="false"]'); if (f) f.click(); const s = document.querySelector('${root} .sleeping-summary-row > button[aria-expanded="false"]'); if (s) s.click(); document.activeElement?.blur(); return true; })()`);
    }
    await waitFor(`document.querySelectorAll('${root} .session-group-item').length === 12`, `${width}: every agent is a row (no fold)`);
-   if (!mobile) await waitFor(`!!document.querySelector('${root} .desktop-team-needs-head')`, `${width}: the team's Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands`, 8000);
+   if (!mobile) await waitFor(`!!document.querySelector('${root} .desktop-team-needs-head')`, `${width}: the team's Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands`);
    const R = n => `[...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === '${n}')`;
    // 1. one mark, four meanings, named
    const marks = await ev(`Object.fromEntries(['Designer','Frontend Dev','QA','Copy Editor'].map(n => { const d = [...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === n).querySelector('.session-dot'); return [n, [d.getAttribute('aria-label'), d.getClientRects().length > 0]]; }))`);
