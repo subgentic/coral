@@ -57,8 +57,8 @@ func (h *AgentDocsHandler) List(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		name := strings.TrimSuffix(e.Name(), ".md")
-		_, personErr := fs.Stat(h.docsFS, "people/"+e.Name())
-		docs = append(docs, docEntry{HasPerson: personErr == nil, Name: name, Title: docTitle(h.docsFS, e.Name(), name), Summary: docSummary(h.docsFS, e.Name()), Subtitle: docSubtitle(h.docsFS, e.Name())})
+		// Both audience choices use the complete reference text.
+		docs = append(docs, docEntry{HasPerson: true, Name: name, Title: docTitle(h.docsFS, e.Name(), name), Summary: docSummary(h.docsFS, e.Name()), Subtitle: docSubtitle(h.docsFS, e.Name())})
 	}
 	sort.Slice(docs, func(i, j int) bool {
 		// README first, then alphabetical
@@ -93,26 +93,41 @@ func (h *AgentDocsHandler) Get(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "invalid docs audience")
 		return
 	}
-	if audience == "person" {
-		if _, err := fs.Stat(h.docsFS, filename); err != nil {
-			errNotFound(w, "doc not found: "+name)
-			return
-		}
-		filename = "people/" + filename
-	}
 	content, err := fs.ReadFile(h.docsFS, filename)
 	if err != nil {
 		errNotFound(w, "doc not found: "+name)
 		return
 	}
 
-	var images map[string]any
-	imageManifest := "image-sizes.json"
-	if audience == "person" {
-		imageManifest = "people/img/sizes.json"
+	// The CLI omits audience and receives reference text only. Both browser
+	// audiences receive the same text with bundled product screenshots.
+	if audience != "" {
+		var supplements map[string][]struct {
+			File string `json:"file"`
+			Alt  string `json:"alt"`
+		}
+		if raw, err := fs.ReadFile(h.docsFS, "browser-images.json"); err == nil {
+			if json.Unmarshal(raw, &supplements) == nil {
+				for _, image := range supplements[name] {
+					content = append(content, []byte("\n\n!["+image.Alt+"](img/"+image.File+")\n")...)
+				}
+			}
+		}
 	}
-	if raw, err := fs.ReadFile(h.docsFS, imageManifest); err == nil {
-		_ = json.Unmarshal(raw, &images)
+	images := map[string]any{}
+	manifests := []string{"image-sizes.json"}
+	if audience != "" {
+		manifests = append(manifests, "people/img/sizes.json")
+	}
+	for _, manifest := range manifests {
+		if raw, err := fs.ReadFile(h.docsFS, manifest); err == nil {
+			var sizes map[string]any
+			if json.Unmarshal(raw, &sizes) == nil {
+				for name, size := range sizes {
+					images[name] = size
+				}
+			}
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{

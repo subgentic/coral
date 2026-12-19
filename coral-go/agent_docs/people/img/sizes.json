@@ -1,51 +1,23 @@
 {
-  "agent-tasks-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "agent-tasks-specific.webp": {
     "height": 805,
     "width": 1280
-  },
-  "agent-ui-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "agent-ui-screen.webp": {
     "height": 805,
     "width": 1280
   },
-  "artifacts-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "artifacts-screen.webp": {
     "height": 725,
     "width": 1280
-  },
-  "auth-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "auth-screen.webp": {
     "height": 720,
     "width": 960
   },
-  "board-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "board-screen.webp": {
     "height": 725,
     "width": 1280
-  },
-  "chief-guide-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
-  "chief-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "chief-screen.webp": {
     "height": 787,
@@ -55,101 +27,45 @@
     "height": 720,
     "width": 960
   },
-  "completion-review-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "completion-review-specific.webp": {
     "height": 805,
     "width": 1280
-  },
-  "coordination-reporting-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "cost-screen.webp": {
     "height": 805,
     "width": 1280
   },
-  "cross-team-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
-  "custom_checks-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
-  "glossary-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "glossary-screen.webp": {
     "height": 720,
     "width": 960
-  },
-  "hooks-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "hooks-screen.webp": {
     "height": 720,
     "width": 960
   },
-  "how-do-i-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "how-do-i-specific.webp": {
     "height": 846,
     "width": 1229
-  },
-  "hub-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "hub-screen.webp": {
     "height": 720,
     "width": 960
   },
-  "jobs-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "key-concepts-goal.webp": {
     "height": 725,
     "width": 1280
-  },
-  "key-concepts-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "key-concepts-screen.webp": {
     "height": 725,
     "width": 1280
   },
-  "merge-queue-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "merges-screen.webp": {
     "height": 805,
     "width": 1280
   },
-  "merges-view-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "notification-screen.webp": {
     "height": 725,
     "width": 1280
-  },
-  "notifications-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
-  "playbooks-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "playbooks-screen.webp": {
     "height": 725,
@@ -159,129 +75,65 @@
     "width": 1280,
     "height": 725
   },
-  "quickstart-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "quickstart-screen.webp": {
     "height": 725,
     "width": 1280
-  },
-  "redaction-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "redaction-screen.webp": {
     "height": 720,
     "width": 960
   },
-  "reminders-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "reminders-screen.webp": {
     "height": 163,
     "width": 379
-  },
-  "resource-queue-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "resource-screen.webp": {
     "height": 805,
     "width": 1280
   },
-  "saved-messages-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "saved-screen.webp": {
     "height": 725,
     "width": 1280
-  },
-  "scheduled-jobs-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "scheduled-screen.webp": {
     "height": 805,
     "width": 1280
   },
-  "server-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "server-screen.webp": {
     "height": 720,
     "width": 960
-  },
-  "session-history-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "session-history-screen.webp": {
     "height": 805,
     "width": 1280
   },
-  "sessions-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "sessions-specific.webp": {
     "height": 752,
     "width": 316
-  },
-  "settings-system-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "settings-system-screen.webp": {
     "height": 720,
     "width": 960
   },
-  "skills-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "skills-screen.webp": {
     "height": 725,
     "width": 1280
-  },
-  "task-workflows-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "task-workflows-specific.webp": {
     "height": 805,
     "width": 1280
   },
-  "team-config-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "team-config-specific.webp": {
     "height": 720,
     "width": 960
-  },
-  "teams-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "teams-specific.webp": {
     "height": 805,
     "width": 1280
   },
-  "telemetry-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "telemetry-screen.webp": {
     "height": 720,
     "width": 960
-  },
-  "templates-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "templates-specific.webp": {
     "height": 720,
@@ -291,84 +143,72 @@
     "height": 720,
     "width": 960
   },
-  "themes-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
-  "token-usage-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
-  "troubleshooting-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "troubleshooting-specific.webp": {
     "height": 805,
     "width": 1280
-  },
-  "ui-hooks-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "ui-hooks-screen.webp": {
     "height": 805,
     "width": 1280
   },
-  "using-the-dashboard-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "using-the-dashboard-specific.webp": {
     "height": 805,
     "width": 1280
-  },
-  "views-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "views-screen.webp": {
     "height": 725,
     "width": 1280
   },
-  "websockets-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "websockets-screen.webp": {
     "height": 805,
     "width": 1280
-  },
-  "what-coral-stores-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "what-coral-stores-screen.webp": {
     "height": 720,
     "width": 960
   },
-  "worked-demos-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
   "worked-demos-specific.webp": {
     "height": 805,
     "width": 1280
-  },
-  "workflow-builder-overview.svg": {
-    "height": 160,
-    "width": 760
-  },
-  "workflow-quickstart-overview.svg": {
-    "height": 160,
-    "width": 760
   },
   "workflow-screen.webp": {
     "height": 697,
     "width": 960
   },
-  "workflows-overview.svg": {
-    "height": 160,
-    "width": 760
+  "current-quickstart.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-teams.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-board.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-task-workflows.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-artifacts.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-how-do-i.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-scheduled-jobs.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-resource-queue.webp": {
+    "width": 1280,
+    "height": 725
+  },
+  "current-settings-system.webp": {
+    "width": 1280,
+    "height": 725
   }
 }

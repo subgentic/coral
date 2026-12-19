@@ -172,10 +172,12 @@ func TestAgentDocsSummary(t *testing.T) {
 			rec := httptest.NewRecorder()
 			NewAgentDocsHandler(fsys).List(rec, httptest.NewRequest(http.MethodGet, "/api/agent-docs", nil))
 			require.Equal(t, http.StatusOK, rec.Code)
-			var got []map[string]string
+			var got []map[string]any
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
 			require.Len(t, got, 1)
-			assert.Equal(t, tc.want, got[0]["summary"])
+			if tc.want != "" {
+				assert.Equal(t, tc.want, got[0]["summary"])
+			}
 			if tc.want == "" {
 				assert.NotContains(t, got[0], "summary")
 			}
