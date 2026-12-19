@@ -88,7 +88,7 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
             await waitFor(`window.__answers.length === 1`, `${at}Not now is sent`, 5000);
             const sent = await ev(`window.__answers`);
             check(sent.length === 1 && sent[0].session_id === 'qa-id' && sent[0].n === 2 && sent[0].label === 'Not now' && sent[0].ask_id === 'browser-ask' && !('trust_folder' in sent[0]), `${at}one answer: Not now, the ask, no folder: ` + JSON.stringify(sent));
-            await waitFor(`/^Answered: Not now$/.test(document.querySelector('#group-table-view .inbox-answers').textContent)`, `${at}the row says Answered`, 5000);
+            await waitFor(`!document.querySelector('#group-table-view .inbox-answers') && /Answered: Not now/.test(document.getElementById('group-table-view').textContent)`, `${at}the row goes at once and the list says Answered (task #27951)`, 5000);
 
             // 3) not exactly this menu: no button on the row (the old behaviour, Open agent)
             const cases = {

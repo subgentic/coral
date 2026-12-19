@@ -22,7 +22,7 @@ import { loadStyles } from './lazy_styles.js';
 const INBOX_SHEET_ORDER = ['filter_menu.css', 'needs_actions.css', 'inbox_review_groups.css', 'inbox_folders.css', 'inbox_bar.css', 'needs_rows_compact.css', 'empty_state_card.css', 'inbox_agent_group.css', 'needs_phone.css', 'inbox_footer.css', 'data_table_goals.css', 'view_list.css', 'agent_copy_button.css', 'phone_detail_chrome.css', 'detail_more.css', 'artifact-comments.css', 'list_row_modes.css', 'team_tasks.css', 'people.css', 'pictures.css', 'goal_close.css', 'goal_page.css', 'team_startup_waits.css', 'thread_story.css', 'activity_kind_menu.css', 'needs_ledger.css', 'theme_pictures.css', 'goal_decisions.css', 'goal_ledger.css', 'goal_toolbar.css', 'fold_all_button.css', 'inbox_answer.css', 'needs_toast.css', 'inbox_proposals.css'];
 await Promise.all(INBOX_SHEET_ORDER.map(name => loadStyles(name)));
 await loadStyles('inbox_answer.css'); // the step line's rules (#11981) are a sheet of their own: not in the start's stylesheet, and here before any step is drawn
-const { canDismissWait, dismissButton, dismissWait, canRemoveWait, removeWait, REMOVE_WAIT_LINE } = await importOnce('./dismiss_wait.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
+const { canDismissWait, dismissButton, dismissWait, canRemoveWait, removeWait, REMOVE_WAIT_LINE, keepNeighbour } = await importOnce('./dismiss_wait.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 const { shortWait, WAIT_LIMIT_MS } = await importOnce('./waiting_text.js');
 const mk = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, ...(text ? { textContent: text } : {}) });
 importOnce('./inbox_row_keys.js'); // the arrow keys between the rows of Needs you (#17226)
@@ -47,6 +47,11 @@ const plainLabel = label => PLAIN_LABELS.get(String(label || '').trim().toLowerC
 const wholeLabel = label => label.trim().replace(KEY_HINT, '').replace(/[.!\s]+$/, '');
 const plainlyOneTime = (label, permission) => permission ? ONE_TIME.test(wholeLabel(label)) : !LASTING.test(label) && !SCOPE.test(label); // a question card's own choices (Red, Blue) pass the words that mark a lasting or wide one
 const answering = new Set(), answered = new Set(), changedWarnings = new Set();
+// A wait answered here leaves Needs you as the answer is taken, not at the next read of the agents (2 to 4 s, task #27951, the Inbox walk): the server said 200 only once the prompt left the agent's screen. The wait itself is
+// what is kept (its computer, agent and waiting_since), so a new question from the same agent is listed at once; one the agents' read still shows after 30 s is listed again.
+const answeredWaits = new Map();
+const waitKey = s => `${sessionServer(s)}:${s.session_id}:${s.waiting_since || ''}`;
+export const answeredHere = s => { const at = answeredWaits.get(waitKey(s)); return !!at && Date.now() - at < 30000; };
 const changedQuestion = () => { for (const old of changedWarnings) old.remove(); changedWarnings.clear(); const toast = showToast('That question changed; look at it again.', true, 4000); changedWarnings.add(toast); };
 const read = new Map(); // server:session:waiting_since -> the choices, read once per ask
 // A read that found no choices is read again a few times (task #25087): an agent's hook says "Wants to know: Pick a color" a moment before its terminal draws the menu, and a row that read in
@@ -166,7 +171,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
     answering.add(answerKey);
     cell._sig = null; lastRead.delete(`${sessionServer(s)}:${s.session_id}`); // the choices drawn again after this click come from a new reading, never the old one
     const buttons = [...cell.querySelectorAll('button')];
-    const had = cell.contains(document.activeElement); // the keyboard is on a choice: it must still be on something when the cell is drawn again or says Answered (#10560)
+    const had = cell.contains(document.activeElement), neighbour = had ? keepNeighbour(cell) : null; // the keyboard is on a choice: it must still be on something when the cell is drawn again or says Answered (#10560)
     const keep = () => { if (!had) return; const c = cell.querySelector(`.inbox-answer[data-n="${Number(o.n)}"]`) || cell.querySelector('.inbox-answer'); (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); c?.focus({ preventScroll: true }); }; // the row's Open first: a ledger row shows its choices only while it has the focus (#22291)
     const feedback = beginInboxAction(cell.closest('.nl-row,tr'), `Sending: ${plainLabel(o.label)}…`, { leave: false });
     buttons.forEach(b => { b.disabled = true; });
@@ -205,10 +210,12 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
         for (const toast of changedWarnings) toast.remove(); changedWarnings.clear();
         read.delete(askKey(s));
         feedback.done(); // restore the row's Open before moving keyboard focus to it
+        answeredWaits.set(waitKey(s), Date.now()); if (answeredWaits.size > 100) answeredWaits.delete(answeredWaits.keys().next().value);
         cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Answered: ${plainLabel(o.label)}` }));
         if (had) (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); // the choices are gone: the keyboard stays in the row, on its Open
         showToast(`Answered: ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}`, false, 4000); // said once by the page's live region: nothing else says it
         document.dispatchEvent(new CustomEvent('coral:inbox-answered', { detail: { session_id: s.session_id, server: sessionServer(s), began, said: `Answered: ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}.` } })); // the list says it too when the row has gone (#10720)
+        neighbour?.(); // the row has gone: the keyboard goes to the row beside it (as Dismiss does, #17226)
     } catch (error) {
         feedback.fail(error);
         buttons.forEach(b => { b.disabled = false; });

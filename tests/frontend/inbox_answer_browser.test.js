@@ -65,7 +65,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`window.__answers.length >= 1`, `${w}: the answer is sent by Enter on the focused choice ` + await ev(`JSON.stringify([window.__answers, document.activeElement.tagName, document.querySelector('.top-nav-tab.active')?.dataset.arg, [...document.querySelectorAll('.toast')].map(t => t.textContent), document.querySelectorAll('#group-table-view .inbox-answer').length])`), 5000);
             const sent = await ev(`window.__answers`);
             assert.deepEqual(sent, [{ session_id: 'qa-id', agent_type: sent[0].agent_type, n: 1, label: 'Red', text: '', ask_id: 'ask-1' }], `${w}: the same route and body as the card: ${JSON.stringify(sent)}`);
-            assert.match(await ev(`document.querySelector('#group-table-view .inbox-answers').textContent`), /^Answered: Red$/, `${w}: the row says it`);
+            await waitFor(`!document.querySelector('#group-table-view .inbox-answers') && /Answered: Red/.test(document.getElementById('group-table-view').textContent)`, `${w}: the row goes at once and the list says Answered (task #27951)`, 5000);
             assert.equal(await ev(`!!(window.T && T.state.currentSession && T.state.currentSession.session_id === 'qa-id')`), false, `${w}: the agent was not opened`);
             assert.equal(sent.length, 1, `${w}: sent once`);
             // the agent stops waiting: the row goes
