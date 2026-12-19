@@ -341,6 +341,17 @@ func LookupContextWindow(model string) int {
 	return 0
 }
 
+// ListPrice is a model's price per million tokens, input and output added, from the same rows
+// (and the same matching) CalculateCost uses; false when Coral has no row for it. The model
+// pickers mark each provider's lowest-cost model by it (task #27969); it is never shown.
+func ListPrice(model string) (float64, bool) {
+	p, ok := lookupPricing(model)
+	if !ok {
+		return 0, false
+	}
+	return p.InputPerMTok + p.OutputPerMTok, true
+}
+
 // KnownModelProvider identifies models Coral has an authoritative pricing row
 // for. Unknown/custom model IDs intentionally return false so provider-specific
 // deployments and aliases are not rejected by name heuristics.

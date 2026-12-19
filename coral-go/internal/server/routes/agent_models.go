@@ -38,6 +38,7 @@ func (h *SystemHandler) GetAgentCLIModels(w http.ResponseWriter, r *http.Request
 	if custom, err := h.loadCustomModels(r.Context()); err == nil {
 		res.Models = agentmodels.MergeCustom(res.Models, typ, custom)
 	}
+	res.Models = agentmodels.MarkLowestCost(res.Models, typ) // each provider's cheapest model, which a picker marks (task #27969)
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -55,5 +56,6 @@ func (h *SystemHandler) RefreshAgentCLIModels(w http.ResponseWriter, r *http.Req
 		httputil.WriteActionLimit(w, 30, "models_refresh_limit", err.Error())
 		return
 	}
+	res.Models = agentmodels.MarkLowestCost(res.Models, typ)
 	writeJSON(w, http.StatusAccepted, res)
 }

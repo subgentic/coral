@@ -54,7 +54,9 @@ const EFFORT_NAME = /\s*\((low|medium|high|xhigh|max)\)\s*$/i;
 const effortOf = m => { const hit = EFFORT_NAME.exec(m.display_name || ''); return hit ? hit[1] : ''; };
 const baseOf = m => (m.display_name || '').replace(EFFORT_NAME, '');
 const levelWord = l => (l.toLowerCase() === 'xhigh' ? 'XHigh' : l[0].toUpperCase() + l.slice(1).toLowerCase());
-const variantHtml = m => `<option value="${escapeAttr(m.value)}">${escapeHtml(baseOf(m) + ' · ' + levelWord(effortOf(m)))}</option>`;
+// The server marks each provider's lowest-cost model (task #27969, agentmodels.MarkLowestCost): a new user running a small job can tell which one is cheapest. The hint is words, never a price.
+const lowestCostWords = m => (m && m.lowest_cost === true ? ' · lowest cost' : '');
+const variantHtml = m => `<option value="${escapeAttr(m.value)}">${escapeHtml(baseOf(m) + ' · ' + levelWord(effortOf(m)) + lowestCostWords(m))}</option>`;
 function effortGroups(models) {
     const by = new Map();
     for (const m of models) if (!m.group && m.custom !== true && effortOf(m)) by.set(baseOf(m), [...(by.get(baseOf(m)) || []), m]);
@@ -69,7 +71,7 @@ function effortGroups(models) {
     return out;
 }
 
-const optionHtml = m => `<option value="${escapeAttr(m.value)}">${escapeHtml((m.display_name || m.value) + (m.custom === true ? ' (custom)' : ''))}</option>`;
+const optionHtml = m => `<option value="${escapeAttr(m.value)}">${escapeHtml((m.display_name || m.value) + (m.custom === true ? ' (custom)' : '') + lowestCostWords(m))}</option>`;
 
 /** The newest of each family first, older versions under "Older models" (#17196 item 2, walk 51: Sonnet 5.5 / Sonnet 5, Opus 5.5 / Opus 5 / 4.8 with no hint which to take). The CLI's own list is kept whole; Coral only orders it,
  * and labels nothing "current". A model whose name has no family and version stays where it was. */
