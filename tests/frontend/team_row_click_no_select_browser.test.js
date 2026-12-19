@@ -1,7 +1,8 @@
 // Task #28083 (QA Reviewer 2 on #28003, the Operator's report): after a click on a team row in the Teams view, the team's awake count ("21") looked text-selected.
 // A click or double-click on the row's name, count or activity line folds the team; it must not leave the row's words selected (a selection there reads as a
 // highlight on the count). At 1280, real mouse presses through CDP on the count, the name and the activity line; the agents' own rows and the chat keep their text selectable.
-// Isolated dev server, the harness's stand-in agents.
+// Chrome does not select a word inside a button on a double-click, so the presses pass here before the fix too; the Operator's shot came from the Mac app's web view,
+// where the count was selected. The computed user-select of the header line is the check that guards it in Chrome. Isolated dev server, the harness's stand-in agents.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
