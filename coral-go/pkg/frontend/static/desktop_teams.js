@@ -75,7 +75,7 @@ function teamRows(t){
     const all=_sortByOrder(t.agents),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
     let html='';
     if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
-    else{html+=openAsleep.map(renderRow).join('')+visible.map(renderRow).join('');}
+    else{const inViewVisible=visible.filter(inView),pinnedAsleep=visible.filter(s=>!inView(s));html+=openAsleep.map(renderRow).join('')+(inViewVisible.length?_renderAgentListWithSubgroups(inViewVisible,'',true,t.key):'')+pinnedAsleep.map(renderRow).join('');}
     return html+asleepFold(foldedAsleep,t)+(m?m.terminalGroup(all,t.key,l=>l.map(renderRow).join(''),t.name):all.filter(s=>s.agent_type==='terminal').map(renderRow).join('')); // terminals last, in their own group (task #27669)
 }
 /** One Tab stop per open team (task #27813, beta H3; the Orchestrator's call): its row holding the focus, else its selected agent, else its first row. The list's one-stop rule (#10579) left the
