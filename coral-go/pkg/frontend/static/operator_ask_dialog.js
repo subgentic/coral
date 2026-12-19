@@ -63,6 +63,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
             : null,
         !fromAnotherComputer(a) ? importOnce('./message_refs.js').catch(() => null) : null,
         importOnce('./artifact_refs.js').catch(() => null),
+        isPhoneLayout() ? importOnce('./overlay_hold.js').catch(() => null) : null, // ready before takeEntry() pushes the phone overlay so closing to open a page never races popOverlay's Back (#28147)
     ]);
     const dlg = document.createElement('dialog');
     dlg.className = 'modal-content dlg-flow inbox-ask-dialog'; // shared flow size on wide screens; narrow CSS keeps the form size and phone sheet
