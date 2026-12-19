@@ -28,7 +28,7 @@ const FOLLOW = String(/^POST \/api\/sessions\/live\/[^/]+\/files\/refresh(\?|$)/
 // Keep it when the golden explicitly requires it (draft / cached-page steps).
 const CHAT_FOLLOW = String(/^GET (?:\/api\/remote\/[^/]+)?\/api\/sessions\/live\/[^/]+\/chat\?after&agent_type&session_id(?:&working_directory)?$/);
 const RECORD = `(() => {
-    window.__seen = { fetches: [], sockets: [], pending: 0 };
+    window.__seen = { fetches: [], sockets: [], nativeResizes: [], pending: 0 };
     window.__traceExpected = [];
     window.__traceRelevant = f => !${JSON.stringify(BACKGROUND)}.includes(f) && !${FOLLOW}.test(f) && (!${CHAT_FOLLOW}.test(f) || window.__traceExpected.includes(f));
     const realFetch = window.fetch;
@@ -39,14 +39,29 @@ const RECORD = `(() => {
         try { return Promise.resolve(realFetch.apply(this, arguments)).finally(() => { if (tracked) window.__seen.pending--; }); }
         catch (e) { if (tracked) window.__seen.pending--; throw e; }
     };
+    // Observe native sends at the fixture boundary, alongside HTTP sends.
+    window.__traceNativeSend = (ws, data, forward) => {
+        const result = forward();
+        try { const m = JSON.parse(data), url = new URL(ws.url, location.href); if (m.type === 'terminal_resize' && url.pathname.includes('/ws/terminal/') && Number.isInteger(m.cols) && Number.isInteger(m.rows) && m.cols > 0 && m.rows > 0) window.__seen.nativeResizes.push({ request: 'POST ' + url.pathname.replace('/ws/terminal/', '/api/sessions/live/') + '/resize', cols: m.cols, rows: m.rows }); } catch (e) {}
+        return result;
+    };
+    window.__traceHas = f => window.__seen.fetches.includes(f) || window.__seen.nativeResizes.some(m => { const t = window.__traceTerminal?.getTerminal(); return m.request === f && t && m.cols === t.cols && m.rows === t.rows; });
     const RealWS = window.WebSocket;
-    window.WebSocket = function (u, p) { try { window.__seen.sockets.push(new URL(String(u), location.href).pathname); } catch (e) {} return new RealWS(u, p); };
+    // Harness agents have fake session IDs. Give their terminal a live socket
+    // fixture, rather than a real server refusal that closes before ownership
+    // can send its size. The app still has to emit every resize itself.
+    class TerminalSocket extends EventTarget {
+        constructor(url) { super(); this.url = String(url); this.readyState = 0; queueMicrotask(() => { if (this.readyState !== 0) return; this.readyState = 1; const e = new Event('open'); this.onopen?.(e); this.dispatchEvent(e); }); }
+        send(data) { if (this.readyState !== 1) throw new Error('terminal fixture is not open'); return window.__traceNativeSend(this, data, () => {}); }
+        close() { this.readyState = 3; }
+    }
+    window.WebSocket = function (u, p) { const url = new URL(String(u), location.href); window.__seen.sockets.push(url.pathname); return url.pathname.includes('/ws/terminal/') ? new TerminalSocket(url.href) : new RealWS(u, p); };
     window.WebSocket.prototype = RealWS.prototype; Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
 })()`;
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install, sleep } = await connect();
-    const trace = {};
+    const trace = {}, rawTrace = {};
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -74,14 +89,10 @@ const RECORD = `(() => {
         const run = async (name, setup, calls) => {
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
             await ev(RECORD);
-            // Selection's one-shot width sync needs usable terminal columns.
-            // Make the fixture dependency ready before tracing, so a cold vendor
-            // download cannot miss both the 100 ms sync and ownership event.
-            await ev(`import((window.__coralStatic || '/static/') + 'vendor_loader.js').then(m => m.loadXterm()).then(() => true)`);
             // These harness agents have no real PTY. Their failed sockets would
             // retry on a timer while a slow resize settles; reconnect is not
             // selection. Keep the initial socket assertion, suppress only retries.
-            await ev(`import((window.__coralStatic || '/static/') + 'xterm_renderer.js').then(m => { m.terminalHooks.schedule = () => {}; return true; })`);
+            await ev(`import((window.__coralStatic || '/static/') + 'xterm_renderer.js').then(m => { m.terminalHooks.schedule = () => {}; window.__traceTerminal = m; return true; })`);
             await coralReady(ev, 'startup', 'liveList', 'settings');
             // Home's delayed New goal card reads the teams once (#13087), up to
             // 5 s after it is drawn. Finish that startup request before tracing
@@ -90,28 +101,34 @@ const RECORD = `(() => {
             await waitFor(`window.__seen.fetches.includes('GET /api/board/projects')`, 'Home goal card teams read', 10000);
             await ev(`localStorage.clear(); localStorage.setItem('coral-agentic-tab-prefs', '{"agent":{"order":[],"hidden":[]}}'); ${setup}; T.render.renderLiveSessions(T.state.liveSessions); true`);
             await sleep(300); // sleep-ok: the list and startup loads settle over frames; there is no completion event
-            const steps = [];
+            const steps = [], rawSteps = [];
             for (const [label, expr] of calls) {
                 const scenario = name === 'again' ? 'awake agent, chat view' : name;
                 const line = want.lines[scenario]?.[steps.length];
                 assert.ok(line?.includes(' | fetches '), `${name} / ${label}: golden requests exist`);
                 const expected = line.split(' | fetches ')[1].split(' ; ').filter(Boolean);
                 await waitFor(`window.__seen.pending === 0`, `${name} / ${label}: previous requests complete`, 10000);
-                await ev(`window.__seen.fetches.length = 0; window.__seen.sockets.length = 0; window.__traceExpected = ${JSON.stringify(expected)}; true`);
+                await ev(`window.__seen.fetches.length = 0; window.__seen.sockets.length = 0; window.__seen.nativeResizes.length = 0; window.__traceExpected = ${JSON.stringify(expected)}; true`);
                 await ev(`(async () => { ${expr} })()`);
                 // #28099: the terminal's resize can start later than 900 ms under
                 // load. Require every golden request before accepting a quiet
                 // snapshot; missing required fetches still fail, never disappear.
                 try {
-                    await waitFor(`${JSON.stringify(expected)}.every(f => window.__traceRelevant(f) && window.__seen.fetches.includes(f)) && window.__seen.pending === 0`, `${name} / ${label}: expected selection requests complete`, 10000);
+                    await waitFor(`${JSON.stringify(expected)}.every(f => window.__traceRelevant(f) && window.__traceHas(f)) && window.__seen.pending === 0`, `${name} / ${label}: expected selection requests complete`, 10000);
                 } catch (error) {
-                    console.error('TRACE_WAIT_DIAG ' + JSON.stringify(await ev(`(async () => { const base = window.__coralStatic || '/static/', o = await import(base + 'ownership.js'), x = await import(base + 'xterm_renderer.js'), v = await import(base + 'vendor_loader.js'); return { missing: ${JSON.stringify(expected)}.filter(f => !window.__seen.fetches.includes(f)), pending: window.__seen.pending, owner: o.isInteractiveOwner(), group: o.ownershipSessionId(), cols: x.getTerminalCols(), xtermReady: v.xtermReady(), fit: T.state.settings.fit_pane_width }; })()`)));
+                    console.error('TRACE_WAIT_DIAG ' + JSON.stringify(await ev(`(async () => { const base = window.__coralStatic || '/static/', o = await import(base + 'ownership.js'), x = await import(base + 'xterm_renderer.js'), v = await import(base + 'vendor_loader.js'); return { missing: ${JSON.stringify(expected)}.filter(f => !window.__traceHas(f)), nativeResizes: window.__seen.nativeResizes, pending: window.__seen.pending, owner: o.isInteractiveOwner(), group: o.ownershipSessionId(), cols: x.getTerminalCols(), xtermReady: v.xtermReady(), fit: T.state.settings.fit_pane_width }; })()`)));
                     throw error;
                 }
                 const s = await waitStable(ev, SNAP, `${name} / ${label}: selection snapshot`, 300, { timeout: 10000 });
+                const nativeResizes = await ev(`window.__seen.nativeResizes.slice()`);
+                rawSteps.push({ label, ...s, observedFetches: await ev(`window.__seen.fetches.slice()`), nativeResizes });
+                // The legacy golden's POST /resize key represents size sync.
+                // Canonicalize a proven native frame to that key for comparison
+                // only; raw evidence retains actual fetches and native frames.
+                s.fetches = [...new Set([...s.fetches, ...nativeResizes.map(m => m.request)])].sort();
                 steps.push({ label, ...s });
             }
-            trace[name] = steps;
+            trace[name] = steps; rawTrace[name] = rawSteps;
             assert.ok(steps.length && steps[0].session !== undefined, name);
         };
         const sel = (n, server = 'local', type = 'claude') => `await window.selectLiveSession(${JSON.stringify(n)}, ${JSON.stringify(type)}, ${JSON.stringify(n + '-id')}, ${JSON.stringify(server)});`;
@@ -136,10 +153,10 @@ const RECORD = `(() => {
         const again = JSON.stringify(trace['again']), was = JSON.stringify(trace['awake agent, chat view']);
         const normalise = t => JSON.stringify(JSON.parse(t).map(s => ({ ...s, label: 'x' })));
         assert.equal(normalise(again), normalise(first), 'the same trace twice');
-        delete trace['again']; void was;
+        delete trace['again']; delete rawTrace['again']; void was;
         if (process.env.CORAL_TRACE_EVIDENCE_DIR) {
             fs.mkdirSync(process.env.CORAL_TRACE_EVIDENCE_DIR, { recursive: true });
-            fs.writeFileSync(path.join(process.env.CORAL_TRACE_EVIDENCE_DIR, 'select_session_trace.raw.json'), JSON.stringify(trace, null, 1) + '\n');
+            fs.writeFileSync(path.join(process.env.CORAL_TRACE_EVIDENCE_DIR, 'select_session_trace.raw.json'), JSON.stringify(rawTrace, null, 1) + '\n');
         }
         const hashes = {}, lines = {};
         for (const [name, steps] of Object.entries(trace)) {
