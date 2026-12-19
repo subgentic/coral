@@ -590,7 +590,7 @@
   "saved_sidebar_close_browser.test.js": 1,
   "scale_census_detector_browser.test.js": 2,
   "scale_probe_browser.test.js": 4,
-  "select_session_trace_browser.test.js": 2,
+  "select_session_trace_browser.test.js": 1,
   "send_menu_team_only_browser.test.js": 1,
   "server_stop_real_browser.test.js": 2,
   "servers_http_warning_browser.test.js": 3,
