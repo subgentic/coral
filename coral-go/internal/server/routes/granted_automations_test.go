@@ -187,10 +187,14 @@ func TestAJobTakesNoFieldThatWidensWhatRuns(t *testing.T) {
 func TestAJobRunsInTheTeamsFolderOrOneInsideIt(t *testing.T) {
 	rg := newGrantRig(t)
 	for _, path := range []string{rg.other, "/", t.TempDir(), rg.repo + "/../" + filepath.Base(rg.other)} {
-		code, out := rg.create(`{"name":"x","cron_expr":"0 * * * *","prompt":"p","repo_path":"` + path + `"}`)
+		quoted, err := json.Marshal(path) // a Windows path has backslashes, which JSON needs escaped
+		require.NoError(t, err)
+		code, out := rg.create(`{"name":"x","cron_expr":"0 * * * *","prompt":"p","repo_path":` + string(quoted) + `}`)
 		assert.Equal(t, http.StatusBadRequest, code, "%s: %v", path, out)
 	}
-	code, out := rg.create(`{"name":"x","cron_expr":"0 * * * *","prompt":"p","repo_path":"` + rg.repo + `"}`)
+	quoted, err := json.Marshal(rg.repo)
+	require.NoError(t, err)
+	code, out := rg.create(`{"name":"x","cron_expr":"0 * * * *","prompt":"p","repo_path":` + string(quoted) + `}`)
 	assert.Equal(t, http.StatusOK, code, out)
 }
 

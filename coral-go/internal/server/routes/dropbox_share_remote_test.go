@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -202,11 +203,15 @@ func TestRemoteShareSharesTheBytesItShowed(t *testing.T) {
 	// The staged copy: private, and not an artifact (not listed, not readable as one, not backed up by a pass).
 	fi, err := os.Stat(re.stagingDir())
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o700), fi.Mode().Perm())
+	if runtime.GOOS != "windows" { // Windows has no mode bits to read back (its files report 0777/0666)
+		assert.Equal(t, os.FileMode(0o700), fi.Mode().Perm())
+	}
 	require.Equal(t, []string{pull}, re.staged())
 	fi, err = os.Stat(filepath.Join(re.stagingDir(), pull))
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
+	}
 	assert.Empty(t, recordsOfDigest(re.b.coralDir, re.digest), "not an artifact")
 	_, err = re.b.readObject(re.digest)
 	assert.Error(t, err, "not in the artifact store")
