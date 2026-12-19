@@ -137,11 +137,12 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             const noteOf = () => ev(`(() => { const n = window.__na.dialog().querySelector('.launch-recap-note:not(.launch-recap-flags)'); return n ? n.textContent : ''; })()`);
             assert.equal(await noteOf(), '', 'Claude Auto and Plan say it once, in the recap and the field label: no second sentence (#19238)');
             await ev(`(() => { const sel = window.__na.dialog().querySelector('.acf-permission-mode'); sel.value = 'plan'; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            // Auto is not the same on every CLI (Security's review): safety checks are Claude's; Codex has its sandbox; Antigravity and Gemini skip every prompt and check; Pi has no permissions
+            // Auto is not the same on every CLI (Security's review, #28053): safety checks are Claude's; Codex has full access; Antigravity and Gemini use native Auto when supported (otherwise ask) while explicit Bypass skips every prompt and check; Pi has no permissions
             const as = async (type, mode) => { await ev(`(() => { const d = window.__na.dialog(), t = d.querySelector('.acf-agent-type'); t.value = ${JSON.stringify(type)}; t.dispatchEvent(new Event('change', { bubbles: true })); const sel = d.querySelector('.acf-permission-mode'); sel.value = ${JSON.stringify(mode)}; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await new Promise(r => setTimeout(r, 250)); return noteOf(); }; // sleep-ok: the recap follows
             assert.equal(await as('claude', 'auto'), '', 'Claude Auto: no sentence, the recap and the field label say it (#19238)');
             assert.equal(await as('codex', 'auto'), '', 'Codex Auto: no sentence');
-            assert.equal(await as('agy', 'auto'), 'Auto mode allows: everything, with no prompts and no safety checks.', 'Antigravity Auto has no prompts and no safety checks');
+            assert.equal(await as('agy', 'auto'), 'Antigravity uses its own Auto mode when supported; otherwise it asks before acting.', 'Antigravity Auto uses native Auto when supported, otherwise asks (#28053)');
+            assert.equal(await as('agy', 'bypassPermissions'), 'Bypass permissions mode allows: everything, with no prompts and no safety checks.', 'Antigravity Bypass has no prompts and no safety checks (#28053)');
             assert.equal(await as('pi', 'auto'), 'Pi has no permission prompts: it always acts on its own.', 'Pi has no permission system');
             await as('claude', 'plan');
             await shotIf('new-agent-mode-note-1280');

@@ -84,6 +84,35 @@ func DeliverAutomated(ctx context.Context, in AutomatedInput) (Delivery, error) 
 		}
 	}
 	if v.leftover {
+		// A second send arriving right behind Coral's previous one (e.g. a new team's goal notice followed immediately by its task-claim notice) can read the pane before the CLI finishes taking the previous Enter and redrawing an empty box (#28177). Wait up to leftoverSettle from the previous send before declaring its Enter lost and pressing a second Enter.
+		if memo, ok := gate.typedFor(in.Name); ok && !memo.at.IsZero() {
+			w := waits()
+			if rem := w.leftoverSettle - gate.now().Sub(memo.at); rem > 0 {
+				if rem > w.leftoverSettle {
+					rem = w.leftoverSettle
+				}
+				deadline := time.Now().Add(rem)
+				for v.leftover {
+					left := time.Until(deadline)
+					if left <= 0 {
+						break
+					}
+					step := w.leftoverStep
+					if step <= 0 || step > left {
+						step = left
+					}
+					select {
+					case <-ctx.Done():
+						return Sent, ctx.Err()
+					case <-time.After(step):
+					}
+					forgetLookShot(in.Name)
+					v = in.look(ctx)
+				}
+			}
+		}
+	}
+	if v.leftover {
 		// Coral's own earlier text is still in the box (its Enter did not take): it is sent, and this one is not typed after it, which
 		// would join the two. The next send types into an empty box. Nothing was withheld from the person's view: no skip is recorded
 		// (what was sent is Coral's text, and a skip left from before is over).
@@ -330,6 +359,7 @@ func (g *inputGate) typeNow(ctx context.Context, in AutomatedInput) (enterWithhe
 		g.noteTyped(in.Name, in.Text, false)
 		err = in.Send(pctx)
 	}
+	forgetLookShot(in.Name)
 	if errors.Is(err, tmux.ErrEnterWithheld) {
 		return true, nil
 	}
