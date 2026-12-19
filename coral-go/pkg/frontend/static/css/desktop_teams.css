@@ -51,18 +51,17 @@
  .desktop-team-menu-page { font-weight: var(--fw-strong); color: var(--link-text); }
  .desktop-team-menu-page .material-icons { font-size: var(--fs-lg); vertical-align: -2px; }
  #live-sessions-list .desktop-team-row:hover { box-shadow: none; background: none; } /* the generic .list-row:hover filled the whole open team (header, rows and bars) */
- /* The agents under a team (task #27667, Calm Tree): no left rail, the mark in a 10 px gutter and the text from 28 px; a name 13 px / 500 (600 when selected or needing you); the model is not on the row; the selected row is a neutral card with a 2.5 px accent bar; the group headings are plain uppercase words over a hairline. */
+ /* The agents under a team (task #27667, Calm Tree): no left rail, the mark in a 10 px gutter and the text from 28 px; a name 13 px / 500 (600 when selected or needing you); Show model, Show summary and Show task honoured, on a Projects agent as on a team member (task #27886); the selected row is a neutral card with a 2.5 px accent bar; the group headings are plain uppercase words over a hairline. */
  #live-sessions-list .desktop-team-agents { margin-top: 2px; padding: 0; display: flex; flex-direction: column; gap: 1px; border: 0; }
- #live-sessions-list .desktop-team-agents .session-group-item { border-radius: var(--radius-md); min-height: 0; }
- #live-sessions-list .desktop-team-agents .session-group-item .session-label { font-size: var(--fs-md); font-weight: var(--fw-medium); }
- #live-sessions-list .desktop-team-agents .session-group-item:is(.active, .needs-attention):not(.archived-row) .session-label { font-weight: var(--fw-strong); }
- #live-sessions-list .desktop-team-agents .session-group-item .session-model { display: none; }
- #live-sessions-list .desktop-team-agents .session-group-item :is(.session-task-line, .session-line2) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
- #live-sessions-list .desktop-team-agents .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
- #live-sessions-list .desktop-team-agents .session-group-item.active:not(:hover) { background: none; }
- #live-sessions-list .desktop-team-agents .session-group-item:hover .task-id-link:not(:hover) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* a hovered row's #N: muted grey was 4.47:1 on the light row fill; 5.81:1 (task #27871, re-walk R3) */
- #live-sessions-list .desktop-team-agents .task-id-link:hover { color: var(--link-text); } /* the light accent is 4.1:1 on the row fill; the link blue 5.9 (the same blue in the dark theme) */
- #live-sessions-list .desktop-team-agents .session-group-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
+ #live-sessions-list.desktop-teams-list .session-group-item { border-radius: var(--radius-md); min-height: 0; }
+ #live-sessions-list.desktop-teams-list .session-group-item .session-label { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+ #live-sessions-list.desktop-teams-list .session-group-item:is(.active, .needs-attention):not(.archived-row) .session-label { font-weight: var(--fw-strong); }
+ #live-sessions-list.desktop-teams-list .session-group-item :is(.session-task-line, .session-line2, .session-model) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
+ #live-sessions-list.desktop-teams-list .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+ #live-sessions-list.desktop-teams-list .session-group-item.active:not(:hover) { background: none; }
+ #live-sessions-list.desktop-teams-list .session-group-item:hover .task-id-link:not(:hover) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* a hovered row's #N: muted grey was 4.47:1 on the light row fill; 5.81:1 (task #27871, re-walk R3) */
+ #live-sessions-list.desktop-teams-list .task-id-link:hover { color: var(--link-text); } /* the light accent is 4.1:1 on the row fill; the link blue 5.9 (the same blue in the dark theme) */
+ #live-sessions-list.desktop-teams-list .session-group-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
  /* A folded team that holds the selected agent shows that agent's blue edge on its header, the selected row being hidden; the header stays flat (#27802) (task #27870 R2) */
  #live-sessions-list .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line { position: relative; }
  #live-sessions-list .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: var(--radius-xs); background: var(--accent); }
