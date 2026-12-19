@@ -335,7 +335,12 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => b.textContent === 'Dismiss').click(); true`);
         await waitFor(`!${guideRow}`, 'dismissed, the guide leaves Needs you', 8000);
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await coralReady(ev); await needs();
-        check(await waitFor(`!!document.getElementById('group-table-view')`, 'Needs you again', 8000).then(() => ev(`new Promise(r => setTimeout(r, 1500)).then(() => !${guideRow} && ${noCoral})`)), 'after a reload the dismissed guide does not come back, and nothing Coral-made takes its place: ' + JSON.stringify(await ev(`({ guide: !!${guideRow}, coralMade: !(${noCoral}), rows: [...document.querySelectorAll('#group-table-view .nl-row')].map(r => (r.dataset.needsKey || '') + ' | ' + r.innerText.slice(0, 70)) })`))); // sleep-ok: a row that must stay away is checked after the Inbox's first refresh has had time to run
+        await waitFor(`!!document.getElementById('group-table-view')`, 'Needs you again', 8000);
+        // a row that must stay away is checked once the Inbox has read the server again: the files for review and the questions, forced (task #28064, was a fixed 1500 ms)
+        const guideData = await ev(`Promise.all([import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)), import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true))]).then(() => import(${S} + 'inbox_reviews.js')).then(m => m.reviewItems().filter(r => /getting-started/.test(r.name || '')).map(r => ({ name: r.name, tags: r.tags })))`);
+        const after = () => ev(`({ guide: !!${guideRow}, coralMade: !(${noCoral}), rows: [...document.querySelectorAll('#group-table-view .nl-row')].map(r => (r.dataset.needsKey || '') + ' | ' + r.innerText.slice(0, 70)) })`);
+        check(guideData.length === 0, 'after a reload the server does not send the dismissed guide for review again: ' + JSON.stringify(guideData));
+        check(await waitFor(`!${guideRow} && ${noCoral}`, 'the list drawn from that read', 8000).then(() => true, () => false), 'after a reload the dismissed guide does not come back, and nothing Coral-made takes its place: ' + JSON.stringify(await after()));
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS first open: one item, one click, the Orchestrator\'s chat');
     } finally {
