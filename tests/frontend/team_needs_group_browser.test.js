@@ -11,8 +11,10 @@ const BASE = require('./test_base').BASE;
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({source: PRELOAD});
-        for (const width of [1440, 390]) {
-            const phone = width < 640;
+        // cold: the Teams list draws before inbox_sidebar.js, which holds the count's rows, is loaded. On a cold open it loads only once the first question read settles
+        // (desktop_teams.js afterFirstAsks, then refreshAttention): the read is held here, and once it answers the group must appear with no other action (QA Reviewer 2 on task #27984).
+        for (const [width, cold] of [[1440, false], [390, false], [1440, true], [390, true]]) {
+            const phone = width < 640, at = `${width}${cold ? ' (cold open)' : ''}`;
             await Emulation.setDeviceMetricsOverride({width, height: 900, deviceScaleFactor: 1, mobile: phone});
             await Page.navigate({url: BASE + '/'});
             await Page.loadEventFired();
@@ -20,11 +22,12 @@ const BASE = require('./test_base').BASE;
             // hub-team: the Orchestrator; Lead Dev on task #101 and held at Claude's "another account" menu; QA on task #102, working; Sleeper asleep with a question to the person.
             await ev(`(() => {
                 window.__asks = [];
+                if (${cold}) window.__asksHeld = new Promise(r => { window.__releaseAsks = r; });
                 const f = window.fetch;
                 window.fetch = (input, init) => {
                     const u = String(input?.url || input), json = body => Promise.resolve(new Response(JSON.stringify(body), {status: 200, headers: {'Content-Type': 'application/json'}}));
                     if (u.includes('/api/team-artifacts?')) return json({total: 0, artifacts: []});
-                    if (u.includes('/api/operator-asks')) return json(window.__asks);
+                    if (u.includes('/api/operator-asks')) return window.__asksHeld ? window.__asksHeld.then(() => json(window.__asks)) : json(window.__asks);
                     return f(input, init);
                 };
                 localStorage.setItem('coral-desktop-agent-view', 'teams');
@@ -43,14 +46,23 @@ const BASE = require('./test_base').BASE;
             await ev(`(async () => {
                 window.__asks = [{board: 'hub-team', board_label: '', kind: 'ask', id: 9, asker: 'Sleeper', text: 'Merge the Hub branch?', at: new Date().toISOString(), buttons: []}];
                 const base = window.__coralStatic || '/static/';
-                await import(base + 'inbox_sidebar.js');
-                await (await import(base + 'operator_asks.js')).refreshOperatorAsks(true);
+                if (${cold}) (await import(base + 'operator_asks.js')).refreshOperatorAsks(true); // the read waits on __asksHeld
+                else {
+                    await import(base + 'inbox_sidebar.js');
+                    await (await import(base + 'operator_asks.js')).refreshOperatorAsks(true);
+                }
                 T.render.renderLiveSessions(T.state.liveSessions);
                 if (innerWidth < 640) await (await import(base + 'mobile.js')).syncMobileAgentList();
                 return true;
             })()`);
             const team = phone ? '.phone-team-row' : '.desktop-team-row';
-            await waitFor(`[...document.querySelectorAll('${team}')].some(r => r.textContent.includes('hub-team') && /2 needs you/.test(r.textContent))`, 'hub-team says 2 needs you at ' + width, 8000);
+            if (cold) {
+                await waitFor(`[...document.querySelectorAll('${team}')].some(r => r.textContent.includes('hub-team'))`, 'the hub-team row, its question read still held, at ' + at, 8000);
+                const held = await ev(`import((window.__coralStatic || '/static/') + 'import_once.js').then(m => ({loaded: !!m.loadedModule('./inbox_sidebar.js'), group: !!document.querySelector('.desktop-team-needs-head, .phone-team-needs-section')}))`);
+                assert.deepEqual(held, {loaded: false, group: false}, 'the list drew before inbox_sidebar.js loaded, and so without the group, at ' + at);
+                await ev(`window.__releaseAsks(), true`);
+            }
+            await waitFor(`[...document.querySelectorAll('${team}')].some(r => r.textContent.includes('hub-team') && /2 needs you/.test(r.textContent))`, 'hub-team says 2 needs you at ' + at, 8000);
             // open the team's agents
             if (phone) await ev(`(() => { const b = [...document.querySelectorAll('.phone-team-row')].find(r => r.textContent.includes('hub-team')); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
             else await ev(`(() => { const b = [...document.querySelectorAll('.desktop-team-row')].find(r => r.textContent.includes('hub-team')).querySelector('.desktop-team-fold'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
