@@ -213,6 +213,7 @@ function _rowSession(item) {
 const HOVER_CARD_DELAY_MS = 800; // how long the pointer rests on an agent row before its card opens (#9999)
 
 // Puts the markup in the list and wires what is new: tooltips, drag and drop, team token usage, the keyboard focus the redraw took, and the phone's page.
+export function applyListHtml(list, html, focusedSid, focusedInMenu) { return _applyListHtml(list, html, focusedSid, focusedInMenu); } // the Teams list (desktop_teams.js) draws through the same path: morph, tooltips, drag and drop, the last html (task #27886, item 4)
 function _applyListHtml(list, html, focusedSid, focusedInMenu) {
     // Only the parts that changed are re-parsed; unchanged rows keep their nodes,
     // listeners and late-filled text (#3121). `added` is what is new.
