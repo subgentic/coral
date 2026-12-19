@@ -75,6 +75,11 @@ const SLEEPING_PLACEHOLDER = '';
             T.render.renderLiveSessions(T.state.liveSessions);
         })()`);
 
+        // Desktop defaults to Teams (#27886): open team-one so its rows and sleeping fold are checked in place.
+        await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-one"]')`, 'team-one row');
+        await ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-one"]'); if (f && f.getAttribute('aria-expanded') === 'false') f.click(); })()`);
+        await waitFor(`!!document.querySelector('#live-sessions-list li[data-session-id="t1-lead-id"]')`, 'team-one expanded');
+
         console.log('1. Sidebar: archived agents leave the main list and counts, one collapsed section');
         let sb = await sidebar();
         const archivedIds = ['t1-arch-a-id', 't1-arch-b-id', 't2-arch-id', 'solo-arch-id', 'remote-arch-id'];
@@ -82,15 +87,18 @@ const SLEEPING_PLACEHOLDER = '';
         assert.ok(['t1-lead-id', 'solo-awake-id'].every(id => sb.main.includes(id)), 'awake agents still listed');
         assert.equal(sb.summary, null, `no Archived fold in the sidebar (task #23868: the Inbox lists them) (got ${sb.summary})`);
         assert.equal(sb.archived.length, 0, 'no archived rows in the sidebar');
-        assert.equal(sb.sleepingSummaries.length, 0, `team-one's one sleeper is a row, not a folded line (#10062): ${JSON.stringify(sb.sleepingSummaries)}`);
-        assert.ok(sb.main.includes('t1-sleeper-id'), `team-one's sleeping agent is a main row, archived ones are not (${JSON.stringify(sb.main)})`);
-        console.log(`   ✓ main list clean, no Archived fold, team-one: 1 sleeping`);
+        assert.deepEqual(sb.sleepingSummaries, ['Sleeping 1'], `team-one's Sleeping fold counts only the 1 unarchived sleeper, not the archived ones: ${JSON.stringify(sb.sleepingSummaries)}`);
+        await ev(`document.querySelector('#live-sessions-list .sleeping-summary-row > button')?.click()`);
+        sb = await sidebar();
+        assert.ok(sb.main.includes('t1-sleeper-id'), `expanding team-one's Sleeping fold shows its sleeping agent, archived ones are not listed (${JSON.stringify(sb.main)})`);
+        assert.ok(archivedIds.every(id => !sb.main.includes(id)), `expanding Sleeping still excludes archived agents (${JSON.stringify(sb.main)})`);
+        console.log(`   ✓ main list clean, no Archived fold, team-one: Sleeping 1`);
         await ev(`window.filterLiveAgents('arch-a')`);
         assert.equal((await sidebar()).summary, null, 'a search brings no Archived fold either');
         await ev(`window.filterLiveAgents('')`);
 
         console.log('2. Kebab menus');
-        await ev(`(() => { const e = document.querySelector('#live-sessions-list .sleeping-summary-row'); if (e) e.click(); })()`);
+        await ev(`(() => { const b = document.querySelector('#live-sessions-list .sleeping-summary-row > button[aria-expanded="false"]'); if (b) b.click(); })()`);
         for (const sid of ['t1-lead-id', 't1-sleeper-id']) {
             const items = await menuItems(sid);
             assert.ok(items && items.some(t => /^Stop agent$/.test(t)) && !items.some(t => /^Archive$/.test(t)), `${sid} menu offers Stop agent (the archive, #19674) and no Archive item (${JSON.stringify(items)})`);
