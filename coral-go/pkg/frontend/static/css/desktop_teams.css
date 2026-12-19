@@ -22,12 +22,11 @@
  .pt-working-count { color: var(--working, var(--accent)); font-weight: var(--fw-strong); }
  .desktop-team-pulse .pt-muted-seg, .desktop-team-pulse .pt-sep { color: var(--text-muted); }
  .desktop-team-pulse .pt-sep { opacity: .55; margin: 0 3px; }
- .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; }
+ .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; -webkit-user-select: none; user-select: none; } /* the team's header line folds and opens on a click: not text to select, so a double-click on the name or count does not leave them highlighted (the Mac app's web view did, task #28083); the agents under it and the chat keep theirs */
  .desktop-team-row:not(.is-asleep) > .desktop-team-line:hover, .desktop-team-line:focus-within { background: var(--bg-hover); }
  .desktop-team-row.is-selected > .desktop-team-line { background: var(--bg-tertiary); }
  .desktop-team-line1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
  .desktop-team-line button { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
- .desktop-team-line { -webkit-user-select: none; user-select: none; } /* the team's header line folds and opens on a click: not text to select, so a double-click on the name or count does not leave them highlighted (the Mac app's web view did, task #28083); the agents under it and the chat keep theirs */
  .desktop-team-toggle { display: flex; align-items: baseline; gap: 5px; flex: 0 1 auto; min-width: 0; padding: 0; text-align: left; white-space: nowrap; }
  .desktop-team-head { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
  .desktop-team-toggle strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-primary); } /* plain text: never a link colour; the name opens and closes the agents */
