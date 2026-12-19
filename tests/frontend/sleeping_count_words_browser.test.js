@@ -23,6 +23,8 @@ const TEAM = `qa-asleep-${Date.now() % 100000}`;
         await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the roster
         await waitFor(`!!document.querySelector('#live-sessions-list .sleeping-summary-row .status-head-toggle')`, 'the sidebar summary row', 8000);
         const side = await ev(`[...document.querySelectorAll('#live-sessions-list .sleeping-summary-row .status-head-toggle')].map(e => e.textContent.replace(/\s+/g, ' ').trim())`);
+        const explanation = await ev(`[...document.querySelectorAll('#live-sessions-list .sleeping-summary-row .status-head-toggle')].map(e => ({title:e.title,name:e.getAttribute('aria-label')}))`);
+        assert.ok(explanation.some(e => /Sleeping 4, all after Coral restarted/.test(e.title) && /Sleeping 4, all after Coral restarted/.test(e.name)), 'the Sleeping fold explains that all four came back asleep after Coral restarted: ' + JSON.stringify(explanation));
         await ev(`(() => { const R = window.fetch.bind(window); window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
             if (url.pathname === '/api/board/${TEAM}/status') { const a = (name, availability, reason) => ({ name, subscriber_id: name, agent_type: 'claude', availability, available: availability === 'available', reason, tasks: [] });
                 const agents = [a('lead', 'available', 'Idle'), a('dev-a', 'sleeping', 'Asleep'), a('dev-b', 'sleeping', 'Asleep'), a('dev-c', 'sleeping', 'Asleep'), a('dev-d', 'sleeping', 'Asleep')];
@@ -34,7 +36,7 @@ const TEAM = `qa-asleep-${Date.now() % 100000}`;
         const chips = await ev(`[...document.querySelectorAll('.filter-menu [role=menuitemcheckbox]')].map(c => (c.querySelector('.more-item-label')?.textContent || c.textContent) + ' ' + (c.querySelector('.menu-item-count')?.textContent || '')).map(t => t.trim())`);
         const chip = chips.find(c => /^Sleeping/.test(c));
         assert.match(chip, /^Sleeping 4$/, 'the chip says Sleeping 4: ' + JSON.stringify(chips));
-        assert.ok(side.some(t => /^Sleeping 4$/.test(t)), 'the Teams list\'s Sleeping fold says the same count and word as the State menu (#27886: the old "4 sleeping agents ... after Coral restarted" line is the retired Agents view): ' + JSON.stringify(side));
+        assert.ok(side.some(t => /^Sleeping 4$/.test(t)), 'the Teams list\'s Sleeping fold says the same count and word as the State menu (the restart reason is retained in its hover text and accessible name): ' + JSON.stringify(side));
         console.log('PASS the sidebar and the Agents tab say the same about the same four sleeping agents');
     } finally { await removeBoards(ev, [TEAM]).catch(() => { }); await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

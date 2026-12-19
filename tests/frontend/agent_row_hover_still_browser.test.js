@@ -49,8 +49,8 @@ const { framesJs, coralReady } = require('./helpers/wait');
                         }
                         const ready = `(() => ({ fold: !!document.querySelector('${list} .sleeping-summary-row'), rows: ['a1','s1','s4','b1'].filter(id => document.querySelector('${list} .session-group-item[data-session-id="' + id + '"]')).length }))()`;
                         try { await waitFor(`(r => r.fold && r.rows === 4)(${ready})`, `${at}: the fold, open, with its sleeping rows`, 8000); } catch (e) { throw new Error(e.message + ' ' + JSON.stringify(await ev(ready))); }
-                        const label = await ev(`document.querySelector('${list} ${mobile ? '.sleeping-summary-label' : '.sleeping-summary-row'}')?.textContent || ''`);
-                        if (!(mobile ? /after Coral restarted/.test(label) : /Sleeping/.test(label))) found.push(`${at}: the fold says what came back asleep (${JSON.stringify(label)})`);
+                        const label = await ev(`(() => { const e = document.querySelector('${list} ${mobile ? '.sleeping-summary-label' : '.sleeping-summary-row .status-head-toggle'}'); return ${mobile ? "e?.textContent" : "e?.title"} || ''; })()`);
+                        if (!/after Coral restarted/.test(label)) found.push(`${at}: the fold says what came back asleep (${JSON.stringify(label)})`);
                         for (const id of ['s1', 's4', 's5', 'b1', 'a1']) {
                             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: w - 5, y: 5 }); await ev(framesJs(2));
                             await ev(`document.querySelector('${list} .session-group-item[data-session-id="${id}"]')?.scrollIntoView({ block: 'center' }); true`);
