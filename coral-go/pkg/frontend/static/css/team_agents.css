@@ -20,3 +20,7 @@
     .team-agents-body .goals-chip[data-filter=all]::after { content: ' ▾' / ''; margin-inline-start: 4px; font-size: var(--fs-base); } /* the arrow is drawn, not read */
     .team-agents-body .goals-chip[data-filter=working]::after { content: ''; position: absolute; inset: -9px 0; } /* 44 px: 9 px past the 26 px padding box inside its 1 px border (team_toolbar_v4) */
 }
+/* The Tasks count (task #28048): the Compact table's column holds the number under its head; the default row size draws its fields in one line with no heads, so it says "1 open" and draws no 0. */
+.agents-rows .agents-open-zero { display: none; }
+:is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .agents-open-zero { display: inline; }
+:is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .agents-open-word { display: none; }
