@@ -57,6 +57,12 @@ const SESSIONS = [
                 await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
                 // the all-asleep team is behind the Asleep row unless the person opened it (task #26576)
                 await render({ 'coral-teams-show-all': 'true' }, '');
+                if (!mobile) { // the desktop sidebar is the Teams list (task #27886): it has no moon; an all-asleep team is a row marked is-asleep, with no emoji in its header
+                    const d = await ev(`(() => { const r = [...document.querySelectorAll('.desktop-team-row')].find(x => x.querySelector('[data-team="team-b"]')); const l = r?.querySelector(':scope > .desktop-team-line'); return { found: !!r, asleep: !!r?.classList.contains('is-asleep'), text: l?.textContent || '' }; })()`);
+                    assert.ok(d.found && d.asleep, `${w}px ${theme}: the all-asleep team is an is-asleep row in the Teams list: ${JSON.stringify(d)}`);
+                    assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(d.text), `${w}px ${theme}: no emoji text in a sleeping team's header: ${JSON.stringify(d)}`);
+                    continue;
+                }
                 const m = await ev(`(() => {
                     const head = n => document.querySelector('[data-group-name="' + n + '"]')?.closest('.session-board-card, li') || document.querySelector('[data-group-name="' + n + '"]');
                     const sleep = head('team-b'), awake = head('team-a');
