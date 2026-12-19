@@ -39,7 +39,7 @@ const BASE = require('./test_base').BASE;
             check(await ev(`/Not skills, goals or the first task/i.test(document.getElementById('prompt-modal-label').textContent)`), width + ': Save template explains exclusions');
             await ev(`window.hidePromptModal();true`);
             // A count response arrives after a person scrolls the strip towards another tab.
-            await ev(`window.__countReads=0; window.__countBump=false; const rf=window.fetch; window.fetch=(u,o)=>{const p=new URL(String(u),location.href);if(window.__countBump && p.pathname===${JSON.stringify('/api/board/'+team+'/goals')}) { window.__countReads++; return Promise.resolve(Response.json({goals:Array.from({length:9},(_,i)=>({id:i+1,state:'active',title:'Goal '+i}))})); } return rf(u,o);}; true`);
+            await ev(`window.__countReads=0; window.__countBump=false; const rf=window.fetch; window.fetch=(u,o)=>{const p=new URL(String(u),location.href);if(window.__countBump && p.pathname==='/api/goals' && p.searchParams.get('board')===${JSON.stringify(team)}) { window.__countReads++; return Promise.resolve(Response.json({goals:[],state_counts:{active:9}})); } return rf(u,o);}; true`);
             const before = await ev(`(()=>{const s=document.getElementById('team-tabs');s.scrollLeft=80;window.__countBump=true;return s.scrollLeft;})()`);
             await ev(`document.dispatchEvent(new CustomEvent('coral:team-sleep-changed',{detail:{team:${JSON.stringify(team)}}}));true`);
             await waitFor(`window.__countReads > 0 && document.querySelector('#team-tab-goals .team-tab-count').textContent==='9'`, 'new goal count drawn'); await ev(framesJs(2));
