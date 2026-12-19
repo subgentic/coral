@@ -26,7 +26,10 @@ const {coralReady}=require('./helpers/wait');
    await waitFor(`[...document.querySelectorAll('#team-panel-needs .nl-row[data-needs-key]')].filter(row=>/file-\\d+\\.txt/.test(row.textContent)).length===52`,'second protected review page');
    assert.equal(await files(),52);
    const scoped=await ev(`window.__teamRemoteReads.filter(read=>read.path==='/api/team-artifacts'&&new URLSearchParams(read.query).get('team')==='same-team')`);
-   assert.ok(scoped.length>1&&scoped.every(read=>read.server==='m2'),'scoped paging/count reads only the selected computer: '+JSON.stringify(scoped));
+   // #27886: the desktop list is Teams, so its row for the other computer's same-named team reads its own count (one limit=1 read on that computer); the page's paging and count reads stay on the selected computer
+   const own=read=>read.server==='m2'||new URLSearchParams(read.query).get('limit')==='1';
+   assert.ok(scoped.filter(read=>read.server==='m2').length>1&&scoped.every(own),'scoped paging/count reads only the selected computer: '+JSON.stringify(scoped));
+   assert.equal(scoped.filter(read=>read.server!=='m2').length<=1,true,'the other computer is read only for its own row count: '+JSON.stringify(scoped));
    await ev(`(document.querySelector('#team-panel-needs .nl-question .ir-name')||document.querySelector('#team-panel-needs .nl-question button')).click();true`);
    await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-box')`,'shared question dialog');
    await ev(`(()=>{const box=document.querySelector('dialog.inbox-ask-dialog .inbox-ask-box');box.value='Confirmed';box.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog.inbox-ask-dialog .inbox-ask-send').click();return true})()`);
