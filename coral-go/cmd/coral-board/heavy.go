@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -289,19 +290,32 @@ func heavyRenewEvery(lease time.Duration) time.Duration {
 
 // heavyRunLocal runs the command here, in this folder, with this environment: the pool gave this machine.
 // At limit its whole process group is killed (never another process) and it returns runLimitExit (#25459).
-// preludeThen is one script: the box's setup line (the Operator's prelude, #27918), then the command, so what the prelude exports reaches the command and the prelude runs once. A prelude that fails (a non-zero last
-// status, or an exit of its own) stops the script before the command with heavy.ExitSetupFailed and a line on stderr, as the other computer's wrapper does for a remote run.
-func preludeThen(prelude, command string) string {
-	return "__coral_fail() { echo \"[heavy] the box's prelude failed: the command was not started and the slot is given back\" >&2; exit 122; }\n" +
-		"trap '[ \"$__coral_ok\" = 1 ] || __coral_fail' EXIT\n" + prelude + "\n__coral_rc=$?; [ $__coral_rc -eq 0 ] || __coral_fail\n__coral_ok=1; trap - EXIT; unset __coral_rc __coral_ok\n" + command
-}
-
-// heavyRunLocalWithPrelude is heavyRunLocal behind the box's prelude: a run on this computer starts with the same setup line a remote run does (#27918). Without a prelude it is heavyRunLocal.
+// heavyRunLocalWithPrelude is heavyRunLocal behind the box's prelude: a run on this computer starts with the same setup line a remote run does (#27918, #27937; the script is heavy.PreludeScript). Without a prelude it is
+// heavyRunLocal. A run that ends without the command having started (the prelude set its own EXIT trap and left) is a failed prelude, never a pass.
 func heavyRunLocalWithPrelude(ctx context.Context, prelude, command string, env map[string]string, limit time.Duration) int {
 	if prelude == "" {
 		return heavyRunLocal(ctx, command, env, limit)
 	}
-	return heavyRunLocal(ctx, preludeThen(prelude, command), env, limit)
+	mark := ""
+	if runtime.GOOS != "windows" { // the marker file is a POSIX path in the shell's hands; Windows keeps the trap alone
+		if dir, err := os.MkdirTemp("", "coral-prelude-"); err == nil {
+			defer os.RemoveAll(dir)
+			mark = filepath.Join(dir, "started")
+			withMark := map[string]string{heavy.MarkEnv: mark}
+			for k, v := range env {
+				withMark[k] = v
+			}
+			env = withMark
+		}
+	}
+	code := heavyRunLocal(ctx, heavy.PreludeScript(prelude, command), env, limit)
+	if mark != "" && code != heavy.ExitSetupFailed {
+		if _, err := os.Stat(mark); err != nil && ctx.Err() == nil {
+			fmt.Fprintln(os.Stderr, "[heavy] the box's prelude failed: it left before the command could start (it set its own EXIT trap?): the command was not started and the slot is given back")
+			return heavy.ExitSetupFailed
+		}
+	}
+	return code
 }
 
 func heavyRunLocal(ctx context.Context, command string, env map[string]string, limit time.Duration) int {

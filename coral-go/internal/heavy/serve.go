@@ -143,7 +143,7 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 
 	script := h.Command
 	if h.Prelude != "" {
-		script = h.Prelude + "\n" + h.Command
+		script = PreludeScript(h.Prelude, h.Command)
 	}
 	cmd := exec.Command(cfg.Shell, "-c", script)
 	cmd.Dir = dir
