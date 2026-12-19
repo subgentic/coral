@@ -124,7 +124,7 @@ function loadingActivity() {
 const AF = await importOnce('./operator_activity_filters.js'); // its search and Filters
 const IA = await importOnce('./inbox_artifacts.js'); // the Artifacts folder (Goal #62): every team's files in one list
 const { teamLabelLink } = await importOnce('./team_label_link.js');
-const { answerCell: agentAnswerCell, rowActions, readWholeQuestion, promptCell, promptCanSelect, promptDismiss, waitingCell, goalTaskLine } = await importOnce('./inbox_answer.js');
+const { answeredHere, answerCell: agentAnswerCell, rowActions, readWholeQuestion, promptCell, promptCanSelect, promptDismiss, waitingCell, goalTaskLine } = await importOnce('./inbox_answer.js');
 const { trustRows, trustGroupCell, prepareTrustRows, folderPermission } = await importOnce('./inbox_trust_group.js');
 const answerCell = (s, opts) => s.trustGroup ? trustGroupCell(s) : agentAnswerCell(s, { ...opts, primaryOpen: true });
 const promptFooter = s => { const footer = DT.el('div', 'inbox-v4-footer inbox-mail-footer'); footer.append(promptCell(s, answerCell, moreMenu, needsName, true)); return footer; }; // an unreadable request's Open agent is the main button on the row (#15501); the bare cell keeps it Default (#17450) the choices of a question or a permission, answered from the row (#10400)
@@ -227,7 +227,7 @@ function openItemRoute(kind, team, id, rowKey) {
 let page = null; // { kind: 'task', project, id } | { kind: 'saved', id }: the item on screen, or null
 
 // ── Needs you ────────────────────────────────────────────────────────────
-const waitingSessions = () => (state.liveSessions || []).filter(needsYou).map(askedRow); // an agent that asked something before Coral restarted is listed with its words (#10368)
+const waitingSessions = () => (state.liveSessions || []).filter(s => needsYou(s) && !answeredHere(s)).map(askedRow); // an agent that asked something before Coral restarted is listed with its words (#10368)
 const teamOf = s => s.board_project ? teamLabel(identityKey(sessionServer(s), s.board_project), s.board_label || '') : ''; // with its computer when a hub has more than one (#8774)
 const sentByYou = r => !!r && r.review_sent_by === 'operator'; // the person sent this file for review themselves: the row says so, not who produced the file
 const fromOf = (s, withTeam) => { if (s.operatorAsk) return [`from ${markHidden(s.operatorAsk.asker, { strict: true }).trim() || 'an agent'}`, teamOf(s)].filter(Boolean).join(' \u00b7 '); if (!s.review) return ''; const who = markHidden(s.review.produced_by, { strict: true }).trim(), team = withTeam ? teamOf(s) : ''; const n = (s.review.earlier || []).length; return [sentByYou(s.review) ? 'sent by you' : who ? `from ${who}` : 'sender unknown', team, versionLineOf(s.review), n ? `${n} earlier version${n === 1 ? '' : 's'}` : ''].filter(Boolean).join(' \u00b7 '); }; // who uploaded a file for review, from the upload's record, what hides or reorders the name written out (markHidden strict), and its team (#11456)

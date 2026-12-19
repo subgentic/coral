@@ -115,7 +115,9 @@ const MENU = (extra = {}) => ({ question: 'Quick safety check: Is this a project
             await waitFor(`window.__answers.length === 1`, `${at}the second press sends the answer`, 5000);
             const sent = await ev(`window.__answers`);
             check(sent.length === 1 && sent[0].session_id === 'qa-id' && sent[0].n === 2 && sent[0].label === 'Yes, I trust this folder' && sent[0].trust_folder === FOLDER && sent[0].ask_id === 'trust-ask', `${at}one answer, the exact folder the row showed, the chat's route and ask: ` + JSON.stringify(sent));
-            await waitFor(`/^Answered: Yes, I trust this folder$/.test(document.querySelector('#group-table-view .inbox-answers').textContent)`, `${at}the row says Answered`, 5000);
+            // the row leaves as the answer is taken, while the agents' read still says the agent waits (task #27951, the Inbox walk: it stayed 2 to 4 s, until that read); the list says what was answered
+            await waitFor(`!document.querySelector('#group-table-view .inbox-answers') && document.querySelector('#group-table-view').textContent.includes('Answered: Yes, I trust this folder for')`, `${at}the row goes at once and the list says Answered`, 1500);
+            check((await ev(`window.__qaState.liveSessions[0].waiting_for_input`)) === true, `${at}the agents' read still says it waits: the row went without it`);
 
             // 3) No is one press and sends no folder
             await show(MENU(), 2);
