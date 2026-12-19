@@ -13,8 +13,9 @@ import (
 // The one named exception to "a Needs you row never grants more than this one time" (#10400): Claude's folder-trust menu (#14110, Security's conditions).
 // A row may answer "Yes, I trust this folder" only when ALL of this holds, read by the server from the terminal right now, never from the agent's words or
 // a client's:
-//   - the parsed menu is exactly Claude's two options, in these labels and this order, under this question;
-//   - the screen names the folder on the line after "Accessing workspace:" and foldertrust.Check accepts it (not home, a parent of home, a root, a hidden
+//   - the parsed menu is exactly Claude's two options, in these labels and this order, under one of Claude's two questions (the older "Quick safety check: ..." or,
+//     from Claude Code 2.1.353, exactly "Trust this folder?", task #27949);
+//   - the screen names the folder on the line after its one heading ("Accessing workspace:", or from 2.1.353 the "Trust this folder?" line itself) and foldertrust.Check accepts it (not home, a parent of home, a root, a hidden
 //     folder under home, not an existing folder);
 //   - the caller is the person's own dashboard (trustFolderCaller), never the Hub, a viewer, a guide or an agent.
 //
@@ -25,6 +26,9 @@ const (
 	trustNoLabel       = "No, exit"
 	trustYesLabel      = "Yes, I trust this folder"
 	trustFolderHeading = "Accessing workspace:"
+	// trustQuestion2153 is Claude Code 2.1.353's whole question and the heading its folder line follows: no "Accessing workspace:" line (Beta Tester 1's capture, task #27949).
+	// Codex's own "Trust this folder?" menu offers "Trust and continue", so the label checks keep it out.
+	trustQuestion2153 = "Trust this folder?"
 )
 
 // trustPathMaxLines is the most lines a wrapped folder path is joined from: a longer one reads as a prefix, which is never the session's own folder, so no Yes is offered (fail closed).
@@ -35,11 +39,11 @@ func isFolderTrustMenu(s promptScreen) bool {
 	return s.Unnumbered && !s.Multi && len(s.Options) == 2 &&
 		normalizeLabel(s.Options[0].Label) == normalizeLabel(trustNoLabel) &&
 		normalizeLabel(s.Options[1].Label) == normalizeLabel(trustYesLabel) &&
-		strings.HasPrefix(strings.TrimSpace(s.Question), trustQuestionStart)
+		(strings.HasPrefix(strings.TrimSpace(s.Question), trustQuestionStart) || strings.TrimSpace(s.Question) == trustQuestion2153)
 }
 
-// folderTrustPath is the folder the screen names under "Accessing workspace:" (the next non-blank line, one line), "" when there is no such single line, or when the
-// captured screen holds MORE than one such heading: text printed before the menu (a startup hook, a program, a spoofed copy of the heading) must not choose the folder that is shown
+// folderTrustPath is the folder the screen names under its heading, "Accessing workspace:" or 2.1.353's "Trust this folder?" (the next non-blank line, one line), "" when there is no such
+// single line, or when the captured screen holds MORE than one heading of either kind (task #27949: a screen with both is no one menu): text printed before the menu (a startup hook, a program, a spoofed copy of the heading) must not choose the folder that is shown
 // and checked (Security's MUST on #14110). The caller then also pins the path to the session's own recorded folder (trustOffered).
 func folderTrustPath(screen string) string {
 	p, _ := folderTrustPathCut(screen)
@@ -52,7 +56,7 @@ func folderTrustPathCut(screen string) (string, bool) {
 	lines := strings.Split(screen, "\n")
 	at := -1
 	for i, l := range lines {
-		if strings.TrimSpace(l) == trustFolderHeading {
+		if t := strings.TrimSpace(l); t == trustFolderHeading || t == trustQuestion2153 {
 			if at >= 0 {
 				return "", false
 			}
@@ -67,7 +71,7 @@ func folderTrustPathCut(screen string) (string, bool) {
 		if p == "" {
 			continue
 		}
-		if strings.HasPrefix(p, "Quick safety check") || strings.ContainsAny(p, "\x00\r") {
+		if notTrustPath(p) {
 			return "", false
 		}
 		// A long folder wraps at the terminal's width (an agent whose terminal is narrow: one nobody has opened yet is at the launch width): the path goes on over the next lines up to the blank line
@@ -78,7 +82,7 @@ func folderTrustPathCut(screen string) (string, bool) {
 			if more == "" {
 				break
 			}
-			if strings.HasPrefix(more, "Quick safety check") || strings.ContainsAny(more, "\x00\r") {
+			if notTrustPath(more) {
 				return "", false
 			}
 			if k >= j+trustPathMaxLines {
@@ -90,6 +94,11 @@ func folderTrustPathCut(screen string) (string, bool) {
 		return p, cut
 	}
 	return "", false
+}
+
+// notTrustPath says a line under the heading is the menu's own words, not a folder: the question (older menu) or the warning (2.1.353's, when no folder line is drawn), or a control character.
+func notTrustPath(l string) bool {
+	return strings.HasPrefix(l, "Quick safety check") || strings.HasPrefix(l, "Files here can run code") || strings.ContainsAny(l, "\x00\r")
 }
 
 // markFolderTrust sets s.TrustFolder from the captured screen when s is the folder-trust menu; the offer itself is decided per caller (trustOffered).
