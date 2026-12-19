@@ -36,6 +36,7 @@
 
 import { importOnce } from './import_once.js';
 import { agentViewVisible } from './agent_view.js';
+import { platform } from './platform/detect.js';
 
 const MIN_PAUSE_MS = 2000;
 const MAX_BACKOFF_MS = 30000;
@@ -199,7 +200,8 @@ export function pollEvery(fn, ms, { whenHidden = false, machine = null, agentVie
     return setInterval(() => {
         const m = machine ? String(machine() || '') : '';
         if (isPaused(m === 'local' ? '' : m)) return;
-        if (!whenHidden && typeof document !== 'undefined' && document.hidden) return;
+        // WKWebView can report document.hidden=true permanently (app_wiring.js, #28008).
+        if (!whenHidden && !platform.isNative && typeof document !== 'undefined' && document.hidden) return;
         if (agentView && !agentViewVisible()) {
             if (typeof agentView !== 'number' || Date.now() - lastRun < agentView) return;
         }

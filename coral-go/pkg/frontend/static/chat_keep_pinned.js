@@ -1,5 +1,6 @@
 /* The chat's pin to the bottom and its autoScroll (moved out of app_wiring.js and off the start path, task #24120). */
 import { state } from './state.js';
+import { onAgentView } from './agent_view.js';
 import { noteUnseenChat, syncJumpToLatest } from './chat_jump_latest.js';
 
 /* A new reply taller than the pane stops at its first line (task #27265): the chat that follows the bottom jumped up to 3000 px in one frame to the end of it. The reader scrolls
@@ -11,7 +12,7 @@ function noteRows(c) {
     const sid = state.currentSession?.session_id;
     if (c._tallFor !== sid) { c._tallFor = sid; for (const x of c.children) x._tallDone = x._tallSeen = true; return; }
     const fresh = [...c.children].filter(x => !x._tallSeen);
-    const away = !state.autoScroll || fresh.length > 5; // read higher up, or a whole chat drawn at once: not a new reply
+    const away = !state.autoScroll || !c.clientHeight || fresh.length > 5; // read higher up, hidden, or a whole chat drawn at once: not a new reply
     for (const x of fresh) { x._tallSeen = true; if (away) x._tallDone = true; }
 }
 function pinChat(c) {
@@ -40,7 +41,8 @@ export function keepChatPinned(container) {
     const landscape = () => window.innerWidth > window.innerHeight;
     let wide = landscape(), rotating = false;
     let width = window.innerWidth, textSize = size();
-    let restoring = false;
+    let restoring = false, showing = false;
+    let hidden = !container.clientHeight;
     const changing = () => typeof ResizeObserver !== 'undefined' && (width !== window.innerWidth || textSize !== size());
     function remember() {
         if (state.autoScroll || !container.clientHeight) { row = null; return; }
@@ -53,8 +55,8 @@ export function keepChatPinned(container) {
         if (row) { const r = row.getBoundingClientRect(); offset = r.top - edge; rowHeight = r.height; }
     }
     container.addEventListener("scroll", () => {
-        // Zoom can dispatch scroll before ResizeObserver. Do not mistake it for a reader gesture.
-        if (restoring || changing()) return;
+        // Zoom or display:none->flex in WebKit can dispatch scroll before ResizeObserver. Do not mistake it for a reader gesture (#28008).
+        if (restoring || showing || hidden || !container.clientHeight || changing()) return;
         const { scrollTop, scrollHeight, clientHeight } = container, dist = scrollHeight - scrollTop - clientHeight;
         // Any move up unpins at once, however small (a trackpad's few pixels, an arrow key): within 50 px of the bottom it stayed pinned and the next row snapped the
         // reader back down (task #26640). A move up that ends on the bottom is the browser pulling the view back as the chat got shorter: still pinned.
@@ -76,10 +78,32 @@ export function keepChatPinned(container) {
         }
         top = container.scrollTop;
     }
+    function restoreAfterShow() {
+        if (!hidden || !container.clientHeight) return;
+        hidden = false;
+        // WebKit/WKWebView can reset scrollTop to 0 and fire scroll when returning from display:none (#28008).
+        // Ignore that synthetic scroll until layout settles, with a short timer fallback when WKWebView defers rAF.
+        showing = true;
+        if (state.autoScroll) { container.scrollTop = container.scrollHeight; top = container.scrollTop; }
+        let done = false, tid = 0;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(tid);
+            showing = false;
+            if (!container.clientHeight) { hidden = true; return; }
+            pin();
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(finish);
+        tid = setTimeout(finish, 80);
+    }
+    onAgentView('coral:agent-view-hidden', () => { hidden = true; place.back(); });
+    onAgentView('coral:agent-view-shown', restoreAfterShow);
     const pin = () => {
         noteRows(container);
         place.back();
-        if (!container.clientHeight) return;
+        if (!container.clientHeight) { hidden = true; return; }
+        if (hidden) { restoreAfterShow(); return; }
         if (changing() || restoring) {
             if (!restoring) rotating = wide !== landscape();
             wide = landscape();
