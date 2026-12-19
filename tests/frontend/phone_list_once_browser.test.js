@@ -76,6 +76,7 @@ const fs = require('node:fs');
         console.log('4. Rotate to a wide screen and back');
         await Emulation.setDeviceMetricsOverride({ width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });
         await waitFor(`!!document.getElementById('live-sessions-list')`, 'the list to return to the sidebar', 6000);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
         c = await census();
         assert.ok(c.inSidebar && !c.inMobilePage && c.listId === 'live-sessions-list', JSON.stringify(c));
         assert.equal(c.rowsTotal, 20); assert.deepEqual(c.dup, []);
