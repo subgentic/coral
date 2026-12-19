@@ -969,6 +969,17 @@ func (q *Queue) dropBaseLocked(key, agent string) (bool, error) {
 	return true, q.save()
 }
 
+// DropBase clears the plain hold (the shell hook's or a by-hand claim) of the agent's HELD entry when `claim --run` runs stand on it, and leaves the entry and its runs (#27896): a session reset that keeps a hold for its
+// live run must also let go of the plain claim, or the run's end never frees the slot (ReleaseRun keeps an entry whose Base is set). It does nothing to an entry that is waiting, has no run, or is not the agent's.
+func (q *Queue) DropBase(key, agent string) error {
+	q.mu.Lock()
+	defer q.unlockEmit()
+	if _, err := q.dropBaseLocked(key, agent); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ReleaseBase is ReleaseWhy for the shell hook's plain hold (#25008): when `claim --run` runs of the same agent share the entry, only the plain hold goes and the runs keep the slot (their own end gives it back);
 // with no run on it it is ReleaseWhy. One lock covers the check and the release.
 func (q *Queue) ReleaseBase(key, agent, why string) error {

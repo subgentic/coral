@@ -266,6 +266,7 @@ func (h *Hook) giveBack(keys []holdKey, why string) {
 				// A session reset (a compaction, a resume) is not the end of a `claim --run` that still runs: a background run outlives it, and giving its slot back stopped it at its next renew (#22131).
 				// Its run's end, or Reap when its process is gone, gives the slot back.
 				slog.Info("[resource] kept a hold at a session reset: its run still runs", "resource", k.resource, "agent", k.agent)
+				_ = h.m.Queue().DropBase(k.resource, k.agent) // the plain claim goes with the session: only the run stands on the entry now, so its end gives the slot back (#27896)
 				continue
 			}
 			grace = 0
@@ -763,6 +764,7 @@ func (h *Hook) SessionEnded(session string) {
 		if h.m.Queue().HasLiveRun(k.resource, k.agent) { // the agent's one entry also carries a `claim --run` that still runs: the hook stops counting this call, the slot stays with the run (#22131)
 			delete(h.hold, k)
 			slog.Info("[resource] kept a hold at a session reset: its run still runs", "resource", k.resource, "agent", k.agent)
+			_ = h.m.Queue().DropBase(k.resource, k.agent) // #27896: as above, the plain claim ends with the session
 			continue
 		}
 		h.releaseLocked(k, ah, "gone")
