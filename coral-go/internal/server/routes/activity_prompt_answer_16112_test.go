@@ -102,3 +102,42 @@ func TestATrustDialogIsToldByItsStructure(t *testing.T) {
 	assert.Equal(t, "", trustDialogTitle(promptScreen{Question: "Which colour?"}))
 	assert.Equal(t, "Trust dialog", trustDialogTitle(promptScreen{Title: "Hooks need review"}))
 }
+
+// Task #28054 (agy walk #28041 finding 10): a team agent's session is named after its folder ("teams"), so a row that named the
+// agent by it read "teams's question" for both the Orchestrator and the Lead. The row records the agent's own name as its asker.
+func TestAnAnsweredPromptNamesTheAgentByItsOwnName(t *testing.T) {
+	_, handler, term, ss := setupSessionsTestServer(t)
+	const sid = "00000000-0000-0000-0000-000000028054"
+	const folderName = "teams"
+	require.NoError(t, ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: "claude", AgentName: folderName, WorkingDir: "/tmp/teams"}))
+	require.NoError(t, ss.SetDisplayName(context.Background(), sid, "Lead"))
+	term.addSession(folderName, "/tmp/teams")
+	fastPromptChecks(t)
+	setScreen := func(s string) {
+		term.mu.Lock()
+		term.outputs[folderName] = s
+		term.mu.Unlock()
+	}
+	setScreen(screenQuestion)
+	term.onRaw = func(string) { setScreen(screenIdleList) }
+	bs, err := boardtest.Open(filepath.Join(t.TempDir(), "board.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { bs.Close() })
+	r := chi.NewRouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie)))
+		})
+	})
+	r.Use(ActivityRecorder(bs, nil))
+	r.Post("/api/sessions/live/{name}/answer-prompt", handler.AnswerPrompt)
+	body, _ := json.Marshal(map[string]any{"n": 2, "label": "Green", "session_id": sid, "agent_type": "claude"})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/sessions/live/"+folderName+"/answer-prompt", bytes.NewReader(body)))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	rows, _, err := bs.ActivityPage(context.Background(), board.ActivityFilter{Limit: board.ActivityMaxLimit})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, folderName, rows[0].ItemID, "the item stays the session, so the row still opens it")
+	assert.Equal(t, "Lead", rows[0].Asker, "the row names the agent as people know it, not its folder")
+}

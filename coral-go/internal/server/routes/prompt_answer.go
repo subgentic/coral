@@ -1176,6 +1176,11 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	// The row says it answered a trust dialog, whichever option was taken (#16129).
 	noteActivity(r, row, "agent", name, "", trustDialogTitle(screen), note)
+	if h.ss != nil { // the row names the agent as people know it ("Lead"), not its session name, which for a team agent is its folder's ("teams's question", agy walk #28041 finding 10, task #28054)
+		if dn, err := h.ss.GetDisplayName(r.Context(), body.SessionID); err == nil && dn != nil && strings.TrimSpace(*dn) != "" {
+			noteActivityAsker(r, strings.TrimSpace(*dn))
+		}
+	}
 	if (row == board.ActPromptAllow || row == board.ActPromptReject) && !screen.Unreadable && screen.Target != "" {
 		noteActivityCommand(r, screen.Target) // the row shows what the agent wanted to run, as the card showed it: read whole from the screen, never the agent's words (#22144)
 	}
