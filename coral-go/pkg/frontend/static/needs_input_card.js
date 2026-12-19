@@ -452,8 +452,8 @@ function cardFocusKey(card) {
     return cls ? `.${cls}${a.dataset.n ? `[data-n="${CSS.escape(a.dataset.n)}"]` : ""}` : "";
 }
 const FOCUS = './needs_input_focus.js';
-let _held; // { sid, key, at }: the chat's history draw lifts the card out or draws a new one between two of its draws; the card drawn next puts the keyboard back on that answer for 1.5 s
-const heldKey = sid => _held?.sid === sid && Date.now() - _held.at < 1500 && (!document.activeElement || document.activeElement === document.body) ? _held.key : null;
+let _held; // { sid, key, at }: the chat's history draw lifts the card out or draws a new one between two of its draws; the card drawn next puts the keyboard back on that answer for 5 s (a slow page draws seconds later)
+const heldKey = sid => _held?.sid === sid && Date.now() - _held.at < 5000 && (!document.activeElement || document.activeElement === document.body) ? _held.key : null;
 function focusAfterCard(card, key) {
     const now = document.activeElement;
     if (now && now !== document.body) return; // something took it: leave it
