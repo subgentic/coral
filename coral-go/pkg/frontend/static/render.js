@@ -351,14 +351,14 @@ function _renderLiveSessions(sessions) {
         return;
     }
 
+    _wireListKeyboard(list);
+    _wireListKeyboard(document.getElementById('mobile-agent-list'));
     if (SG && SG.renderTeams(_filteredMatches)) { _refreshTeamBadges(sessions); return; }
     // Re-render replaces every row: remember which row had keyboard focus.
     const focusedRow = document.activeElement?.closest?.('.session-group-item[data-session-id]');
     const focusedSid = focusedRow?.dataset.sessionId;
     // Focus inside the row's action menu (or on its button) goes back to the button when the row is redrawn, not to the row (#4621).
     const focusedInMenu = !!(focusedRow && document.activeElement.closest('.sidebar-kebab-wrapper'));
-    _wireListKeyboard(list);
-    _wireListKeyboard(document.getElementById('mobile-agent-list'));
 
     const groupByTeam = browserLocal.get('coral-group-by-team') !== 'false';
 

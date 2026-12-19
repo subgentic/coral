@@ -103,7 +103,7 @@ export function syncDesktopTeams(rows){
     const byKey=new Map([...teams].filter(([key])=>keys.has(key)));
     const entries=[...byKey].map(([key,t])=>[key,t.agents]);
     const ordered=_getGroupOrder().length?_sortGroups(entries):entries;
-    const picked=AT?AT.pick(ordered):Object.assign(quickPick(ordered),{row:''});
+    const picked=ordered.length?(AT?AT.pick(ordered):Object.assign(quickPick(ordered),{row:''})):[];
     return `<li class="desktop-teams-section"><strong>Teams · ${picked.length}</strong></li>${picked.map(([k])=>row(byKey.get(k))).join('')}${picked.row||''}${soloHtml?`<li class="desktop-teams-section desktop-solo-section"><strong>${solo.length?`Projects · ${solo.length}`:'Projects'}</strong></li>`:''}${soloHtml}`;
  };
  const active=rows.filter(s=>!s.archived&&!s.team_archived);
