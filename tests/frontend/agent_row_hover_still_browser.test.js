@@ -30,7 +30,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
         return out; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
-        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); localStorage.setItem('coral-teams-show-all', 'true'); localStorage.setItem('coral-sleeping-expanded:sleepy-team', 'true'); } catch (e) {}` });
+        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); localStorage.setItem('coral-teams-show-all', 'true'); localStorage.setItem('coral-sleeping-expanded:sleepy-team', 'true'); localStorage.setItem('coral-sleeping-expanded:other-team', 'true'); } catch (e) {}` });
         for (const [w, mobile] of [[1280, false], [390, true]]) {
             for (const model of ['true', 'false']) {
                 for (const theme of ['dark', 'light']) {
@@ -43,10 +43,14 @@ const { framesJs, coralReady } = require('./helpers/wait');
                     for (const selected of ['s1', null]) {
                         await ev(`(() => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = ${selected ? `{ type: 'live', name: 'coral-go', agent_type: 'claude', session_id: '${selected}' }` : 'null'}; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
                         if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+                        else {
+                            await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-row').length === 2`, `${at}: Teams rows ready`, 8000);
+                            await ev(`(() => { for (const key of ['sleepy-team','other-team']) { const b = document.querySelector('#live-sessions-list [data-on-click="desktop-team-fold"][data-team="' + key + '"]'); if (b?.getAttribute('aria-expanded') === 'false') b.click(); } return true; })()`);
+                        }
                         const ready = `(() => ({ fold: !!document.querySelector('${list} .sleeping-summary-row'), rows: ['a1','s1','s4','b1'].filter(id => document.querySelector('${list} .session-group-item[data-session-id="' + id + '"]')).length }))()`;
                         try { await waitFor(`(r => r.fold && r.rows === 4)(${ready})`, `${at}: the fold, open, with its sleeping rows`, 8000); } catch (e) { throw new Error(e.message + ' ' + JSON.stringify(await ev(ready))); }
-                        const label = await ev(`document.querySelector('${list} .sleeping-summary-label')?.textContent || ''`);
-                        if (!/after Coral restarted/.test(label)) found.push(`${at}: the fold says what came back asleep (${JSON.stringify(label)})`);
+                        const label = await ev(`document.querySelector('${list} ${mobile ? '.sleeping-summary-label' : '.sleeping-summary-row'}')?.textContent || ''`);
+                        if (!(mobile ? /after Coral restarted/.test(label) : /Sleeping/.test(label))) found.push(`${at}: the fold says what came back asleep (${JSON.stringify(label)})`);
                         for (const id of ['s1', 's4', 's5', 'b1', 'a1']) {
                             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: w - 5, y: 5 }); await ev(framesJs(2));
                             await ev(`document.querySelector('${list} .session-group-item[data-session-id="${id}"]')?.scrollIntoView({ block: 'center' }); true`);
@@ -83,6 +87,10 @@ const { framesJs, coralReady } = require('./helpers/wait');
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(() => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = null; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
             if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            else {
+                await waitFor(`!!document.querySelector('#live-sessions-list [data-on-click="desktop-team-fold"][data-team="sleepy-team"]')`, 'touch Teams row ready', 8000);
+                await ev(`(() => { const b = document.querySelector('#live-sessions-list [data-on-click="desktop-team-fold"][data-team="sleepy-team"]'); if (b?.getAttribute('aria-expanded') === 'false') b.click(); return true; })()`);
+            }
             const touch = `(() => { const li = document.querySelector('${list} .session-group-item[data-session-id="s1"]'); if (!li) return { coarse: matchMedia('(pointer: coarse)').matches, row: false };
                 const wake = [...li.querySelectorAll('.session-name-row > .btn')].filter(b => b.getClientRects().length).map(b => [b.dataset.mode, Math.round(b.getBoundingClientRect().height)]), k = li.querySelector('.sidebar-kebab-btn'), kb = k && k.getClientRects().length ? k.getBoundingClientRect() : null;
                 return { coarse: matchMedia('(pointer: coarse)').matches, row: true, wake, kebab: kb ? [Math.round(kb.width), Math.round(kb.height)] : null }; })()`;
