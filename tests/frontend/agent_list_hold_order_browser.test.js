@@ -13,8 +13,8 @@ const world = (order, n = TEAMS.length) => TEAMS.slice(0, n).map(t => S(t + '-1'
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const NAMES = `[...document.querySelectorAll('li.session-team-group > .session-group-header')].map(h => h.dataset.groupName)`;
-    const YS = `Object.fromEntries([...document.querySelectorAll('li.session-team-group > .session-group-header')].map(h => [h.dataset.groupName, Math.round(h.getBoundingClientRect().top)]))`;
+    const NAMES = `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`;
+    const YS = `Object.fromEntries([...document.querySelectorAll('#live-sessions-list .desktop-team-row')].map(r => [r.querySelector('.desktop-team-head strong').textContent.trim(), Math.round(r.getBoundingClientRect().top)]))`;
     const draw4 = order => ev(`window._coralSetLiveSessions(${JSON.stringify(world(order, 4))}); true`);
     const draw = order => ev(`window._coralSetLiveSessions(${JSON.stringify(world(order))}); true`);
     const mouse = (x, y) => client.Input.dispatchMouseEvent({ type: 'mouseMoved', x, y });
@@ -31,7 +31,7 @@ const world = (order, n = TEAMS.length) => TEAMS.slice(0, n).map(t => S(t + '-1'
         await draw(['gamma', 'alpha', 'beta', 'delta', 'epsilon']);
         await waitFor(`(${NAMES}).join() === 'gamma,alpha,beta,delta,epsilon'`, 'the sort applies with the pointer away', 5000);
         // the pointer goes over the list: the order is held, whatever arrives
-        const y = await ev(`(() => { const r = document.querySelector('li.session-team-group > .session-group-header').getBoundingClientRect(); return [Math.round(r.left + 40), Math.round(r.top + r.height / 2)]; })()`);
+        const y = await ev(`(() => { const r = document.querySelector('#live-sessions-list .desktop-team-row .desktop-team-line1').getBoundingClientRect(); return [Math.round(r.left + 40), Math.round(r.top + r.height / 2)]; })()`);
         await mouse(y[0], y[1]);
         await waitFor(`document.getElementById('live-sessions-list').matches(':hover')`, 'the list is hovered', 3000);
         const before = await ev(YS), order = await ev(`(${NAMES}).join()`);
@@ -54,9 +54,9 @@ const world = (order, n = TEAMS.length) => TEAMS.slice(0, n).map(t => S(t + '-1'
         await mouse(1400, 800);
         await draw(['alpha', 'beta', 'gamma', 'delta', 'epsilon']);
         await waitFor(`(${NAMES}).join() === 'alpha,beta,gamma,delta,epsilon'`, 'the order before the tap', 5000);
-        const tp = await ev(`(() => { const r = document.querySelector('li.session-team-group .group-name-text').getBoundingClientRect(); return [Math.round(r.left + 5), Math.round(r.top + r.height / 2)]; })()`);
+        const tp = await ev(`(() => { const r = document.querySelector('#live-sessions-list .desktop-team-row .desktop-team-head strong').getBoundingClientRect(); return [Math.round(r.left + 5), Math.round(r.top + r.height / 2)]; })()`);
         await mouse(tp[0], tp[1]); // the last mouse position stays :hover, as it does after a tap on a touch screen
-        await ev(`document.querySelector('li.session-team-group').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })); true`);
+        await ev(`document.querySelector('#live-sessions-list .desktop-team-row').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })); true`);
         await draw(['delta', 'gamma', 'beta', 'alpha', 'epsilon']);
         await waitFor(`(${NAMES}).join() === 'delta,gamma,beta,alpha,epsilon'`, 'after a tap the sort applies though :hover may stick', 5000);
         // four teams or fewer are listed in the order given, whatever messages arrive (v2.1.47's rule, task #26966)

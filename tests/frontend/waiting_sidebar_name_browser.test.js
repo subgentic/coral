@@ -26,6 +26,10 @@ const NAME = 'Senior Backend Reliability Engineer for the Tunnel Subsystem';
                 ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: 'local', label: 'here', status: 'online' }], sessions: [{ name: 'waiting-name', session_id: 'waiting-name', agent_type: 'claude', server: 'local', status: 'idle', display_name: ${JSON.stringify(NAME)}, waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Allow this command?', working_directory: '/repo', board_project: 'team-a' }] });
                 render.flushLiveSessionsRender(); window.switchNavTab('agents'); return true;
             })()`);
+            if (width === 1280) {
+                await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the desktop team row');
+                await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+            }
             const row = `[...document.querySelectorAll('.session-group-item[data-session-id="waiting-name"]')].find(r => r.getBoundingClientRect().width > 0)`;
             await waitFor(`!!(${row})`, 'the waiting agent row');
             for (const narrow of (width === 1280 ? [false, true] : [false])) for (const theme of ['dark', 'light']) {

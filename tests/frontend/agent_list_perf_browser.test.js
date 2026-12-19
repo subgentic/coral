@@ -34,13 +34,21 @@ const { framesJs, coralReady } = require('./helpers/wait');
                 board_project: 'team-' + (i % 10), display_name: 'Agent ' + i, working_directory: '/repo/team-' + (i % 10), branch: 'main' });
             ws.handleCoralMessage({ type: 'coral_update', servers: serverList, sessions: Array.from({ length: 250 }, (_, i) => mk(i)) });
             render.flushLiveSessionsRender();
+            // Load the lazy list modules (computer_order, active_teams, team_activity) and open all desktop teams so all 250 agent rows are drawn before timing.
+            const { importOnce } = await import(st + 'import_once.js');
+            await Promise.all([importOnce('./computer_order.js'), importOnce('./active_teams.js'), importOnce('./team_activity.js')]);
+            await ${framesJs(4)};
             const list = document.getElementById('live-sessions-list');
+            while (list.querySelector('.desktop-team-fold[aria-expanded="false"]')) {
+                list.querySelector('.desktop-team-fold[aria-expanded="false"]').click();
+            }
+            render.flushLiveSessionsRender();
             const median = a => a.sort((x, y) => x - y)[a.length >> 1];
             const time = f => { const t = performance.now(); f(); void list.offsetHeight; return performance.now() - t; }; // includes layout
 
-            // Full rebuild: forget what the morph knows, so the whole list is re-parsed.
+            // Full rebuild: forget what the morph and desktop Teams cache know, so the whole list is re-parsed.
             const fullMs = [];
-            for (let k = 0; k < 5; k++) fullMs.push(time(() => { morph.resetMorph(list); render.renderLiveSessions(state.liveSessions); }));
+            for (let k = 0; k < 5; k++) fullMs.push(time(() => { morph.resetMorph(list); list.classList.remove('desktop-teams-list'); render.renderLiveSessions(state.liveSessions); }));
             // One agent changes.
             const oneMs = []; let replaced = 0, full = 0;
             for (let k = 0; k < 9; k++) {
@@ -49,9 +57,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
                 oneMs.push(time(() => { ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'p-' + i, session_id: 'p-' + i, server: servers[i % 5], summary: 'changed ' + k }] }); render.flushLiveSessionsRender(); }));
                 replaced += morph.morphStats.replaced - b.replaced; full += morph.morphStats.full - b.full;
             }
-            // A burst of feed messages renders once. A module the draws above asked for first (merged files run each one on its first import, task #27434) lands and redraws before the count starts.
-            // Five computers: the list asked for computer_order.js (#27126), which redraws once as it runs; wait for it to have run, so the count below holds only the burst.
-            await (await import(st + 'import_once.js')).importOnce('./computer_order.js');
+            // A burst of feed messages renders once.
             await ${framesJs(4)};
             const before = window.__renders;
             for (let k = 0; k < 20; k++) ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'p-3', session_id: 'p-3', server: servers[3], summary: 'burst ' + k }] });

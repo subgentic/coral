@@ -18,7 +18,11 @@ const { coralReady } = require('./helpers/wait');
             let l = Page.loadEventFired(); await Page.navigate({ url: BASE + '/' }); await l;
             await install(); await coralReady(ev);
             await ev(`Promise.resolve(window._coralLoadLiveSessions()).then(() => true)`);
-            await waitFor(`!!document.querySelector('[data-on-click="kebab-toggle"]')`, `${w}: a row menu button`, 15000);
+            if (!mobile) {
+                await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, `${w}: the team row`, 15000);
+                await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+            }
+            await waitFor(`!!document.querySelector('.session-group-item [data-on-click="kebab-toggle"]')`, `${w}: a row menu button`, 15000);
             // every open menu: the danger group is last, separated, with room above it
             const check = async (what, open) => {
                 await ev(open);
@@ -35,7 +39,7 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(agent.danger.some(x => /Stop agent/.test(x)), `${w}: Stop agent is in it: ${JSON.stringify(agent.danger)}`);
             await shot(`menu-agent-${w}`);
             await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.body.click(); true`);
-            const team = await check('the team menu', `document.querySelector('.session-team-group [data-on-click="kebab-toggle"], .board-card-header [data-on-click="kebab-toggle"]').click(); true`);
+            const team = await check('the team menu', `document.querySelector('.desktop-team-row [data-on-click="kebab-toggle"], .session-team-group [data-on-click="kebab-toggle"], .board-card-header [data-on-click="kebab-toggle"]').click(); true`);
             assert.ok(team.danger.some(x => /Stop agents/.test(x)), `${w}: Stop agents is in it: ${JSON.stringify(team.danger)}`);
             assert.deepEqual(team.tail.slice(-2), [['Archive team', false], ['Remove team', true]], `${w}: the team menu ends Archive team (in the last group, not a danger item), then Remove team (task #22387): ${JSON.stringify(team.tail)}`);
             await shot(`menu-team-${w}`);
