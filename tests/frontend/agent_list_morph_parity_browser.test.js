@@ -90,6 +90,7 @@ async function session(noMorph) {
                 }
                 return {
                     stops: stops(list),
+                    teamStops: [...list.querySelectorAll('li.desktop-team-row')].map(t => ({ rows: t.querySelectorAll('.session-group-item').length, shown: [...t.querySelectorAll('.session-group-item')].filter(e => e.getClientRects().length).length, stops: t.querySelectorAll('.session-group-item[tabindex="0"]').length })),
                     equalsFresh: flags(list.innerHTML) === flags(fresh.innerHTML),
                     visible: [...list.querySelectorAll('.session-group-item')].filter(e => e.offsetParent).map(e => e.dataset.sessionId),
                     active: list.querySelector('.session-group-item.active')?.dataset.sessionId || null,
@@ -161,6 +162,10 @@ async function session(noMorph) {
         assert.equal(selected.stops.filter(id => id === 'sid-12').length, 1);
         assert.ok(selected.stops.every(id => redrawn.stops.includes(id)), 'the next render keeps those Tab stops (it also writes the stops of teams the selection did not touch): ' + JSON.stringify([selected.stops, redrawn.stops]));
         assert.equal(redrawn.stops.filter(id => id === 'sid-12').length, 1);
+        // one Tab stop per team (#27813): never two in a team; after a render every team that shows a row has exactly one
+        assert.ok(selected.teamStops.every(t => t.stops <= 1), 'no team has two Tab stops after the selection moved: ' + JSON.stringify(selected.teamStops));
+        assert.ok(redrawn.teamStops.some(t => t.shown > 0), 'teams show rows');
+        assert.ok(redrawn.teamStops.filter(t => t.shown > 0).every(t => t.stops === 1), 'after a render every team that shows a row has exactly one Tab stop: ' + JSON.stringify(redrawn.teamStops));
     }
     const pos = (s, id) => s.visible.indexOf(id);
     const before = at('feed tick 5'), dragged = at('drag sid-1 below sid-6');
