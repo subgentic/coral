@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { coralReady } = require('./helpers/wait');
 
 const uid = n => '0000' + String(n).padStart(4, '0') + '-0000-4000-8000-000000000000';
@@ -24,8 +25,7 @@ const SESSIONS = Array.from({ length: 4 }, (_, i) => { const n = i + 1; return {
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             localStorage.clear(); state.hub = false; window.__T = { ws, render, state };
             ws.handleCoralMessage({ type: 'coral_update', servers: [], sessions: ${JSON.stringify(SESSIONS)} }); render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions); return true; })()`);
-        await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the team row', 8000);
-        await ev(`document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded=false]')?.click(); true`); // #27886: the desktop list is Teams; open the team to see its agents
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams; open its rosters to see the agents
         await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item').length >= 3`, 'the agents', 8000);
         // the colour a token resolves to, as the page computes it (rgb), and a row's label look
         const tok = name => ev(`(() => { const i = document.createElement('i'); i.style.color = 'var(${name})'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; })()`);

@@ -17,13 +17,15 @@ const TEAM = `walk-three-${Date.now() % 100000}`;
  try {
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
   await Emulation.setDeviceMetricsOverride({ width:1280,height:900,deviceScaleFactor:1,mobile:false });
-  await Page.navigate({ url:BASE+'/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev); await seed(ev, TEAM);
+  await Page.navigate({ url:BASE+'/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
+  // #27886: the desktop sidebar's Teams list reads this team's count as soon as the team exists (and keeps it 30 s), so the counting stub goes in before the team is made
   await ev(`(() => { const real=window.fetch.bind(window); window.__walkReads=0; window.fetch=(u,o={})=>{const url=new URL(String(u),location.origin); const json=b=>Promise.resolve(new Response(JSON.stringify(b),{status:200,headers:{'content-type':'application/json'}}));
    if(url.pathname==='/api/team-artifacts' && url.searchParams.get('team')==='${TEAM}') { window.__walkReads++; return json({artifacts:[],total:2}); }
    if(url.pathname==='/api/board/${TEAM}/status') return json({agents:['Orchestrator','Backend Dev'].map(name=>({name,subscriber_id:name,availability:window.__walkArchived?'archived':'available',tasks:[]}))});
    if(url.pathname==='/api/board/${TEAM}/branches') return json({available:true,repos:[{base:'main',worktrees:[{branch:'main',head:'abc123',main:true,ahead:0,behind:0,changed:0,untracked:0}]}]});
    if(url.pathname==='/api/board/${TEAM}/tasks') return json({tasks:[{id:9,title:'Map the harbour',status:'in_progress',assigned_to:'Backend Dev',claimed_at:new Date().toISOString(),created_at:new Date().toISOString()}],total_open:1});
    return real(u,o); }; return true; })()`);
+  await seed(ev, TEAM);
   await ev(`(async()=>{window.__walk={ rows:await import(${S}+'teams_list.js'), links:await import(${S}+'team_label_link.js'), nav:await import(${S}+'nav.js'), inbox:await import(${S}+'inbox_sidebar.js') };return true;})()`);
   // The first Teams list must obtain its count, without requiring a trip into the team.
   await ev(`(()=>{const box=document.createElement('div'); box.id='walk-list'; document.body.append(box);box.style.cssText='position:fixed;inset:110px 12px auto;z-index:15;background:var(--bg-primary);padding:12px'; const rows=[{key:'${TEAM}',board:'${TEAM}',name:'Harbor lights',actions:[],open(){},star(){}}]; const draw=()=>box.replaceChildren(__walk.rows.teamsNode(rows,{redraw:draw}));draw();return true;})()`);

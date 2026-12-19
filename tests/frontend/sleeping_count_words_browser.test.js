@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam } = require('./helpers/team_page');
 const BASE = require('./test_base').BASE;
+const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { coralReady } = require('./helpers/wait');
 const TEAM = `qa-asleep-${Date.now() % 100000}`;
@@ -19,6 +20,7 @@ const TEAM = `qa-asleep-${Date.now() % 100000}`;
             window.__m.add('lead', 'L', 2, { sleeping: false, board_project: ${JSON.stringify(TEAM)} });
             for (const n of ['dev-a', 'dev-b', 'dev-c', 'dev-d']) window.__m.add(n, n, 2, { sleeping: true, sleep_reason: 'coral_stopped', board_project: ${JSON.stringify(TEAM)} });
             window.T.render.renderLiveSessions(window.T.state.liveSessions); return true; })()`);
+        await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the roster
         await waitFor(`!!document.querySelector('#live-sessions-list .sleeping-summary-row .sleeping-summary-label')`, 'the sidebar summary row', 8000);
         const side = await ev(`[...document.querySelectorAll('#live-sessions-list .sleeping-summary-row .sleeping-summary-label')].map(e => e.textContent.trim())`);
         await ev(`(() => { const R = window.fetch.bind(window); window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
