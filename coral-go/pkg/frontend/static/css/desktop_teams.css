@@ -20,11 +20,11 @@
  .desktop-team-pulse .pt-muted-seg, .desktop-team-pulse .pt-sep { color: var(--text-muted); }
  .desktop-team-pulse .pt-sep { opacity: .55; margin: 0 3px; }
  [data-theme="light"] .desktop-team-pulse .pt-working-count { color: var(--link-text); } /* the light theme's accent blue was 4.44:1 on the list and 3.74:1 on a lit header; its darker link blue is 5.47:1 or more (task #27871, re-walk R3); the dark theme keeps its blue */
- :is(.desktop-team-line:is(:hover, :focus-within), .desktop-team-row.is-selected > .desktop-team-line) :is(.desktop-team-count, .desktop-team-pulse .pt-muted-seg) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* muted grey on the lit header was 4.38:1 (dark) and 4.13:1 (light): a fifth of primary in secondary is 5.37:1 or more (task #27871) */
+ :is(.desktop-team-line:is(:hover, :focus-within), .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line) :is(.desktop-team-count, .desktop-team-pulse .pt-muted-seg) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* muted grey on the lit header was 4.38:1 (dark) and 4.13:1 (light): a fifth of primary in secondary is 5.37:1 or more (task #27871) */
  .desktop-team-line { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 10px; border-radius: var(--radius-lg); min-width: 0; cursor: pointer; -webkit-user-select: none; user-select: none; } /* the team's header line folds and opens on a click: not text to select, so a double-click on the name or count does not leave them highlighted (the Mac app's web view did, task #28083); the agents under it and the chat keep theirs */
  .desktop-team-row:not(.is-asleep) > .desktop-team-line:hover, .desktop-team-line:focus-within { background: var(--bg-hover); }
  /* Selection is the hover fill, kept on while selected (Operator, task #28037: no blue edge); aria-current carries it for a screen reader. */
- .desktop-team-row.is-selected > .desktop-team-line { background: var(--bg-hover); }
+ .desktop-team-row.is-selected:not(.is-open) > .desktop-team-line { background: var(--bg-hover); } /* an open team lights only its selected agent (UI Accessibility, task #28074); a folded one holds the selection on its header */
  .desktop-team-line1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
  .desktop-team-line button { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
  .desktop-team-toggle { display: flex; align-items: baseline; gap: 5px; flex: 1 1 auto; min-width: 0; padding: 0; text-align: left; white-space: nowrap; }
