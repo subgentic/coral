@@ -28,7 +28,7 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             await ev(`(() => { document.querySelector('#live-sessions-list').closest('.sidebar-section')?.classList.remove('collapsed'); return true; })()`); // the harness's Agents section starts folded (no agents at load): open it, so the rows have a size
             await waitFor(`document.querySelectorAll('.desktop-team-row').length === 1 && document.querySelector('.desktop-team-row').getBoundingClientRect().width > 150`, at + 'one team row, on screen', 8000);
             await ev(`document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]').click(), true`);
-            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item')`, at + 'the team opens with the Agents view rows', 4000);
+            await waitFor(`!!document.querySelector('.desktop-team-row .desktop-team-agents .session-group-item') && !!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'the team opens with the Agents view rows', 8000); // and its Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands
             await ev(framesJs(4));
 
             // the members under the line, full width
@@ -49,10 +49,13 @@ const shotName = (w, side, view) => `${view}-${w}-${side || 'default'}`;
             assert.ok(g.fold.some(f => /^Sleeping 4$/.test(f)), at + 'the four asleep are the sleeping line ' + JSON.stringify(g));
             const ids = await ev(`Object.fromEntries(T.state.liveSessions.map(s => [s.display_name, s.session_id]))`);
             assert.ok(!g.rows.some(id => ['Lead Developer', 'QA Engineer', 'UI UX', 'Beta Tester', 'Old Worker'].map(n => ids[n]).includes(id)), at + 'no asleep or archived row while folded ' + JSON.stringify(g));
-            assert.deepEqual(g.subs.find(x => x[0] === 'No task'), ['No task', 4], at + 'No task counts the awake ' + JSON.stringify(g));
+            // task #27984: Waiting One is the Needs you group, right under the Orchestrator, and is not listed again under No task
+            const nyou = g.subs.find(x => x[0] === 'Needs you');
+            assert.ok(nyou && nyou[1] === 1 && g.rows[0] === ids['Orchestrator'] && g.rows[1] === ids['Waiting One'], at + 'Needs you is Waiting One alone, under the Orchestrator ' + JSON.stringify(g));
+            assert.deepEqual(g.subs.find(x => x[0] === 'No task'), ['No task', 3], at + 'No task counts the awake not in Needs you ' + JSON.stringify(g));
             // #27886: the old Agents preference keeps the open Teams roster and awake count.
             await ev(`localStorage.setItem('coral-desktop-agent-view', 'agents'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-            await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`, at + 'saved Agents preference keeps the open roster', 4000);
+            await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item') && !!document.querySelector('.desktop-team-agents .desktop-team-needs-head')`, at + 'saved Agents preference keeps the open roster', 8000); // and its Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands
             assert.equal(await ev(`document.querySelector('.desktop-team-count').textContent.trim()`), '8', at + 'the team counts its eight awake agents');
             assert.deepEqual(await ev(`[...document.querySelectorAll('.desktop-team-agents .session-group-item')].map(e => e.dataset.sessionId)`), g.rows, at + 'saved preference keeps the same rows and order');
             assert.deepEqual([...g.rows].sort(), ['Orchestrator', 'Backend Dev', 'DevOps', 'Frontend Dev', 'Security', 'UI Accessibility', 'Docs Writer', 'Waiting One'].map(n => ids[n]).sort(), at + 'every awake member is present');

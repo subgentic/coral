@@ -10,6 +10,7 @@ import {LOCAL_SERVER,sessionServer,sessionTeamKey,keyLabel} from './server_base.
 import {serversShown,serverGroupHeaderHtml} from './server_status.js';
 import {_isServerCollapsed,_openServerDetails} from './server_rows.js';
 import {isGroupedByServer,_renderAgentListWithSubgroups,_renderSessionItem,inView,withNameTitles} from './session_rows.js';
+import {teamNeeds} from './team_needs.js';
 import {_sortByOrder,_getGroupOrder,_sortGroups} from './list_order.js';
 import {_renderGroups,quickPick,teamKebab} from './group_cards.js';
 import {_rowServerLine} from './list_card_parts.js';
@@ -71,12 +72,26 @@ function asleepFold(asleep,t){
     const restarted=asleep.filter(s=>s.sleep_reason==='coral_stopped').length,reason=restarted?`, ${restarted===asleep.length?'all':restarted} after Coral restarted`:'',label=`Sleeping ${asleep.length}${reason} in ${t.name}`; // The compact heading keeps the restart explanation in its hover text and accessible name (#10057, #27886).
     return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
 }
+// The team's Needs you group at its top (task #27984, team_needs.js): one heading whose number is the team row's count, each agent behind it once with what it needs.
+const ROW_END=/\s*<\/div>\s*<div class="session-tooltip">/;
+function needsGroup(t,needs,renderRow){
+    if(!needs.n)return '';
+    const head=`<li class="status-sub desktop-team-needs-head" data-status="needs:${escapeAttr(t.key)}"><span class="status-name">Needs you</span><span class="session-group-count">${Number(needs.n)}</span></li>`;
+    const rows=[...needs.by].map(([s,words])=>renderRow(s).replace(ROW_END,m=>`<span class="session-need-line">${esc(words.join(' · '))}</span>`+m)).join('');
+    const more=needs.loose?`<li class="desktop-team-needs-more"><button type="button" class="btn btn-quiet" data-on-click="team-needs-open" data-board="${escapeAttr(t.key)}">${needs.loose===needs.n?'Open Needs you':`${Number(needs.loose)} more in Needs you`}</button></li>`:'';
+    if(needs.loose)importOnce('./team_row_needs.js').catch(()=>{}); // its team-needs-open action
+    return head+rows+more;
+}
+const restHead=(t,n)=>`<li class="status-sub desktop-team-rest-head" data-status="rest:${escapeAttr(t.key)}"><span class="status-name">Others</span><span class="session-group-count">${Number(n)}</span></li>`;
 function members(t){return withNameTitles(()=>teamRows(t));} // its rows show a cut name in full on hover (task #27817, M2)
 function teamRows(t){
-    const all=_sortByOrder(t.agents),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
+    const needs=teamNeeds(t),renderNeed=s=>_renderSessionItem(s,t.key,true,false,'');
+    const all=_sortByOrder(t.agents).filter(s=>!needs.by.has(s)),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
     let html='';
     if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
     else{const inViewVisible=visible.filter(inView),pinnedAsleep=visible.filter(s=>!inView(s));html+=openAsleep.map(renderRow).join('')+(inViewVisible.length?_renderAgentListWithSubgroups(inViewVisible,'',true,t.key):'')+pinnedAsleep.map(renderRow).join('');}
+    const group=needsGroup(t,needs,renderNeed),at=html.search(/<li[^>]*class="status-sub/);
+    html=!group?html:at>=0?html.slice(0,at)+group+html.slice(at):group+(html?restHead(t,(html.match(/class="session-group-item/g)||[]).length):'')+html; // the group sits under the orchestrator, closed by the first task heading; a list that draws no heading gets "Others" after it, so its rows do not read as part of the group
     return html+asleepFold(foldedAsleep,t)+(m?m.terminalGroup(all,t.key,l=>l.map(renderRow).join(''),t.name):all.filter(s=>s.agent_type==='terminal').map(renderRow).join('')); // terminals last, in their own group (task #27669)
 }
 /** One Tab stop per open team (task #27813, beta H3; the Orchestrator's call): its row holding the focus, else its selected agent, else its first row. The list's one-stop rule (#10579) left the
