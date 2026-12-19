@@ -40,12 +40,12 @@ const { coralReady } = require('./helpers/wait');
                 const after = await where();
                 check(/cni-answer/.test(after) && /n=2/.test(after), `the card drawn again with new words keeps the keyboard on the same answer (it is on ${after})`);
                 // (1b) the chat draws its history again and lifts the card out and back between two draws (on a slow page that lands here, after the history has been still): the keyboard is put back on the same answer, not left on the body
-                await ev(`(() => { document.querySelector('#live-history-messages .cni-answer[data-n="2"]').focus(); const c = document.querySelector('#live-history-messages > .chat-needs-input'), p = c.parentElement, next = c.nextSibling; c.remove(); p.insertBefore(c, next); return true; })()`);
+                await ev(`(async () => { let b; for (let i = 0; i < 100 && !b; i++) { b = document.querySelector('#live-history-messages .cni-answer[data-n="2"]'); if (!b) await new Promise(r => setTimeout(r, 50)); } b.focus(); const c = document.querySelector('#live-history-messages > .chat-needs-input'), p = c.parentElement, next = c.nextSibling; c.remove(); p.insertBefore(c, next); return true; })()`);
                 await draw(summary + ' (the screen changed again)', true);
                 const lifted = await where();
                 check(/cni-answer/.test(lifted) && /n=2/.test(lifted), `a card lifted out and back, then drawn again with new words, keeps the keyboard on the same answer (it is on ${lifted})`);
                 // (1c) the chat's history draw drops the card's element and the next sync draws a new one for the same question: the keyboard is on the answer it was on, not on the body or the first answer
-                await ev(`(() => { document.querySelector('#live-history-messages .cni-answer[data-n="2"]').focus(); document.querySelector('#live-history-messages > .chat-needs-input').remove(); return true; })()`);
+                await ev(`(async () => { let b; for (let i = 0; i < 100 && !b; i++) { b = document.querySelector('#live-history-messages .cni-answer[data-n="2"]'); if (!b) await new Promise(r => setTimeout(r, 50)); } b.focus(); document.querySelector('#live-history-messages > .chat-needs-input').remove(); return true; })()`);
                 await draw(summary + ' (the screen changed a third time)', true);
                 await waitFor(`document.querySelectorAll('#live-history-messages .chat-needs-input .cni-answer').length === 2`, `${w}: the ${what} card, new`, 5000);
                 const fresh = await where();
