@@ -19,6 +19,7 @@ const { coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev);
+            if (dev === 'desktop') await ev(`import((window.__coralStatic || '/static/') + 'import_once.js').then(m => m.importOnce('./team_activity.js')).then(() => true)`);
             const list = dev === 'phone' ? '#mobile-agent-list' : '#live-sessions-list';
             // One synchronous step: build the list, render it, read the headers (the page's own poll cannot slip in between).
             const run = (agentsInA, collapsedGroups, grouped = false) => ev(`(() => {
@@ -41,6 +42,11 @@ const { coralReady } = require('./helpers/wait');
                     const key = hd.dataset.groupName || ('server:' + (hd.dataset.serverToggle || ''));
                     const pill = hd.querySelector('.session-group-count');
                     heads[key] = { count: pill ? pill.textContent.trim() : null, shown: pill ? vis(pill) : false, expanded: hd.getAttribute('aria-expanded'), kebab: !!hd.querySelector('.group-kebab-btn, .board-card-info-btn, button, svg') };
+                }
+                for (const tr of root.querySelectorAll('.desktop-team-row')) {
+                    const key = tr.querySelector('[data-team]')?.dataset.team || tr.querySelector('.desktop-team-head strong')?.textContent.trim();
+                    const pill = tr.querySelector('.desktop-team-count');
+                    heads[key] = { count: pill ? pill.textContent.trim() : null, shown: pill ? vis(pill) : false, expanded: tr.querySelector('.desktop-team-fold')?.getAttribute('aria-expanded'), kebab: !!tr.querySelector('.group-kebab-btn, button, svg') };
                 }
                 const rowsOf = n => [...root.querySelectorAll('li[data-session-id]')].filter(li => (li.dataset.sessionId || '').startsWith(n)).length;
                 return { heads, aRows: rowsOf('sid-a') };

@@ -20,29 +20,39 @@ const { framesJs } = require('./helpers/wait');
                     for (const n of ['nap-1', 'nap-2', 'nap-3', 'nap-4']) m.add(n, 'N', 2, { sleeping: true, board_project: 'count-team', board_is_orchestrator: false });
                     T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
                 if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+                else {
+                    await waitFor(`!!document.querySelector('${list} .desktop-team-fold')`, `${w}: the team row`, 6000);
+                    await ev(`(() => { const b = document.querySelector('${list} .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+                }
                 await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="ended-one-id"]')`, `${w}: the rows (team ${team}, task ${task})`, 6000);
                 await ev(framesJs(4));
             };
             const heads = () => ev(`[...document.querySelectorAll('${list} :is(.board-card-header, .status-sub, .status-head) ')].filter(e => e.getClientRects().length).map(e => [(e.querySelector('.group-name-text, .status-name') || {}).textContent?.trim(), Number(e.querySelector('.session-group-count')?.textContent)])`);
             const fold = () => ev(`(() => { const f = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row)'); return f ? f.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
 
-            // Team, no Task box: the team's header counts its two rows (the awake agent and the Ended one), not the four folded asleep
+            // Team, no Task box: phone team header counts its two rows (awake + Ended); desktop Teams folds asleep behind Sleeping 4
             await draw(true, false);
             let hs = await heads();
-            assert.deepEqual(hs.find(x => /count-team/.test(x[0] || '')), ['count-team', 2], `${w} Team: the header counts the rows ` + JSON.stringify(hs));
-            assert.match(await fold(), /^4 sleeping agents/, `${w} Team: the fold line keeps its own count`);
+            if (mobile) {
+                assert.deepEqual(hs.find(x => /count-team/.test(x[0] || '')), ['count-team', 2], `${w} Team: the header counts the rows ` + JSON.stringify(hs));
+                assert.match(await fold(), /^4 sleeping agents/, `${w} Team: the fold line keeps its own count`);
+            } else {
+                assert.match(await fold(), /^Sleeping 4$/, `${w} Teams: the Sleeping fold keeps its own count: ` + await fold());
+            }
 
             // Team and Task: "No task" counts the same two
             await draw(true, true);
             hs = await heads();
             assert.deepEqual(hs.find(x => x[0] === 'No task'), ['No task', 2], `${w} Task: No task counts the rows ` + JSON.stringify(hs));
-            assert.match(await fold(), /^4 sleeping agents/, `${w} Task: the fold line keeps its own count`);
+            assert.match(await fold(), mobile ? /^4 sleeping agents/ : /^Sleeping 4$/, `${w} Task: the fold line keeps its own count`);
 
-            // no grouping: the Status groups count only the agents awake or asking for a hand
-            await draw(false, false);
-            hs = await heads();
-            const total = hs.reduce((n, x) => n + (x[1] || 0), 0);
-            assert.equal(total, 2, `${w} Status: the headers count the awake agent and the Ended one, not the four asleep ` + JSON.stringify(hs));
+            // no grouping (Status view, phone Agents view only after #27886): the Status groups count only the agents awake or asking for a hand
+            if (mobile) {
+                await draw(false, false);
+                hs = await heads();
+                const total = hs.reduce((n, x) => n + (x[1] || 0), 0);
+                assert.equal(total, 2, `${w} Status: the headers count the awake agent and the Ended one, not the four asleep ` + JSON.stringify(hs));
+            }
 
             // Sleeping in a team is a moon, including a row kept visible by its Ended chip (#27635).
             await draw(true, false);
@@ -50,7 +60,7 @@ const { framesJs } = require('./helpers/wait');
                 return { ended: st('ended-one-id'), awake: st('awake-one-id') }; })()`);
             assert.deepEqual(marks.ended, { moon: true, border: '0px', anim: 'none', shown: true }, `${w}: Ended has a stationary moon`);
             assert.deepEqual(marks.awake, { moon: false, border: '0px', anim: 'none', shown: true }, `${w}: awake and idle leaves the slot empty`);
-            await ev(`(() => { const b = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row) .row-btn, ${list} .sleeping-summary-row:not(.archived-summary-row)'); b.click(); return true; })()`);
+            await ev(`(() => { const b = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row) button, ${list} .sleeping-summary-row:not(.archived-summary-row)'); b.click(); return true; })()`);
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')`, `${w}: the asleep rows open`, 6000);
             const napStyle = await ev(`getComputedStyle(document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot'), '::before').content`);
             assert.match(napStyle, /☾/, `${w}: an agent asleep has a moon`);
