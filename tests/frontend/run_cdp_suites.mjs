@@ -101,7 +101,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onlyFromFile } from './helpers/cdp_args.mjs';
 import { startRecorder } from './helpers/file_map_recorder.mjs';
-import { classifySuites, problems } from './suites.mjs';
+import { classifySuites, problems, namesSuite } from './suites.mjs';
 import { durationsFile, fixedParts, loadGateParts, orderLongestFirst, runDurations } from './suite_order.mjs';
 import { failingOutput } from './failing_output.mjs';
 import { suiteTimeoutS } from './suite_timeout.mjs';
@@ -640,7 +640,7 @@ for (const t of TMUX_SUITES) if (!suites.cdp.includes(t)) { console.error(`TMUX_
 // Longest first, from the durations of a previous run (suite_durations.json; update_suite_durations.mjs writes it): shards take the next
 // suite from one queue, and a long suite left to the end of an alphabetical queue would leave the other shards idle (#3916).
 const suiteDurations = runDurations(here); // on Windows its own times over the Linux ones (task #27620)
-let tests = sequencesOnly ? [] : (strictOnly ? (prodTier ? [...STRICT_SUITES, ...PROD_TIER_EXTRA].filter(f => !(f in PROD_TIER_SKIPPED)) : STRICT_SUITES) : tmuxOnly ? TMUX_SUITES : [...suites.cdp, ...suites.server, ...(only ? Object.keys(suites.manual) : [])].filter(f => MAIN_BACKEND !== 'default' || !TMUX_ONLY_SUITES.includes(f)))
+let tests = sequencesOnly ? [] : (strictOnly ? (prodTier ? [...STRICT_SUITES, ...PROD_TIER_EXTRA].filter(f => !(f in PROD_TIER_SKIPPED)) : STRICT_SUITES) : tmuxOnly ? TMUX_SUITES : [...suites.cdp, ...suites.server, ...(only ? Object.keys(suites.manual).filter(m => only.split(',').some(o => namesSuite(o, m))) : [])].filter(f => MAIN_BACKEND !== 'default' || !TMUX_ONLY_SUITES.includes(f)))
   .filter(f => !(f in GATE_SKIPPED)).filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
 for (const [n, why] of Object.entries(GATE_SKIPPED)) console.log(`skipped everywhere: ${n}: ${why}`);
 for (const [n, why] of Object.entries(suites.manual)) if (!tests.includes(n)) console.log(`manual suite, not in this run: ${n}: ${why}`);

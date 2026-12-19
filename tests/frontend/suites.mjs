@@ -10,7 +10,7 @@
 //
 // A suite that only runs when a person names it carries `// cdp-manual: <why, and the command to run it>` in its first 40 lines (a marker in the suite, not a list of names, task #25765). classifySuites
 // puts it in `manual` ({file: reason}) and leaves it out of `cdp` and `server`, so every full run built from those lists (the gate parts, a fail-fast, a split) skips it; run_cdp_suites.mjs adds the manual
-// suites back only when --only names them.
+// suites back only when an --only entry names one exactly (namesSuite): a broad list or a substring (--only scroll) never pulls in an hour-long diagnostic (task #27920).
 //
 // classifySuites reports the files that match no runner (unclassified), more than one (conflicts), and
 // names listed in cloud_checks.txt or SERVER_SUITES with no such file (missing). run_cdp_suites.mjs refuses to
@@ -36,6 +36,23 @@ export function manualReason(dir, file) {
   try { head = fs.readFileSync(path.join(dir, file), 'utf8').split('\n').slice(0, 40).join('\n'); } catch { return ''; }
   const m = MANUAL_MARKER.exec(head);
   return m ? m[1].trim() : '';
+}
+
+/** Whether an --only entry names `file` exactly: the file name, or the name without .test.js/.test.mjs (`polled_screen_scroll_sweep_browser`), or without _browser too. */
+export function namesSuite(entry, file) {
+  const stem = file.replace(/\.test\.(js|mjs)$/, '');
+  return entry === file || entry === stem || entry === stem.replace(/_browser$/, '');
+}
+
+/** Drops the suites that mark themselves manual from a list of suite names or paths (tests/frontend/x_browser.test.js, x_browser.test.js or x_browser): what a rule or tool hands
+ *  to an author as "run these" leaves an hour-long diagnostic out, as the gate does (task #27920). Returns { kept, manual: [names left out] }. */
+export function withoutManual(dir, list) {
+  const kept = [], manual = [];
+  for (const s of list) {
+    const base = path.basename(s), file = TEST_FILE.test(base) ? base : [`${base}.test.js`, `${base}.test.mjs`].find(f => fs.existsSync(path.join(dir, f))) || base;
+    (manualReason(dir, file) ? manual : kept).push(s);
+  }
+  return { kept, manual };
 }
 
 export function classifySuites(dir) {

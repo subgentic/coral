@@ -9,6 +9,7 @@ import { execFileSync } from './helpers/child_process.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutManual } from './suites.mjs';
 
 /** A revision argument goes to git as a revision, never as an option: one that starts with '-' is refused (--output=FILE would write a file). */
 export function revArg(x) { if (typeof x === 'string' && x.startsWith('-')) throw new Error(`refusing "${x}": a revision does not start with "-"`); return x; }
@@ -84,6 +85,9 @@ function main() {
     const dir = join(root, 'tests/frontend');
     const suites = new Map(readdirSync(dir).filter(f => /\.test\.(js|mjs)$/.test(f)).map(f => ['tests/frontend/' + f, readFileSync(join(dir, f), 'utf8')]));
     const hit = affected(removedTokens(diff), suites);
+    // a suite marked // cdp-manual: (an hour-long diagnostic that asserts nothing) is left out, as the gate leaves it out (task #27920)
+    const { manual } = withoutManual(dir, [...hit.keys()]);
+    for (const p of manual) { hit.delete(p); console.log(`manual suite, left out: ${basename(p)} (it marks itself // cdp-manual:; run it by hand if you mean to)`); }
     if (!hit.size) { console.log('No suite contains a string, class, id or label this diff removes.'); return; }
     const browser = [...hit.keys()].filter(p => /_browser\.test\.js$/.test(p)).map(p => basename(p).replace(/\.test\.js$/, ''));
     for (const [p, why] of hit) console.log(`${p}\n    ${why.join('\n    ')}`);

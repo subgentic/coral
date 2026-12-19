@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutManual } from './suites.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MAP = path.join(here, 'source_readers.json');
@@ -79,7 +80,7 @@ const readMap = () => (fs.existsSync(MAP) ? JSON.parse(fs.readFileSync(MAP, 'utf
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const now = current();
   const at = process.argv.indexOf('--affected');
-  if (at > 0) { console.log(affected(readMap().node || {}, process.argv.slice(at + 1)).join('\n')); process.exit(0); }
+  if (at > 0) { console.log(withoutManual(here, affected(readMap().node || {}, process.argv.slice(at + 1))).kept.join('\n')); process.exit(0); } // a cdp-manual suite is never owed (task #27920)
   if (process.argv.includes('--update')) {
     fs.writeFileSync(MAP, JSON.stringify({ ...readMap(), node: now }, null, 2) + '\n'); // keeps the `go` section
     console.log(`source_readers.json: ${Object.keys(now).length} tests read page source`);

@@ -32,6 +32,6 @@ for (const f of fs.readdirSync(here).filter(n => n.endsWith('.test.js'))) {
 for (const f of Object.keys(manual)) assert.ok(fs.existsSync(path.join(here, f)), `classifySuites().manual names ${f}, which is not a suite file`);
 const runner = fs.readFileSync(path.join(here, 'run_cdp_suites.mjs'), 'utf8');
 assert.match(runner, /suiteTimeoutS\(here, t, timeoutS\)/, 'the runner takes each suite\'s limit from suiteTimeoutS');
-assert.match(runner, /\.\.\.\(only \? Object\.keys\(suites\.manual\) : \[\]\)/, 'the runner adds the manual suites only when --only is given');
+assert.match(runner, /\.\.\.\(only \? Object\.keys\(suites\.manual\)\.filter\(m => only\.split\(','\)\.some\(o => namesSuite\(o, m\)\)\) : \[\]\)/, 'the runner adds a manual suite only when an --only entry names it exactly (task #27920)');
 assert.match(runner, /still running: \$\{t\}/, 'a suite that runs long says so with its name');
 console.log('PASS suite_timeout: the header lifts a long suite\'s limit, the four long censuses carry it, the runner uses it');
