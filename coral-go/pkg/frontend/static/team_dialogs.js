@@ -174,7 +174,7 @@ function _syncTeamGate() {
     const reason = _teamGateReason();
     const next = document.getElementById('launch-team-next'), go = document.getElementById('launch-team-go');
     const recap = document.getElementById('team-recap');
-    _syncRunsPending(); // Next waits only while run-setting changes are staged on step 2
+    _syncRunsPending(); // Next waits only while staged run-setting lists load or apply on step 2
     for (const b of [next]) {
         if (!b) continue;
         if (reason && step !== 'team' && step !== 'members') { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', 'team-recap'); } else { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-describedby'); }
@@ -260,7 +260,7 @@ async function teamStepMove(dir) {
     }
     if (dir > 0 && step === 'members') {
         if (!hasOrchestrator()) { _membersPressed = true; document.getElementById('team-add-orchestrator')?.focus(); _syncTeamGate(); return; } // the button that fixes it takes the focus, and the one red line says what is missing
-        if (_rsApplying > 0) return;
+        if (_rsApplying > 0 || _runsStagedLoading()) return;
         if (_runsDirty()) {
             const ok = await _applyRunSettings({ focus: false });
             if (!ok || currentTeamStep() !== 'members') return; // a risky Mode was declined (reverted in place), or the step moved/closed
@@ -915,6 +915,7 @@ function _runsApplied() {
 }
 const _runsPending = () => Object.fromEntries(_KINDS.map(k => [k, Object.fromEntries(_FIELDS.map(f => [f, _eo(_RUNS[k][f])?.value || '']))]));
 const _runsDirty = () => { if (_rsBusy || !_rsTouched) return false; const a = _runsApplied(), p = _runsPending(); return _KINDS.some(k => _FIELDS.some(f => p[k][f] !== '__own' && p[k][f] !== (a[k][f] || ''))); };
+const _runsStagedLoading = () => _rsTouched && _KINDS.some(k => _eo(_RUNS[k].model)?.getAttribute('aria-busy') === 'true' || _eo(_RUNS[k].thinking)?.getAttribute('aria-busy') === 'true');
 /** The CLIs a row's members will run (task #23401): a member on the row's provider follows it (the staged one while a Provider is staged); one set to another provider in Edit member keeps its own. */
 function _rowTypes(kind, provider) {
     const applied = _runsApplied()[kind].provider, to = provider || applied;
@@ -960,12 +961,12 @@ function _fillRuns(force = false) {
     }
     _syncRunsPending();
 }
-/** Apply changes and Discard changes show only while something is staged; Next stays enabled (disabled only while applying); the Bypass note shows while a Mode is Bypass. */
+/** Apply changes and Discard changes show only while something is staged; Next waits only while staged lists load or apply; the Bypass note shows while a Mode is Bypass. */
 function _syncRunsPending() {
     const dirty = _runsDirty(), apply = _eo('team-runs-apply'), next = _eo('launch-team-next'), note = _eo('team-runs-note');
     if (apply) apply.hidden = !dirty;
     if (next) {
-        const busy = _rsApplying > 0 && currentTeamStep() === 'members';
+        const busy = (_rsApplying > 0 || _runsStagedLoading()) && currentTeamStep() === 'members';
         next.disabled = busy;
         if (busy) next.setAttribute('aria-busy', 'true'); else next.removeAttribute('aria-busy');
         next.removeAttribute('title');
