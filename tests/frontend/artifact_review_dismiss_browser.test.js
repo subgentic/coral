@@ -33,7 +33,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.querySelector('#artifact-viewer .artifact-review-dismiss').click(); true`);
             await waitFor(`window.__writes.length >= 1`, `${w} px: Dismiss writes`);
             await waitFor(`document.getElementById('artifact-viewer').hidden`, `${w} px: the viewer closes`);
-            const writes = await ev('window.__writes');
+            const writes = (await ev('window.__writes')).filter(x => !/\/opened$/.test(x.url)); // opening the file marks it read: that is not a message
             assert.equal(writes.length, 1, `${w} px: exactly one write: ${JSON.stringify(writes)}`);
             assert.ok(/\/review$/.test(writes[0].url) && JSON.parse(writes[0].body).decision === 'ignore', `${w} px: it is the silent ignore, not a verdict: ${JSON.stringify(writes[0])}`);
             assert.ok(!/approve|changes|deny/.test(writes[0].body.replace('ignore', '')), `${w} px: no verdict in the body`);
