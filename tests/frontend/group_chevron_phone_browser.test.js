@@ -17,10 +17,11 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(() => { localStorage.removeItem('coral_collapsed_groups'); window.__m.agents = {};
                 for (let t = 1; t <= 2; t++) for (let a = 1; a <= 2; a++) window.__m.add('t' + t + 'a' + a, 'A', 1, { sleeping: false, session_id: 'sid-' + t + '-' + a, board_project: 'team-' + t });
                 window.__LIVE = Object.values(window.__m.agents).map(x => window.__m.entry(x)); T.state.liveSessions = window.__LIVE; T.render.renderLiveSessions(window.__LIVE); window.syncMobileAgentList && window.syncMobileAgentList(); return true; })()`);
-            await waitFor(`[...document.querySelectorAll('.group-chevron:not(.group-chevron-deco)')].some(b => b.getClientRects().length > 0)`, `${w}: a team's chevron`, 8000);
-            const sizes = await ev(`[...document.querySelectorAll('.group-chevron:not(.group-chevron-deco)')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })`);
-            const want = narrow ? 44 : 24;
-            for (const [cw, ch] of sizes) if (cw !== want || ch !== want) problems.push(`${w}: a team chevron is ${cw} x ${ch} (it is ${want} x ${want} here)`);
+            const sel = narrow ? '.group-chevron:not(.group-chevron-deco)' : '.desktop-team-fold';
+            await waitFor(`[...document.querySelectorAll('${sel}')].some(b => b.getClientRects().length > 0)`, `${w}: a team's chevron`, 8000);
+            const sizes = await ev(`[...document.querySelectorAll('${sel}')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })`);
+            const [wantW, wantH] = narrow ? [44, 44] : [22, 24];
+            for (const [cw, ch] of sizes) if (cw !== wantW || ch !== wantH) problems.push(`${w}: a team chevron is ${cw} x ${ch} (it is ${wantW} x ${wantH} here)`);
         }
     } finally { await client.close(); }
     assert.deepEqual([...new Set(problems)], [], 'the team chevron:\n  ' + [...new Set(problems)].join('\n  '));
