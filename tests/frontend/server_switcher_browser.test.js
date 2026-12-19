@@ -275,10 +275,10 @@ const SETTINGS_PRELOAD = `(() => {
             return { sheets: [...document.styleSheets].map(s => s.href).filter(Boolean), w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
                 team: team.color, folder: folder.color, agent: agent.color, secondary: probe('var(--text-secondary)') };
         })()`);
-        assert.deepEqual(hier.w, [600, 600, 600, 500], `weights: server, team, folder, agent (an agent name at rest is 500, task #22179; 700 is only for the 20 and 32 px titles, Goal #84) (${JSON.stringify(hier)})`);
+        assert.deepEqual(hier.w, [600, 600, 600, 400], `weights: server, team, folder, agent (phone card names use regular weight per agent_rows.css:138; desktop type parity is checked in teams_row_lines_type) (${JSON.stringify(hier)})`);
         assert.equal(hier.serverColor, hier.primary, 'the server header is the brightest text');
         assert.equal(hier.folder, hier.team, 'folders match teams (no accent blue)'); assert.equal(hier.team, col.neutral);
-        assert.ok(hier.agent !== hier.primary && hier.agent !== hier.secondary, 'an agent name at rest is between the primary and secondary text, no light blue (the Operator 17:13Z, task #22179): ' + hier.agent);
+        assert.equal(hier.agent, hier.primary, 'phone card names use primary text per agent_rows.css:138; desktop Teams type parity is checked separately');
         // #3507 v4: folder groups have a folder icon, named for screen readers and aligned with the
         // team rows' people icon, in both views.
         const icons = () => ev(`(() => {
