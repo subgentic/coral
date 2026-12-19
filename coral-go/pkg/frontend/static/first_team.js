@@ -51,10 +51,9 @@ async function refresh(recheck = false) {
     const first = view.kind === 'checking';
     const show = got => { // the first ready provider is shown at once (task #24509): Launch works and "Looking for…" goes while a slower provider still answers
         if (view.kind === 'launching') return;
-        const keep = view.kind === 'ready' && view.found.includes(view.type) && got.kind === 'ready' && got.found.includes(view.type) ? view.type : ''; // the choice on screen does not move when another provider answers later
         const note = view.kind === 'signin' && got.kind === 'signin' && got.type === view.type ? view.note : undefined; // a sign-in already started keeps saying so when the card checks again (on coming back from its terminal, task #24753)
         view = { ...got, error: view.error, ...(note ? { note } : {}) };
-        if (view.kind === 'ready' && (chosen || keep) && view.found.includes(chosen || keep)) view.type = chosen || keep;
+        if (view.kind === 'ready' && chosen && view.found.includes(chosen)) view.type = chosen; // only the person's own pick is kept: until then the choice is Coral's order (their default, else Claude Code first, as New team picks), not whichever check answered first (task #27946: Codex answered first and stayed chosen although Claude Code was found too)
         draw();
     };
     const got = await detect(recheck, undefined, '', first ? show : null);
@@ -72,10 +71,6 @@ export function firstTeamParts() {
         draw(); refresh();
     }
     return { body: host, actions };
-}
-export function focusFirstTeam() {
-    const parts = firstTeamParts();
-    (parts.actions.querySelector('button:not(:disabled)') || parts.body.querySelector('button:not(:disabled)'))?.focus();
 }
 
 function statusLine(mark, tone, text) {
@@ -132,6 +127,9 @@ async function acknowledge() {
 
 /** Before Launch, on Codex only: Auto lets it use the network (task #24500, the Codex beta walk #24156; the words of the Mode line after the click, task #24480). */
 const CODEX_AUTO = 'Auto: the team works inside its folder without asking you, and can use the network.';
+/** The card has no model choice (no second picker, task #27946): it says the team runs on the provider's default model and links to New team, whose Run settings choose one. */
+export function openNewTeam() { window.showLaunchModal?.(); window._selectLaunchType?.('team'); }
+const modelLine = () => { const p = el('p', 'first-team-note first-team-model', `The team runs on ${label(view.type)}'s default model. To choose another, use `); const b = button('New team', 'first-team-link', openNewTeam); b.setAttribute('aria-label', 'Open New team to choose the model'); p.append(b, '.'); return [p]; };
 const codexLine = () => (view.type === 'codex' ? [el('p', 'first-team-note first-team-codex-auto', `Codex starts in ${CODEX_AUTO}`)] : []);
 const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
 
@@ -148,7 +146,7 @@ function drawChoice() {
         const where = view.found.filter(t => view.paths?.[t]).map(t => `${label(t)}: ${view.paths[t]}`); // where each is, as the check found it (task #24693)
         const details = el('details', 'first-team-programs');
         details.append(el('summary', null, 'Agent program details'), el('p', 'first-team-note first-team-paths', where.join('\n')));
-        actions.append(go); host.append(live, ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...codexLine(), note(), ...noticeLine());
+        actions.append(go); host.append(live, ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...modelLine(), ...codexLine(), note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());

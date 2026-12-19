@@ -28,6 +28,9 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             const load = async (cli, unseen, slow, delayed = false) => {
                 await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
+                // the card is always drawn here: a laid Needs you row gets content-visibility: auto (needs_ledger.js, task #27563), and headless Chrome decides that a row is in view only
+                // when it paints, so between paints the card read as its title alone; a screen paints every frame, and a capture of each such read showed the whole card (task #27946)
+                await ev(`document.head.append(Object.assign(document.createElement('style'), { textContent: '.needs-ledger .ir-row:has(.first-team-content) { content-visibility: visible !important; }' })); true`);
                 await ev(`window.__delayed = ${delayed}; window.__signins = []; window.__releaseNotice = null; window.__cli = ${JSON.stringify(cli)}; window.__slow = ${JSON.stringify(slow || {})}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
                     const m = s.match(/\\/api\\/system\\/cli-check\\?type=(\\w+)(.*)$/);
                     if (m) { const c = window.__cli[m[1]]; if (window.__delayed && c && m[2].includes('signin=1')) return new Promise(resolve => window.__signins.push(() => resolve(json({ found: true, supported: true, signed_in: c !== 'out' })))); if (c === 'notcli') return json({ found: false, supported: true, status: 'missing', configured: true, setting: 'cli_path_' + m[1], message: 'This is not ' + (m[1] === 'claude' ? 'Claude Code' : 'Codex') + ': asked for its version, the program did not answer with one. Set the CLI path in Settings > Providers to the ' + m[1] + ' program, or clear it to use the one on PATH.' }); if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, path: '/fixture/bin/' + m[1], ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
@@ -86,6 +89,20 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             check(!/Looking for/.test(early.text) && /Claude Code found on this computer/.test(early.text) && early.go === false && early.radios === 0, `${tag}: Claude Code ready shows at once, Codex still answering: ` + JSON.stringify(early));
             await waitFor(`(${card}).querySelectorAll('[role=radio]').length === 2`, `${tag}: Codex joins the choice when its slow check answers`, 8000);
             check(await ev(`(${card}).querySelector('[role=radio][aria-checked=true]').textContent`) === 'Claude Code', `${tag}: the choice on screen stays Claude Code when Codex answers later`);
+            // task #27946 (desktop beta walk #27941): Codex answered first and stayed chosen, so Launch started Codex although Claude Code was found too. Until the person picks one, the choice is Coral's order
+            // (Claude Code first, as New team picks), not whichever check answered first; a pick of their own stays
+            await load({ claude: 'in', codex: 'in' }, false, { claude: 1500 });
+            await waitFor(`(${card}).querySelectorAll('[role=radio]').length === 2`, `${tag}: Claude Code joins the choice when its slow check answers`, 8000);
+            check(await ev(`(${card}).querySelector('[role=radio][aria-checked=true]').textContent`) === 'Claude Code', `${tag}: Claude Code found too, so it is the default even when Codex answered first: ` + await ev(`(${card}).querySelector('[role=radio][aria-checked=true]').textContent`));
+            // the card has no model choice: it names the model and links to New team, where Run settings has one (no second picker here)
+            const modelLink = await ev(`(() => { const p = (${card}).querySelector('.first-team-model'), b = p && p.querySelector('button'); return p ? { text: p.textContent, link: b?.textContent || '' } : null; })()`);
+            check(modelLink && /default model/.test(modelLink.text) && modelLink.link === 'New team', `${tag}: the card says which model and links to New team: ` + JSON.stringify(modelLink));
+            // the row's Open did nothing visible (it only moved focus to Launch): it opens New team, the full launch with its Run settings
+            await ev(`(() => { window.hideLaunchModal?.(); return true; })()`);
+            const opened = await ev(`(() => { const row = ${card}, b = [...row.querySelectorAll('button')].find(x => x.textContent.trim() === 'Open'); if (b) { b.click(); return 'button'; } const n = row.querySelector('.ir-name'); if (n) { n.click(); return 'name'; } return ''; })()`);
+            if (opened) await waitFor(`(() => { const m = document.getElementById('launch-modal'), t = document.getElementById('launch-step-team'); return !!m && getComputedStyle(m).display !== 'none' && !!t && getComputedStyle(t).display !== 'none'; })()`, `${tag}: Open (${opened}) opens New team`, 8000).catch(e => check(false, e.message));
+            else check(false, `${tag}: the row has an Open`);
+            await ev(`(() => { window.hideLaunchModal?.(); const m = document.getElementById('launch-modal'); if (m) m.style.display = 'none'; return true; })()`);
             // two found
             await load({ claude: 'in', codex: 'in' });
             check(/Claude Code and Codex found\./.test(await text()) && !/The team starts on/.test(await text()), `${tag}: two found: ` + await text());
@@ -226,6 +243,10 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
             fs.writeFileSync(introCLI, '#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES=' + q(nodePath.join(introDir, 'replies.json')) + ' exec ' + q(mockPath) + ' "$@"\n', { mode: 0o755 });
         }
         await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(introCLI)} }) }).then(r => r.ok)`);
+        // a fresh folder, as on a new install: --stress keeps each shard's home between runs, so run 2 found run 1's demo-team and the card said the folder was there, not made (task #27946). Only inside the runner's own home.
+        const coralRoot = await ev(`document.body.dataset.coralRoot || ''`);
+        assert.ok(/[\\/]coral-cdp-[^\\/]+[\\/]shard[^\\/]*[\\/]home$/.test(coralRoot), 'the server root is the runner\'s own shard home: ' + coralRoot);
+        fs.rmSync(nodePath.join(coralRoot, 'Coral', 'demo-team'), { recursive: true, force: true });
         const t0 = Date.now();
         await ev(`window.__launchFetch = window.fetch; window.__liveWaiters = []; window.fetch = async (u,o) => { const path = String(u); if(path.includes('/api/sessions/live') && window.__holdLive) await new Promise(resolve => window.__liveWaiters.push(resolve)); if(path.includes('/api/sessions/launch-team')) window.__realLaunch = JSON.parse(o.body); const r = await window.__launchFetch(u,o); if(path.includes('/api/sessions/launch-team') && r.ok) window.__holdLive = true; return r; }; true`);
         await ev(`(${card}).querySelector('.first-team-go').click(); true`);

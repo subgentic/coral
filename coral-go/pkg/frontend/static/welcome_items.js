@@ -48,9 +48,9 @@ export function save(values, { auto = false } = {}) { // auto: the page keeping 
 /** Keep the Inbox's count in step with the rows drawn. Safe to call often; it writes nothing. */
 export function syncWelcome() { welcomeRows(); }
 
-/** The row's own action: Open focuses the launch controls of the first team's row. */
+/** The row's own action. The first team's row is already open (its controls are in the row), so its Open opens New team, the full launch with Run settings; it used to move focus to Launch, which a click does not show (task #27946). */
 export async function runWelcome(id) {
-    if (id === 'first') return importOnce('./first_team.js').then(m => m.focusFirstTeam());
+    if (id === 'first') return importOnce('./first_team.js').then(m => m.openNewTeam());
 }
 
 /** Whether this page was opened at the bare address (no path, no query). The URL the person typed or tapped, not the live one: by the time the settings have loaded the app has moved to /agents (#11443). */
