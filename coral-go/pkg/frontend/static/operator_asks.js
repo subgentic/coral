@@ -18,6 +18,8 @@ const gone = new Map(); // askKey -> Infinity while its answer is on its way, el
 const loading = new Set(), settled = new Set();
 /** Computers whose first question read has not settled; later reads retain known counts. */
 export const operatorAskLoading = () => [...loading];
+/** Every computer asked so far has answered its first question read (true or false, a failure counts): what Needs you paints from, so reads that can wait wait for it (task #27886). */
+export const operatorAsksSettled = () => settled.size > 0 && loading.size === 0;
 const listeners = new Set();
 /** The open questions, oldest first (without one that only links a file for review). */
 export const operatorAsks = () => {
