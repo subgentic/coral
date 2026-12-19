@@ -1,7 +1,7 @@
 // #13152 (the operator: 'I'd like to be able to move artifacts to In Review'): the Artifacts tab and the file viewer have a Send for review action that puts a file in Needs you, and Remove from review as its
 // reverse, through the owner's route PUT and DELETE /api/board/<team>/artifacts/<id>/review (#13217). A file's sheet offers Send for review, which asks the one optional question (a dialog: Enter sends, Cancel
 // sends nothing) and the server keeps the tag; the selection bar's Send for review does the same for every selected file with one question; the row says "for review"; a file that is for review offers Remove from
-// review in its sheet and in the viewer's ⋯ menu, and the tag is gone after it. Real stored files of a real board on the isolated dev server (needs the review routes: run on a build with #13217).
+// review in its sheet, and the tag is gone after it; in the viewer's ⋯ menu a file waiting on you has Dismiss instead (task #27991), and Send for review once it is out. Real stored files of a real board on the isolated dev server (needs the review routes: run on a build with #13217).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -87,15 +87,20 @@ const { coralReady } = require('./helpers/wait');
         await until(files[1], false, 'draft.txt is out of review');
         console.log('   ✓');
 
-        console.log('5. The viewer\'s ⋯ menu: Remove from review for a file in review, Send for review once it is out');
-        await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer(${JSON.stringify(files[0])}, { filename: 'plan.txt', mediaType: 'text/plain', board: ${JSON.stringify(B)} })); true`);
-        await waitFor(`/Remove from review/.test(document.querySelector('#artifact-viewer .artifact-review-send:not([hidden])')?.textContent || '')`, 'Remove from review in the viewer menu', 10000);
-        const item = await ev(`(() => { const b = document.querySelector('#artifact-viewer .artifact-review-send'); return { role: b.getAttribute('role'), inMenu: !!b.closest('.artifact-viewer-menu') }; })()`);
-        assert.deepEqual(item, { role: 'menuitem', inMenu: true }, JSON.stringify(item));
+        console.log('5. The viewer\'s ⋯ menu: Dismiss for a file in review (task #27991 merged Remove from review into it there), Send for review once it is out');
+        const openViewer = () => ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer(${JSON.stringify(files[0])}, { filename: 'plan.txt', mediaType: 'text/plain', board: ${JSON.stringify(B)} })); true`);
+        await openViewer();
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-dismiss:not([hidden])')`, 'Dismiss in the viewer menu', 10000);
+        const item = await ev(`(() => { const d = document.querySelector('#artifact-viewer .artifact-review-dismiss'), s = document.querySelector('#artifact-viewer .artifact-review-send'); return { role: d.getAttribute('role'), inMenu: !!d.closest('.artifact-viewer-menu'), sendOrRemove: !!s && !s.hidden }; })()`);
+        assert.deepEqual(item, { role: 'menuitem', inMenu: true, sendOrRemove: false }, 'a file waiting on you has Dismiss in the menu and no second silent item: ' + JSON.stringify(item));
         await shot('send_for_review_viewer_menu');
-        await ev(`document.querySelector('#artifact-viewer .artifact-review-send').click(); true`);
-        await until(files[0], false, 'plan.txt is out of review via the viewer');
-        await waitFor(`/Send for review/.test(document.querySelector('#artifact-viewer .artifact-review-send:not([hidden])')?.textContent || '')`, 'the viewer menu offers Send again after the reload', 10000);
+        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
+        await waitFor(`!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-dismiss:not([hidden])')`, 'the viewer closed', 4000);
+        assert.ok((await api('DELETE', `/api/board/${B}/artifacts/${files[0]}/review`)).status < 300, 'the review route takes plan.txt out (what the sheet\'s Remove from review sends, step 4)');
+        await until(files[0], false, 'plan.txt is out of review');
+        await openViewer();
+        await waitFor(`/Send for review/.test(document.querySelector('#artifact-viewer .artifact-review-send:not([hidden])')?.textContent || '')`, 'the viewer menu offers Send once the file is out of review', 10000);
+        assert.equal(await ev(`!!document.querySelector('#artifact-viewer .artifact-review-dismiss:not([hidden])')`), false, 'a file out of review has no Dismiss');
         await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
         console.log('   ✓');
         console.log('PASS send for review: the sheet, the selection bar and the viewer menu send and remove through the review route');
