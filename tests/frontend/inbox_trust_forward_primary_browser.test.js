@@ -1,6 +1,6 @@
 // Task #27949 (Inbox-only beta walk, 2026-12-19): on the folder-trust row the big blue button was "No, exit". A permission row colours its first choice (Allow), and Claude's trust menu lists No first,
 // so the way back was primary and the way forward ("Review and trust", or Yes when the server offers it) a small outlined button. Now the forward choice is the primary button and No the secondary one,
-// with Yes offered (#14110) and without (only No and Review and trust on the row, #15090). Both rows a trust prompt makes: a hooked permission (the walk's blue No) and a startup wait (the screen read, where .needs-ledger .nl-actions .btn made every choice outlined). 1280, dark and light. The agent, its chat reply and the answer route are stubbed as inbox_trust_row does; the Inbox is real.
+// with Yes offered (#14110) and without (only No and Review and trust on the row, #15090). Both rows a trust prompt makes: a hooked permission (the walk's blue No) and a startup wait (the screen read, where .needs-ledger .nl-actions .btn made every choice outlined). 1280 and 390 (QA Reviewer 2's SHOULD, task #27971), dark and light. The agent, its chat reply and the answer route are stubbed as inbox_trust_row does; the Inbox is real.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -14,9 +14,9 @@ const MENU = extra => ({ question: 'Quick safety check: Is this a project you cr
     const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-        for (const theme of ['dark', 'light']) for (const wait of ['permission', 'startup']) for (const [kind, po] of [['held', MENU({ trust_offer: false })], ['offered', MENU({ trust_offer: true })]]) {
-            const at = `${theme}, ${wait} row, Yes ${kind}: `;
+        for (const width of [1280, 390]) for (const theme of ['dark', 'light']) for (const wait of ['permission', 'startup']) for (const [kind, po] of [['held', MENU({ trust_offer: false })], ['offered', MENU({ trust_offer: true })]]) {
+            const at = `${width} ${theme}, ${wait} row, Yes ${kind}: `;
+            await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev);
             await ev(`document.documentElement.dataset.theme = '${theme}'; localStorage.removeItem('coral.inbox.tab'); window.__po = ${JSON.stringify(po)};
@@ -40,8 +40,8 @@ const MENU = extra => ({ question: 'Quick safety check: Is this a project you cr
             assert.equal(row.forward.bg, row.accent, at + forward + ' is the primary (accent) button' + say);
             assert.notEqual(row.no.bg, row.accent, at + 'No, exit is not the primary button' + say);
             await waitFor(`!document.querySelector('#group-table-view .nl-actions .inbox-arming')`, `${at}Yes armed (#14302) before the picture`, 8000);
-            await shot(`inbox-trust-forward-primary-1280-${theme}-${wait}-${kind}`);
+            await shot(`inbox-trust-forward-primary-${width}-${theme}-${wait}-${kind}`);
         }
     } finally { await client.close(); }
-    console.log('PASS the folder-trust row: its way forward is the primary button and No, exit the secondary one, with Yes offered or not, dark and light');
+    console.log('PASS the folder-trust row: its way forward is the primary button and No, exit the secondary one, with Yes offered or not, 1280 and 390, dark and light');
 })().catch(e => { console.error(e); process.exit(1); });
