@@ -49,6 +49,9 @@ const { connect } = require('./agent_view_harness');
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
             if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            // Desktop Teams (#27886) folds teams and Sleeping rows by default; expand them when present (compatible with isPhoneLayout() at 700px).
+            await waitFor(`!!document.querySelector('${L} .desktop-team-fold[data-team="indent-team"]') || document.querySelectorAll('${L} .session-group-item').length >= ${ROWS.length}`, at + 'indent-team or rows', 6000);
+            await ev(`(() => { const f = document.querySelector('${L} .desktop-team-fold[data-team="indent-team"][aria-expanded="false"]'); if (f) f.click(); const s = document.querySelector('${L} .sleeping-summary-row > button[aria-expanded="false"]'); if (s) s.click(); document.activeElement?.blur(); return true; })()`);
             await waitFor(`document.querySelectorAll('${L} .session-group-item').length >= ${ROWS.length}`, at + 'the rows', 6000);
             if (sw) { const width = await ev(`Math.round(document.querySelector('${L}').getBoundingClientRect().width)`); assert.ok(Math.abs(width - Number(sw)) <= 24, at + 'the sidebar is that wide: ' + width); }
             const held = await read(L, 'h1');
