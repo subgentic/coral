@@ -13,6 +13,8 @@ import { waitingCount } from './waiting.js';
 const base = s => `/api/sessions/live/${encodeURIComponent(s.name)}/notices`;
 /** The server's two routes (Lead's #11387): pause with `minutes` (the cap is 30 when it is 0 or left out, at most 720: ask for 30 so it is visible) and resume; both answer 200 with { notices_paused, paused_until, notices_waiting, notices_holding }. */
 export const PAUSE_MINUTES = 30;
+/** The toggle's name and tooltip say what one click does (task #28045, walk #28039: a click looking for something else paused the agent for 30 min unawares); the template has the same words. */
+const PAUSE_LABEL = `Pause Coral's messages to this agent for ${PAUSE_MINUTES} minutes`;
 export const api = {
     pause: (s, minutes) => serverFetch(currentServer(), `${base(s)}/pause`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: s.agent_type, session_id: s.session_id, minutes }) }),
     resume: s => serverFetch(currentServer(), `${base(s)}/resume`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: s.agent_type, session_id: s.session_id }) }),
@@ -47,7 +49,7 @@ export function syncNoticePause(row) {
     const btn = document.getElementById('notice-pause-btn'), bar = document.getElementById('notice-pause-bar');
     const p = pauseOf(row), supported = !!row && typeof row.notices_paused === 'boolean', sleeping = !row || !!row.sleeping || !supported; // the server says it has the pause by sending the field: an older Coral (or one behind a hub) shows no dead control
     if (btn) {
-        const label = p.paused ? 'Resume Coral messages' : 'Pause Coral messages';
+        const label = p.paused ? 'Resume Coral messages' : PAUSE_LABEL;
         if (btn.hidden !== sleeping) btn.hidden = sleeping;
         if (btn.getAttribute('aria-pressed') !== String(p.paused)) btn.setAttribute('aria-pressed', String(p.paused));
         if (btn.getAttribute('aria-label') !== label) { btn.setAttribute('aria-label', label); btn.title = label; }
@@ -78,9 +80,21 @@ async function toggle() {
         s.notices_paused = r && typeof r.notices_paused === 'boolean' ? r.notices_paused : !was; s.paused_until = r && typeof r.paused_until === 'string' ? r.paused_until : null; // the answer is the new state: the control does not wait for the next row
         if (r && Number.isSafeInteger(r.notices_waiting)) s.notices_waiting = r.notices_waiting;
         syncNoticePause(s);
+        if (!was && s.notices_paused) showToast(`Coral's messages to ${s.display_name || s.name} are paused for ${PAUSE_MINUTES} minutes.`, false, 10000, { action: { label: 'Undo', onClick: () => undoPause(s) } }); // one click, no confirm: the toast says it and Undo resumes (task #28045)
     } catch (e) {
         showToast(`${was ? 'Not resumed' : 'Not paused'}: ${e && e.message ? e.message : 'the computer did not answer.'}`);
     } finally { _busy = false; }
+}
+
+/** The toast's Undo: resumes the agent it paused, whichever agent is open now. */
+async function undoPause(s) {
+    try {
+        const resp = await api.resume(s);
+        if (!resp.ok) { showToast(await responseErrorText(resp, currentServer(), `Not resumed (HTTP ${resp.status}).`)); return; }
+        const cur = state.currentSession, open = cur && cur.session_id === s.session_id ? cur : null;
+        for (const row of new Set([s, open].filter(Boolean))) { row.notices_paused = false; row.paused_until = null; }
+        if (open) syncNoticePause(open);
+    } catch (e) { showToast(`Not resumed: ${e && e.message ? e.message : 'the computer did not answer.'}`); }
 }
 
 registerActions({ 'notice-pause-toggle': () => toggle() });
