@@ -156,7 +156,7 @@ const { framesJs } = require('./helpers/wait');
                         T.state.liveSessions.find(s => s.session_id === 'plain').display_name = 'Updated worker';
                         T.render.renderLiveSessions(T.state.liveSessions);
                         const after = second();
-                        return !before.isConnected && document.activeElement === after &&
+                        return document.querySelector('#live-sessions-list .desktop-team-agents .session-group-item[data-session-id="plain"]')?.textContent.includes('Updated worker') && document.activeElement === after &&
                             after.dataset.sessionId === 'h-long' && after.dataset.server === after.closest('li.session-group-item').dataset.server;
                     })()`);
                     runCheck(tag, () => assert.ok(restored, 'redraw keeps focus on the second held member'));
