@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifySuites, problems } from './suites.mjs';
+import { classifySuites, problems, namesSuite, withoutManual } from './suites.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -51,6 +51,12 @@ try {
   assert.deepEqual(f.conflicts, ['both_browser.test.js (cdp + node)']);
   assert.deepEqual(f.missing, ['gone.test.mjs']);
   assert.equal(problems(f).length, 3);
+  // a list handed to an author leaves the manual suite out, in any of the three ways a list names a suite (task #27920)
+  assert.deepEqual(withoutManual(tmp, ['tests/frontend/probe_browser.test.js', 'named_browser.test.mjs']), { kept: ['named_browser.test.mjs'], manual: ['tests/frontend/probe_browser.test.js'] });
+  assert.deepEqual(withoutManual(tmp, ['probe_browser', 'late_browser']).manual, ['probe_browser'], 'a bare name, as --only takes it');
+  // the runner adds a manual suite back only for an --only entry that names it exactly, never by a substring of a broad list
+  for (const e of ['probe', 'probe_browser', 'probe_browser.test.js']) assert.ok(namesSuite(e, 'probe_browser.test.js'), e);
+  for (const e of ['prob', 'browser', 'probe_', '']) assert.ok(!namesSuite(e, 'probe_browser.test.js'), `"${e}" does not name it`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
