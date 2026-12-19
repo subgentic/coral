@@ -96,7 +96,7 @@ const QUESTION = 'Tag the release once the gate is green?';
             };
             const header = (name, m) => {
                 if (m.rest) check(m.rest.tabs.length === 2 && /^Waiting on you/.test(m.rest.tabs[0]) && /^Waiting on an agent/.test(m.rest.tabs[1]) && !m.rest.low, `${tag} ${name}: at rest, before the tools open, both tabs show on screen, 44 px high: ${JSON.stringify(m.rest)}`);
-                if (m.rest) check(m.rest.count.split(' ')[0] === (/(\d+\+?)(?: total)?$/.exec(m.rest.tabs[0] || '') || [])[1], `${tag} ${name}: the header's Needs you count is Waiting on you's (its tab's number), not the agents' rows: ${JSON.stringify(m.rest)}`);
+                if (m.rest) check(m.rest.count.split(' ')[0] === ((/(\d+\+?)(?: total)?$/.exec(m.rest.tabs[0] || '') || [])[1] || (m.rest.tabs[0] === 'Waiting on you' ? '0' : '')), `${tag} ${name}: the header's Needs you count is Waiting on you's (zero has no tab chip), not the agents' rows: ${JSON.stringify(m.rest)}`);
                 check(m.bars === 1 && m.tablists === 1 && m.agentOn, `${tag} ${name}: one header, one tab strip, Waiting on an agent on: ${JSON.stringify(m)}`);
                 check(m.group <= 1, `${tag} ${name}: one Group control in the header, not two: ${m.controls}`);
                 check(!m.sideways, `${tag} ${name}: no sideways scroll`);

@@ -16,10 +16,10 @@ const { coralReady } = require('./helpers/wait');
             const art = i => ({ id: 'a-' + i, uri: 'coral://artifacts/' + hex(i), tags: ['for review', ...(window.__read.has(i) ? ['read'] : [])], name: 'report-' + i + '.md', created_at: new Date(Date.UTC(2026, 10, 4) - i * 1000).toISOString(), available: true, produced_by: 'Dev', session_id: 's-1' });
             window.fetch = (u, o) => { const url = new URL(String(u), location.href), p = url.pathname; window.__asked.push(p + url.search);
                 if (p.startsWith('/api/board/t1/artifacts/') && p.endsWith('/tags')) { const i = parseInt(p.split('/')[5][0],16); if (JSON.parse(o.body).tags.includes('read')) window.__read.add(i); else window.__read.delete(i); return Promise.resolve(json({})); }
-                if (p === '/api/team-artifacts' && url.searchParams.get('waiting') === '1') return Promise.resolve(json({ total: 3, artifacts: [], has_more: false }));
-                if (p === '/api/team-artifacts') return Promise.resolve(json(window.__reviewFixturePage(url, location.href, {t1:Array.from({length:6},(_,i)=>art(i))})));
+                if (p === '/api/team-artifacts' && url.searchParams.get('waiting') === '1') return Promise.resolve(json({ total: window.__empty ? 0 : 6-window.__read.size, artifacts: [], has_more: false }));
+                if (p === '/api/team-artifacts') return Promise.resolve(json(window.__reviewFixturePage(url, location.href, {t1:Array.from({length:window.__empty ? 0 : 6},(_,i)=>art(i))})));
                 if (p === '/api/board/projects') return Promise.resolve(json([{ project: 't1' }]));
-                if (p === '/api/board/t1/artifacts') { const tag = url.searchParams.get('tag'); return Promise.resolve(json(tag === 'for review' ? { has_more: false, artifacts: Array.from({ length: 6 }, (_, i) => art(i)) } : { has_more: false, artifacts: [] })); }
+                if (p === '/api/board/t1/artifacts') { const tag = url.searchParams.get('tag'); return Promise.resolve(json(tag === 'for review' ? { has_more: false, artifacts: Array.from({ length: window.__empty ? 0 : 6 }, (_, i) => art(i)) } : { has_more: false, artifacts: [] })); }
                 return real(u, o); }; })();` });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -48,7 +48,14 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.querySelector('[data-needs-tab=you]').getAttribute('aria-label')`), n ? 'Waiting on you, '+n+' unread' : 'Waiting on you', 'spoken count matches visible unread');
             assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').innerText`), new RegExp('6 items[\\s\\S]*'+n+' unread'), 'header retains six items');
         }
-        console.log('PASS six listed / three unread; marking read updates tab and hides zero');
+        // First launch: the first-team row is attention in the existing header and welcomeN badge hook too.
+        await Page.addScriptToEvaluateOnNewDocument({ source: `window.__empty = true;` });
+        await Page.navigate({url: BASE + '/'}); await Page.loadEventFired(); await install(); await coralReady(ev);
+        await ev(`(async()=>{const W=await import((window.__coralStatic||'/static/')+'welcome_items.js');W.holdFirstTeam(true);window.__qaState.settings={...window.__qaState.settings,inbox_first_team:'on'};document.dispatchEvent(new CustomEvent('coral:welcome-changed'));window.switchNavTab('hub-inbox');await(await import((window.__coralStatic||'/static/')+'inbox_tab.js')).selectInboxTab('needs');return true;})()`);
+        await waitFor(`!!document.querySelector('#group-table-view .inbox-welcome-actions') && ${chip}?.textContent === '1'`, 'first team row and unread chip', 10000);
+        await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent === '1' && document.querySelector('#inbox-nav-list [data-key="needs"] .view-list-count')?.textContent === '1'`, 'first team attention matches sidebar and Inbox badge', 10000);
+        assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').innerText`), /1 item[\s\S]*1 unread/, 'first launch retains the existing header decision');
+        console.log('PASS six listed / three unread; Mark read to hidden zero; first launch keeps one unread in tab, header, sidebar and Inbox badge');
 
     } finally { try { client.close(); } catch (e) {} }
 })().catch(e => { console.error(e); process.exitCode = 1; });
