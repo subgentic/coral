@@ -307,13 +307,19 @@ func (r *SessionReader) CodexFinalQuestion(sessionID string) (string, time.Time)
 
 // Keep this fallback conservative: a final paragraph must directly ask the
 // person for approval or an answer. A generic completed answer is only idle.
-func codexFinalQuestion(message string) string {
+func codexFinalQuestion(message string) string { return finalPlanQuestion(message) }
+
+// finalPlanQuestion is shared by completed Claude and Codex replies.
+func finalPlanQuestion(message string) string {
 	paragraphs := strings.Split(strings.TrimSpace(message), "\n\n")
 	last := strings.TrimSpace(paragraphs[len(paragraphs)-1])
 	if len(last) == 0 || len(last) > 1000 || (strings.Contains(last, "\n") || strings.Contains(last, "```")) {
 		return ""
 	}
 	lower := strings.ToLower(last)
+	if lower == "should i go ahead with this plan?" {
+		return last
+	} // captured Claude walk #28040
 	// Only an explicit approval or a decision that blocks proceeding, not a
 	// conversational offer after completed work. Inline code is ordinary text.
 	for _, prefix := range []string{"please approve this plan", "please approve the plan", "i’m still waiting for your approval", "i'm still waiting for your approval"} {

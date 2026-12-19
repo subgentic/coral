@@ -56,6 +56,9 @@ type sessionCache struct {
 
 // claudeTurnCache tracks the latest end of a turn in a Claude transcript (#3481).
 type claudeTurnCache struct {
+	questionCandidate string // held until the main turn ends
+	question          string // an explicit plan question in a completed main-thread reply
+	questionAt        time.Time
 	transcriptReadState
 	event   string
 	at      time.Time

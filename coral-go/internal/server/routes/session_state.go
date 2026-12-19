@@ -97,6 +97,10 @@ func (h *SessionsHandler) applyTranscriptState(input *SessionStateInput, events 
 		}
 		// A failed sign-in ends a turn like any API error; the transcript says which (#3830).
 		input.NeedsLogin, input.LoginReason = h.claudeLoginState(name, sessionID, workingDir, func() []store.AgentEvent { return events })
+		// claudeLoginState already followed the transcript incrementally. Reuse
+		// that scan, including when the Stop hook left this agent idle.
+		summary, at := h.jsonl.ClaudeFinalQuestion(sessionID)
+		applyCompletedReplyQuestion(input, summary, at)
 	}
 	// No event at all, from hooks or the transcript: the CLI may still be on a prompt it draws at launch (#4543).
 	// A sign-in terminal is not held by a prompt: its "Paste code here if prompted" is the person's own sign-in, which they opened and are looking at, so it raises no
@@ -174,15 +178,20 @@ func turnOpenIn(events []sessionstate.Event) bool {
 // Conversational attention expires after 30 minutes without a new reply.
 // Opening the question must not silently settle a real decision. This timeout
 // is never applied to native CLI prompts or permission requests (#28011).
-const codexReplyQuestionMaxAge = 30 * time.Minute
+const replyQuestionMaxAge = 30 * time.Minute
 
 // A completed Codex reply can explicitly ask the person without firing a
 // request hook. This display fallback never resolves or replaces a native
 // permission request. Newer hooks or a new rollout turn outrank it.
 func (h *SessionsHandler) applyCodexFinalQuestion(input *SessionStateInput, sessionID string) {
 	summary, at := h.jsonl.CodexFinalQuestion(sessionID)
+	applyCompletedReplyQuestion(input, summary, at)
+}
+
+// Display-only attention: native prompts and newer turn evidence always win.
+func applyCompletedReplyQuestion(input *SessionStateInput, summary string, at time.Time) {
 	state := DeriveSessionState(*input)
-	if summary == "" || at.IsZero() || time.Since(at) >= codexReplyQuestionMaxAge || state.NeedsInput || state.LastTurnFailed || state.Gone {
+	if summary == "" || at.IsZero() || time.Since(at) >= replyQuestionMaxAge || state.NeedsInput || state.LastTurnFailed || state.Gone {
 		return
 	}
 	for _, event := range input.Events {
