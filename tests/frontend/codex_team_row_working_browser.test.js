@@ -16,13 +16,14 @@ const { framesJs } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         const problems = [];
         // pass 'mixed': the Orchestrator Working by the hint, the Lead by s.working; pass 'hint': both by the hint, as in the walk (the team row said Idle)
-        for (const pass of ['mixed', 'hint']) {
+        for (const pass of ['mixed', 'hint', 'notask']) { // 'notask': Working agents that hold no board task (task #28169): the row counts them as Working, not Idle
         const draw = `(() => { window.__m.agents = {};
             for (const name of ['Orchestrator', 'Lead']) window.__m.add(name, name[0], 3, { board_project: 'codex-walk', display_name: name, board_is_orchestrator: name === 'Orchestrator', sleeping: false });
             const now = Date.now(), iso = t => new Date(t).toISOString();
             const hint = { working: false, waiting_for_input: true, waiting_kind: 'permission', waiting_since: iso(now - 5000), display_activity_hint: 'working', display_activity_hint_at: iso(now - 200) };
             T.state.liveSessions = Object.values(window.__m.agents).map(a => ({ ...window.__m.entry(a), agent_type: 'codex', model: 'gpt-5.6-luna',
-                ...(a.name === 'Orchestrator' ? { ...hint, board_task: { id: 1, status: 'pending', title: 'Plan the app' } }
+                ...(${pass === 'notask' ? 'true' : 'false'} ? (a.name === 'Orchestrator' ? hint : { working: true, waiting_for_input: false })
+                    : a.name === 'Orchestrator' ? { ...hint, board_task: { id: 1, status: 'pending', title: 'Plan the app' } }
                     : ${pass === 'hint' ? 'true' : 'false'} ? { ...hint, board_task: { id: 2, status: 'pending', title: 'Build the app' } } : { working: true, waiting_for_input: false, board_task: { id: 2, status: 'pending', title: 'Build the app' } }) }));
             T.render.renderLiveSessions(T.state.liveSessions); return true; })()`;
         await ev(draw);
@@ -42,8 +43,9 @@ const { framesJs } = require('./helpers/wait');
         }
         const working = s.rows.filter(r => r.state === 'working').length;
         if (/\bIdle\b/.test(s.team)) problems.push(`${pass}: the team row says Idle while ${working} of its rows say Working (finding 6): "${s.team}"`);
-        // both stand-in agents carry a board task, so the team row's count reads "N on a task" (#27802, #27871), one per row that reads Working
-        if (!new RegExp(`\\b${working} on a task\\b`).test(s.team)) problems.push(`${pass}: the team row says "${working} on a task" as its rows do: "${s.team}"`);
+        // with a board task the team row's count reads "N on a task" (#27802, #27871); with none it reads "N working", as the rows do (task #28169), one per row that reads Working
+        const word = pass === 'notask' ? 'working' : 'on a task';
+        if (!new RegExp(`\\b${working} ${word}\\b`).test(s.team)) problems.push(`${pass}: the team row says "${working} ${word}" as its rows do: "${s.team}"`);
         await shot('codex-team-row-working-1440-' + pass);
         }
         assert.deepEqual(problems, [], problems.join('\n'));
