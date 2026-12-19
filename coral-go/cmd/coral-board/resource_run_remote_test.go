@@ -252,3 +252,51 @@ func TestAClaimWithRunOnThisComputerRunsThePreludeOnlyOnce(t *testing.T) {
 		t.Fatalf("a prelude whose last command fails stops the run: exited=%v %q", exited, out)
 	}
 }
+
+// #27937: the Operator's real epoch-rig prelude (its start, its window test and its end, as the Hub team quoted it) ends with exit 0 and starts with `|| exit 0`: an explicit exit 0 is a pass. The clock is a fake `date` first on PATH.
+const epochRigPrelude = `t=$(date -u +%H%M) || exit 0; export RIG_SETUP=yes; if [ "$t" -ge 0130 ] && [ "$t" -lt 0530 ]; then echo "epoch-rig is closed 01:30-05:30Z" >&2; exit 1; fi; exit 0`
+
+func fakeClock(t *testing.T, hhmm string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "date"), []byte("#!/bin/sh\necho "+hhmm+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestThePreludeOfEpochRigRefusesInsideItsWindowAndPassesOutsideItWithItsExports(t *testing.T) {
+	inTempRepo(t)
+	fakeClock(t, "0300")
+	in := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: epochRigPrelude}
+	out, exited := runResourceBoth(t, in, "claim", "epoch-rig", "--run", "--", "echo should-not-run")
+	if !exited || strings.Contains(out, "should-not-run") || !strings.Contains(out, "given back (exit 122)") || !strings.Contains(out, "closed 01:30-05:30Z") {
+		t.Fatalf("03:00Z is inside the window: refused: exited=%v %q", exited, out)
+	}
+	fakeClock(t, "1200")
+	open := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: epochRigPrelude}
+	out, exited = runResourceBoth(t, open, "claim", "epoch-rig", "--run", "--", "echo ran-with-$RIG_SETUP")
+	if exited || !strings.Contains(out, "ran-with-yes") || !strings.Contains(out, "given back (exit 0)") {
+		t.Fatalf("12:00Z is outside: the exit 0 is a pass, the command runs with the exports: exited=%v %q", exited, out)
+	}
+}
+
+func TestAPreludeThatExitsWithACodeOrSetsItsOwnExitTrapStillRefuses(t *testing.T) {
+	inTempRepo(t)
+	for name, prelude := range map[string]string{
+		"exit 5":           "exit 5",
+		"own trap, exit 0": "trap 'echo mine' EXIT; exit 0",
+		"own trap, exit 3": "trap 'echo mine' EXIT; exit 3",
+	} {
+		s := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: prelude}
+		out, exited := runResourceBoth(t, s, "claim", "epoch-rig", "--run", "--", "echo should-not-run")
+		if !exited || strings.Contains(out, "should-not-run") || !strings.Contains(out, "given back (exit 122)") {
+			t.Fatalf("%s: refused, the command never starts: exited=%v %q", name, exited, out)
+		}
+	}
+	z := &resStub{grantAt: 1, entry: `{"id":1}`, prelude: "export A=1; exit 0"}
+	out, exited := runResource(t, z, "claim", "epoch-rig", "--run", "--", "echo a-$A; exit 4")
+	if !exited || !strings.Contains(out, "a-1") || !strings.Contains(out, "given back (exit 4)") {
+		t.Fatalf("an explicit exit 0 passes and the command's own exit code goes through: exited=%v %q", exited, out)
+	}
+}
