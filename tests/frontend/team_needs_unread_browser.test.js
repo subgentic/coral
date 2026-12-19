@@ -52,10 +52,11 @@ const BASE = require('./test_base').BASE;
                     const marks = rows.flatMap(row => [...row.querySelectorAll('.chip.ir-new')].filter(e => e.getClientRects().length && getComputedStyle(e).clipPath !== 'inset(50%)'));
                     return { status: host.querySelector('.group-table-status')?.textContent, count:marks.length, label:marks[0]?.closest('.nl-row')?.getAttribute('aria-label')?.slice(0,6), highlighted:marks[0] && getComputedStyle(marks[0]).backgroundColor !== 'rgba(0, 0, 0, 0)', first:rows[0]?.textContent.slice(0,120),
                         summary:host.querySelector('.nl-summary-new')?.textContent,
-                        total:host.querySelector('[data-needs-tab=you]')?.textContent, overflow:host.scrollWidth-host.clientWidth };
+                        header:[...host.querySelectorAll('.nl-summary, .nl-phone-summary'), ...document.querySelectorAll('#top-phone-bar .nl-phone-count')].map(e=>e.textContent).join(' | '),
+                        unread:host.querySelector('[data-needs-tab=you] .inbox-needs-tab-count')?.textContent, overflow:host.scrollWidth-host.clientWidth };
                 })()`);
                 if ((selector === '#team-panel-needs' && !state.status?.includes('1 unread, 13 in the list')) || state.count !== 1 || !state.highlighted || state.label !== 'Unread' || !state.first?.includes('Harbor launch plan') ||
-                    !state.total?.includes('13') || /total/.test(state.total) || state.overflow > 1 || (width === 1280 && !state.summary?.includes('1 unread')))
+                    state.unread !== '1' || (selector === '#group-table-view' && !/13(?: items)?\s*·\s*1 unread/.test(state.header)) || state.overflow > 1 || (width === 1280 && !state.summary?.includes('1 unread')))
                     failures.push({ width, selector, state });
                 const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/needs-tab-${selector.replace(/\W+/g, '')}-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } // the Waiting on you tab, for the before/after shots (#27641)
             };
