@@ -519,7 +519,7 @@ export function syncNeedsInputCard(container, session) {
     // Same slot as the Working row: below Sent messages, above Queued ones
     if (loadedModule(HOLD)) loadedModule(HOLD).place(container, el);
     else { container.append(el); importOnce(HOLD); }
-    if (refocus !== null) focusAfterCard(el, refocus);
+    if (refocus !== null) { focusAfterCard(el, refocus); el._wantsKeyboard = false; } // the keyboard was in the card (or kept for it): a take-the-first-answer still waiting on the lazy module must not move it to the default answer
     const back = el._wantsKeyboard && heldKey(session.session_id), at = back && el.querySelector(back); // a card drawn new for the question the keyboard was on takes it back now, not when the lazy module has loaded
     if (at) { at.focus({ preventScroll: true }); el._wantsKeyboard = false; }
     watchCardInView(el);
