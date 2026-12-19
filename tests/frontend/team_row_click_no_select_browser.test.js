@@ -41,6 +41,7 @@ const { framesJs } = require('./helpers/wait');
                 await press(await centre(sel), clicks);
                 await ev(framesJs(3));
                 const got = await ev(inRow);
+                if (process.env.CORAL_SCREENSHOT_DIR && clicks === 2 && what === 'the awake count') { const fs = require('node:fs'); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/team-count-dblclick-1280.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', clip: { x: 0, y: 0, width: 420, height: 400, scale: 2 } })).data, 'base64')); } // after a double-click on the count
                 assert.equal(got.touches, false, `1280: a ${['', 'click', 'double-click', 'triple-click'][clicks]} on ${what} leaves no text of the team row selected ${JSON.stringify(got)}`);
             }
         }
