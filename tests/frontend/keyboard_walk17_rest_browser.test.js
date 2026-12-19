@@ -45,6 +45,7 @@ const TEAM = `kbdrest-${Date.now() % 100000}`;
         // 2. the sidebar's More actions menu: Tab and Shift+Tab close it and go on from its button
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await seed(ev, TEAM); await openTeam(ev, waitFor, TEAM); await settle(400);
+        await ev(`for (let i = 0, b; i < 10 && (b = document.querySelector('#live-sessions-list .desktop-team-row:not(.is-open) [data-on-click="desktop-team-fold"]')); i++) b.click(); true`); await settle(200); // the desktop list is Teams (#27886): the Orchestrator's row is drawn once its team is open
         // the row's ⋯ shows on hover or keyboard focus at 1280 (the approved sidebar mock v2, #22105): a keyboard user reaches the Orchestrator row first
         await ev(`[...document.querySelectorAll('aside .session-group-item')].find(r => /^Orchestrator/.test(r.querySelector('.session-label')?.textContent.trim() || ''))?.focus(); true`); await settle(100);
         const toggleSel = await ev(`(() => { const A = window.__na; const t = [...document.querySelectorAll('aside [aria-haspopup="menu"][aria-controls]')].filter(A.vis).find(x => /^More actions for Orchestrator/.test(A.name(x))); if (!t) return null; t.id = t.id || 'kbd-menu-toggle'; return '#' + t.id; })()`);
