@@ -103,7 +103,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #27969 (lowest-cost model mark): Orchestrator approved +21 gz start JS (2026-12-19 17:32Z); main 401110 -> 401131 (go1.26.11), start CSS unchanged.
 // Task #27836 (Orchestrator approved 2026-12-18 18:55Z): +21 gz in keep_gap.js and command_autosize.js, so a paste that grows the command box moves the chat in the same frame; measured on v2.1.52 (399929 -> 399950, go1.26.11). Folded into main with release/v2153 (v2.1.53).
 // release/v2153 into main (v2.1.54 folds into v2.1.53, Orchestrator 2026-12-19 17:50Z: add only what release-only start bytes need): main cf3a69de89 401131 -> merge 401496 (+365: #27836's +21 and the release-only picks' start-path JS; release/v2153 7a08464577 measured 400881 over v2.1.52's 399929), go1.26.11 on go-pool; start CSS 105560 unchanged from main.
-export const ACCEPTED_START_APP = 401496;
+// Task #28049 (thinking level tooltip): Orchestrator approved +63 gz start JS (2026-12-19 18:55Z); main 401496 -> 401559 (go1.26.11), start CSS unchanged.
+export const ACCEPTED_START_APP = 401559;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
