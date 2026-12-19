@@ -8,9 +8,11 @@ const BASE = require('./test_base').BASE;
 (async () => {
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  // The preview toolbar receives Comments asynchronously. Aim only after the same
- // reachable button has held its position on consecutive frames, as a person sees it.
+ // reachable button has held its position on consecutive observations, as a person sees it.
  const press=async sel=>{
-  const p=await ev(`(async()=>{const find=()=>document.querySelector(${JSON.stringify(sel)});let last='',same=0;for(let i=0;i<60;i++){await new Promise(requestAnimationFrame);const e=find();if(!e)continue;const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,now=[r.x,r.y,r.width,r.height].join(',');same=now===last?same+1:0;last=now;if(same>=2&&r.width&&r.height&&e.contains(document.elementFromPoint(x,y)))return {x,y,hit:true};}return {hit:false};})()`);
+  await ev(`window.__shareAim=null;true`);
+  await waitFor(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return false;const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,key=[r.x,r.y,r.width,r.height].join(',');const old=window.__shareAim;window.__shareAim={key,x,y,hit:!!(r.width&&r.height&&e.contains(document.elementFromPoint(x,y)))};return window.__shareAim.hit&&old?.key===key})()`, 'Share control is steady and reachable');
+  const p=await ev(`window.__shareAim`);
   assert.equal(p.hit,true,sel+' is steady and reachable at its centre');
   await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});
   await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});
