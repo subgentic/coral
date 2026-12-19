@@ -216,7 +216,8 @@ func codexPluginHookReview(home string) codexPluginHooks {
 func codexHookReviewNote(r codexPluginHooks) string {
 	const lead = "These are not Coral's hooks: Coral already trusts its own. "
 	const unchecked = "Hooks from the folder or your own Codex settings are not checked here and may be in this review too. "
-	const risk = "Trust all lets them run outside the sandbox; Continue without trusting skips them."
+	// task #27971: the walk's new user could not tell which of the four choices is safe; two are lasting grants. Coral never picks one: it says which is safe.
+	const risk = "Trust all and Always trust are lasting: they let these hooks run outside the sandbox, now and later. Coral does not need them, so Continue without trusting is the safe choice for this team: the agent works and these hooks do not run."
 	join := func(l []string) (string, string) {
 		word := "plugin"
 		list := l[0]
@@ -242,14 +243,26 @@ func codexHookReviewNote(r codexPluginHooks) string {
 
 // A hook-review wake must reach Needs you with its source candidates even when
 // it has old turn events. Only the cached screen read calls this disk inspection.
+// In plain words for the row and the toast (task #27971): what it is (a plugin in the person's own Codex setup wants to run its hooks) and which choice is safe.
 func codexHooksReviewSummary() string {
 	home, _ := os.UserHomeDir()
 	r := codexPluginHookReview(home)
 	if len(r.Changed) > 0 {
-		return "Codex plugin " + strings.Join(r.Changed, ", ") + " changed its hook; review it before this agent can continue"
+		return codexPluginsSay(r.Changed, "changed its hooks and wants to run them", "changed their hooks and want to run them") + hooksSafeChoice
 	}
 	if len(r.Unsure) > 0 {
-		return "Codex hooks need review; check plugin " + strings.Join(r.Unsure, ", ") + " (its bundle may have changed)"
+		return codexPluginsSay(r.Unsure, "wants to run its own hooks", "want to run their own hooks") + hooksSafeChoice
 	}
 	return hooksReviewSummary
+}
+
+// hooksSafeChoice ends every hooks-review summary: the one choice that grants nothing, in the menu's own words (task #27971).
+const hooksSafeChoice = ". The safe choice: Continue without trusting (hooks won't run)"
+
+// codexPluginsSay is "A plugin in your Codex setup (posthog) <one>" or "Plugins in your Codex setup (a, b) <many>".
+func codexPluginsSay(names []string, one, many string) string {
+	if len(names) == 1 {
+		return "A plugin in your Codex setup (" + names[0] + ") " + one
+	}
+	return "Plugins in your Codex setup (" + strings.Join(names, ", ") + ") " + many
 }

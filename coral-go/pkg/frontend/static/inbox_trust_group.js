@@ -92,3 +92,87 @@ export function trustGroupCell(row) {
     go.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation(); });
     return cell;
 }
+// Codex's "Hooks need review" once per team (task #27971): at launch every Codex agent of a team stops on the same question about a plugin in the person's own Codex setup.
+// Two or more agents of one team on it are one card that says what it is and offers the one choice that grants nothing, Continue without trusting, for all of them.
+// Trust all and Always trust are lasting grants: Coral never picks one for the person, so the card leaves them to the agent's own chat. Each press re-reads that agent's screen first.
+// It lives in this file, not its own: a new module adds its name to app.js, the start path (task #27971 kept the start bytes at zero growth). Its names are its own scope.
+export const { hooksRows, hooksGroupCell, prepareHooksRows } = (() => {
+    const reads = new Map(), values = new Map(), flight = new Map();
+    const key = s => JSON.stringify([sessionServer(s), s.session_id, s.waiting_since, s.waiting_kind, s.waiting_summary]);
+    const teamOf = s => typeof s.board_project === 'string' ? s.board_project : '';
+    const eligible = s => !isCloud() && sessionServer(s) === 'local' && s.agent_type === 'codex' && s.session_id && s.waiting_for_input && teamOf(s) && !blockedReason('local', 'interact') && !s.review && !s.operatorAsk && !s.trustGroup;
+    const SKIP = /^continue without trusting\b/i;
+    // The server's read of the screen: Codex's hooks review by its own words (as codexHookReview and hooks_review.js read it), with its Continue without trusting choice.
+    async function readHooksAsk(s) {
+        const params = new URLSearchParams({ after: '0', limit: '1', session_id: s.session_id, agent_type: s.agent_type });
+        const resp = await serverFetch('local', `/api/sessions/live/${encodeURIComponent(s.name)}/chat?${params}`);
+        if (!resp.ok) return null;
+        const po = (await resp.json().catch(() => null) || {}).prompt_options;
+        if (!po || po.multi || po.unreadable || !po.ask_id || ![po.title, po.question].some(t => /^hooks need review\b/i.test(String(t || '').trim()))) return null;
+        const skip = (po.options || []).find(o => (o.action || 'select') === 'select' && SKIP.test(String(o.label || '').trim()) && Number.isInteger(Number(o.n)));
+        return skip ? { ask: String(po.ask_id), skip: { n: Number(skip.n), label: String(skip.label) } } : null;
+    }
+    function prepareHooksRows(rows, redraw) {
+        for (const s of rows) if (eligible(s) && !reads.has(key(s))) {
+            const k = key(s);
+            if (reads.size > 500) { const old = reads.keys().next().value; reads.delete(old); values.delete(old); }
+            reads.set(k, readHooksAsk(s).catch(() => null).then(r => { values.set(k, r); if (r) redraw(); }));
+        }
+    }
+    function hooksRows(rows, redraw) {
+        prepareHooksRows(rows, redraw);
+        const byTeam = new Map();
+        for (const s of rows) if (eligible(s) && values.get(key(s))) { const t = teamOf(s); if (!byTeam.has(t)) byTeam.set(t, []); byTeam.get(t).push(s); }
+        const out = [], drawn = new Set();
+        for (const s of rows) {
+            const team = eligible(s) && values.get(key(s)) ? teamOf(s) : '', same = team ? byTeam.get(team) : null;
+            if (!same || same.length < 2) { out.push(s); continue; } // one agent keeps its own row and its own choices
+            if (drawn.has(team)) continue;
+            drawn.add(team);
+            const members = same.map(m => ({ session: { ...m }, ask: values.get(key(m)).ask, skip: { ...values.get(key(m)).skip } }));
+            out.push({ ...s, hooksGroup: { team, members }, waiting_summary: String(s.waiting_summary || '') || "A plugin in your Codex setup wants to run its own hooks. The safe choice: Continue without trusting (hooks won't run)", display_name: `Codex hooks · ${members.length} agents` }); // a start-up wait as its members are: its line is the plain summary, not a command
+        }
+        return out;
+    }
+    const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+    function hooksGroupCell(row) {
+        const { team, members } = row.hooksGroup;
+        const cell = el('div', 'inbox-answers inbox-hooks-group');
+        const why = el('span', 'inbox-trust-note inbox-hooks-why', `${members.length} agents of ${team} ask the same. Coral does not need these hooks, and each agent starts without them. Trust all and Always trust are lasting: to choose one of those, open an agent.`);
+        const names = el('span', 'inbox-trust-note inbox-trust-members', members.map(m => resolveSessionIdentity(m.session)).join(', '));
+        const go = el('button', 'btn btn-small btn-primary inbox-answer inbox-forward inbox-hooks-go', `Continue without trusting (${members.length} agents)`); go.type = 'button';
+        go.setAttribute('aria-label', `Continue without trusting the hooks, for ${members.length} agents of ${team}`);
+        cell.append(why, names, go); // what it is and the safe choice are the row's own line (the server's summary, task #27971)
+        const gk = JSON.stringify([team, members.map(m => key(m.session))]);
+        cell.dataset.group = gk;
+        const before = flight.get(gk);
+        if (before?.said) cell.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', before.said));
+        else if (before) go.disabled = true;
+        go.addEventListener('click', async event => {
+            event.stopPropagation(); go.disabled = true;
+            if (flight.has(gk)) return;
+            flight.set(gk, {});
+            if (flight.size > 50) flight.delete(flight.keys().next().value);
+            const skipped = [], sent = [];
+            for (const m of members) {
+                const s = m.session, who = resolveSessionIdentity(s);
+                try {
+                    const live = (state.liveSessions || []).find(x => x.session_id === s.session_id && sessionServer(x) === 'local');
+                    if (!live || !eligible(live) || teamOf(live) !== team) { skipped.push(who); continue; }
+                    const now = await readHooksAsk(live); // the screen as it is now: the same question, the same choice, or nothing is pressed
+                    if (!now || now.ask !== m.ask || now.skip.n !== m.skip.n || now.skip.label !== m.skip.label) { skipped.push(who); continue; }
+                    const response = await serverFetch('local', `/api/sessions/live/${encodeURIComponent(live.name)}/answer-prompt`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: live.session_id, agent_type: live.agent_type, ask_id: now.ask, n: now.skip.n, label: now.skip.label, text: '' }) });
+                    (response.ok ? sent : skipped).push(who);
+                } catch { skipped.push(who); }
+            }
+            const said = [`Continued without trusting for ${sent.length} of ${members.length} agents.`, skipped.length ? `Not answered: ${skipped.join(', ')}. Open these agents to see their current question.` : ''].filter(Boolean).join(' ');
+            flight.set(gk, { said });
+            for (const c of document.querySelectorAll('.inbox-hooks-group')) if (c.dataset.group === gk) c.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said));
+            cell.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said));
+            showToast(said, !!skipped.length, 12000);
+        });
+        go.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation(); });
+        return cell;
+    }
+    return { hooksRows, hooksGroupCell, prepareHooksRows };
+})();

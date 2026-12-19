@@ -114,6 +114,13 @@ func TestCodexHookReviewNote(t *testing.T) {
 	assert.Contains(t, exact, "Hooks from the folder or your own Codex settings are not checked here and may be in this review too", "naming a plugin does not clear the others")
 	assert.Contains(t, codexHookReviewNote(codexPluginHooks{Unsure: []string{"odd"}}), "are not checked here")
 	assert.Contains(t, exact, "outside the sandbox")
+	for _, note := range []string{exact, codexHookReviewNote(codexPluginHooks{Unsure: []string{"odd"}}), codexHookReviewNote(codexPluginHooks{})} { // task #27971: which choice is safe, and which two last
+		assert.Contains(t, note, "Continue without trusting is the safe choice for this team")
+		assert.Contains(t, note, "Trust all and Always trust are lasting")
+	}
+	assert.Equal(t, "A plugin in your Codex setup (posthog) changed its hooks and wants to run them", codexPluginsSay([]string{"posthog"}, "changed its hooks and wants to run them", "changed their hooks and want to run them"))
+	assert.Equal(t, "Plugins in your Codex setup (a, b) want to run their own hooks", codexPluginsSay([]string{"a", "b"}, "wants to run its own hooks", "want to run their own hooks"))
+	assert.True(t, strings.HasSuffix(hooksReviewSummary, "The safe choice: Continue without trusting (hooks won't run)"), "with no plugin named the summary still says the safe choice")
 	assert.Contains(t, codexHookReviewNote(codexPluginHooks{Changed: []string{"a", "b"}}), "plugins a or b changed their hooks")
 	assert.Contains(t, codexHookReviewNote(codexPluginHooks{Unsure: []string{"odd"}}), "Most likely the Codex plugin odd")
 	assert.Contains(t, codexHookReviewNote(codexPluginHooks{}), "your own Codex settings")
@@ -180,7 +187,7 @@ func TestCodexHookReviewKeepsBundleCandidateAfterDeclarationMatches(t *testing.T
 	require.Empty(t, r.Changed, "do not claim a matching declaration changed")
 	require.Equal(t, []string{"posthog"}, r.Unsure)
 	assert.Contains(t, codexHookReviewNote(r), "Most likely the Codex plugin posthog")
-	assert.Contains(t, codexHooksReviewSummary(), "check plugin posthog")
+	assert.Equal(t, "A plugin in your Codex setup (posthog) wants to run its own hooks. The safe choice: Continue without trusting (hooks won't run)", codexHooksReviewSummary(), "plain words and the safe choice (task #27971)")
 }
 
 // A wake has prior stop events, whereas a fresh launch has none. Both must

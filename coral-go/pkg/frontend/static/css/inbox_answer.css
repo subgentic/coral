@@ -7,7 +7,7 @@
 .inbox-trust-note { color: var(--text-secondary); font-size: .85em; flex: 1 1 100%; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; word-break: break-word; } /* the table's cells do not wrap: this one does, so the whole folder and what Yes does are read before a button is pressed (the real row showed both cut at the edge) */
 .inbox-trust-path { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-primary); white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
 .inbox-trust-confirm { color: var(--text-primary); }
-@media (max-width: 768px) { .inbox-trust-go, .inbox-trust-cancel { min-height: 44px; } .inbox-answers > .inbox-trust-note { padding-inline: 20px; box-sizing: border-box; } } /* the note lines up with the buttons under it */
+@media (max-width: 768px) { .inbox-trust-go, .inbox-hooks-go, .inbox-trust-cancel { min-height: 44px; } .inbox-answers > .inbox-trust-note { padding-inline: 20px; box-sizing: border-box; } } /* the note lines up with the buttons under it */
 
 /* The command a permission row wants to run (#14173): all of it, wrapped, in a code block of at most 3 lines (4 on a phone); a Yes shows only while the block is not clipped. */
 .inbox-cmd-block { --cmd-lines: 3; flex: 1 1 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 4px 8px; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-primary); background: var(--bg-secondary); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: calc(var(--cmd-lines) * 1lh + 8px); overflow: hidden; }
@@ -25,7 +25,7 @@
 /* A request Coral could not read in full (#15501): its row says so and has Open agent as the main button, on a phone too (the phone's rule hides a cell with no answer button; this cell is the answer). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .inbox-answers.inbox-answers[data-deep~="d-inbox-unread"] { display: inline-flex; } .inbox-answers .inbox-open-agent { min-height: var(--control-touch-height, 44px); flex: 1 1 auto; } }
 
-.inbox-trust-group { min-width: 0; max-width: 100%; white-space: normal; }
-.inbox-trust-group .inbox-trust-go { min-height: 44px; white-space: normal; }
-.inbox-trust-group .inbox-trust-note { display: block; }
+:is(.inbox-trust-group, .inbox-hooks-group) { min-width: 0; max-width: 100%; white-space: normal; }
+:is(.inbox-trust-group .inbox-trust-go, .inbox-hooks-group .inbox-hooks-go) { min-height: 44px; white-space: normal; }
+:is(.inbox-trust-group, .inbox-hooks-group) .inbox-trust-note { display: block; }
 .inbox-answers .inbox-dismiss:focus-visible { outline-offset: -3px; } /* the cell clips what is drawn outside it: the whole ring sits inside the button (#17226) */
