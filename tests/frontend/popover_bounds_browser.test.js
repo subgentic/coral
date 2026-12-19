@@ -61,7 +61,7 @@ const SERVERS = [
             const bg = await ev(`getComputedStyle(document.body).backgroundColor`);
             const lum = bg.match(/\d+/g).slice(0, 3).reduce((a, b) => a + Number(b), 0) / 3;
             assert.equal(theme === 'light', lum > 128, `the ${theme} theme is really on (${bg})`);
-            await scene();
+            await scene(); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             const root = phone ? '#mobile-agent-list' : '#live-sessions-list';
             const header = phone ? '#mobile-agent-list' : '.sidebar-header';
             await waitFor(`!!document.querySelector('${root} li.server-group-header')`, 'the server headers', 4000);

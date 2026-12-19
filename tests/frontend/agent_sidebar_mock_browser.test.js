@@ -35,7 +35,7 @@ const { setTheme } = require('./helpers/contrast');
     for (const [name, , st] of R) window.__m.add(name, 'P', 2, { sleeping: st === 'sleep', board_project: 'shop-site', display_name: name, board_is_orchestrator: name === 'Orchestrator', agent_type: name.startsWith('Terminal') ? 'terminal' : 'claude' });
     for (const name of ['Old Dev', 'Old QA', 'Old Writer']) window.__m.add(name, 'P', 1, { archived: true, board_project: 'shop-site', display_name: name, board_is_orchestrator: false });
     T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-   await scene();
+   await scene(); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
    const root = `#${listId}`;
    if (!mobile) { // Desktop defaults to Teams (#27886): open shop-site and its Sleeping fold so all 12 rows are rendered.
     await waitFor(`!!document.querySelector('${root} .desktop-team-fold[data-team="shop-site"]')`, `${width}: shop-site team row`);

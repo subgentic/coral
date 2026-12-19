@@ -22,6 +22,7 @@ const { coralReady } = require('./helpers/wait');
                 const names = ['release-engineering-coordinator-4-9', 'qa', 'data-pipeline-quality-analyst-4-10'];
                 ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: 'local', label: 'here', status: 'online' }], sessions: names.map((n, i) => ({ name: 'p-' + i, session_id: 'p-' + i, agent_type: 'claude', server: 'local', status: i === 1 ? 'working' : 'idle', summary: 'Goal ' + i + ': keep the release train on schedule', display_name: n, working_directory: '/repo/a', branch: 'main', board_project: 'team-a', waiting_for_input: i === 0 })) });
                 render.flushLiveSessionsRender(); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await new Promise(r => setTimeout(r, 500)); // sleep-ok: the list draws on the next frame
         };
         // the Servers view's text, as the stylesheets draw it (the classes carry the sizes)

@@ -16,7 +16,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             const setList = () => ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
             await ev(`import((window.__coralStatic || '/static/') + 'menu_help.js').then(() => true)`); // the help lines module is in, as it is a moment after the page loads
-            await setList();
+            await setList(); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             if (!mobile) { // Desktop defaults to Teams (#27886): open team-x so its agent row is visible.
                 await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-x"]')`, 'the desktop team row', 10000);
                 await ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-x"][aria-expanded="false"]'); if (f) f.click(); document.activeElement?.blur(); return true; })()`);
@@ -39,7 +39,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             assert.ok(first.hit, `${w} px: Sleep is what is under its own centre`);
             assert.equal(first.attachClickable, false, `${w} px: Attach cannot be clicked until More is opened`);
             await ev(framesJs(6));
-            await setList();
+            await setList(); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await ev(framesJs(6));
             const later = await probe(); 
             assert.deepEqual([later.x, later.y, later.hit, later.attachClickable], [first.x, first.y, true, false], `${w} px: Sleep stays where it was and Attach stays tucked after the list redraws with the same agents`);

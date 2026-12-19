@@ -22,6 +22,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`for (const n of ${JSON.stringify(names)}) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: 'team-a' }); true`);
             await waitFor(`(window.__qaState.liveSessions || []).length >= ${names.length}`, at + 'the agents', 10000);
             await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 && getComputedStyle(window.__phoneCreate()).display !== 'none'`, at + 'the home, its cards and the + New button', 10000);
             await ev(framesJs(10));
             const r = await ev(`(async () => { const list = document.getElementById('mobile-agent-list'); let sc = list; while (sc && !(sc.scrollHeight > sc.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; sc = sc || document.scrollingElement; sc.scrollTop = sc.scrollHeight; await new Promise(r => setTimeout(r, 200)); // sleep-ok: the list settles after the jump
