@@ -42,7 +42,8 @@ const { framesJs } = require('./helpers/wait');
         }
         const working = s.rows.filter(r => r.state === 'working').length;
         if (/\bIdle\b/.test(s.team)) problems.push(`${pass}: the team row says Idle while ${working} of its rows say Working (finding 6): "${s.team}"`);
-        if (!new RegExp(`\\b${working} working\\b`).test(s.team)) problems.push(`${pass}: the team row says "${working} working" as its rows do: "${s.team}"`);
+        // both stand-in agents carry a board task, so the team row's count reads "N on a task" (#27802, #27871), one per row that reads Working
+        if (!new RegExp(`\\b${working} on a task\\b`).test(s.team)) problems.push(`${pass}: the team row says "${working} on a task" as its rows do: "${s.team}"`);
         await shot('codex-team-row-working-1440-' + pass);
         }
         assert.deepEqual(problems, [], problems.join('\n'));
