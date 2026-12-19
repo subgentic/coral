@@ -9,7 +9,6 @@
   "custom_views_sandbox_browser.test.js": 3,
   "dashboard_analytics_browser.test.js": 2,
   "fetch_metadata_browser.test.js": 4,
-  "kill_group_browser.test.js": 1,
   "live_chat_autoload_browser.test.js": 5,
   "phone_panel_overlay_browser.test.js": 3,
   "restart_modal_model.test.js": 5,

@@ -24,12 +24,12 @@ const row = (n, o) => Object.assign({ name: 'ag-' + n, session_id: uid(n), agent
         console.log('1. Desktop Teams: plain sleepers fold behind Sleeping N; expanding reveals rows with Asleep mark and Wake in More');
         await show([row(1, { sleeping: true }), row(2), row(3, { sleeping: true })]);
         await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
-        await new Promise(r => setTimeout(r, 200));
+        await waitFor(`!!document.querySelector('#live-sessions-list .sleeping-summary-row button')`, 'desktop Teams Sleeping 2 toggle');
         let l = await list();
         check(l.summary.length === 1 && l.summary[0] === 'Sleeping 2', 'desktop Teams folds 2 plain sleepers into Sleeping 2: ' + JSON.stringify(l.summary));
         check(l.order.filter(x => x.asleep).length === 0, 'no asleep row drawn in desktop Teams until Sleeping 2 is expanded: ' + JSON.stringify(l.order));
         await ev(`document.querySelector('#live-sessions-list .sleeping-summary-row button').click(); true`);
-        await new Promise(r => setTimeout(r, 200));
+        await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item.sleeping').length === 2`, 'expanded sleeping rows in desktop Teams');
         l = await list();
         check(l.order.map(x => x.name).join() === 'Agent 2,Agent 1,Agent 3', 'expanded desktop Teams shows awake first, then sleeping rows in order: ' + JSON.stringify(l.order.map(x => x.name)));
         const asleepTeam = l.order.filter(x => x.asleep);
