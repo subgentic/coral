@@ -109,7 +109,7 @@ type effTeam struct {
 func newEffTeam(t *testing.T, reviewers ...string) *effTeam {
 	t.Helper()
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	_, err = s.Subscribe(ctx, "team", "Lead", "Orchestrator", "lead-session", nil, "all")

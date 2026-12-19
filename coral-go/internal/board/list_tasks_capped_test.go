@@ -15,7 +15,7 @@ import (
 // and id were the oldest done critical tasks.
 func TestListTasksCappedKeepsOpenTasksThenTheNewestDone(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	add := func(title, priority, status string) int64 {

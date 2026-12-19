@@ -56,7 +56,7 @@ func TestBoardsMigrationKeepsNamesAsIDs(t *testing.T) {
 
 func TestBoardsCreateResolveRename(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	// A legacy board "sprint" (id = name).
@@ -113,7 +113,7 @@ func TestBoardsCreateResolveRename(t *testing.T) {
 // A new id never equals an existing id or label, nor a key a board table uses.
 func TestNewBoardIDAvoidsTakenKeys(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	seen := map[string]bool{}
@@ -140,7 +140,7 @@ func TestUsableBoardKey(t *testing.T) {
 // still empty (its launch is subscribing the agents), but not an older empty row.
 func TestBoardsLabelledForLaunch(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	fresh, err := s.CreateBoard(ctx, "team", "Operator")

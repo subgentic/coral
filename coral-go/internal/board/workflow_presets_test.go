@@ -58,7 +58,7 @@ func TestWorkflowPresetPersistenceAndSnapshots(t *testing.T) {
 }
 
 func TestWorkflowPresetResetAndCompatibility(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -109,7 +109,7 @@ func TestWorkflowPresetResetAndCompatibility(t *testing.T) {
 }
 
 func TestWorkflowPresetValidationAndConcurrentCreation(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -152,7 +152,7 @@ func TestWorkflowPresetValidationAndConcurrentCreation(t *testing.T) {
 }
 
 func TestWorkflowPresetBoardDeletion(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -177,7 +177,7 @@ func TestWorkflowPresetBoardDeletion(t *testing.T) {
 // The picker shows one line for the chosen mode (#5760): each built-in has one, a team's own preset has none, and overriding a built-in's instructions keeps it.
 func TestWorkflowPresetDescriptionsForThePicker(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer func() { s.Close() }()
 	for _, p := range builtinWorkflowPresets() {
@@ -203,7 +203,7 @@ func TestWorkflowPresetDescriptionsForThePicker(t *testing.T) {
 
 // #8919: the Task queue mode is built in, and its guidance is generic: no date, no repository path, no name of anyone's team or agents, and only commands the CLI has.
 func TestTaskQueueIsABuiltInModeWithGenericGuidance(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

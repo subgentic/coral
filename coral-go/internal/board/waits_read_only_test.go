@@ -13,7 +13,7 @@ import (
 // a long write (coral-hub #286989).
 func TestListActiveWaitsNeverTakesTheWriter(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	live, err := s.RegisterWait(ctx, "team", "Live", "s1", "message", "Lead", "", time.Hour)

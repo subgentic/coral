@@ -15,7 +15,7 @@ import (
 
 // #17612: a task entering review goes to the default reviewers and to ONE member of the reviewer pool, the one with the fewest open reviews.
 func TestASubmitGoesToTheLeastBusyMemberOfTheReviewerPool(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -65,7 +65,7 @@ func TestASubmitGoesToTheLeastBusyMemberOfTheReviewerPool(t *testing.T) {
 }
 
 func TestAMemberOfTheReviewerPoolIsOfferedReviewsOnABareClaim(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -88,7 +88,7 @@ func TestAMemberOfTheReviewerPoolIsOfferedReviewsOnABareClaim(t *testing.T) {
 }
 
 func TestAReviewTaskTakesTheGoalOfTheTaskItReviews(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -113,7 +113,7 @@ func TestAReviewTaskTakesTheGoalOfTheTaskItReviews(t *testing.T) {
 
 // #17749 (a): the review is made without the goal only when the goal is CLOSED; any other refusal is an error, not a silent unlinked review.
 func TestAReviewDropsTheGoalOnlyWhenItIsClosed(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -150,7 +150,7 @@ func TestAReviewDropsTheGoalOnlyWhenItIsClosed(t *testing.T) {
 
 // #17749 (b): when the pool cannot pick, the hand-off line says so. (d): the tie-break reads created_at as a time.
 func TestThePoolSaysWhenNobodyIsFreeAndComparesStampsAsTime(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -183,7 +183,7 @@ func TestThePoolSaysWhenNobodyIsFreeAndComparesStampsAsTime(t *testing.T) {
 
 // A review task whose created_at cannot be read ranks its member as given a review longest ago; that is said in the log, not done silently (#17807).
 func TestAnUnreadableReviewStampIsLoggedNotSilentlyRankedOldest(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

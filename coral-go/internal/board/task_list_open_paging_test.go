@@ -14,7 +14,7 @@ import (
 // time in priority order, its cursor continues them, the page that ends them is followed by the first done page, and the totals are exact on every page.
 func TestDefaultTaskListPagesTheOpenSet(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board_paging.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board_paging.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	seedTaskBoard(t, s, 130, 60) // ids 1..130 open (medium), 131..190 done
@@ -63,7 +63,7 @@ func TestDefaultTaskListPagesTheOpenSet(t *testing.T) {
 	assert.Equal(t, 4, pages, "50 open, 50 open, 30 open with the first 50 done, 10 done")
 
 	// A small open set is read whole, with the first page of done tasks, as before.
-	small, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board_small.db"), "")
+	small, err := newPreparedStore(filepath.Join(t.TempDir(), "board_small.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { small.Close() })
 	seedTaskBoard(t, small, 12, 70)
@@ -83,7 +83,7 @@ func TestDefaultTaskListPagesTheOpenSet(t *testing.T) {
 // The size of a poll: a board with 1,500 open tasks answers the default list with one page of rows instead of all of them (the Tasks tab polls it every 10 s).
 func TestDefaultTaskListPageSizeOnABigOpenSet(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board_size.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board_size.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	seedTaskBoard(t, s, 1500, 100)
@@ -128,7 +128,7 @@ func TestDefaultTaskListPageBoundaries(t *testing.T) {
 		{"limit 1, two open tasks", 2, 2, 1, 1, 0, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board_boundary.db"), "")
+			s, err := newPreparedStore(filepath.Join(t.TempDir(), "board_boundary.db"))
 			require.NoError(t, err)
 			t.Cleanup(func() { s.Close() })
 			seedTaskBoard(t, s, c.open, c.done)

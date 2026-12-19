@@ -17,7 +17,7 @@ import (
 
 func perfStore(t *testing.T) (*Store, context.Context) {
 	t.Helper()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	return s, context.Background()

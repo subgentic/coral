@@ -47,7 +47,7 @@ func TestWaitTimeoutCancelledReplacedAndResolvedStayQuiet(t *testing.T) {
 	for _, action := range []string{"cancel", "replace", "resolve"} {
 		t.Run(action, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+			s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 			require.NoError(t, err)
 			defer s.Close()
 			w, err := s.RegisterWait(ctx, "team", "Worker", "session", "message", "Lead", "", time.Minute)
@@ -77,7 +77,7 @@ func TestWaitTimeoutCancelledReplacedAndResolvedStayQuiet(t *testing.T) {
 
 func TestWaitTimeoutConcurrentPassesDeliverOnce(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	w, err := s.RegisterWait(ctx, "team", "Worker", "session", "task", "42", "", time.Minute)
@@ -125,7 +125,7 @@ func TestWaitTimeoutLegacyMigrationKeepsActiveWaits(t *testing.T) {
 
 func TestWaitTimeoutAndResolutionCannotBothWin(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	w, err := s.RegisterWait(ctx, "team", "Worker", "session", "task", "42", "", time.Minute)
@@ -138,7 +138,7 @@ func TestWaitTimeoutAndResolutionCannotBothWin(t *testing.T) {
 
 func TestWaitTimeoutFailedBatchDoesNotStarveLaterWait(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	var last int64
@@ -169,7 +169,7 @@ func TestWaitTimeoutClaimedBatchRechecksCancellation(t *testing.T) {
 	for _, action := range []string{"cancel", "replace"} {
 		t.Run(action, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+			s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 			require.NoError(t, err)
 			defer s.Close()
 			first, err := s.RegisterWait(ctx, "team", "First", "first", "message", "Lead", "", time.Nanosecond)

@@ -15,7 +15,7 @@ import (
 // (one round each, long over) and three that touch the period: only those three come back, and
 // the one that was claimed later but has an earlier round inside the period still does.
 func TestUsageWindowsAreBoundedByThePeriod(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

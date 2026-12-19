@@ -17,7 +17,7 @@ import (
 
 func factsStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board_facts.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board_facts.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

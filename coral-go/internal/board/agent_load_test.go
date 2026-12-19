@@ -11,7 +11,7 @@ import (
 
 // The assignment limit's question (#14862): who else could take this, by load.
 func TestAgentLoadsAreCountedByWaitingTasksAndSortedFewestFirst(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "b.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "b.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()

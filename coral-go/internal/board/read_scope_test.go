@@ -12,7 +12,7 @@ import (
 
 func scopeTestStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board_scope.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board_scope.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	_, err = s.CreateTask(context.Background(), "team", "A", "", "medium", "Orchestrator")

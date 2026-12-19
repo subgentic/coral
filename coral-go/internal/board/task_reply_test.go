@@ -15,7 +15,7 @@ import (
 
 func replyStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	return s

@@ -19,7 +19,7 @@ func TestReviewSubmitAndCompleteRaceToExactlyOne(t *testing.T) {
 	for _, outcome := range []string{"success", "failed"} {
 		t.Run(outcome, func(t *testing.T) {
 			ctx := context.Background()
-			s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+			s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 			require.NoError(t, err)
 			defer s.Close()
 			_, err = s.Subscribe(ctx, "team", "lead", "Orchestrator", "lead-session", nil, "all")
@@ -88,7 +88,7 @@ func TestReviewSubmitAndCompleteRaceToExactlyOne(t *testing.T) {
 // The store never writes to the rows a caller passes in (its own stamps and clears go on a copy): a caller's Seq, AttachedBy and landed fields are still there after a submit, a completion and an attach.
 func TestTheStoreDoesNotWriteToTheCallersArtifactRows(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	_, err = s.Subscribe(ctx, "team", "lead", "Orchestrator", "lead-session", nil, "all")

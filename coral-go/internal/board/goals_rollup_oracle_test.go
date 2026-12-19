@@ -48,7 +48,7 @@ func (s *Store) goalRollupsAllLinked(ctx context.Context, board string, ids []in
 // The page-scoped rollup equals the all-linked one for every goal of a board with open and closed goals, tasks in every status, tasks with no goal, a goal with no tasks, and another board's tasks (one of them
 // wrongly carrying this board's goal id: the board filter must keep it out).
 func TestGoalRollupsOfThePageEqualTheAllLinkedRead(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board_rollup.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board_rollup.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	ctx := context.Background()

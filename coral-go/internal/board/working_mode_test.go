@@ -55,7 +55,7 @@ func TestWorkingModeClaimSnapshot(t *testing.T) {
 }
 
 func TestNoneModeAddsNoInstructions(t *testing.T) {
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	ctx := context.Background()
@@ -70,7 +70,7 @@ func TestNoneModeAddsNoInstructions(t *testing.T) {
 // What makes a file the Operator's to look at is in the instructions every task is claimed with, for every team, with no team setting (#11424): both sides, so Needs you holds what the person must see and not every log.
 func TestReviewTagRuleInEveryClaimedTask(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	claim := func(team, title string) string {
@@ -94,7 +94,7 @@ func TestReviewTagRuleInEveryClaimedTask(t *testing.T) {
 // "Requests for work are tasks" (goal #21): the setting is saved and read back, the rule is in the instructions a task is claimed with while it is on, and nowhere while it is off.
 func TestAsksAreTasksRuleInClaimedInstructions(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 
@@ -141,7 +141,7 @@ func TestAsksAreTasksRuleInClaimedInstructions(t *testing.T) {
 // #20767: the pictures of a team's custom instructions follow the words in the instructions a task is claimed with, and a task keeps what it was claimed with.
 func TestWorkingModePicturesFollowTheWordsAtTheClaim(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	defer s.Close()
 	hexID := strings.Repeat("a", 64)

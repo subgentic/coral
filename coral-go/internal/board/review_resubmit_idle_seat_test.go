@@ -15,7 +15,7 @@ func TestAResubmittedUrgentRoundMovesOffABusyReviewerToAnIdlePeer(t *testing.T) 
 	setup := func(t *testing.T, priority string, idlePeer bool, busyPriority string) (*Store, context.Context, *Task, *Task) {
 		t.Helper()
 		ctx := context.Background()
-		s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+		s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { s.Close() })
 		subs := [][2]string{{"Lead", "Orchestrator"}, {"Worker", "Developer"}, {"QA Engineer 5", "QA Engineer"}}

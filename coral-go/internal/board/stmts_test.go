@@ -172,7 +172,7 @@ func TestHotStatementsAfterReopenAndMigration(t *testing.T) {
 // Close closes the prepared statements before the databases; the store's queries then fail as a closed store's do.
 func TestCloseClosesHotStatements(t *testing.T) {
 	isolateBoardTest(t)
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	st := s.stmts.boardByID
 	require.NotNil(t, st)

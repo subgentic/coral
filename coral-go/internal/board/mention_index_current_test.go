@@ -15,7 +15,7 @@ import (
 // and then does its work.
 func TestCatchUpOfACurrentMentionIndexDoesNotWaitForTheIndexer(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	_, err = s.Subscribe(ctx, "p", "poster", "Poster", "sess-poster", nil, "all")
@@ -58,7 +58,7 @@ func TestCatchUpOfACurrentMentionIndexDoesNotWaitForTheIndexer(t *testing.T) {
 // index as current and miss the message) and, once it has the lock, index that message.
 func TestMentionIndexOneMessageBehindIsStale(t *testing.T) {
 	ctx := context.Background()
-	s, err := NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	s, err := newPreparedStore(filepath.Join(t.TempDir(), "board.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
 	_, err = s.Subscribe(ctx, "p", "poster", "Poster", "sess-poster", nil, "all")
