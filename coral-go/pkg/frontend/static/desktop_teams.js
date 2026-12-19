@@ -39,6 +39,7 @@ const desktop=()=>innerWidth>=640&&!document.body.classList.contains('popout-mod
 const enabled=()=>desktop()&&browserLocal.get(KEY)==='teams';
 const orchTitle=s=>/^orchestrator$/i.test(s.board_job_title||s.role||s.display_name||s.name||''),orch=s=>s.board_is_orchestrator===true||(s.board_is_orchestrator!==false&&orchTitle(s));
 // The lead is the agent titled Orchestrator. board_is_orchestrator is the board's can-peek flag, which a real team gives to more than one agent (DevOps, Release Prep), so the flag alone picks whichever of them is first (task #27878).
+// phone_teams.js has its own copy of leadOf (a lazy module cannot import this one): change the two together (task #27917, UIA INFO on #27904)
 const leadOf=(agents,all)=>agents.find(s=>s.board_is_orchestrator!==false&&orchTitle(s))||all.find(s=>s.board_is_orchestrator!==false&&orchTitle(s))||agents.find(orch)||all.find(orch);
 function pulse(t){if(!teamActivity)return 'Loading counts…';const c=teamActivity(t.agents),n=blocked(t.key);return [n?`${n} needs you`:'',c.onTask?`${c.onTask} on a task`:''].filter(Boolean).join(' · ')||(c.awake?'Idle':`${c.asleep} asleep`);}
 // Task #27802 (the Operator): the blue count is the agents on a task (the On a task box's number), not the ones working this second. Task #27667 (the approved Calm Tree list, A1): line 2 says only signals: N needs you (amber, unseen only, #27631) and M working (blue); with neither, Idle, or N asleep on an all-asleep team.
