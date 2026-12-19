@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -62,6 +63,11 @@ func TestATeamLaunchMakesTheNewFolderTheWizardSaidItWould(t *testing.T) {
 	fi, err := os.Stat(dir)
 	require.NoError(t, err)
 	assert.True(t, fi.IsDir())
+	if _, err := exec.LookPath("git"); err == nil { // step 1 says "Coral makes this folder and starts git in it": a typed folder too, not only ~/Coral/<name> (task #27951)
+		gi, err := os.Stat(filepath.Join(dir, ".git"))
+		require.NoError(t, err, "git was started in the folder the launch made")
+		assert.True(t, gi.IsDir())
+	}
 }
 
 func TestANewFolderIsMadeOnlyForAPersonAtThisComputer(t *testing.T) {
