@@ -25,7 +25,7 @@ const BASE = require('./test_base').BASE;
         assert.equal(await ev(`/needs your answer/.test((document.getElementById('notice-live') || {}).textContent || '')`), false, 'the polite region no longer says the answered question');
 
         // The Inbox's line: said for a waiting agent, emptied once that agent stops waiting.
-        await ev(`(() => { const b = document.createElement('div'); b.innerHTML = '<div id="inbox-local"></div><div id="inbox-live" aria-live="polite"></div>'; document.body.append(...b.children); return true; })()`);
+        await ev(`(() => { for (const [id, live] of [['inbox-local', false], ['inbox-live', true]]) { let e = document.getElementById(id); if (!e) { e = document.createElement('div'); e.id = id; if (live) e.setAttribute('aria-live', 'polite'); document.body.append(e); } e.hidden = false; } return true; })()`); // the Inbox's own nodes when the page has them (hidden until the tab opens), else stand-ins
         const look = (waiting) => ev(`import(${S} + 'state.js').then(async ({ state }) => { const m = await import(${S} + 'inbox_announce.js'); const tab = document.createElement('div'); tab.className = 'active';
             state.liveSessions = [{ session_id: 's-x', name: 'Lead', display_name: 'Lead', agent_type: 'claude', waiting_for_input: ${waiting}, waiting_summary: 'Please approve this plan', waiting_since: '2026-12-19T01:00:00Z' }]; m.announceNewlyWaiting(tab); return (document.getElementById('inbox-live').textContent || '').trim(); })`);
         await look(false);
