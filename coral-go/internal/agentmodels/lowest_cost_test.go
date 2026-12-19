@@ -79,3 +79,25 @@ func TestMarkLowestCostClearsAStaleMark(t *testing.T) {
 	models := []Model{{Value: "claude-opus-5", LowestCost: true}, {Value: "claude-sonnet-5"}}
 	assert.Equal(t, []string{"claude-sonnet-5"}, lowest(MarkLowestCost(models, "claude")))
 }
+
+// Codex's account catalog as the Codex walk (task #27970) saw it: nine listed names, GPT-6.3-Astra
+// to GPT-5.6-Luna. Coral prices three of them (gpt-6-astra and gpt-6-sol by alias, gpt-5.6-luna by
+// its own row) and marks the cheapest, GPT-5.6-Luna; the unpriced names stay unmarked.
+func TestMarkLowestCostOnCodexsAccountCatalog(t *testing.T) {
+	catalog := `{"models":[` +
+		`{"slug":"gpt-6.3-astra","display_name":"GPT-6.3-Astra","visibility":"list"},` +
+		`{"slug":"gpt-6.2-astra","display_name":"GPT-6.2-Astra","visibility":"list"},` +
+		`{"slug":"gpt-6.2-sol","display_name":"GPT-6.2-Sol","visibility":"list"},` +
+		`{"slug":"gpt-reserve","display_name":"GPT-Reserve","visibility":"hide"},` +
+		`{"slug":"gpt-6.1-terra","display_name":"GPT-6.1 Terra","visibility":"list"},` +
+		`{"slug":"gpt-6.1-sol","display_name":"GPT-6.1-Sol","visibility":"list"},` +
+		`{"slug":"gpt-6-astra","display_name":"GPT-6-Astra","visibility":"list"},` +
+		`{"slug":"gpt-6-sol","display_name":"GPT-6-Sol","visibility":"list"},` +
+		`{"slug":"gpt-6-luna","display_name":"GPT-6-Luna","visibility":"list"},` +
+		`{"slug":"gpt-5.6-sol","display_name":"GPT-5.6-Sol","visibility":"hide"},` +
+		`{"slug":"gpt-5.6-luna","display_name":"GPT-5.6-Luna","visibility":"list"}]}`
+	models, err := ParseCodexCatalog([]byte(catalog))
+	require.NoError(t, err)
+	require.Len(t, models, 9)
+	assert.Equal(t, []string{"gpt-5.6-luna"}, lowest(MarkLowestCost(models, "codex")))
+}
