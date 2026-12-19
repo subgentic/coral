@@ -12,7 +12,7 @@ await loadStyles('chat_ref_preview.css');
 const { build } = await importOnce('./routes.js');
 const SELECTOR = 'a.chat-task-ref, [data-ref-preview]';
 const linkTo = a => new URL(build({ view: a.dataset.kind === 'goal' ? 'inbox-goals' : 'inbox-tasks', sub: a.dataset.kind === 'goal' ? 'goals' : 'tasks', id: boardTeamKey(a.dataset.server, a.dataset.team), item: Number(a.dataset.id) }), location.href).href; // a trigger that is a button has no href of its own
-let triggerLink = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null, restoringFocus = false;
+let triggerLink = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null, restoringFocus = false, held = false;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
 const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const cancelClose = () => { clearTimeout(closeTimer); closeTimer = 0; };
@@ -23,7 +23,7 @@ function clearPreview() {
     card = scrim = triggerLink = null;
 }
 function close({ back = true, focus = false } = {}) {
-    const restore = triggerLink, wasSheet = sheet, hadCardFocus = card?.contains(document.activeElement); clearPreview(); sheet = false;
+    const restore = triggerLink, wasSheet = sheet, hadCardFocus = card?.contains(document.activeElement); clearPreview(); sheet = false; held = false;
     if (historyOwned && back) { historyOwned = false; popClosing = true; history.back(); } else historyOwned = false;
     if (focus && (wasSheet || hadCardFocus) && restore?.isConnected) { restoringFocus = true; restore.focus({ preventScroll: true }); restoringFocus = false; }
 }
@@ -34,8 +34,8 @@ function reanchor(next) {
     if (!card || !triggerLink) return false;
     if (!next) { if (triggerLink.isConnected) return true; next = [...document.querySelectorAll(SELECTOR)].find(n => n !== card && !card.contains(n) && sameRef(n, triggerLink) && n.getClientRects().length); }
     if (!next || !sameRef(next, triggerLink)) return false;
-    if (next !== triggerLink) { triggerLink.classList.remove('ref-preview-active'); triggerLink.removeAttribute('aria-expanded'); triggerLink.removeAttribute('aria-controls'); next.classList.add('ref-preview-active'); next.setAttribute('aria-expanded', 'true'); next.setAttribute('aria-controls', card.id); triggerLink = next; }
-    place(); return true;
+    if (next !== triggerLink) { triggerLink.classList.remove('ref-preview-active'); triggerLink.removeAttribute('aria-expanded'); triggerLink.removeAttribute('aria-controls'); next.classList.add('ref-preview-active'); next.setAttribute('aria-expanded', 'true'); next.setAttribute('aria-controls', card.id); triggerLink = next; held ||= card.matches(':hover'); }
+    if (!held) place(); return true; // held: the card keeps its place while the pointer is on it, and moves to its link when the pointer leaves (task #27984)
 }
 const engaged = () => !!card && (card.matches(':hover') || card.contains(document.activeElement) || (reanchor() && (triggerLink.matches(':hover') || triggerLink === document.activeElement)));
 const leave = () => { clearTimeout(openTimer); if (card && !sheet) { cancelClose(); closeTimer = setTimeout(() => { closeTimer = 0; if (!engaged()) close(); }, 250); } }; // hover grace: the pointer can cross from link to card
@@ -88,7 +88,7 @@ async function show(a) {
     const loading = el('div', 'ref-preview-heading'); loading.append(el('div', 'ref-preview-title ref-preview-loading', 'Loading…'), el('span', 'ref-preview-number', `${goal ? 'goal' : 'task'} #${a.dataset.id}`)); if (sheet) card.append(el('div', 'ref-preview-grab')); card.append(loading); card.setAttribute('aria-busy', 'true');
     a.classList.add('ref-preview-active'); a.setAttribute('aria-expanded', 'true'); a.setAttribute('aria-controls', card.id);
     if (sheet) { scrim = el('div', 'ref-preview-scrim'); scrim.addEventListener('click', () => close({focus:true})); document.body.append(scrim); if (!wasSheet) { history.pushState({ ...history.state, coralRefPreview: true }, ''); historyOwned = true; } }
-    document.body.append(card); if (sheet) card.focus({preventScroll:true}); card.addEventListener('pointerenter', cancelClose); card.addEventListener('pointerleave', leave); card.addEventListener('focusin', cancelClose); card.addEventListener('focusout', e => { if (!card?.contains(e.relatedTarget) && e.relatedTarget !== triggerLink) leave(); }); place();
+    document.body.append(card); if (sheet) card.focus({preventScroll:true}); card.addEventListener('pointerenter', cancelClose); card.addEventListener('pointerleave', () => { if (held) { held = false; place(); } leave(); }); card.addEventListener('focusin', cancelClose); card.addEventListener('focusout', e => { if (!card?.contains(e.relatedTarget) && e.relatedTarget !== triggerLink) leave(); }); place();
     try {
         const response = await boardFetch(project, `/${goal ? 'goals' : 'tasks'}/${pathId(a.dataset.id)}`, {signal});
         if (seq !== generation) return;
