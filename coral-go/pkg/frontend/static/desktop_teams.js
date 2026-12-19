@@ -78,8 +78,12 @@ function teamRows(t){
  *  agents of a second team out of Tab entirely while their task links and Sleeping toggle stayed in it. A row that is not its team's stop keeps its task link out of Tab too; the Sleeping
  *  toggle is reached with the arrows (LIST_STOPS). Up, Down, Home and End are unchanged. render.js, controls.js and kbd_areas.js call this after they move the list's stop. */
 export function syncTeamStops(list=liveListEl()){if(!list)return;const a=document.activeElement;for(const team of list.querySelectorAll('li.desktop-team-row')){const all=[...team.querySelectorAll('li.session-group-item[data-session-id]')],rows=all.filter(r=>r.getClientRects().length),stop=rows.find(r=>r.contains(a))||rows.find(r=>r.classList.contains('active'))||rows[0];for(const r of all){const on=r===stop;r.tabIndex=on?0:-1;for(const l of r.querySelectorAll('.task-id-link'))l.tabIndex=on?0:-1;}for(const b of team.querySelectorAll('li.sleeping-summary-row > button'))b.tabIndex=-1;}}
-export function syncDesktopTeams(rows=shown){shown=rows;
- const list=liveListEl();if(!list)return;list.classList.toggle('desktop-teams-list',enabled());if(!enabled()){renderedHTML=null;syncHeader(null);return;}if(!activityReady()&&activityFailed){
+export function syncDesktopTeams(rows){
+ const list=liveListEl();if(!list)return;
+ if(rows===undefined&&!list.classList.contains('desktop-teams-list'))return;
+ if(rows!==undefined)shown=rows;else rows=shown;
+ if(!list.classList.contains('desktop-teams-list'))renderedHTML=null;
+ list.classList.toggle('desktop-teams-list',enabled());if(!enabled()){renderedHTML=null;syncHeader(null);return;}if(!activityReady()&&activityFailed){
      const error='<li class="notice notice-error" role="alert">Could not load team counts. <button type="button" class="btn btn-small" data-on-click="desktop-teams-retry">Retry</button></li>';if(list.innerHTML!==error)list.innerHTML=error;renderedHTML=null;syncHeader(null);
      return true;
  }const compare=getListComparator();if(compare)rows=[...rows].sort(compare);build(rows);
