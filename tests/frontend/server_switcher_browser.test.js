@@ -272,7 +272,7 @@ const SETTINGS_PRELOAD = `(() => {
             const team = cs([...L.querySelectorAll('li.session-team-group .group-name-line')].find(n => !n.closest('li[style]')));
             const folder = cs([...L.querySelectorAll('.group-name-line')].find(n => !n.closest('li.session-team-group')));
             const agent = cs([...L.querySelectorAll('.session-label-name')].find(n => !n.getAttribute('style')));
-            return { w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
+            return { sheets: [...document.styleSheets].map(s => s.href).filter(Boolean), w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
                 team: team.color, folder: folder.color, agent: agent.color, secondary: probe('var(--text-secondary)') };
         })()`);
         assert.deepEqual(hier.w, [600, 600, 600, 500], `weights: server, team, folder, agent (an agent name at rest is 500, task #22179; 700 is only for the 20 and 32 px titles, Goal #84) (${JSON.stringify(hier)})`);
