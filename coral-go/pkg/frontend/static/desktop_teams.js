@@ -81,7 +81,7 @@ export function syncDesktopTeams(rows=shown){shown=rows;
  const selected=state.currentSession, memberId=memberOf(selected);
  if(memberId!==revealedMember){revealedMember=memberId;const key=selected&&sessionTeamKey(selected),quiet=memberId&&memberId===quietMember;if(quiet)quietMember=null;if(memberId&&!quiet&&!orch(selected)&&teams.has(key))folds.add(key);} // a jump opens its team (search, a notification); a team click and a fold mark their own selection as seen first, so they never re-open it (task #27870); shared status_groups reveals and scrolls the selected row
  refreshAttention();
- const AT=loadedModule('./active_teams.js');if(!AT)importOnce('./active_teams.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{}); // the Agents list's own active-teams rule: the teams of only asleep agents are one folded Asleep row (task #26576)
+ const AT=loadedModule('./active_teams.js');if(!AT&&teams.size)importOnce('./active_teams.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{}); // the Agents list's own active-teams rule: the teams of only asleep agents are one folded Asleep row (task #26576). Only once there is a team, as group_cards.js asks: it brings team_row_needs.js and with it the Inbox (inbox_sidebar.js, inbox_reviews.js), which a list with no team never needs (modals_lazy, task #27886)
  const draw=own=>{
     const keys=new Set(own.map(sessionTeamKey)),solo=own.filter(s=>!sessionTeamKey(s)&&!s.archived);
     // Keep the list's current sort until a team order is saved. Only the menu needs team_order.js.
