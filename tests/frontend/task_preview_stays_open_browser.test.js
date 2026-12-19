@@ -51,6 +51,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         const old = await ev(`(window.__oldLink = ${link}, true)`);
         assert.ok(old);
         await setStatus('review_pending');
+        await waitFor(`!window.__oldLink.isConnected && !!${link}`, 'the status change replaces the task link after Needs you grouping arrives');
         assert.ok(await ev(`!window.__oldLink.isConnected && !!${link}`), 'the status change replaced the task link (the case under test)');
         await mouse(onCard.x + 4, onCard.y); await chatOutput(5); await mouse(onCard.x + 6, onCard.y); await pause(400); // sleep-ok: the card must still be open after the 250 ms hover grace has run out
         assert.ok(await ev(`!!${card}`), 'the sidebar redraw leaves the card open');
