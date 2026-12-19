@@ -15,8 +15,10 @@ export function killSessionDirect(name, agentType, sessionId) {
     const row = (state.liveSessions || []).find(s => s.session_id === sessionId);
     const who = agentWords(row, row ? resolveSessionIdentity(row) : name).label; // the agent by its role and team, not the folder it works in (#10139)
     if (row && row.board_project && row.agent_type !== 'terminal' && !row.archived) return stopTeamAgent(row, who, name, sessionId); // a team agent: Stop archives it (#19674)
+    const noun = (row ? row.agent_type : agentType) === 'terminal' ? 'terminal' : 'agent';
+    const action = `${row && (row.archived || (noun === 'terminal' && row.sleeping)) ? 'Remove' : 'Stop'} ${noun}`;
     const idle = row && (row.sleeping || row.archived), gone = row && (row.archived || (row.agent_type === 'terminal' && row.sleeping)), word = gone ? 'Remove' : 'Stop'; // a plain terminal whose shell is gone is only taken off the list (#25710) // nothing runs on such a row: an archived one is only taken off the list, as its menu item says (#15585); a sleeping one's menu says Stop agent (#19674)
-    showConfirmModal(gone ? (row.agent_type === 'terminal' ? 'Remove terminal' : 'Remove agent') : 'Stop agent', `${word} ${who}? ${idle ? 'It is not running.' : "This ends the agent's process."} ${whatStaysKill([row || { agent_type: agentType }])} ${row && row.git_state && row.git_state.is_worktree ? worktreeConfirmWords(row.branch) + ' ' : ''}${KILL_LOG_NOTE}`, async () => { try {
+    showConfirmModal(action, `${word} ${who}? ${idle ? 'It is not running.' : `This ends the ${noun}'s process.`} ${whatStaysKill([row || { agent_type: agentType }])} ${row && row.git_state && row.git_state.is_worktree ? worktreeConfirmWords(row.branch) + ' ' : ''}${KILL_LOG_NOTE}`, async () => { try {
         const result = await killLiveSession({ name, agent_type: agentType, session_id: sessionId }, server);
         if (!result) throw new Error('the kill answer was not JSON');
         if (result.error) { showToast(result.error, true); return; }
@@ -33,8 +35,8 @@ export function killSessionDirect(name, agentType, sessionId) {
             showView("welcome-screen");
         }
     } catch (e) {
-        showToast("Failed to stop agent", true);
-    } }, undefined, { label: gone ? (row.agent_type === 'terminal' ? 'Remove terminal' : 'Remove agent') : 'Stop agent', danger: true });
+        showToast(`Failed to stop ${noun}`, true);
+    } }, undefined, { label: action, danger: true });
 }
 
 // Start and Sleep on an archived agent's page (#19674): Start is the sidebar's Wake (back awake), Sleep its Unarchive (stays asleep, back in the list). Here, a lazy module of agent actions.
