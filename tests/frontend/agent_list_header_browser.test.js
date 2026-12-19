@@ -31,6 +31,10 @@ const SESSIONS = Array.from({ length: 6 }, (_, i) => {
                 if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
                 localStorage.clear(); state.hub = false; window.__T = { ws, render, state };
                 ws.handleCoralMessage({ type: 'coral_update', servers: [], sessions: ${JSON.stringify(SESSIONS)} }); render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions); return true; })()`);
+            if (!mobile) { // Desktop defaults to Teams (#27886): open both folded teams (re-querying after each redraw) so their six agent rows are visible.
+                await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-fold').length === 2`, 'two desktop teams', 8000);
+                await ev(`(() => { for (let b; (b = document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded="false"]')); ) b.click(); document.activeElement?.blur(); return true; })()`);
+            }
             await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item, #mobile-session-list .session-group-item').length === 6`, 'six agents', 8000);
             const dot = () => ev(`(() => { const b = document.querySelector('${header} [data-display-badge]'); return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
             const label = () => ev(`(() => { const b = document.querySelector('${header} [data-display-button]'); return b.innerText.trim() + '|' + b.getAttribute('aria-label'); })()`); // an icon with no words (the Operator 18:31Z, task #22208): its name says the grouping and the filters

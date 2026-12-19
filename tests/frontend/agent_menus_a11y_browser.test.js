@@ -18,10 +18,13 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.__m.add('a1', 'A', 2, { sleeping: false, board_project: 'team-x' }); window.__m.add('a2', 'B', 2, { sleeping: true }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
         await new Promise(r => setTimeout(r, 1200)); // sleep-ok: the list draws from the mocked agents
+        await ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="team-x"][aria-expanded="false"]'); if (f) f.click(); document.activeElement?.blur(); return true; })()`); // Desktop defaults to Teams (#27886): open team-x so its agent row follows its header
         for (const [what, sel] of [['a team', '.group-kebab-btn'], ['an agent', '.session-group-item .sidebar-kebab-btn']]) {
             const btn = `document.querySelector(${JSON.stringify(sel)})`;
             if (what === 'an agent') {
-                assert.equal(await ev(`document.activeElement === ${btn}.closest('.session-group-item')`), true, 'Tab from the team menu reaches the agent row');
+                assert.equal(await ev(`document.activeElement?.matches('.desktop-team-fold')`), true, 'Tab from the team menu reaches the team fold button');
+                await key('Tab', 'Tab', 9);
+                assert.equal(await ev(`document.activeElement === ${btn}.closest('.session-group-item')`), true, 'Tab from the team fold button reaches the agent row');
                 await key('Tab', 'Tab', 9);
             } else await ev(`${btn}.focus(); true`);
             assert.equal(await ev(`document.activeElement === ${btn}`), true, `${what}: Enter starts on the menu button`);
