@@ -1,2 +1,5 @@
-// Explicit individual-agent view for suites testing agent cards (#26217).
-exports.SOURCE = `(() => { const seed = () => { try { if (localStorage.getItem('coral-phone-agents-view') === null) localStorage.setItem('coral-phone-agents-view', 'agents'); } catch {} }; seed(); window.__phoneCreate = () => { const header = document.querySelector('[data-phone-teams-new]'); return header && header.getClientRects().length ? header : document.getElementById('phone-fab'); }; const clear = Storage.prototype.clear; Storage.prototype.clear = function () { clear.call(this); if (this === localStorage) seed(); }; })();`;
+// Phone home always lists Teams and Projects. Suites use the visible creation control.
+exports.SOURCE = `window.__phoneCreate = () => {
+    const header = document.querySelector('[data-phone-teams-new]');
+    return header && header.getClientRects().length ? header : document.getElementById('phone-fab');
+};`;
