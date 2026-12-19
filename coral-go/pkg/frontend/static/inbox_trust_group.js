@@ -13,9 +13,11 @@ const watches = new Set();
 const unwatch = sessions => { for (const w of [...watches]) { for (const s of sessions) if (w.ids.has(s.session_id) && w.ids.get(s.session_id) !== key(s)) w.ids.delete(s.session_id); if (!w.ids.size) { clearTimeout(w.timer); watches.delete(w); } } };
 const startupWait = x => x.waiting_for_input && x.waiting_kind === 'startup' && !x.waiting_since; // a start-up screen has no start time
 const flight = new Map(); // a group's answer in flight or done, by its members: the list is drawn again while the answers are checked, and the card made anew must show the same (#20865)
-const key = s => JSON.stringify([sessionServer(s), s.session_id, s.waiting_since, s.waiting_summary, s.working_directory]);
+const key = s => JSON.stringify([sessionServer(s), s.session_id, s.agent_type, s.waiting_since, s.waiting_summary, s.working_directory]);
 const recorded = s => typeof s.working_directory === 'string' ? s.working_directory : '';
-const eligible = s => !isCloud() && sessionServer(s) === 'local' && s.agent_type === 'claude' && s.session_id && recorded(s) && !blockedReason('local', 'interact') && !s.review && !s.operatorAsk;
+const eligible = s => !isCloud() && sessionServer(s) === 'local' && (s.agent_type === 'claude' || s.agent_type === 'agy') && s.session_id && recorded(s) && !blockedReason('local', 'interact') && !s.review && !s.operatorAsk;
+// Canonical resolved folder from server trust_folder_resolved when present, else exact recorded-folder match (Security condition 6: group by resolved folder AND agent type).
+const trustGroupFolder = (s, r) => (r?.trust ? (r.trust.resolved || (r.trust.folder === recorded(s) ? r.trust.folder : '')) : '');
 export function prepareTrustRows(rows, redraw) {
     for (const s of rows) if (eligible(s) && !reads.has(key(s))) {
         const k = key(s);
@@ -28,11 +30,12 @@ export function trustRows(rows, redraw) {
     const out = [], groups = new Map();
     for (const s of rows) {
         const r = eligible(s) && values.get(key(s));
-        if (!r?.trust || r.trust.folder !== recorded(s)) { out.push(s); continue; }
-        const folder = recorded(s);
-        let group = groups.get(folder);
-        if (!group) { group = { ...s, trustGroup: { folder, members: [] }, waiting_kind: 'permission' }; groups.set(folder, group); out.push(group); }
-        group.trustGroup.members.push({ session: { ...s }, ask: r.ask, yes: { ...r.trust.yes } });
+        const folder = trustGroupFolder(s, r);
+        if (!folder) { out.push(s); continue; }
+        const gk = JSON.stringify([s.agent_type, folder]);
+        let group = groups.get(gk);
+        if (!group) { group = { ...s, trustGroup: { folder, agentType: s.agent_type, members: [] }, waiting_kind: 'permission' }; groups.set(gk, group); out.push(group); }
+        group.trustGroup.members.push({ session: { ...s }, ask: r.ask, screenFolder: r.trust.folder, yes: { ...r.trust.yes } });
         group.display_name = `Trust folder · ${group.trustGroup.members.length} agent${group.trustGroup.members.length === 1 ? '' : 's'}`;
         group.waiting_summary = folder;
     }
@@ -40,14 +43,15 @@ export function trustRows(rows, redraw) {
 }
 const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
 export function trustGroupCell(row) {
-    const { folder, members } = row.trustGroup;
+    const { folder, agentType, members } = row.trustGroup;
+    const cli = agentType === 'agy' ? 'Antigravity' : 'Claude';
     const cell = el('div', 'inbox-answers inbox-trust-group');
     const note = el('span', 'inbox-trust-note');
-    note.append(`${members.length} agent${members.length === 1 ? '' : 's'} asks to trust `, el('code', 'inbox-trust-path', folder), '. This is a lasting answer: Claude remembers this folder for future agents.');
+    note.append(`${members.length} agent${members.length === 1 ? '' : 's'} asks to trust `, el('code', 'inbox-trust-path', folder), `. This is a lasting answer: ${cli} remembers this folder for future agents.`);
     const go = el('button', 'btn btn-primary inbox-answer inbox-trust-go', 'Yes, I trust this folder'); go.type = 'button';
     const names = el('span', 'inbox-trust-note inbox-trust-members', members.map(m => resolveSessionIdentity(m.session)).join(', '));
     cell.append(note, names, go);
-    const gk = JSON.stringify([folder, members.map(m => key(m.session))]);
+    const gk = JSON.stringify([agentType, folder, members.map(m => key(m.session))]);
     cell.dataset.group = gk;
     const before = flight.get(gk);
     if (!before) unwatch(members.map(m => m.session)); // a new trust question for these agents: an older "another start-up question" toast no longer fits
@@ -63,10 +67,10 @@ export function trustGroupCell(row) {
             const s = m.session, who = resolveSessionIdentity(s);
             try {
                 const live = (state.liveSessions || []).find(x => x.session_id === s.session_id && sessionServer(x) === 'local');
-                if (!live || !eligible(live) || recorded(live) !== folder) { skipped.push(who); continue; }
+                if (!live || !eligible(live) || live.agent_type !== agentType || recorded(live) !== recorded(s)) { skipped.push(who); continue; }
                 const now = await readTrustAsk(live);
-                if (!now || now.ask !== m.ask || now.trust.folder !== folder || now.trust.yes.label !== m.yes.label || Number(now.trust.yes.n) !== Number(m.yes.n)) { skipped.push(who); continue; }
-                const response = await serverFetch('local', `/api/sessions/live/${encodeURIComponent(live.name)}/answer-prompt`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: live.session_id, agent_type: live.agent_type, ask_id: now.ask, n: Number(now.trust.yes.n), label: now.trust.yes.label, text: '', trust_folder: folder }) });
+                if (!now || !now.trust || now.ask !== m.ask || trustGroupFolder(live, now) !== folder || now.trust.folder !== m.screenFolder || now.trust.yes.label !== m.yes.label || Number(now.trust.yes.n) !== Number(m.yes.n)) { skipped.push(who); continue; }
+                const response = await serverFetch('local', `/api/sessions/live/${encodeURIComponent(live.name)}/answer-prompt`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: live.session_id, agent_type: live.agent_type, ask_id: now.ask, n: Number(now.trust.yes.n), label: now.trust.yes.label, text: '', trust_folder: now.trust.folder }) });
                 if (response.ok) sent.push(who);
                 else { const answer = await response.json().catch(() => ({})); (answer.code === 'answer_sent_prompt_open' ? pending : skipped).push(who); }
             } catch { skipped.push(who); }

@@ -84,10 +84,12 @@ type promptScreen struct {
 	// Unnumbered: the options carry no numbers (Claude Code's folder-trust and API-key menus at launch,
 	// #4543); n is an option's place in the list, and it is answered with the arrow keys and Enter.
 	Unnumbered bool `json:"unnumbered,omitempty"`
-	// TrustFolder and TrustOffer: Claude's folder-trust menu names its folder (read from the screen, never from the agent's words) and a row may offer Yes for it
-	// only to the person's own dashboard and for a folder Coral may trust (#14110, prompt_trust.go).
-	TrustFolder string `json:"trust_folder,omitempty"`
-	TrustOffer  bool   `json:"trust_offer,omitempty"`
+	// TrustFolder, TrustFolderResolved and TrustOffer: Claude's (#14110) and agy's (#28085) folder-trust menus name their folder (read from the screen, never from the agent's words)
+	// and a row may offer Yes for it only to the person's own dashboard and for a folder Coral may trust (prompt_trust.go).
+	TrustFolder         string `json:"trust_folder,omitempty"`
+	TrustFolderResolved string `json:"trust_folder_resolved,omitempty"`
+	TrustOffer          bool   `json:"trust_offer,omitempty"`
+	trustAgent          string // stored agent type that matched markFolderTrustFor; never sent
 	// HookNote: for Codex's hook review, whose hooks the review is not about and where they likely come from (#21209); "" on any other screen.
 	HookNote       string                `json:"hook_note,omitempty"`
 	HookPublishers []codexPublisherOffer `json:"hook_publishers,omitempty"`
@@ -723,7 +725,7 @@ func (s promptScreen) withCommand(lines []string, questionAt int) promptScreen {
 
 // samePrompt reports whether two reads show the same prompt, wherever its selection is.
 func samePrompt(a, b promptScreen) bool {
-	if a.Question != b.Question || a.context != b.context || a.command != b.command || len(a.Options) != len(b.Options) {
+	if a.Question != b.Question || a.context != b.context || a.command != b.command || a.TrustFolder != b.TrustFolder || len(a.Options) != len(b.Options) {
 		return false
 	}
 	for i := range a.Options {
@@ -944,8 +946,8 @@ func parseAgentScreen(agentType, text string) (promptScreen, bool) {
 	if ok {
 		markApprovalKinds(agentType, text, &s)
 		markPermissionKind(&s)
-		if agentType == at.Claude {
-			markFolderTrust(text, &s)
+		if agentType == at.Claude || agentType == at.Agy {
+			markFolderTrustFor(agentType, text, &s)
 		}
 		markRateLimit(agentType, &s)
 	}
@@ -1086,7 +1088,7 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "not_the_person", "Only the person can answer a permission prompt. Open the agent to answer it.")
 		return
 	}
-	if body.TrustFolder != "" && isTrustYes(screen, opt) && (screen.TrustFolder != body.TrustFolder || !h.trustOffered(r, body.SessionID, screen)) { // a row's lasting Yes: only for the folder it showed, a folder Coral may trust, from the person's own dashboard (#14110)
+	if body.TrustFolder != "" && (isTrustYesFor(body.AgentType, screen, opt) || normalizeLabel(opt.Label) == normalizeLabel(trustYesLabel)) && (screen.TrustFolder != body.TrustFolder || !h.trustOffered(r, body.SessionID, screen)) { // a row's lasting Yes: only for the folder it showed, a folder Coral may trust, from the person's own dashboard (#14110, #28085)
 		writeError(w, http.StatusConflict, "trust_changed", "The folder to trust changed or cannot be trusted from here. Answer it in the agent's own chat.")
 		return
 	}
@@ -1172,8 +1174,8 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		row = board.ActPromptReject
 	}
 	note := opt.Label
-	if body.TrustFolder != "" && isTrustYes(screen, opt) {
-		note = opt.Label + ": " + screen.TrustFolder // the grant can be found later: who, which agent, which folder (#14110)
+	if body.TrustFolder != "" && isTrustYesFor(body.AgentType, screen, opt) {
+		note = opt.Label + ": " + screen.TrustFolder // the grant can be found later: who, which agent, which folder (#14110, #28085)
 	}
 	// The row says it answered a trust dialog, whichever option was taken (#16129).
 	noteActivity(r, row, "agent", name, "", trustDialogTitle(screen), note)
@@ -1184,7 +1186,7 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 	h.forgetDialog(body.SessionID) // the prompt was answered: it is not a dialog the agent is stuck at (#11437); the next pass reads the screen again
 	// One line on success too (#16398: a report that an answer "changed nothing" had no log to show whether it reached the terminal): who, which option, how it was sent, never the question or any typed text.
 	// logsafe-ok: trust_folder is a yes or no (whether a folder was offered and trusted), never the folder
-	slog.Info("answer-prompt sent", "session", name, "agent_type", body.AgentType, "session_id", body.SessionID, "n", body.N, "kind", answerKind(screen, opt, body.TrustFolder != ""), "by", map[bool]string{true: "arrows", false: "digit"}[byArrows], "trust_folder", body.TrustFolder != "" && isTrustYes(screen, opt))
+	slog.Info("answer-prompt sent", "session", name, "agent_type", body.AgentType, "session_id", body.SessionID, "n", body.N, "kind", answerKind(body.AgentType, screen, opt, body.TrustFolder != ""), "by", map[bool]string{true: "arrows", false: "digit"}[byArrows], "trust_folder", body.TrustFolder != "" && isTrustYesFor(body.AgentType, screen, opt))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "answered": opt.Label, "at": at})
 }
 
@@ -1270,6 +1272,9 @@ func (h *SessionsHandler) selectUnnumbered(ctx context.Context, name, agentType,
 		if o.Selected {
 			from = i + 1
 		}
+	}
+	if from == 0 {
+		return false, nil
 	}
 	steps, up := n-from, n < from
 	if up {
@@ -1500,9 +1505,9 @@ func isRejectLabel(label string) bool { return rejectLabel.MatchString(strings.T
 var allowLabel = regexp.MustCompile(`(?i)^(yes|allow|approve|proceed|run)\b`)
 
 // answerKind is the option's kind for the log line: one of a fixed set, never its words (an option can name a folder or a command, "Yes, allow reading from <dir>", #16440).
-func answerKind(screen promptScreen, opt promptOption, trustAsked bool) string {
+func answerKind(agentType string, screen promptScreen, opt promptOption, trustAsked bool) string {
 	switch {
-	case trustAsked && isTrustYes(screen, opt):
+	case trustAsked && isTrustYesFor(agentType, screen, opt):
 		return "trust"
 	case opt.Kind == "allow_once" || opt.Kind == "allow_always":
 		return "allow"
@@ -1568,7 +1573,7 @@ const activityTrustDialog = "Trust dialog"
 // trustDialogOf says whether the screen is a dialog that asks whether to trust something, by its structure and not by an option's words: Codex's hooks review ("Hooks need review"), Codex's "Do you trust the
 // files in this folder?" and Claude's folder-trust menu (it names its folder). An agent's own question that says "trust" is none of these.
 func trustDialogOf(s promptScreen) bool {
-	if s.TrustFolder != "" {
+	if s.TrustFolder != "" || isAgyFolderTrustMenu(s) {
 		return true
 	}
 	for _, text := range []string{s.Title, s.Question} {
