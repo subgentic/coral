@@ -25,7 +25,7 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         const qa = launched.agents.find(a => /QA/.test(a.name || a.display_name || '')) || launched.agents[1];
         const row = sid => `document.querySelector('#live-sessions-list [data-on-click="session-open"][data-session-id="${sid}"]')`;
         const sidebar = () => ev(`(() => { const main = []; for (const li of document.querySelectorAll('#live-sessions-list li')) { const sid = li.dataset.sessionId; if (sid) main.push(sid); } return { main, fold: !!document.querySelector('#live-sessions-list .archived-summary-row') }; })()`);
-        await ev(`import((window.__coralStatic || '/static/') + 'api.js').then(m => m.loadLiveSessions())`);
+        await ev(`window._coralLoadLiveSessions().then(() => true)`);
         await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
         await until(`!!${row(qa.session_id)}`, 'QA Engineer in the list');
         assert.ok((await sidebar()).main.includes(qa.session_id), 'QA Engineer is listed before it is archived');
