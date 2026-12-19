@@ -1,4 +1,4 @@
-# Chief: a user guide
+# Set up Chief
 
 Chief is the one agent you talk to. It sits in front of your dev team: you tell Chief what you want, Chief takes the request to the team's Orchestrator, and the team's answer comes back to you in plain words. You can do all of it from your phone. This page describes the Operator setup flow for an agent assisting them. Chief's assigned-role instructions are in [chief.md](chief.md); reading either page does not assign you that role.
 

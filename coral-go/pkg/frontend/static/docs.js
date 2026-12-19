@@ -307,7 +307,7 @@ function showDocsError(message, retry) {
 async function fetchDocsList() {
     try {
         const list = await apiFetch('/api/agent-docs');
-        docsList = Array.isArray(list) ? [{ name: 'coral-guide', title: 'Getting started with Coral', description: 'The illustrated guide to the Inbox, agents and teams.' }, ...list] : [];
+        docsList = Array.isArray(list) ? [{ name: 'coral-guide', title: 'Illustrated walkthrough', description: 'The illustrated guide to the Inbox, agents and teams.' }, ...list] : [];
         docsLoaded = Array.isArray(list);
         return Array.isArray(list);
     } catch (e) {
@@ -337,7 +337,7 @@ function renderDocNav() {
     const groups = docGroups();
     const shown = groups.filter(g => !isGroupFolded('docs', g.key)).flatMap(g => g.docs);
     const stop = shown.some(d => d.name === selectedDoc) ? selectedDoc : (shown[0] || {}).name;
-    // Two topics can share a title (chief.md and chief-guide.md are both "Chief"): the second says which page it is, so the buttons are not named alike (#19395).
+    // Include the subtitle in accessible names when a topic has one (#19395).
     const sameTitle = d => docsList.filter(x => titleOf(x) === titleOf(d)).length > 1;
     const row = d => `<li class="session-list-item${escapeAttr(selectedDoc === d.name ? ' active' : '')}"><button type="button" class="row-btn"${sameTitle(d) ? ` aria-label="${escapeAttr(titleOf(d) + (d.subtitle ? ', ' + d.subtitle : ', ' + d.name))}"` : ''} tabindex="${Number(d.name === stop ? 0 : -1)}"${selectedDoc === d.name ? ' aria-current="true"' : ''} data-on-click="doc-open" data-doc="${escapeAttr(d.name)}" data-on-keydown="doc-open-key"><span class="doc-nav-title">${esc(titleOf(d))}</span>${docsQuery && snippetOf(d) ? `<span class="doc-snippet">${esc(snippetOf(d))}</span>` : ''}</button></li>`; // under a hit that is in the topic's text: what matched (#10093)
     list.innerHTML = groups.map(g => groupHeaderHtml('docs', g.key, g.label, g.docs.length) + (isGroupFolded('docs', g.key) ? '' : g.docs.map(row).join(''))).join('')

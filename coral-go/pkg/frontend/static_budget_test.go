@@ -68,7 +68,9 @@ const (
 	// #27342: held-note clearance on the gathered base measures 9,919,088 bytes;
 	// add 64 KiB rounded under the standing policy (Orchestrator 2026-12-17).
 	// v2.1.51 gather (task #27689, standing OK for approved work, not the start-CSS cap): the merged picks put the tree at 11,039,538 bytes (53,042 over); plus 64 KiB.
-	staticBudget = 11_105_280
+	// #28013: nine current product screenshots in browser docs; measured tree
+	// 11,190,916 bytes plus 64 KiB, under the task's standing approval.
+	staticBudget = 11_256_832
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.

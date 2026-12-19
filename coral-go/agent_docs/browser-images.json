@@ -1,0 +1,78 @@
+{
+  "quickstart": [
+    {
+      "file": "current-quickstart.webp",
+      "alt": "An agent chat with a welcome-page request and its reply"
+    }
+  ],
+  "teams": [
+    {
+      "file": "current-teams.webp",
+      "alt": "Team Agents tab with two example members and Add agent"
+    }
+  ],
+  "board": [
+    {
+      "file": "current-board.webp",
+      "alt": "Team Board showing an example update and task history"
+    },
+    {
+      "file": "current-how-do-i.webp",
+      "alt": "Team Goals tab showing an outcome, Done when and task progress"
+    }
+  ],
+  "task-workflows": [
+    {
+      "file": "current-task-workflows.webp",
+      "alt": "Team Tasks tab with three queued welcome-page tasks"
+    }
+  ],
+  "artifacts": [
+    {
+      "file": "current-artifacts.webp",
+      "alt": "Team Artifacts with a Markdown review file linked to its task"
+    }
+  ],
+  "how-do-i": [
+    {
+      "file": "current-how-do-i.webp",
+      "alt": "Team Goals tab showing an outcome, Done when and task progress"
+    }
+  ],
+  "scheduled-jobs": [
+    {
+      "file": "current-scheduled-jobs.webp",
+      "alt": "Jobs library with daily, hourly and weekly example schedules"
+    }
+  ],
+  "resource-queue": [
+    {
+      "file": "current-resource-queue.webp",
+      "alt": "Resource queue with a held slot and a waiting reviewer"
+    }
+  ],
+  "settings-system": [
+    {
+      "file": "current-settings-system.webp",
+      "alt": "Settings Defaults with agent type and permission mode controls"
+    }
+  ],
+  "key-concepts": [
+    {
+      "file": "current-how-do-i.webp",
+      "alt": "Team Goals tab showing an outcome, Done when and task progress"
+    }
+  ],
+  "completion-review": [
+    {
+      "file": "current-artifacts.webp",
+      "alt": "Team Artifacts with a Markdown review file linked to its task"
+    }
+  ],
+  "jobs": [
+    {
+      "file": "current-scheduled-jobs.webp",
+      "alt": "Jobs library with daily, hourly and weekly example schedules"
+    }
+  ]
+}

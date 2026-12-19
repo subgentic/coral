@@ -30,18 +30,18 @@ const { setTheme } = require('./helpers/contrast');
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
             await Emulation.setTouchEmulationEnabled({ enabled: width === 390 });
             await go('README');
-            await waitFor(`!document.getElementById('docs-audience-note').hidden`, 'fallback reason', 10000);
+            await waitFor(`document.getElementById('docs-audience-note').hidden`, 'both audiences available', 10000);
             const geometry = await ev(`(() => { const box = s => { const r = document.querySelector(s).getBoundingClientRect(); return { top:r.top, bottom:r.bottom, left:r.left, right:r.right, width:r.width, height:r.height }; }; return { note:box('#docs-audience-note'), bar:box('#docs-content .phone-title-row, #docs-content h1'), copy:box('#docs-copy-agent-line'), article:box('#docs-content'), disabled:document.querySelector('#docs-audience input[value=person]').disabled, described:document.getElementById('docs-audience').getAttribute('aria-describedby') }; })()`);
-            check(geometry.disabled && geometry.described === 'docs-audience-note', 'disabled choice has a described reason', geometry);
+            check(!geometry.disabled && geometry.described === 'docs-audience-note', 'both audience choices remain available', geometry);
             if (width === 390) {
-                check(geometry.note.top >= geometry.bar.bottom && geometry.note.top - geometry.bar.bottom <= 12, 'fallback reason directly below title bar', geometry);
+                check(await ev(`document.getElementById('docs-audience-note').hidden`), 'no fallback note for shared reference text', geometry);
                 check(geometry.copy.top >= geometry.article.bottom, 'copy follows article', geometry);
                 const copyHelpOrder = await ev(`(() => { const article = document.getElementById('docs-content'), copy = document.getElementById('docs-copy-agent-line'), help = document.querySelector('.docs-toolbar-hint:not(#docs-audience-note)'); return { text:help.textContent, adjacent:copy.nextElementSibling === help, afterArticle:!!(article.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()`);
                 check(copyHelpOrder.adjacent && copyHelpOrder.afterArticle, 'Paste-to-agent help immediately follows Copy docs in DOM after article', copyHelpOrder);
 
                 await ev(`document.getElementById('docs-phone-back').focus({preventScroll:true}); true`);
                 await key('Tab', 'Tab', 9);
-                check(await ev(`document.activeElement?.matches('#docs-audience input[value=agent]')`), 'Tab goes from back to visible audience switch', await ev(`document.activeElement?.outerHTML`));
+                check(await ev(`document.activeElement?.matches('#docs-audience input[value=person]')`), 'Tab goes from back to visible audience switch', await ev(`document.activeElement?.outerHTML`));
                 await ev(`document.getElementById('docs-view').scrollTop=200; true`); await nextFrame(ev);
                 measurements.push(await ev(`(() => { const b=document.querySelector('#docs-content .phone-title-row').getBoundingClientRect(), f=document.getElementById('docs-audience').getBoundingClientRect(); return {scene:'sticky',barTop:b.top,switchTop:f.top,switchBottom:f.bottom,barBottom:b.bottom}; })()`));
                 await ev(`document.getElementById('docs-view').scrollTop=0; true`);

@@ -33,8 +33,8 @@ func TestPersonDocsDoNotChangeAgentDocs(t *testing.T) {
 	}{
 		{"/api/agent-docs/quickstart", 200, "# Agent guide\n\nAgent commands."},
 		{"/api/agent-docs/quickstart?audience=agent", 200, "# Agent guide\n\nAgent commands."},
-		{"/api/agent-docs/quickstart?audience=person", 200, "# Person guide\n\nYour agents."},
-		{"/api/agent-docs/only-agent?audience=person", 404, ""},
+		{"/api/agent-docs/quickstart?audience=person", 200, "# Agent guide\n\nAgent commands."},
+		{"/api/agent-docs/only-agent?audience=person", 200, "# Agent only"},
 		{"/api/agent-docs/quickstart?audience=other", 400, ""},
 	} {
 		w := get(tc.url)
@@ -57,11 +57,50 @@ func TestPersonDocsDoNotChangeAgentDocs(t *testing.T) {
 		t.Fatalf("people must not add CLI topics: %+v", list)
 	}
 	for _, d := range list {
-		if d.HasPerson != (d.Name == "quickstart") {
+		if !d.HasPerson {
 			t.Fatalf("wrong availability: %+v", d)
 		}
 	}
 	if b := get("/api/agent-docs/all").Body.String(); b != "# Agent only\n\n---\n\n# Agent guide\n\nAgent commands." {
 		t.Fatalf("CLI all changed: %q", b)
+	}
+}
+
+// Browser pictures accompany the common text without reaching CLI readers.
+func TestDocsBrowserPicturesDoNotReachCLI(t *testing.T) {
+	h := NewAgentDocsHandler(fstest.MapFS{
+		"guide.md":              {Data: []byte("# Guide\n\nComplete instructions.")},
+		"browser-images.json":   {Data: []byte(`{"guide":[{"file":"guide.webp","alt":"The review screen"}]}`)},
+		"people/img/sizes.json": {Data: []byte(`{"guide.webp":{"width":1280,"height":800}}`)},
+	})
+	r := chi.NewRouter()
+	r.Get("/{name}", h.Get)
+	var browser string
+	for _, audience := range []string{"person", "agent", ""} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/guide?audience="+audience, nil))
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		var d struct {
+			Content string
+			Images  map[string]any
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &d); err != nil {
+			t.Fatal(err)
+		}
+		if audience == "" {
+			if d.Content != "# Guide\n\nComplete instructions." {
+				t.Fatal("CLI includes browser material", d.Content)
+			}
+			continue
+		}
+		if browser != "" && browser != d.Content {
+			t.Fatal("audiences differ")
+		}
+		browser = d.Content
+		if d.Images["guide.webp"] == nil || d.Content != "# Guide\n\nComplete instructions.\n\n![The review screen](img/guide.webp)\n" {
+			t.Fatal("browser screenshot missing", d)
+		}
 	}
 }
