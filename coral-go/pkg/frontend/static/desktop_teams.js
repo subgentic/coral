@@ -98,7 +98,7 @@ export function syncDesktopTeams(rows){
  const draw=(own,serverId)=>{
     const keys=new Set(own.map(sessionTeamKey)),solo=own.filter(s=>!sessionTeamKey(s)&&!s.archived);
     const withPins=serverId===undefined||serverId===LOCAL_SERVER;
-    const soloHtml=_renderGroups(solo,false,withPins,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="true">${CHEV_DOWN}</span>`);
+    const soloHtml=_renderGroups(solo,true,withPins,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="true">${CHEV_DOWN}</span>`);
     // Keep the list's current sort until a team order is saved. Only the menu needs team_order.js.
     const byKey=new Map([...teams].filter(([key])=>keys.has(key)));
     const entries=[...byKey].map(([key,t])=>[key,t.agents]);
