@@ -45,7 +45,7 @@ function paintTitle(words) {
     for (const t of document.querySelectorAll('.phone-bar-title')) {
         const bar = t.closest('.phone-bar');
         bar.classList.toggle('phone-inbox-bar', inbox);
-        if (bar.closest('#mobile-agent-list')) { if (!t.classList.contains('phone-teams-toggle')) t.textContent = 'Agents'; continue; }
+        if (bar.closest('#mobile-agent-list')) { t.textContent = 'Teams'; continue; }
         let txt = t.querySelector('.phone-bar-title-text');
         if (!txt) { txt = document.createElement('span'); txt.className = 'phone-bar-title-text'; t.replaceChildren(txt); }
         const title = inbox ? (pageHeading() || 'Inbox') : words;

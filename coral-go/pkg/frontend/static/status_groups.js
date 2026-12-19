@@ -148,7 +148,7 @@ export function withTaskLine(html, s) {
 }
 /** A pinned agent's row (task #23895): the shared row with a small pin mark after its name; it stays under the orchestrator whatever its status, so it has no status heading of its own. */
 const PIN_MARK = '<svg class="row-pin-mark" role="img" aria-label="Pinned" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><title>Pinned</title><path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg>';
-const pinMark = (html, s) => html.replace('<span class="session-name-spacer"></span>', () => `<button type="button" class="row-pin-action" data-on-click="agent-pin" data-session-id="${escapeAttr(s.session_id)}" aria-label="${escapeAttr('Unpin ' + (s.display_name || s.name))}" title="Unpin">${PIN_MARK}</button><span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
+export const pinMark = (html, s) => html.replace('<span class="session-name-spacer"></span>', () => `<button type="button" class="row-pin-action" data-on-click="agent-pin" data-session-id="${escapeAttr(s.session_id)}" aria-label="${escapeAttr('Unpin ' + (s.display_name || s.name))}" title="Unpin">${PIN_MARK}</button><span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 /** where: the team's name, so a heading says which team it is in ("On a task 2 in atlas-team"), as its Sleeping heading does (task #27817, beta report M6: two open teams read alike). */
 const subHead = (key, label, n, folded, where = '') => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"${where ? ` aria-label="${escapeAttr(label + ' ' + Number(n) + ' in ' + where)}"` : ''}><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
@@ -275,9 +275,7 @@ await Promise.all([loadStyles('agent_rows.css'), groupBy().task && groupByStyles
 mountSearchFit(); // the box is there before the first draw, and an empty list never draws one: its hint fits too (papercuts 13)
 
 // Desktop Teams loads with the list, outside the startup bundle.
-const loadDesktopTeams = () => { if (innerWidth >= 640) importOnce('./desktop_teams.js').then(redrawLiveList); };
-loadDesktopTeams();
-matchMedia('(min-width: 640px)').addEventListener('change', loadDesktopTeams);
+importOnce('./desktop_teams.js').then(redrawLiveList);
 
 export function renderTeams(rows) { return loadedModule('./desktop_teams.js')?.syncDesktopTeams(rows); }
 
