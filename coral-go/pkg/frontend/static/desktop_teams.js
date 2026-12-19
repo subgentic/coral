@@ -83,7 +83,7 @@ export function syncDesktopTeams(rows=shown){shown=rows;const panel=document.get
  const html=isGroupedByServer()?serversShown().map(e=>{const own=rows.filter(s=>sessionServer(s)===e.id),collapsed=_isServerCollapsed(e.id);return serverGroupHeaderHtml(e,own.length,collapsed,_openServerDetails.has(e.id))+(collapsed?'':draw(own));}).join(''):draw(rows);
  if(renderedHTML!==html){renderedHTML=html;const active=document.activeElement,focus=active&&list.contains(active)?['data-on-click','data-team','data-session-id','data-server','data-group'].filter(k=>active.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(active.getAttribute(k))}"]`).join(''):'';const team=b=>b.closest('.desktop-team-row')?.querySelector('[data-team]')?.dataset.team,menu=[...list.querySelectorAll('.desktop-team-tools .sidebar-kebab-menu')].find(m=>m.style.display!=='none'),openKey=menu&&team(menu),item=menu&&menu.contains(active)?active.textContent.trim():'';const back=loadedModule('./status_groups.js')?.hold(list);list.innerHTML=html;back?.();if(focus)list.querySelector(focus)?.focus({preventScroll:true});const btn=openKey&&[...list.querySelectorAll('.desktop-team-tools .sidebar-kebab-btn')].find(b=>team(b)===openKey);if(btn)Promise.resolve(window.toggleSidebarKebab?.(btn)).then(()=>{if(item)[...btn.nextElementSibling.querySelectorAll('.overflow-menu-item')].find(i=>i.textContent.trim()===item)?.focus({preventScroll:true});});}/* an open team menu stays open across the redraw, as an Agents view row's does (render.js, #10786) */syncHeader(state.currentSession);return true;}
 async function openPage(key,tab){await (await importOnce('./team_page.js')).openTeamPage(key,tab?{tab}:{});}
-export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTeamKey(s));current=t||null;const input=document.getElementById('command-input');if(!t){document.getElementById('desktop-team-needs')?.remove();if(input?.dataset.desktopTeamPlaceholder!==undefined){input.placeholder=input.dataset.desktopTeamPlaceholder;delete input.dataset.desktopTeamPlaceholder;}return;}const count=attention.get(t.key);let needs=document.getElementById('desktop-team-needs');if(count?.value){if(!needs){needs=document.createElement('button');needs.id='desktop-team-needs';needs.type='button';needs.setAttribute('data-on-click','desktop-team-needs');document.querySelector('#live-session-view .terminal-header')?.after(needs);}needs.textContent=`${count.value} ${count.value===1?'item':'items'} waiting on you${count.firstReviewName?' · '+count.firstReviewName:''} · Review ›`;}else needs?.remove();if(input){if(input.dataset.desktopTeamPlaceholder===undefined)input.dataset.desktopTeamPlaceholder=input.placeholder;input.placeholder=`Message ${t.name}…`;}}
+export function syncHeader(s){const t=s&&enabled()&&orch(s)&&teams.get(sessionTeamKey(s));current=t||null;const input=document.getElementById('command-input');if(!t){document.getElementById('desktop-team-needs')?.remove();if(input?.dataset.desktopTeamPlaceholder!==undefined){input.placeholder=input.dataset.desktopTeamPlaceholder;delete input.dataset.desktopTeamPlaceholder;}return;}const count=attention.get(t.key);let needs=document.getElementById('desktop-team-needs');if(count?.value){if(!needs){needs=document.createElement('button');needs.id='desktop-team-needs';needs.type='button';needs.setAttribute('data-on-click','desktop-team-needs');document.querySelector('#live-session-view .terminal-header')?.after(needs);}needs.dataset.team=t.key;needs.textContent=`${count.value} ${count.value===1?'item':'items'} waiting on you${count.firstReviewName?' · '+count.firstReviewName:''} · Review ›`;}else needs?.remove();if(input){if(input.dataset.desktopTeamPlaceholder===undefined)input.dataset.desktopTeamPlaceholder=input.placeholder;input.placeholder=`Message ${t.name}…`;}}
 registerActions({
     'desktop-teams-retry':()=>{activityFailed=false;syncDesktopTeams();},
     'desktop-team-view':el=>{browserLocal.set(KEY,el.dataset.desktopView);redrawLiveList();},
@@ -100,6 +100,16 @@ document.addEventListener('coral:team-sleep-changed', e => {
     if (key && teams.get(key)?.agents.every(s => s.sleeping)) folds.delete(key);
     if (enabled()) syncDesktopTeams();
 });
+// Task #28043: a question answered from Needs you (or anywhere this page reads), or a new one, counts the open Orchestrator's bar again at once from the Inbox's own rows,
+// not after its 30 s: the person approved a plan and the chat still said 1 item waiting on you.
+importOnce('./operator_asks.js').then(m => m.onOperatorAsksChanged(() => {
+    const ib = loadedModule('./inbox_sidebar.js');
+    if (!current || !ib || !enabled()) return;
+    const was = attention.get(current.key), now = ib.teamNeedsCount(current.key);
+    if (!was || was.value === now.value && was.firstReviewName === now.firstReviewName) return; // not counted yet: the first count (with its files) is refreshAttention's
+    attention.set(current.key, {...now, at: Date.now()});
+    syncHeader(state.currentSession);
+}), () => {});
 document.addEventListener('coral:team-needs-count', e => {
     const key = e.detail?.team;
     if (!teams.has(key)) return;
