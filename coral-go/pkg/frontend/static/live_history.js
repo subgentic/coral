@@ -221,7 +221,23 @@ async function rebuildHistory(container, session, server, ctrl, generation) {
     }
 }
 
-export async function refreshLiveHistory() {
+// Return callers share completion with the poll already reading this generation.
+// Otherwise the return indicator disappears while that slow read is still pending.
+let sharedRefresh = null;
+export function refreshLiveHistory() {
+    if (sharedRefresh?.generation === historyGeneration) return sharedRefresh.promise;
+    const entry = { generation: historyGeneration };
+    entry.promise = refreshHistory().finally(() => {
+        if (sharedRefresh === entry) sharedRefresh = null;
+        if (needsCatchUpRefresh && entry.generation === historyGeneration && agentViewVisible()) {
+            needsCatchUpRefresh = false;
+            return refreshLiveHistory();
+        }
+    });
+    sharedRefresh = entry;
+    return entry.promise;
+}
+async function refreshHistory() {
     if (!state.currentSession || state.currentSession.type !== "live") return;
     if (!platform.isNative && document.hidden) return;
 
@@ -343,10 +359,6 @@ export async function refreshLiveHistory() {
         }
         if (refreshInFlight === generation) {
             refreshInFlight = -1;
-            if (needsCatchUpRefresh && generation === historyGeneration && agentViewVisible()) {
-                needsCatchUpRefresh = false;
-                refreshLiveHistory();
-            }
         }
     }
 }
