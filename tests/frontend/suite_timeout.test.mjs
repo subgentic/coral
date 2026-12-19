@@ -19,7 +19,7 @@ try {
   assert.equal(suiteTimeoutS(tmp, 'late.test.js', 120), 120, 'only the first lines are read');
   assert.equal(suiteTimeoutS(tmp, 'missing.test.js', 120), 120, 'a missing file is the run\'s limit');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-for (const f of ['keyboard_census_desktop_browser.test.js', 'phone_targets_census_browser.test.js', 'contrast_census_desktop_browser.test.js', 'phone_targets_census_hub_browser.test.js']) {
+for (const f of ['keyboard_census_desktop_browser.test.js', 'keyboard_census_desktop_b_browser.test.js', 'phone_targets_census_browser.test.js', 'contrast_census_desktop_browser.test.js', 'phone_targets_census_hub_browser.test.js']) {
   assert.ok(suiteTimeoutS(here, f, 120) >= 300, `${f} asks for 300 s: a loaded machine takes longer than 120 s for it and that is not a failure`);
 }
 // A gate suite may not ask for more than a part can give (task #25342: a 6000 s sweep held cdp part 3/9 to its 50-minute job timeout twice): a suite over the cap is a manual one, marked with // cdp-manual:

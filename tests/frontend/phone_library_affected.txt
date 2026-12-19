@@ -98,6 +98,7 @@ jobs_screen_browser
 jobs_servers_long_text_browser
 jobs_turn_off_touch_browser
 keep_gap_pinned_browser
+keyboard_census_desktop_b_browser
 keyboard_census_desktop_browser
 keyboard_census_hub_browser
 keyboard_census_redraw_browser

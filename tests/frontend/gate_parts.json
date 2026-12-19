@@ -1378,6 +1378,7 @@
   "keyboard_agent_details_browser.test.js": 6,
   "keyboard_agent_list_browser.test.js": 12,
   "keyboard_board_rows_browser.test.js": 17,
+  "keyboard_census_desktop_b_browser.test.js": 3,
   "keyboard_census_desktop_browser.test.js": 18,
   "keyboard_census_hub_browser.test.js": 10,
   "keyboard_census_redraw_browser.test.js": 4,
