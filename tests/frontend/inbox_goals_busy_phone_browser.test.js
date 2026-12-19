@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const {connect} = require('./agent_view_harness');
 const {coralReady,framesJs} = require('./helpers/wait');
-const {loopMs,scaledBudget,busyVerdict} = require('./helpers/box_slowdown');
+const {loopMs,scaledBudget,startSampling,stopSampling,busyVerdict} = require('./helpers/box_slowdown');
 const BASE = require('./test_base').BASE;
 const MOCK = `(() => {
  const real=window.fetch.bind(window), goals=Array.from({length:312},(_,i)=>({id:i+1,board_id:'perf-team-'+i%8,title:'Performance goal '+(i+1),outcome:'A useful result for the person',state:'active',driver:'Orchestrator',updated_at:'2026-12-16T10:00:00Z',rollup:{done:1,active:1,blocked:1,queued:1}}));
@@ -37,18 +37,19 @@ const MOCK = `(() => {
  for(let run=1;run<=3;run++) {
  const loopBefore=await loopMs(ev); // the box's slowdown before and after the run, outside its window (task #27652)
  const begin=await ev(`performance.now()`), requests=await ev(`window.__goalPerf.requests.length`);
- await feed(20);
+ await startSampling(ev);await feed(20);
  await waitFor(`document.querySelectorAll('.goal-decision-head').length===312&&!document.querySelector('.goal-decision-tracker[aria-busy]')`,'busy refresh completes',30000);
+ const during=await stopSampling(ev); // the box while the run ran, a sample every 250 ms (task #27979)
  const data=await ev(`(()=>{const p=window.__goalPerf;return {long:p.long.filter(t=>t.start>=${begin}),reads:p.requests.slice(${requests}).filter(r=>r.path==='/api/goals').length,rows:document.querySelectorAll('.goal-decision-head').length};})()`);
  assert.ok(await ev(`window.__busyKeptRow.isConnected`),'an unchanged goal keeps its row during busy updates');
  assert.ok(data.reads>=4,'busy feed causes repeated paginated goals reads');
- const box=scaledBudget(200,(loopBefore+await loopMs(ev))/2);
- measurements.push({width,run,maxTask:Math.max(0,...data.long.map(t=>t.duration)),budget:box.budget,...data});
+ const box=scaledBudget(200,Math.max((loopBefore+await loopMs(ev))/2,during));
+ measurements.push({width,run,maxTask:Math.max(0,...data.long.map(t=>t.duration)),budget:box.budget,box,...data});
  console.log('BUSY_SAMPLE '+JSON.stringify({width,run,maxTask:measurements.at(-1).maxTask,reads:data.reads,rows:data.rows,box}));
  }
  }
  console.log('BUSY '+JSON.stringify(measurements));
  const verdict=busyVerdict(measurements); // the median run, and no run over twice its budget: one run's task stretched by a box burst is not the page (task #27979)
- assert.ok(verdict.ok,`Goals rendering never blocks over 200ms in the median run (scaled by the box's measured slowdown, 1x to 2x), and no run over twice its budget: ${JSON.stringify({median:verdict.median,runs:measurements.map(r=>({maxTask:r.maxTask,budget:r.budget}))})}`);
+ assert.ok(verdict.ok,`Goals rendering never blocks over 200ms in the median run (scaled by the box's measured slowdown, 1x to 2x), and no run over twice its budget: ${JSON.stringify({median:verdict.median,runs:measurements.map(r=>({maxTask:r.maxTask,budget:r.budget,box:r.box}))})}`);
  }finally{await Emulation.setCPUThrottlingRate({rate:1});await client.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
