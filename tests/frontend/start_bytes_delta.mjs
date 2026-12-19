@@ -105,7 +105,8 @@ export const ACCEPTED_START_CSS = 106343;
 // release/v2153 into main (v2.1.54 folds into v2.1.53, Orchestrator 2026-12-19 17:50Z: add only what release-only start bytes need): main cf3a69de89 401131 -> merge 401496 (+365: #27836's +21 and the release-only picks' start-path JS; release/v2153 7a08464577 measured 400881 over v2.1.52's 399929), go1.26.11 on go-pool; start CSS 105560 unchanged from main.
 // Task #28049 (thinking level tooltip): Orchestrator approved +63 gz start JS (2026-12-19 18:55Z); main 401496 -> 401559 (go1.26.11), start CSS unchanged.
 // Task #28175 (go gate red fix): Orchestrator approved +23 gz start JS (2026-12-19); main 401559 -> 401582 (go1.26.11), start CSS unchanged.
-export const ACCEPTED_START_APP = 401582;
+// Task #28174 (go gate red fix): Orchestrator approved +131 gz start JS (2026-12-19); main 401582 -> 401713 (go1.26.11), start CSS unchanged.
+export const ACCEPTED_START_APP = 401713;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
