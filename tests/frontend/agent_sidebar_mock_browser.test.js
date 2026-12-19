@@ -16,7 +16,7 @@ const { setTheme } = require('./helpers/contrast');
  const ROSTER = [
   ['Orchestrator', null, 'work', 20], ['Frontend Dev', T(412, 'Guest checkout: address form'), 'idle', 540], ['Designer', T(413, 'One-page layout at 390, with the address step folded in'), 'work', 10],
   ['Writer', T(408, 'Copy for the guest path: first-time buyer words'), 'work', 15], ['QA', T(409, 'Test plan: 12 checks for the one-page checkout'), 'need', 480],
-  ['Frontend Dev 2', T(414, 'Payment step: saved cards', 'pending'), 'work', 5], ['Backend Dev', T(415, 'Order confirmation email', 'pending'), 'work', 8], ['Frontend Dev 3', T(431, 'Spring sale: banner for the first send'), 'work', 12],
+  ['Frontend Dev 2', T(414, 'Payment step: saved cards', 'pending'), 'idle', 5], ['Backend Dev', T(415, 'Order confirmation email', 'pending'), 'work', 8], ['Frontend Dev 3', T(431, 'Spring sale: banner for the first send'), 'work', 12],
   ['Reviewer', null, 'idle', 480], ['Data Analyst', null, 'idle', 780], ['Copy Editor', null, 'sleep', 240], ['Terminal 2', null, 'idle', 86400], // a plain terminal never sleeps (task #25710): asleep, its shell would be gone, a row with Restart and Remove that is counted like any gone agent
  ];
  try {
@@ -45,6 +45,8 @@ const { setTheme } = require('./helpers/contrast');
    // 2. the task line: #N is the one link, the title is not; no state pill in a row
    const tline = await ev(`(() => { const t = ${R('Frontend Dev')}.querySelector('.session-task-line'), a = t.querySelector('.task-id-link'); return { text: t.textContent, link: a && a.textContent, role: a && a.getAttribute('role'), links: t.querySelectorAll('[role=link], a').length, pills: document.querySelectorAll('${root} .session-group-item .session-state-pill').length }; })()`);
    assert.deepEqual(tline, { text: '#412Guest checkout: address form', link: '#412', role: 'link', links: 1, pills: 0 }, `${width}: the task line ` + JSON.stringify(tline));
+   // #27972: Backend Dev is working with a task still pending; the live state wins.
+   assert.equal(await ev(`!!${R('Backend Dev')}.querySelector('.status-queued')`), false, `${width}: a working agent is not labelled queued`);
    // 3. queued: a tag at the right, after the name's spacer and before the time; on the phone's card (the cards the Operator approved in task #24650, built in task #24652)
    // it is a tag at the end of the task line, the name row's one hidden (phone_agents_cards_browser checks the card the same way)
    if (!mobile) assert.equal(await ev(`(() => { const r = ${R('Frontend Dev 2')}, q = r.querySelector('.status-queued'), t = r.querySelector('.session-time'); return q.textContent + ':' + (q.getBoundingClientRect().right <= t.getBoundingClientRect().left) + ':' + (q.getBoundingClientRect().left > r.querySelector('.session-label').getBoundingClientRect().right); })()`), 'queued:true:true', `${width}: "queued" sits at the right, before the time`);

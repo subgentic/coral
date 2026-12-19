@@ -51,6 +51,7 @@ func readCodexTurnEventIncremental(path string, state *codexTurnCache) (string, 
 	scanTranscriptAppend(path, &state.transcriptReadState, func() {
 		state.event, state.at, state.active, state.activity, state.model, state.effort = "", time.Time{}, false, false, "", ""
 		state.failed, state.errorClass = false, ""
+		state.assistantMessage, state.question = "", ""
 		state.calls = codexCallTracker{}
 		state.approvalPolicy, state.approvalsReviewer = "", ""
 		state.liveApproval, state.liveSandbox = "", ""
@@ -70,8 +71,9 @@ func updateCodexTurnState(state *codexTurnCache, line []byte) {
 		Timestamp string `json:"timestamp"`
 		Type      string `json:"type"`
 		Payload   struct {
-			Type    string `json:"type"`
-			Message string `json:"message"`
+			Type             string `json:"type"`
+			Message          string `json:"message"`
+			LastAgentMessage string `json:"last_agent_message"`
 		} `json:"payload"`
 	}
 	if json.Unmarshal(line, &entry) == nil && entry.Type == "event_msg" {
@@ -79,16 +81,27 @@ func updateCodexTurnState(state *codexTurnCache, line []byte) {
 		switch entry.Payload.Type {
 		case "task_started", "user_message":
 			kind, state.active = "prompt_submit", true
+			state.assistantMessage, state.question = "", ""
 			state.failed, state.errorClass = false, ""
+		case "agent_message":
+			state.assistantMessage = codexFinalQuestion(entry.Payload.Message)
 		case "task_complete":
+			if entry.Payload.LastAgentMessage != "" {
+				state.assistantMessage = codexFinalQuestion(entry.Payload.LastAgentMessage)
+			}
+			if !state.failed {
+				state.question = codexFinalQuestion(state.assistantMessage)
+			}
 			kind, state.active = "stop", false // after an error in the same turn the turn stays failed
 		case "turn_aborted":
 			kind, state.active = "session_reset", false
+			state.assistantMessage, state.question = "", ""
 			state.failed, state.errorClass = false, ""
 		case "error":
 			// The turn ended on an error (a provider's, the context, a limit; task #26726): Codex may write no task_complete and fire no Stop after it, so this is the turn's end. Only its class is
 			// kept, never the text. A stream_error is a retry Codex is still making, not an end.
 			kind, state.active = "stop", false
+			state.assistantMessage, state.question = "", ""
 			state.failed, state.errorClass = true, sessionstate.ClassifyError(entry.Payload.Message)
 			if state.errorClass == "" {
 				state.errorClass = sessionstate.ErrorOther
@@ -281,4 +294,30 @@ func (r *SessionReader) ReadAgyAPIError(sessionID, workingDir string) (string, b
 	}
 	readAgyTurnEventIncremental(c.path, &c.agyState)
 	return c.agyState.apiErr, c.agyState.apiErr != ""
+}
+
+// CodexFinalQuestion reads only the completed turn cached by ReadCodexTurn. It
+// never interprets tool output, quoted examples, or an in-progress message.
+func (r *SessionReader) CodexFinalQuestion(sessionID string) (string, time.Time) {
+	c := r.getOrCreateSessionCache(sessionID)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.codexState.question, c.codexState.at
+}
+
+// Keep this fallback conservative: a final paragraph must directly ask the
+// person for approval or an answer. A generic completed answer is only idle.
+func codexFinalQuestion(message string) string {
+	paragraphs := strings.Split(strings.TrimSpace(message), "\n\n")
+	last := strings.TrimSpace(paragraphs[len(paragraphs)-1])
+	if len(last) == 0 || len(last) > 1000 || strings.ContainsAny(last, "`\n") {
+		return ""
+	}
+	lower := strings.ToLower(last)
+	for _, prefix := range []string{"please approve this plan", "please approve the plan", "please confirm", "please choose", "could you confirm", "would you like me to", "which option would you", "i’m still waiting for your approval", "i'm still waiting for your approval"} {
+		if strings.HasPrefix(lower, prefix) {
+			return last
+		}
+	}
+	return ""
 }

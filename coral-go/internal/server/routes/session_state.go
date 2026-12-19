@@ -58,6 +58,7 @@ func (h *SessionsHandler) applyTranscriptState(input *SessionStateInput, events 
 			markTurnFailed(input, atTime, class)
 		}
 		h.applyCodexCompletedPermission(input, sessionID, workingDir)
+		h.applyCodexFinalQuestion(input, sessionID)
 	case at.Pi:
 		// Pi fires no hook: its session file says a turn is going on (a prompt, a tool call, a tool result) or ended (stop, error), like Codex's rollout (#11091).
 		kind, atTime, activity := h.jsonl.ReadPiTurn(sessionID, workingDir)
@@ -168,4 +169,24 @@ func turnOpenIn(events []sessionstate.Event) bool {
 		return true
 	}
 	return false
+}
+
+// A completed Codex reply can explicitly ask the person without firing a
+// request hook. This display fallback never resolves or replaces a native
+// permission request. Newer hooks or a new rollout turn outrank it.
+func (h *SessionsHandler) applyCodexFinalQuestion(input *SessionStateInput, sessionID string) {
+	summary, at := h.jsonl.CodexFinalQuestion(sessionID)
+	state := DeriveSessionState(*input)
+	if summary == "" || at.IsZero() || state.NeedsInput || state.LastTurnFailed || state.Gone {
+		return
+	}
+	for _, event := range input.Events {
+		// A Stop hook can arrive just after task_complete for the same turn.
+		// It confirms completion; a newer prompt/tool/reset must still win.
+		sameStop := event.Type == "stop" && !event.Failed && !event.At.After(at.Add(2*time.Second))
+		if event.At.After(at) && !sameStop {
+			return
+		}
+	}
+	input.ReplyQuestion, input.ReplyQuestionAt = summary, at
 }
