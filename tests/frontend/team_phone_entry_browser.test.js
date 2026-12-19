@@ -17,8 +17,11 @@ const { coralReady } = require('./helpers/wait');
         assert.equal((await api('POST', `/api/board/${board}/subscribe`, { subscriber_id: 'orch', job_title: 'Orchestrator', session_name: board })).status, 200);
         const g = await api('POST', `/api/board/${board}/goals`, { subscriber_id: 'Operator', title: 'A goal', outcome: 'One goal', done_when: 'Done' }); assert.equal(g.status, 201);
         assert.equal((await api('PATCH', `/api/board/${board}/goals/${g.body.id}`, { subscriber_id: 'Operator', state: 'active' })).status, 200);
-        // the person is in the Inbox's Needs you, then goes into the team on its Board tab (the far right of the strip)
-        await ev(`import(${S} + 'nav.js').then(async n => { const r = await import(${S} + 'routes.js'); await n.go(r.parse('/inbox/needs')); await n.go(r.parse('/team/${board}/messages')); return true; })`);
+        // the person is in the Inbox's Needs you, then goes into the team on its Board tab (its path word is board; /messages does not parse, so the route went nowhere)
+        await ev(`import(${S} + 'nav.js').then(async n => { const r = await import(${S} + 'routes.js'); await n.go(r.parse('/inbox/needs')); return true; })`);
+        // wait for the Inbox to be drawn: a team route that lands while the switch to the Inbox is still in flight is dropped (applyTeamRoute's stillHere), which a loaded machine hid (task #27869)
+        await waitFor(`location.pathname === '/inbox/needs' && /Needs you/.test(document.body.innerText)`, 'the Inbox drawn', 10000);
+        await ev(`import(${S} + 'nav.js').then(async n => { const r = await import(${S} + 'routes.js'); await n.go(r.parse('/team/${board}/board')); return true; })`);
         await waitFor(`!!document.getElementById('team-tabs') && document.getElementById('team-tabs').getClientRects().length > 0 && document.getElementById('team-tab-messages').getAttribute('aria-selected') === 'true'`, 'the team page on Board', 15000);
         // the bar's arrow goes back to where the person came from
         await ev(`document.getElementById('team-page-bar-back').click(); true`);
