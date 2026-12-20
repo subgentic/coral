@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const { TOUCH_AREA } = require('./helpers/touch_area');
 const fs = require('node:fs');
-const { framesJs } = require('./helpers/wait');
+const { framesJs, coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -19,7 +19,7 @@ const { connect } = require('./agent_view_harness');
   for (const [width, mobile, listId, barId] of [[390, true, 'mobile-agent-list', 'mobile-agent-list-bar']]) {
    await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile });
    await Emulation.setTouchEmulationEnabled({ enabled: mobile, maxTouchPoints: 5 });
-   await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+   await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveListLoaded', 'settings');
    await ev(`localStorage.clear(); localStorage.removeItem('coral-agent-grouping'); true`); // helpers/team_grouping.js seeds the old Team choice into a harness page: this suite meets the defaults
    // The scene is also what the mock answers, so a late read of the live list cannot undo it.
    const scene = () => ev(`(() => {
@@ -56,7 +56,7 @@ const { connect } = require('./agent_view_harness');
    assert.ok(onTask.includes('Security')&&!onTask.includes('Backend Dev'),'task membership follows reassignment');
    for(const saved of [false,true]) {
     await ev(`localStorage.setItem('coral-group-computer','${saved}');localStorage.setItem('coral-group-team','${saved}');localStorage.setItem('coral-group-task','${saved}');true`);
-    await Page.navigate({url:process.env.CORAL_TEST_URL+'/'});await Page.loadEventFired();await install();await scene();
+    await Page.navigate({url:process.env.CORAL_TEST_URL+'/'});await Page.loadEventFired();await install();await coralReady(ev, 'startup', 'liveListLoaded', 'settings');await scene();
     await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
     assert.equal(await ev(`document.querySelectorAll('${root} .desktop-team-row').length`),2,'saved grouping preferences cannot flatten or remove Teams');
     assert.equal(await ev(`[...document.querySelectorAll('${root} fieldset[data-group-by]')].filter(e=>e.getClientRects().length).length`),0,'removed grouping pills remain absent across reload');

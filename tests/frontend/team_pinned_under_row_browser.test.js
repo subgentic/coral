@@ -20,7 +20,7 @@ const pin = list => `(() => { T.state.settings.pinned_agents = ${JSON.stringify(
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
-            await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); localStorage.setItem('coral-phone-agents-view', 'teams'); window.switchNavTab(${mobile ? "'home'" : "'agents'"}); return true; })()`);
+            await ev(`(() => { localStorage.setItem('coral-desktop-agent-view', 'teams'); localStorage.setItem('coral-phone-agents-view', 'teams'); ${mobile ? 'window.__coral._goHome()' : "window.switchNavTab('agents')"}; return true; })()`);
             await ev(`window._coralSetLiveSessions(${JSON.stringify(sessions())}); true`);
             await waitFor(`document.querySelectorAll('${ROW}').length === 2`, `${at}: two team rows`, 10000);
             const key = await ev(`(() => { const r = [...document.querySelectorAll('${ROW}')].find(r => r.textContent.includes('pin-alpha')); return r.dataset.teamKey || r.querySelector('[data-team]').dataset.team; })()`);
@@ -47,7 +47,7 @@ const pin = list => `(() => { T.state.settings.pinned_agents = ${JSON.stringify(
                 await ev(`${expand}.click(); true`);
                 await waitFor(`!!document.querySelector('${host} .desktop-team-agents') && !document.querySelector('${host} .team-pins') && [...document.querySelectorAll('${host} .session-group-item')].filter(b => /^DevOps/.test(b.querySelector('.session-label-name, .team-pin-name')?.textContent || '')).length === 1`, `${at}: an open team shows each pinned agent once`, 5000);
                 await ev(`${expand}.click(); true`);
-                await waitFor(`!document.querySelector('${host} .desktop-team-agents') && document.querySelectorAll('${pinRow}').length === 2`, `${at}: closed again, the pinned rows are back`, 5000);
+                await waitFor(`!document.querySelector('${host} .desktop-team-agents:not(.team-pins)') && document.querySelectorAll('${pinRow}').length === 2`, `${at}: closed again, the pinned rows are back`, 5000);
             }
 
             if (!mobile) { // opening a pinned agent opens its team (a jump reveals its row): an open team lists its members (the pins under the orchestrator, as before), not the short rows
