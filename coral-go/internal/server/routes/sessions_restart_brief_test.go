@@ -8,11 +8,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -76,4 +78,83 @@ func TestRestartBriefTextIsOneLineOfTheTitleAndCut(t *testing.T) {
 	assert.Equal(t, "p\n\nb", withRestartBrief("p\n", "b"))
 	assert.Equal(t, "b", withRestartBrief("", "b"))
 	assert.Equal(t, "p", withRestartBrief("p", ""))
+}
+
+// #28325: a parked in_progress task is set aside, not "in the middle of" work. On restart, a parked
+// task must not trigger the [Coral restart] "in the middle of it" nudge (nor the task current nudge),
+// while an unparked in_progress task still does.
+func TestARestartedAgentSkipsParkedTasksInRestartNudge(t *testing.T) {
+	t.Run("only parked in_progress task omits nudge", func(t *testing.T) {
+		_, h, term, _ := setupSessionsTestServer(t)
+		ctx := context.Background()
+		const boardName = "tip-team"
+		const display = "Orchestrator"
+		role := naming.SubscriberID(display, "claude")
+		_, err := h.bs.Subscribe(ctx, boardName, role, role, "claude-parked-0001", nil, "mentions", false)
+		require.NoError(t, err)
+
+		parkedTask, err := h.bs.CreateTask(ctx, boardName, "Waiting on coral-hub", "body", "medium", "Operator", role)
+		require.NoError(t, err)
+		_, err = h.bs.ClaimTask(ctx, boardName, role, parkedTask.ID)
+		require.NoError(t, err)
+		_, err = h.bs.ParkTask(ctx, boardName, parkedTask.ID, "waiting on coral-hub", time.Time{})
+		require.NoError(t, err)
+
+		text := restartedLaunchText(t, h, term, "parked-0001", boardName, display)
+		assert.NotContains(t, text, "[Coral restart]", "a parked task must not emit the in-the-middle-of restart brief")
+		assert.NotContains(t, text, "in the middle of", "must not claim agent was in the middle of a parked task")
+		assert.NotContains(t, text, "coral-board task current", "no active unparked in_progress task to show via task current")
+		assert.Contains(t, text, "(parked)", "parked task is shown as parked, not in progress")
+	})
+
+	t.Run("unparked in_progress task is still surfaced alongside parked task", func(t *testing.T) {
+		_, h, term, _ := setupSessionsTestServer(t)
+		ctx := context.Background()
+		const boardName = "tip-team"
+		const display = "Orchestrator"
+		role := naming.SubscriberID(display, "claude")
+		_, err := h.bs.Subscribe(ctx, boardName, role, role, "claude-parked-0002", nil, "mentions", false)
+		require.NoError(t, err)
+
+		parkedTask, err := h.bs.CreateTask(ctx, boardName, "Waiting on coral-hub", "body", "medium", "Operator", role)
+		require.NoError(t, err)
+		_, err = h.bs.ClaimTask(ctx, boardName, role, parkedTask.ID)
+		require.NoError(t, err)
+		_, err = h.bs.ParkTask(ctx, boardName, parkedTask.ID, "waiting on coral-hub", time.Time{})
+		require.NoError(t, err)
+
+		activeTask, err := h.bs.CreateTask(ctx, boardName, "Ship active fix", "body", "high", "Operator", role)
+		require.NoError(t, err)
+		_, err = h.bs.ClaimTask(ctx, boardName, role, activeTask.ID)
+		require.NoError(t, err)
+		// Also park a newer task AFTER claiming activeTask so the parked task has a higher ID and newer claimed_at:
+		// claim activeTask -> park -> claim newerParked -> park newerParked -> unpark activeTask.
+		_, err = h.bs.ParkTask(ctx, boardName, activeTask.ID, "brief pause", time.Time{})
+		require.NoError(t, err)
+		newerParked, err := h.bs.CreateTask(ctx, boardName, "Newer parked wait", "body", "medium", "Operator", role)
+		require.NoError(t, err)
+		_, err = h.bs.ClaimTask(ctx, boardName, role, newerParked.ID)
+		require.NoError(t, err)
+		_, _, err = h.bs.ParkTaskForce(ctx, boardName, newerParked.ID, "waiting on upstream", time.Time{}, true)
+		require.NoError(t, err)
+		_, err = h.bs.UnparkTask(ctx, boardName, activeTask.ID)
+		require.NoError(t, err)
+
+		text := restartedLaunchText(t, h, term, "parked-0002", boardName, display)
+		assert.Contains(t, text, "[Coral restart]")
+		assert.Contains(t, text, "Before the restart you had claimed Task #"+itoa(activeTask.ID)+" and were in the middle of it: Ship active fix")
+		assert.NotContains(t, text, "Before the restart you had claimed Task #"+itoa(parkedTask.ID))
+		assert.NotContains(t, text, "Before the restart you had claimed Task #"+itoa(newerParked.ID))
+		assert.Contains(t, text, "coral-board task current")
+		assert.Contains(t, text, "Newer parked wait (parked)")
+	})
+
+	t.Run("restartBriefText direct checks", func(t *testing.T) {
+		reason := "waiting on coral-hub"
+		empty := "   "
+		past := time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
+		assert.Equal(t, "", restartBriefText(&board.Task{ID: 1, Title: "Parked", Status: "in_progress", ParkedReason: &reason}, "/w"))
+		assert.Contains(t, restartBriefText(&board.Task{ID: 2, Title: "EmptyReason", Status: "in_progress", ParkedReason: &empty}, "/w"), "Task #2")
+		assert.Contains(t, restartBriefText(&board.Task{ID: 3, Title: "LapsedPark", Status: "in_progress", ParkedReason: &reason, ParkedUntil: &past}, "/w"), "Task #3")
+	})
 }

@@ -106,6 +106,7 @@ func TestTheOtherReadersOfInProgressIgnoreAParkedTask(t *testing.T) {
 	ids, err := s.InProgressTaskIDsOf(ctx, "team", "Worker")
 	require.NoError(t, err)
 	assert.Empty(t, ids)
+	assert.Nil(t, s.ActiveTaskForSubscriber(ctx, "team", "Worker"), "a parked task is not the subscriber's active task")
 
 	// park, claim another: the one task in hand is the second
 	_, err = s.ClaimTask(ctx, "team", "Worker", second.ID)
@@ -113,6 +114,9 @@ func TestTheOtherReadersOfInProgressIgnoreAParkedTask(t *testing.T) {
 	ids, err = s.InProgressTaskIDsOf(ctx, "team", "Worker")
 	require.NoError(t, err)
 	assert.Equal(t, []int64{second.ID}, ids, "an upload links to the second task, not to nothing")
+	active := s.ActiveTaskForSubscriber(ctx, "team", "Worker")
+	require.NotNil(t, active)
+	assert.Equal(t, second.ID, active.ID, "active task skips the parked one and returns the unparked task")
 	busy, _ = s.HasActiveTaskForAssignee(ctx, "team", "Worker", 0)
 	assert.True(t, busy)
 	assert.Nil(t, s.FindIdleSubscriber(ctx, "team", nil), "busy with the second")

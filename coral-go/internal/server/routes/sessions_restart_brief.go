@@ -4,16 +4,26 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/naming"
 )
 
+// isTaskParked reports whether t is currently parked with a non-empty reason (#28325).
+func isTaskParked(t *board.Task, now time.Time) bool {
+	if t == nil || t.ParkedReason == nil || strings.TrimSpace(*t.ParkedReason) == "" {
+		return false
+	}
+	return t.Parked(now)
+}
+
 // restartBriefText is what a restarted agent is told about the work it held (#16893). A restart is a fresh conversation: the board still has the task the agent had claimed, but the agent
 // knows nothing of it, and said it had no task while its chat still showed the history. The brief names the task it was in the middle of, and points it at the board and its folder.
+// Parked tasks are excluded (#28325): they are set aside, not work the agent was in the middle of.
 // It rides in the launch prompt only; the stored prompt (the one the next restart starts from) is not changed.
 func restartBriefText(task *board.Task, folder string) string {
-	if task == nil {
+	if task == nil || isTaskParked(task, time.Now().UTC()) {
 		return ""
 	}
 	title := strings.Join(strings.Fields(task.Title), " ")
