@@ -16,7 +16,7 @@ const { alone } = require('./helpers/bundle_files'); // modules merged into one 
         await Page.enable();
         const views = [
             ['teams', 1280, 900, false, `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '#live-sessions-list .desktop-team-row'],
-            ['list', 390, 844, true, `[...document.querySelectorAll('#mobile-session-list li.session-board-card')].filter(li => !li.closest('.board-card-agents')).map(li => li.querySelector('.board-card-header').dataset.groupName)`, '#mobile-session-list li.session-board-card'],
+            ['phone-teams', 390, 844, true, `[...document.querySelectorAll('#mobile-session-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '#mobile-session-list .desktop-team-row'],
         ];
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         for (const [mode, width, height, mobile, names, rowSel] of views) {
@@ -47,7 +47,7 @@ const { alone } = require('./helpers/bundle_files'); // modules merged into one 
             const all = await draw('');
             check(all.includes('beta') && all.includes('alpha'), mode + ': first draw, Show asleep teams on: the asleep team is already listed: ' + JSON.stringify(all));
             await ev(`localStorage.removeItem('coral-teams-show-all'); true`);
-            check(mode !== 'teams' || held.length > 0, mode + ': active_teams.js was held, so only the first draw was looked at');
+            check(held.length > 0, mode + ': active_teams.js was held, so only the first draw was looked at');
             hold = false; for (const id of held) await Fetch.continueRequest({ requestId: id }).catch(() => {});
             await Fetch.disable();
             await Page.removeScriptToEvaluateOnNewDocument({ identifier: added.identifier });

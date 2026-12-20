@@ -15,7 +15,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
-        for (const [width, teams] of [[1280, true], [390, false]]) {
+        for (const [width, teams] of [[1280, true], [390, true]]) {
             const mobile = width === 390;
             const tag = (teams ? 'teams' : 'agents') + '-' + width;
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile });
@@ -64,10 +64,10 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             console.log(tag, JSON.stringify({ rest, hover, focus: focused.focus }));
             if (!hover.hover || hover.bg !== 'rgba(0, 0, 0, 0)' || hover.shadow !== 'none' || rest.color === hover.color) problems.push(tag + ' hover should only brighten the icon');
             if (!focused.focus || focused.bg !== 'rgba(0, 0, 0, 0)') problems.push(tag + ' keyboard focus needs a ring without fill'); // the Teams fold is a real control again (QA2 on task #27802): it folds by keyboard
-            if (!teams && (hover.hit.w < 43.5 || hover.hit.h < 43.5)) problems.push(tag + ' target smaller than 44px');
+            if (mobile && (hover.hit.w < 43.5 || hover.hit.h < 43.5)) problems.push(tag + ' target smaller than 44px');
             // Task #26605's two-button row (88 px, re-applied by task #26809): the fold's 44 px target ends at the row's edge and its › sits 6 px in from the target's left, beside the menu's ⋯, so the glyph's middle is 31 px from the edge.
             if (teams) { // the menu's ⋯ beside it: the same glyph-only hover (QA2 on task #26809)
-                const kebab = `document.querySelector('.desktop-team-tools .group-kebab-btn')`;
+                const kebab = `[...document.querySelectorAll('.desktop-team-tools .sidebar-kebab-btn')].find(b=>b.getClientRects().length)`;
                 const kLook = () => ev(`(() => { const k = ${kebab}, s = getComputedStyle(k), r = k.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bg: s.backgroundColor, color: s.color, hover: k.matches(':hover') }; })()`);
                 const kRest = await kLook(); await mouse(kRest.x, kRest.y); await ev(framesJs(5)); const kHover = await kLook();
                 console.log(tag + ' menu', JSON.stringify({ kRest, kHover }));
