@@ -35,7 +35,8 @@ const { framesJs } = require('./helpers/wait');
             for (const [team, task] of [[true,false],[true,true],[false,false]]) {
                 await draw(team, task);
                 const hs = await heads();
-                assert.deepEqual(hs.find(x=>x[0]==='No task'), ['No task',2], `${w}: awake and Ended rows count as two with saved Team=${team}, Task=${task}: ${JSON.stringify(hs)}`);
+                assert.equal(await ev(`document.querySelectorAll('${list} .session-group-item').length`),2, `${w}: exactly the awake and Ended rows are visible`);
+                if (task) assert.deepEqual(hs.find(x=>x[0]==='No task'), ['No task',2], `${w}: task heading counts the two visible rows: ${JSON.stringify(hs)}`);
                 assert.match(await fold(), /^Sleeping 4$/, `${w}: sleeping disclosure counts four separately`);
                 assert.equal(await ev(`document.querySelectorAll('${list} .desktop-team-row').length`),1, `${w}: saved grouping cannot remove the team`);
             }
@@ -61,8 +62,7 @@ const { framesJs } = require('./helpers/wait');
             if (mobile) {
                 await waitFor(`!!document.querySelector('${list} .desktop-team-fold[data-team="@srv-b/remote-count"]')`, 'remote team retains its computer scope');
                 await ev(`document.querySelector('${list} .desktop-team-fold[data-team="@srv-b/remote-count"]').click();true`);
-                const hs=await heads();
-                assert.deepEqual(hs.find(x=>x[0]==='No task'),['No task',2], 'phone: remote awake and Ended rows count as two');
+                assert.equal(await ev(`document.querySelectorAll('${list} .desktop-team-row .session-group-item').length`),2, 'phone: remote awake and Ended rows count as two');
                 assert.match(await fold(),/^Sleeping 4$/, 'phone: four remote sleepers keep their own count');
                 assert.equal(await ev(`document.querySelectorAll('${list} li.server-group-header').length`),0,'phone: saved Computer grouping cannot create headers');
             } else {
