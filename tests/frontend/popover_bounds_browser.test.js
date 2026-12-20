@@ -92,7 +92,7 @@ const SERVERS = [
                     await waitFor(`!!document.querySelector('#servers-tab-body .servers-page[data-id="${sv.id}"]')`, 'computer page',6000);
                     const page=await ev(`(() => {const p=document.querySelector('#servers-tab-body .servers-page'),n=p.querySelector('.servers-page-name'),r=n.getBoundingClientRect(),mk=p.querySelector('.server-update-badge');return {name:n.textContent,inside:r.left>=0&&r.right<=innerWidth+1,overflow:document.documentElement.scrollWidth-innerWidth,update:mk?.textContent,controls:[...p.querySelectorAll('.computer-start-btn')].map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,w:r.width,disabled:b.disabled};})};})()`);
                     assert.ok(page.name.includes(sv.label),'phone full Computer name');assert.ok(page.inside,'phone name inside viewport');assert.equal(page.overflow,0,'phone Computers no overflow');
-                    assert.equal(page.controls.length,3);assert.ok(page.controls.every(b=>b.left>=0&&b.right<=390&&b.w>0),'phone Computer actions fit');
+                    assert.equal(page.controls.length,3);assert.ok(page.controls.every(b=>b.left>=0&&b.right<=390&&b.w>0),'phone Computer actions fit: '+JSON.stringify(page));
                     if(sv.id==='m3')assert.ok(page.controls.every(b=>b.disabled),'offline starts remain disabled');
                     if(sv.id==='m2')assert.match(page.update,/Update/,'phone update marker remains visible beside Computer facts');
                     await ev(`document.getElementById('servers-back').click();true`);
