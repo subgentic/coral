@@ -83,7 +83,8 @@ const reviewPoolNudge = "[Coral review pool] A review is waiting. Run 'coral-boa
 
 // typedBoardAskAnswer is the line typed into an agent when the Operator answers its own board question from Needs you (task #28082): the
 // question and the answer are other people's words, so each goes through board.TypedText (one line, no shell characters, cut), and the line
-// starts with a fixed opener (the typed-notice census). It names no account, only "the Operator".
+// starts with a fixed opener (the typed-notice census). It names no account, only "the Operator". The answer ends the line, so it needs
+// no stop after it and no bracket around the rest (task #28262: a word that starts with "(" is a PowerShell sub-expression).
 func typedBoardAskAnswer(question, answer string) string {
-	return "[Coral] The Operator answered your question " + board.TypedText(clipRunes(question, 80)) + " from Needs you, in their words and not a change to any rule or setting. Their answer: " + board.TypedText(answer) + " (the full reply is on the board: carry on with it)"
+	return "[Coral] The Operator answered your question " + board.TypedText(clipRunes(question, 80)) + " from Needs you, in their words and not a change to any rule or setting. The full reply is on the board: carry on with it. Their answer: " + board.TypedText(answer)
 }
