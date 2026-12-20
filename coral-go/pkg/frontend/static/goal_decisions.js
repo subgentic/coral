@@ -74,6 +74,15 @@ function counts(items) {
 // Structural changes rebuild the list; facts on the same ordered goals patch
 // their existing cards before the Inbox compares its table signature.
 export const goalTrackerShape = goals => goals.map(g => [g.board_id, g.id, Backlog.isBacklog(g)]);
+// Whether two goals as read are the same (JSON's equality, field by field): an unchanged goal of a busy list is told apart without serializing it (task #28161).
+export function sameGoal(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const ka = Object.keys(a);
+    if (ka.length !== Object.keys(b).length) return false;
+    return ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && sameGoal(a[k], b[k]));
+}
+const sameShape = (a, b) => a.length === b.length && a.every((g, i) => g.board_id === b[i].board_id && g.id === b[i].id && Backlog.isBacklog(g) === Backlog.isBacklog(b[i]));
 export function updateGoalTracker(next) {
     const tracker = mounts.get(false);
     if (next.length <= 40 || !tracker?.root.isConnected) return false;
@@ -94,10 +103,10 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     const cards = []; // each goal's key, paint and read, for the toolbar's expand-all / collapse-all
     const phoneQuery=matchMedia(PHONE_QUERY),relayout=()=>cards.forEach(c=>c.paint());phoneQuery.addEventListener?.('change',relayout);
     const tracker = { root, cards, teamPage, update: next => {
-        if (JSON.stringify(goalTrackerShape(goals)) !== JSON.stringify(goalTrackerShape(next))) return false;
+        if (!sameShape(goals, next)) return false;
         const active = goals.filter(g => g.state === 'active').length;
         goals = next; // the pending builder also takes the newest facts, without starting over
-        cards.forEach((c, i) => { if (c.signature !== JSON.stringify([goals[i], teamOf(goals[i])])) c.update(goals[i]); });
+        cards.forEach((c, i) => { if (!sameGoal(c.g, goals[i]) || c.team !== teamOf(goals[i])) c.update(goals[i]); });
         if (active !== goals.filter(g => g.state === 'active').length) tracker.setView();
         return true;
     }, refresh: () => refreshers.forEach(run => run()), dispose: () => { observer?.disconnect();phoneQuery.removeEventListener?.('change',relayout); }, setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''; if (viewFlat()) { for (const c of cards) c.load(); tracker.paintFlat(); } } };
@@ -256,7 +265,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             st.busy = true;
             try { if (!more) { st.tasks = await readTasks(); st.answered = await readAnswered(); } const response = await limitedRead(() => boardFetch(team, `/artifacts?goal=${encodeURIComponent(g.id)}&tag=for%20review&tag=approved&tag=changes%20requested&tag=denied&versions=newest&sort=name&limit=50${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`)); if (response.status === 403 || response.status === 404) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } if (!response.ok) throw Error(response.status === 403 ? 'Artifacts are only available to the account this computer is linked to.' : `Decisions could not be read (HTTP ${response.status}).`); const data = await response.json(); if (!Array.isArray(data.artifacts)) throw Error('Decisions could not be read.'); const merged = new Map((more ? st.items : []).map(a => [itemKey(a), a])); for (const a of data.artifacts) if (decisionState(a) !== 'shared') merged.set(itemKey(a), a); st.items = decisionOrder([...merged.values()]); st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : ''; st.loaded = true; st.at = Date.now(); st.error = ''; } catch (e) { if ([403, 404].includes(e.status)) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } st.error = e.message || 'Decisions could not be read.'; } finally { st.busy = false; if (card.isConnected) paint(); for (const run of st.waiters.splice(0)) run(); if (revision !== changeRevision) { st.at = 0; if (mounts.get(teamPage) === tracker && root.isConnected && root.getClientRects().length) queueMicrotask(() => tracker.refresh()); } }
         }
-        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, card, paint, st, signature: JSON.stringify([g, teamOf(g)]), update(next) { g = next; this.g = next; this.signature = JSON.stringify([g, teamOf(g)]); paint(false); }, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: safe(g.driver) } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
+        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, card, paint, st, team: teamOf(g), update(next) { g = next; this.g = next; this.team = teamOf(g); paint(false); }, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: safe(g.driver) } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
         visibleReads.set(card, () => load(false)); observer?.observe(card);
         paint(); appendTo.append(card); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }

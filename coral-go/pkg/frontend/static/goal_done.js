@@ -50,7 +50,7 @@ const hiddenGoal = (team, g, hidden) => g.done_state?.held || (remoteGoal(g) ? g
 /** The goals that look done and are not hidden, once their quiet period is over. teamOf(g) is the team's own id on this computer, or '' for a goal that is not on it. */
 export function doneGoals(goals, teamOf, settings = state.settings, now = Date.now()) {
     const hidden = new Set(hiddenList(settings));
-    return (goals || []).filter(g => { const team = teamOf(g); return team && readyToClose(g) && now >= quietEndsAt(g, settings) && !hiddenGoal(team, g, hidden); });
+    return (goals || []).filter(g => { if (!readyToClose(g)) return false; const team = teamOf(g); return team && now >= quietEndsAt(g, settings) && !hiddenGoal(team, g, hidden); }); // the cheap test first: most goals are not all done (task #28161)
 }
 
 /** Milliseconds until the next goal that is all done and not hidden leaves its quiet period (so the page draws it then), or null when none is waiting. */
@@ -58,8 +58,9 @@ export function nextQuietEnd(goals, teamOf, settings = state.settings, now = Dat
     const hidden = new Set(hiddenList(settings));
     let next = null;
     for (const g of goals || []) {
+        if (!readyToClose(g)) continue; // the cheap test first: most goals are not all done (task #28161)
         const team = teamOf(g), end = quietEndsAt(g, settings);
-        if (!team || !readyToClose(g) || end <= now || hiddenGoal(team, g, hidden)) continue;
+        if (!team || end <= now || hiddenGoal(team, g, hidden)) continue;
         next = next === null ? end - now : Math.min(next, end - now);
     }
     return next;

@@ -959,7 +959,7 @@ let goals = []; // the open goals of every team (GET /api/goals): id, board_id, 
 const goalTeam = g => teamLabel(g.board_id); // with its computer when a hub has more than one: two teams called alpha are two (#8774)
 let goalFilters = GF.loadFilters(), goalBar = null, goalToolbarCache = null, goalMenuCounts = null, goalMenuCountsAt = 0;
 let activityFilters = AF.loadFilters(), activityBar = null;
-const goalRows = () => heldGoalOrder(GF.ordered(goals.filter(g => GF.matches(g, wh.goals.has(`${g.board_id}#${g.id}`) ? { ...goalFilters, q: '' } : goalFilters, goalTeam, { withDone: !goalFilters.state }) && serverMatches(g, goalFilters)), goalFilters));
+const goalRows = () => { const opts = { withDone: !goalFilters.state }, searched = GF.matcher(goalFilters, goalTeam, opts), kept = wh.goals.size ? GF.matcher({ ...goalFilters, q: '' }, goalTeam, opts) : searched; return heldGoalOrder(GF.ordered(goals.filter(g => (wh.goals.has(`${g.board_id}#${g.id}`) ? kept : searched)(g) && serverMatches(g, goalFilters)), goalFilters)); }; // the filters cleaned once a read, not once a goal (task #28161)
 // Tasks #26993, #27056: while Inbox > Goals or a chat folder is scrolled or a mouse rests on it, rows keep the order the reader saw (new ones take their slot); with the reader gone, or
 // a new filter, sort or visit, the fresh order is drawn.
 const heldOrders = new Map(); // folder -> { sig, keys, behind }
@@ -971,8 +971,9 @@ function listHeld() {
     return (document.scrollingElement?.scrollTop || 0) > 4;
 }
 function heldOrder(folder, rows, keyOf, sig) {
-    const slot = heldOrders.get(folder);
-    if (!slot || slot.sig !== sig || group !== folder || !listHeld()) { heldOrders.set(folder, { sig, keys: rows.map(keyOf), behind: false }); return rows; }
+    const slot = heldOrders.get(folder), keys = rows.map(keyOf);
+    if (!slot || slot.sig !== sig || group !== folder || !listHeld()) { heldOrders.set(folder, { sig, keys, behind: false }); return rows; }
+    if (keys.length === slot.keys.length && keys.every((k, n) => k === slot.keys[n])) return rows; // the same rows in the order shown: nothing to hold (task #28161)
     const at = new Map(slot.keys.map((k, i) => [k, i])), known = rows.filter(r => at.has(keyOf(r))).sort((a, b) => at.get(keyOf(a)) - at.get(keyOf(b)));
     const before = new Map(); let pending = [];
     let lead = null;
@@ -1012,7 +1013,8 @@ const heldGoalOrder = (rows, filters) => heldOrder('goals', rows, goalKeyOf, JSO
 /** The goals a search matches in the states the State filter hides, by state ({ done: 2, dropped: 1 }; task #26570): the list says so, with one click to All. */
 function goalOtherStates() {
     const out = {}; if (!goalFilters.q || !goalFilters.state) return out;
-    for (const g of goals) { const s = String(g.state || '').toLowerCase(); if (s !== goalFilters.state && GF.matches(g, { ...goalFilters, state: '' }, goalTeam, { withDone: true }) && serverMatches(g, goalFilters)) out[s] = (out[s] || 0) + 1; }
+    const anyState = GF.matcher({ ...goalFilters, state: '' }, goalTeam, { withDone: true });
+    for (const g of goals) { const s = String(g.state || '').toLowerCase(); if (s !== goalFilters.state && anyState(g) && serverMatches(g, goalFilters)) out[s] = (out[s] || 0) + 1; }
     return Object.fromEntries(GF.STATES.filter(k => out[k]).map(k => [k, out[k]]));
 }
 /** The list with the line of the matches its State hides above it ("1 more done goal matches. Show it"). */
@@ -1056,7 +1058,7 @@ function inboxGoalsToolbar() {
     const teams = [...new Set(goals.map(g => g.board_id))].sort((a, b) => goalTeam({ board_id: a }).localeCompare(goalTeam({ board_id: b })));
     const drivers = [...new Set(goals.map(g => g.driver).filter(Boolean))].sort();
     GF.setTeamNames(new Map(teams.map(t => [t, goalTeam({ board_id: t })])));
-    const rows = goals.filter(g => GF.matches(g, { ...goalFilters, state: '' }, goalTeam, { withDone: true })); // every state, finished goals too: the pills count them
+    const rows = goals.filter(GF.matcher({ ...goalFilters, state: '' }, goalTeam, { withDone: true })); // every state, finished goals too: the pills count them
     const totals = goalStateTotals(); // the server's true count per state (the goals read is a page: its length is not the total, #22180)
     const counts = GF.STATES.map(key => totals && Number.isFinite(totals[key]) ? totals[key] : rows.filter(g => String(g.state || '').toLowerCase() === key).length);
     const stateChoices = { label: 'Show goals that are', current: goalFilters.state || 'all',
