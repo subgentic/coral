@@ -768,6 +768,10 @@ func (h *MergesHandler) matchOnRef(ctx context.Context, row *mergesRow, q *board
 			row.Checking = false
 			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "task_reference", SHA: sha}, ""
 		}
+	} else if first.State == landedcommits.No && first.Error == "" { // the approved commit is here but neither on the ref nor the same patch there (a pick or squash by hand): a commit whose subject names the task, never a trailer (#28241)
+		if sha, err := h.git.TaskCommit(ctx, root, ref, "", row.TaskID); err == nil && sha != "" {
+			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "task_reference", SHA: sha}, ""
+		}
 	}
 	for _, c := range row.taskCommits {
 		if st, _, _ := h.git.LandedAs(ctx, root, ref, c); st == landedcommits.Yes {

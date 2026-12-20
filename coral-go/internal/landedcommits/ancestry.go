@@ -814,7 +814,7 @@ func TagRef(ctx context.Context, root, tag string) (ref, commit string, ok bool)
 }
 
 // TaskCommit finds a replacement for an unavailable approved SHA. Match an exact
-// trailing (#N) in the subject or a scoped Coral-Task trailer, never a mere mention.
+// trailing (#N) or (task #N) in the subject or a scoped Coral-Task trailer, never a mere mention.
 func (a *Ancestry) TaskCommit(ctx context.Context, root, ref, team string, id int64) (string, error) {
 	if id <= 0 || ref == "" || strings.HasPrefix(ref, "-") {
 		return "", errors.New("the task reference is not usable")
@@ -828,7 +828,7 @@ func (a *Ancestry) TaskCommit(ctx context.Context, root, ref, team string, id in
 	if err != nil {
 		return "", errors.New("git could not search the branch for the task number")
 	}
-	subjectMatch := regexp.MustCompile(`\(#` + value + `\)$`)
+	subjectMatch := regexp.MustCompile(`\((?:[^()]*, )?(?:task )?#` + value + `\)\s*$`) // "(#N)", "(task #N)" or "(gate red, task #N)" closing the subject (#28241)
 	found := ""
 	for _, rec := range strings.Split(string(out), "\x01") {
 		fields := strings.SplitN(strings.TrimLeft(rec, "\n"), "\x00", 3)
@@ -837,7 +837,7 @@ func (a *Ancestry) TaskCommit(ctx context.Context, root, ref, team string, id in
 		}
 		match := subjectMatch.MatchString(fields[1])
 		for _, line := range strings.Split(fields[2], "\n") {
-			if strings.TrimSpace(line) == "Coral-Task: "+team+"#"+value {
+			if team != "" && strings.TrimSpace(line) == "Coral-Task: "+team+"#"+value { // no team: the subject only (a trailer is read only where the queue allows it)
 				match = true
 			}
 		}
