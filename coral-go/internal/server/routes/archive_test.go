@@ -237,25 +237,13 @@ func TestBoard_RefusesArchivedAssignee(t *testing.T) {
 	assert.Error(t, handler.sendTaskNudge(ctx, "p", "Archie", taskNudge))
 	assert.NoError(t, handler.sendTaskNudge(ctx, "p", "Wally", taskNudge))
 
-	// An unassigned task nudges one idle subscriber, picked at random; it is never
-	// the archived one. Before the fix Archie was picked about half the time.
+	// An unassigned task is routed to a free member; it is never the archived one. Before the fix Archie was picked about half the time.
 	for i := range 20 {
 		code, _ := do("POST", "/api/board/p/tasks", map[string]any{"title": fmt.Sprintf("pool %d", i), "subscriber_id": "Operator"})
 		require.Equal(t, http.StatusCreated, code)
 	}
-	countNudges := func(session string) int {
-		terminal.mu.Lock()
-		defer terminal.mu.Unlock()
-		n := 0
-		for _, s := range terminal.sent[session] {
-			if s == taskNudge {
-				n++
-			}
-		}
-		return n
-	}
-	// 1 direct nudge + t3 + 20 pool tasks, all to Wally.
-	require.Eventually(t, func() bool { return countNudges("claude-"+archSID2) == 22 }, 5*time.Second, 10*time.Millisecond)
+	// A pool's task goes to a free live member, never the archived one (goal #474): Wally has work, so these wait.
+	time.Sleep(300 * time.Millisecond) // sleep-ok: the routing runs after each reply; nothing to wait for but the absence of a nudge
 	terminal.mu.Lock()
 	defer terminal.mu.Unlock()
 	assert.Empty(t, terminal.sent[archivedSession], "an archived agent is never nudged")
