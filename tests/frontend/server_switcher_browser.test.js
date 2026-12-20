@@ -288,7 +288,7 @@ const SETTINGS_PRELOAD = `(() => {
         const col = await ev(`(() => {
             const probe = document.createElement('span'); probe.style.color = 'color-mix(in srgb, var(--text-primary) 82%, transparent)'; document.body.appendChild(probe);
             const neutral = getComputedStyle(probe).color; probe.remove();
-            const team = id => { const l = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.session-team-group')].find(x => x.textContent.includes(id)); return l && getComputedStyle(l.querySelector('.group-name-line')).color; };
+            const team = id => { const l = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.desktop-team-row')].find(x => x.querySelector('.desktop-team-head strong')?.textContent === id); return l && getComputedStyle(l.querySelector('.desktop-team-head strong')).color; };
             const pre = id => [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .group-server-line')].find(p => p.closest('li').textContent.includes(id));
             return { neutral, m1: team('team-m1'), m2: team('team-m2'), m3: team('team-m3'), m3down: pre('team-m3')?.classList.contains('is-down'), m3sr: pre('team-m3')?.querySelector('.sr-only').textContent.trim() };
         })()`);

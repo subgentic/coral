@@ -69,10 +69,11 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 });
             }
             const now = new Date(Date.now() - 60000).toISOString();
-            T.state.liveSessions = Object.values(m.agents).map(a => {
+            const baseEntry = m.entry.bind(m);
+            m.entry = a => {
                 const e = extra[a.session_id] || {};
                 return {
-                    ...m.entry(a),
+                    ...baseEntry(a),
                     server: e.server || 'local',
                     board_is_orchestrator: e.board_is_orchestrator,
                     board_job_title: e.board_job_title || '',
@@ -80,7 +81,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     summary: 'Work in progress',
                     last_activity: now,
                 };
-            });
+            };
+            T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a));
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;
         })()`);
