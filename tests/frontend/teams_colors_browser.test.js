@@ -27,37 +27,33 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         await ev(needsMock);
         await ev(seed);
         await ev(readAsks);
-        await waitFor(`document.querySelectorAll('.phone-team-row').length === 3 && !document.querySelector('.phone-team-pulse').textContent.includes('Loading')`, '390: three team rows with counts', 8000);
-        await waitFor(`!!document.querySelector('.phone-team-row.needs-you')`, '390: a team that needs you', 8000);
-        const P = await ev(`(() => { const tok = ${tokenJs}, vw = innerWidth, rows = [...document.querySelectorAll('.phone-team-row, .phone-solo-row')];
-            const one = b => { const cs = getComputedStyle(b), r = (b.closest('.phone-team-line') || b).getBoundingClientRect() /* a team row and its chevron span the screen (task #27625) */, dot = b.querySelector('.phone-team-dot'), dr = dot && dot.getBoundingClientRect(), dcs = dot && getComputedStyle(dot), nt = b.querySelector('.phone-team-needs-text'), wk = b.querySelector('.pt-working-count');
-                return { team: b.classList.contains('phone-team-row'), name: b.querySelector('strong').textContent, needs: b.classList.contains('needs-you'), left: Math.round(r.left), width: Math.round(r.width), radius: cs.borderTopLeftRadius, bottom: cs.borderBottomWidth, rail: cs.borderLeftWidth + ' ' + cs.borderLeftColor, bg: cs.backgroundColor,
-                    avatar: b.querySelectorAll('.phone-team-avatar, .phone-solo-avatar').length, count: b.querySelectorAll('.phone-team-count').length, dot: dot ? [Math.round(dr.width), Math.round(dr.height), dcs.backgroundColor, dcs.borderTopColor, dot.className] : null,
-                    needsText: nt ? { text: nt.textContent, color: getComputedStyle(nt).color, weight: getComputedStyle(nt).fontWeight } : null, working: wk ? { text: wk.textContent, color: getComputedStyle(wk).color } : null,
-                    muted: [...b.querySelectorAll('.pt-muted-seg')].map(e => getComputedStyle(e).color), pulse: b.querySelector('.phone-team-pulse').textContent }; };
-            const tg = [...document.querySelectorAll('.phone-teams-toggle button')].find(b => b.getAttribute('aria-pressed') === 'true'), plus = document.querySelector('.phone-teams-tools button:last-child'), cap = document.querySelector('.phone-teams-section');
-            return { vw, rows: rows.map(one), warning: tok('--warning'), warningText: tok('--warning-text'), success: tok('--success'), workingColor: tok('--working'), successText: tok('--success-text'), muted: tok('--text-muted'), listPad: getComputedStyle(document.querySelector('.phone-teams-list')).paddingLeft,
-                tabInk: getComputedStyle(tg, '::before').backgroundColor, human: tok('--chat-human-bg'), plusBg: getComputedStyle(plus).backgroundColor, plusColor: getComputedStyle(plus).color, text: tok('--text-primary'), capBorder: getComputedStyle(cap).borderBottomWidth, sr: document.documentElement.scrollWidth }; })()`);
-        assert.equal(P.rows.length, 4, '390: three teams and a solo agent ' + JSON.stringify(P.rows));
-        assert.equal(P.listPad, '0px', '390: the rows run edge to edge');
-        for (const r of P.rows) {
-            assert.equal(r.left, 0, `390 ${r.name}: starts at the screen edge`); assert.equal(r.width, P.vw, `390 ${r.name}: is the screen's width`);
-            assert.equal(r.radius, '0px', `390 ${r.name}: no rounded card`); assert.equal(r.bottom, '1px', `390 ${r.name}: a hairline divider`);
-            assert.equal(r.avatar, 0, `390 ${r.name}: no avatar tile`); assert.equal(r.count, 0, `390 ${r.name}: no count pill`);
-            assert.equal(r.dot, null, `390 ${r.name}: no status dot on a team or a solo row (tasks #27629, #27667)`);
-            assert.ok(r.muted.every(c => c === P.muted), `390 ${r.name}: every non-working count is grey ${JSON.stringify(r.muted)} vs ${P.muted}`);
+        const root = '#mobile-session-list';
+        await waitFor(`document.querySelectorAll('${root} .desktop-team-row').length === 3 && !document.querySelector('${root} .desktop-team-pulse').textContent.includes('Loading')`, '390: three shared team rows', 8000);
+        await waitFor(`!!document.querySelector('${root} .pt-needs-inline')`, '390: a team that needs you', 8000);
+        const P = await ev(`(() => { const tok=${tokenJs}; return {
+            rows:[...document.querySelectorAll('${root} .desktop-team-row')].map(b => { const r=b.getBoundingClientRect(),s=getComputedStyle(b),n=b.querySelector('.pt-needs-inline'),w=b.querySelector('.pt-working-count'); return {name:b.querySelector('strong').textContent,left:r.left,width:r.width,radius:s.borderTopLeftRadius,rail:s.borderLeftWidth,bg:s.backgroundColor,dots:b.querySelectorAll('.desktop-team-dot,.phone-team-avatar').length,needs:n&&{text:n.textContent,color:getComputedStyle(n).color},working:w&&{text:w.textContent,color:getComputedStyle(w).color},pulse:b.querySelector('.desktop-team-pulse').textContent}; }),
+            solo:[...document.querySelectorAll('${root} .session-group-item')].filter(b=>!b.closest('.desktop-team-row')).map(b=>({avatar:b.querySelector('.session-avatar')?.getBoundingClientRect().width,left:b.getBoundingClientRect().left,width:b.getBoundingClientRect().width})),
+            warning:tok('--warning-text'),working:tok('--working'),vw:innerWidth,wide:document.documentElement.scrollWidth<=innerWidth,
+            modes:document.querySelectorAll('.phone-teams-toggle button,[data-on-click="phone-teams-mode"]').length,
+            plusBg:getComputedStyle(document.querySelector('[data-phone-teams-new]')).backgroundColor,plusColor:getComputedStyle(document.querySelector('[data-phone-teams-new]')).color,text:tok('--text-primary')
+        }; })()`);
+        assert.equal(P.rows.length,3,'390: all three teams');
+        assert.equal(P.solo.length,1,'390: the solo agent remains under Projects');
+        assert.ok(P.solo[0].avatar>=44,'390: Projects uses the full avatar card');
+        for(const card of P.solo) { assert.equal(card.left,12,'390: agent card has approved 12px viewport inset'); assert.equal(card.width,P.vw-24,'390: agent card has equal 12px insets'); }
+        for(const r of P.rows){
+            assert.equal(r.left,0,`${r.name}: team container starts at viewport edge`);assert.equal(r.width,P.vw,`${r.name}: team container spans viewport`);
+            assert.equal(r.radius,'0px',`${r.name}: no rounded team card`);assert.equal(r.rail,'0px',`${r.name}: no rail`);
+            assert.equal(r.bg,'rgba(0, 0, 0, 0)',`${r.name}: no tint`);assert.equal(r.dots,0,`${r.name}: no team status dot/avatar`);
         }
-        const needs = P.rows.filter(r => r.needs), working = P.rows.filter(r => r.working), idle = P.rows.filter(r => !r.needs && !r.working);
-        assert.equal(needs.length, 1, '390: one team needs you');
-        const n = needs[0];
-        assert.equal(n.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', '390: no amber rail (task #27629) ' + JSON.stringify(n)); assert.ok(idle.length && idle.every(r => r.bg === n.bg), '390: no amber background: the row is as the others (task #27629) ' + JSON.stringify(P.rows.map(r => r.bg)));
-        assert.match(n.needsText.text, /^\d+ needs you$/, '390: plain "N needs you" text'); assert.equal(n.needsText.color, P.warningText, '390: in the amber text colour'); assert.ok(Number(n.needsText.weight) >= 600, '390: bold');
-        assert.ok(!/needs you/.test(n.pulse.replace(n.needsText.text, '')), '390: the words are not said twice ' + n.pulse);
-        assert.equal(working.length, 1, '390: one team is working ' + JSON.stringify(working.map(r => r.name)));
-        assert.equal(working[0].working.color, P.workingColor, '390: the working count is blue (the approved Calm Tree list, task #27667)');
-        for (const r of idle) { assert.equal(r.rail.replace(/^\S+ /, ''), 'rgba(0, 0, 0, 0)', `390 ${r.name}: no rail`); assert.equal(r.needsText, null, `390 ${r.name}: no needs text`); }
-        assert.equal(P.capBorder, '1px', '390: the section heads have a hairline'); assert.notEqual(P.tabInk, P.human, '390: the active tab is not blue'); assert.equal(P.plusBg, 'rgba(0, 0, 0, 0)', '390: the + is bare'); assert.equal(P.plusColor, P.text, '390: in the text colour');
-        assert.ok(P.sr <= P.vw, '390: no sideways scroll');
+        const needs=P.rows.filter(r=>r.needs),works=P.rows.filter(r=>r.working);
+        assert.equal(needs.length,1,'390: one team needs you');assert.match(needs[0].needs.text,/^1 needs you$/);
+        assert.equal(needs[0].needs.color,P.warning,'390: amber needs words');
+        assert.equal(needs[0].pulse.match(/needs you/g).length,1,'390: need signal occurs once');
+        assert.equal(works.length,1,'390: one team on a task');assert.equal(works[0].working.color,P.working);
+        assert.match(works[0].pulse,/^1 on a task$/,'390: one work signal');
+        assert.equal(P.modes,0,'390: no view switch');assert.equal(P.plusBg,'rgba(0, 0, 0, 0)','390: bare creation button');assert.equal(P.plusColor,P.text);
+        assert.ok(P.wide,'390: no horizontal overflow');
 
         // ---- desktop 1280
         await Emulation.setTouchEmulationEnabled({ enabled: false });

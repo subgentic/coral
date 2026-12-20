@@ -163,24 +163,24 @@ const { framesJs } = require('./helpers/wait');
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;
         })()`);
-        await waitFor(`document.querySelectorAll('.phone-team-row').length === 2 && document.querySelectorAll('.phone-solo-row').length === 1`, 'phone Teams rows rendered', 6000);
-        await waitFor(`!!document.querySelector('.phone-team-row.needs-you')`, 'phone Teams needs-you row rendered', 6000);
+        await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length === 2 && document.querySelectorAll('#mobile-session-list .session-group-item:not(.desktop-team-row .session-group-item)').length === 1`, 'phone Teams rows rendered', 6000);
+        await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-row .pt-needs-inline')`, 'phone Teams needs-you row rendered', 6000);
         await ev(framesJs(4));
         await shot('teams-name-font-phone-390');
 
         const phoneTeams = await ev(`(() => {
             const read = sel => { const e = document.querySelector(sel); const cs = getComputedStyle(e); return { size: cs.fontSize, weight: cs.fontWeight }; };
             return {
-                teamRest: read('.phone-team-row:not(.needs-you) .phone-team-copy strong'),
-                teamNeeds: read('.phone-team-row.needs-you .phone-team-copy strong'),
-                solo: read('.phone-solo-row .phone-team-copy strong'),
+                teamRest: read('#mobile-session-list .desktop-team-row:not(:has(.pt-needs-inline)) .desktop-team-toggle strong'),
+                teamNeeds: read('#mobile-session-list .desktop-team-row:has(.pt-needs-inline) .desktop-team-toggle strong'),
+                solo: read('#mobile-session-list .session-group-item:not(.desktop-team-row .session-group-item) .session-label-name'),
                 noHScroll: document.documentElement.scrollWidth <= innerWidth + 1,
             };
         })()`);
 
-        // Switch to Phone Agents view to compare against agent row names and verify Agents view group header unchanged
-        await ev(`document.querySelector('.phone-teams-toggle [data-mode="agents"]').click(); true`);
-        await waitFor(`document.getElementById('mobile-agent-list')?.dataset.phoneTeams === 'agents' && !!document.querySelector('#mobile-session-list .session-group-item.list-row .session-label') && !!document.querySelector('#mobile-session-list .session-team-group > .board-card-header .group-name-text')`, 'phone Agents view rendered', 6000);
+        // Shared Teams lists retain full cards under each team's fold.
+        await ev(`document.querySelectorAll('#mobile-session-list .desktop-team-fold[aria-expanded="false"]').forEach(b=>b.click()); true`);
+        await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-agents .session-group-item.needs-attention')`, 'phone team cards rendered',6000);
         await ev(framesJs(4));
 
         const phoneAgents = await ev(`(() => {
@@ -188,15 +188,15 @@ const { framesJs } = require('./helpers/wait');
             return {
                 agentRest: read('#mobile-session-list .session-group-item.list-row:not(.needs-attention) .session-label'),
                 agentNeeds: read('#mobile-session-list .session-group-item.list-row.needs-attention .session-label'),
-                agentsGroupHead: read('#mobile-session-list .session-team-group > .board-card-header .group-name-text'),
+                agentsGroupHead: read('#mobile-session-list .desktop-team-toggle strong'),
             };
         })()`);
 
-        check('390 phone Teams (rest): team name font-size equals agent name font-size', phoneTeams.teamRest.size === phoneAgents.agentRest?.size && phoneTeams.teamRest.size === phoneTeams.solo.size, JSON.stringify({ phoneTeams, phoneAgents }));
-        check('390 phone Teams (rest): team name font-weight equals agent name font-weight', phoneTeams.teamRest.weight === phoneAgents.agentRest?.weight && phoneTeams.teamRest.weight === phoneTeams.solo.weight, JSON.stringify({ phoneTeams, phoneAgents }));
-        check('390 phone Teams (needs-you): team name font-size and weight equal needs-attention agent name', phoneTeams.teamNeeds.size === phoneAgents.agentNeeds?.size && phoneTeams.teamNeeds.weight === phoneAgents.agentNeeds?.weight, JSON.stringify({ phoneTeams, phoneAgents }));
+        check('390 phone Teams: approved team name size is 16px', phoneTeams.teamRest.size === '16px' && phoneTeams.teamNeeds.size === '16px', JSON.stringify(phoneTeams));
+        check('390 phone Teams: approved team name weight is 700', phoneTeams.teamRest.weight === '700' && phoneTeams.teamNeeds.weight === '700', JSON.stringify(phoneTeams));
+        check('390 phone agent cards retain 16px names, quiet at rest and bold when needing you', phoneAgents.agentRest?.size === '16px' && phoneAgents.agentRest?.weight === '400' && phoneAgents.agentNeeds?.size === '16px' && phoneAgents.agentNeeds?.weight === '600', JSON.stringify(phoneAgents));
         check('390 phone Teams: no horizontal scroll', phoneTeams.noHScroll, JSON.stringify(phoneTeams));
-        check('390 phone Agents view: team group header unchanged (14px / 600)', phoneAgents.agentsGroupHead?.size === '14px' && phoneAgents.agentsGroupHead?.weight === '600', JSON.stringify(phoneAgents));
+        check('390 shared team header uses approved 16px / 700', phoneAgents.agentsGroupHead?.size === '16px' && phoneAgents.agentsGroupHead?.weight === '700', JSON.stringify(phoneAgents));
     } finally {
         try { await client.close(); } catch {}
     }

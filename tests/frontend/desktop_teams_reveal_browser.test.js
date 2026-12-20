@@ -87,17 +87,17 @@ const add = `(() => { localStorage.removeItem('coral-phone-agents-view'); const 
             await ev(framesJs(2));
             await shot(`desktop-teams-rest-1280-${theme}`);
 
-            // phone, 390: team rows have no icons
+            // Phone, 390: the shared team row exposes three touch-sized actions.
             at = `390 px ${theme}: `;
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await setTheme(ev, theme);
             await ev(add);
-            await waitFor(`document.querySelectorAll('.phone-team-row').length === 3`, at + 'three team rows', 6000);
-            const phone = await ev(`[...document.querySelectorAll('.phone-team-row')].map(r => r.querySelectorAll('button, svg, .material-icons, .sidebar-kebab-btn').length)`);
-            assert.deepEqual(phone, [0, 0, 0], at + 'phone team rows have no icons ' + JSON.stringify(phone));
+            await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length === 3`, at + 'three team rows', 6000);
+            const phone = await ev(`[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].map(r => [...r.querySelectorAll('.desktop-team-fold,.desktop-team-open-page,.desktop-team-tools .sidebar-kebab-btn')].filter(b => b.getClientRects().length && b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44).length)`);
+            assert.deepEqual(phone, [3, 3, 3], at + 'phone team rows expose the three named 44px actions ' + JSON.stringify(phone));
             await shot(`desktop-teams-reveal-390-${theme}`);
         }
     } finally { await client.close(); }
-    console.log('PASS desktop Teams rows: no icons at rest; ⋯ and › on the selected, hovered and focused row; Open team page in ⋯; phone rows without icons (1280, 390, dark and light)');
+    console.log('PASS desktop Teams rows: no icons at rest; ⋯ and › on the selected, hovered and focused row; Open team page in ⋯; phone rows with three touch-sized actions (1280, 390, dark and light)');
 })().catch(e => { console.error(e); process.exit(1); });

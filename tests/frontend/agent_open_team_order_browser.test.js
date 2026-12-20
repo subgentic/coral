@@ -31,10 +31,11 @@ const BASE = require('./test_base').BASE;
     window.__orderDraw(0);
     return true;
    })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:width-2,y:790});
    const list=width===390?'#mobile-session-list':'#live-sessions-list';
    // Desktop is always Teams (#27886); phone Agents keeps its grouped list.
-   const names=width===390?`[...document.querySelectorAll('${list} li.session-team-group > .session-group-header')].map(x=>x.dataset.groupName)`:`[...document.querySelectorAll('${list} .desktop-team-row [data-on-click="desktop-team-open"]')].map(x=>x.dataset.team)`;
+   const names=`[...document.querySelectorAll('${list} .desktop-team-row [data-on-click="desktop-team-open"]')].map(x=>x.dataset.team)`;
    await waitFor(`(${names}).includes('beta')`,width+' beta drawn',10000);
    await ev(`(()=>{const names=()=>${names};window.__orderResult={at:names().indexOf('beta'),flips:0,posts:0,done:false};const start=performance.now();const timer=setInterval(()=>{const r=window.__orderResult;window.__orderDraw(++r.posts);if(names().indexOf('beta')!==r.at)r.flips++;if(performance.now()-start>=60000){clearInterval(timer);r.done=true}},2000);return true})()`);
    await waitFor(`window.__orderResult.flips>0||window.__orderResult.done`,width+' sixty seconds of posts',75000);

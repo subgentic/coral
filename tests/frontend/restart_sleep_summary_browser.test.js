@@ -30,20 +30,19 @@ const { coralReady } = require('./helpers/wait');
                 window.__m.add('mix-e', 'E', 2, { sleeping: true, board_project: 'mixed-team' });
                 window.__m.add('big-lead', 'B', 2, { sleeping: false, board_project: 'big-team' });
                 for (const n of ['big-1', 'big-2', 'big-3', 'big-4']) window.__m.add(n, 'G', 2, { sleeping: true, sleep_reason: 'coral_stopped', board_project: 'big-team' });
-                if (!${mobile}) {
+                {
                     window.__m.add('proj-big', 'P', 2, { sleeping: false, session_id: 'proj-lead' });
                     for (let i = 1; i <= 4; i++) window.__m.add('proj-big', 'P', 2, { sleeping: true, sleep_reason: 'coral_stopped', session_id: 'proj-s-' + i });
                 }
                 window.T.render.renderLiveSessions(window.T.state.liveSessions); return true; })()`);
             await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
-            if (!mobile) {
-                await ev(`(() => { while (document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded="false"]')) document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded="false"]').click(); return true; })()`);
-            }
+            await waitFor(`document.querySelectorAll('${LIST} .desktop-team-fold').length>=4`,'four shared team rows');
+            await ev(`(()=>{for(const b of document.querySelectorAll('${LIST} .desktop-team-fold[aria-expanded="false"]'))b.click();return true})()`);
             await sleep(600); // sleep-ok: the list draws over frames
             let r = await rows();
             const byGroup = g => r.find(x => (x.group || '').includes(g));
             const group = g => ev(`[...document.querySelectorAll(${JSON.stringify(LIST)} + ' .session-group-item')].filter(li => (li.dataset.group || '').includes(${JSON.stringify(g)})).map(li => { const b = li.querySelector('.session-name-row > .btn[data-mode="wake"]'), c = li.querySelector('.session-dot'); return { name: li.dataset.sessionId, asleep: li.classList.contains('sleeping'), chip: c ? c.getAttribute('aria-label') : '', chipTitle: c ? c.title : '', wake: b ? b.getAttribute('aria-label') : null }; })`);
-            if (!mobile) {
+            {
                 // Desktop Teams (#27886): asleepFold carries the restart explanation in title/aria-label; expanding reveals the rows.
                 const rFold = byGroup('restart-team'), nFold = byGroup('napping-team'), mFold = byGroup('mixed-team'), bFold = byGroup('big-team'), pFold = byGroup('proj-big');
                 check(`${tag}: restart-team asleepFold explains restart`, rFold && rFold.title === 'Sleeping 2, all after Coral restarted in restart-team' && rFold.aria === rFold.title && rFold.wake === null, JSON.stringify(rFold));
@@ -51,27 +50,19 @@ const { coralReady } = require('./helpers/wait');
                 check(`${tag}: mixed-team asleepFold counts restarted subset`, mFold && mFold.title === 'Sleeping 2, 1 after Coral restarted in mixed-team', JSON.stringify(mFold));
                 check(`${tag}: big-team four asleep fold with restart explanation and no Wake button (#10814)`, bFold && bFold.title === 'Sleeping 4, all after Coral restarted in big-team' && bFold.wake === null, JSON.stringify(bFold));
                 check(`${tag}: desktop Projects folder four asleep after restart fold into the summary line (#10814)`, pFold && pFold.text === '4 sleeping agents, all after Coral restarted' && pFold.wake === null, JSON.stringify(pFold));
-                await ev(`(() => { for (const g of ['restart-team', 'napping-team', 'mixed-team']) { const b = document.querySelector('#live-sessions-list button[data-on-click="group-sleeping-expand"][data-group="' + g + '"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); } return true; })()`);
-                await waitFor(`['restart-team', 'napping-team', 'mixed-team'].every(g => document.querySelector('#live-sessions-list .session-group-item.sleeping[data-group="' + g + '"]'))`, `${tag}: expanded sleeping rows drawn`, 5000);
+                await ev(`(() => { for (const g of ['restart-team', 'napping-team', 'mixed-team']) { const b = document.querySelector('${LIST} button[data-on-click="group-sleeping-expand"][data-group="' + g + '"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); } return true; })()`);
+                await waitFor(`['restart-team', 'napping-team', 'mixed-team'].every(g => document.querySelector('${LIST} .session-group-item.sleeping[data-group="' + g + '"]'))`, `${tag}: expanded sleeping rows drawn`, 5000);
                 const restart = await group('restart-team'), nap = await group('napping-team'), mixed = await group('mixed-team');
                 check(`${tag}: expanded restart-team shows two Sleeping since Coral restarted rows, each with Wake`, restart.filter(x => x.asleep).length === 2 && restart.filter(x => x.asleep).every(x => x.chip === 'Asleep since Coral restarted' && x.chipTitle === 'Asleep since Coral restarted' && /^Wake /.test(x.wake || '')), JSON.stringify(restart));
                 check(`${tag}: expanded napping-team ordinary sleep has no restart title`, nap.length === 1 && nap[0].asleep && nap[0].chip === 'Asleep' && nap[0].chipTitle === 'Asleep' && !!nap[0].wake, JSON.stringify(nap));
                 check(`${tag}: expanded mixed-team has a row for each`, mixed.length === 3 && mixed.filter(x => x.asleep).length === 2, JSON.stringify(mixed));
-            } else {
-                // #10062: up to three asleep in a team are rows, each with its Sleeping chip (titled when Coral stopped it) and its own Wake; four or more fold into the summary, which says how many came back asleep and wakes those
-                const restart = await group('restart-team'), nap = await group('napping-team'), mixed = await group('mixed-team');
-                check(`${tag}: two agents asleep after a restart are rows, each Sleeping since Coral restarted, each with its Wake`, restart.filter(x => x.asleep).length === 2 && restart.filter(x => x.asleep).every(x => x.chip === 'Asleep since Coral restarted' && x.chipTitle === 'Asleep since Coral restarted' && /^Wake /.test(x.wake || '')) && !byGroup('restart-team'), JSON.stringify(restart));
-                check(`${tag}: an ordinary sleep is a row too, with no restart title`, nap.length === 1 && nap[0].asleep && nap[0].chip === 'Asleep' && nap[0].chipTitle === 'Asleep' && !!nap[0].wake, JSON.stringify(nap));
-                check(`${tag}: a group with both has a row for each`, mixed.length === 3 && mixed.filter(x => x.asleep).length === 2, JSON.stringify(mixed));
-                const big = byGroup('big-team');
-                check(`${tag}: four asleep after a restart still fold, and say so, with no Wake button on the line (#10814)`, big && big.text === '4 sleeping agents, all after Coral restarted' && big.wake === null, JSON.stringify(big));
             }
             await shot(`restart-sleep-summary-${w}`);
-            await ev(`window.__m.requests.length = 0; document.querySelector(${JSON.stringify(LIST)} + ' .session-group-item.sleeping[data-session-id="dev-a-id"] .session-name-row > .btn[data-mode="wake"]').click(); true`);
+            await ev(`(async()=>{window.__m.requests.length=0;const row=document.querySelector('${LIST} .session-group-item.sleeping[data-session-id="dev-a-id"]');if(${mobile}){await window.toggleSidebarKebab(row.querySelector('.sidebar-kebab-btn'));row.querySelector('.sidebar-kebab-menu [data-mode="wake"]').click();}else row.querySelector('.session-name-row > .btn[data-mode="wake"]').click();return true})()`);
             await waitFor(`window.__m.requests.filter(q => q.kind === 'wake').length >= 1`, 'the wake', 6000);
             const reqs = await ev(`window.__m.requests.filter(q => q.kind === 'wake').map(q => q.agent).sort()`);
             check(`${tag}: a row's Wake wakes that agent only`, JSON.stringify(reqs) === JSON.stringify(['dev-a']), JSON.stringify(reqs));
-            if (!mobile) await ev(`for (const g of ['restart-team', 'napping-team', 'mixed-team']) localStorage.removeItem('coral-sleeping-expanded:' + g); true`);
+            await ev(`for (const g of ['restart-team', 'napping-team', 'mixed-team']) localStorage.removeItem('coral-sleeping-expanded:' + g); true`);
         }
     } finally { await client.close(); }
     if (results.some(x => !x)) { console.error(`${results.filter(x => !x).length} of ${results.length} failed`); process.exit(1); }

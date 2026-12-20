@@ -13,7 +13,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-group-team','true');localStorage.setItem('coral-group-task','true');localStorage.setItem('coral-group-server','true');` });
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // the explicit individual-agent view (v2.1.46, #26217); its sticky header is what the sheet must rise above
         for (const [w, h] of [[390, 844], [360, 780]]) {
             const at = `${w}x${h}: `;
@@ -23,6 +23,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             await ev(`for (const [n, p] of [['Orchestrator', 'sheet-team'], ['Dev One', 'sheet-team'], ['Dev Two', 'sheet-team'], ['Solo', '']]) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: p || undefined }); true`);
             await waitFor(`(window.__qaState.liveSessions || []).length >= 4`, at + 'the agents', 10000);
             await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
+            await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1`, at + 'the home and its rows', 10000);
             const tap = async (x, y) => { await Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x, y }] }); await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); };
             const centre = sel => ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
@@ -32,20 +33,21 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             const rowBefore = await firstRowTop();
             const btn = '#mobile-agent-list .sidebar-groupby-btn';
             const b = await centre(btn); await tap(b.x, b.y);
-            await waitFor(`!document.getElementById('mobile-display-panel').hidden && !!document.querySelector('#mobile-agent-list-bar select') && !!document.querySelector('#mobile-agent-list-bar .list-bar-check')`, at + 'the sheet opens with its controls', 10000);
+            await waitFor(`!document.getElementById('mobile-display-panel').hidden && [...document.querySelectorAll('#mobile-display-panel .list-display-option')].filter(e=>e.getClientRects().length).length >= 3`, at + 'the sheet opens with its controls', 10000);
             await waitFor(`getComputedStyle(document.querySelector('#mobile-display-panel .list-display-option')).borderTopWidth === '1px'`, at + 'the pills are styled', 5000);
             const g = await ev(`(() => { const p = document.getElementById('mobile-display-panel'), r = p.getBoundingClientRect(), cs = getComputedStyle(p), nav = document.getElementById('phone-nav').getBoundingClientRect(), top = e => Math.round(e.getBoundingClientRect().top);
-                const checks = [...p.querySelectorAll('.list-bar-check')], opts = [...p.querySelectorAll('.list-display-option')].filter(e => e.getClientRects().length), at = document.elementFromPoint(innerWidth / 2, r.bottom - 6);
+                const checks = [...p.querySelectorAll('.list-bar-check')].filter(e=>e.getClientRects().length), opts = [...p.querySelectorAll('.list-display-option')].filter(e => e.getClientRects().length), at = document.elementFromPoint(innerWidth / 2, r.bottom - 6);
                 return { pos: cs.position, bottom: Math.round(r.bottom), top: Math.round(r.top), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right), z: cs.zIndex, scrolls: p.scrollHeight > p.clientHeight, overNav: !!at && p.contains(at), navTop: Math.round(nav.top),
                     groupTops: checks.map(top), optTops: opts.map(top), nChecks: checks.length, nOpts: opts.length, over: document.documentElement.scrollWidth - innerWidth }; })()`);
             check(at + 'the sheet is fixed to the screen\'s bottom edge, full width', g.pos === 'fixed' && Math.abs(g.bottom - h) <= 1 && g.left === 0 && g.right === w, JSON.stringify(g));
             check(at + 'it is at most 60% of the screen', g.h <= Math.round(h * 0.6) + 1, JSON.stringify(g));
             check(at + 'it covers the bottom bar (it is above it, not pushed under)', g.overNav, JSON.stringify(g));
-            check(at + 'Group by is three pills in one row and the Show options one row', g.nChecks === 3 && new Set(g.groupTops).size === 1 && g.nOpts >= 3 && new Set(g.optTops).size === 1, JSON.stringify(g));
+            check(at + 'saved grouping preferences cannot restore grouping pills', g.nChecks === 0, JSON.stringify(g));
+            check(at + 'the Show options remain in one row', g.nOpts >= 3 && new Set(g.optTops).size === 1, JSON.stringify(g));
             check(at + 'the list under the sheet did not move', (await firstRowTop()) === rowBefore, `${rowBefore} -> ${await firstRowTop()}`);
             check(at + 'nothing scrolls sideways', g.over <= 0, JSON.stringify(g));
             const t = await ev(`[...document.querySelectorAll('#mobile-display-panel .list-bar-check, #mobile-display-panel .list-display-option, #mobile-display-panel select')].filter(e => e.getClientRects().length).map(e => { const r = (${TOUCH_AREA})(e); return { h: Math.round(r.height || r.h || 0), w: Math.round(r.width || r.w || 0) }; })`);
-            check(at + 'every control has a 44 px touch area', t.length >= 6 && t.every(r => r.h >= 44), JSON.stringify(t));
+            check(at + 'every control has a 44 px touch area', t.length >= 3 && t.every(r => r.h >= 44), JSON.stringify(t));
             await waitFor(`(history.state && history.state.coralOverlay) === 1`, at + 'the sheet is ready to be dismissed (its code is loaded and it has taken its history entry)', 4000);
             // closes: a tap outside (the dimmed page), Escape, Back
             await ev(`window.__seen = 0; window.__thru = 0; document.addEventListener('click', () => { window.__seen++; }, true); document.addEventListener('click', () => { window.__thru++; }); true`);
@@ -53,7 +55,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             await waitFor(`window.__seen >= 1`, at + 'the dismissing tap\'s click', 4000);
             check(at + 'the dismissing tap is not also a tap on what is under it', (await ev(`window.__thru`)) === 0);
             { const c = await centre(btn); await tap(c.x, c.y); } await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'it reopens', 4000);
-            await ev(`document.querySelector('#mobile-display-panel select').focus(); true`);
+            await ev(`document.querySelector('#mobile-display-panel [data-display-input]').focus(); true`);
             await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
             await waitFor(`document.getElementById('mobile-display-panel').hidden`, at + 'Escape closes the sheet', 4000).catch(() => check(at + 'Escape closes the sheet', false));
             { const c = await centre(btn); await tap(c.x, c.y); } await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'it reopens again', 4000);

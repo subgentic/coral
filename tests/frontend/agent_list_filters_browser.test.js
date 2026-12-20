@@ -40,9 +40,18 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
                 localStorage.clear(); localStorage.setItem('coral-sleeping-expanded:all', 'true');
                 state.hub = ${!!hub};
                 window.__T = { ws, render, state };
+                // Keep the harness live-list response aligned with the injected feed.
+                window.__m.agents = {};
+                const feed = ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))};
+                const originalEntry = window.__m.entry.bind(window.__m);
+                // A timer reload must retain the same status, task, cost and recency
+                // fields as the websocket fixture; add/entry intentionally omit them.
+                window.__m.entry = a => ({ ...originalEntry(a), ...feed.find(s => s.session_id === a.session_id) });
+                for (const s of ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))}) window.__m.add(s.name, 'A', 1, s);
                 ws.handleCoralMessage({ type: 'coral_update', servers: ${hub ? "[{ id: 'local', label: 'here', status: 'online' }, { id: 's1', label: 'box-one', status: 'online' }]" : '[]'}, sessions: ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))} });
                 render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions);
                 return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         };
         const ids = () => ev(`[...document.querySelectorAll('#mobile-session-list li.session-group-item[data-session-id]')].map(li => li.dataset.sessionId)`);
         const count = () => ev(`(document.querySelector('#mobile-agent-list-bar .list-bar-count, #mobile-agent-list-bar .list-bar-count') || {}).textContent`);
@@ -64,6 +73,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         console.log('1. The bar under the search box: 30 agents, no filter, the list\'s own order');
         await open(700, true, false);
         await ev(`for (const [k, v] of Object.entries(${JSON.stringify(sleepKeys)})) localStorage.setItem(k, v); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length === 30`, 'the list with its 30 agents', 8000);
         assert.equal(await ev(`document.getElementById('mobile-agent-list-bar').childElementCount`), 0, 'the filter bar is not drawn while the Display panel stays shut (#4995)');
         assert.equal(await badge(), ''); assert.deepEqual(await chips(), []); assert.equal(await noSummary(), true, 'no summary line under the search, ever');
@@ -74,8 +84,8 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await waitFor(`!!document.querySelector('#mobile-agent-list-bar #alm-sort') && document.querySelector('#mobile-agent-list-bar .list-bar-count').textContent === '30 agents'`, 'the bar, drawn as the panel opens, with its count', 8000);
         assert.equal(await ev(`document.querySelector('#mobile-agent-list-bar #alm-sort').value`), 'default');
         assert.equal(await ev(`(() => { const p = document.querySelector('.mobile-list-header [data-display-panel]'); return getComputedStyle(p).position === 'fixed' && p.getBoundingClientRect().width > 150; })()`), true, 'the phone Group and filter sheet opens at a usable width');
-        await waitFor(`!!document.querySelector('#mobile-agent-list-bar fieldset[data-group-by]')`, 'the Group by boxes (#21685)', 8000);
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar .list-bar-field-label')].filter(e => e.getClientRects().length).map(e => e.textContent)`), ['State', 'Board', 'Sort', 'Group by'], 'State and Board (Machine only on a hub), then Sort, then Group by');
+        assert.equal(await ev(`document.querySelectorAll('#mobile-agent-list-bar fieldset[data-group-by]').length`),0,'removed phone grouping controls stay absent');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar .list-bar-field-label')].filter(e => e.getClientRects().length).map(e => e.textContent)`), ['State', 'Board', 'Sort'], 'State and Board (Machine only on a hub), then Sort');
         assert.equal((await ids()).length, 30, 'every agent is in the list (sleeping ones open)');
         const labels = await ev(`[...document.querySelectorAll('#mobile-agent-list-bar #alm-state option')].map(o => o.textContent)`);
         assert.deepEqual(labels, ['Any state', 'Needs input', 'Working', 'Idle', 'Asleep']);
@@ -96,6 +106,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await waitFor(`document.querySelector('#mobile-agent-list-bar .list-bar-live').textContent === ${JSON.stringify(`${byState('asleep').length} of 30 agents`)}`, 'the region says the count after the last filter change', { timeout: 4000 });
         await ev(`window.__live = 0; new MutationObserver(m => { window.__live += m.length; }).observe(document.querySelector('#mobile-agent-list-bar .list-bar-live'), { childList: true, characterData: true, subtree: true });
             window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await settle();
         assert.equal(await ev(`window.__live`), 0, 'a redraw of the list without a change by the person is not announced again');
         await shot('agent-list-filters-open-desktop');
@@ -122,15 +133,23 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         console.log('5. Sort: name, recent activity, cost (within each group)');
         await ev(`document.querySelector('#mobile-agent-list-bar .list-bar-clear-all').click(); true`);
         assert.equal(await count(), '30 agents'); assert.deepEqual(await chips(), []);
-        // A team's awake agents come first and its sleeping ones after (a section of their own): each part is in the chosen order.
-        const parts = async team => { const all = await ids(); const mine = new Set(SESSIONS.filter(s => s.board_project === team).map(s => s.session_id)); const list = all.filter(id => mine.has(id)).map(id => SESSIONS.find(s => s.session_id === id)); return [list.filter(x => !x.sleeping), list.filter(x => x.sleeping)]; };
+        // Shared Teams retain Needs you / task / idle / sleeping sections.
+        // Sorting applies within each rendered section, preserving that grouping.
+        const parts = async team => {
+            const groups = await ev(`(() => { const row=[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].find(r=>r.querySelector('.desktop-team-fold')?.dataset.team===${JSON.stringify(team)}); const groups=[];let current=[];
+                for(const e of row?.querySelector('.desktop-team-agents')?.children||[]) {
+                    if(e.matches('.status-sub,.sleeping-summary-row,.status-workers-sum')) {if(current.length)groups.push(current);current=[];}
+                    if(e.matches('.session-group-item'))current.push(e.dataset.sessionId);
+                }if(current.length)groups.push(current);return groups;})()`);
+            assert.ok(groups.length > 0, `rendered sort sections exist for ${team}`);
+            return groups.map(ids=>ids.map(id=>SESSIONS.find(s=>s.session_id===id)));
+        };
         const within = async team => (await parts(team))[0];
         const nonDecreasing = (arr, key, what) => arr.forEach((x, i) => { if (i) assert.ok(key(arr[i - 1]) <= key(x), `${what}: ${i}`); });
         const eachPart = async (key, what) => { for (const t of TEAMS) for (const part of await parts(t)) nonDecreasing(part, key, what + ' in ' + t); };
         await set('#alm-sort', 'name');
         await eachPart(x => x.display_name.toLowerCase(), 'by name');
-        const byNameFirst = (await within('team-a')).map(x => x.display_name);
-        assert.deepEqual(byNameFirst, [...byNameFirst].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+        for (const part of await parts('team-a')) { const names=part.map(x=>x.display_name); assert.deepEqual(names,[...names].sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()))); }
         await set('#alm-sort', 'recent');
         await eachPart(x => x.staleness_seconds, 'most recent first');
         await set('#alm-sort', 'cost');
@@ -183,6 +202,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await open(700, true, true);
         await toggleBtn();
         await ev(`for (const [k, v] of Object.entries(${JSON.stringify(sleepKeys)})) localStorage.setItem(k, v); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`document.querySelector('#mobile-agent-list-bar .list-bar-count') && document.querySelector('#mobile-agent-list-bar .list-bar-count').textContent === '30 agents'`, 'the hub bar', 8000);
         assert.equal(await ev(`getComputedStyle(document.querySelector('#mobile-agent-list-bar #alm-machine').closest('label')).display`) !== 'none', true, 'the Machine field shows on a hub');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar #alm-machine option')].map(o => o.value)`), ['', 'local', 's1']);
@@ -198,6 +218,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         console.log('10. A phone: the same expander in the Agents page\'s header, at touch size');
         await open(390, true, false);
         await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`!!document.querySelector('.mobile-list-header [data-display-button]') && !!document.getElementById('mobile-agent-list-bar')`, 'the phone header', 8000);
         assert.equal(await ev(`document.getElementById('mobile-agent-list-bar').childElementCount`), 0, 'the phone\'s bar is not drawn either until the panel opens');
         assert.equal(await panelOpen('phone'), false); await toggleBtn('phone'); assert.equal(await panelOpen('phone'), true);
@@ -217,6 +238,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await open(700, true, false);
         await ev(`(() => { const st = document.createElement('style'); st.textContent = 'html{font-size:200% !important}'; document.head.appendChild(st); })()`);
         await ev(`for (const [k, v] of Object.entries(${JSON.stringify(sleepKeys)})) localStorage.setItem(k, v); window.__T.render.flushLiveSessionsRender(); window.__T.render.renderLiveSessions(window.__T.state.liveSessions); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await toggleBtn(); // the bar is drawn as the panel opens (#4995)
         await waitFor(`!!document.querySelector('#mobile-agent-list-bar #alm-state')`, 'the bar at 200%', 8000);
         await set('#alm-state', 'needs_input'); await set('#alm-board', 'team-a');

@@ -154,38 +154,62 @@ const SERVERS = [
         await closeFlows();
         console.log('   ✓ folder dialog and team form, hub chosen');
 
-        console.log('6. Phone 375 px: the same column and size, 44 px, the menu fits');
+        // #28200: phone Teams-only has no Computer grouping/header menu.
+        // Orchestrator amendment: exercise identity and starts on Computers;
+        // every desktop header/menu assertion above remains in force.
+        console.log('6. Phone 375 px: Computers names, offline state and launch actions');
         await Emulation.setDeviceMetricsOverride({ width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
-        await Emulation.setEmitTouchEventsForMouse({ enabled: true, configuration: 'mobile' });
-        await Page.navigate({ url: BASE });
-        await Page.loadEventFired();
-        await installPage();
-        await scene(true);
-        await ev(`(async () => { const mob = await import((window.__coralStatic || '/static/') + 'mobile.js'); mob.syncMobileAgentList(); return true; })()`);
-        await waitFor(`!!document.querySelector('#mobile-agent-list li.server-group-header')`, 'phone server header', 3000);
-        k = await kebabs('#mobile-agent-list');
-        assert.ok(k.server && k.team && k.folder, `phone: all three kebabs present (${JSON.stringify(k)})`);
-        assert.deepEqual([k.server.right, k.server.width, k.server.height], [k.team.right, k.team.width, k.team.height], `phone: server vs team kebab (${JSON.stringify(k)})`);
-        assert.deepEqual([k.server.right, k.server.width, k.server.height], [k.folder.right, k.folder.width, k.folder.height], `phone: server vs folder kebab (${JSON.stringify(k)})`);
-        // a phone's agent row is a card whose kebab is at its lower right (#11096): only the group headers' menus (server, team, folder) share a column
-        for (const a of ['teamAgent', 'folderAgent']) assert.ok(k[a].right <= 390 && k[a].width >= 24, `phone: ${a} kebab is on the screen inside its card (${JSON.stringify(k)})`);
-        for (const a of ['team', 'folder']) assert.ok(Math.abs((k[a].left + k[a].right) / 2 - (k.server.left + k.server.right) / 2) <= 1, `phone: ${a} kebab in the column (${JSON.stringify(k)})`);
-        // what a finger hits: the server kebab is a 24 px box with a 44 px ::after (#9332)
-        const hit = await ev(`(() => { const a = (${TOUCH_AREA})(document.querySelector('#mobile-agent-list li.server-group-header[data-server-group="m1"] .server-group-more-btn')); return { w: Math.round(a.w), h: Math.round(a.h), after: a.after }; })()`);
-        assert.ok(hit.w >= 44 && hit.h >= 44, `phone: a 44 px hit area (${JSON.stringify(hit)})`);
-        const fit = await ev(`(() => {
-            document.querySelector('#mobile-agent-list li.server-group-header[data-server-group="m1"] details').open = true;
-            const p = document.querySelector('#mobile-agent-list li.server-group-header[data-server-group="m1"] .server-switcher-panel').getBoundingClientRect();
-            const btns = [...document.querySelectorAll('#mobile-agent-list li.server-group-header[data-server-group="m1"] [data-server-launch]')].map(b => Math.round(b.getBoundingClientRect().height));
-            return { left: p.left, right: p.right, vw: innerWidth, btns, overflow: document.documentElement.scrollWidth - innerWidth };
-        })()`);
-        assert.ok(fit.left >= 0 && fit.right <= fit.vw, `phone: the menu is on screen (${JSON.stringify(fit)})`);
-        assert.ok(fit.btns.length === 3 && fit.btns.every(h => h >= 44), `phone: each action is 44 px tall (${fit.btns})`);
-        assert.equal(fit.overflow, 0, 'phone: no horizontal overflow');
+        await Page.navigate({ url: BASE }); await Page.loadEventFired(); await installPage();
+        await scene(false);
+        await ev(`(() => { const prior = window.fetch; const servers = ${JSON.stringify(SERVERS)};
+            window.fetch = (url, init) => new URL(typeof url === 'string' ? url : url.url, location.href).pathname === '/api/servers'
+                ? Promise.resolve(new Response(JSON.stringify(servers), { status: 200, headers: { 'content-type': 'application/json' } })) : prior(url, init);
+            window.switchNavTab('servers'); return true; })()`);
+        await waitFor(`!!document.querySelector('#servers-tab-body #server-row-m1')`, 'phone Computers list', 6000);
+        for (const server of SERVERS) {
+            assert.ok(await ev(`document.querySelector('#servers-tab-body #server-row-${server.id}').textContent.includes(${JSON.stringify(server.label)})`), `phone: computer name ${server.label}`);
+        }
+        assert.match(await ev(`document.querySelector('#servers-tab-body #server-row-m3').textContent`), /offline|unreachable/i, 'phone: the unavailable computer has a written status');
+        const phonePage = async id => {
+            await ev(`document.querySelector('#servers-tab-body #server-row-${id}').click(); true`);
+            await waitFor(`!!document.querySelector('#servers-tab-body .servers-page[data-id="${id}"] .computer-start-btn')`, 'computer page starts', 6000);
+        };
+        const phoneBack = async () => {
+            await ev(`document.getElementById('servers-back').click(); true`);
+            await waitFor(`!document.querySelector('#servers-tab-body .servers-page')`, 'Computers list returns', 6000);
+        };
+        for (const id of ['m1', 'm2', 'm3']) {
+            await phonePage(id);
+            const controls = await ev(`(() => { const p = document.querySelector('#servers-tab-body .servers-page');
+                return { name: p.querySelector('.servers-page-name').textContent, note: p.querySelector('.computer-start-note')?.textContent || '',
+                    actions: [...p.querySelectorAll('.computer-start-btn')].map(b => { const r = b.getBoundingClientRect(), hit = (${TOUCH_AREA})(b); return { kind: b.dataset.computerStart, disabled: b.disabled, aria: b.getAttribute('aria-disabled'), why: b.title, left: r.left, right: r.right, w: hit.w, h: hit.h }; }),
+                    overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
+            assert.ok(controls.name.includes(SERVERS.find(s => s.id === id).label), 'phone page preserves computer name');
+            assert.deepEqual(controls.actions.map(b => b.kind), ['agent', 'team', 'terminal'], 'Computers offers all three starts');
+            assert.equal(controls.overflow, 0, 'phone: no horizontal overflow');
+            assert.ok(controls.actions.every(b => b.left >= 0 && b.right <= 375 && b.w >= 44 && b.h >= 44), `phone: actions fit and have 44px targets ${JSON.stringify(controls)}`);
+            if (id === 'm3') {
+                assert.ok(controls.actions.every(b => b.disabled && b.aria === 'true' && /offline/i.test(b.why)), 'offline: all starts disabled with the reason');
+                assert.match(controls.note, /offline/i, 'offline reason is written under the starts');
+                await ev(`document.querySelector('#servers-tab-body [data-computer-start="team"]').click(); true`);
+                assert.equal((await launchState()).launch, false, 'offline click opens nothing');
+            } else {
+                assert.ok(controls.actions.every(b => !b.disabled), 'online: every start is enabled');
+                assert.equal(controls.note, '', 'online: no blocking reason');
+                for (const kind of ['agent', 'team', 'terminal']) {
+                    await ev(`document.querySelector('#servers-tab-body [data-computer-start="${kind}"]').click(); true`);
+                    await waitFor(`!!document.getElementById('launch-modal') && getComputedStyle(document.getElementById('launch-modal')).display !== 'none'`, 'phone launch flow', 5000);
+                    assert.equal(await ev(`document.getElementById('launch-server').value`), id, 'phone: chosen computer is selected');
+                    assert.ok(await ev(`getComputedStyle(document.getElementById('launch-step-${kind}')).display !== 'none'`), `phone: ${kind} step is shown`);
+                    await closeFlows();
+                }
+            }
+            await phoneBack();
+        }
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Emulation.clearDeviceMetricsOverride();
-        console.log(`   ✓ kebabs ${k.server.width} x ${k.server.height} px in one column; menu on screen; actions ${fit.btns.join('/')} px`);
+        console.log('   ✓ Computers names, offline reason, selection and 44px launch targets');
 
         console.log('\nAll server menu checks passed');
     } finally {

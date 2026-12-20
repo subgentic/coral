@@ -19,8 +19,8 @@ const TEAMS=['ord-alpha','ord-bravo','ord-charlie','ord-delta','ord-echo','ord-f
    window.__feed=(n,perm,fresh,asleep)=>{const teams=${JSON.stringify(TEAMS)}.slice(0,n),all=Object.values(m.agents).filter(a=>teams.includes(a.board_project));const rows=perm.flatMap(p=>all.filter(a=>a.board_project===teams[p]));
     T.state.liveSessions=rows.map(a=>{const t=teams.indexOf(a.board_project);return {...m.entry(a),sleeping:a.board_project===asleep,last_message:{at:new Date(Date.now()-fresh[t]*60000).toISOString()},summary:'Work for '+a.board_project,last_activity:new Date(Date.now()-60000).toISOString()};});
     T.render.renderLiveSessions(T.state.liveSessions);return true;};return true})()`);
-  const order=()=>ev(`[...document.querySelectorAll('.phone-team-row')].map(r=>r.dataset.teamKey.split(':').pop()).join(',')`);
-  const feed=async(n,perm,fresh,asleep)=>{await ev(`window.__feed(${n},${JSON.stringify(perm)},${JSON.stringify(fresh)},${JSON.stringify(asleep||'')})`);await waitFor(`document.querySelectorAll('.phone-team-row').length>=${asleep?n-1:n}`,n+' team rows',5000);return order();};
+  const order=()=>ev(`[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].map(r=>r.querySelector('[data-team]').dataset.team.split(':').pop()).join(',')`);
+  const feed=async(n,perm,fresh,asleep)=>{await ev(`window.__feed(${n},${JSON.stringify(perm)},${JSON.stringify(fresh)},${JSON.stringify(asleep||'')})`);await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length>=${asleep?n-1:n}`,n+' team rows',5000);return order();};
 
   // Up to FEW (4) teams: the feed lists the sessions in another order on each refresh.
   const few=await feed(4,[0,1,2,3],[1,2,3,4]);

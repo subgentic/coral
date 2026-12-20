@@ -102,10 +102,21 @@ const SERVERS = [
             return true;
         })()`);
         await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); return true; })()`);
-        await waitFor(`!!document.querySelector('#mobile-agent-list li.server-group-header[data-server-group="srv-plain"]')`, 'phone server headers', 3000);
-        check('phone', await rows('#mobile-agent-list'));
+        assert.equal(await ev(`document.querySelectorAll('#mobile-session-list .server-group-header').length`), 0, 'phone has no Computer headers');
+        await ev(`(() => {const prior=window.fetch,servers=${JSON.stringify(SERVERS)};window.fetch=(u,o)=>new URL(typeof u==='string'?u:u.url,location.href).pathname==='/api/servers'?Promise.resolve(new Response(JSON.stringify(servers),{headers:{'content-type':'application/json'}})):prior(u,o);window.switchNavTab('servers');return true;})()`);
+        await waitFor(`!!document.querySelector('#servers-tab-body #server-row-srv-plain')`, 'phone Computers list',6000);
+        for (const sv of SERVERS) {
+            await ev(`document.querySelector('#servers-tab-body #server-row-${sv.id}').click();true`);
+            await waitFor(`!!document.querySelector('#servers-tab-body .servers-page[data-id="${sv.id}"]')`, 'phone computer page',6000);
+            const page=await ev(`(() => {const p=document.querySelector('#servers-tab-body .servers-page'),n=p.querySelector('.servers-page-name'),r=n.getBoundingClientRect();return {name:n.textContent,agents:[...p.querySelectorAll('dt')].find(d=>d.textContent==='Agents')?.nextElementSibling.textContent,inside:r.left>=0&&r.right<=innerWidth+1,overflow:document.documentElement.scrollWidth-innerWidth};})()`);
+            assert.ok(page.name.includes(sv.label),'phone Computers preserves full name including long names');
+            assert.equal(page.agents,'3 agents','phone Computers keeps the written agent count');
+            assert.ok(page.inside,'phone name is inside viewport');assert.equal(page.overflow,0,'phone no horizontal overflow');
+            await ev(`document.getElementById('servers-back').click();true`);
+            await waitFor(`!document.querySelector('#servers-tab-body .servers-page')`, 'Computers list returns',6000);
+        }
         await Emulation.clearDeviceMetricsOverride();
-        console.log('   ✓ same order and truncation at 390 px');
+        console.log('   ✓ phone Computers full names, written agent counts and no overflow');
 
         console.log('\nAll server group count order checks passed');
     } finally {

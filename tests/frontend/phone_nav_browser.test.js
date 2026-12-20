@@ -22,6 +22,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'); const lm = { Ada: { role: 'user', text: 'please ship  it\\n today', at: 'x' }, Bo: { role: 'assistant', text: 'Done: the suite passes', at: 'x' }, Cy: null, Di: null };
             for (const r of s.state.liveSessions) { r.last_message = lm[r.name]; if (r.name === 'Di') r.summary = 'Fix the cold start'; if (r.name === 'Ada') r.waiting_for_input = true; if (r.name === 'Bo') r.working = true; } const r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
         await ev(`document.documentElement.style.fontSize = '${fs}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length >= 4 && getComputedStyle(document.getElementById('phone-nav')).display !== 'none'`, `${w}@${fs}: the cards and the nav`, 10000);
     };
     try {
@@ -34,7 +35,7 @@ const { coralReady } = require('./helpers/wait');
             assert.deepEqual(pv, { Ada: 'You: please ship it today', Bo: 'Done: the suite passes', Cy: 'No messages yet', Di: 'Fix the cold start' }, `${tag}: the preview: ` + JSON.stringify(pv));
             // C: the pill and the +
             const items = await ev(`[...document.querySelectorAll('#phone-nav .phone-nav-slot')].map(b => [b.getAttribute('aria-label'), b.getBoundingClientRect().width, b.getBoundingClientRect().height])`);
-            assert.deepEqual(items.map(i => i[0]), ['Agents page', 'Inbox page', 'Automations page', 'Analytics page'], `${tag}: Agents, Inbox, Automations, Analytics (#11535: the operator's four tabs, no More slot)`);
+            assert.deepEqual(items.map(i => i[0]), ['Teams page', 'Inbox page', 'Automations page', 'Analytics page'], `${tag}: Agents, Inbox, Automations, Analytics (#11535: the operator's four tabs, no More slot)`);
             assert.ok(items.every(i => i[1] >= 44 && i[2] >= 44), `${tag}: 44 px targets: ` + JSON.stringify(items));
             const nav = await ev(box(`document.getElementById('phone-nav')`)), fab = await ev(box(`window.__phoneCreate()`)), fabIsFab = await ev(`window.__phoneCreate().id === 'phone-fab'`);
             assert.ok(nav.b === 844 && nav.l === 0 && nav.r === 390 && nav.h >= 56 && fab.b <= nav.t && fab.r <= 390 && fab.w >= (fabIsFab ? 56 : 44), `${tag}: the bar is docked at the bottom, full width, and the + sits above it; the floating + is the mock's 56 px, the Teams header + 44 px (#11472, task #26221, task #26217): ` + JSON.stringify({ nav, fab, fabIsFab }));
@@ -91,7 +92,7 @@ const { coralReady } = require('./helpers/wait');
         }
         // Desktop rows may omit lazy phone-card markup entirely after the resize redraw.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
-        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`(() => {
             const nav = document.getElementById('phone-nav');
             if (!nav || getComputedStyle(nav).display !== 'none') return false;

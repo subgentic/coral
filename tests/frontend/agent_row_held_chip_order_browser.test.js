@@ -189,6 +189,7 @@ const { framesJs } = require('./helpers/wait');
             T.render.renderLiveSessions(T.state.liveSessions);
             return import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; });
         })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`!!document.querySelector('#mobile-session-list .session-group-item[data-session-id="h-orch"]')`, '390 phone drawer row', 6000);
         await ev(framesJs(3));
         const phone = await measureRow('#mobile-session-list', 'h-orch');

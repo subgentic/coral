@@ -27,7 +27,7 @@ const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             const setList = n => ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`.replace("'Writer'", `'Writer${n}'`));
             await setList('');
-            if (!mobile) await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the team's roster to reach the agent row
+            await openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); // #27886: the desktop list is Teams; open the team's roster to reach the agent row
             const BTN = '.session-group-item[data-session-id="w-sid"] .sidebar-kebab-btn'; // this agent's row: the team's card draws after the agent list and has a menu button of its own, ahead of it on a phone
             await waitFor(`!!document.querySelector('${BTN}')`, 'the agent row', 10000);
             const centre = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);

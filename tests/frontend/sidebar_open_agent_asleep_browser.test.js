@@ -26,10 +26,13 @@ const { framesJs } = require('./helpers/wait');
                 m.add('nap-task', 'N', 2, { sleeping: true, board_project: 'jump-team', board_is_orchestrator: false, ...task(950) });
                 for (const n of ['nap-1', 'nap-2', 'nap-3', 'beta-tester-codex']) m.add(n, 'N', 2, { sleeping: true, board_project: 'jump-team', board_is_orchestrator: false });
                 T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-            const sync = async () => { await ev(`T.render.renderLiveSessions(T.state.liveSessions), true`); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await ev(framesJs(4)); };
+
+            const sync = async () => { await ev(`T.render.renderLiveSessions(T.state.liveSessions), true`);
+ if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await ev(framesJs(4)); };
             await sync();
-            const team = mobile ? `${list} .session-team-group:has(> .board-card-header[data-group-name="jump-team"])` : `${list} .desktop-team-row:has(.desktop-team-toggle[data-team="jump-team"])`;
-            if (!mobile) await ev(`(() => { const b = document.querySelector('${team} [data-on-click="desktop-team-fold"][aria-expanded="false"]'); if (b) b.click(); return true; })()`); // open only the jump team: its sleeping heading and groups stay as folded as the checks below set them
+            const team = `${list} .desktop-team-row:has(.desktop-team-toggle[data-team="jump-team"])`;
+            await waitFor(`!!document.querySelector('${team} .desktop-team-fold')`,`${w}: jump team fold is ready`);
+            await ev(`(() => { const b = document.querySelector('${team} [data-on-click="desktop-team-fold"][aria-expanded="false"]'); if (b) b.click(); return true; })()`); // open only the jump team: its sleeping heading and groups stay as folded as the checks below set them
             await waitFor(`document.querySelectorAll('${team} .status-sub:not(.sleeping-summary-row)').length === 2`, `${w}: the team splits On a task / No task`, 8000).catch(async e => { throw new Error(e.message + ' ' + await ev(`JSON.stringify({ n: T.state.liveSessions.length, teams: [...document.querySelectorAll('${list} .session-team-group')].map(g => g.textContent.replace(/\\s+/g, ' ').slice(0, 200)), html: (document.querySelector('${list}') || {}).innerHTML?.slice(0, 600) })`)); });
             const view = () => ev(`(() => { const t = document.querySelector('${team}'); const vis = e => !!e && e.getClientRects().length > 0;
                 const subs = [...t.querySelectorAll('.status-sub:not(.sleeping-summary-row)')].map(s => [s.querySelector('.status-name').textContent.trim(), Number(s.querySelector('.session-group-count').textContent)]);
@@ -41,7 +44,7 @@ const { framesJs } = require('./helpers/wait');
             // (1) the team's asleep members are its own "5 sleeping agents" line, after the split and in neither group; the groups count their awake rows
             let v = await view();
             assert.deepEqual(v.subs, [['On a task', 4], ['No task', 2]], `${w}: the groups hold the awake members ` + JSON.stringify(v));
-            assert.match(v.fold, mobile ? /^5 sleeping agents/ : /^Sleeping 5\b/, `${w}: the team has its sleeping line ` + JSON.stringify(v));
+            assert.match(v.fold, /^Sleeping 5\b/, `${w}: the team has its sleeping line ` + JSON.stringify(v));
             assert.equal(v.foldIn, false, `${w}: the sleeping line is the team's, not inside a group ` + JSON.stringify(v));
             const subToggle = name => ev(`(() => { const s = [...document.querySelectorAll('${team} .status-sub:not(.sleeping-summary-row)')].find(x => x.querySelector('.status-name').textContent.trim() === '${name}'); s.querySelector('button').click(); return true; })()`);
             await subToggle('On a task'); await sync(); await subToggle('No task'); await sync();
@@ -55,7 +58,7 @@ const { framesJs } = require('./helpers/wait');
             assert.deepEqual(v.cur, ['beta-tester-codex-id'], `${w}: the open asleep agent has its row ` + JSON.stringify(v));
             assert.deepEqual(v.curAria, ['true'], `${w}: marked current`);
             assert.deepEqual(v.curShown, ['beta-tester-codex-id'], `${w}: and shown under the folded sleeping line ` + JSON.stringify(v));
-            { const keep = await view(); assert.match(keep.fold, mobile ? /^5 sleeping agents/ : /^Sleeping 4\b/, // the Teams list draws the open asleep agent on its own, above the heading, which counts the other four
+            { const keep = await view(); assert.match(keep.fold, /^Sleeping 4\b/, // the Teams list draws the open asleep agent on its own, above the heading, which counts the other four
                 `${w}: the line keeps its count ` + JSON.stringify(keep)); }
             if (!mobile) {
                 const inBox = await ev(`(() => { const r = document.querySelector('${list} .list-row-current').getBoundingClientRect(); let p = document.querySelector('${list}'); while (p && !(p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; const b = p ? p.getBoundingClientRect() : { top: 0, bottom: innerHeight }; return { top: Math.round(r.top), bottom: Math.round(r.bottom), boxTop: Math.round(b.top), boxBottom: Math.round(Math.min(b.bottom, innerHeight)) }; })()`);
@@ -70,16 +73,12 @@ const { framesJs } = require('./helpers/wait');
             assert.deepEqual(v.curShown, ['nap-task-id'], `${w}: an asleep agent with a task shows too ` + JSON.stringify(v));
 
             // a folded team: the open agent's row stays, the team's other rows do not
-            if (!mobile) { // the Teams list: a jump to a member of a folded team opens the team (search, a notification), so its row is drawn and current
+            { // The shared Teams list: a jump to a member of a folded team opens the team (search, a notification), so its row is drawn and current
                 await ev(`document.querySelector('${team} [data-on-click="desktop-team-fold"]').click(); true`); await sync();
                 await jump('nap-1-id'); await ev(`import((window.__coralStatic || '/static/') + 'desktop_teams.js').then(m => { m.syncDesktopTeams(); return true; })`); await ev(framesJs(3)); v = await view(); // the selection reveal runs in the Teams redraw
                 assert.deepEqual(v.curShown, ['nap-1-id'], `${w}: a jump into a folded team opens it and shows the row ` + JSON.stringify(v));
-                continue;
             }
-            await ev(`localStorage.setItem('coral_collapsed_groups', JSON.stringify(['jump-team'])), true`); await jump('beta-tester-codex-id');
-            const folded = await ev(`(() => { const t = document.querySelector('${team}'); const rows = [...t.querySelectorAll('.session-group-item')].filter(e => e.getClientRects().length); return rows.map(r => r.dataset.sessionId); })()`);
-            assert.deepEqual(folded, ['beta-tester-codex-id'], `${w}: a folded team shows only the open agent's row ` + JSON.stringify(folded));
-            await ev(`localStorage.removeItem('coral_collapsed_groups'), true`);
+
         }
         console.log('sidebar_open_agent_asleep_browser: ok');
     } finally { try { client.close(); } catch {} }

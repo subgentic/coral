@@ -130,8 +130,8 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
             await setup(w, h, theme);
             for (const [id, title] of [['Boss', 'Orchestrator'], ['Dev One', 'Developer']]) await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ subscriber_id: id, job_title: title, session_name: id.toLowerCase().replace(' ', '-') + '-session' }))} }).then(r => r.status)`);
             await scene(); await settle(700);
-            const MODE = '#mobile-session-list .board-card-header [data-on-click="team-working-mode"]';
-            const KEBAB = '#mobile-session-list .board-card-header .group-kebab-btn', MODE_SHOWN = `(() => { const e = document.querySelector(${JSON.stringify(MODE)}); return !!e && e.getClientRects().length > 0; })()`;
+            const MODE = '#mobile-session-list .desktop-team-row [data-on-click="team-working-mode"]';
+            const KEBAB = '#mobile-session-list .desktop-team-row .sidebar-kebab-btn', MODE_SHOWN = `(() => { const e = document.querySelector(${JSON.stringify(MODE)}); return !!e && e.getClientRects().length > 0; })()`;
             // The menu can close again under a redraw (the sign-in notice drawing above the list): open it, tap its item, and open it again when it is gone.
             for (let n = 0; ; n++) {
                 if (!await ev(MODE_SHOWN)) await tapUntil(KEBAB, MODE_SHOWN, 'the team menu');

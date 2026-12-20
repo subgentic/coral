@@ -166,7 +166,7 @@ const makeSession = (overrides) => ({
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;
         })()`);
-        await waitFor(`document.querySelectorAll('.phone-team-row').length === 3`, '390: three awake phone teams', 6000);
+        await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length === 3`, '390: three awake phone teams', 6000);
         await ev(framesJs(3));
 
         // Sleep the remote team at 390
@@ -177,8 +177,8 @@ const makeSession = (overrides) => ({
         await ev(framesJs(4));
 
         const p390 = await ev(`(() => {
-            const teams = [...document.querySelectorAll('.phone-team-row')].map(b => b.dataset.teamKey);
-            const fold = document.querySelector('.phone-teams-list [data-on-click="teams-show-all"]');
+            const teams = [...document.querySelectorAll('#mobile-session-list .desktop-team-row')].map(b => b.querySelector('[data-team]').dataset.team);
+            const fold = document.querySelector('#mobile-session-list [data-on-click="teams-show-all"]');
             return { teams, fold: fold ? { text: fold.textContent.trim(), exp: fold.getAttribute('aria-expanded'), area: (${TOUCH_AREA})(fold) } : null };
         })()`);
         check(!p390.teams.includes('@box/enrichment-router') && p390.teams.length === 2, '390 phone Teams view: slept remote team moves into asleep fold within one redraw, got ' + JSON.stringify(p390));

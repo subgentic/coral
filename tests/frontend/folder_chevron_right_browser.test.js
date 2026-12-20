@@ -14,7 +14,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
-        for (const [width, view] of [[1280, 'teams'], [390, 'agents']]) {
+        for (const [width, view] of [[1280, 'teams'], [390, 'teams']]) {
             const mobile = width === 390, tag = view + '-' + width;
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -38,7 +38,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const h = ${folder}, d = h.querySelector(':scope > .group-chevron-deco'), g = d.querySelector('svg').getBoundingClientRect(), s = getComputedStyle(d), hr = h.getBoundingClientRect();
                 const kebab = h.querySelector('.group-kebab-btn').getBoundingClientRect(), name = h.querySelector('.group-name-text').getBoundingClientRect();
                 const fold = [...document.querySelectorAll('.desktop-team-fold')].find(b => b.getClientRects().length), fg = fold && (fold.querySelector('svg') || fold).getBoundingClientRect();
-                const icon = h.querySelector('.folder-group-icon')?.getBoundingClientRect(), label = document.querySelector('.desktop-teams-section strong'), lr = label && document.createRange(); lr?.selectNodeContents(label);
+                const icon = h.querySelector('.folder-group-icon')?.getBoundingClientRect(), label = h.closest('.desktop-teams-list')?.querySelector('.desktop-teams-section strong'), lr = label && document.createRange(); lr?.selectNodeContents(label);
                 const mid = e => { const r = e?.querySelector('svg')?.getBoundingClientRect(); return r ? Math.round((r.top + r.height / 2) * 10) / 10 : null; };
                 return { cy: { chevron: mid(d), copy: mid(h.querySelector('.folder-copy-btn')), more: mid(h.querySelector('.group-kebab-btn')), name: (() => { const n = h.querySelector('.group-name-text')?.getBoundingClientRect(); return n ? Math.round((n.top + n.height / 2) * 10) / 10 : null; })() }, iconL: icon ? Math.round((icon.left + icon.width * 3 / 24) * 10) / 10 : null, labelL: lr ? Math.round(lr.getBoundingClientRect().left * 10) / 10 : null, last: h.lastElementChild === d, first: h.firstElementChild === d, end: d.classList.contains('group-chevron-end'), x: g.left + g.width / 2, y: hr.top + hr.height / 2, gw: Math.round(g.width), rightOfMenu: g.left >= kebab.right - 1, rightOfName: g.left > name.right, edge: Math.round(hr.right - (g.left + g.width / 2)),
                     teamX: fg ? fg.left + fg.width / 2 : null, teamW: fg ? Math.round(fg.width) : null, color: s.color, bg: s.backgroundColor, expanded: h.getAttribute('aria-expanded'), hidden: d.getAttribute('aria-hidden') };
@@ -58,7 +58,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             console.log(tag, JSON.stringify({ rest, hover }));
             const teams = view === 'teams';
             if (rest.hidden !== 'true') problems.push(tag + ': the chevron is decorative (the header is the control): aria-hidden');
-            // the Agents view is as it was (the Operator narrowed task #26838 to the Teams view): the chevron leads the row
+            // Both widths now use the shared Teams folder row.
             if (!teams && (!rest.first || rest.end)) problems.push(tag + ': the Agents view changed: its folder chevron should still lead the row ' + JSON.stringify(rest));
             if (teams && (rest.iconL == null || rest.labelL == null || Math.abs(rest.iconL - rest.labelL) > 1)) problems.push(`${tag}: the folder icon's drawn edge is not in line with the "Teams · 1" heading (the Operator on the before/after; the path starts 3/24 in): icon ${rest.iconL} vs heading ${rest.labelL}`);
             if (teams && ['copy', 'more'].some(k => rest.cy[k] == null || Math.abs(rest.cy[k] - rest.cy.chevron) > 1)) problems.push(`${tag}: the copy and ⋯ icons are not on the chevron's centre line, as a team row's are (the Operator): ${JSON.stringify(rest.cy)}`);

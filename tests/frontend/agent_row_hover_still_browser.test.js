@@ -42,6 +42,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
                     await ev(`document.documentElement.dataset.theme = '${theme}'; true`);
                     for (const selected of ['s1', null]) {
                         await ev(`(() => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = ${selected ? `{ type: 'live', name: 'coral-go', agent_type: 'claude', session_id: '${selected}' }` : 'null'}; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
                         if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
                         else {
                             await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-row').length === 2`, `${at}: Teams rows ready`, 8000);
@@ -49,7 +50,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
                         }
                         const ready = `(() => ({ fold: !!document.querySelector('${list} .sleeping-summary-row'), rows: ['a1','s1','s4','b1'].filter(id => document.querySelector('${list} .session-group-item[data-session-id="' + id + '"]')).length }))()`;
                         try { await waitFor(`(r => r.fold && r.rows === 4)(${ready})`, `${at}: the fold, open, with its sleeping rows`, 8000); } catch (e) { throw new Error(e.message + ' ' + JSON.stringify(await ev(ready))); }
-                        const label = await ev(`(() => { const e = document.querySelector('${list} ${mobile ? '.sleeping-summary-label' : '.sleeping-summary-row .status-head-toggle'}'); return ${mobile ? "e?.textContent" : "e?.title"} || ''; })()`);
+                        const label = await ev(`(() => { const e = document.querySelector('${list} .sleeping-summary-row .status-head-toggle'); return e?.title || ''; })()`);
                         if (!/after Coral restarted/.test(label)) found.push(`${at}: the fold says what came back asleep (${JSON.stringify(label)})`);
                         for (const id of ['s1', 's4', 's5', 'b1', 'a1']) {
                             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: w - 5, y: 5 }); await ev(framesJs(2));
@@ -86,6 +87,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(() => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = null; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
             else {
                 await waitFor(`!!document.querySelector('#live-sessions-list [data-on-click="desktop-team-fold"][data-team="sleepy-team"]')`, 'touch Teams row ready', 8000);

@@ -39,15 +39,16 @@ const { framesJs } = require('./helpers/wait');
         await ev(`try { localStorage.removeItem('coral-status-folded'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); localStorage.setItem('coral-show-model', 'false'); } catch (e) {} true`);
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'liveListLoaded');
         await scene();
+        if (mobile) await ev(`(async()=>{const base=window.__coralStatic||'/static/';const {importOnce}=await import(base+'import_once.js');await importOnce('./desktop_teams.js');await importOnce('./active_teams.js');await (await import(base+'mobile.js')).syncMobileAgentList();const b=document.querySelector('#mobile-session-list .desktop-team-fold[data-team="shop"]');if(b?.getAttribute('aria-expanded')==='false')b.click();return true;})()`);
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
 
         // ── phone 390 ──
-        const L = '#mobile-agent-list', ORCH = `${L} .session-board-card .session-group-item[data-name="Orchestrator"]`, SUM = `${L} .status-workers-sum button`;
+        const L = '#mobile-agent-list', ORCH = `${L} .desktop-team-row .session-group-item[data-name="Orchestrator"]`, SUM = `${L} .status-workers-sum button`;
         const phone = () => ev(`(() => { const list = document.querySelector('${L}'), row = document.querySelector('${ORCH}'), sum = document.querySelector('${SUM}');
             return { listShown: !!list && getComputedStyle(list).display !== 'none', current: T.state.currentSession ? T.state.currentSession.name : null, active: !!row && row.classList.contains('active'),
-                workers: document.querySelectorAll('${L} .session-board-card .session-group-item[data-name^="worker-"]').length, sum: sum ? sum.getAttribute('aria-expanded') : null, rowExpanded: row ? row.getAttribute('aria-expanded') : null }; })()`);
+                workers: document.querySelectorAll('${L} .desktop-team-row .session-group-item[data-name^="worker-"]').length, sum: sum ? sum.getAttribute('aria-expanded') : null, rowExpanded: row ? row.getAttribute('aria-expanded') : null }; })()`);
         await load(390, 844, true);
         await waitFor(`!!document.querySelector('${ORCH}') && !!document.querySelector('${SUM}')`, '390: the team with its workers folded under the orchestrator', 10000);
         let p = await phone();
@@ -62,7 +63,7 @@ const { framesJs } = require('./helpers/wait');
         check('390: after Back the workers are still folded', p.workers === 0, JSON.stringify(p));
         // the Operator's case: the row is still the selected one; a tap must open the chat again, not fold or open the workers
         await tap(ORCH);
-        await waitFor(`getComputedStyle(document.querySelector('${L}')).display === 'none' || document.querySelectorAll('${L} .session-board-card .session-group-item[data-name^="worker-"]').length > 0`, '390: the second tap does something', 8000);
+        await waitFor(`getComputedStyle(document.querySelector('${L}')).display === 'none' || document.querySelectorAll('${L} .desktop-team-row .session-group-item[data-name^="worker-"]').length > 0`, '390: the second tap does something', 8000);
         p = await phone(); await shot('orch-tap-390-3-second-tap');
         check('390: a tap on the Orchestrator after Back opens its chat (it was selected, and the tap only folded the workers)', p.current === 'Orchestrator' && !p.listShown, JSON.stringify(p));
         check('390: the tap does not open the workers', p.workers === 0, JSON.stringify(p));
@@ -71,12 +72,12 @@ const { framesJs } = require('./helpers/wait');
         await waitFor(`getComputedStyle(document.querySelector('${L}')).display !== 'none' && !!document.querySelector('${SUM}')`, '390: Back again', 8000);
         // the workers' own line folds and opens them, and stays while they are open
         await tap(SUM);
-        await waitFor(`document.querySelectorAll('${L} .session-board-card .session-group-item[data-name^="worker-"]').length === 5`, '390: the line opens the five workers', 8000);
+        await waitFor(`document.querySelectorAll('${L} .desktop-team-row .session-group-item[data-name^="worker-"]').length === 5`, '390: the line opens the five workers', 8000);
         p = await phone(); await shot('orch-tap-390-4-workers-open');
         check('390: open, the line stays under the orchestrator and says it is open', p.sum === 'true' && p.listShown && p.current === 'Orchestrator', JSON.stringify(p));
         check('390: the line is a finger target, 44 px high', await ev(`document.querySelector('${SUM}').getBoundingClientRect().height >= 44`), await ev(`document.querySelector('${SUM}').getBoundingClientRect().height`));
         await tap(SUM);
-        await waitFor(`document.querySelectorAll('${L} .session-board-card .session-group-item[data-name^="worker-"]').length === 0`, '390: the line folds them again', 8000);
+        await waitFor(`document.querySelectorAll('${L} .desktop-team-row .session-group-item[data-name^="worker-"]').length === 0`, '390: the line folds them again', 8000);
         p = await phone(); check('390: folded again by the line', p.sum === 'false', JSON.stringify(p));
 
         // ── 1280: unchanged (#22045) ──

@@ -69,10 +69,11 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 });
             }
             const now = new Date(Date.now() - 60000).toISOString();
-            T.state.liveSessions = Object.values(m.agents).map(a => {
+            const baseEntry = m.entry.bind(m);
+            m.entry = a => {
                 const e = extra[a.session_id] || {};
                 return {
-                    ...m.entry(a),
+                    ...baseEntry(a),
                     server: e.server || 'local',
                     board_is_orchestrator: e.board_is_orchestrator,
                     board_job_title: e.board_job_title || '',
@@ -80,24 +81,39 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     summary: 'Work in progress',
                     last_activity: now,
                 };
-            });
+            };
+            T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a));
             T.render.renderLiveSessions(T.state.liveSessions);
             return true;
         })()`);
 
-        await waitFor(`document.querySelectorAll('.phone-team-row').length === 6`, 'six team rows', 5000);
+        await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length === 6`, 'six team rows', 5000);
 
         const expandTeam = async (key) => {
-            await ev(`(() => { const r = document.querySelector('.phone-team-row[data-team-key=${JSON.stringify(key)}]'); if (r.getAttribute('aria-expanded') !== 'true') r.click(); return true; })()`);
-            await waitFor(`!!document.querySelector('.phone-team-agents[data-team-key=${JSON.stringify(key)}]')`, 'expanded ' + key, 4000);
+            // Observe the real team-name action's chosen lead, rather than the
+            // removed compact row's "Open" label. A no-lead team opens its page.
+            const team = `#mobile-session-list .desktop-team-row:has(.desktop-team-fold[data-team=${JSON.stringify(key)}])`;
+            await ev(`document.querySelector('${team} .desktop-team-toggle').click(); true`);
+            await waitFor(`T.state.selectedTeam === ${JSON.stringify(key)} || (() => {const c=T.state.currentSession;const s=T.state.liveSessions.find(s=>s.session_id===c?.session_id);return !!document.querySelector('#live-session-view')?.getClientRects().length && s && (s.server&&s.server!=='local'?'@'+s.server+'/':'')+s.board_project===${JSON.stringify(key)};})()`, 'team name chooses lead or page for '+key,6000);
+            await ev(`(() => {window.__observedLeads ||= {}; window.__observedLeads[${JSON.stringify(key)}]=document.getElementById('phone-team-chat-identity')?T.state.currentSession?.session_id:null;return true;})()`);
+            // Observing the name action may select a sleeping lead. Move to a
+            // known awake non-lead before returning home: selected sleeping rows
+            // intentionally remain visible outside their sleeping disclosure.
+            await ev(`window.selectLiveSession('go-devops', 'claude', 'go-devops-id', 'local'); true`);
+            await waitFor(`T.state.currentSession?.session_id === 'go-devops-id'`, 'neutral awake selection before fold observation',4000);
+            await ev(`window.__coral._goHome(); true`);
+            await waitFor(`!!document.querySelector('${team} .desktop-team-fold')?.getClientRects().length`, 'back to team '+key,4000);
+            await ev(`(() => {const b=document.querySelector('${team} .desktop-team-fold');if(b.getAttribute('aria-expanded')!=='true')b.click();return true;})()`);
+            await waitFor(`!!document.querySelector('${team} .desktop-team-agents')`, 'expanded '+key,4000);
+            await ev(`(() => {const b=document.querySelector('${team} [data-on-click="group-sleeping-expand"]');if(b?.getAttribute('aria-expanded')==='true')b.click();return true;})()`);
         };
-        const inlineRows = (key) => ev(`[...document.querySelectorAll('.phone-team-agents[data-team-key=${JSON.stringify(key)}] .phone-team-sheet-agent')].map(b => ({ name: b.querySelector('strong').textContent, state: b.querySelector('.phone-team-agent-state').textContent, sid: b.dataset.sessionId }))`);
+        const inlineRows = (key) => ev(`[...document.querySelectorAll('#mobile-session-list .desktop-team-row:has(.desktop-team-fold[data-team=${JSON.stringify(key)}]) .desktop-team-agents .session-group-item')].map(b => ({name:b.querySelector('.session-label-name').textContent,state:b.dataset.sessionId===window.__observedLeads[${JSON.stringify(key)}]?'Open':b.querySelector('.session-status-line').textContent,sid:b.dataset.sessionId}))`);
         const expandAsleep = async (key) => {
-            await ev(`document.querySelector('.phone-team-agents[data-team-key=${JSON.stringify(key)}] [data-on-click="phone-team-row-asleep"]').click(); true`);
-            await waitFor(`document.querySelector('.phone-team-agents[data-team-key=${JSON.stringify(key)}] [data-on-click="phone-team-row-asleep"]')?.getAttribute('aria-expanded') === 'true'`, 'asleep expanded ' + key, 4000);
+            await ev(`document.querySelector('#mobile-session-list .desktop-team-row:has(.desktop-team-fold[data-team=${JSON.stringify(key)}]) .desktop-team-agents [data-on-click="group-sleeping-expand"]').click(); true`);
+            await waitFor(`document.querySelector('#mobile-session-list .desktop-team-row:has(.desktop-team-fold[data-team=${JSON.stringify(key)}]) .desktop-team-agents [data-on-click="group-sleeping-expand"]')?.getAttribute('aria-expanded') === 'true'`, 'asleep expanded ' + key, 4000);
         };
         const tapRowAndCheck = async (key, sid, expectTeamHeader, expectTeamName) => {
-            await ev(`document.querySelector('.phone-team-agents[data-team-key=${JSON.stringify(key)}] .phone-team-sheet-agent[data-session-id=${JSON.stringify(sid)}]').click(); true`);
+            await ev(`document.querySelector('#mobile-session-list .desktop-team-row:has(.desktop-team-fold[data-team=${JSON.stringify(key)}]) .desktop-team-agents .session-group-item[data-session-id=${JSON.stringify(sid)}]').click(); true`);
             await waitFor(`T.state.currentSession?.session_id === ${JSON.stringify(sid)}`, 'opened ' + sid, 5000);
             const hdr = await ev(`(() => { const id = document.getElementById('phone-team-chat-identity'); return { on: !!id, text: id?.textContent || '', roster: !!document.querySelector('[data-phone-team-roster]'), cls: document.getElementById('live-session-view')?.classList.contains('phone-team-chat') || false }; })()`);
             assert.equal(hdr.on, expectTeamHeader, `${sid}: team header expected=${expectTeamHeader}, got=${JSON.stringify(hdr)}`);
@@ -109,7 +125,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         };
         const goBack = async () => {
             await ev(`document.querySelector('[data-on-click="mobile-back"]').click(); true`);
-            await waitFor(`document.querySelectorAll('.phone-team-row').length === 6`, 'back to phone teams list', 5000);
+            await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length === 6`, 'back to phone teams list', 5000);
         };
 
         // 1. coral-go-team: Orchestrator is first and marked Open; DevOps and Release Prep are NOT promoted or marked Open.

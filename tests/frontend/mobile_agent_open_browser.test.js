@@ -51,10 +51,13 @@ const DEVICES = [
                 window.eval = function () { window.__eval++; window.__evalAt = new Error().stack; throw new EvalError('eval is not allowed (CSP)'); };
                 const orig = window.selectLiveSession;
                 window.selectLiveSession = function (...a) { window.__picked.push(a[0]); try { return orig.apply(this, a); } catch (e) { /* the fake session has no server */ } };
-                window.__seedRows = () => {
-                    const list = (document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list')); // the one list: in the phone's page at this width (#4497)
-                    list.innerHTML = ['alpha', 'beta'].map(n => '<li class="session-group-item" data-session-id="sid-' + n + '" data-server="local" data-on-click="session-open" data-name="' + n + '" data-agent-type="terminal"><span class="session-label">' + n + '</span></li>').join('');
-                    return import((window.__coralStatic||'/static/')+'mobile.js').then(m => m.syncMobileAgentList());
+                window.__seedRows = async () => {
+                    const base=window.__coralStatic||'/static/';
+                    const {state}=await import(base+'state.js'),render=await import(base+'render.js');
+                    state.liveSessions=['alpha','beta'].map(n=>({name:n,display_name:n,session_id:'sid-'+n,server:'local',agent_type:'terminal',sleeping:false,working_directory:'/tmp/tap-'+n}));
+                    render.renderLiveSessions(state.liveSessions);
+                    await (await import(base+'mobile.js')).syncMobileAgentList();
+                    return true;
                 };
                 return window.__seedRows();
             })()`);
@@ -71,7 +74,7 @@ const DEVICES = [
                     setTimeout(check, 50);
                 })();
             })`);
-            const rows = await evaluate(`[...document.querySelectorAll('#mobile-session-list .session-group-item')].map(e => ({ action: e.getAttribute('data-on-click'), name: e.dataset.name, label: e.textContent.trim() }))`);
+            const rows = await evaluate(`[...document.querySelectorAll('#mobile-session-list .session-group-item')].map(e => ({ action: e.getAttribute('data-on-click'), name: e.dataset.name, label: e.querySelector('.session-label-name').textContent.trim() }))`);
             assert.equal(rows.length, 2, `${d.name}: both rows are in the mobile list`);
             assert.ok(rows.every(r => r.action === 'session-open' && r.name === r.label), `${d.name}: each cloned row keeps its action and its agent: ${JSON.stringify(rows)}`);
             assert.equal(await evaluate(`(() => { const t = document.querySelector('#mobile-agent-list .mobile-list-title'); return !!t && !t.hasAttribute('style'); })()`), true, `${d.name}: the list title is styled by a class, not a style attribute the hub's style-src refuses`);

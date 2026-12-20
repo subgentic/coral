@@ -43,7 +43,7 @@ const BASE = require('./test_base').BASE;
                 if (innerWidth < 640) await (await import(base + 'mobile.js')).syncMobileAgentList();
                 return true;
             })()`);
-            const row = phone ? '.phone-team-row' : '.desktop-team-row';
+            const row = phone ? '#mobile-session-list .desktop-team-row' : '#live-sessions-list .desktop-team-row';
             const read = `(() => Object.fromEntries([...document.querySelectorAll('${row}')].map(r => {
                 const name = ['review-team', 'ask-team'].find(t => r.textContent.includes(t));
                 return [name, {words: /needs you/.test(r.textContent)}];

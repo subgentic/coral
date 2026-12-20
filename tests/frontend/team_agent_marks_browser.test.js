@@ -41,9 +41,9 @@ const { BASE } = require('./test_base');
                 document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed');
                 return true;
             })()`);
-            const root = mobile ? '.phone-team-agents' : '.desktop-team-agents';
-            const toggle = mobile ? '.phone-team-row' : '.desktop-team-fold';
-            const sleepToggle = mobile ? '.phone-team-agents-asleep' : '.sleeping-summary-row button';
+            const root = mobile ? '#mobile-session-list .desktop-team-agents' : '#live-sessions-list .desktop-team-agents';
+            const toggle = mobile ? '#mobile-session-list .desktop-team-fold' : '#live-sessions-list .desktop-team-fold';
+            const sleepToggle = '.sleeping-summary-row button';
             await waitFor(`!!document.querySelector('${toggle}')`, 'team header', 8000);
             if (!await ev(`!!document.querySelector('${root}')`)) await ev(`document.querySelector('${toggle}').click(); true`);
             await waitFor(`!!document.querySelector('${root} ${sleepToggle}')`, 'sleeping group', 6000);
@@ -73,7 +73,7 @@ const { BASE } = require('./test_base');
             })()`);
             const [idle, work, compact, need, waiting, sleep] = data.rows;
             if (work.bg !== data.work || compact.bg !== data.work || need.bg !== data.need || !sleep.moon?.includes('☾') ||
-                [idle, waiting].some(r => r.label !== 'Awake, waiting' || r.tip !== r.label || r.border !== '0px' || r.bg !== 'rgba(0, 0, 0, 0)' || r.x !== work.x)) {
+                [idle, waiting].some(r => r.label !== 'Awake, waiting' || r.tip !== r.label || r.border !== (width === 390 ? '3px' : '0px') || r.bg !== (width === 390 ? 'rgb(152, 152, 159)' : 'rgba(0, 0, 0, 0)') || r.x !== work.x)) {
                 failures.push({ width, data });
             }
             await Emulation.setEmulatedMedia({ features: [{ name: 'forced-colors', value: 'active' }] });

@@ -14,6 +14,7 @@ const { connect } = require('./agent_view_harness');
             for (const mode of ['working','question','idle']) {
                 const row = { session_id:'codex-plan-status', name:'Orchestrator', agent_type:'codex', working_directory:'/tmp/codex-plan', board_project:'packing-team', working:mode==='working', awaiting_user:mode==='idle', waiting_for_input:mode==='question', waiting_kind:mode==='question'?'question':null, waiting_summary:mode==='question'?'Please approve this plan.':null, board_task:{id:72,status:'pending',title:'Build the packing list'} };
                 await ev(`T.state.liveSessions=${JSON.stringify([row])};T.render.renderLiveSessions(T.state.liveSessions);true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
                 if (!mobile) await ev(`(() => { const b=document.querySelector('.desktop-team-row [data-on-click="desktop-team-fold"]'); if(b && b.getAttribute('aria-expanded')!=='true') b.click(); return true; })()`);
                 if (mobile) await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>{m.syncMobileAgentList();return true;})`);
                 const sel = `${list} .session-group-item[data-session-id="codex-plan-status"]`;

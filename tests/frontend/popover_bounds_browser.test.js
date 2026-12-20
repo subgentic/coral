@@ -55,19 +55,20 @@ const SERVERS = [
                 await Emulation.setTouchEmulationEnabled({ enabled: false });
             }
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
-            await require('./helpers/wait').bind(ev).coralReady('startup', 'settings');
+            await require('./helpers/wait').bind(ev).coralReady('startup', 'liveList', 'settings');
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'settings_core.js'); m.clearCustomThemeVars(); m.applyTheme('${theme}');
                 const st = document.createElement('style'); st.textContent = 'html{font-size:${scale}% !important}'; document.head.appendChild(st); return true; })()`);
             const bg = await ev(`getComputedStyle(document.body).backgroundColor`);
             const lum = bg.match(/\d+/g).slice(0, 3).reduce((a, b) => a + Number(b), 0) / 3;
             assert.equal(theme === 'light', lum > 128, `the ${theme} theme is really on (${bg})`);
-            await scene();
+            await scene(); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             const root = phone ? '#mobile-agent-list' : '#live-sessions-list';
             const header = phone ? '#mobile-agent-list' : '.sidebar-header';
+            inside(await panelBox(header), 'the Display panel');
+            if (!phone) {
             await waitFor(`!!document.querySelector('${root} li.server-group-header')`, 'the server headers', 4000);
 
-            // The popovers: the display menu, a server's menu (online with an update, and offline).
-            inside(await panelBox(header), 'the Display panel');
+            // The desktop popovers: the display menu, a server's menu (online with an update, and offline).
             for (const id of ['m1', 'm2', 'm3']) inside(await box(root, `li.server-group-header[data-server-group="${id}"] details`, '.server-switcher-panel'), `the menu of server ${id}`);
 
             // The server that needs an update keeps its name: the marker gives way first. (A name that does not fit even alone, in a 320 px
@@ -78,6 +79,26 @@ const SERVERS = [
                 return { text: n.textContent, withMarker, alone, shown }; })()`);
             assert.ok(head.shown, 'the Update marker is shown');
             assert.ok(head.alone || !head.withMarker, `the name "${head.text}" is whole beside the Update marker (it fits alone)`);
+
+            } else {
+                // Phone Computer-header popovers were removed. Verify the same
+                // identities, offline controls and update marker on Computers.
+                await ev(`(async () => {T.state.cloud=false;const prior=window.fetch,servers=${JSON.stringify(SERVERS)};window.fetch=(u,o)=>new URL(typeof u==='string'?u:u.url,location.href).pathname==='/api/servers'?Promise.resolve(new Response(JSON.stringify(servers),{headers:{'content-type':'application/json'}})):prior(u,o);window.switchNavTab('servers');await (await import((window.__coralStatic||'/static/')+'servers.js')).renderServersInto(document.getElementById('servers-tab-body'),{source:'registered'});window.switchNavTab('servers');return true;})()`);
+                await waitFor(`!!document.querySelector('#servers-tab-body .servers-page, #servers-tab-body #server-row-m1')`, 'phone Computers list or restored page',6000);
+                await ev(`document.querySelector('#servers-tab-body #servers-back')?.click();true`);
+                await waitFor(`!!document.querySelector('#server-row-m1')`, 'phone Computers',6000);
+                for (const sv of SERVERS) {
+                    await ev(`document.querySelector('#servers-tab-body #server-row-${sv.id}').click();true`);
+                    await waitFor(`!!document.querySelector('#servers-tab-body .servers-page[data-id="${sv.id}"]')?.getClientRects().length`, 'computer page',6000);
+                    const page=await ev(`(() => {const p=document.querySelector('#servers-tab-body .servers-page'),n=p.querySelector('.servers-page-name'),r=n.getBoundingClientRect(),mk=p.querySelector('.server-update-badge');return {name:n.textContent,inside:r.left>=0&&r.right<=innerWidth+1,overflow:document.documentElement.scrollWidth-innerWidth,update:mk?.textContent,controls:[...p.querySelectorAll('.computer-start-btn')].map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,w:r.width,disabled:b.disabled};})};})()`);
+                    assert.ok(page.name.includes(sv.label),'phone full Computer name');assert.ok(page.inside,'phone name inside viewport');assert.equal(page.overflow,0,'phone Computers no overflow');
+                    assert.equal(page.controls.length,3);assert.ok(page.controls.every(b=>b.left>=0&&b.right<=390&&b.w>0),'phone Computer actions fit: '+JSON.stringify(page));
+                    if(sv.id==='m3')assert.ok(page.controls.every(b=>b.disabled),'offline starts remain disabled');
+                    if(sv.id==='m2')assert.match(page.update,/Update/,'phone update marker remains visible beside Computer facts');
+                    await ev(`document.getElementById('servers-back').click();true`);
+                    await waitFor(`!document.querySelector('#servers-tab-body .servers-page')`, 'Computers list',6000);
+                }
+            }
 
             // Settings (the whole modal, with the Sign out buttons in it) does not scroll sideways.
             if (phone) {

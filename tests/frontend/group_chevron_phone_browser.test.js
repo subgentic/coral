@@ -17,7 +17,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(() => { localStorage.removeItem('coral_collapsed_groups'); window.__m.agents = {};
                 for (let t = 1; t <= 2; t++) for (let a = 1; a <= 2; a++) window.__m.add('t' + t + 'a' + a, 'A', 1, { sleeping: false, session_id: 'sid-' + t + '-' + a, board_project: 'team-' + t });
                 window.__LIVE = Object.values(window.__m.agents).map(x => window.__m.entry(x)); T.state.liveSessions = window.__LIVE; T.render.renderLiveSessions(window.__LIVE); window.syncMobileAgentList && window.syncMobileAgentList(); return true; })()`);
-            const sel = narrow ? '.group-chevron:not(.group-chevron-deco)' : '.desktop-team-fold';
+            const sel = `${narrow ? '#mobile-session-list' : '#live-sessions-list'} .desktop-team-fold`;
             await waitFor(`[...document.querySelectorAll('${sel}')].some(b => b.getClientRects().length > 0)`, `${w}: a team's chevron`, 8000);
             const sizes = await ev(`[...document.querySelectorAll('${sel}')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })`);
             const [wantW, wantH] = narrow ? [44, 44] : [22, 24];

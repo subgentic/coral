@@ -15,6 +15,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/agents' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.__m.add('proj1', 'A', 2, { sleeping: false, session_id: 'w-sid', display_name: 'Writer', board_project: 'team-x' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`!!document.querySelector('.session-group-item .sidebar-kebab-btn')`, 'the agent row', 10000);
         const tap = async (x, y) => { await client.Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x, y }] }); await client.Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); };
         const centre = async (js, what) => { const c = await ev(`(() => { const e = ${js}; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`); if (!c) throw new Error('nothing to tap: ' + what + ' ' + JSON.stringify(await ev(`[...document.querySelectorAll('.sidebar-kebab-menu')].map(m => [m.style.display, m.style.visibility, [...m.querySelectorAll('.menu-item')].filter(e => e.getClientRects().length).map(e => e.textContent.trim().slice(0, 12))])`))); return c; };

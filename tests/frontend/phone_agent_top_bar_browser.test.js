@@ -18,6 +18,7 @@ const LONG = { name: 'senior-frontend-developer-two-with-a-very-long-name', team
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`localStorage.setItem('coral-theme', '${theme}'); document.documentElement.setAttribute('data-theme', '${theme}'); window.__m.add(${JSON.stringify(name)}, 'A', 3, { sleeping: false, session_id: 'tb-id', board_project: ${JSON.stringify(team)} }); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await waitFor(`(window.__qaState.liveSessions || []).some(s => s.name === ${JSON.stringify(name)})`, `${at}the agent`, 10000);
             await ev(`window.selectLiveSession(${JSON.stringify(name)}, 'claude', 'tb-id', 'local'); true`);
             await waitFor(`document.getElementById('terminal-header-label')?.textContent === ${JSON.stringify(name)} && document.querySelector('.terminal-header').getClientRects().length > 0`, `${at}the header`, 10000);

@@ -14,17 +14,24 @@ const { alone } = require('./helpers/bundle_files'); // modules merged into one 
     const check = (ok, msg) => { if (!ok) found.push(msg); };
     try {
         await Page.enable();
+        // Both layouts must request the lazy module, including a URL loaded by
+        // the previous navigation. A cached response cannot exercise Fetch hold.
+        await client.Network.enable();
+        await client.Network.setCacheDisabled({ cacheDisabled: true });
         const views = [
             ['teams', 1280, 900, false, `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '#live-sessions-list .desktop-team-row'],
-            ['list', 390, 844, true, `[...document.querySelectorAll('#mobile-session-list li.session-board-card')].filter(li => !li.closest('.board-card-agents')).map(li => li.querySelector('.board-card-header').dataset.groupName)`, '#mobile-session-list li.session-board-card'],
+            ['phone-teams', 390, 844, true, `[...document.querySelectorAll('#mobile-session-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '#mobile-session-list .desktop-team-row'],
         ];
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
+        let held = [], hold = true;
+        await Page.addScriptToEvaluateOnNewDocument({ source: alone('active_teams.js') });
+        // One handler across navigations: a previous layout must not release the
+        // next layout's request before its first-draw assertions run.
+        safePaused(client, e => { if (hold) held.push(e.requestId); else return Fetch.continueRequest({ requestId: e.requestId }); });
         for (const [mode, width, height, mobile, names, rowSel] of views) {
             const added = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-group-team', 'true'); localStorage.removeItem('coral-teams-show-all');` });
-            let held = [], hold = true;
-            await Page.addScriptToEvaluateOnNewDocument({ source: alone('active_teams.js') });
+            held = []; hold = true;
             await Fetch.enable({ patterns: [{ urlPattern: '*/active_teams.js*', requestStage: 'Request' }] });
-            safePaused(client, e => { if (hold) held.push(e.requestId); else Fetch.continueRequest({ requestId: e.requestId }); });
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -47,7 +54,7 @@ const { alone } = require('./helpers/bundle_files'); // modules merged into one 
             const all = await draw('');
             check(all.includes('beta') && all.includes('alpha'), mode + ': first draw, Show asleep teams on: the asleep team is already listed: ' + JSON.stringify(all));
             await ev(`localStorage.removeItem('coral-teams-show-all'); true`);
-            check(mode !== 'teams' || held.length > 0, mode + ': active_teams.js was held, so only the first draw was looked at');
+            check(held.length > 0, mode + ': active_teams.js was held, so only the first draw was looked at');
             hold = false; for (const id of held) await Fetch.continueRequest({ requestId: id }).catch(() => {});
             await Fetch.disable();
             await Page.removeScriptToEvaluateOnNewDocument({ identifier: added.identifier });

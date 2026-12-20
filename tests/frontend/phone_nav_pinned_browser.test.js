@@ -24,6 +24,7 @@ const FAKE_VV = `(() => { try { delete Navigator.prototype.virtualKeyboard; } ca
             await ev(`for (const n of ['Ada', 'Bo', 'Cy']) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: 'team-a' }); true`);
             await waitFor(`(window.__qaState.liveSessions || []).length >= 3`, 'the agents', 10000);
             await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && getComputedStyle(window.__phoneCreate()).display !== 'none'`, 'the bar and the + New button', 10000);
             const geo = () => ev(`(() => { const v = window.visualViewport, r = e => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; }; return { vis: { t: Math.round(v.offsetTop), b: Math.round(v.offsetTop + v.height), l: Math.round(v.offsetLeft), r: Math.round(v.offsetLeft + v.width) }, cls: document.body.className, disp: getComputedStyle(document.getElementById('phone-nav')).display, nav: r(document.getElementById('phone-nav')), fab: (f => f && getComputedStyle(f).display !== 'none' ? r(f) : null)(document.getElementById('phone-fab')) }; })()`);
             const cases = [

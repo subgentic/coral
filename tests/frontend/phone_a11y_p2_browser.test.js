@@ -22,6 +22,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`for (const n of ['Ada', 'Bo', 'Cy', 'Di']) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: 'team-a' }); true`);
         await waitFor(`(window.__qaState.liveSessions || []).length >= 4`, 'the agents', 10000);
         await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(` getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 && getComputedStyle(window.__phoneCreate()).display !== 'none'`, 'the home, its card, the nav and the +', 10000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`({ cards: document.querySelectorAll('#mobile-session-list .session-group-item').length, fab: getComputedStyle(window.__phoneCreate()).display, body: document.body.className, nav: getComputedStyle(document.getElementById('phone-nav')).display, empty: !!document.querySelector('#mobile-agent-list .empty-launch') })`))); });
         await ev(`document.documentElement.style.fontSize = '${fs}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`);
     };
@@ -61,7 +62,7 @@ const { coralReady } = require('./helpers/wait');
             const tag = `${w}@${fs} ${theme}`;
             // the nav
             const nav = await ev(`({ label: document.getElementById('phone-nav').getAttribute('aria-label'), tag: document.getElementById('phone-nav').tagName, names: [...document.querySelectorAll('#phone-nav .phone-nav-slot')].map(b => b.getAttribute('aria-label')) })`);
-            assert.deepEqual(nav, { label: 'Main', tag: 'NAV', names: ['Agents page', 'Inbox page', 'Automations page', 'Analytics page'] }, `${tag}: the nav is a landmark named Main and its buttons say Agents page, Inbox page, Automations page, Analytics page (none shares a name with the menu's items)`);
+            assert.deepEqual(nav, { label: 'Main', tag: 'NAV', names: ['Teams page', 'Inbox page', 'Automations page', 'Analytics page'] }, `${tag}: the nav is a landmark named Main and its buttons say Agents page, Inbox page, Automations page, Analytics page (none shares a name with the menu's items)`);
             // Home's ⋯: 44 px, each row and each team
             const k = await ev(`[...document.querySelectorAll('#mobile-session-list .sidebar-kebab-btn')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)]; })`);
             assert.ok(k.length >= 2 && k.every(x => x[1] >= 44 && x[2] >= 44), `${tag}: Home's ⋯ buttons are 44 px: ${JSON.stringify(k)}`);

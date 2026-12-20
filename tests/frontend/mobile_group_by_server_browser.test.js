@@ -10,6 +10,7 @@ const { connect } = require('./agent_view_harness');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
 
+    const guard = await require('./helpers/settings_guard').guardSettings();
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -34,7 +35,7 @@ const { connect } = require('./agent_view_harness');
                 headers: [...list.querySelectorAll('li.server-group-header')].map(h => h.querySelector('.server-group-name').textContent.trim()),
                 grouped: localStorage.getItem('coral-group-computer'), dupIds: ['display-group-by-server', 'display-show-server', 'display-show-summary'].filter(id => document.querySelectorAll('#' + id).length > 1) };
         })()`);
-        const box = k => ev(`document.querySelector('#mobile-agent-list-bar input[data-box="${k}"]').click(); true`);
+
         const click = label => ev(`(() => { const l = [...document.querySelectorAll('#mobile-agent-list .list-display-option')].find(x => x.textContent.trim() === ${JSON.stringify(label)}); l.querySelector('input').click(); return true; })()`);
 
         const TWO = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2', label: 'workstation', status: 'online' }];
@@ -47,27 +48,30 @@ const { connect } = require('./agent_view_harness');
         await ev(`(() => { const b = document.querySelector('#mobile-agent-list [data-display-button]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         v = await view();
         assert.deepEqual(v.rows.map(r => [r.text, r.shown]), [['Show summary', true], ['Show model', true], ['Show task', true], ['Show computer', true]], 'Show summary, Show model, Show task (task #22321) and Show computer are offered with two servers (Group by computer is the Computer box now)');
-        assert.equal(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar fieldset[data-group-by] label')].map(l => l.textContent.trim()).join()`), 'Computer,Team,Task', 'the Group by boxes are in the phone panel');
+        assert.equal(await ev(`document.querySelectorAll('#mobile-agent-list-bar fieldset[data-group-by]').length`),0,'the removed grouping fieldset is absent from the phone panel');
         assert.equal(v.panelFits, true, 'the menu panel fits the 390 px screen');
         assert.equal(v.overflow, 0, 'no horizontal overflow');
         assert.equal(v.headers.length, 0, 'not grouped to begin with');
-        await box('server');
-        await waitFor(`document.querySelectorAll('#mobile-agent-list li.server-group-header').length === 2`, 'two server headers in the phone list', 4000);
-        v = await view();
-        assert.deepEqual(v.headers.sort(), ['studio-mac', 'workstation'], 'the phone list is grouped under its two servers');
-        assert.equal(v.grouped, 'true'); assert.ok(v.open, 'the menu stays open while it is used');
-        assert.equal(await ev(`document.querySelector('#mobile-agent-list-bar input[data-box="server"]').checked`), true, 'and its box reads ticked');
-        await box('server');
-        await waitFor(`document.querySelectorAll('#mobile-agent-list li.server-group-header').length === 0`, 'the grouping is gone', 4000);
-        v = await view();
-        assert.equal(v.grouped, 'false'); assert.equal(await ev(`document.querySelector('#mobile-agent-list-bar input[data-box="server"]').checked`), false);
+        for (const saved of ['true','false']) {
+            await ev(`localStorage.setItem('coral-group-computer','${saved}');T.render.renderLiveSessions(T.state.liveSessions);true`);
+            v=await view();
+            assert.equal(v.headers.length,0,'saved computer grouping cannot replace Teams');
+            assert.ok(v.open,'the menu stays open while its list refreshes');
+            assert.equal(await ev(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length`),2,'both remote teams remain present');
+        }
+        const was=(await view()).rows.find(r=>r.text==='Show computer').checked;
+        await click('Show computer');
+        assert.equal((await view()).rows.find(r=>r.text==='Show computer').checked,!was,'Show computer still toggles');
+        assert.ok((await view()).open,'using Show computer leaves the sheet open');
+        await click('Show computer');
+        assert.equal((await view()).rows.find(r=>r.text==='Show computer').checked,was,'Show computer toggles back');
         // one server: nothing to group by
         await scene([TWO[0]]);
         await waitFor(`!![...document.querySelectorAll('#mobile-agent-list .list-display-option')].length`, 'the menu with one server', 4000);
         v = await view();
-        await box('server'); // ticked with one server: nothing to group, no headers
+        await ev(`localStorage.setItem('coral-group-computer','true');true`); // a legacy saved preference cannot restore grouping
         await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
-        assert.equal(await ev(`document.querySelectorAll('#mobile-agent-list li.server-group-header').length`), 0, 'with one server the Computer box makes no headers');
-        console.log('PASS phone display menu: present at 390 px, Group by computer groups the phone list and stays open, absent with one server');
-    } finally { await client.close(); }
+        assert.equal(await ev(`document.querySelectorAll('#mobile-agent-list li.server-group-header').length`), 0, 'with one server a saved Computer preference makes no headers');
+        console.log('PASS phone display menu: Teams ignores saved grouping, Show computer remains usable and the panel fits');
+    } finally { await guard.restore(); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

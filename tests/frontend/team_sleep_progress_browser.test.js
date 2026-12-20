@@ -77,7 +77,7 @@ async function runRemote(width, height, mobile) {
             T.render.renderLiveSessions(T.state.liveSessions);
             document.querySelector('#live-sessions-list')?.closest('.sidebar-section')?.classList.remove('collapsed');
             return true; })()`);
-        const row = mobile ? `.phone-team-row[data-team-key="${KEY}"]` : `.desktop-team-row:has([data-team="${KEY}"])`;
+        const row = `${mobile ? "#mobile-session-list" : "#live-sessions-list"} .desktop-team-row:has([data-team="${KEY}"])`;
         const opacity = () => ev(`(() => { const r = document.querySelector(${JSON.stringify(row)}); return r && getComputedStyle(r).opacity; })()`);
         await waitFor(`!!document.querySelector(${JSON.stringify(row)})`, `${width}: the remote team's row`);
         await ev(`window.toggleTeamSleep(${JSON.stringify(KEY)}, 'sleep'); true`);

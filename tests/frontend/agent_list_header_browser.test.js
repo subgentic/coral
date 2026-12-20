@@ -35,6 +35,7 @@ const SESSIONS = Array.from({ length: 6 }, (_, i) => {
                 await waitFor(`document.querySelectorAll('#live-sessions-list .desktop-team-fold').length === 2`, 'two desktop teams', 8000);
                 await ev(`(() => { for (let b; (b = document.querySelector('#live-sessions-list .desktop-team-fold[aria-expanded="false"]')); ) b.click(); document.activeElement?.blur(); return true; })()`);
             }
+            if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item, #mobile-session-list .session-group-item').length === 6`, 'six agents', 8000);
             const dot = () => ev(`(() => { const b = document.querySelector('${header} [data-display-badge]'); return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
             const label = () => ev(`(() => { const b = document.querySelector('${header} [data-display-button]'); return b.innerText.trim() + '|' + b.getAttribute('aria-label'); })()`); // an icon with no words (the Operator 18:31Z, task #22208): its name says the grouping and the filters
@@ -54,8 +55,12 @@ const SESSIONS = Array.from({ length: 6 }, (_, i) => {
             await panel(true);
             await waitFor(`!!document.querySelector('${header} [data-display-input="server"]')`, 'the display options', 8000);
             await ev(`(() => { const c = document.querySelector('${header} [data-display-input="server"]'); c.click(); return true; })()`);
+            if (!mobile) {
             await waitFor(`!!document.querySelector('${bar} fieldset[data-group-by] input[data-box="server"]')`, 'the Group by boxes', 8000);
             await ev(`document.querySelector('${bar} fieldset[data-group-by] input[data-box="server"]').click(); true`); // a grouping is not a filter either (#21685)
+            } else {
+                assert.equal(await ev(`document.querySelectorAll('${bar} fieldset[data-group-by]').length`),0,'phone grouping controls stay absent');
+            }
             await panel(false);
             await gone('after the display settings');
             assert.equal(await dot(), false, at + 'no dot for show/hide display settings');
