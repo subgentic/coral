@@ -40,8 +40,8 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`(() => { const b = [...document.querySelectorAll('#top-phone-menu, .phone-menu-btn')].find(e => e.getClientRects().length) || document.getElementById('top-phone-menu'); return getComputedStyle(b.querySelector('.material-icons'), '::after').display === 'none'; })()`, 'no dot drawn while the Inbox is open', 6000);
         const inInbox = await (async () => { await ev(`${MENU_JS}.setAttribute('data-axm', '1'); true`); return axName(client, '[data-axm]'); })();
         assert.ok(inInbox && /, 3 waiting for input$/.test(inInbox.name), 'in the Inbox the name still says what waits: ' + JSON.stringify(inInbox));
-        // the Teams home hides it too (the Inbox tab says it; task #26888), so "another page" is the Agents view
-        await ev(`localStorage.setItem('coral-phone-agents-view', 'agents'); window.switchNavTab('agents'); true`);
+        // Teams home also hides it (the Inbox tab carries the count), so use Automations as another page.
+        await ev(`window.switchNavTab('automations'); true`);
         await waitFor(`(() => { const b = [...document.querySelectorAll('#top-phone-menu, .phone-menu-btn')].find(e => e.getClientRects().length) || document.getElementById('top-phone-menu'); return getComputedStyle(b.querySelector('.material-icons'), '::after').display !== 'none'; })()`, 'the dot is back on another page', 6000);
         assert.equal(await dotDrawn(), true, 'the dot is drawn again outside the Inbox');
         await waiting(0);
