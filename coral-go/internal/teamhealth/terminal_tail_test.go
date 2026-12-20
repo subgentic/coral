@@ -49,3 +49,19 @@ func TestAStalledItemNamesTheTailOnlyWhenThereIsOne(t *testing.T) {
 	assert.NotEmpty(t, without)
 	assert.NotContains(t, without, "last lines")
 }
+
+// Security's MUST on #28368: a token a terminal wrapped at 80 columns is redacted whole, so neither half shows.
+func TestTerminalTailHidesATokenWrappedAcrossTwoLines(t *testing.T) {
+	tok := "ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD"
+	line := "export GITHUB_TOKEN=" + tok
+	first, second := line[:30], line[30:]
+	got := TerminalTail([]string{"build ok", first, second, "$ "})
+	assert.NotContains(t, got, first[len("export GITHUB_TOKEN="):])
+	assert.NotContains(t, got, second)
+	assert.NotContains(t, got, "ghp_")
+	assert.Contains(t, got, "untrusted")
+	// a wrap that starts above the shown lines is still caught: the window is longer than the five shown
+	lines := []string{first, second, "a", "b", "c", "d", "e"}
+	got = TerminalTail(lines)
+	assert.NotContains(t, got, second)
+}
