@@ -285,6 +285,7 @@ const SETTINGS_PRELOAD = `(() => {
         console.log('6. Desktop v2.1.53 name colours; an unchecked server is not shown as offline');
         await ev(`localStorage.setItem('coral-group-computer', 'false'); localStorage.setItem('coral-board-colors', JSON.stringify({ '@m2/team-m2': '#c678dd' })); true`);
         await scene([THREE[0], THREE[1], { ...THREE[2], status: 'unknown' }], `T.state.settings = { ...T.state.settings, show_session_server: 'True' };`);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
         const col = await ev(`(() => {
             const probe = document.createElement('span'); probe.style.color = 'var(--text-primary)'; document.body.appendChild(probe);
             const neutral = getComputedStyle(probe).color; probe.remove();
@@ -306,10 +307,10 @@ const SETTINGS_PRELOAD = `(() => {
         // server header to team and folder rows to agent names; folders match teams.
         await ev(`localStorage.setItem('coral-group-computer', 'true'); T.render.renderLiveSessions(T.state.liveSessions); true`);
         const hier = await ev(`(() => {
-            const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)'), cs = el => el && getComputedStyle(el);
+            const L = document.querySelector('#live-sessions-list'), cs = el => el && getComputedStyle(el);
             const probe = c => { const p = document.createElement('span'); p.style.color = c; document.body.appendChild(p); const v = getComputedStyle(p).color; p.remove(); return v; };
             const server = cs(L.querySelector('li.server-group-header .server-group-toggle'));
-            const team = cs([...L.querySelectorAll('li.session-team-group .group-name-line')].find(n => !n.closest('li[style]')));
+            const team = cs([...L.querySelectorAll('li.desktop-team-row .desktop-team-head strong')].find(n => !n.closest('li[style]')));
             const folder = cs([...L.querySelectorAll('.group-name-line')].find(n => !n.closest('li.session-team-group')));
             const agent = cs([...L.querySelectorAll('.session-label-name')].find(n => !n.getAttribute('style')));
             return { sheets: [...document.styleSheets].map(s => s.href).filter(Boolean), w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
