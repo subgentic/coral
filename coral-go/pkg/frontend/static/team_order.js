@@ -118,8 +118,14 @@ function focusTeamControl(key, target = 'menu', source = 'sidebar') {
         return hit.btn;
     };
     const btn = apply();
-    if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => { if (!btn || document.activeElement !== btn) apply(); });
+    if (typeof requestAnimationFrame === 'function' && typeof document !== 'undefined' && document.addEventListener) {
+        let moved = false;
+        const onFocus = e => { if (e.target !== btn) moved = true; };
+        document.addEventListener('focusin', onFocus, true);
+        requestAnimationFrame(() => {
+            document.removeEventListener('focusin', onFocus, true);
+            if (!moved && (!btn || document.activeElement !== btn)) apply();
+        });
     }
 }
 

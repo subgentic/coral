@@ -37,18 +37,18 @@
  .desktop-team-label { display: block; flex: 1 1 auto; min-width: 0; }
  .desktop-team-label .group-server-line { display: block; }
  .desktop-team-open-page, .desktop-team-tools > button, .desktop-team-tools .group-kebab-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; min-width: 22px; height: 24px; min-height: 24px; padding: 0; border-radius: var(--radius-sm); }
- .desktop-team-line .desktop-team-open-page { color: var(--text-secondary); opacity: 0; pointer-events: none; transition: opacity .12s ease; } /* the space stays: nothing moves when it shows */
- .desktop-team-row:is(.is-open, :hover, :focus-within) .desktop-team-open-page { opacity: 1; pointer-events: auto; }
+ .desktop-team-line .desktop-team-open-page { color: var(--text-secondary); opacity: 0; pointer-events: none; width: 0; min-width: 0; overflow: hidden; transition: opacity .12s ease; } /* quiet at rest so resting team names use full width; expands on open/hover/focus (mock #26577 Option A) */
+ .desktop-team-row:is(.is-open, :hover, :focus-within) .desktop-team-open-page { opacity: 1; pointer-events: auto; width: 22px; min-width: 22px; overflow: visible; }
  .desktop-team-line .desktop-team-open-page:is(:hover, :focus-visible) { color: var(--accent); background: var(--bg-hover); }
- .desktop-team-tools { position: static; display: flex; align-items: center; gap: 2px; width: auto; min-width: 48px; margin-left: auto; flex: none; }
- .desktop-team-tools .group-kebab-btn, .desktop-team-tools .desktop-team-grip { opacity: 0; pointer-events: none; transition: opacity .12s ease; color: var(--text-muted); }
+ .desktop-team-tools { --dt-tool-w: 22px; position: static; display: flex; align-items: center; gap: 2px; width: auto; min-width: 22px; margin-left: auto; flex: none; }
+ .desktop-team-tools .group-kebab-btn, .desktop-team-tools .desktop-team-grip { opacity: 0; pointer-events: none; width: 0; min-width: 0; overflow: hidden; transition: opacity .12s ease; color: var(--text-muted); }
  .desktop-team-tools .desktop-team-grip { cursor: grab; touch-action: none; }
  .desktop-team-tools .desktop-team-grip:active, .desktop-team-row.team-dragging .desktop-team-grip { cursor: grabbing; }
- .desktop-team-line:is(:hover, :focus-within) .desktop-team-grip, .desktop-team-row.team-dragging > .desktop-team-line .desktop-team-grip { opacity: 1; pointer-events: auto; }
- .desktop-team-row.team-dragging > .desktop-team-line { opacity: .55; }
+ .desktop-team-line:is(:hover, :focus-within) .desktop-team-grip, .desktop-team-row.team-dragging > .desktop-team-line .desktop-team-grip { opacity: 1; pointer-events: auto; width: var(--dt-tool-w); min-width: var(--dt-tool-w); overflow: visible; }
+ .desktop-team-row.team-dragging > .desktop-team-line, .desktop-team-row.team-dragging > .desktop-team-line:hover, .desktop-team-row.team-dragging > .desktop-team-line:focus-within { opacity: .55; background: none; }
  .desktop-team-row.team-drop-before > .desktop-team-line { box-shadow: 0 -2px 0 0 var(--accent); }
  .desktop-team-row.team-drop-after > .desktop-team-line { box-shadow: 0 2px 0 0 var(--accent); }
- .desktop-team-row:is(.is-open, :hover, :focus-within) .desktop-team-tools .group-kebab-btn, .desktop-team-tools .group-kebab-btn[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
+ .desktop-team-row:is(.is-open, :hover, :focus-within) .desktop-team-tools .group-kebab-btn, .desktop-team-tools .group-kebab-btn[aria-expanded="true"] { opacity: 1; pointer-events: auto; width: var(--dt-tool-w); min-width: var(--dt-tool-w); overflow: visible; }
  .desktop-team-line .desktop-team-tools button:not(.desktop-team-fold):is(:hover, :focus-visible) { color: var(--text-primary); }
  .desktop-team-line .desktop-team-tools .desktop-team-fold:hover { color: var(--text-primary); } /* the decorative › only brightens, no fill (task #26809) */
  .desktop-team-tools .desktop-team-fold { color: var(--text-muted); }
@@ -84,7 +84,7 @@
  #live-sessions-list .desktop-team-agents .desktop-team-needs-more .btn { padding: 4px 8px 4px 44px; font-size: var(--fs-md); color: var(--text-secondary); background: none; }
  #live-sessions-list .desktop-team-agents .sleeping-summary-row, #live-sessions-list .desktop-team-agents .sleeping-summary-row:hover { border-radius: 0; background: none; } /* a hairline as On a task / No task have, not a rounded box (task #27817, beta report M6); the words brighten under the mouse */
  @media (pointer: coarse) {
-    .desktop-team-tools { width: auto; } /* 44px targets and their gap stay inside the team row; phone overrides to 88px */
+    .desktop-team-tools { --dt-tool-w: 44px; width: auto; } /* 44px targets and their gap stay inside the team row; phone overrides to 88px */
     .desktop-team-tools > button, .desktop-team-tools .group-kebab-btn { min-width: 44px; min-height: 44px; }
     .desktop-team-tools button svg { width: var(--fs-lg); height: var(--fs-lg); flex-shrink: 0; }
     #live-sessions-list.desktop-teams-list .group-name-line > svg { width: .9375rem; height: .9375rem; flex-shrink: 0; }
