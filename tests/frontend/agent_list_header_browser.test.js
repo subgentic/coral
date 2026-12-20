@@ -55,8 +55,12 @@ const SESSIONS = Array.from({ length: 6 }, (_, i) => {
             await panel(true);
             await waitFor(`!!document.querySelector('${header} [data-display-input="server"]')`, 'the display options', 8000);
             await ev(`(() => { const c = document.querySelector('${header} [data-display-input="server"]'); c.click(); return true; })()`);
+            if (!mobile) {
             await waitFor(`!!document.querySelector('${bar} fieldset[data-group-by] input[data-box="server"]')`, 'the Group by boxes', 8000);
             await ev(`document.querySelector('${bar} fieldset[data-group-by] input[data-box="server"]').click(); true`); // a grouping is not a filter either (#21685)
+            } else {
+                assert.equal(await ev(`document.querySelectorAll('${bar} fieldset[data-group-by]').length`),0,'phone grouping controls stay absent');
+            }
             await panel(false);
             await gone('after the display settings');
             assert.equal(await dot(), false, at + 'no dot for show/hide display settings');

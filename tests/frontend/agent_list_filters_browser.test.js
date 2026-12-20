@@ -76,8 +76,8 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         await waitFor(`!!document.querySelector('#mobile-agent-list-bar #alm-sort') && document.querySelector('#mobile-agent-list-bar .list-bar-count').textContent === '30 agents'`, 'the bar, drawn as the panel opens, with its count', 8000);
         assert.equal(await ev(`document.querySelector('#mobile-agent-list-bar #alm-sort').value`), 'default');
         assert.equal(await ev(`(() => { const p = document.querySelector('.mobile-list-header [data-display-panel]'); return getComputedStyle(p).position === 'fixed' && p.getBoundingClientRect().width > 150; })()`), true, 'the phone Group and filter sheet opens at a usable width');
-        await waitFor(`!!document.querySelector('#mobile-agent-list-bar fieldset[data-group-by]')`, 'the Group by boxes (#21685)', 8000);
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar .list-bar-field-label')].filter(e => e.getClientRects().length).map(e => e.textContent)`), ['State', 'Board', 'Sort', 'Group by'], 'State and Board (Machine only on a hub), then Sort, then Group by');
+        assert.equal(await ev(`document.querySelectorAll('#mobile-agent-list-bar fieldset[data-group-by]').length`),0,'removed phone grouping controls stay absent');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar .list-bar-field-label')].filter(e => e.getClientRects().length).map(e => e.textContent)`), ['State', 'Board', 'Sort'], 'State and Board (Machine only on a hub), then Sort');
         assert.equal((await ids()).length, 30, 'every agent is in the list (sleeping ones open)');
         const labels = await ev(`[...document.querySelectorAll('#mobile-agent-list-bar #alm-state option')].map(o => o.textContent)`);
         assert.deepEqual(labels, ['Any state', 'Needs input', 'Working', 'Idle', 'Asleep']);

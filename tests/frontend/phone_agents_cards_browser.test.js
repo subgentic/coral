@@ -46,8 +46,7 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
         // ── 390: the cards ──
         await open(390, 844, true);
         await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
-        await ev(`(() => { const i = document.querySelector('#mobile-agent-list-bar input[data-box="team"]'); if (i && !i.checked) i.click(); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-        await waitFor(`document.querySelectorAll('#mobile-session-list li.server-group-header').length === 2 && document.querySelectorAll('#mobile-session-list .session-group-item .session-task-line').length >= 3 && document.querySelectorAll('#mobile-session-list .session-group-item .session-avatar').length >= 5`, 'two computers, phone avatars and the task lines', 6000);
+        await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length===2 && document.querySelectorAll('#mobile-session-list .session-group-item .session-task-line').length>=3 && document.querySelectorAll('#mobile-session-list .session-group-item .session-avatar').length>=5`,'both remote teams, phone avatars and task lines',6000);
         const cards = () => ev(`(() => {
             const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
             const R = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
@@ -64,8 +63,8 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
         const warning = await ev(`(() => { const d = document.createElement('span'); d.style.color = 'var(--warning)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()`);
         let c = await cards();
         assert.deepEqual(c.map(x => x.name), ['Orchestrator', 'Frontend Dev', 'QA Engineer', 'Orchestrator', 'Backend Dev'], 'five cards, in their teams');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-session-list li.server-group-header .server-group-name')].map(e => e.textContent.trim())`), ['studio-mac', 'workstation'], 'grouped by computer');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-session-list .session-team-group .group-name-text')].map(e => e.textContent.trim())`), ['web-shop', 'data-pipeline'], 'then by team, each under its computer');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-session-list .desktop-team-row .row-server-name')].map(e => e.textContent.trim())`), ['studio-mac', 'workstation'], 'each team names its computer');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-session-list .desktop-team-head strong')].map(e => e.textContent.trim())`), ['web-shop', 'data-pipeline'], 'the two shared Teams rows retain their team names');
         for (const x of c) {
             assert.ok(x.radius >= 12 && x.card.h >= 76, `${x.name}: a rounded card at least 76 high (${x.radius}, ${x.card.h})`);
             assert.ok(x.av && Math.round(x.av.w) === 48 && Math.round(x.av.h) === 48 && x.av.round === '50%' && x.av.text === x.name[0], `${x.name}: a round 48 px avatar with its initial (${JSON.stringify(x.av)})`);

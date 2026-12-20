@@ -128,17 +128,22 @@ const { setTheme } = require('./helpers/contrast');
    // the name as the boxes change (task #22208): none ticked just "Group and filter", else the boxes ticked
    const words = () => ev(`[...document.querySelectorAll('.sidebar-groupby-btn')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label')).join()`);
    const tick = k => ev(`[...document.querySelectorAll('fieldset[data-group-by] input[data-box="${k}"]')].find(i => i.getClientRects().length).click(); true`);
+   if (!mobile) {
    await tick('team'); await tick('task'); await ev(framesJs(2));
    assert.equal(await words(), 'Group and filter', `${width}: none ticked, the name is just Group and filter`);
    await tick('team'); await ev(framesJs(2));
    assert.equal(await words(), 'Group and filter: grouped by Team', `${width}: one ticked, its name`);
    await tick('task'); await ev(framesJs(2));
    assert.equal(await words(), 'Group and filter: grouped by Team, Task', `${width}: two ticked, both names`);
+   } else {
+    assert.equal(await ev(`document.querySelectorAll('#mobile-agent-list-bar fieldset[data-group-by]').length`),0,'phone grouping controls are absent');
+    assert.equal(await words(),'Group and filter','phone display control names filtering without removed grouping');
+   }
    { // a State filter on: the dot at the icon's top right, and the name says it (the designer's SHOULD on task #22208)
     const gbBtn = `[...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length)`, setState = v => ev(`(() => { const s = [...document.querySelectorAll('[data-display-panel] select[id$="-state"]')].find(x => x.getClientRects().length); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     await setState('needs_input'); await ev(`${gbBtn}.click(); true`); await ev(framesJs(3));
     const dot = await ev(`(() => { const b = ${gbBtn}, d = b.querySelector('[data-display-badge]'), br = b.getBoundingClientRect(), dr = d.getBoundingClientRect(); return { shown: !d.hidden && dr.width > 0, topRight: dr.left >= br.left + br.width / 2 && dr.top <= br.top + br.height / 2, name: b.getAttribute('aria-label') }; })()`);
-    assert.ok(dot.shown && dot.topRight && dot.name === 'Group and filter: grouped by Team, Task, 1 filter on', `${width}: a filter on shows the dot at the icon's top right and the name says it ${JSON.stringify(dot)}`);
+    assert.ok(dot.shown && dot.topRight && dot.name === (mobile ? 'Group and filter: 1 filter on' : 'Group and filter: grouped by Team, Task, 1 filter on'), `${width}: a filter on shows the dot at the icon's top right and the name says it ${JSON.stringify(dot)}`);
     await snap('filter-dot');
     await ev(`${gbBtn}.click(); true`); await ev(framesJs(2)); await setState(''); await ev(framesJs(2));
    }
