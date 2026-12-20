@@ -33,6 +33,9 @@ async function json(resp, server) {
 
 /** The local Inbox spans the same online registered machines as Saved and Teams.
  * IDs are only unique on their source machine; qualify the team before any row is opened. */
+// An update time as a number, each text parsed once: a busy list sends the same times on every read (task #28161).
+const times = new Map();
+const timeOf = text => { let t = times.get(text); if (t === undefined) { const n = Date.parse(text); t = Number.isFinite(n) ? n : -Infinity; if (times.size >= 4096) times.clear(); times.set(text, t); } return t; };
 async function inboxRows(path, field, personal = false, follow = 0) { // follow: how many more pages to read per computer while it sends a next_cursor (the goal reads, #22180)
     const servers = personal && isCloud() ? personalInboxSources().filter(s => personalInboxAllowed(s.id)).map(s => s.id) : [...(isCloud() ? [] : ['local']), ...new Set(state.hub ? (state.servers || []).filter(s => s.id && s.id !== 'local' && s.status === 'online').map(s => s.id) : [])];
     const results = await Promise.allSettled(servers.map(async server => {
@@ -54,7 +57,7 @@ async function inboxRows(path, field, personal = false, follow = 0) { // follow:
     const updates = results.filter(r => r.status === 'rejected' && r.reason?.code === 'coral_too_old').map(r => r.reason.message);
     const failed = results.some(result => result.status === 'rejected'); // a read that failed or was refused is told to the caller, which backs off (#13389)
     // Each source is ordered independently; merge by update time, not server order.
-    const all = results.flatMap(result => result.status === 'fulfilled' ? result.value : []), at = new Map(all.map(row => { const time = Date.parse(row.updated_at); return [row, Number.isFinite(time) ? time : -Infinity]; })); // each row's time parsed once, not on every comparison (task #28161)
+    const all = results.flatMap(result => result.status === 'fulfilled' ? result.value : []), at = new Map(all.map(row => [row, timeOf(row.updated_at)])); // each row's time looked up once, not on every comparison (task #28161)
     const merged = all.sort((a, b) => at.get(a) === at.get(b) ? 0 : at.get(b) - at.get(a));
     const sums = results.filter(r => r.status === 'fulfilled' && r.value.totals).map(r => r.value.totals);
     const totals = sums.length ? sums.reduce((all, t) => { for (const [k, n] of Object.entries(t)) all[k] = (all[k] || 0) + (Number(n) || 0); return all; }, {}) : null; // each computer's true count per state, added up
