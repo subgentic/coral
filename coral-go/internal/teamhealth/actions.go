@@ -167,6 +167,9 @@ func composeActionList(in CheckInput) []string {
 	} else {
 		tail = append(tail, fmt.Sprintf("No progress since the last check (%s)%s.", since, parkedNote(in)))
 	}
+	if res := r.resourcesLine(); res != "" {
+		tail = append(tail, res)
+	}
 	tail = append(tail, "Counts: "+r.headerCounts())
 	hint := in.peekLine(items) // a pointer, not a fact: the first thing left out when the check would not fit
 	if len(acts) == 0 && len(op) == 0 {

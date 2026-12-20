@@ -65,6 +65,30 @@ type OperatorPromptEntry struct {
 	Kind string
 }
 
+// ResourceHold is an active slot held by an agent on a resource or pool (#28383).
+// Every name passes through Name; free-text claim notes never appear here.
+type ResourceHold struct {
+	Agent    string        // member name, through Name
+	Resource string        // resource or pool key, through Name
+	Member   string        // pool member machine when granted through a pool, through Name ("" otherwise)
+	Age      time.Duration // how long held (0 if unknown)
+}
+
+// ResourceWait is an active place in a resource queue (#28383).
+type ResourceWait struct {
+	Agent    string        // member name, through Name
+	Resource string        // resource or pool key, through Name
+	Place    int           // 1-indexed place in line (0 if unknown)
+	Age      time.Duration // how long queued (0 if unknown)
+}
+
+// ScheduledWait is an active one-time reminder / scheduled wakeup for an agent (#28383).
+// No reminder text or instruction is ever stored here — only member name and wakeup time.
+type ScheduledWait struct {
+	Agent string    // member name, through Name
+	Until time.Time // when the scheduled wait/reminder fires
+}
+
 // Roster is everything the check says about the agents.
 type Roster struct {
 	legacy    bool   // the check before the action list (#11729), kept for the tests that pin it
@@ -88,6 +112,11 @@ type Roster struct {
 	Stalled     []StalledTask
 	// Requeued: claims the monitor sent back to pending this check because their owner was asleep or idle for claim_expire_hours (#21700); each is told once, as it happens.
 	Requeued []RequeuedClaim
+	// ResourceHolds, ResourceWaits, and ScheduledWaits make active rig/pool runs, queue waits,
+	// and scheduled one-time waits visible in the health check without raising false-positive alerts (#28383).
+	ResourceHolds  []ResourceHold
+	ResourceWaits  []ResourceWait
+	ScheduledWaits []ScheduledWait
 }
 
 // RequeuedClaim is a task the monitor returned to pending: Agent still owns it, Silent is how long it showed no activity.
@@ -125,6 +154,102 @@ type NameIssue struct {
 // NeedsAttention: something in the roster is for the reader: a wait, a prompt, an idle agent.
 func (r *Roster) NeedsAttention() bool {
 	return len(r.Waits) > 0 || len(r.OperatorPrompts) > 0 || len(r.WaitedOnYou) > 0 || len(r.Stalled) > 0 || len(r.Requeued) > 0 || r.Counts[StatePrompt] > 0 || r.Counts[StateBlocked] > 0 || r.Counts[StateRefused] > 0 || r.Counts[StateIdle] > 0 || r.Counts[StateUnknown] > 0 || r.Counts[StateStalled] > 0
+}
+
+// ActiveResourceOrWait reports whether agent holds an active resource slot, is actively queued
+// on a resource, or has an active scheduled wait in this roster (#28383).
+func (r *Roster) ActiveResourceOrWait(agent string) bool {
+	if r == nil || agent == "" {
+		return false
+	}
+	for _, h := range r.ResourceHolds {
+		if strings.EqualFold(h.Agent, agent) {
+			return true
+		}
+	}
+	for _, w := range r.ResourceWaits {
+		if strings.EqualFold(w.Agent, agent) {
+			return true
+		}
+	}
+	for _, sw := range r.ScheduledWaits {
+		if strings.EqualFold(sw.Agent, agent) {
+			return true
+		}
+	}
+	return false
+}
+
+// resourcesLine formats active resource holds, queue waits, and scheduled waits as one compact,
+// prose-free summary line for the health check tail, or "" when none are active (#28383).
+func (r *Roster) resourcesLine() string {
+	if r == nil || (len(r.ResourceHolds) == 0 && len(r.ResourceWaits) == 0 && len(r.ScheduledWaits) == 0) {
+		return ""
+	}
+	holds := append([]ResourceHold(nil), r.ResourceHolds...)
+	sort.SliceStable(holds, func(i, j int) bool {
+		if holds[i].Agent != holds[j].Agent {
+			return holds[i].Agent < holds[j].Agent
+		}
+		if holds[i].Resource != holds[j].Resource {
+			return holds[i].Resource < holds[j].Resource
+		}
+		return holds[i].Member < holds[j].Member
+	})
+	waits := append([]ResourceWait(nil), r.ResourceWaits...)
+	sort.SliceStable(waits, func(i, j int) bool {
+		if waits[i].Agent != waits[j].Agent {
+			return waits[i].Agent < waits[j].Agent
+		}
+		if waits[i].Resource != waits[j].Resource {
+			return waits[i].Resource < waits[j].Resource
+		}
+		return waits[i].Place < waits[j].Place
+	})
+	scheds := append([]ScheduledWait(nil), r.ScheduledWaits...)
+	sort.SliceStable(scheds, func(i, j int) bool {
+		if scheds[i].Agent != scheds[j].Agent {
+			return scheds[i].Agent < scheds[j].Agent
+		}
+		return scheds[i].Until.Before(scheds[j].Until)
+	})
+	var parts []string
+	for _, h := range holds {
+		res := Name(h.Resource)
+		if h.Member != "" && !strings.EqualFold(h.Member, h.Resource) {
+			res += "/" + Name(h.Member)
+		}
+		s := fmt.Sprintf("%s holds %s", Name(h.Agent), res)
+		if h.Age > 0 {
+			s += fmt.Sprintf(" (%s)", age(h.Age))
+		}
+		parts = append(parts, s)
+	}
+	for _, w := range waits {
+		s := fmt.Sprintf("%s queued on %s", Name(w.Agent), Name(w.Resource))
+		if w.Place > 0 {
+			s += fmt.Sprintf(" (#%d)", w.Place)
+		}
+		if w.Age > 0 {
+			s += fmt.Sprintf(" (%s)", age(w.Age))
+		}
+		parts = append(parts, s)
+	}
+	for _, sw := range scheds {
+		if sw.Until.IsZero() {
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s scheduled until %s", Name(sw.Agent), sw.Until.UTC().Format("15:04Z")))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	more := ""
+	if len(parts) > maxWaiters {
+		more = fmt.Sprintf(" (+%d more)", len(parts)-maxWaiters)
+		parts = parts[:maxWaiters]
+	}
+	return "Resources & waits: " + strings.Join(parts, "; ") + more
 }
 
 // maxWaiters is how many agents one wait group lists before counting the rest.

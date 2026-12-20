@@ -21,15 +21,18 @@ const (
 )
 
 type staleInput struct {
-	Now        time.Time
-	Open       []board.Task          // pending, in progress, blocked (ListOpenTaskStates)
-	InReview   []board.Task          // tasks in review_pending (ListReviewStates, the parents only)
-	Asleep     map[string]bool       // assignees whose session is asleep
-	Gone       map[string]bool       // assignees with no live session (the CLI exited)
-	LastPost   map[string]time.Time  // an assignee's latest board post
-	GoalClosed map[int64]bool        // goals that are closed
-	Parked     func(board.Task) bool // a parked task is set aside on purpose
-	Title      func(string) string   // the one quoted line of agent text a title may be
+	Now               time.Time
+	Open              []board.Task          // pending, in progress, blocked (ListOpenTaskStates)
+	InReview          []board.Task          // tasks in review_pending (ListReviewStates, the parents only)
+	Asleep            map[string]bool       // assignees whose session is asleep
+	Gone              map[string]bool       // assignees with no live session (the CLI exited)
+	LastPost          map[string]time.Time  // an assignee's latest board post
+	GoalClosed        map[int64]bool        // goals that are closed
+	Parked            func(board.Task) bool // a parked task is set aside on purpose
+	ActiveOnResource  map[string]bool       // assignees holding a live resource slot or actively queued on one (#28383)
+	ExpectedWaitAgent map[string]bool       // assignees in coral-board wait or on a future one-time scheduled wait (#28383)
+	ExpectedWaitTask  map[int64]bool        // tasks with task wait-on, future remind_at, or active snooze (#28383)
+	Title             func(string) string   // the one quoted line of agent text a title may be
 }
 
 func staleKey(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
@@ -85,6 +88,9 @@ func staleSweepText(in staleInput) (string, int) {
 				add(&pending, t)
 			}
 		case t.Status == "in_progress":
+			if in.ActiveOnResource[who] || in.ExpectedWaitAgent[who] || in.ExpectedWaitTask[t.ID] {
+				continue // actively running on a resource, queued on a resource, or in an expected/scheduled wait (#28383)
+			}
 			since := t.CreatedAt
 			if t.ClaimedAt != nil {
 				since = *t.ClaimedAt
@@ -198,8 +204,15 @@ func (m *BoardHealthMonitor) sweepProject(ctx context.Context, project string, b
 	}
 	subs = withoutTerminals(subs, bySession) // #21170
 	asleep, _ := m.store.SleepingSubscribers(ctx, project)
-	in := staleInput{Now: tick, Open: open, InReview: inReview, Asleep: map[string]bool{}, Gone: map[string]bool{}, LastPost: map[string]time.Time{}, GoalClosed: map[int64]bool{},
-		Title: func(s string) string { return teamhealth.ShownText(s, nil) }}
+	resState := collectResourceAndScheduledState(ctx, project, subs, bySession, open, m.queue, m.schedWaits, tick)
+	waits, _ := m.store.ListActiveWaits(ctx, project)
+	taskWaits, _ := m.store.ListTaskWaits(ctx, project)
+	in := staleInput{
+		Now: tick, Open: open, InReview: inReview,
+		Asleep: map[string]bool{}, Gone: map[string]bool{}, LastPost: map[string]time.Time{}, GoalClosed: map[int64]bool{},
+		ActiveOnResource: map[string]bool{}, ExpectedWaitAgent: map[string]bool{}, ExpectedWaitTask: map[int64]bool{},
+		Title: func(s string) string { return teamhealth.ShownText(s, nil) },
+	}
 	for _, s := range subs {
 		key := staleKey(s.SubscriberID)
 		if asleep[s.SubscriberID] {
@@ -209,6 +222,26 @@ func (m *BoardHealthMonitor) sweepProject(ctx context.Context, project string, b
 		}
 		if _, at, err := m.store.LastPostBy(ctx, project, s.SubscriberID); err == nil && !at.IsZero() {
 			in.LastPost[key] = at
+		}
+		if resState.hasHold(s.SubscriberID) || resState.hasQueueWait(s.SubscriberID) {
+			in.ActiveOnResource[key] = true
+		}
+		if resState.hasScheduledWait(s.SubscriberID) {
+			in.ExpectedWaitAgent[key] = true
+		}
+	}
+	for _, w := range waits {
+		in.ExpectedWaitAgent[staleKey(w.SubscriberID)] = true
+	}
+	for _, tw := range taskWaits {
+		in.ExpectedWaitTask[tw.TaskID] = true
+	}
+	for _, t := range open {
+		if resState.hasTaskScheduledWait(t.ID) {
+			in.ExpectedWaitTask[t.ID] = true
+		}
+		if until, _ := m.store.TaskSnoozedUntil(ctx, project, t.ID); until.After(tick) {
+			in.ExpectedWaitTask[t.ID] = true
 		}
 	}
 	goals := map[int64]bool{}

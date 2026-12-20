@@ -71,6 +71,9 @@ func RosterItems(r *Roster, rules Rules) []Item {
 		out = append(out, Item{Age: q.Silent, Key: fmt.Sprintf("requeued|%s|%d", q.Agent, q.Task), State: "shown", Text: fmt.Sprintf("%s's #%d had no activity for %s while %s was away: it went back to pending, still %s's. Reassign it (coral-board task reassign %d --to \"Name\") if %s will not be back soon.", q.Agent, q.Task, age(q.Silent), q.Agent, q.Agent, q.Task, q.Agent)})
 	}
 	for _, st := range r.Stalled {
+		if r.ActiveResourceOrWait(st.Agent) {
+			continue
+		}
 		out = append(out, Item{Age: st.Silent, Key: fmt.Sprintf("stalled|%s|%d", st.Agent, st.Task), State: "shown", Text: fmt.Sprintf("%s's #%d is in progress with no activity and no wait-on for %s: stalled, not working. Ask %s what is holding it; if it waits on someone, it should say so with coral-board task wait-on.", st.Agent, st.Task, age(st.Silent), st.Agent)})
 	}
 	for _, ni := range r.NameIssues {

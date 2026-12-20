@@ -331,13 +331,16 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 	})
 	// Board health scanning — enabled by default; disable with
 	// `board_health_monitor` user setting set to `false`.
+	remSched := store.NewScheduleStore(sessStore.DB())
+	schedWaits := background.ScheduledWaitsFromStore(remSched)
 	boardSettings, _ := sessStore.GetSettings(ctx)
 	if boardHealthMonitorEnabled(boardSettings) {
 		// Every 5 minutes; each team's own interval (10 by default) decides when its check goes.
 		healthMonitor := background.NewBoardHealthMonitor(srv.BoardStore(), 5*time.Minute, srv.TranscriptReader())
 		healthMonitor.SetAgents(taskStore, agentRT, discoverFn)
 		healthMonitor.SetLandingWatch(landingWatch)
-		healthMonitor.SetResourceQueue(srv.ResourceQueue()) // a wait in the mac-heavy line is a queue wait, not a wait on the agent ahead (#13707)
+		healthMonitor.SetResourceQueue(srv.ResourceQueue()) // a wait in the mac-heavy line is a queue wait, not a wait on the agent ahead (#13707); live holds/queues also suppress false overdue/stalled alerts (#28383)
+		healthMonitor.SetScheduledWaits(schedWaits)         // active future one-time reminders suppress false overdue/stalled alerts (#28383)
 		healthMonitor.SetOrphanSource(srv.OrphanReports)    // CPU-bound processes over an hour old that no claim could own on a pool machine (task #26883)
 		if bh := srv.BoardHandler(); bh != nil {
 			healthMonitor.SetNoticeFns(bh.NoticeText, bh.PostNotice) // a limit notice quotes the open task's title: defused, posted through the notice path (#21018)
@@ -347,6 +350,8 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 		safeGo(ctx, "board_health_monitor", func() { healthMonitor.Run(ctx) })
 		// Coral acts on the mechanical items itself (#4175): claim and status nudges.
 		healthNudges := background.NewHealthNudges(srv.BoardStore(), taskStore, agentRT, discoverFn)
+		healthNudges.SetResourceQueue(srv.ResourceQueue())
+		healthNudges.SetScheduledWaits(schedWaits)
 		healthNudges.SetGoalDoneQuiet(func(ctx context.Context) time.Duration { // the goal that looks done is told to its driver for the minutes the Operator's setting gives (#12161)
 			st, err := sessStore.GetSettings(ctx)
 			if err != nil {
@@ -393,7 +398,6 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 	// Tasks' one-time reminders (task add --remind-at, #4175 step 3): asked for by a person or
 	// the orchestrator, so they go out whatever the health monitor setting says.
 	taskReminders := background.NewTaskReminders(srv.BoardStore(), agentRT, discoverFn)
-	remSched := store.NewScheduleStore(sessStore.DB())
 	taskReminders.SetReminderSink(func(ctx context.Context, project string, a background.AgentInfo, taskID int64, text string, _ time.Time) error {
 		return routes.SaveTaskReminder(ctx, remSched, project, a.SessionID, taskID, text, time.Now()) // on the reminders machinery (#19350)
 	})

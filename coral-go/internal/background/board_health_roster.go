@@ -76,12 +76,14 @@ type rosterInputs struct {
 	now       time.Time
 	rules     teamhealth.Rules // the action list's thresholds (#11729)
 	sleepers  map[string]sleeperTags
+	res       *resourceWaitSnapshot // active resource holds, resource queue waits, and scheduled waits (#28383)
 }
 
 // buildRoster classifies every agent but the recipient from its real state and groups the waits by who they wait on.
 // attention is how many things in it are for the reader (waits not on the Operator, prompts, idle agents, sleepers with tags unread).
 func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (*teamhealth.Roster, int) {
 	r := &teamhealth.Roster{Recipient: teamhealth.Name(in.recipient.SubscriberID), Counts: map[string]int{}}
+	in.res.populateRoster(r)
 	sleeping, _ := m.store.SleepingSubscribers(ctx, in.project)
 	autoAsleep, _ := m.store.AutoAsleepSubscribers(ctx, in.project) // available: nothing to flag, a task or message wakes it (#12111)
 	taskByID := map[int64]board.Task{}
@@ -203,8 +205,16 @@ func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (
 			sig, known := m.signal(ctx, a.SessionID)
 			switch {
 			case !known:
-				r.Counts[teamhealth.StateUnknown]++
-				attention++
+				switch {
+				case in.res.hasHold(sub.SubscriberID):
+					r.Counts[teamhealth.StateWorking]++
+					working[sub.SubscriberID] = true
+				case in.res.hasQueueWait(sub.SubscriberID) || in.res.hasScheduledWait(sub.SubscriberID):
+					r.Counts[teamhealth.StateWaiting]++
+				default:
+					r.Counts[teamhealth.StateUnknown]++
+					attention++
+				}
 			case sig.NeedsInput:
 				r.Counts[teamhealth.StatePrompt]++
 				attention++
@@ -237,8 +247,16 @@ func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (
 					attention++
 					break
 				}
-				r.Counts[teamhealth.StateIdle]++
-				attention++
+				switch {
+				case in.res.hasHold(sub.SubscriberID):
+					r.Counts[teamhealth.StateWorking]++
+					working[sub.SubscriberID] = true
+				case in.res.hasQueueWait(sub.SubscriberID) || in.res.hasScheduledWait(sub.SubscriberID):
+					r.Counts[teamhealth.StateWaiting]++
+				default:
+					r.Counts[teamhealth.StateIdle]++
+					attention++
+				}
 			}
 		}
 	}
@@ -449,6 +467,12 @@ func (m *BoardHealthMonitor) taskWaitLines(ctx context.Context, in rosterInputs,
 	for _, t := range in.tasks {
 		if t.Status != "in_progress" || t.AssignedTo == nil || waiting[t.ID] || expired[t.ID] || askedOperator[t.ID][strings.ToLower(*t.AssignedTo)] {
 			continue
+		}
+		if in.res.activeForTask(*t.AssignedTo, t.ID) || waitingIn(in.waits, *t.AssignedTo) {
+			continue // holding a live resource, queued on a resource, in coral-board wait, or on an active scheduled wait (#28383)
+		}
+		if until, _ := m.store.TaskSnoozedUntil(ctx, in.project, t.ID); until.After(in.now) {
+			continue // explicitly snoozed (long tests, rig schedule)
 		}
 		var sub *board.Subscriber
 		for i := range in.subs {

@@ -15,6 +15,7 @@ import (
 	"github.com/subgentic/coral/internal/sessionstate"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/teamhealth"
+	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
 // HealthNudges is the part of the health check that acts by itself (#4175 step 1): it nudges an
@@ -44,6 +45,11 @@ type HealthNudges struct {
 	// limit says whether a live agent is stopped by a usage limit; nothing is typed to one (#9267). nil: nothing is.
 	limit  func(ctx context.Context, a AgentInfo) (resets time.Duration, blocked bool)
 	prompt func(ctx context.Context, a AgentInfo) string // the kind of Operator-only prompt open on an agent's screen, "" for none; nil: none is read (health_operator_prompt.go)
+
+	// queue lists the resource lines (pkg/resourcequeue.Queue.All); nil: none (#28383)
+	queue func() []resourcequeue.Status
+	// schedWaits lists active future one-time agent reminders / scheduled waits (#28383); nil: none
+	schedWaits func(ctx context.Context, now time.Time) []ScheduledWaitInfo
 
 	// goalDoneQuiet reads the quiet period a goal whose tasks are all done waits for before it is the Operator's item (goal_done_quiet_minutes, #12161); nil: 15 minutes.
 	goalDoneQuiet func(ctx context.Context) time.Duration
@@ -181,8 +187,9 @@ type healthRun struct {
 	now                                    time.Time
 	claimed, statused, escalated, renudged []string
 	budgetHit                              bool
-	taskWaits                              map[int64]bool  // tasks marked waiting (task wait-on, #21697)
-	waiting                                map[string]bool // members in a registered coral-board wait (a message, a task, a commit, the Operator): waiting is not silence (task #26727)
+	taskWaits                              map[int64]bool        // tasks marked waiting (task wait-on, #21697)
+	waiting                                map[string]bool       // members in a registered coral-board wait (a message, a task, a commit, the Operator): waiting is not silence (task #26727)
+	res                                    *resourceWaitSnapshot // active resource holds, resource queue waits, and scheduled waits (#28383)
 }
 
 // take spends one automatic action (board.TakeHealthAction: the cooldown, the per-agent and team limits), and
@@ -224,13 +231,15 @@ func (h *HealthNudges) runProject(ctx context.Context, project string, bySession
 			onOperator[w.SubscriberID] = true
 		}
 	}
-	asked, _ := h.store.OperatorAskTasks(ctx, project, h.now()) // a task whose owner has a question to the Operator open in their Needs you waits on the Operator: no stall alert (task #25914)
+	now := h.now()
+	asked, _ := h.store.OperatorAskTasks(ctx, project, now) // a task whose owner has a question to the Operator open in their Needs you waits on the Operator: no stall alert (task #25914)
 	for _, t := range tasks {
 		if t.AssignedTo != nil && asked[t.ID][strings.ToLower(*t.AssignedTo)] {
 			taskWaits[t.ID] = true
 		}
 	}
-	r := &healthRun{h: h, project: project, hs: hs, now: h.now(), taskWaits: taskWaits, waiting: waiting}
+	resState := collectResourceAndScheduledState(ctx, project, subs, bySession, tasks, h.queue, h.schedWaits, now)
+	r := &healthRun{h: h, project: project, hs: hs, now: now, taskWaits: taskWaits, waiting: waiting, res: resState}
 	for _, sub := range subs {
 		a, live := bySession[sub.SessionName]
 		if !live {
@@ -288,6 +297,7 @@ func (r *healthRun) claimNudge(ctx context.Context, sub board.Subscriber, a Agen
 		return
 	}
 	if !r.hs.ClaimNudge.On || len(pending) == 0 || !known || sig.InTurn || sig.NeedsInput || waiting ||
+		r.res.activeForAgent(sub.SubscriberID) ||
 		sig.Since.IsZero() || r.now.Sub(sig.Since) < claimAfter {
 		return
 	}
@@ -322,8 +332,8 @@ func (r *healthRun) statusNudges(ctx context.Context, sub board.Subscriber, a Ag
 			h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, fmt.Sprint(t.ID))
 			continue
 		}
-		if r.taskWaits[t.ID] || r.waiting[sub.SubscriberID] { // a plain coral-board wait counts too: the agent stopped on purpose, its wait has rules of its own (task #26727)
-			h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, fmt.Sprint(t.ID)) // it waits on someone: no nudge, and none carried over to when the wait ends
+		if r.taskWaits[t.ID] || r.waiting[sub.SubscriberID] || r.res.activeForTask(sub.SubscriberID, t.ID) { // coral-board wait, task wait-on, live resource hold, resource queue wait, or active scheduled wait (#26727, #28383)
+			h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, fmt.Sprint(t.ID)) // legitimately running or waiting: no nudge, and none carried over to when it ends
 			continue
 		}
 		if until, _ := h.store.TaskSnoozedUntil(ctx, project, t.ID); until.After(r.now) {

@@ -30,6 +30,9 @@ func (m *BoardHealthMonitor) expireClaims(ctx context.Context, in rosterInputs, 
 		if t.Status != "in_progress" || t.AssignedTo == nil || waiting[t.ID] || t.Parked(in.now) {
 			continue
 		}
+		if in.res.activeForTask(*t.AssignedTo, t.ID) || waitingIn(in.waits, *t.AssignedTo) {
+			continue // holding a live resource, queued on a resource, in coral-board wait, or on an active scheduled wait (#28383)
+		}
 		var sub *board.Subscriber
 		for i := range in.subs {
 			if board.SameIdentity(in.subs[i].SubscriberID, *t.AssignedTo) {
