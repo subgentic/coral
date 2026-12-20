@@ -39,12 +39,13 @@ Task numbers in brackets. Built on v2.1.53. A prerelease until the Operator prom
 
 - Red-first, golden and census tests for the changes above; fixed waits replaced with condition waits (#28180, #28196, #28232, #28241); the sleep and animation-frame baselines are lowered, not raised (#28200 follow-up).
 - The safefs census lists the sanitized Claude conversation folder join (#28391). The typed-notice census fails a word that starts with ( on every OS (#28262).
+- The phone Teams-only change left 25 browser suites and two shared test helpers on the old phone list, and two CSS rules (a fixed folder icon size, the team tools width) moved a chevron and the text-size checks; all fixed (#28418, #28401). The Reef page no longer loads the app script inside its frame and throws on a missing team (#28407).
 - Start-bytes budget: app JS is accepted to 401829 for the picture, folder and Teams-first changes (#28190, #28182, #28192).
-- Gate: gofmt, go-tests, go-race and the browser gate are green on the gated commit. The browser gate's first run on it failed with 390 px timeouts in 19 jobs on a loaded runner; a second run on the same commit passed all parts.
+- Gate: gofmt, go-tests, go-race and the browser gate (cdp-gate) are green on the gated commit. Earlier candidate heads of this release failed the browser gate on the phone suites above; the gated commit passed all parts.
 
 ### Known issues
 
-- `agent_sidebar_mock_browser` at 390 px failed in every multi-suite run on this release's candidate heads and passed alone; it has its own fix task. The gated run passed it. The 390 px timeouts seen in the first gate run are tracked for the next release.
+- No known browser-gate failures remain on this release.
 - Share to Google is experimental and off by default.
 - Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.54 or restore the data folder from before the upgrade.
 
