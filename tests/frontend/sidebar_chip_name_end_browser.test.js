@@ -23,7 +23,7 @@ const { framesJs } = require('./helpers/wait');
             await ev(`try { localStorage.removeItem('coral-show-task'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'true'); } catch (e) {} true`);
             await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(mobile ? ROWS.map(r => ({ ...r, display_name: PHONE_NAME })) : ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
             await openDesktopTeams(ev); // #27886: the desktop list is Teams; open its rosters
-            if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); // #28179: phone shares Teams; open its rosters
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="q"] .status-queued')`, `${tag}: the queued row and its chip`, 8000);
             await ev(framesJs(3));
             const shots = process.env.CORAL_SCREENSHOT_DIR; // a shot before the checks, so a red base still gives its before shot

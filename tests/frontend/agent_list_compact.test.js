@@ -44,7 +44,8 @@ async function run() {
     // "N sleeping" row; this suite is about the two-line rows, so turn summaries on and expand the sleepers.
     await ev(`(async () => { await window.__origFetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ show_session_summary: true }) }); await (await import((window.__coralStatic||'/static/')+'modals.js')).loadSettings(); return true; })()`);
     await ev(`localStorage.setItem('coral-group-by-team','true'); localStorage.setItem('coral-sleeping-expanded:coral-go','true'); localStorage.setItem('coral-sleeping-expanded:ui-team','true'); window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); true`);
-    await require('./helpers/expand_desktop_teams')(ev, { sleeping: true });
+    if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+    else await require('./helpers/expand_desktop_teams')(ev, { sleeping: true });
     // A late startup load can re-render the list: go on once the rendered rows hold still.
     await waitStable(`[...document.querySelectorAll('#live-sessions-list .session-group-item, #mobile-session-list .session-group-item')].map(li => li.dataset.sessionId + ':' + li.getAttribute('aria-label')).join()`, 'the fixture rows', 300).catch(() => {}); };
   const rows = () => ev(`Array.from(document.querySelectorAll('#live-sessions-list .session-group-item')).map(li => { const q = s => li.querySelector(s); const cs = el => el ? getComputedStyle(el) : null; const r = li.getBoundingClientRect();

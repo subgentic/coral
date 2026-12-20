@@ -25,34 +25,25 @@ const { framesJs } = require('./helpers/wait');
                 m.add('Frontend Dev', 'F', 2, { sleeping: false, board_project: 'indent-team', board_is_orchestrator: false });
                 for (const n of ['s-1', 's-2', 's-3', 's-4']) m.add(n, 'G', 2, { sleeping: true, sleep_reason: 'coral_stopped', board_project: 'indent-team', board_is_orchestrator: false });
                 T.state.liveSessions = Object.values(m.agents).map(a => { const e = m.entry(a); return a.name === 'QA Reviewer' ? { ...e, board_task: { id: 41, title: 'Store receipts', status: 'in_progress' } } : e; }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-            if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); // #28179: 700px phone layout shares Teams; open the team to inspect its rows
             else await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the team to see its agents
             await waitFor(`document.querySelectorAll('${list} .session-group-item .session-dot').length >= 2`, `${at}: the rows`, 8000);
             await ev(framesJs(4));
             const g = await ev(`(() => { const L = document.querySelector('${list}'), shown = s => [...L.querySelectorAll(s)].filter(e => e.getClientRects().length), left = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; }, mid = e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
-                const chev = shown(${mobile ? "'.group-chevron'" : "'.desktop-team-glyph'"})[0], team = shown(${mobile ? "'.group-name-text'" : "'.desktop-team-toggle strong'"})[0];
+                const chev = shown('.desktop-team-glyph')[0], team = shown('.desktop-team-toggle strong')[0];
                 return { chevron: mid(chev), chevronW: chev.getBoundingClientRect().width, team: left(team), rows: shown('.session-group-item').map(r => { const d = r.querySelector('.session-dot'), n = r.querySelector('.session-label-name, .sln-head'), b = r.getBoundingClientRect(), dr = d.getBoundingClientRect(); return { name: left(n), dot: mid(d), dotL: dr.left - b.left, h: b.height }; }),
-                    heads: shown('.status-sub .status-name, .status-head .status-name').map(left), sleeping: shown('.sleeping-summary-row:not(.archived-summary-row) .sleeping-summary-label').map(left), moon: shown('.sleeping-summary-row:not(.archived-summary-row) svg').map(mid) }; })()`);
+                    heads: shown('.status-sub .status-name, .status-head .status-name').map(left) }; })()`);
             if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/indent-${w}-${width || 'default'}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
-            const STEP = 6, near = (a, b, by = 2) => Math.abs(a - b) <= by, say = ' ' + JSON.stringify(g);
+            const near = (a, b, by = 2) => Math.abs(a - b) <= by, say = ' ' + JSON.stringify(g);
             assert.ok(g.rows.length >= 2, at + ': rows' + say);
-            if (!mobile) { // #27886: the Teams list draws the team's glyph, then its name; its agents sit a few px in from the name, their marks under the glyph, the On a task / No task heads from the team's name (caret, then the words)
-                for (const r of g.rows) {
-                    assert.ok(r.name >= g.team && r.name - g.team <= 8, `${at}: an agent's name starts a small step in from the team's name` + say);
-                    assert.ok(near(r.dot, g.chevron, 4), `${at}: the status mark sits under the team's glyph` + say);
-                    assert.ok(r.dotL >= 3, `${at}: the mark stays inside the row` + say);
-                }
-                assert.ok(g.heads.length >= 1 && g.heads.every(x => x >= g.team), `${at}: "On a task" and "No task" start at or after the team's name, their caret at the name (task #27879: the exact offsets are checked below)` + say);
-                continue;
-            }
+            // Both desktop (#27886) and phone (#28179) use the shared Teams list: the team's glyph, then its name; its agents sit a few px in from the name, their marks under the glyph, the On a task / No task heads from the team's name.
             for (const r of g.rows) {
-                assert.ok(near(r.name, g.team + STEP), `${at}: an agent's name starts one small step in from the team's name` + say);
-                assert.ok(near(r.dot, g.chevron + STEP), `${at}: the status mark sits the same step in from the team's chevron` + say);
+                assert.ok(r.name >= g.team && r.name - g.team <= 8, `${at}: an agent's name starts a small step in from the team's name` + say);
+                assert.ok(near(r.dot, g.chevron, 4), `${at}: the status mark sits under the team's glyph` + say);
                 assert.ok(r.dotL >= 3, `${at}: the mark stays inside the row` + say);
-                if (mobile) assert.ok(r.h >= 44, `${at}: a phone row is a 44 px target` + say);
+                if (mobile) assert.ok(r.h >= 44, `${at}: a touch row is a 44 px target` + say);
             }
-            assert.ok(g.heads.length >= 1 && g.heads.every(x => near(x, g.team + STEP)), `${at}: "On a task" and "No task" line up with the names` + say);
-            assert.ok(g.sleeping.length >= 1 && g.sleeping.every(x => near(x, g.team + STEP)) && g.moon.every(x => near(x, g.chevron + STEP)), `${at}: the sleeping-agents line's words line up with the names, its moon under the chevron` + say);
+            assert.ok(g.heads.length >= 1 && g.heads.every(x => x >= g.team), `${at}: "On a task" and "No task" start at or after the team's name, their caret at the name (task #27879: the exact offsets are checked below)` + say);
         }
         await ev(`localStorage.removeItem('coral-sidebar-width'); true`);
         // The Teams view at 1280 (task #27879, Operator: the heading carets start at the team name, not in the gutter): the agent names stay 3 px in from the team name, a heading's caret

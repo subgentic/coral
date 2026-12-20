@@ -26,7 +26,7 @@ const sceneShots = require('./helpers/scene_shots');
                 m.add('dev', 'P', 2, { sleeping: false, board_project: 'shop-site', display_name: 'Frontend Dev' });
                 T.render.renderLiveSessions(T.state.liveSessions); return true;
             })()`);
-            if (mobile) await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); })()`);
+            if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
             const link = `document.querySelector('${list} .task-id-link, .mobile-agent-list .task-id-link')`;
             await waitFor(`!!${link}`, `${width}: the task line is drawn`, 5000);

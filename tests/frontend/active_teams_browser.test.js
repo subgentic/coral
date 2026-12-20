@@ -24,10 +24,9 @@ const IDLE = ['cli-msg-1', 'cli-msg-2', 'orch-notify-1', 'orch-notify-2', 'old-b
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [width, mobile] of [[390, true], [1440, false]]) {
-            const CARD = mobile ? 'li.session-team-group' : '#live-sessions-list .desktop-team-row';
-            const NAMES = mobile
-                ? `[...new Set([...document.querySelectorAll('li.session-team-group > .session-group-header')].map(h => h.dataset.groupName))]`
-                : `[...new Set([...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim()))]`;
+            const LIST = mobile ? '#mobile-session-list' : '#live-sessions-list';
+            const CARD = `${LIST} .desktop-team-row`;
+            const NAMES = `[...new Set([...document.querySelectorAll('${LIST} .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim()))]`;
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             const at = `${width}px: `;

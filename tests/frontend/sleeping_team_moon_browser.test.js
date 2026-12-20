@@ -36,7 +36,8 @@ const SESSIONS = [
             const st = window.__coralStatic || '/static/';
             const ws = await import(st + 'websocket.js'); const render = await import(st + 'render.js'); const { state } = await import(st + 'state.js'); const pf = await import(st + 'pinned_folders.js');
             const filt = await import(st + 'agent_filter.js');
-            await (await import(st + 'import_once.js')).importOnce('./active_teams.js'); // the show-all setting is read by the lazy active_teams.js; the first draw before it arrives leaves asleep teams out (#26652), so wait for it as the list does
+            const { importOnce } = await import(st + 'import_once.js');
+            await importOnce('./team_activity.js'); await importOnce('./desktop_teams.js'); await importOnce('./active_teams.js'); // preload shared Teams + activity counts + show-all before rendering (#26652/#28179)
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             localStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(settings)})) localStorage.setItem(k, v);
             const real = window.fetch; window.fetch = (u, o) => String(u).includes('/api/pinned-folders') ? Promise.resolve(new Response(JSON.stringify({ folders: [{ path: '/repo/pinned', name: 'pinned', exists: true }, { path: '/repo/x', name: 'x', exists: true }] }), { status: 200, headers: { 'content-type': 'application/json' } })) : real(u, o);
@@ -57,39 +58,27 @@ const SESSIONS = [
                 await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
                 // the all-asleep team is behind the Asleep row unless the person opened it (task #26576)
                 await render({ 'coral-teams-show-all': 'true' }, '');
-                if (!mobile) { // the desktop sidebar is the Teams list (task #27886): it has no moon; an all-asleep team is a row marked is-asleep, with no emoji in its header
-                    const d = await ev(`(() => { const r = [...document.querySelectorAll('.desktop-team-row')].find(x => x.querySelector('[data-team="team-b"]')); const l = r?.querySelector(':scope > .desktop-team-line'); return { found: !!r, asleep: !!r?.classList.contains('is-asleep'), text: l?.textContent || '' }; })()`);
-                    assert.ok(d.found && d.asleep, `${w}px ${theme}: the all-asleep team is an is-asleep row in the Teams list: ${JSON.stringify(d)}`);
-                    assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(d.text), `${w}px ${theme}: no emoji text in a sleeping team's header: ${JSON.stringify(d)}`);
-                    continue;
-                }
-                const m = await ev(`(() => {
-                    const head = n => document.querySelector('[data-group-name="' + n + '"]')?.closest('.session-board-card, li') || document.querySelector('[data-group-name="' + n + '"]');
-                    const sleep = head('team-b'), awake = head('team-a');
-                    const line = e => e && e.querySelector('.group-name-line');
-                    const moon = line(sleep)?.querySelector('.agent-icon');
-                    const name = line(sleep)?.querySelector('.group-name-text');
-                    const count = line(awake)?.querySelector('.session-group-count');
-                    const mr = moon?.getBoundingClientRect();
-                    return { text: line(sleep)?.textContent || '', hasMoon: !!moon, label: moon?.getAttribute('title'), role: moon?.getAttribute('role'),
-                        moonColor: moon && getComputedStyle(moon).color, muted: count && getComputedStyle(count).color, countText: count?.textContent.trim(), sleepCount: [...(line(sleep)?.querySelectorAll('.session-group-count') || [])].some(c => getComputedStyle(c).display !== 'none'),
-                        moonH: mr?.height, nameH: name?.getBoundingClientRect().height, fs: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+                // Both desktop (#27886) and phone (#28179) use the shared Teams list: no moon emoji, no 0 count on an all-asleep team (marked is-asleep), while an awake team keeps its awake count.
+                const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
+                const d = await ev(`(() => {
+                    const row = n => [...document.querySelectorAll('${list} .desktop-team-row')].find(x => x.querySelector('[data-team="' + n + '"]'));
+                    const sleep = row('team-b'), awake = row('team-a');
+                    const sl = sleep?.querySelector(':scope > .desktop-team-line');
+                    const al = awake?.querySelector(':scope > .desktop-team-line');
+                    return {
+                        found: !!sleep && !!awake,
+                        asleep: !!sleep?.classList.contains('is-asleep'),
+                        text: sl?.textContent || '',
+                        sleepCount: !!sl?.querySelector('.desktop-team-count'),
+                        awakeCount: al?.querySelector('.desktop-team-count')?.textContent.trim() || '',
+                    };
                 })()`);
-                if (process.env.CORAL_SCREENSHOT_DIR) { // evidence only: the two team headers, cropped
-                    const r = await ev(`(() => { const a = document.querySelector('[data-group-name="team-a"]').getBoundingClientRect(), b = document.querySelector('[data-group-name="team-b"]').getBoundingClientRect(); const x = Math.max(0, Math.min(a.left, b.left) - 8), y = Math.max(0, a.top - 8); return { x, y, w: Math.min(innerWidth - x, Math.max(a.width, b.width) + 16), h: Math.max(a.bottom, b.bottom) - y + 8 }; })()`);
-                    require('fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/${process.env.CORAL_SHOT_TAG || 'after'}-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', clip: { x: r.x, y: r.y, width: r.w, height: r.h, scale: 2 } })).data, 'base64'));
-                }
-                if (process.env.CORAL_SHOT_TAG === 'before') continue; // evidence of the old build: the shot only
-                const tag = `${w}px ${theme}: ${JSON.stringify(m)}`;
-                assert.ok(m.hasMoon, `a sleeping team's header has the moon icon: ${tag}`);
-                assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(m.text), `no emoji text in a sleeping team's header: ${tag}`);
-                assert.ok(m.label === 'Team is sleeping' && m.role === 'img', `the moon is an image named Team is sleeping: ${tag}`);
-                assert.equal(m.moonColor, m.muted, `the moon is the muted text colour, the same as a count: ${tag}`);
-                assert.ok(m.moonH <= 13, `the moon is about 12 px, not as tall as the name: ${tag}`);
-                assert.ok(!m.sleepCount, `a sleeping team shows no count: ${tag}`);
-                assert.ok(m.countText && /^\d+$/.test(m.countText), `an awake team keeps its count: ${tag}`);
+                assert.ok(d.found && d.asleep, `${w}px ${theme}: the all-asleep team is an is-asleep row in the Teams list: ${JSON.stringify(d)}`);
+                assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(d.text), `${w}px ${theme}: no emoji text in a sleeping team's header: ${JSON.stringify(d)}`);
+                assert.equal(d.sleepCount, false, `${w}px ${theme}: a sleeping team shows no count: ${JSON.stringify(d)}`);
+                assert.match(d.awakeCount, /^\d+$/, `${w}px ${theme}: an awake team keeps its count: ${JSON.stringify(d)}`);
             }
         }
-        console.log('PASS a sleeping team header: a small grey moon, no emoji, no count; an awake team keeps its count');
+        console.log('PASS a sleeping team header: shared Teams list marks it is-asleep, no emoji, no count; an awake team keeps its count');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

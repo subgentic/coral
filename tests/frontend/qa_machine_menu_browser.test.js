@@ -37,9 +37,16 @@ const SERVERS = [
         for (const [w, h, mobile] of [[380, 800, true], [1280, 900, false]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
             await Emulation.setEmitTouchEventsForMouse({ enabled: mobile, configuration: 'mobile' });
-            if (mobile) { await ev(`(async () => { const mob = await import((window.__coralStatic || '/static/') + 'mobile.js'); mob.syncMobileAgentList(); return true; })()`); await waitFor(`!!document.querySelector('#mobile-agent-list li.server-group-header')`, 'phone server header', 4000); }
-            const LIST = mobile ? '#mobile-agent-list' : '#live-sessions-list';
-            if (!mobile) { await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`); await waitFor(`!!document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m1"]')`, 'the desktop list drawn again', 4000); }
+            if (mobile) {
+                // Computer grouping in the agent list is desktop-only (#28179): saved coral-group-by-server does not inject server headers into phone Teams.
+                await ev(`(async () => { const mob = await import((window.__coralStatic || '/static/') + 'mobile.js'); mob.syncMobileAgentList(); return true; })()`);
+                await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1`, 'phone agent list drawn', 4000);
+                const phoneHeaders = await ev(`document.querySelectorAll('#mobile-agent-list li.server-group-header').length`);
+                check(`@${w}: computer grouping stays desktop-only (no phone server headers)`, phoneHeaders === 0, String(phoneHeaders));
+                continue;
+            }
+            const LIST = '#live-sessions-list';
+            await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`); await waitFor(`!!document.querySelector('#live-sessions-list li.server-group-header[data-server-group="m1"]')`, 'the desktop list drawn again', 4000);
             for (const theme of ['light', 'dark']) {
                 // The bundled Dark theme is applied as inline variables: set them aside for the stylesheet's own light values, and put them back for dark.
                 await ev(`(() => { const st = document.documentElement.style;

@@ -258,6 +258,8 @@ const SLEEPING_PLACEHOLDER = '';
             T.render.renderLiveSessions(T.state.liveSessions);
         })()`);
         await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); })()`);
+        await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-fold[data-team="team-one"]')`, 'phone team-one row', 5000);
+        await ev(`(() => { const f = document.querySelector('#mobile-session-list .desktop-team-fold[data-team="team-one"]'); if (f && f.getAttribute('aria-expanded') === 'false') f.click(); })()`);
         await waitFor(`!!document.querySelector('#mobile-session-list li[data-session-id="m-awake-id"]')`, 'mobile list drawn', 3000);
         const mb = await sidebar('#mobile-session-list');
         assert.ok(mb.summary === null && !mb.main.includes('m-arch-id') && !await ev(`!!document.querySelector('#mobile-session-list li[data-session-id="m-arch-id"]')`), 'phone: no Archived fold and no archived row');

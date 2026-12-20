@@ -54,8 +54,9 @@ const ALLOWED = [/^GET \/api\/sessions\/live$/, /^GET \/api\/relay\/links$/, /^P
                 return true; })()`);
 
             // 1. the menu item: absent until the account says so, then after Team settings
-            const teamRowSel = mobile ? '.session-board-card' : '#live-sessions-list .desktop-team-row';
-            const teamMenuSel = mobile ? '.session-board-card .sidebar-kebab-menu' : '#live-sessions-list .desktop-team-row .desktop-team-tools .sidebar-kebab-menu';
+            const listSel = mobile ? '#mobile-session-list' : '#live-sessions-list';
+            const teamRowSel = `${listSel} .desktop-team-row`;
+            const teamMenuSel = `${listSel} .desktop-team-row .desktop-team-tools .sidebar-kebab-menu`;
             await ev(`(() => { window.switchNavTab('agents'); window._coralSetLiveSessions([{ session_id: 'a-dev', name: 'dev-1', agent_type: 'claude', working_directory: '/tmp/alpha', sleeping: false, board_project: 'alpha', display_name: 'Frontend Dev' }]); return true; })()`);
             await waitFor(`document.querySelectorAll(${JSON.stringify(teamRowSel)}).length >= 1`, 'the team card', 10000);
             const menu = () => ev(`[...document.querySelectorAll(${JSON.stringify(teamMenuSel + ' button[data-on-click]')})].map(b => b.dataset.onClick)`);

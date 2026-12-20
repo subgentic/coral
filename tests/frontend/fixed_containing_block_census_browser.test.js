@@ -49,7 +49,7 @@ const SCAN = `(() => { const sel = e => (e.id ? '#' + e.id : e.tagName.toLowerCa
                 window.__m.add('solo', 'S', 1, { sleeping: false, agent_type: 'claude', session_id: 'solo-id' });
                 const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_diff', changed: [], servers: [{ id: 'box-b', label: 'box-b.lan', status: 'unreachable' }] });
                 T.state.liveSessions.forEach(s => { if (s.server === 'box-b') s.stale = true; }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-            await ev(`for (let i = 0, b; i < 10 && (b = document.querySelector('#live-sessions-list .desktop-team-row:not(.is-open) [data-on-click="desktop-team-fold"]')); i++) b.click(); true`); // the desktop list is Teams (#27886): a team is folded until opened
+            await ev(`for (let i = 0, b; i < 10 && (b = document.querySelector(':is(#live-sessions-list, #mobile-session-list) .desktop-team-row:not(.is-open) [data-on-click="desktop-team-fold"]')); i++) b.click(); true`); // both desktop (#27886) and phone (#28179) use Teams: a team is folded until opened
             await waitFor(`document.querySelectorAll('#live-sessions-list .session-group-item.session-stale').length >= 3 || document.querySelectorAll('#mobile-agent-list .session-group-item.session-stale').length >= 3`, 'the stale team', 8000);
             const found = new Map(); let fixedSeen = 0; const visited = new Set(); const broken = [];
             const scenes = [

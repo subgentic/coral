@@ -46,7 +46,7 @@ const SESSIONS = [
             const st = window.__coralStatic || '/static/';
             const ws = await import(st + 'websocket.js'); const render = await import(st + 'render.js'); const { state } = await import(st + 'state.js'); const pf = await import(st + 'pinned_folders.js');
             const filt = await import(st + 'agent_filter.js');
-            if (innerWidth >= 640) { const {importOnce} = await import(st + 'import_once.js'); await importOnce('./team_activity.js'); await importOnce('./desktop_teams.js'); await importOnce('./computer_order.js'); await importOnce('./team_row_needs.js'); await importOnce('./inbox_sidebar.js'); await importOnce('./active_teams.js'); } // #27886: the desktop list is Teams; its render returns before legacy lastLiveListHtml is set.
+            const {importOnce} = await import(st + 'import_once.js'); await importOnce('./team_activity.js'); await importOnce('./desktop_teams.js'); await importOnce('./team_row_needs.js'); await importOnce('./inbox_sidebar.js'); await importOnce('./active_teams.js'); if (innerWidth >= 640) await importOnce('./computer_order.js'); // #27886/#28179: both desktop and phone render Teams via desktop_teams.js; computer grouping is desktop-only.
             if (state.coralWs) { state.coralWs.onclose = null; state.coralWs.onmessage = null; try { state.coralWs.close(); } catch {} }
             localStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(settings)})) localStorage.setItem(k, v);
             const real = window.fetch; window.fetch = (u, o) => String(u).includes('/api/pinned-folders') ? Promise.resolve(new Response(JSON.stringify({ folders: [{ path: '/repo/pinned', name: 'pinned', exists: true }, { path: '/repo/x', name: 'x', exists: true }] }), { status: 200, headers: { 'content-type': 'application/json' } })) : real(u, o);
@@ -59,13 +59,13 @@ const SESSIONS = [
             render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions);
             const el = document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list');
             const empty = el && el.querySelector(':scope > .empty-state');
-            return (innerWidth >= 640 ? el.innerHTML : render.lastLiveListHtml()) + (empty ? '\\n<!--empty: ' + empty.textContent + '-->' : '');
+            return el.innerHTML + (empty ? '\\n<!--empty: ' + empty.textContent + '-->' : '');
         })()`);
         // A team's menu carries "Needs you" only once inbox_sidebar.js has arrived (team_row_needs.js asks for it after the first team is drawn), so each page draws once and waits for it before any list is kept (#27158).
-        const settle = async () => {
+        const settle = async (mobile = false) => {
             await render({}, '');
-            await render({ __hub: true }, ''); // two or more computers ask for computer_order.js (#27126), which adds Move up / down to their menus
-            await waitFor(`import((window.__coralStatic || '/static/') + 'state.js').then(m => !!m.state.computerOrder)`, 'the computers\' own order', 10000);
+            await render({ __hub: true }, ''); // two or more computers ask for computer_order.js on desktop (#27126), which adds Move up / down to their menus
+            if (!mobile) await waitFor(`import((window.__coralStatic || '/static/') + 'state.js').then(m => !!m.state.computerOrder)`, 'the computers\' own order', 10000);
             await waitFor(`import((window.__coralStatic || '/static/') + 'import_once.js').then(m => !!m.loadedModule('./team_row_needs.js') && !!m.loadedModule('./inbox_sidebar.js'))`, 'the team menu\'s Needs you count', 10000);
         };
         const SCEN = [
@@ -82,7 +82,7 @@ const SESSIONS = [
         ];
         for (const [width, mobile, tag] of [[1440, false, 'desktop'], [390, true, 'phone']]) {
             await open(width, mobile);
-            await settle();
+            await settle(mobile);
             for (const [name, settings, filter] of SCEN) {
                 const html = await render(settings, filter);
                 assert.ok(typeof html === 'string' && html.length > 50, `${tag} ${name}: the list drew`);

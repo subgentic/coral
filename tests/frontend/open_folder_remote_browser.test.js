@@ -31,23 +31,28 @@ const fs = require('node:fs');
             const hub = () => ev(`(async () => { const { state } = await import(${S} + 'state.js'); state.hub = true; state.cloud = true; state.serversKnown = true; state.servers = [{ id: '7', label: 'Remote Mac', status: 'online', online: true }, { id: '8', label: 'Build box', status: 'online', online: true }];
                 await (await import(${S} + 'pinned_folders.js')).loadPinnedFolders(); return true; })()`);
             await hub();
-            if (mobile) await ev(`window.switchNavTab && window.switchNavTab('agents'); true`);
-            await waitFor(`!![...document.querySelectorAll('[data-server-group="7"]')].find(e => e.getClientRects().length)`, at + 'the computer in the list', 8000);
-            // 1. the computer's ⋯ menu offers Open folder, and it browses and opens on that computer
-            const menu = await ev(`(() => { const row = [...document.querySelectorAll('[data-server-group="7"]')].find(e => e.getClientRects().length); row.querySelector('summary').click(); const b = row.querySelector('[data-server-launch="folder"]'); return { has: !!b, off: !!b && b.disabled }; })()`);
-            check(menu.has && !menu.off, at + `the remote computer's menu offers Open folder: ${JSON.stringify(menu)}`);
-            await shot(`open-folder-remote-menu-${w}`);
-            if (menu.has) {
-                // the list can redraw (and close the menu) as the computers' folders load: open it again until the item is drawn
-                await waitFor(`(() => { const row = [...document.querySelectorAll('[data-server-group="7"]')].find(e => e.getClientRects().length); const d = row && row.querySelector('details'); if (d && !d.open) row.querySelector('summary').click(); return !![...document.querySelectorAll('[data-server-group="7"] [data-server-launch="folder"]')].find(e => e.getClientRects().length); })()`, at + "the menu's Open folder is drawn", 8000);
-                await ev(`[...document.querySelectorAll('[data-server-group="7"] [data-server-launch="folder"]')].find(e => e.getClientRects().length).click(); true`);
-                await waitFor(shown('open-folder-modal'), at + 'the Open folder dialog', 6000);
-                await ev(`document.getElementById('open-folder-browse').click(); true`);
-                await waitFor(`/proj-7/.test(document.getElementById('open-folder-browser-list').textContent)`, at + "Browse lists that computer's folders", 6000);
-                await shot(`open-folder-remote-browse-${w}`);
-                await ev(`(() => { const i = document.getElementById('open-folder-dir'); i.value = '~/proj-7'; document.getElementById('open-folder-submit').click(); return true; })()`);
-                await waitFor(`window.__calls.includes('POST 7 ~/proj-7')`, at + 'the folder is opened on that computer', 6000);
-                await waitFor(`!(${shown('open-folder-modal')})`, at + 'the dialog closes', 6000);
+            if (mobile) {
+                await ev(`window.switchNavTab && window.switchNavTab('agents'); true`);
+                // Computer grouping in the sidebar is desktop-only (#28179): phone uses New > Open folder below.
+                check((await ev(`document.querySelectorAll('#mobile-session-list [data-server-group]').length`)) === 0, at + 'computer grouping stays desktop-only on phone');
+            } else {
+                await waitFor(`!![...document.querySelectorAll('[data-server-group="7"]')].find(e => e.getClientRects().length)`, at + 'the computer in the list', 8000);
+                // 1. the computer's ⋯ menu offers Open folder, and it browses and opens on that computer
+                const menu = await ev(`(() => { const row = [...document.querySelectorAll('[data-server-group="7"]')].find(e => e.getClientRects().length); row.querySelector('summary').click(); const b = row.querySelector('[data-server-launch="folder"]'); return { has: !!b, off: !!b && b.disabled }; })()`);
+                check(menu.has && !menu.off, at + `the remote computer's menu offers Open folder: ${JSON.stringify(menu)}`);
+                await shot(`open-folder-remote-menu-${w}`);
+                if (menu.has) {
+                    // the list can redraw (and close the menu) as the computers' folders load: open it again until the item is drawn
+                    await waitFor(`(() => { const row = [...document.querySelectorAll('[data-server-group="7"]')].find(e => e.getClientRects().length); const d = row && row.querySelector('details'); if (d && !d.open) row.querySelector('summary').click(); return !![...document.querySelectorAll('[data-server-group="7"] [data-server-launch="folder"]')].find(e => e.getClientRects().length); })()`, at + "the menu's Open folder is drawn", 8000);
+                    await ev(`[...document.querySelectorAll('[data-server-group="7"] [data-server-launch="folder"]')].find(e => e.getClientRects().length).click(); true`);
+                    await waitFor(shown('open-folder-modal'), at + 'the Open folder dialog', 6000);
+                    await ev(`document.getElementById('open-folder-browse').click(); true`);
+                    await waitFor(`/proj-7/.test(document.getElementById('open-folder-browser-list').textContent)`, at + "Browse lists that computer's folders", 6000);
+                    await shot(`open-folder-remote-browse-${w}`);
+                    await ev(`(() => { const i = document.getElementById('open-folder-dir'); i.value = '~/proj-7'; document.getElementById('open-folder-submit').click(); return true; })()`);
+                    await waitFor(`window.__calls.includes('POST 7 ~/proj-7')`, at + 'the folder is opened on that computer', 6000);
+                    await waitFor(`!(${shown('open-folder-modal')})`, at + 'the dialog closes', 6000);
+                }
             }
             // 2. the New dialog's Open folder card (the sidebar's More button opens it): the Hub holds no folders, so the dialog asks which computer
             await ev(`window.showLaunchModal(); true`);

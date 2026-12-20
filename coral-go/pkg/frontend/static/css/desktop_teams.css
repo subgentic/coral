@@ -7,8 +7,8 @@
  .desktop-teams-list { padding: 4px 8px; }
  .desktop-teams-list > .session-group-header { min-height: 44px; }
  .desktop-teams-list > .session-group-header .group-name-text { font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-secondary); } /* a folder is named like a team (task #27667, the Operator): the same size and weight, one step quieter, no pill on its count */
- .desktop-teams-list > .session-group-header > .group-chevron-deco { position: relative; left: 10px; } /* the folder's › sits where the team row's does (task #26838) */
- .desktop-teams-list > .session-group-header .folder-group-icon { font-size: var(--fs-lg); width: 14px; height: 14px; margin-left: -6px; }
+ .desktop-teams-list > .session-group-header > .group-chevron-deco { position: relative; left: 12px; } /* the folder's › sits where the team row's does (task #26838, aligned with auto-width .desktop-team-tools from #28375) */
+ .desktop-teams-list > .session-group-header .folder-group-icon { font-size: var(--fs-lg); width: .875rem; height: .875rem; margin-left: -6px; }
  .desktop-teams-list > .session-group-header .session-group-count { font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--text-muted); background: none; border: 0; padding: 0; }
  .desktop-teams-list > .session-group-header > :is(.folder-copy-btn, .group-kebab) { align-self: flex-start; } .desktop-teams-list > .session-group-header > .folder-copy-btn { margin-top: -4px; } /* the copy and ⋯ icons on the name and chevron's line, as a team row's (the Operator on task #26838) */
  .desktop-teams-list .desktop-teams-section { display: flex; justify-content: space-between; gap: 6px; padding: 16px 8px 4px; color: var(--text-muted); font-size: var(--fs-sm); }
@@ -87,7 +87,7 @@
     .desktop-team-tools { --dt-tool-w: 44px; width: auto; } /* 44px targets and their gap stay inside the team row; phone overrides to 88px */
     .desktop-team-tools > button, .desktop-team-tools .group-kebab-btn { min-width: 44px; min-height: 44px; }
     .desktop-team-tools button svg { width: var(--fs-lg); height: var(--fs-lg); flex-shrink: 0; }
-    #live-sessions-list.desktop-teams-list .group-name-line > svg { width: .9375rem; height: .9375rem; flex-shrink: 0; }
+    .desktop-teams-list .group-name-line > svg { width: .9375rem; height: .9375rem; flex-shrink: 0; }
     #live-sessions-list.desktop-teams-list .session-group-item { min-height: 44px; } /* touch tablets use Teams too: preserve the 44px agent target */
     :is(#live-sessions-list, #mobile-session-list) .desktop-team-agents .sleeping-summary-row .status-head-toggle { min-height: 44px; align-items: center; }
  }
@@ -123,8 +123,9 @@
     #mobile-session-list.desktop-teams-list > .session-group-header > .group-chevron-end svg { width: var(--fs-xl); height: var(--fs-xl); }
 }
 
-/* Compact rows have no card inset to absorb the old menu's negative margin. */
+/* Compact rows have no card inset to absorb the old menu's negative margin, and the shared Teams header uses a 16px glyph rather than the legacy 44px touch chevron (#23884/#28179). */
 @media (min-width: 601px) {
+    #mobile-session-list.desktop-teams-list { --sb-name: 34px; --sb-dot: 11.5px; }
     #mobile-session-list .desktop-team-agents .session-name-row .sidebar-kebab-wrapper { margin-right: 0; }
 }
 

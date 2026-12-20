@@ -29,10 +29,14 @@ const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
                 m.add('solo-old', 'S', 60, { archived: true });
                 T.render.renderLiveSessions(T.state.liveSessions);
             })()`);
-            if (mobile) await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); })()`);
+            if (mobile) {
+                await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); return true; })()`);
+                await waitFor(`!!document.querySelector('${list} [data-on-click="desktop-team-fold"]')`, `${width}: team rows drawn`, 5000);
+                await ev(`(() => { for (let i = 0; i < 100; i++) { const b = document.querySelector('${list} [data-on-click="desktop-team-fold"][aria-expanded="false"]'); if (!b) break; b.click(); } return true; })()`);
+            }
             await openDesktopTeams(ev); // #27886: the desktop list is Teams: open every team to draw its agents
             await waitFor(`!!document.querySelector('${list} li[data-session-id="alpha-lead-id"]')`, `${width}: the list is drawn`, 4000);
-            const seen = () => ev(`(() => { const l = document.querySelector('${list}'); return { fold: !!l.querySelector('.archived-summary-row, .archived-team-caption'), text: /Archived/.test(l.innerText), ids: [...l.querySelectorAll('li[data-session-id]')].map(li => li.dataset.sessionId), teams: [...l.querySelectorAll('.session-team-group > .board-card-header')].map(h => h.innerText.replace(/\\s+/g, ' ').trim()) }; })()`);
+            const seen = () => ev(`(() => { const l = document.querySelector('${list}'); return { fold: !!l.querySelector('.archived-summary-row, .archived-team-caption'), text: /Archived/.test(l.innerText), ids: [...l.querySelectorAll('li[data-session-id]')].map(li => li.dataset.sessionId), teams: [...l.querySelectorAll('.session-team-group > .board-card-header, .desktop-team-row > .desktop-team-line .desktop-team-head strong')].map(h => h.innerText.replace(/\\s+/g, ' ').trim()) }; })()`);
             const gone = ['gone-lead-id', 'gone-dev-id', 'alpha-old-id', 'solo-old-id'];
             let v = await seen();
             assert.ok(!v.fold && !v.text, `${width}: no Archived fold or caption in the list ` + JSON.stringify(v));
