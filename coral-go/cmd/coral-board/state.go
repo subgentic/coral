@@ -27,8 +27,14 @@ type boardState struct {
 	Project   string `json:"project"`
 	JobTitle  string `json:"job_title"`
 	ServerURL string `json:"server_url,omitempty"`
-	// GoalsSeq is the board's goals change counter as this agent last saw it (at join, or when read last told it about the goals): read says the goals again only when it has moved (#7296).
+	// GoalsSeq is the board's goals change counter as this agent last saw it (at join, or when read last told it about the goals) (#7296).
 	GoalsSeq int64 `json:"goals_seq,omitempty"`
+	// GoalsDigest is the fingerprint of open goals last printed to this agent; unlike GoalsSeq it does not move on routine task transitions (#28338).
+	GoalsDigest string `json:"goals_digest,omitempty"`
+	// GoalsPrintedAt is the RFC3339 time when open goals were last printed to this agent (at join or on read), used to pace the per-team goals_remind_min reminder (#28338).
+	GoalsPrintedAt string `json:"goals_printed_at,omitempty"`
+	// GoalsChangePrintedAt is the RFC3339 time when open goals were last printed due to a goal change, used for the 2-minute burst cooldown when multiple goals change together (#28338).
+	GoalsChangePrintedAt string `json:"goals_change_printed_at,omitempty"`
 }
 
 // coralDir returns the data directory this agent's Coral server uses, falling

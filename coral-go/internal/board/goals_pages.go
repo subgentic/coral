@@ -29,6 +29,10 @@ type GoalPage struct {
 	// Seq is the board's goals change counter (the one the live feed's goals_brief carries), on a board's own list: it moves on every goal write and every task change that touches a goal, so a caller that
 	// remembers the last one knows whether anything changed (#7296). Absent on the all-boards read.
 	Seq int64 `json:"seq,omitempty"`
+	// GoalsDigest is a deterministic digest of the board's open (active/blocked) goals: unlike Seq, it stays unchanged across routine task state transitions and changes only when open goals are added, closed, reopened, or edited (#28338). Absent on the all-boards read.
+	GoalsDigest string `json:"goals_digest,omitempty"`
+	// GoalsRemindMin is the board's configured open-goals reminder cadence in minutes (default 30; 0 = only on goal changes) (#28338). Pointer so 0 is serialized on per-board reads and omitted on the all-boards read.
+	GoalsRemindMin *int `json:"goals_remind_min,omitempty"`
 	// NoGoalOpen is how many of the board's open tasks (pending, in progress, blocked, draft, in review) serve no goal: the same number on every page of a listing and under every state filter, 0 for a board
 	// with no tasks (#7292). It is a pointer so the machine-wide read (AllGoalsPage, GET /api/goals) leaves it out instead of answering 0 for every board together.
 	NoGoalOpen *int `json:"no_goal_open,omitempty"`
@@ -126,7 +130,12 @@ func (s *Store) GoalPage(ctx context.Context, board string, q GoalListQuery) (*G
 	if err != nil {
 		return nil, err
 	}
-	return &GoalPage{Goals: goals, NextCursor: next, Seq: seq, NoGoalOpen: &noGoal}, nil
+	digest, err := s.openGoalsDigest(ctx, board)
+	if err != nil {
+		return nil, err
+	}
+	remindMin := s.GoalsRemindMin(ctx, board)
+	return &GoalPage{Goals: goals, NextCursor: next, Seq: seq, GoalsDigest: digest, GoalsRemindMin: &remindMin, NoGoalOpen: &noGoal}, nil
 }
 
 // noGoalOpenTasks counts the board's open tasks that link to no goal: one count over idx_board_tasks_board_status.

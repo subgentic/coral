@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clitext"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -59,14 +60,18 @@ func cmdJoin() {
 	if id, _ := result["project"].(string); id != "" {
 		boardID = id
 	}
-	goals, goalsSeq := openGoalsAndSeq(boardID, 9)
-	saveState(&boardState{Project: boardID, JobTitle: jobTitle, ServerURL: serverURL, GoalsSeq: goalsSeq})
+	page, _ := openGoalsPage(boardID, 9)
+	st := &boardState{Project: boardID, JobTitle: jobTitle, ServerURL: serverURL, GoalsSeq: page.Seq, GoalsDigest: page.GoalsDigest}
+	if len(page.Goals) > 0 {
+		st.GoalsPrintedAt = boardNow().UTC().Format(time.RFC3339)
+	}
+	saveState(st)
 	if boardID != project {
 		fmt.Printf("Joined '%s' (board %s) as '%s' (subscriber: %s)\n", project, boardID, jobTitle, subscriberID)
 	} else {
 		fmt.Printf("Joined '%s' as '%s' (subscriber: %s)\n", project, jobTitle, subscriberID)
 	}
-	printGoalBriefing(goals)
+	printGoalBriefing(page.Goals)
 }
 
 // joinProblem is what join prints when the server refused it ("" when it didn't): a name
@@ -559,16 +564,101 @@ func cmdRead() {
 	}
 }
 
-// goalsNoticeOnRead tells an agent about the board's goals when they changed since it last heard: an agent that is already subscribed never runs join, so read is where it hears (#7296). One short block (the
-// same lines join prints), once per change of the board's goals counter; nothing when the board has no goals. It is saved in the agent's state so the next read is quiet.
+const (
+	defaultGoalsRemindMin    = 30
+	goalsChangeBurstCooldown = 2 * time.Minute
+)
+
+// boardNow is injectable for tests of time-paced read reminders (#28338).
+var boardNow = time.Now
+
+// goalsNoticeOnRead tells an agent about the board's open goals on read (#7296, #28338):
+//   - On first read (no GoalsPrintedAt yet): prints once and records GoalsDigest + GoalsPrintedAt.
+//   - When open goals change (added, closed, reopened, edited — tracked via GoalsDigest, falling
+//     back to Seq for older servers): prints immediately, with a 2-minute burst cooldown if multiple
+//     goal changes arrive back-to-back (keeping the last printed digest so a read after the cooldown
+//     catches up).
+//   - When open goals are unchanged (including when board_goal_meta.seq moves due to routine task
+//     transitions): re-prints at most once per team goals_remind_min (default 30 min; never if 0).
 func goalsNoticeOnRead(st *boardState) {
-	goals, seq := openGoalsAndSeq(st.Project, 9)
-	if seq == st.GoalsSeq || (seq == 0 && len(goals) == 0) {
+	goalsNoticeOnReadTo(st, os.Stdout)
+}
+
+func goalsNoticeOnReadTo(st *boardState, w io.Writer) {
+	page, ok := openGoalsPage(st.Project, 9)
+	if !ok {
 		return
 	}
-	printGoalBriefing(goals)
-	st.GoalsSeq = seq
+	if len(page.Goals) == 0 {
+		if st.GoalsDigest != "" || st.GoalsSeq != page.Seq {
+			st.GoalsDigest = ""
+			st.GoalsSeq = page.Seq
+			saveState(st)
+		}
+		return
+	}
+
+	now := boardNow().UTC()
+	remindMin := defaultGoalsRemindMin
+	if page.GoalsRemindMin != nil && *page.GoalsRemindMin >= 0 {
+		remindMin = *page.GoalsRemindMin
+	}
+
+	lastPrinted, hasPrinted := parseRFC3339(st.GoalsPrintedAt)
+	if !hasPrinted {
+		printGoalBriefingTo(w, page.Goals)
+		st.GoalsSeq = page.Seq
+		st.GoalsDigest = page.GoalsDigest
+		st.GoalsPrintedAt = now.Format(time.RFC3339)
+		saveState(st)
+		return
+	}
+
+	var goalsChanged bool
+	if page.GoalsDigest != "" {
+		goalsChanged = page.GoalsDigest != st.GoalsDigest
+	} else {
+		goalsChanged = page.Seq != st.GoalsSeq
+	}
+
+	if goalsChanged {
+		if lastChange, ok := parseRFC3339(st.GoalsChangePrintedAt); ok {
+			if since := now.Sub(lastChange); since >= 0 && since < goalsChangeBurstCooldown {
+				return
+			}
+		}
+		printGoalBriefingTo(w, page.Goals)
+		st.GoalsSeq = page.Seq
+		st.GoalsDigest = page.GoalsDigest
+		ts := now.Format(time.RFC3339)
+		st.GoalsPrintedAt = ts
+		st.GoalsChangePrintedAt = ts
+		saveState(st)
+		return
+	}
+
+	if remindMin == 0 {
+		return
+	}
+	if since := now.Sub(lastPrinted); since >= 0 && since < time.Duration(remindMin)*time.Minute {
+		return
+	}
+	printGoalBriefingTo(w, page.Goals)
+	st.GoalsSeq = page.Seq
+	st.GoalsDigest = page.GoalsDigest
+	st.GoalsPrintedAt = now.Format(time.RFC3339)
 	saveState(st)
+}
+
+func parseRFC3339(s string) (time.Time, bool) {
+	if s == "" {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t, true
 }
 
 // printMessages prints each message as "[YYYY-MM-DDTHH:MM] role: content" (the poster's title, else its id).

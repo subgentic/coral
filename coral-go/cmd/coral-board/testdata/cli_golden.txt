@@ -160,8 +160,9 @@ Commands:
   restart <member> [--board <project>] [--when-idle]
                                The Orchestrator only, with the Operator's grant: restart an
                                agent of this board as a fresh session with its launch settings
-  settings set <key> <value>   The Operator only: save one Coral setting (the server
-                               checks the key and value). Not for an agent's terminal
+  settings set [--board <project>] <key> <value>
+                               The Operator only: save one Coral setting (or with --board, a
+                               team board setting like goals_remind_min). Not for an agent's terminal
   wait [--from <agent>] [--task <id>] [--operator <question>]
        [--reason <text>]
        [--timeout <dur>] [--status] [--cancel] [--block]
@@ -401,8 +402,9 @@ Commands:
   restart <member> [--board <project>] [--when-idle]
                                The Orchestrator only, with the Operator's grant: restart an
                                agent of this board as a fresh session with its launch settings
-  settings set <key> <value>   The Operator only: save one Coral setting (the server
-                               checks the key and value). Not for an agent's terminal
+  settings set [--board <project>] <key> <value>
+                               The Operator only: save one Coral setting (or with --board, a
+                               team board setting like goals_remind_min). Not for an agent's terminal
   wait [--from <agent>] [--task <id>] [--operator <question>]
        [--reason <text>]
        [--timeout <dur>] [--status] [--cancel] [--block]
@@ -643,8 +645,9 @@ Commands:
   restart <member> [--board <project>] [--when-idle]
                                The Orchestrator only, with the Operator's grant: restart an
                                agent of this board as a fresh session with its launch settings
-  settings set <key> <value>   The Operator only: save one Coral setting (the server
-                               checks the key and value). Not for an agent's terminal
+  settings set [--board <project>] <key> <value>
+                               The Operator only: save one Coral setting (or with --board, a
+                               team board setting like goals_remind_min). Not for an agent's terminal
   wait [--from <agent>] [--task <id>] [--operator <question>]
        [--reason <text>]
        [--timeout <dur>] [--status] [--cancel] [--block]

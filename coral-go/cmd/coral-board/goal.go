@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -446,17 +447,31 @@ func openGoalsOf(project string, limit int) []map[string]any {
 	return goals
 }
 
-// openGoalsAndSeq is openGoalsOf with the board's goals change counter (the list's "seq": it moves on every goal write and on every task change that touches a goal).
-func openGoalsAndSeq(project string, limit int) ([]map[string]any, int64) {
+// openGoalsResponse is what GET /{project}/goals returns for the open-goals briefing on join/read (#7296, #28338).
+type openGoalsResponse struct {
+	Goals          []map[string]any `json:"goals"`
+	Seq            int64            `json:"seq"`
+	GoalsDigest    string           `json:"goals_digest"`
+	GoalsRemindMin *int             `json:"goals_remind_min"`
+}
+
+// openGoalsPage fetches the board's open goals along with seq, goals_digest, and the team's goals_remind_min cadence.
+func openGoalsPage(project string, limit int) (openGoalsResponse, bool) {
 	data, status, err := apiCallRawTimeout("GET", "/"+url.PathEscape(project)+"/goals?state=active,blocked&limit="+strconv.Itoa(limit), nil, 3*time.Second)
 	if err != nil || status != http.StatusOK {
-		return nil, 0
+		return openGoalsResponse{}, false
 	}
-	var page struct {
-		Goals []map[string]any `json:"goals"`
-		Seq   int64            `json:"seq"`
-	}
+	var page openGoalsResponse
 	if json.Unmarshal(data, &page) != nil {
+		return openGoalsResponse{}, false
+	}
+	return page, true
+}
+
+// openGoalsAndSeq is openGoalsOf with the board's goals change counter (the list's "seq": it moves on every goal write and on every task change that touches a goal).
+func openGoalsAndSeq(project string, limit int) ([]map[string]any, int64) {
+	page, ok := openGoalsPage(project, limit)
+	if !ok {
 		return nil, 0
 	}
 	return page.Goals, page.Seq
@@ -489,13 +504,17 @@ func goalHintLine(project string, taskID any) string {
 
 // printGoalBriefing is what join adds after "Joined": the board's open goals with what makes each done (or what a blocked one waits on), and how a task joins one.
 func printGoalBriefing(goals []map[string]any) {
+	printGoalBriefingTo(os.Stdout, goals)
+}
+
+func printGoalBriefingTo(w io.Writer, goals []map[string]any) {
 	if len(goals) == 0 {
 		return
 	}
-	fmt.Println("This board's open goals (what the team is working toward):")
+	fmt.Fprintln(w, "This board's open goals (what the team is working toward):")
 	for i, g := range goals {
 		if i == 8 {
-			fmt.Println("  ... and more: coral-board goal list")
+			fmt.Fprintln(w, "  ... and more: coral-board goal list")
 			break
 		}
 		line := fmt.Sprintf("  #%.0f %s", num(g["id"]), shortTitle(str(g["title"]), 80))
@@ -508,9 +527,9 @@ func printGoalBriefing(goals []map[string]any) {
 		if d := str(g["done_when"]); d != "" {
 			line += " — done when: " + shortTitle(d, 100)
 		}
-		fmt.Println(line)
+		fmt.Fprintln(w, line)
 	}
-	fmt.Println("A task that serves one joins it: coral-board task add \"title\" --goal <id> (or coral-board task goal <task> <goal>).")
+	fmt.Fprintln(w, "A task that serves one joins it: coral-board task add \"title\" --goal <id> (or coral-board task goal <task> <goal>).")
 }
 
 // cmdGoalRequest: goal request <goal> --to <team> --ask "..." (#7361). The text of the ask is this team's own; the receiving team reads it as another team's request, not an instruction.

@@ -219,6 +219,7 @@ var boardAreas = []clihelp.Area{
 			`coral-board working-mode                            # read the team's rules`,
 			`coral-board export --output chat.md                 # export the chat (json, markdown or html)`,
 			`coral-board settings set <key> <value>              # Operator only`,
+			`coral-board settings set --board <team> goals_remind_min 30  # Operator only: per-team setting`,
 		},
 		Rules: []string{"settings, delete and working-mode changes are the Operator's."},
 		More:  []string{"settings-system", "team-config"},

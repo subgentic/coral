@@ -50,7 +50,7 @@ func checkKnownFlags(args []string) error {
 	case "restart":
 		spec = clihelp.FlagSpec{Bools: []string{"--when-idle"}, Values: []string{"--board"}, Positional: 1}
 	case "settings":
-		spec = clihelp.FlagSpec{Positional: 3}
+		spec = clihelp.FlagSpec{Values: []string{"--board"}, Positional: 3}
 	case "status":
 		spec = clihelp.FlagSpec{Bools: []string{"--activity", "--active", "--compact", "--json"}, Values: []string{"--board"}}
 	case "search":

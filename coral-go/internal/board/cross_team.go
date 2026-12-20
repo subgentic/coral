@@ -75,6 +75,8 @@ type BoardSettings struct {
 	TasksNeedApproval bool `json:"tasks_need_approval"`
 	// GoalRequests: other teams may ask this one to create a task for one of their goals (#7361, the goal-requests note). Off by default, even with a team link: a link grants messaging, and being asked to create work is a separate grant. The Operator on this computer or the Hub owner sets it, never an agent.
 	GoalRequests bool `json:"goal_requests"`
+	// GoalsRemindMin is how often coral-board read re-prints unchanged open goals, in minutes (default 30; 0 = only when open goals change) (#28338).
+	GoalsRemindMin int `json:"goals_remind_min"`
 	// MessagingStored and ArtifactsStored say that the owner set the switch (to either value), as against the default (#11708). They are sent as cross_team_messaging_set and cross_team_artifacts_set so the page can say
 	// "on (default)" and "on": between two teams on one computer only the set "on" counts (ExplicitMessagingOn, ExplicitFilesOn).
 	MessagingStored bool `json:"cross_team_messaging_set"`
@@ -114,6 +116,8 @@ type BoardSettingsUpdate struct {
 	TasksNeedApproval *bool `json:"tasks_need_approval"`
 	// GoalRequests turns taking goal requests from other teams on or off (#7361).
 	GoalRequests *bool `json:"goal_requests"`
+	// GoalsRemindMin sets the open-goals reminder timer in minutes (0 = only on goal changes; default 30) (#28338).
+	GoalsRemindMin *int `json:"goals_remind_min"`
 }
 
 const (
@@ -245,7 +249,7 @@ func (s *Store) GetBoardSettings(ctx context.Context, project string) (BoardSett
 		Key   string `db:"key"`
 		Value string `db:"value"`
 	}
-	out := BoardSettings{CrossTeamMessaging: true, CrossTeamArtifacts: true} // the defaults (#5916): a stored value, either way, replaces them
+	out := BoardSettings{CrossTeamMessaging: true, CrossTeamArtifacts: true, GoalsRemindMin: DefaultGoalsRemindMin} // the defaults (#5916, #28338): a stored value, either way, replaces them
 	if err := s.db.SelectContext(ctx, &rows, `SELECT key, value FROM board_settings WHERE project = ?`, project); err != nil {
 		return BoardSettings{}, err
 	}
@@ -274,6 +278,11 @@ func (s *Store) GetBoardSettings(ctx context.Context, project string) (BoardSett
 			out.TasksNeedApproval = r.Value == "true"
 		case settingGoalRequests:
 			out.GoalRequests = r.Value == "true"
+		case settingGoalsRemindMin:
+			var n int
+			if _, err := fmt.Sscanf(r.Value, "%d", &n); err == nil && n >= 0 && n <= MaxGoalsRemindMin {
+				out.GoalsRemindMin = n
+			}
 		}
 	}
 	out.Health = s.GetHealthSettings(ctx, project)
@@ -364,6 +373,15 @@ func (s *Store) UpdateBoardSettings(ctx context.Context, project string, u Board
 	}
 	if u.GoalRequests != nil {
 		if err := upsert(tx, settingGoalRequests, fmt.Sprint(*u.GoalRequests)); err != nil {
+			return BoardSettings{}, err
+		}
+	}
+	if u.GoalsRemindMin != nil {
+		n := *u.GoalsRemindMin
+		if n < 0 || n > MaxGoalsRemindMin {
+			return BoardSettings{}, fmt.Errorf("goals_remind_min is 0 (only on goal changes) to %d", MaxGoalsRemindMin)
+		}
+		if err := upsert(tx, settingGoalsRemindMin, fmt.Sprint(n)); err != nil {
 			return BoardSettings{}, err
 		}
 	}
