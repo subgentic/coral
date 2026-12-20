@@ -39,6 +39,13 @@
     <false/>
     <key>NSProcessIsServer</key>
     <true/>
+    <!-- Shown in macOS's folder access prompt (task #28238): agents work in folders you choose. -->
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Coral opens the folders you choose on your Desktop so your agents can work in them.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Coral opens the folders you choose in Documents so your agents can work in them.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Coral opens the folders you choose in Downloads so your agents can work in them.</string>
     <!-- Jetsam/memory pressure: declare a 200MB memory budget so the kernel
          knows our expected footprint and is less aggressive about killing us.
          Without this, LSUIElement apps get lowest jetsam priority. -->
