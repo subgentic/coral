@@ -144,11 +144,16 @@ const SETTINGS_PRELOAD = `(() => {
         await waitFor(`T.state.selectedTeam === '@m2/team-m2'`, 'team view of @m2/team-m2', 3000, `T.state.selectedTeam`);
         await ev(`window.exitTeamPage({ force: true }); window.mobileBack?.(); true`);
         console.log('   ✓ ungrouped: "workstation-team-m2", server in italics first, offline dimmed with tooltip + sr text, no dots; team view opens @m2/team-m2');
-        // Group by computer.
-        await ev(`localStorage.setItem('coral_display_panel_open', '1'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-        await waitFor(`!!document.querySelector('#mobile-agent-list-bar fieldset[data-group-by] input[data-box="server"]')`, 'the Computer box of Group by', 3000);
-        await ev(`document.querySelector('#mobile-agent-list-bar fieldset[data-group-by] input[data-box="server"]').click(); true`);
-        await waitFor(`document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.server-group-header').length === 3`, 'server headers', 3000);
+        // Computer headers remain a desktop contract; saved grouping cannot
+        // restore them to the Teams-only phone view (#28200 amendment).
+        assert.deepEqual((await view()).headers, [], 'phone has no Computer headers');
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
+        await require('./helpers/wait').bind(ev).coralReady('startup', 'settings');
+        await ev(`localStorage.setItem('coral-group-computer', 'true'); true`);
+        await scene(THREE);
+        await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev);
+        await waitFor(`document.querySelectorAll('#live-sessions-list li.server-group-header').length === 3`, 'desktop server headers', 3000);
         assert.equal(await ev(`localStorage.getItem('coral-group-computer')`), 'true', 'grouping persisted');
         v = await view();
         assert.deepEqual(v.headers.map(h => [h.id, h.name, h.state]), [['m1', 'studio-mac', null], ['m2', 'workstation', null], ['m3', 'Old Laptop', 'unreachable']]);
@@ -156,11 +161,11 @@ const SETTINGS_PRELOAD = `(() => {
         // #3507 grouped: the header is the outermost level (left of its teams' rows), with a computer
         // icon and no status dot; the offline one is dimmed with its state in the tooltip and label.
         const lay = await ev(`(() => {
-            const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)');
+            const L = document.querySelector('#live-sessions-list');
             const hs = [...L.querySelectorAll('li.server-group-header')];
             const icon = h => h.querySelector('.server-group-icon');
-            const rowLefts = [...L.querySelectorAll('li.session-board-card, li.session-group-header, li[data-session-id]')].filter(r => r.getBoundingClientRect().width > 0)
-                .map(r => Math.round((r.querySelector('.team-group-icon, .group-name-line, .session-label') || r).getBoundingClientRect().left));
+            const rowLefts = [...L.querySelectorAll('li.desktop-team-row, li.session-group-header, li[data-session-id]')].filter(r => r.getBoundingClientRect().width > 0)
+                .map(r => Math.round((r.querySelector('.desktop-team-head, .group-name-line, .session-label') || r).getBoundingClientRect().left));
             const m3 = L.querySelector('li.server-group-header[data-server-group="m3"]'), m2 = L.querySelector('li.server-group-header[data-server-group="m2"]');
             return { dots: L.querySelectorAll('li.server-group-header .server-dot').length, icons: hs.filter(icon).length, n: hs.length,
                 headerLeft: Math.max(...hs.map(h => Math.round(icon(h).getBoundingClientRect().left))), rowMin: Math.min(...rowLefts),
@@ -179,7 +184,7 @@ const SETTINGS_PRELOAD = `(() => {
         const m2rows = ['solo-m2-id', 'team-m2-id'];
         assert.ok(m2rows.every(id => v.rows.includes(id)), 'm2 agents listed while expanded');
         await ev(`document.querySelector('li.server-group-header[data-server-group="m2"] .server-group-toggle').click(); true`);
-        await sleep(100);
+        await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
         v = await view();
         assert.equal(v.headers.find(h => h.id === 'm2').expanded, 'false', 'aria-expanded=false after collapse');
         assert.equal(await ev(`localStorage.getItem('coral-server-collapsed:m2')`), 'true', 'collapse persisted');
@@ -200,7 +205,7 @@ const SETTINGS_PRELOAD = `(() => {
         assert.equal(v.headers.find(h => h.id === 'm2').expanded, 'false', 'm2 still collapsed after reload');
         assert.ok(m2rows.every(id => !v.rows.includes(id)), 'and its agents still hidden');
         await ev(`document.querySelector('li.server-group-header[data-server-group="m2"] .server-group-toggle').click(); true`);
-        await sleep(100);
+        await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
         assert.equal(await ev(`localStorage.getItem('coral-server-collapsed:m2')`), 'false', 'expand persisted too');
         console.log('   ✓ "3 servers", aggregate status, chips by default, headers incl. (unreachable), collapse + reload persistence, ⋮ details');
 
@@ -226,25 +231,37 @@ const SETTINGS_PRELOAD = `(() => {
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
         await install();
-        await ev(`localStorage.setItem('coral-group-computer', 'true'); true`);
         await scene(THREE);
-        await ev(`(async () => { const mob = await import((window.__coralStatic || '/static/') + 'mobile.js'); mob.syncMobileAgentList(); return true; })()`);
-        await waitFor(`!!document.querySelector('#mobile-agent-list li.server-group-header .server-group-toggle')`, 'phone server headers', 3000);
-        await ev(`(() => { const d = document.querySelector('#mobile-agent-list li.server-group-header details[data-server-details]'); if (d) d.open = true; return true; })()`);
+        await ev(`(() => { const prior = window.fetch, servers = ${JSON.stringify(THREE)};
+            window.fetch = (url, init) => new URL(typeof url === 'string' ? url : url.url, location.href).pathname === '/api/servers'
+                ? Promise.resolve(new Response(JSON.stringify(servers), { status: 200, headers: { 'content-type': 'application/json' } })) : prior(url, init);
+            window.switchNavTab('servers'); return true; })()`);
+        await waitFor(`!!document.querySelector('#servers-tab-body #server-row-m3')`, 'phone Computers list', 6000);
+        for (const server of THREE) assert.ok(await ev(`document.querySelector('#server-row-${server.id}').textContent.includes(${JSON.stringify(server.label)})`), 'Computers preserves each full name');
+        assert.match(await ev(`document.querySelector('#server-row-m3').textContent`), /unreachable|offline/i, 'offline status is written');
+        await ev(`document.querySelector('#server-row-m3').click(); true`);
+        await waitFor(`!!document.querySelector('#servers-tab-body .computer-start-btn')`, 'offline computer page', 6000);
+        const starts = await ev(`[...document.querySelectorAll('#servers-tab-body .computer-start-btn')].map(b => ({kind:b.dataset.computerStart,disabled:b.disabled,aria:b.getAttribute('aria-disabled'),reason:b.title}))`);
+        assert.deepEqual(starts.map(b => b.kind), ['agent', 'team', 'terminal']);
+        assert.ok(starts.every(b => b.disabled && b.aria === 'true' && /offline/i.test(b.reason)), 'offline starts disabled with reasons');
         const phone = await ev(`(() => {
             const coarse = matchMedia('(pointer: coarse)').matches;
-            const sizes = [...document.querySelectorAll('#mobile-agent-list .server-group-toggle, #mobile-agent-list .server-group-more-btn, #mobile-agent-list [data-display-button], #mobile-agent-list [data-group-toggle]')]
+            const sizes = [...document.querySelectorAll('#servers-tab-body .computer-start-btn, #servers-back')]
                 .filter(el => el.getBoundingClientRect().width > 0)
                 .map(el => { const a = (${TOUCH_AREA})(el); return { cls: el.className, h: Math.round(a.h), w: Math.round(a.w) }; }); // what a finger hits: a dense kebab is a 24 px box with a 44 px ::after (#9332)
             return { coarse, overflow: document.documentElement.scrollWidth - innerWidth, small: sizes.filter(s => s.h < 44 || s.w < 44), count: sizes.length };
         })()`);
         assert.ok(phone.coarse, 'coarse pointer emulated');
-        assert.ok(phone.count >= 3, `phone: the server headers' controls are present (${phone.count})`);
+        assert.ok(phone.count >= 3, `phone: the Computer page controls are present (${phone.count})`);
         assert.equal(phone.overflow, 0, 'phone: no horizontal overflow');
         assert.deepEqual(phone.small, [], 'phone: every server control is at least 44 x 44');
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         console.log(`   ✓ ${phone.count} controls ≥ 44 px, overflow 0`);
+
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
+        await require('./helpers/wait').bind(ev).coralReady('startup', 'settings');
 
         console.log('6. One neutral team color unless the user picked one; an unchecked server is not shown as offline (#3507 v3)');
         await ev(`localStorage.setItem('coral-group-computer', 'false'); localStorage.setItem('coral-board-colors', JSON.stringify({ '@m2/team-m2': '#c678dd' })); true`);
@@ -283,7 +300,7 @@ const SETTINGS_PRELOAD = `(() => {
         // #3507 v4: folder groups have a folder icon, named for screen readers and aligned with the
         // team rows' people icon, in both views.
         const icons = () => ev(`(() => {
-            const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)');
+            const L = document.querySelector('#live-sessions-list');
             const folders = [...L.querySelectorAll('.group-name-line')].filter(n => !n.closest('li.session-team-group') && n.getBoundingClientRect().width > 0);
             const teamX = [...L.querySelectorAll('li.session-team-group .team-group-icon:not(.folder-group-icon)')].map(i => Math.round(i.getBoundingClientRect().left));
             return { n: folders.length, withIcon: folders.filter(f => { const i = f.querySelector('svg.folder-group-icon'); return i && i.getAttribute('role') === 'img' && i.getAttribute('aria-label') === 'Folder'; }).length,
@@ -297,7 +314,7 @@ const SETTINGS_PRELOAD = `(() => {
         }
         // #3507 v4: the header row is the button (aria-expanded, Enter or Space); a team header opens the team and its chevron button collapses (#5989).
         await ev(`localStorage.setItem('coral-group-computer', 'true'); T.render.renderLiveSessions(T.state.liveSessions); true`);
-        const chev = await ev(`(() => { const L = document.querySelector(':is(#live-sessions-list, #mobile-session-list)');
+        const chev = await ev(`(() => { const L = document.querySelector('#live-sessions-list');
             const heads = [...L.querySelectorAll('.session-group-header[data-group-name]')];
             return { chevrons: L.querySelectorAll('.server-group-chevron').length + [...L.querySelectorAll('.server-group-header, .session-group-header')].filter(h => /[▸▾]/.test(h.textContent)).length,
                 heads: heads.length, buttons: heads.filter(h => h.getAttribute('role') === 'button' && h.tabIndex === 0 && ['true', 'false'].includes(h.getAttribute('aria-expanded') ?? h.querySelector('.group-chevron')?.getAttribute('aria-expanded'))).length,
