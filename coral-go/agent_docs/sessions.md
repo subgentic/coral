@@ -596,6 +596,8 @@ Kill and relaunch a session with the same or updated configuration. If the agent
 {"ok": true, "session_id": "new-uuid", "session_name": "coral_claude_newuuid"}
 ```
 
+This route is the Operator's: an agent token gets 403 `forbidden_for_agent`. A board's Orchestrator switches an agent's model with `coral-board restart "<member>" --model <full model ID>` instead (`POST /api/board/{project}/agents/{member}/restart` with `{"model": "<id>"}`, task #28310): only under the Operator's switch for that board, within its hourly cap, with a full model ID the agent's CLI lists (an alias such as `sonnet` is refused), and nothing but the model changes. The new model is stored like this route's `model`, so later restarts and wakes keep it. See board.md, "Restart onto another model".
+
 ### POST `/api/sessions/live/{name}/model`
 
 Switch a running agent's model and/or thinking level without restarting it (the operator's chat-bar chip). Operator only: an agent token is refused with 403 (`forbidden_for_agent` from the identity layer; the handler's own `operator_only` check is a second guard). Claude is the only type with a checked live switch; others get 409 `needs_restart` (restart with the new `model`/`thinking` instead).

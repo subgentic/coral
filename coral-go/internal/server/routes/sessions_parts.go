@@ -169,6 +169,9 @@ type sessionsHandlerLaunch struct {
 	// piModelCheck says a Pi model is not one Pi lists (#11105); nil until the server wires it.
 	piModelCheck func(ctx context.Context, model string) string
 
+	// modelValues is the model picker's list for an agent type, which the Orchestrator's restart onto a model is checked against (task #28310); nil until the server wires it.
+	modelValues func(ctx context.Context, agentType string) []string
+
 	roleRes roleReservations // #3543: numbered names picked for launches not yet subscribed
 
 	// waitsMemo is the last answer of what waits on the live rows, kept a few seconds (#11455).
