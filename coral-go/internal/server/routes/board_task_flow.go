@@ -226,6 +226,7 @@ func (h *BoardHandler) afterTaskCompleted(project, subscriberID string, complete
 			freed = *completedTask.AssignedTo
 		}
 		h.nudgeNextTask(ctx, project, freed)
+		h.routePools(ctx, project) // the completer is free: a pool's waiting task goes to them or another member (goal #474)
 	})
 }
 
@@ -312,6 +313,7 @@ func (h *BoardHandler) CancelTaskByID(w http.ResponseWriter, r *http.Request) {
 
 		// Resolve active task waits
 		h.resolveTaskWaits(project, task.ID, task.Title, "cancelled")
+		h.routePools(ctx, project) // a cancelled task frees its owner (goal #474)
 	})
 	writeJSON(w, http.StatusOK, task)
 }

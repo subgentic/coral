@@ -364,6 +364,12 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 			task = backlog
 		}
 	}
+	if body.Assignee == "" && task.Workflow.ReviewOf == 0 { // unassigned: it waits in the Team pool for a free member (goal #474)
+		if id, err := h.bs.TeamPoolID(r.Context(), project); err == nil {
+			_ = h.bs.SetTaskPool(r.Context(), project, task.ID, &id)
+			h.routePoolsBG(project)
+		}
+	}
 	h.noteForcedAssignment(r, project, task.ID, body.Assignee, body.SubscriberID, forcedPast)
 	movedReview := task.Workflow.ReviewOf > 0 // a review moved to another reviewer (#14866)
 	woke, warning := h.autoWakeOrWarning(r, project, task, body.Assignee)

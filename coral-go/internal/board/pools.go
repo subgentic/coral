@@ -86,9 +86,18 @@ func (s *Store) ensureTeamPool(ctx context.Context, board string) error {
 	return err
 }
 
+// ensureTeamPoolOfKnownBoard is ensureTeamPool for a read path: a board that has no member, task or goal (a name anyone can put in a URL) gets no row (Security's note on Pools 1). Its pools list is empty.
+func (s *Store) ensureTeamPoolOfKnownBoard(ctx context.Context, board string) error {
+	var n int
+	if err := s.db.GetContext(ctx, &n, `SELECT (SELECT COUNT(1) FROM board_subscribers WHERE project = ?) + (SELECT COUNT(1) FROM board_tasks WHERE board_id = ?) + (SELECT COUNT(1) FROM boards WHERE id = ?)`, board, board, board); err != nil || n == 0 {
+		return err
+	}
+	return s.ensureTeamPool(ctx, board)
+}
+
 // ListPools lists a board's pools: Team first, then the others by name.
 func (s *Store) ListPools(ctx context.Context, board string) ([]Pool, error) {
-	if err := s.ensureTeamPool(ctx, board); err != nil {
+	if err := s.ensureTeamPoolOfKnownBoard(ctx, board); err != nil {
 		return nil, err
 	}
 	var pools []Pool
@@ -105,7 +114,7 @@ func (s *Store) ListPools(ctx context.Context, board string) ([]Pool, error) {
 
 // GetPool reads one pool of a board.
 func (s *Store) GetPool(ctx context.Context, board string, id int64) (*Pool, error) {
-	if err := s.ensureTeamPool(ctx, board); err != nil {
+	if err := s.ensureTeamPoolOfKnownBoard(ctx, board); err != nil {
 		return nil, err
 	}
 	return s.getPool(ctx, s.db, board, id)
@@ -281,4 +290,28 @@ func (s *Store) fillTaskPool(ctx context.Context, t *Task) {
 		return
 	}
 	t.Pool, t.PoolID = &row.Name, &row.ID
+}
+
+// TeamPoolID is the id of a board's built-in Team pool, made if it is not there yet: the pool a task with no assignee waits in. It writes, so a read path never calls it.
+func (s *Store) TeamPoolID(ctx context.Context, board string) (int64, error) {
+	if err := s.ensureTeamPool(ctx, board); err != nil {
+		return 0, err
+	}
+	var id int64
+	err := s.db.GetContext(ctx, &id, `SELECT id FROM board_pools WHERE board_id = ? AND builtin = 1`, board)
+	return id, err
+}
+
+// PoolIDByName is the id of the board's pool of that name (any case), or ErrPoolNotFound.
+func (s *Store) PoolIDByName(ctx context.Context, board, name string) (int64, error) {
+	pools, err := s.ListPools(ctx, board)
+	if err != nil {
+		return 0, err
+	}
+	for _, p := range pools {
+		if strings.EqualFold(p.Name, strings.TrimSpace(name)) {
+			return p.ID, nil
+		}
+	}
+	return 0, ErrPoolNotFound
 }

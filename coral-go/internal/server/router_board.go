@@ -163,6 +163,8 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	boardHandler.SetAutoAttacher(routes.NewAutoAttacher(s.cfg.CoralDir(), routes.AutoAttachEnabled(sessStore), routes.SessionDirs(sessStore)))
 	s.goBackground(boardHandler.RecoverTaskNotifications)
 	s.goBackground(boardHandler.RunWaitTimeouts)
+	boardHandler.SetPoolBusyLookup(background.AgentWaitingFromEvents(store.NewTaskStore(s.db))) // an agent at a person's prompt is not free for a pool's task (goal #474)
+	s.goBackground(func(ctx context.Context) { boardHandler.RunPoolRouting(ctx, 20*time.Second) })
 	s.goBackground(func(ctx context.Context) {
 		if err := boardHandler.RestoreSubscriberReminders(ctx); err != nil {
 			log.Printf("restore subscriber reminders: %v", err)
