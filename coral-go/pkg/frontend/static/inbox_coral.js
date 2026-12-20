@@ -54,9 +54,8 @@ async function inboxRows(path, field, personal = false, follow = 0) { // follow:
     const updates = results.filter(r => r.status === 'rejected' && r.reason?.code === 'coral_too_old').map(r => r.reason.message);
     const failed = results.some(result => result.status === 'rejected'); // a read that failed or was refused is told to the caller, which backs off (#13389)
     // Each source is ordered independently; merge by update time, not server order.
-    const updated = row => { const time = Date.parse(row.updated_at); return Number.isFinite(time) ? time : -Infinity; };
-    const merged = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
-        .sort((a, b) => updated(a) === updated(b) ? 0 : updated(b) - updated(a));
+    const all = results.flatMap(result => result.status === 'fulfilled' ? result.value : []), at = new Map(all.map(row => { const time = Date.parse(row.updated_at); return [row, Number.isFinite(time) ? time : -Infinity]; })); // each row's time parsed once, not on every comparison (task #28161)
+    const merged = all.sort((a, b) => at.get(a) === at.get(b) ? 0 : at.get(b) - at.get(a));
     const sums = results.filter(r => r.status === 'fulfilled' && r.value.totals).map(r => r.value.totals);
     const totals = sums.length ? sums.reduce((all, t) => { for (const [k, n] of Object.entries(t)) all[k] = (all[k] || 0) + (Number(n) || 0); return all; }, {}) : null; // each computer's true count per state, added up
     const more = results.some(r => r.status === 'fulfilled' && r.value.more);
