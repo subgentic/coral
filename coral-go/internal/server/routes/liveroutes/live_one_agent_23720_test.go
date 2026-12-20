@@ -69,8 +69,9 @@ func TestAOneAgentLinkShowsThatAgentAloneAndNoPosts(t *testing.T) {
 	for k := range one {
 		keys = append(keys, k)
 	}
-	assert.ElementsMatch(t, []string{"role", "status", "task"}, keys, "exactly the three fields: no chat, nothing else")
+	assert.ElementsMatch(t, []string{"role", "name", "status", "task"}, keys, "exactly these fields (the display name since task #28207): no chat, nothing else")
 	assert.Equal(t, "backend", one["role"])
+	assert.Equal(t, "Backend Dev", one["name"], "the agent's own display name, which the Hub owner's choice decides whether to show")
 	assert.Empty(t, frame["posts"], "no board posts, though the board has one")
 	raw, _ := json.Marshal(out)
 	assert.NotContains(t, string(raw), "qa-role", "no other agent")

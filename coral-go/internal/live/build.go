@@ -32,6 +32,7 @@ type PostFacts struct {
 
 // Input is everything a frame is built from.
 type Input struct {
+	Team   string // the team's name (task #28207)
 	Agents []AgentFacts
 	Posts  []PostFacts
 }
@@ -47,14 +48,16 @@ const (
 	maxText         = 500
 	maxTask         = 120
 	maxLabel        = 40
-	hitNeigh        = 5 // posts withheld before and after a post that was withheld for a secret (design note section 4)
+	maxName         = 40 // a team's or an agent's display name (task #28207)
+	hitNeigh        = 5  // posts withheld before and after a post that was withheld for a secret (design note section 4)
 	ownerLabel      = "Operator"
 )
 
 var (
-	idRE      = regexp.MustCompile(`coral://\S*`)
-	pathRE    = regexp.MustCompile(`(/Users/|/home/|[A-Za-z]:\\|~/)`)
-	mentionRE = regexp.MustCompile(`@[\p{L}\p{N}_][\p{L}\p{N}_.\- ]*`)
+	idRE        = regexp.MustCompile(`coral://\S*`)
+	pathRE      = regexp.MustCompile(`(/Users/|/home/|[A-Za-z]:\\|~/)`)
+	mentionRE   = regexp.MustCompile(`@[\p{L}\p{N}_][\p{L}\p{N}_.\- ]*`)
+	nameCharsRE = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} _.\-]*$`) // a display name's closed charset (task #28207)
 )
 
 // clean drops control, bidirectional and zero-width characters, and cuts to max characters.
@@ -88,7 +91,7 @@ func scan(red redact.Redactor, text string) bool {
 
 // Build makes the frame. Every public field is set by name; a string that cannot be judged is left out or withheld.
 func Build(in Input, opt Options, red redact.Redactor) Frame {
-	f := Frame{V: 1, Seq: opt.Seq, Agents: []Agent{}, Posts: []Post{}}
+	f := Frame{V: 1, Seq: opt.Seq, Team: displayName(red, in.Team), Agents: []Agent{}, Posts: []Post{}}
 	label := map[string]string{} // real name (lower case) -> public label, "" when hidden
 	roles := make([]string, len(in.Agents))
 	n := 0
@@ -102,7 +105,7 @@ func Build(in Input, opt Options, red redact.Redactor) Frame {
 		}
 		n++
 		l := clean(a.Role, maxLabel)
-		if l != "" && (!scan(red, l) || !safeText(l) || namesAnyone(l, in.Agents)) {
+		if l != "" && (!scan(red, l) || !safeText(l) || namesAnyoneBut(l, in.Agents, a.RealName)) {
 			l = "" // a role no rule can judge, or that carries a real name, is not shown: Agent N instead
 		}
 		if l == "" {
@@ -117,11 +120,16 @@ func Build(in Input, opt Options, red redact.Redactor) Frame {
 		if !a.Shown {
 			continue
 		}
+		own := strings.ToLower(strings.TrimSpace(a.RealName)) // the shown agent's own name stays in its task and chat (task #28207); every other agent's is still a label
 		task := ""
-		if t, ok := publicText(clean(a.TaskTitle, maxTask), label); ok && scan(red, t) && scan(red, a.TaskTitle) {
+		if t, ok := publicText(clean(a.TaskTitle, maxTask), label, own); ok && scan(red, t) && scan(red, a.TaskTitle) {
 			task = t
 		}
-		f.Agents = append(f.Agents, Agent{Role: roles[i], Status: statusWord(a.Status), Task: task, Chat: buildChat(a.Chat, label, red)})
+		name := displayName(red, a.RealName)
+		if name != "" && namesAnyoneBut(name, in.Agents, a.RealName) {
+			name = "" // a display name that holds another agent's name is left out
+		}
+		f.Agents = append(f.Agents, Agent{Role: roles[i], Name: name, Status: statusWord(a.Status), Task: task, Chat: buildChat(a.Chat, label, own, red)})
 	}
 	posts := in.Posts
 	if len(posts) > maxPosts {
@@ -131,7 +139,7 @@ func Build(in Input, opt Options, red redact.Redactor) Frame {
 	hit := make([]bool, len(posts))
 	for i, p := range posts {
 		author, ok := publicAuthor(p.Author, label)
-		text, ok2 := publicText(p.Text, label)
+		text, ok2 := publicText(p.Text, label, "")
 		if !ok || !ok2 {
 			items[i] = Post{W: true}
 			continue
@@ -213,7 +221,7 @@ func spreadHits(red redact.Redactor, raws []string, hit []bool) []bool {
 
 // buildChat makes the chosen agent's chat: the last maxChat messages, each cut at maxText, a real name replaced by its label, scanned whole (cut and uncut), the joined neighbours scanned too, and a hit withholds
 // the messages around it (spreadHits). A message nobody can judge is {w:true}; a run of them is one marker.
-func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []Chat {
+func buildChat(rows []ChatRow, label map[string]string, own string, red redact.Redactor) []Chat {
 	if len(rows) > maxChat {
 		rows = rows[len(rows)-maxChat:]
 	}
@@ -229,7 +237,7 @@ func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []C
 		if r.From == "person" {
 			from = "person"
 		}
-		text, ok := publicText(r.Text, label)
+		text, ok := publicText(r.Text, label, own)
 		if !ok || text == "" {
 			items[i] = Chat{W: true}
 			continue
@@ -265,10 +273,11 @@ func statusWord(s Status) string {
 	return string(StatusIdle)
 }
 
-// namesAnyone reports whether text holds any agent's real name.
-func namesAnyone(t string, agents []AgentFacts) bool {
+// namesAnyoneBut reports whether text holds the real name of any agent other than own (task #28207: an agent's own name is not hidden from its own role, task and chat).
+func namesAnyoneBut(t string, agents []AgentFacts, own string) bool {
+	own = strings.ToLower(strings.TrimSpace(own))
 	for _, a := range agents {
-		if r := strings.TrimSpace(a.RealName); r != "" && len(nameSpans(nameRE(r), r, t)) > 0 {
+		if r := strings.TrimSpace(a.RealName); r != "" && strings.ToLower(r) != own && len(nameSpans(nameRE(r), r, t)) > 0 {
 			return true
 		}
 	}
@@ -303,9 +312,9 @@ func publicAuthor(real string, label map[string]string) (string, bool) {
 	return l, l != ""
 }
 
-// publicText cleans a post, cuts a coral:// id, and replaces a real agent name or @mention with its public label. A post naming a hidden agent, an
+// publicText cleans a post (own: the lower-cased name of the shown agent whose task or chat this is, kept as it is; "" for a post), cuts a coral:// id, and replaces a real agent name or @mention with its public label. A post naming a hidden agent, an
 // unknown @mention or a path is withheld (the owner's label rule would be void otherwise).
-func publicText(text string, label map[string]string) (string, bool) {
+func publicText(text string, label map[string]string, own string) (string, bool) {
 	t := clean(text, 4*maxText) // names are replaced below, so cut after
 	t = idRE.ReplaceAllString(t, "")
 	if pathRE.MatchString(t) {
@@ -317,6 +326,9 @@ func publicText(text string, label map[string]string) (string, bool) {
 		}
 	}
 	for _, real := range namesLongestFirst(label) {
+		if real == own {
+			continue // the shown agent's own name is kept as it is (task #28207)
+		}
 		l := label[real]
 		spans := nameSpans(nameRE(real), real, t)
 		if len(spans) == 0 {
@@ -330,7 +342,7 @@ func publicText(text string, label map[string]string) (string, bool) {
 	t = clean(t, maxText)
 	// nothing a real name is left: a name the replacement missed withholds the post (the owner's label rule would be void otherwise)
 	for real := range label {
-		if real != "" && len(nameSpans(nameRE(real), real, t)) > 0 {
+		if real != "" && real != own && len(nameSpans(nameRE(real), real, t)) > 0 {
 			return "", false
 		}
 	}
@@ -416,4 +428,14 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(d)
+}
+
+// displayName is a team's or an agent's name as the frame carries it (task #28207): 1 to maxName characters of letters, digits, spaces, "_", "." and "-", nothing a
+// redaction rule changes, no path and no id. Anything else is "" (left out, never repaired).
+func displayName(red redact.Redactor, s string) string {
+	s = strings.TrimSpace(s)
+	if n := utf8.RuneCountInString(s); n == 0 || n > maxName || !nameCharsRE.MatchString(s) || !safeText(s) || !scan(red, s) {
+		return ""
+	}
+	return s
 }

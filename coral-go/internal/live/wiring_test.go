@@ -39,7 +39,7 @@ func TestAnAgentRowWithNoKeyIsNeverShownButItsNameIsStillKnown(t *testing.T) {
 	require.NoError(t, err)
 	f := Build(in, Options{}, hubScan())
 	require.Len(t, f.Agents, 1)
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	require.NotContains(t, string(raw), "Keyless", "the name is replaced or the post withheld")
 }
 

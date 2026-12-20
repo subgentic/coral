@@ -17,14 +17,17 @@ const (
 type Frame struct {
 	V      int     `json:"v"`
 	Seq    uint64  `json:"seq"`
+	Team   string  `json:"team,omitempty"` // the team's name, closed charset and 1-40 characters (task #28207); "" when it is not one
 	Agents []Agent `json:"agents"`
 	Posts  []Post  `json:"posts"`
 }
 
-// Agent is one agent the owner chose to show. Role is its only display field (the role name, else "Agent N"); the real name and any owner label are
-// not on the wire in the first proof (coral-hub's strict decode, #270101). Chat is on the one chosen agent only (at most maxChat messages), and absent otherwise.
+// Agent is one agent the owner chose to show. Role is its display label (the role name, else "Agent N"); Name is its own display name and the frame's Team the team's name (task #28207, coral-hub's request):
+// Coral only carries them, and whether a public link shows names is the Hub owner's choice. Chat is on the one chosen agent only (at most maxChat messages), and absent otherwise.
 type Agent struct {
-	Role   string `json:"role"`
+	Role string `json:"role"`
+	Name string `json:"name,omitempty"` // the agent's own display name, closed charset and 1-40 characters (task #28207); "" when it is not one or names another agent
+
 	Status string `json:"status"`
 	Task   string `json:"task"`
 	Chat   []Chat `json:"chat,omitempty"`

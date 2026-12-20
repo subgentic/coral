@@ -42,7 +42,7 @@ func TestChatIsThePersonsAndTheAgentsWordsInOrderWithAFixedPairOfSenders(t *test
 	assert.Equal(t, Chat{From: "person", Text: "message 00", At: 1700000000}, f.Agents[0].Chat[0])
 	assert.Equal(t, "agent", f.Agents[0].Chat[1].From)
 	assert.Empty(t, f.Agents[1].Chat, "chat is on the chosen agent only")
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	assert.NotContains(t, string(raw), `"chat":null`)
 }
 
@@ -54,7 +54,7 @@ func TestChatShowsTheLastTwelveAndEachMessageIsCutAtFiveHundred(t *testing.T) {
 	require.Len(t, c, 12)
 	assert.Equal(t, "message 03", c[0].Text, "the newest 12 of 15")
 	assert.Len(t, []rune(c[11].Text), 500)
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	assert.Less(t, len(raw), 64<<10, "twelve long messages fit a frame")
 }
 
@@ -66,7 +66,7 @@ func TestChatNamesAndPathsFollowTheSameRulesAsPosts(t *testing.T) {
 		{From: "agent", Text: "pinging @Nobody Known", At: time.Unix(1700000004, 0)},
 	}
 	f := Build(Input{Agents: chatAgents(rows)}, Options{}, hubScan())
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	s := string(raw)
 	assert.NotContains(t, s, "Ada Lovelace", "a real name is its public label")
 	assert.NotContains(t, s, "/Users/")
@@ -83,7 +83,7 @@ func TestASecretInChatWithholdsTheMessageAndFiveOnEachSide(t *testing.T) {
 	rows[5].Text = "token: " + "ghp_" + strings.Repeat("x9Y8", 9)
 	f := Build(Input{Agents: chatAgents(rows)}, Options{}, hubScan())
 	c := f.Agents[0].Chat
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	assert.NotContains(t, string(raw), "x9Y8x9Y8")
 	require.Len(t, c, 2, "messages 0 to 10 are one marker (the hit, 5 before and 5 after) and only message 11 stands")
 	assert.True(t, c[0].W)
@@ -96,7 +96,7 @@ func TestASecretCutAcrossTwoChatMessagesIsWithheld(t *testing.T) {
 	rows[2].Text = "token: " + tok[:20]
 	rows[3].Text = tok[20:] + " and ends here"
 	f := Build(Input{Agents: chatAgents(rows)}, Options{}, hubScan())
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	assert.NotContains(t, string(raw), tok[:20])
 	assert.NotContains(t, string(raw), tok[20:])
 }

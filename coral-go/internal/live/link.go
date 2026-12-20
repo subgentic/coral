@@ -564,6 +564,7 @@ func (m *Manager) Preview(ctx context.Context, id string) (Preview, error) {
 	if err != nil {
 		return Preview{}, err
 	}
+	in.Team = cp.Team // the team's name rides the frame (task #28207)
 	return Preview{Hash: hashOf(keys, cp.Views, cp.ChatGen), Frame: Build(in, Options{}, m.cfg.Redactor)}, nil
 }
 
@@ -880,6 +881,7 @@ func (m *Manager) Frame(ctx context.Context, id string, seq uint64) (Frame, erro
 	if err != nil {
 		return Frame{}, err
 	}
+	in.Team = cp.Team // the team's name rides the frame (task #28207)
 	return Build(in, Options{Seq: seq}, m.cfg.Redactor), nil
 }
 

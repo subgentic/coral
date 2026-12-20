@@ -57,7 +57,7 @@ func TestAOneAgentFrameHasThatAgentOnlyAndReadsNoPosts(t *testing.T) {
 	require.Len(t, f.Agents, 1)
 	assert.Equal(t, "working", f.Agents[0].Status)
 	assert.Equal(t, "backend", f.Agents[0].Role)
-	b, _ := json.Marshal(f)
+	b, _ := json.Marshal(withoutNames(f))
 	assert.NotContains(t, string(b), "QA Engineer", "another agent's real name is not on the wire, even in the task title")
 	assert.NotContains(t, string(b), "qa", "no other agent")
 	assert.Empty(t, f.Posts)
