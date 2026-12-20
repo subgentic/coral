@@ -463,6 +463,15 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Get("/api/board/{project}/tasks/{taskID}/review-size", boardHandler.TaskReviewSize)                // the banner's verdict on a task's changes.diff: a warning only
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/review-size/split", boardHandler.SplitReviewSize)        // Split on the banner (#21059): ask the Orchestrator for follow-up tasks
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/review-size/send-back", boardHandler.SendBackReviewSize) // Send back on the banner (#21059): the task returns to its author with the note
+	// Task pools (goal #474): read by the board's members; every change is the Orchestrator's or the Operator's, locally.
+	r.With(routes.RefuseSignInLink).Get("/api/board/{project}/pools", boardHandler.ListPools)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/pools", boardHandler.CreatePool)
+	r.With(routes.RefuseSignInLink).Get("/api/board/{project}/pools/{poolID}", boardHandler.GetPool)
+	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/pools/{poolID}", boardHandler.RenamePool)
+	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/pools/{poolID}", boardHandler.DeletePool)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/pools/{poolID}/members", boardHandler.AddPoolMember)
+	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/pools/{poolID}/members/{member}", boardHandler.RemovePoolMember)
+	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/tasks/{taskID}/pool", boardHandler.SetTaskPool)
 	r.With(routes.RefuseSignInLink).Get("/api/board/{project}/health/settings", boardHandler.GetHealthSettings)
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/health/settings", boardHandler.PutHealthSettings)
 	// Coral Live (#21047): the person's own controls at this computer, never through the Hub; every one answers 404 live_closed while the gate is shut.

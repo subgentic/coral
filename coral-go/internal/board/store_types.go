@@ -76,6 +76,9 @@ type Task struct {
 	ShippedIn     string `db:"-" json:"shipped_in,omitempty"`
 	// ReleaseState: "not_found" for an approved task no release tag holds, once a newer tag exists (#25193). Empty otherwise.
 	ReleaseState string `db:"-" json:"release_state,omitempty"`
+	// Pool and PoolID: the pool the task is given to instead of an assignee (goal #474), or nil; never set with AssignedTo. Filled where one task is read.
+	Pool   *string `db:"-" json:"pool"`
+	PoolID *int64  `db:"-" json:"pool_id,omitempty"`
 	// GoalID is the goal of this board the task works toward (#7087), or nil.
 	GoalID *int64 `db:"goal_id" json:"goal_id,omitempty"`
 	// GoalHeld: the task is not started and its goal is in the backlog (goal_backlog.go, #23898): nobody is told of it and it cannot be claimed.

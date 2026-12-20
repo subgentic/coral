@@ -872,3 +872,11 @@ a GET /api/board/{project}/team-templates
 a DELETE /api/board/{project}/team-templates/{slug}
 b GET /api/team-templates
 b POST /api/team-templates/{slug}/approve
+a GET /api/board/{project}/pools
+a POST /api/board/{project}/pools
+a GET /api/board/{project}/pools/{poolID}
+a PUT /api/board/{project}/pools/{poolID}
+a DELETE /api/board/{project}/pools/{poolID}
+a POST /api/board/{project}/pools/{poolID}/members
+a DELETE /api/board/{project}/pools/{poolID}/members/{member}
+a PUT /api/board/{project}/tasks/{taskID}/pool

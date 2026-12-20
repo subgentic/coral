@@ -102,6 +102,9 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	if err := s.ensureGoalsSchema(ctx); err != nil {
 		return err
 	}
+	if err := s.ensurePoolsSchema(ctx); err != nil {
+		return err
+	}
 	if err := s.ensureGoalImagesSchema(ctx); err != nil {
 		return err
 	}
