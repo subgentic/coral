@@ -72,7 +72,11 @@ func TestCheckKnownFlagsAcceptsWhatTheCommandsTake(t *testing.T) {
 		{"check", "--quiet"}, {"status"}, {"status", "--json"}, {"status", "--board", "team", "--activity"},
 		{"queue", "--json"}, {"task", "list"}, {"task", "list", "--json"}, {"task", "detail", "4", "--json"}, {"task", "detail"},
 		{"task", "add", "a title", "--body", "x"}, // not in the table: its own parser
-		{"post", "--broadcast", "--nope"},         // post's own check handles its text
+		{"task", "submit-review", "7", "--message-file", "summary.md"},
+		{"task", "submit-review", "7", "--message", "-"},
+		{"task", "complete", "7", "--message-file", "summary.md"},
+		{"task", "complete", "7", "--message", "-"},
+		{"post", "--broadcast", "--nope"}, // post's own check handles its text
 		{"wait", "--timeout", "1m"},
 		{"resource", "define", "heavy", "--pool", "mac-heavy,mini"}, // #13719: --pool is a value option of define
 		{"heavy", "run", "--timeout", "30m", "--", "go", "test", "./..."},

@@ -53,6 +53,10 @@ type BoardNotifier struct {
 	serverWaitFn  func(ctx context.Context, d time.Duration) error // waits d for a staggered nudge; a test's stand-in moves its clock instead
 	stagger       serverStagger
 
+	burstWindow time.Duration  // sliding burst-coalescing window for ordinary posts (task #28337); 0 = disabled
+	burstCap    time.Duration  // hard cap from the first post in a burst
+	burst       burstCoalescer // per-session pending ordinary bursts
+
 	discMu     sync.Mutex
 	discAgents []AgentInfo     // the last discovery, reused by event passes for discoveryMaxAge
 	discAt     time.Time       // when it ran (zero: never)
@@ -224,12 +228,14 @@ func (n *BoardNotifier) watchResets() (stop func()) {
 		n.notifiedMu.Lock()
 		delete(n.notified, name)
 		n.notifiedMu.Unlock()
+		n.clearBurst(name)
 	})
 }
 
 // Run starts the notification loop.
 func (n *BoardNotifier) Run(ctx context.Context) error {
 	defer n.watchResets()()
+	defer n.stopBurstTimers()
 	n.spread.Store(int64(firstPassSpread))
 	ticker := time.NewTicker(n.interval)
 	defer ticker.Stop()
@@ -376,6 +382,16 @@ func (n *BoardNotifier) runPassWith(ctx context.Context, boards map[string]bool,
 		}
 	}
 	n.notifiedMu.Unlock()
+	n.burst.mu.Lock()
+	for sname, bp := range n.burst.pending {
+		if !liveSessions[sname] {
+			if bp.timer != nil {
+				bp.timer.Stop()
+			}
+			delete(n.burst.pending, sname)
+		}
+	}
+	n.burst.mu.Unlock()
 	return nil
 }
 
@@ -509,6 +525,7 @@ func (n *BoardNotifier) nudgeAgent(ctx context.Context, pass *notifyPass, a Agen
 	n.logger.Debug("unread check", "subscriber_id", subscriberID, "session", sessName, "unread", unread, "project", sub.Project)
 
 	if unread == 0 {
+		n.clearBurst(sessName)
 		n.notifiedMu.Lock()
 		delete(n.notified, sessName)
 		n.notifiedMu.Unlock()
@@ -564,6 +581,16 @@ func (n *BoardNotifier) nudgeAgent(ctx context.Context, pass *notifyPass, a Agen
 			n.logger.Warn("no nudge: Codex refuses this agent's model, so a turn would do no work; change its model or log Codex in again", "subscriber_id", subscriberID, "session", sessName, "model", model, "unread", unread)
 		}
 		return
+	}
+	// Hold ordinary posts briefly (5s sliding, 10s hard cap) so multi-agent bursts
+	// arrive as one wakeup; urgent notices (Operator, --ask, Health Monitor, cross-team)
+	// always wake immediately (task #28337).
+	if n.burstWindow > 0 {
+		if n.isBurstUrgent(ctx, sub.Project, subscriberID, health) {
+			n.clearBurst(sessName)
+		} else if n.deferBurst(sub.Project, sessName, latestID) {
+			return
+		}
 	}
 	nudge := nudgeText(sub.Project, health)
 	if !health && latestID > 0 { // the newest unread message is from another board: the nudge says how to answer it (#9054)

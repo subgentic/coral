@@ -98,7 +98,7 @@ func reviewAreasFromPaths(paths []string) []string {
 
 // putReviewInPool puts the review of the task just submitted in the board's pool when the board has an agent that only reviews, and tells the agents it may fit; it says whether it did. The
 // orchestrator still holds the task and can name reviewers with task review.
-func (h *BoardHandler) putReviewInPool(ctx context.Context, project string, id int64, title, author string, areas []string, wanted int, candidate, reason string) bool {
+func (h *BoardHandler) putReviewInPool(ctx context.Context, project string, id int64, title, author string, areas []string, wanted int, candidate, reason, message string) bool {
 	pooled, err := h.bs.PutReviewInPool(ctx, project, id, areas, wanted)
 	if err != nil || !pooled {
 		return false
@@ -127,7 +127,7 @@ func (h *BoardHandler) putReviewInPool(ctx context.Context, project string, id i
 		mentions[i] = "@" + f
 	}
 	line := fmt.Sprintf("[Task #%d in the review pool] %s submitted %s (candidate: %s; %s). It waits for %s (%s). A reviewer that matches claims it with 'coral-board task claim', then reads it with 'coral-board task detail %d'.",
-		id, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, title)), h.noticeText(ctx, project, candidate), h.noticeText(ctx, project, reason), count, areaText, id)
+		id, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, title)), h.noticeText(ctx, project, candidate), h.reviewNoticeDetail(ctx, project, reason, message), count, areaText, id)
 	if len(mentions) > 0 {
 		line = strings.Join(mentions, " ") + " " + line
 	} else {
