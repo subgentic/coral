@@ -128,15 +128,22 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         console.log('5. Sort: name, recent activity, cost (within each group)');
         await ev(`document.querySelector('#mobile-agent-list-bar .list-bar-clear-all').click(); true`);
         assert.equal(await count(), '30 agents'); assert.deepEqual(await chips(), []);
-        // A team's awake agents come first and its sleeping ones after (a section of their own): each part is in the chosen order.
-        const parts = async team => { const all = await ids(); const mine = new Set(SESSIONS.filter(s => s.board_project === team).map(s => s.session_id)); const list = all.filter(id => mine.has(id)).map(id => SESSIONS.find(s => s.session_id === id)); return [list.filter(x => !x.sleeping), list.filter(x => x.sleeping)]; };
+        // Shared Teams retain Needs you / task / idle / sleeping sections.
+        // Sorting applies within each rendered section, preserving that grouping.
+        const parts = async team => {
+            const groups = await ev(`(() => { const row=[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].find(r=>r.querySelector('.desktop-team-fold')?.dataset.team===${JSON.stringify(team)}); const groups=[];let current=[];
+                for(const e of row?.querySelector('.desktop-team-agents')?.children||[]) {
+                    if(e.matches('.status-sub,.sleeping-summary-row,.status-workers-sum')) {if(current.length)groups.push(current);current=[];}
+                    if(e.matches('.session-group-item'))current.push(e.dataset.sessionId);
+                }if(current.length)groups.push(current);return groups;})()`);
+            return groups.map(ids=>ids.map(id=>SESSIONS.find(s=>s.session_id===id)));
+        };
         const within = async team => (await parts(team))[0];
         const nonDecreasing = (arr, key, what) => arr.forEach((x, i) => { if (i) assert.ok(key(arr[i - 1]) <= key(x), `${what}: ${i}`); });
         const eachPart = async (key, what) => { for (const t of TEAMS) for (const part of await parts(t)) nonDecreasing(part, key, what + ' in ' + t); };
         await set('#alm-sort', 'name');
         await eachPart(x => x.display_name.toLowerCase(), 'by name');
-        const byNameFirst = (await within('team-a')).map(x => x.display_name);
-        assert.deepEqual(byNameFirst, [...byNameFirst].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+        for (const part of await parts('team-a')) { const names=part.map(x=>x.display_name); assert.deepEqual(names,[...names].sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()))); }
         await set('#alm-sort', 'recent');
         await eachPart(x => x.staleness_seconds, 'most recent first');
         await set('#alm-sort', 'cost');
