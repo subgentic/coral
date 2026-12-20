@@ -110,7 +110,7 @@ const NONE = ['srv-current', 'srv-unknown', 'srv-odd'];
         console.log('   ✓ header markers and details only for available/required, exact texts, constant link, tooltips, hostile text inert');
 
         console.log('2. Coral Hub server list (Servers tab)');
-        const dialog = await ev(`(async () => {
+        const readComputerNotices = () => ev(`(async () => {
             const real = window.fetch;
             window.fetch = (u, o) => String(u).startsWith('/api/servers')
                 ? Promise.resolve(new Response(JSON.stringify({ servers: ${JSON.stringify(SERVERS.map(({ id, label, status }) => ({ id, label, online: status === 'online', last_seen: '2026-10-13T00:00:00Z', access_mode: 'view' })))} }), { status: 200, headers: { 'content-type': 'application/json' } }))
@@ -129,6 +129,7 @@ const NONE = ['srv-current', 'srv-unknown', 'srv-odd'];
                     cls: note.className, text: note.querySelector('span').textContent.trim(),
                     links: [...note.querySelectorAll('a')].map(a => ({ href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), text: a.textContent })),
                     foreign: li.querySelectorAll('img, script, iframe').length,
+                    inside: note.getBoundingClientRect().width > 0 && note.getBoundingClientRect().left >= 0 && note.getBoundingClientRect().right <= innerWidth + 1,
                 } : null;
                 out[id + ':disabled'] = [...li.querySelectorAll('button:not([data-computer-start]), select')].filter(b => b.disabled).length; // the update notice disables nothing; the Start buttons (#20388) are off, with the reason in words, for a computer this fixture leaves without online:true, which has nothing to do with the notice
                 document.getElementById('servers-back').click(); await wait(80);
@@ -137,6 +138,7 @@ const NONE = ['srv-current', 'srv-unknown', 'srv-odd'];
             window.fetch = real;
             return out;
         })()`);
+        const dialog = await readComputerNotices();
         for (const [id, want] of Object.entries(EXPECT)) {
             const n = dialog[id];
             assert.ok(n, `dialog: ${id} has an update note`);
@@ -150,21 +152,28 @@ const NONE = ['srv-current', 'srv-unknown', 'srv-odd'];
         assert.equal(await ev('window.__pwned'), undefined, 'dialog: hostile strings did not run');
         console.log('   ✓ server list notes and link for available/required only, nothing disabled');
 
-        console.log('3. Phone width: a server header carries the marker (the search-row pill was removed, #4932)');
+        console.log('3. Phone width: Computers pages carry update notices');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
         await install();
         await setup();
-        // The phone list groups the agents it has by server, so put an agent on an update-required server for its header to show there.
-        await ev(`localStorage.setItem('coral-group-by-server', 'true'); window.__m.add('a-srv-req', 'A', 3, { sleeping: false, server: 'srv-req' }); T.render.renderLiveSessions(T.state.liveSessions); true`);
-        await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); return true; })()`);
-        await waitFor(`!!document.querySelector('#mobile-agent-list li.server-group-header[data-server-group="srv-req"] .server-group-toggle .server-update-marker')`, 'phone server header marker', 3000);
-        const ph = await ev(`(() => { const m = document.querySelector('#mobile-agent-list li.server-group-header[data-server-group="srv-req"] .server-group-toggle .server-update-marker'); const r = m.getBoundingClientRect(); return { marker: m.textContent, inside: r.width > 0 && r.right <= innerWidth + 1 }; })()`);
-        assert.ok(/Update/.test(ph.marker), `phone: a server header carries the update marker (${ph.marker})`);
-        assert.ok(ph.inside, 'phone: the marker is inside the viewport');
+        // Phone Computer headers were removed; the same update identity and
+        // safe release link live on each computer's page (#28200 amendment).
+        await ev(`window.switchNavTab('servers'); true`);
+        const phoneNotices = await readComputerNotices();
+        for (const [id, want] of Object.entries(EXPECT)) {
+            const n = phoneNotices[id];
+            assert.ok(n, `phone Computers: ${id} has its update notice`);
+            assert.equal(n.text, want.text); assert.equal(n.cls, `cs-note cs-update cs-update-${want.level}`);
+            assert.deepEqual(n.links, [{href:RELEASES,target:'_blank',rel:'noopener noreferrer',text:'Download the latest Coral'}]);
+            assert.equal(n.foreign, 0, 'hostile update text stays inert');
+            assert.ok(n.inside, 'phone update notice stays inside the viewport');
+        }
+        for (const id of NONE) assert.equal(phoneNotices[id], null, `phone: no update notice for ${id}`);
+        for (const sv of SERVERS) assert.equal(phoneNotices[sv.id+':disabled'], 0, 'update notice disables no unrelated control');
         await Emulation.clearDeviceMetricsOverride();
-        console.log('   ✓ phone server header with the marker, inside the viewport');
+        console.log('   ✓ phone Computers update notices, safe links and viewport bounds');
 
         console.log('\nAll server update notice checks passed');
     } finally {
