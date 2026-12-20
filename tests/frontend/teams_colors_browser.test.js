@@ -32,7 +32,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         await waitFor(`!!document.querySelector('${root} .pt-needs-inline')`, '390: a team that needs you', 8000);
         const P = await ev(`(() => { const tok=${tokenJs}; return {
             rows:[...document.querySelectorAll('${root} .desktop-team-row')].map(b => { const r=b.getBoundingClientRect(),s=getComputedStyle(b),n=b.querySelector('.pt-needs-inline'),w=b.querySelector('.pt-working-count'); return {name:b.querySelector('strong').textContent,left:r.left,width:r.width,radius:s.borderTopLeftRadius,rail:s.borderLeftWidth,bg:s.backgroundColor,dots:b.querySelectorAll('.desktop-team-dot,.phone-team-avatar').length,needs:n&&{text:n.textContent,color:getComputedStyle(n).color},working:w&&{text:w.textContent,color:getComputedStyle(w).color},pulse:b.querySelector('.desktop-team-pulse').textContent}; }),
-            solo:[...document.querySelectorAll('${root} .session-group-item')].filter(b=>!b.closest('.desktop-team-row')).map(b=>({avatar:b.querySelector('.session-avatar')?.getBoundingClientRect().width,width:b.getBoundingClientRect().width})),
+            solo:[...document.querySelectorAll('${root} .session-group-item')].filter(b=>!b.closest('.desktop-team-row')).map(b=>({avatar:b.querySelector('.session-avatar')?.getBoundingClientRect().width,left:b.getBoundingClientRect().left,width:b.getBoundingClientRect().width})),
             warning:tok('--warning-text'),working:tok('--working'),vw:innerWidth,wide:document.documentElement.scrollWidth<=innerWidth,
             modes:document.querySelectorAll('.phone-teams-toggle button,[data-on-click="phone-teams-mode"]').length,
             plusBg:getComputedStyle(document.querySelector('[data-phone-teams-new]')).backgroundColor,plusColor:getComputedStyle(document.querySelector('[data-phone-teams-new]')).color,text:tok('--text-primary')
@@ -40,8 +40,9 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         assert.equal(P.rows.length,3,'390: all three teams');
         assert.equal(P.solo.length,1,'390: the solo agent remains under Projects');
         assert.ok(P.solo[0].avatar>=44,'390: Projects uses the full avatar card');
+        for(const card of P.solo) { assert.equal(card.left,12,'390: agent card has approved 12px viewport inset'); assert.equal(card.width,P.vw-24,'390: agent card has equal 12px insets'); }
         for(const r of P.rows){
-            assert.equal(r.left,12,`${r.name}: approved 12px inset from viewport edge`);assert.equal(r.width,P.vw-24,`${r.name}: equal 12px insets on both sides`);
+            assert.equal(r.left,0,`${r.name}: team container starts at viewport edge`);assert.equal(r.width,P.vw,`${r.name}: team container spans viewport`);
             assert.equal(r.radius,'0px',`${r.name}: no rounded team card`);assert.equal(r.rail,'0px',`${r.name}: no rail`);
             assert.equal(r.bg,'rgba(0, 0, 0, 0)',`${r.name}: no tint`);assert.equal(r.dots,0,`${r.name}: no team status dot/avatar`);
         }
