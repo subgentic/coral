@@ -28,7 +28,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.getElementById('btn-browse').click(); true`);
             const rowH = w < 600 ? 44 : 40; // task #28190: every Browse opens the Choose a folder window, whose rows are 40 px (44 px on a phone), not the old inline list's 32
             await waitFor(`document.querySelectorAll('#browser-list li:not(.empty-state)').length > 0`, 'the folder rows');
-            await waitFor(`[...document.querySelectorAll('#browser-list li:not(.empty-state)')].every(li => Math.round(li.getBoundingClientRect().height) === ${rowH})`, 'the list rows at ${rowH} px (their lazy sheet loaded with the list)').catch(() => {});
+            await waitFor(`[...document.querySelectorAll('#browser-list li:not(.empty-state)')].every(li => Math.round(li.getBoundingClientRect().height) === ${rowH})`, `the list rows at ${rowH} px (their lazy sheet loaded with the list)`).catch(() => {});
             const rows = await ev(`[...document.querySelectorAll('#browser-list li:not(.empty-state)')].map(li => ({ h: Math.round(li.getBoundingClientRect().height), icon: li.querySelector('.dir-icon').textContent.trim(), cls: li.querySelector('.dir-icon').className }))`);
             assert.ok(rows.every(r => r.h === rowH), `${w}: folder rows are ${rowH} px, saw ${JSON.stringify([...new Set(rows.map(r => r.h))])}`);
             assert.ok(rows.every(r => r.icon === 'folder' && /material-icons/.test(r.cls)), `${w}: the folder icon is the icon set's, not an emoji: ${JSON.stringify(rows[0])}`);

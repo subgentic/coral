@@ -40,6 +40,7 @@ const SURFACES = [
                 await waitFor(`${P} && ${P}.style.display !== 'none' && (${P}.querySelectorAll('.dir-browser-list li[data-name]').length > 0 || ${s.team ? 'true' : 'false'} && !/Loading/.test(${P}.querySelector('.dir-browser-list').textContent))`, `${at}: the folder list`, 10000) // New team opens at the server's home folder (an empty one here)
                     .catch(async e => { throw new Error(e.message + ' ' + await ev(`JSON.stringify({ panel: !!${P}, display: ${P}?.style.display, list: ${P}?.querySelector('.dir-browser-list')?.textContent.trim().slice(0, 200), value: ${I}?.value, browse: !!document.querySelector('[data-browser~="${s.panel}"]'), visible: document.querySelector('[data-browser~="${s.panel}"]')?.getClientRects().length })`)); });
                 if (!s.team) await waitFor(`${P}.querySelector('.dir-browser-list li[data-name="design"]')`, `${at}: the folders of the folder made here`, 8000);
+                await waitFor(`(() => { const f = ${P}.querySelector('.dir-browser-header .dir-browser-search'); return !!f && f.getClientRects().length > 0; })()`, `${at}: Filter folders (browser_filter.js mounts it once the window is open)`, 8000).catch(() => {});
                 const shape = await ev(`(() => {
                     const p = ${P}, vis = e => !!e && e.getClientRects().length > 0, r = p.getBoundingClientRect(), t = p.querySelector('.dir-browser-title');
                     const tr = t && t.getBoundingClientRect(), top = tr && document.elementFromPoint(tr.left + 20, tr.top + tr.height / 2);
@@ -52,6 +53,9 @@ const SURFACES = [
                 check(`${at}: Browse opens the Choose a folder window (title, Up and path, Filter folders, Recent and Places, Selected, Cancel, Use this folder)`, shape.role === 'dialog' && shape.label === 'Choose a folder' && shape.title === 'Choose a folder' && shape.crumb && shape.filter && shape.side && shape.cancel && shape.use && shape.selected, shape);
                 check(`${at}: the window is on screen with its title on top`, shape.inView && shape.titleOnTop, shape);
                 check(`${at}: no folder or Recent row has a hover tip that draws over the window (their names are shown whole)`, shape.tips.length === 0, shape.tips);
+                // Focus goes into the window when it opens, on the Filter field: Escape and Tab then work in the window, not in the dialog behind it (UI Accessibility on task #28190)
+                const focused = await waitFor(`${P}.contains(document.activeElement) && document.activeElement.matches('.dir-browser-search')`, `${at}: focus in the window`, 4000).then(() => true, () => false);
+                check(`${at}: focus is in the window, on Filter folders`, focused, await ev(`({ active: document.activeElement && (document.activeElement.id || document.activeElement.className), inPanel: ${P}.contains(document.activeElement) })`));
                 if (!s.team) { // Cancel: the field goes back to what it held when Browse opened (the list writes it at every step)
                     await ev(`${P}.querySelector('.dir-browser-list li[data-name="design"]').click(); true`);
                     await waitFor(`${I}.value !== ${JSON.stringify(before)}`, `${at}: going into a folder`, 8000);
@@ -59,10 +63,17 @@ const SURFACES = [
                     const after = await ev(`({ v: ${I}.value, open: ${P}.style.display !== 'none' })`);
                     check(`${at}: Cancel closes the window and puts the folder back`, !after.open && after.v === before, { before, after });
                 } else await ev(`[...${P}.querySelectorAll('.dir-browser-foot button')].find(b => b.textContent.trim() === 'Cancel').click(); true`);
+                // Escape from inside the window closes the window (not the dialog) and puts the folder back
+                await ev(`document.querySelector('[data-browser~="${s.panel}"]').click(); true`);
+                await waitFor(`${P}.style.display !== 'none' && ${P}.contains(document.activeElement)`, `${at}: the window again, focus in it`, 8000);
+                if (!s.team) { await waitFor(`${P}.querySelector('.dir-browser-list li[data-name="design"]')`, `${at}: the folders again`, 8000); await ev(`${P}.querySelector('.dir-browser-list li[data-name="design"]').click(); true`); await waitFor(`${I}.value !== ${JSON.stringify(before)}`, `${at}: going into a folder again`, 8000); }
+                await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); true`);
+                const esc = await ev(`({ v: ${I}.value, open: ${P}.style.display !== 'none', dialog: ${I}.getClientRects().length > 0 || !!document.querySelector('[data-browser~="${s.panel}"]')?.getClientRects().length })`);
+                check(`${at}: Escape closes the window, keeps the dialog, and puts the folder back`, !esc.open && esc.dialog && esc.v === before, { before, esc });
             }
         }
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
-    const expected = 2 * (SURFACES.length * 3 + SURFACES.filter(s => !s.team).length); // three checks a surface and width, and Cancel on each field the test fills
+    const expected = 2 * (SURFACES.length * 5 + SURFACES.filter(s => !s.team).length); // five checks a surface and width (shape, on screen, no tips, focus, Escape), and Cancel on each field the test fills
     if (checks !== expected) failures.push(`ran ${checks} checks, not ${expected}`);
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
     console.log('folder_picker_one_window_browser: ok');
