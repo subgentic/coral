@@ -217,9 +217,10 @@ func (h *SessionsHandler) prepareWake(ctx context.Context, ls *store.LiveSession
 
 	// A Claude agent whose conversation is gone starts a new one under the same session id (#12714): looked for here, before the launch, and the CLI's own "No conversation found" line is only a backstop. "Gone" needs both that
 	// Coral finds no transcript AND that Coral once read one for this session (it recorded token usage from it): an agent whose Claude uses a config folder Coral does not see (its own CLAUDE_CONFIG_DIR) has none of Coral's
-	// finds, and is resumed, never started fresh on a lookup that could not have found it.
+	// finds, and is resumed, never started fresh on a lookup that could not have found it. Coral's look also counts when the folder it looked in holds this directory's other conversations (task #28307): a start killed before
+	// its first turn left no transcript and no token usage, and every wake after it resumed a conversation that never was ("No conversation found") and left the agent asleep.
 	freshStart := false
-	if ls.AgentType == at.Claude && launchParams.ResumeSessionID != "" && (forceFresh(ls.SessionID) || (!claudeConversationFound(ls.SessionID, ls.WorkingDir) && h.ss.SessionHasTokenUsage(ctx, ls.SessionID))) {
+	if ls.AgentType == at.Claude && launchParams.ResumeSessionID != "" && (forceFresh(ls.SessionID) || (!claudeConversationFound(ls.SessionID, ls.WorkingDir) && (h.ss.SessionHasTokenUsage(ctx, ls.SessionID) || claudeFolderSeen(ls.WorkingDir)))) {
 		log.Printf("[wake] session=%s: Claude could not find its conversation (no transcript for it); starting a new one with its role", sessionName)
 		launchParams.ResumeSessionID = ""
 		freshStart = true

@@ -7,10 +7,11 @@ import "strings"
 // shellQuote returns s as one word for bash/zsh/sh: unchanged when every byte is in
 // a small safe set, otherwise single-quoted (no expansion of any kind inside), with
 // embedded single quotes escaped. An allowlist, not a list of dangerous characters,
-// so newlines, quotes and anything unforeseen are always quoted (#3362).
+// so newlines, quotes and anything unforeseen are always quoted (#3362). An empty string is two single quotes,
+// so it stays one (empty) argument: left bare it vanished and the next flag became the value (task #28307).
 func shellQuote(s string) string {
 	if s == "" {
-		return s
+		return "''"
 	}
 	// Safe inside a word, not at its start: in zsh "=curl" expands to curl's path (EQUALS),
 	// and "%1" or "@x" can be read specially (#3930, Security's #3927 finding 3).

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/logsafe"
@@ -128,10 +129,19 @@ func (a *ClaudeAgent) LaunchCommand(params LaunchParams) (string, error) {
 		effectiveID = params.ResumeSessionID
 		parts = append(parts, "--resume", params.ResumeSessionID)
 	} else {
+		if strings.TrimSpace(params.SessionID) == "" { // never "--session-id" with nothing after it: Claude took the next flag as the id and died at start (task #28307)
+			return "", errors.New("the agent has no session id to start with")
+		}
 		parts = append(parts, "--session-id", params.SessionID)
 	}
 
 	settingsFile := claudeSettingsFile(files, params, effectiveID, true)
+	if settingsFile == "" { // the settings could not be written: never "--settings" with nothing after it (task #28307)
+		if _, err := files.done(""); err != nil {
+			return "", err
+		}
+		return "", errors.New("the agent's settings file could not be written")
+	}
 	parts = append(parts, "--settings", settingsFile)
 
 	if len(params.Flags) > 0 {
