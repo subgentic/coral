@@ -42,6 +42,11 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
                 window.__T = { ws, render, state };
                 // Keep the harness live-list response aligned with the injected feed.
                 window.__m.agents = {};
+                const feed = ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))};
+                const originalEntry = window.__m.entry.bind(window.__m);
+                // A timer reload must retain the same status, task, cost and recency
+                // fields as the websocket fixture; add/entry intentionally omit them.
+                window.__m.entry = a => ({ ...originalEntry(a), ...feed.find(s => s.session_id === a.session_id) });
                 for (const s of ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))}) window.__m.add(s.name, 'A', 1, s);
                 ws.handleCoralMessage({ type: 'coral_update', servers: ${hub ? "[{ id: 'local', label: 'here', status: 'online' }, { id: 's1', label: 'box-one', status: 'online' }]" : '[]'}, sessions: ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))} });
                 render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions);
