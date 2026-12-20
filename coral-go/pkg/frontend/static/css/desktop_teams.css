@@ -104,3 +104,18 @@
  .desktop-team-row .team-pin-state.working { color: var(--working, var(--accent)); }
  .desktop-team-row .team-pin-state.needs { color: var(--warning-text); font-weight: var(--fw-strong); }
 }
+
+/* Phone folder menus have a 44px touch target. Centre all controls on the same line. */
+#mobile-session-list.desktop-teams-list > .session-group-header { align-items: center; }
+#mobile-session-list.desktop-teams-list > .session-group-header > :is(.folder-copy-btn, .group-kebab, .group-chevron-end) { align-self: center; }
+@media (max-width: 639px) {
+    #mobile-session-list.desktop-teams-list > .session-group-header > .group-chevron-end { padding-left: 4px; }
+    #mobile-session-list.desktop-teams-list > .session-group-header > .group-chevron-end svg { width: var(--fs-xl); height: var(--fs-xl); }
+}
+
+/* In a short landscape viewport, keep the search and New controls on the title row. */
+@media (pointer: coarse) and (min-width: 640px) and (max-width: 950px) and (max-height: 500px) {
+    #mobile-agent-list .mobile-list-header .phone-bar { flex: 1 1 0; grid-template-columns: 44px auto minmax(0, 1fr) 44px; }
+    #mobile-agent-list .phone-bar .phone-bar-search-row { grid-column: 3; grid-row: 1; margin: 0; }
+    #mobile-agent-list .phone-bar .phone-account-btn { grid-column: 4; }
+}
