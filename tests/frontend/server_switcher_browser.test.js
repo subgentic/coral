@@ -144,6 +144,25 @@ const SETTINGS_PRELOAD = `(() => {
         await waitFor(`T.state.selectedTeam === '@m2/team-m2'`, 'team view of @m2/team-m2', 3000, `T.state.selectedTeam`);
         await ev(`window.exitTeamPage({ force: true }); window.mobileBack?.(); true`);
         console.log('   ✓ ungrouped: "workstation-team-m2", server in italics first, offline dimmed with tooltip + sr text, no dots; team view opens @m2/team-m2');
+        // Orchestrator 05:03 and mock-v2 reading from FD7 05:04:
+        // phone has independent name, page and fold buttons; no info icon.
+        await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`);
+        const phoneType = await ev(`(() => { const root = document.querySelector('#mobile-session-list');
+            return { teams: [...root.querySelectorAll('.desktop-team-row')].map(li => {
+                const name = li.querySelector('.desktop-team-head strong'), cs = getComputedStyle(name),
+                    open = li.querySelector('.desktop-team-toggle'), page = li.querySelector('.desktop-team-open-page'), fold = li.querySelector('.desktop-team-fold');
+                return { size:cs.fontSize, weight:cs.fontWeight, color:cs.color, open:open.getAttribute('aria-label'), page:page.getAttribute('aria-label'), fold:fold.getAttribute('aria-expanded'), info:!!li.querySelector('.team-open-btn') };
+            }), agents:[...root.querySelectorAll('.session-label-name')].map(n => ({size:getComputedStyle(n).fontSize,weight:getComputedStyle(n).fontWeight})) };
+        })()`);
+        assert.equal(phoneType.teams.length, 3, 'phone has all three team summaries');
+        for (const t of phoneType.teams) {
+            assert.equal(t.size, '16px'); assert.equal(t.weight, '700'); assert.equal(t.color, 'rgb(250, 250, 250)', 'phone mock-v2 team name colour');
+            assert.match(t.open, /^Open team-m/); assert.match(t.page, /^Open team-m.* team page$/);
+            assert.equal(t.fold, 'true', 'fold button carries expanded state'); assert.equal(t.info, false, 'no info icon');
+        }
+        assert.equal(phoneType.agents.length, 6, 'all six awake agents retain their cards');
+        assert.ok(phoneType.agents.every(a => a.size === '16px' && a.weight === '400'), 'mock regular awake-agent names');
+
         // Computer headers remain a desktop contract; saved grouping cannot
         // restore them to the Teams-only phone view (#28200 amendment).
         assert.deepEqual((await view()).headers, [], 'phone has no Computer headers');
@@ -336,8 +355,8 @@ const SETTINGS_PRELOAD = `(() => {
         console.log('   ✓ no chevrons; team, folder and workflow headers are buttons with aria-expanded (Enter/Space); a team row has no info icon');
         console.log('   ✓ variant A hierarchy (700/600/600/500, server brightest, agents muted), neutral teams, the picked color kept, unknown not dimmed, folder icons named and aligned');
 
-        // #27886: legacy flat/group colour checks above belong to phone Agents. Desktop
-        // still shows every computer, its availability and its Teams/Projects rosters.
+        // #28200: legacy style checks above stay desktop-only. Desktop
+        // also shows every computer, its availability and its Teams/Projects rosters.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
         await require('./helpers/wait').bind(ev).coralReady('startup', 'settings');
