@@ -40,6 +40,9 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
                 localStorage.clear(); localStorage.setItem('coral-sleeping-expanded:all', 'true');
                 state.hub = ${!!hub};
                 window.__T = { ws, render, state };
+                // Keep the harness live-list response aligned with the injected feed.
+                window.__m.agents = {};
+                for (const s of ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))}) window.__m.add(s.name, 'A', 1, s);
                 ws.handleCoralMessage({ type: 'coral_update', servers: ${hub ? "[{ id: 'local', label: 'here', status: 'online' }, { id: 's1', label: 'box-one', status: 'online' }]" : '[]'}, sessions: ${JSON.stringify(SESSIONS.map(x => (hub ? x : { ...x, server: 'local' })))} });
                 render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions);
                 return true; })()`);
