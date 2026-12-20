@@ -12,6 +12,7 @@ const {removeBoards}=require('./helpers/board_cleanup');
   await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});
   await Emulation.setTouchEmulationEnabled({enabled:true});
   await Page.navigate({url:BASE});await Page.loadEventFired();await install();
+  await require('./helpers/wait').coralReady(ev,'startup','liveListLoaded','settings');
   await ev(`(()=>{
    const m=window.__m;
    for(const id of Object.keys(m.agents)) delete m.agents[id];
@@ -22,11 +23,14 @@ const {removeBoards}=require('./helpers/board_cleanup');
    }
    m.add('solo','Solo Research',3,{display_name:'Solo Research',sleeping:false});
    T.state.settings.pinned_agents=JSON.stringify([{team:'${TEAM}',id:'${TEAM}2-id'}]);
-   T.state.liveSessions=Object.values(m.agents).map(a=>({...m.entry(a),
+   // A background live-list refresh must see the same tasks and messages.
+   const entry=m.entry.bind(m);
+   m.entry=a=>({...entry(a),
     board_task:a.name==='${TEAM}1'?{id:812,title:'Check release build'}:null,
     working:a.display_name==='Lead Dev',staleness_seconds:1,
     last_message:{role:'assistant',text:'Checking the release notes.'}
-   }));
+   });
+   T.state.liveSessions=Object.values(m.agents).map(a=>m.entry(a));
    T.render.renderLiveSessions(T.state.liveSessions);
    return true;
   })()`);
