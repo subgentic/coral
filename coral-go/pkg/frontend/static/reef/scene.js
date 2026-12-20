@@ -740,7 +740,7 @@ export function reef(canvas, mobile, select) {
     const s = mobile ? 0.34 + 0.95 * z : 0.43 + 1.58 * z;
     const x = W / 2 + (W / 2 - (mobile ? 47 : 90)) * sin(p);
     const cx = Math.max(labelWidth / 2 + 4, Math.min(W - labelWidth / 2 - 4, x));
-    const cy = H * 0.535 + H * 0.41 * sin(track.dive + t * 0.12 * track.speed);
+    const cy = H * 0.535 + H * 0.41 * sin(track.dive + t * 0.15 * track.speed);
     const offset = (i === 5 ? 43 : 30) * s + labelHeight / 2;
     return { x, cx, cy, offset, track, s, p, species, index, z };
   }
@@ -762,28 +762,42 @@ export function reef(canvas, mobile, select) {
       const a = lanes[i];
       for (const b of lanes.slice(i + 1)) {
         const dx = Math.abs(a.cx - b.cx);
-        const room = Math.min(1, Math.max(0, (labelWidth + (mobile ? 29 : 100) - dx) / (mobile ? 25 : 96)));
-        if (room > 0)
-          pairs.push({
-            a,
-            b,
-            gap: room * (labelHeight + 5 + Math.max(0, 1 - dx / labelWidth) * Math.min(45, b.offset) * 0.45),
-          });
+        const span = (a.track.width + b.track.width) / 2;
+        const room = Math.min(1, Math.max(0, (span + (mobile ? 29 : 100) - dx) / (mobile ? 25 : 96)));
+        if (!room) continue;
+        // The lower body sits above its own label. Reserve its full height
+        // under the upper label, easing out as the two pass side by side.
+        const edge = Math.abs(a.cx - b.x) - a.track.width / 2;
+        const extent = Math.min(1, Math.max(0, 1 - edge / (44 * b.s + 12)));
+        const head = (b.species === 5 ? 46 : 26) * b.s;
+        const clearance = b.offset + head + labelHeight / 2 + 3;
+        const gap = Math.max(room * (labelHeight + 5), room * extent * clearance);
+        pairs.push({ a, b, gap });
       }
     }
-    // Relax body clearance in tight groups before sacrificing label space.
-    for (let pass = 0; pass < 48; pass++) {
-      let worst = 0;
-      for (const { a, b, gap } of pairs) {
-        const overlap = (pass < 24 ? gap : Math.min(gap, labelHeight + 4)) - (b.cy - a.cy);
-        if (overlap <= 0) continue;
-        worst = Math.max(worst, overlap);
-        const lift = Math.min(a.cy - a.offset - 30 * a.s, Math.max(overlap / 2, overlap - (bottom - b.cy)));
-        a.cy -= lift;
-        b.cy = Math.min(bottom, b.cy + overlap - lift);
+    function resolve(bodies) {
+      for (let pass = 0; pass < 24; pass++) {
+        let worst = 0;
+        for (const { a, b, gap } of pairs) {
+          const overlap = (bodies ? gap : Math.min(gap, labelHeight + 4)) - (b.cy - a.cy);
+          if (overlap <= 0) continue;
+          worst = Math.max(worst, overlap);
+          const lift = Math.min(a.cy - a.offset - 30 * a.s, Math.max(overlap / 2, overlap - (bottom - b.cy)));
+          a.cy -= lift;
+          b.cy = Math.min(bottom, b.cy + overlap - lift);
+        }
+        if (worst < 0.2) break;
       }
-      if (worst < 0.2) break;
     }
+    resolve(true);
+    // Limit a chain of avoidance moves to swimming speed. In crowded
+    // groups enforce chip separation even when bodies have to pass closer.
+    for (const a of roster) {
+      const last = a.track.cy ?? a.cy;
+      const step = elapsed * (mobile ? 160 : 240);
+      a.cy = Math.max(last - step, Math.min(last + step, a.cy));
+    }
+    resolve(false);
     for (const a of roster) {
       a.track.cy = a.cy;
       a.y = a.cy - a.offset;
@@ -863,6 +877,13 @@ export function reef(canvas, mobile, select) {
     tilt = paused ? 0 : tilt * 0.93 + hover * 0.07;
     const dt = t - ripple;
 
+    const font = Math.max(mobile ? 12 : 15, Math.min(22, Math.ceil((11.5 * W) / (canvas.clientWidth || W))));
+    c.font = '600 ' + font + 'px system-ui';
+    for (const { name, state } of team) {
+      const caption = name + '  ' + (labelsByState[states.indexOf(state)] || state);
+      const width = c.measureText(caption).width + 18;
+      tracks.get(name).width = Math.min(labelWidth, Math.max(96, width));
+    }
     // Resolve crossings at the animation cadence, including after a delayed paint.
     const steps = Math.max(1, Math.ceil(elapsed / 0.05));
     const step = elapsed / steps;
@@ -967,7 +988,6 @@ export function reef(canvas, mobile, select) {
     }
 
     const labels = [];
-    const font = Math.max(mobile ? 12 : 15, Math.min(22, Math.ceil((11.5 * W) / (canvas.clientWidth || W))));
     let paintedRim = false;
     function paintRim() {
       c.save();
