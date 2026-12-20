@@ -1125,21 +1125,52 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 	return ended, err
 }
 
-// Move is a person's override of the line: "up" and "down" by one place among the waiting, "first" to the front. After a move the line stands as the person set it (every waiting entry is pinned in that
+// MoveResult reports what MoveEntry did to the shared waiting line.
+type MoveResult struct {
+	From     int    // 1-based position in the shared line before the move
+	To       int    // 1-based position in the shared line after the move
+	Moved    bool   // true when the entry's position actually changed
+	Resource string // the resource name the moved entry waits on
+}
+
+// Move is a person's override of the line: "up" and "down" by one place among the waiting, "first" to the front. After a move the line stands as the person set it (every waiting entry sharing slots is pinned in that
 // order); an entry that arrives later joins behind them, by its rank, and the pins go when the line is empty.
 func (q *Queue) Move(id int64, how string) error {
+	_, err := q.MoveEntry(id, how)
+	return err
+}
+
+// MoveEntry is Move with the entry's before/after position in its shared waiting line (#28319).
+// It reorders the same shared oneLine that Status/list displays and that grants follow, while
+// preserving the slots of any transitively connected entries on disjoint members so overlapping
+// pools cannot collide on Pin values or invert unrelated waiters.
+func (q *Queue) MoveEntry(id int64, how string) (MoveResult, error) {
 	q.mu.Lock()
 	e := q.byID(id)
 	if e == nil || !e.Waiting() {
 		q.unlockEmit()
-		return ErrNoEntry
+		return MoveResult{}, ErrNoEntry
 	}
-	line := q.line(e.Resource)
+	if how != "first" && how != "up" && how != "down" {
+		q.unlockEmit()
+		return MoveResult{}, fmt.Errorf("resourcequeue: move %q: up, down or first", how)
+	}
+	comp := q.sharedComponent(e.Resource)
+	var line []*Entry
+	var idxs []int
 	at := -1
-	for i, x := range line {
-		if x.ID == id {
-			at = i
+	for i, x := range comp {
+		if q.sharesSlots(x.Resource, e.Resource) {
+			if x.ID == id {
+				at = len(line)
+			}
+			line = append(line, x)
+			idxs = append(idxs, i)
 		}
+	}
+	if at < 0 {
+		q.unlockEmit()
+		return MoveResult{}, ErrNoEntry
 	}
 	to := at
 	switch how {
@@ -1149,20 +1180,23 @@ func (q *Queue) Move(id int64, how string) error {
 		to = max(at-1, 0)
 	case "down":
 		to = min(at+1, len(line)-1)
-	default:
-		q.unlockEmit()
-		return fmt.Errorf("resourcequeue: move %q: up, down or first", how)
 	}
-	line = append(line[:at], line[at+1:]...)
-	line = append(line[:to], append([]*Entry{e}, line[to:]...)...)
-	for i, x := range line {
-		x.Pin = len(line) - i
+	res := MoveResult{From: at + 1, To: to + 1, Moved: to != at, Resource: e.Resource}
+	reordered := make([]*Entry, 0, len(line))
+	reordered = append(reordered, line[:at]...)
+	reordered = append(reordered, line[at+1:]...)
+	reordered = append(reordered[:to], append([]*Entry{e}, reordered[to:]...)...)
+	for k, idx := range idxs {
+		comp[idx] = reordered[k]
+	}
+	for i, x := range comp {
+		x.Pin = len(comp) - i
 	}
 	granted := q.fill(e.Resource)
 	err := q.save()
 	q.unlockEmit()
 	q.notify(granted)
-	return err
+	return res, err
 }
 
 // Cancel removes one entry (waiting or holding), whoever it belongs to: the Orchestrator's kick.
@@ -1375,6 +1409,32 @@ func (q *Queue) oneLine(key string) []*Entry {
 	}
 	sort.SliceStable(w, func(i, j int) bool { return q.before(w[i], w[j]) })
 	return w
+}
+
+// sharedComponent is all waiting entries transitively connected to key through sharesSlots, in their current order.
+// When sibling pools share the same members this equals oneLine(key); when a pool connects two otherwise disjoint
+// members, keeping the full component in one pin namespace prevents ties or inversions across overlapping lines (#28319).
+func (q *Queue) sharedComponent(key string) []*Entry {
+	seen := map[string]bool{key: true}
+	frontier := []string{key}
+	for len(frontier) > 0 {
+		cur := frontier[0]
+		frontier = frontier[1:]
+		for _, e := range q.entries {
+			if e.Waiting() && !seen[e.Resource] && q.sharesSlots(e.Resource, cur) {
+				seen[e.Resource] = true
+				frontier = append(frontier, e.Resource)
+			}
+		}
+	}
+	var comp []*Entry
+	for _, e := range q.entries {
+		if e.Waiting() && seen[e.Resource] {
+			comp = append(comp, e)
+		}
+	}
+	sort.SliceStable(comp, func(i, j int) bool { return q.before(comp[i], comp[j]) })
+	return comp
 }
 
 // competes says x is ahead of e for a slot e could be granted: x can be granted a member that e can take too.
