@@ -41,7 +41,7 @@ const readAsks = `(async () => { const base = window.__coralStatic || '/static/'
         assert.equal(P.solo.length,1,'390: the solo agent remains under Projects');
         assert.ok(P.solo[0].avatar>=44,'390: Projects uses the full avatar card');
         for(const r of P.rows){
-            assert.equal(r.left,0,`${r.name}: starts at screen edge`);assert.equal(r.width,P.vw,`${r.name}: full width`);
+            assert.equal(r.left,12,`${r.name}: approved 12px inset from viewport edge`);assert.equal(r.width,P.vw-24,`${r.name}: equal 12px insets on both sides`);
             assert.equal(r.radius,'0px',`${r.name}: no rounded team card`);assert.equal(r.rail,'0px',`${r.name}: no rail`);
             assert.equal(r.bg,'rgba(0, 0, 0, 0)',`${r.name}: no tint`);assert.equal(r.dots,0,`${r.name}: no team status dot/avatar`);
         }

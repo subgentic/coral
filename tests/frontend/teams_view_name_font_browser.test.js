@@ -192,11 +192,11 @@ const { framesJs } = require('./helpers/wait');
             };
         })()`);
 
-        check('390 phone Teams (rest): team name font-size equals agent name font-size', phoneTeams.teamRest.size === phoneAgents.agentRest?.size && phoneTeams.teamRest.size === phoneTeams.solo.size, JSON.stringify({ phoneTeams, phoneAgents }));
-        check('390 phone Teams (rest): team name font-weight equals agent name font-weight', phoneTeams.teamRest.weight === phoneAgents.agentRest?.weight && phoneTeams.teamRest.weight === phoneTeams.solo.weight, JSON.stringify({ phoneTeams, phoneAgents }));
-        check('390 phone Teams (needs-you): team name font-size and weight equal needs-attention agent name', phoneTeams.teamNeeds.size === phoneAgents.agentNeeds?.size && phoneTeams.teamNeeds.weight === phoneAgents.agentNeeds?.weight, JSON.stringify({ phoneTeams, phoneAgents }));
+        check('390 phone Teams: approved team name size is 16px', phoneTeams.teamRest.size === '16px' && phoneTeams.teamNeeds.size === '16px', JSON.stringify(phoneTeams));
+        check('390 phone Teams: approved team name weight is 700', phoneTeams.teamRest.weight === '700' && phoneTeams.teamNeeds.weight === '700', JSON.stringify(phoneTeams));
+        check('390 phone agent cards retain 16px names, quiet at rest and bold when needing you', phoneAgents.agentRest?.size === '16px' && phoneAgents.agentRest?.weight === '400' && phoneAgents.agentNeeds?.size === '16px' && phoneAgents.agentNeeds?.weight === '600', JSON.stringify(phoneAgents));
         check('390 phone Teams: no horizontal scroll', phoneTeams.noHScroll, JSON.stringify(phoneTeams));
-        check('390 phone Agents view: team group header unchanged (14px / 600)', phoneAgents.agentsGroupHead?.size === '14px' && phoneAgents.agentsGroupHead?.weight === '600', JSON.stringify(phoneAgents));
+        check('390 shared team header uses approved 16px / 700', phoneAgents.agentsGroupHead?.size === '16px' && phoneAgents.agentsGroupHead?.weight === '700', JSON.stringify(phoneAgents));
     } finally {
         try { await client.close(); } catch {}
     }
