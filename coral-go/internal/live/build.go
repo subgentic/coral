@@ -91,7 +91,7 @@ func scan(red redact.Redactor, text string) bool {
 
 // Build makes the frame. Every public field is set by name; a string that cannot be judged is left out or withheld.
 func Build(in Input, opt Options, red redact.Redactor) Frame {
-	f := Frame{V: 1, Seq: opt.Seq, Team: displayName(red, in.Team), Agents: []Agent{}, Posts: []Post{}}
+	f := Frame{V: 1, Seq: opt.Seq, Team: teamName(red, in), Agents: []Agent{}, Posts: []Post{}}
 	label := map[string]string{} // real name (lower case) -> public label, "" when hidden
 	roles := make([]string, len(in.Agents))
 	n := 0
@@ -438,4 +438,13 @@ func displayName(red redact.Redactor, s string) string {
 		return ""
 	}
 	return s
+}
+
+// teamName is the team's display name, left out when it holds the name of any agent of the team, a hidden one included: the owner hid that name (task #28244).
+func teamName(red redact.Redactor, in Input) string {
+	name := displayName(red, in.Team)
+	if name != "" && namesAnyoneBut(name, in.Agents, "") {
+		return ""
+	}
+	return name
 }
