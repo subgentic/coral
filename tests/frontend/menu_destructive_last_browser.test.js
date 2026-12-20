@@ -22,6 +22,7 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, `${w}: the team row`, 15000);
                 await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
             }
+            if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await waitFor(`!!document.querySelector('.session-group-item [data-on-click="kebab-toggle"]')`, `${w}: a row menu button`, 15000);
             // every open menu: the danger group is last, separated, with room above it
             const check = async (what, open) => {
