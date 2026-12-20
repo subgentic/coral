@@ -11,6 +11,12 @@ const { connect } = require('./agent_view_harness');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+        await require('./helpers/wait').coralReady(ev, 'startup', 'liveListLoaded', 'settings');
+        // Shared Teams counts the authoritative Needs you inbox, rather than
+        // treating every raw waiting flag as an unanswered Operator question.
+        await ev(`(() => { const asks=[['question-team','question-team'],['ready-team','question-worker'],['permission-team','permission-team']].map(([board,asker],i)=>({board,board_label:board,kind:'ask',id:900+i,asker,text:'@Operator approve this step?',at:new Date().toISOString()}));
+            const prior=window.fetch.bind(window);window.fetch=(u,o)=>String(u)==='/api/operator-asks'?Promise.resolve(new Response(JSON.stringify(asks),{status:200,headers:{'Content-Type':'application/json'}})):prior(u,o);return true;})()`);
+        await ev(`import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>true)`);
         await ev(`(async () => { T.state.liveSessions=${JSON.stringify(rows)}; T.render.renderLiveSessions(T.state.liveSessions); await import((window.__coralStatic||'/static/')+'team_activity.js'); const m=await import((window.__coralStatic||'/static/')+'phone_teams.js'); m.syncPhoneTeams(); return true; })()`);
         await waitFor(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length===7 && !document.querySelector('.desktop-team-pulse').textContent.includes('Loading')`, 'seven Teams cards with loaded pulses', 10000);
         await shot('phone-team-pulse-390');
