@@ -117,14 +117,15 @@ const SETTINGS_PRELOAD = `(() => {
         // Back to unset before the scene renders: done here, not in a promise left running (step 2 left "False").
         await ev(`window.__settingsPuts.length = 0; if (T.state.settings) delete T.state.settings.show_session_server; true`);
         await scene(THREE);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         v = await view();
         assert.equal(v.strip, 0, 'no strip');
         assert.ok(v.chips.length > 0, "'Show computer' is on by default with 2+ servers");
         assert.ok(v.chips.some(c => /^Old Laptop/.test(c)) && v.chips.some(c => /^workstation/.test(c)), `chips name each server (${JSON.stringify(v.chips)})`);
         // #3507 ungrouped, #12949: the computer on its own quiet line UNDER the team name, in italics, with no dot; an offline one is dimmed.
         const pre = await ev(`(() => {
-            const li = id => [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li')].find(l => l.querySelector('.group-server-line') && l.textContent.includes(id));
-            const one = (id) => { const l = li(id); const p = l && l.querySelector('.group-server-line'); const n = l && l.querySelector('.group-name-line'); const hb = l.querySelector('.group-header-text').getBoundingClientRect();
+            const li = id => [...document.querySelectorAll('#mobile-session-list li.desktop-team-row')].find(l => l.querySelector('.group-server-line') && l.querySelector('.desktop-team-head strong')?.textContent === id);
+            const one = (id) => { const l = li(id); const p = l && l.querySelector('.group-server-line'); const n = l && l.querySelector('.desktop-team-head'); const hb = l.querySelector('.desktop-team-label').getBoundingClientRect();
                 return p && { team: n.textContent.trim().replace(/\\s+/g, ' '), line: p.querySelector('.row-server-name').textContent, italic: getComputedStyle(p).fontStyle,
                     down: p.classList.contains('is-down'), title: p.getAttribute('title'), sr: p.querySelector('.sr-only').textContent.trim(), op: Number(getComputedStyle(p).opacity),
                     below: p.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 1, inside: p.getBoundingClientRect().right <= hb.right + 1, one: getComputedStyle(p).whiteSpace === 'nowrap' }; };
@@ -139,7 +140,7 @@ const SETTINGS_PRELOAD = `(() => {
         assert.equal(pre.m3.title, 'Old Laptop: Unreachable', 'its state is in the tooltip'); assert.equal(pre.m3.sr, '(computer, unreachable)', 'and for screen readers');
         assert.equal(pre.dots, 0, 'no status dot or chip on a row');
         // Team view from a prefixed row opens that server's team.
-        await ev(`(() => { const l = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li')].find(l => l.querySelector('.group-server-line') && l.textContent.includes('team-m2')); (l.matches('[data-on-click="team-name-open"]') ? l : l.querySelector('[data-on-click="team-name-open"]')).click(); return true; })()`);
+        await ev(`(() => { const l = document.querySelector('#mobile-session-list .desktop-team-open-page[data-team="@m2/team-m2"]'); l.click(); return true; })()`);
         await waitFor(`T.state.selectedTeam === '@m2/team-m2'`, 'team view of @m2/team-m2', 3000, `T.state.selectedTeam`);
         await ev(`window.exitTeamPage({ force: true }); window.mobileBack?.(); true`);
         console.log('   ✓ ungrouped: "workstation-team-m2", server in italics first, offline dimmed with tooltip + sr text, no dots; team view opens @m2/team-m2');
