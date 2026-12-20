@@ -151,7 +151,8 @@
     #mobile-session-list .session-group-item.list-row .session-task-line { flex: 1 1 0; min-width: 0; margin-top: 2px; }
     #mobile-session-list .session-group-item.list-row .session-model + .session-task-line::before { content: '·'; margin: 0 5px; }
     #mobile-session-list .session-group-item.list-row .task-line-queued { display: inline-block; flex: none; margin-inline-start: 6px; }
-    #mobile-session-list .session-group-item.list-row .sidebar-kebab-wrapper { position: absolute; right: 21px; bottom: 15px; } /* where 38479549ea had it (mobile.css): the 44 px ⋯ at the card's right, its middle 37 px over the bottom, beside the preview's second line (the wrapper sits 9 px further out than right says) */
+    /* Align the 44px menu with the timestamp at the card's 6px inset, including in team rows. */
+    #mobile-session-list .session-group-item.list-row .sidebar-kebab-wrapper { position: absolute; right: 6px; margin-right: 0; bottom: 15px; }
     #mobile-session-list .session-group-item.list-row .sidebar-kebab-btn { margin: 0; }
 }
 
