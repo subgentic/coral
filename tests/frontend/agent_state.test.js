@@ -58,8 +58,9 @@ const ORDER = SESSIONS.map(s => s.session_id).join(',');
 // later, which is not sleeping, stays with the awake rows).
 const EXPECTED_ORDER = ORDER.split(',').filter(id => id !== ID.sleeping).flatMap(id => id === ID.kill ? [id, ID.sleeping] : [id]).join(',');
 
-// Desktop Teams lists team rosters before Projects, with each orchestrator first.
+// Desktop Teams lists team rosters before Projects (Needs you hoisted, then payload order); phone Teams puts the chosen lead first (#28179).
 const DESKTOP_ORDER = [ID.waiterAsks, ID.turnMember, ID.turnOrch, ID.taskIdle, ID.waiter, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
+const PHONE_ORDER = [ID.turnOrch, ID.waiterAsks, ID.turnMember, ID.taskIdle, ID.waiter, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
 
 const STUB = `
   window.__fixture = ${JSON.stringify(SESSIONS)}; window.__posts = [];
@@ -128,7 +129,8 @@ async function run() {
         await ev(`(async () => { await window.__origFetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ show_session_summary: true }) }); await (await import((window.__coralStatic||'/static/')+'modals.js')).loadSettings(); return true; })()`);
         await ev(`['coral-go','other-proj','ui-team','team-a','team-b'].forEach(g => localStorage.setItem('coral-sleeping-expanded:' + g, 'true')); true`);
         await ev(`localStorage.setItem('coral-group-by-team','${grouped ? 'true' : 'false'}'); window.switchNavTab('agents'); window._coralSetLiveSessions(JSON.parse(JSON.stringify(window.__fixture))); true`);
-        await require('./helpers/expand_desktop_teams')(ev, { sleeping: true });
+        if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+        else await require('./helpers/expand_desktop_teams')(ev, { sleeping: true });
         // A late startup load can re-render the list: wait for the rendered rows to hold still (a real wait with a
         // generous timeout, not a swallowed one — a never-settling list is a bug to surface, not to race past).
         await waitStable(`[...document.querySelectorAll('#live-sessions-list .session-group-item, #mobile-session-list .session-group-item')].map(li => li.dataset.sessionId + ':' + li.getAttribute('data-state')).join()`, 'the fixture rows', 300, { timeout: 10000 });
@@ -277,8 +279,11 @@ async function run() {
 
         // ── mobile clone ──
         await boot(390, 844, true, false);
+        await waitFor(`document.querySelector('#mobile-session-list .session-group-item[data-session-id="${ID.taskIdle}"]')?.getAttribute('data-state') === 'task_idle'`, 'mobile: the task_idle row', { timeout: 10000 });
+        await waitFor(`document.querySelector('#mobile-session-list .session-group-item[data-session-id="${ID.waiter}"]')?.getAttribute('data-state') === 'waiting_on'`, 'mobile: the waiting_on row', { timeout: 10000 });
+        await waitFor(`document.querySelector('#mobile-session-list .session-group-item[data-session-id="${ID.twinThere}"]')?.getAttribute('data-state') === 'waiting_on'`, 'mobile: the other board waiting row', { timeout: 10000 });
         const m = await ev(ROWS('mobile-session-list'));
-        check('phone Agents no-sort retains payload order, sleepers last in their group', Object.keys(m).join(',') === EXPECTED_ORDER);
+        check('phone Teams no-sort: Teams before Projects, chosen lead first, payload order within each roster', Object.keys(m).join(',') === PHONE_ORDER, JSON.stringify({ got: Object.keys(m), want: PHONE_ORDER.split(',') }));
         const words = { [ID.working]: 'Working', [ID.idle]: 'Idle', [ID.needs]: 'Needs input', [ID.sleeping]: 'Sleeping' };
         const banners = { [ID.check]: 'Check terminal', [ID.stuck]: 'Stuck' }; // the phone row has no banner line for these (#9686)
         const said = sid => (m[sid]?.aria || '').split(', ')[1];

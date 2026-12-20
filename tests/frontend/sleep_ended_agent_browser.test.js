@@ -43,10 +43,10 @@ const BASE = require('./test_base').BASE;
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await ev(`window.T.render.renderLiveSessions(window.T.state.liveSessions); true`);
             await ev(framesJs(2));
-            if (!mobile) {
-                await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
-                await ev(framesJs(2));
-            }
+            const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
+            if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            await ev(`(() => { const b = document.querySelector('${list} .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+            await ev(framesJs(2));
             const r = await rowInfo('ended-1-id');
             assert.ok(r && r.chip === 'Ended', `${width}: the ended agent is a row with its Ended chip: ${JSON.stringify(r)}`);
             assert.ok(r.sleepBtn && r.sleepBtn.text === 'Sleep' && r.sleepBtn.tag === 'BUTTON' && !r.sleepBtn.disabled && /^Put .+ to sleep$/.test(r.sleepBtn.aria), `${width}: a Sleep button named for the agent: ${JSON.stringify(r.sleepBtn)}`);
@@ -73,7 +73,7 @@ const BASE = require('./test_base').BASE;
             return { rowStillListed: !!row, reason: s.sleep_reason, sleeping: s.sleeping, summary: (document.querySelector('.sleeping-summary-row') || {}).textContent || '' }; })()`);
         assert.equal(after.rowStillListed, false, 'it left the live list: it is in the sleeping group now');
         assert.equal(after.reason, null, 'it is a plain sleeper, not Ended');
-        assert.match(after.summary.replace(/\s+/g, ' '), /5 sleeping agents/, `the sleeping group counts it: ${after.summary}`);
+        assert.match(after.summary.replace(/\s+/g, ' '), /Sleeping 5|5 sleeping agents/, `the sleeping group counts it: ${after.summary}`);
         console.log('   ✓ Sleep files the Ended agent under sleeping, without its Ended chip');
 
         // two more ended agents: the team's bulk row names them ("Sleep 2 ended agents") and files both with one request naming them

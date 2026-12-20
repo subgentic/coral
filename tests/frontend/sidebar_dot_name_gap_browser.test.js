@@ -21,7 +21,7 @@ const { framesJs } = require('./helpers/wait');
                     m.add('QA Reviewer 2', 'Q', 2, { sleeping: false, board_project: 'gap-team', board_is_orchestrator: false });
                     m.add('DevOps Engineer', 'D', 2, { sleeping: true, sleep_reason: 'agent_exited', board_project: 'gap-team', board_is_orchestrator: false });
                     const base = m.entry.__base || m.entry; T.state.liveSessions = Object.values(m.agents).map(a => { const e = m.entry(a); return a.name === 'QA Reviewer 2' ? { ...e, board_task: { id: 22680, title: 'Store ra', status: 'in_progress' } } : e; }); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
-                if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+                if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
                 else await openDesktopTeams(ev); // #27886: the desktop list is Teams; open the team to see its agents
                 await waitFor(`document.querySelectorAll('${list} .session-group-item .session-dot').length >= 2`, `${w}/${wval}: the rows`, 6000);
                 await ev(framesJs(4));

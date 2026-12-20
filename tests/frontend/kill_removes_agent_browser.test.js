@@ -38,10 +38,9 @@ const SESSIONS = [
             };
             state.settings = {}; state.liveSessions = JSON.parse(JSON.stringify(window.__served));
             render.flushLiveSessionsRender(); render.renderLiveSessions(state.liveSessions); return true; })()`);
-        if (!mobile) {
-            await waitFor(`!!document.querySelector('#live-sessions-list .desktop-team-fold')`, 'the team row', 5000);
-            await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
-        }
+        const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
+        await waitFor(`!!document.querySelector('${list} .desktop-team-fold')`, 'the team row', 5000);
+        await ev(`(() => { const b = document.querySelector('${list} .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
     };
     const shot = async name => {
         if (!process.env.KILL_SHOT_DIR) return;

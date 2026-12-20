@@ -81,6 +81,7 @@ const MESSAGE = "The agent's terminal is gone. Restart it to continue.";
             await ev(`window.__m.add('qa-gone', 'G', 5, { sleeping: false, board_project: 'team-gone' })`);
             await ev(`window.__m.add('qa-other', 'O', 3, { sleeping: false, board_project: 'team-gone' })`);
             if (!width) await require('./helpers/expand_desktop_teams')(ev);
+            else await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await select('qa-gone');
             await firstPage();
             // Let the page finish settling before the first send: a late re-render of the selected

@@ -38,6 +38,7 @@ const fs = require('node:fs');
         await install();
         await ev(`localStorage.clear(); localStorage.setItem('coral-live-view-mode', 'chat')`);
         await ev(`(() => { const m = window.__m; for (let i = 0; i < 20; i++) m.add('pl-' + String.fromCharCode(97 + i), 'P', 4, { sleeping: false, board_project: i % 2 ? 'team-x' : null }); T.render.renderLiveSessions(T.state.liveSessions); })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`document.querySelectorAll('.session-group-item').length >= 20`, 'twenty rows', 6000);
 
         console.log('1. Phone 390 px: the list is built once, in the Agents page');

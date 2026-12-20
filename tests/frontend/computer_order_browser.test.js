@@ -21,13 +21,30 @@ const fs = require('node:fs');
         state.servers = ${JSON.stringify(ids)}.map(id => ({ id, label: 'Computer ' + id, status: 'online', online: true })); await (await import(${S} + 'pinned_folders.js')).loadPinnedFolders(); (await import(${S} + 'list_hooks.js')).redrawLiveList(); return true; })()`);
     const order = async (want, what) => { try { await waitFor(`${ORDER} === '${want}'`, what, 6000); } catch { failures.push(`${what}: the computers read ${await ev(ORDER)}, want ${want}`); } };
     const open = async () => { await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); };
+    const guard = await require('./helpers/settings_guard').guardSettings();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
         for (const [w, h, mobile] of [[1280, 820, false], [390, 844, true]]) {
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             const show = async () => { await open(); await ev(`fetch('/api/settings').then(() => true)`); await hub(['7', '8', '9']); if (mobile) await ev(`window.switchNavTab && window.switchNavTab('agents'); true`); };
-            await open(); await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ computer_order: '[]' }) }).then(r => r.status)`);
+            await open();
+            if (mobile) {
+                // Computer grouping in the sidebar is desktop-only (#28179): phone has no [data-server-group] rows,
+                // while the computer picker still follows the saved computer_order setting.
+                await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ computer_order: JSON.stringify(['8', '7', '9']) }) }).then(r => r.status)`);
+                await show();
+                check((await ev(ORDER)) === '', at + 'computer grouping stays desktop-only on phone');
+                const picker = await ev(`(async () => { const { state } = await import(${S} + 'state.js'); await import(${S} + 'computer_order.js'); return (await import(${S} + 'launch_server.js')).pickerOptions(state.servers).map(o => o.id).join(); })()`);
+                check(picker === '8,7,9', at + `the computer picker follows saved order: ${picker}, want 8,7,9`);
+                await hub(['6', '8', '9']);
+                const picker2 = await ev(`(async () => { const { state } = await import(${S} + 'state.js'); return (await import(${S} + 'launch_server.js')).pickerOptions(state.servers).map(o => o.id).join(); })()`);
+                check(picker2 === '8,9,6', at + `a new computer goes last, a removed one drops out: ${picker2}, want 8,9,6`);
+                check(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), at + 'nothing is wider than the window');
+                await ev(`localStorage.removeItem('coral-computer-order'); true`);
+                continue;
+            }
+            await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ computer_order: '[]' }) }).then(r => r.status)`);
             await show();
             await order('7,8,9', at + 'the order before any move');
             // 1. Move up in the computer's ⋯ menu
@@ -87,8 +104,10 @@ const fs = require('node:fs');
             try { await waitFor(`/Could not save the order/.test(document.body.innerText) && !!document.activeElement?.matches('.server-group-more-btn') && document.activeElement.closest('[data-server-group]')?.dataset.serverGroup === '${third}'`, 'focus after a failed save', 4000); } catch { failures.push(at + 'a failed save keeps focus on the computer\u2019s menu button'); }
             await ev(`localStorage.removeItem('coral-computer-order'); true`);
         }
-        await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ computer_order: '[]' }) }).then(r => r.status)`);
-    } finally { await client.close(); }
+    } finally {
+        await guard.restore().catch(e => console.error('settings restore: ' + (e && e.message)));
+        await client.close();
+    }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('computer_order_browser: ok');
 })().catch(e => { console.error(e); process.exit(1); });

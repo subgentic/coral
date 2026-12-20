@@ -53,10 +53,10 @@ const BASE = require('./test_base').BASE;
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await ev(`window.T.render.renderLiveSessions(window.T.state.liveSessions); true`);
             await ev(framesJs(2));
-            if (!mobile) {
-                await ev(`(() => { const b = document.querySelector('#live-sessions-list .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
-                await ev(framesJs(2));
-            }
+            const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
+            if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            await ev(`(() => { const b = document.querySelector('${list} .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
+            await ev(framesJs(2));
             for (const id of ['gone-1-id', 'gone-2-id', 'gone-3-id']) {
                 const r = await rowInfo(id);
                 assert.ok(r && r.chip, `${width}: ${id} is a Terminal gone row`);
@@ -76,7 +76,9 @@ const BASE = require('./test_base').BASE;
         }
         console.log('   ✓ rows: Sleep beside the Terminal gone chip, a bulk row naming the count; others unchanged');
 
-        // the menu offers Sleep for a gone agent, and not for a plain sleeper
+        // the menu offers Sleep for a gone agent, and not for a plain sleeper (expand the Sleeping fold so nap-id is rendered)
+        await ev(`(() => { const b = document.querySelector('[data-on-click="group-sleeping-expand"][aria-expanded="false"]'); if (b) b.click(); return true; })()`);
+        await ev(framesJs(2));
         const menu = id => ev(`(() => { const li = document.querySelector('.session-group-item[data-session-id="${id}"]'); window.closeSidebarKebabs(); li.querySelector('.sidebar-kebab-btn').click();
             return [...li.querySelectorAll('.sidebar-kebab-menu .overflow-menu-item')].map(b => b.textContent.replace(/\\s+/g, ' ').trim()); })()`);
         assert.ok((await menu('gone-1-id')).includes('Sleep'), 'the menu of a terminal-gone agent offers Sleep');
