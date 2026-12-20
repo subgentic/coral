@@ -34,6 +34,7 @@ const { BASE } = require('./test_base');
    return rect.call(this,x,y,w,h,...rest);
  };
  proto.fillText=function(...args){
+   if(this.canvas.id==='tank' && window.__view.chips.length) window.__view.chips.at(-1).text=args[0];
    if(this.canvas.id==='tank') window.__view.fonts.push(parseFloat(this.font.match(/[0-9.]+px/)[0])*this.canvas.clientWidth/this.canvas.width);
    return fill.apply(this,args);
  };
@@ -45,19 +46,35 @@ const { BASE } = require('./test_base');
  document.dispatchEvent(new Event('visibilitychange'));
  };
  })();`;
-  function checkDepth({fish,chips,fonts,rim},width){
-    assert.equal(fish.length,12,'all agents visible');
-    assert.ok(new Set(fish.map(f=>Math.round(f.alpha*10))).size>=3,'at least three depths by water haze');
-    assert.ok(new Set(fish.map(f=>Math.round(f.y/10))).size>=7,'spread vertically');
-    assert.ok(fish.at(-1).w>fish[0].w*1.4,'nearer agents look larger');
-    assert.ok(fish.every((f,i)=>!i||f.alpha>=fish[i-1].alpha&&f.w>=fish[i-1].w),'ordered from small and hazy to large and clear');
-    assert.ok(rim>0&&rim<fish.length,'foreground coral splits far and near agents');
-    assert.equal(chips.length,fish.length);
-    assert.equal(fonts.length,fish.length);
-    assert.ok(fonts.every(size=>size>=11),'legible in CSS pixels');
-    for(const [i,a] of chips.entries()){
-      assert.ok(a.x>=0&&a.x+a.w<=width&&a.y>=0&&a.y+a.h<=(width===390?650:676),'chip in bounds');
-      for(const b of chips.slice(0,i))assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,'chips do not overlap');
+  function checkDepth({ fish, chips, fonts, rim }, width) {
+    assert.equal(fish.length, 12, 'all agents visible');
+    assert.ok(
+      new Set(fish.map((f) => Math.round(f.alpha * 10))).size >= 3,
+      'at least three depths by water haze',
+    );
+    assert.ok(new Set(fish.map((f) => Math.round(f.y / 10))).size >= 7, 'spread vertically');
+    assert.ok(fish.at(-1).w > fish[0].w * 1.4, 'nearer agents look larger');
+    assert.ok(
+      fish.every((f, i) => !i || (f.alpha >= fish[i - 1].alpha && f.w >= fish[i - 1].w)),
+      'ordered from small and hazy to large and clear',
+    );
+    assert.ok(rim > 0 && rim < fish.length, 'foreground coral splits far and near agents');
+    assert.equal(chips.length, fish.length);
+    assert.equal(fonts.length, fish.length);
+    assert.ok(
+      fonts.every((size) => size >= 11),
+      'legible in CSS pixels',
+    );
+    for (const [i, a] of chips.entries()) {
+      assert.ok(
+        a.x >= 0 && a.x + a.w <= width && a.y >= 0 && a.y + a.h <= (width === 390 ? 650 : 676),
+        'chip in bounds',
+      );
+      for (const b of chips.slice(0, i))
+        assert.ok(
+          a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y,
+          'chips do not overlap',
+        );
     }
   }
   const D = "(document.querySelector('#reef-view iframe')?.contentDocument)";
@@ -103,7 +120,7 @@ const { BASE } = require('./test_base');
         'Frontend Dev uses builder pattern',
       );
       assert.equal(await ev(`${D}.querySelector('#tank').width`), width, 'responsive canvas');
-      checkDepth(await ev(`${W}.__view`),width);
+      checkDepth(await ev(`${W}.__view`), width);
       assert.equal(
         await ev(`${D}.documentElement.scrollWidth<=${D}.documentElement.clientWidth`),
         true,
@@ -261,10 +278,26 @@ const { BASE } = require('./test_base');
     );
     const still = await ev(`${W}.__reefFrames`);
     assert.ok(still > 0, 'still scene painted');
-    checkDepth(await ev(`${W}.__view`),390);
+    checkDepth(await ev(`${W}.__view`), 390);
     await ev(framesJs(8, 1000));
     assert.equal(await ev(`${W}.__reefFrames`), still, 'reduced motion has no continuous paints');
     assert.equal(await ev(`${D}.getElementById('motion').hidden`), true);
+    // Pick by the painted label, independently of roster and depth order.
+    assert.ok(
+      await ev(`(()=>{
+      const d=${D}, w=${W}, canvas=d.getElementById('tank'), rect=canvas.getBoundingClientRect();
+      const chip=w.__view.chips.find(c=>c.text.startsWith('Builder'));
+      const pos={clientX:rect.left+(chip.x+chip.w/2)*rect.width/canvas.width,
+        clientY:rect.top+(chip.y+chip.h/2)*rect.height/canvas.height};
+      canvas.dispatchEvent(new w.PointerEvent('pointermove',pos));
+      if(!canvas.title.startsWith('Builder ·')) return false;
+      canvas.dispatchEvent(new w.MouseEvent('click',pos));
+      const picked=d.querySelector('[data-agent-name="Builder"]').getAttribute('aria-pressed');
+      canvas.dispatchEvent(new w.MouseEvent('click',pos));
+      return picked==='true' && w.__view.chips.length===12;
+    })()`),
+      'hover and click select the labeled agent, then return to the tank',
+    );
     assert.ok(
       await ev(
         `(()=>{const d=${D},c=d.getElementById('tank'),before=c.toDataURL();d.getElementById('night').click();return before!==c.toDataURL()})()`,
