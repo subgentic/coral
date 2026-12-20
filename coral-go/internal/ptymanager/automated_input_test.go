@@ -53,6 +53,8 @@ const (
 type fakeAgent struct {
 	mu      sync.Mutex
 	screen  string
+	screens []string // optional sequence served on successive AgentScreen reads; once drained, screen stays at the last value
+	reads   int
 	readErr error
 	typed   []string
 	enters  int
@@ -61,6 +63,11 @@ type fakeAgent struct {
 func (f *fakeAgent) AgentScreen(context.Context, string, string, string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.reads++
+	if len(f.screens) > 0 {
+		f.screen = f.screens[0]
+		f.screens = f.screens[1:]
+	}
 	return f.screen, f.readErr
 }
 func (f *fakeAgent) SendEnter(context.Context, string, string, string) error {
@@ -69,7 +76,23 @@ func (f *fakeAgent) SendEnter(context.Context, string, string, string) error {
 	f.enters++
 	return nil
 }
-func (f *fakeAgent) show(s string) { f.mu.Lock(); f.screen = s; f.mu.Unlock() }
+func (f *fakeAgent) show(s string) {
+	f.mu.Lock()
+	f.screen = s
+	f.screens = nil
+	f.mu.Unlock()
+}
+func (f *fakeAgent) showSequence(screens ...string) {
+	f.mu.Lock()
+	f.screens = append([]string(nil), screens...)
+	f.reads = 0
+	f.mu.Unlock()
+}
+func (f *fakeAgent) readCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.reads
+}
 func (f *fakeAgent) sent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -427,19 +450,16 @@ func TestAgySurveyDoesNotKeepTheBoardFromAnAgent(t *testing.T) {
 // #28177: a second automated send arriving right behind Coral's previous one (such as a new team's goal notice followed immediately by its task-claim notice) must give the CLI a brief settle window to clear the box before concluding the previous Enter did not take and pressing a spurious second Enter.
 func TestBackToBackSendWaitsForBoxToClearBeforeLeftoverEnter(t *testing.T) {
 	setWaits(t, func(w *waitTimings) {
-		w.leftoverSettle, w.leftoverStep = 250*time.Millisecond, 10*time.Millisecond
+		w.leftoverSettle, w.leftoverStep = 250*time.Millisecond, 5*time.Millisecond
 	})
 	n := "claude-t-backtoback-leftover"
 	freshSession(t, n)
 	a := &fakeAgent{screen: idleInputBox}
 	assert.Equal(t, Sent, deliver(t, a, n, "Read the board"))
-	// Immediately after the first send, the pane still echoes Coral's text until the CLI finishes redrawing.
-	a.show(claudeMonitorWithText)
-	go func() {
-		time.Sleep(35 * time.Millisecond)
-		a.show(idleInputBox)
-	}()
+	// Immediately after the first send, the pane still echoes Coral's text for two reads before the CLI finishes redrawing the empty box.
+	a.showSequence(claudeMonitorWithText, claudeMonitorWithText, idleInputBox)
 	assert.Equal(t, Sent, deliver(t, a, n, "Run 'coral-board task claim 1'"), "second send waits for the box to clear instead of dropping behind a spurious leftover Enter")
+	assert.GreaterOrEqual(t, a.readCount(), 3, "deliverer polled until the box cleared")
 	assert.Zero(t, a.enters, "no spurious extra Enter while the previous send is still settling")
 	assert.Equal(t, []string{"Read the board", "Run 'coral-board task claim 1'"}, a.sent())
 }
