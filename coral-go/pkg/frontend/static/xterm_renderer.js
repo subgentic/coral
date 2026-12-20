@@ -1023,6 +1023,11 @@ export function connectTerminalWs(name, agentType, sessionId, server) {
                     );
                 }
             }, delay);
+        } else if (state.currentSession && state.currentSession.type === "live") {
+            // The active-generation socket closed after currentSession moved to another session_id:
+            // never leave the status bar falsely showing "Terminal connected" (#28382).
+            _setDisconnectedBadge(true);
+            document.dispatchEvent(new CustomEvent('coral:terminal-disconnected'));
         }
     };
 }

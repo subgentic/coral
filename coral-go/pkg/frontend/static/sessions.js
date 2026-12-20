@@ -216,8 +216,16 @@ function _startTerminalOrCapture(name, agentType, sessionId, srv, agentData, gen
             // Don't clear innerHTML — createTerminal reuses the existing xterm
             // instance to avoid canvas recreation issues in WebKit webview
             createTerminal(container);
-            dbg('terminal WS using tmux_session:', tmuxName, '(agent name:', name, ')');
-            connectTerminalWs(tmuxName, agentType, sessionId, srv);
+            // A restart updates state.currentSession in place (new session_id, tmux_session, agent_type)
+            // without re-running selectLiveSession: read the live target here so switching back to
+            // Terminal view attaches to the replacement session rather than the dead pre-restart one (#28382).
+            const cur = (!popoutTarget && state.currentSession?.type === 'live') ? state.currentSession : null;
+            const targetTmux = cur ? (cur.tmux_session || cur.name || tmuxName) : tmuxName;
+            const targetType = cur?.agent_type || agentType;
+            const targetSessionId = cur?.session_id || sessionId;
+            const targetSrv = cur ? sessionServer(cur) : srv;
+            dbg('terminal WS using tmux_session:', targetTmux, '(agent name:', cur?.name || name, ')');
+            connectTerminalWs(targetTmux, targetType, targetSessionId, targetSrv);
             // Fit terminal after session switch — the container may already be
             // visible at the right size so ResizeObserver won't fire.
             // Double-fit: first at 50ms for quick response, second at 250ms
