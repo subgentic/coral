@@ -76,9 +76,9 @@ export async function loadPinnedFolders({ render = true } = {}) {
     return _pins;
 }
 
-export async function send(method, path, server) {
+export async function send(method, path, server, extra = {}) { // extra: { create: true } makes a folder that is not there first (task #28182)
     const resp = await serverFetch(isLocalServer(server) ? undefined : server, '/api/pinned-folders', {
-        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }),
+        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, ...extra }),
     });
     let body = {};
     try { body = await resp.json(); } catch { /* not JSON */ }

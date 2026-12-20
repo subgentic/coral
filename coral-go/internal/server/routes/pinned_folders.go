@@ -2,6 +2,8 @@ package routes
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -84,12 +86,28 @@ func (h *SystemHandler) PinFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Path string `json:"path"`
+		Path   string `json:"path"`
+		Create bool   `json:"create"` // task #28182: make the folder first when it is not there (one level, inside the home folder)
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
-	p, msg := pinnedPath(body.Path, true)
+	p, msg := pinnedPath(body.Path, false)
+	if msg == "" && pinFolderMissing(p) {
+		if refusal := pinCreateRefusal(r, body.Path, p); refusal != "" {
+			if body.Create {
+				msg = refusal
+			}
+		} else if !body.Create {
+			writeErrorWith(w, http.StatusBadRequest, fmt.Sprintf("There is no folder at %s.", p), map[string]any{"field": "path", "missing": true, "path": p})
+			return
+		} else if m, _ := createChosenFolder(p); m != "" {
+			msg = m
+		}
+	}
+	if msg == "" {
+		msg = launchDirError(p)
+	}
 	if msg != "" {
 		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": "path"})
 		return
@@ -103,6 +121,39 @@ func (h *SystemHandler) PinFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, pinnedFolderView(p))
+}
+
+// pinFolderMissing: nothing at all is at p (a file or a link there is not missing: it is refused as before).
+func pinFolderMissing(p string) bool {
+	_, err := os.Lstat(p)
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// pinCreateRefusal is why Open folder may not make the missing folder p (typed as raw), "" when it may (task #28182): a person at this computer (not an agent, not through
+// Coral Hub), a path typed with no ".." in it, inside the home folder (not the home folder itself), one new folder with a name Coral makes, in a folder that is there.
+func pinCreateRefusal(r *http.Request, raw, p string) string {
+	if msg := newFolderCallerRefusal(r); msg != "" {
+		return msg
+	}
+	for _, part := range strings.FieldsFunc(filepath.ToSlash(strings.TrimSpace(raw)), func(c rune) bool { return c == '/' }) {
+		if part == ".." {
+			return fmt.Sprintf("can't create %s: type the folder's path with no .. in it", strings.TrimSpace(raw))
+		}
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return "can't create the folder: the home folder is not known"
+	}
+	if rel, err := filepath.Rel(filepath.Clean(home), p); err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return fmt.Sprintf("can't create %s: Coral makes a new folder only inside your home folder", p)
+	}
+	if !isDir(filepath.Dir(p)) {
+		return fmt.Sprintf("can't create %s: %s is not a folder that exists", p, filepath.Dir(p))
+	}
+	if !chosenFolderNameOK(filepath.Base(p)) {
+		return fmt.Sprintf("can't create %s: a folder name takes letters, digits, dots, dashes and underscores", p)
+	}
+	return ""
 }
 
 // UnpinFolder: DELETE /api/pinned-folders {path}. The Operator only.

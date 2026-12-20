@@ -58,6 +58,11 @@ export function show(server) { // server: the computer whose server menu offered
     if (err) { err.textContent = ''; err.hidden = true; }
     const browser = document.getElementById('open-folder-browser');
     if (browser) browser.style.display = 'none'; // display-ok: the closed state toggleBrowser sets
+    if (browser) browser._createFolder = path => { // the Choose a folder window's "Create this folder": the folder goes in the box and is made and added as Open folder does (task #28182)
+        if (input) input.value = path;
+        browser.style.display = 'none'; // display-ok: the window closes, the dialog says how it went
+        return submit({ create: true });
+    };
     syncOpenFolderServer();
     attachDialogFocus(modal);
     modal.style.display = 'flex'; // display-ok: a modal is shown by its inline display
@@ -82,7 +87,15 @@ async function showFolderActions(path, server) {
     } catch { /* the toast and the row are there */ }
 }
 
-export async function submit() {
+/** The folder is not there: say so, with a button that makes it and adds it (task #28182; the server says which missing folders it can make). */
+function offerCreate(err, full) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small open-folder-create'; b.id = 'open-folder-create'; b.textContent = 'Create this folder';
+    b.setAttribute('aria-label', `Create the folder ${full}`);
+    b.addEventListener('click', () => submit({ create: true }));
+    err.append(b);
+}
+
+export async function submit(opts = {}) {
     // The button is off while this computer cannot take a folder (offline, no launch permission) or while one is being sent: Enter in the box is the same press and does nothing then (task #27190).
     if (document.getElementById('open-folder-submit')?.disabled) return;
     const input = document.getElementById('open-folder-dir');
@@ -97,16 +110,16 @@ export async function submit() {
     if (btn) btn.disabled = true;
     try {
         const server = document.getElementById('open-folder-modal')?.dataset.server || '';
-        const { ok, body } = await send('POST', path, server);
+        const { ok, body } = await send('POST', path, server, opts.create ? { create: true } : {});
         if (!ok) {
-            if (err) { err.textContent = body.error || 'Could not pin the folder.'; err.hidden = false; }
+            if (err) { err.textContent = body.error || 'Could not pin the folder.'; if (body.missing && !opts.create) offerCreate(err, body.path || path); err.hidden = false; }
             input?.focus();
             return;
         }
         hideOpenFolderModal();
         await loadPinnedFolders();
         window.switchNavTab?.('agents');
-        showToast(`Added ${body.name || 'the folder'} to your list: start an agent or a terminal in it from its menu`);
+        showToast(`${opts.create ? 'Created' : 'Added'} ${body.name || 'the folder'}${opts.create ? ' and added it' : ''} to your list: start an agent or a terminal in it from its menu`);
         await showFolderActions(body.path || path, server); // the path the computer pinned (it takes ~ and answers the full one)
     } catch {
         if (err) { err.textContent = 'Could not reach Coral.'; err.hidden = false; }

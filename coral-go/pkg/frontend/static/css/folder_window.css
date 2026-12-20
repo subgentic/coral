@@ -55,3 +55,4 @@
     .dir-browser-foot .btn { flex: 1; min-height: 44px; }
 }
 .dir-browser-recents[hidden] { display: none; }
+.dir-browser.dir-browser-window .dir-browser-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } /* a typed folder that is not there, with Create this folder (task #28182) */

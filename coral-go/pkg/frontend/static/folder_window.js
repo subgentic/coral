@@ -43,9 +43,22 @@ export function folderWindow(panel, input, opts = {}) {
             if (e.key !== 'Enter' || e.isComposing) return;
             e.preventDefault(); e.stopPropagation();
             const v = field.value.trim(); if (!v) return;
+            if (panel._createFolder) { offerCreate(v); return; } // a dialog that can make a folder: a typed one that is not there is offered (task #28182)
             (opts.onTyped || loadBrowserEntries)(v); showCrumb(); crumb.focus();
         });
     }
+    // A typed folder that is not there, in a dialog that can make one (panel._createFolder, set by the dialog): the list says so and offers "Create this folder" (task #28182).
+    // check=1 answers {missing: true} for a folder that is not there or not one to browse; the server that makes it says which it makes.
+    const offerCreate = async v => {
+        let missing = false;
+        try { missing = !!(await (await serverFetch(folderServer(), `/api/filesystem/list?check=1&path=${encodeURIComponent(v)}`)).json()).missing; } catch (_) { /* listed as before */ }
+        if (!missing) { loadBrowserEntries(v); showCrumb(); crumb.focus(); return; }
+        const list = panel.querySelector('.dir-browser-list'), li = el('li', 'empty-state dir-browser-missing'), make = el('button', 'btn btn-small btn-primary', 'Create this folder');
+        make.type = 'button'; make.setAttribute('aria-label', `Create the folder ${v}`);
+        make.addEventListener('click', () => panel._createFolder(v));
+        li.append(el('span', null, `There is no folder at ${v}.`), ' ', make); list.replaceChildren(li);
+        showCrumb(); make.focus();
+    };
     const typedIn = typed.querySelector('input'); typed.hidden = true; typed.classList.add('dir-browser-typed');
     up.after(pathEl, crumb, typed);
     const showCrumb = () => { typed.hidden = true; crumb.hidden = false; };
