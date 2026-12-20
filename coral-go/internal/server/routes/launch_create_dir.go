@@ -132,6 +132,11 @@ func createChosenFolder(dir string) (msg string, made bool) {
 	return "", true
 }
 
+// chosenFolderNameOK is createChosenFolder's name rule (the suggested folder's), asked before Open folder offers to make a folder (task #28182).
+func chosenFolderNameOK(name string) bool {
+	return suggestedDirName.MatchString(name) && !strings.HasSuffix(name, ".") && !windowsReserved.MatchString(name)
+}
+
 // newFolderCallerRefusal is why this request may not ask Coral to make a new folder, "" when it may (#12833): only a person at this computer's own dashboard or command line. An agent's token is refused (an agent
 // does not make folders anywhere on the person's computer through Coral), and so is a request that came through Coral Hub (its folder is on another computer, whose owner has not seen step 1's line).
 func newFolderCallerRefusal(r *http.Request) string {

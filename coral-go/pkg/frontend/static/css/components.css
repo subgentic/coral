@@ -1834,6 +1834,7 @@ div.overflow-menu-note { margin: 0; padding: 6px 12px 2px; } /* a row menu's fir
     color: var(--error-text);
     font-size: var(--fs-md);
 }
+.open-folder-error .open-folder-create { display: block; margin: var(--space-sm) 0 0; } /* Create this folder on its own line under the message (task #28182) */
 
 .launch-type-card {
     font: inherit; /* a button does not take the page's font by itself */
