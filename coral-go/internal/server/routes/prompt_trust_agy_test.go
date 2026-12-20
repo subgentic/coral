@@ -293,10 +293,10 @@ func TestAgyFolderTrust_OfferChecksAndArrowAnswer(t *testing.T) {
 		hidden := filepath.Join(home, ".agy", "x")
 		require.NoError(t, os.MkdirAll(hidden, 0o755))
 		for name, folder := range map[string]string{
-			"home":     home,
-			"hidden":   hidden,
-			"missing":  filepath.Join(home, "work", "gone"),
-			"shared":   agyTrustFixtureFolder,
+			"home":    home,
+			"hidden":  hidden,
+			"missing": filepath.Join(home, "work", "gone"),
+			"shared":  agyTrustFixtureFolder,
 		} {
 			e := setup(t, at.Agy, folder)
 			e.setScreen(agyTrustScreenFor(t, folder))
