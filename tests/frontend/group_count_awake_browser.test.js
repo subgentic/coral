@@ -46,7 +46,7 @@ const { framesJs } = require('./helpers/wait');
             const marks = await ev(`(() => { const st = id => { const d = document.querySelector('${list} .session-group-item[data-session-id="' + id + '"] .session-dot'); const cs = getComputedStyle(d); return { moon: getComputedStyle(d, '::before').content.includes('☾'), border: cs.borderTopWidth, anim: cs.animationName, shown: cs.visibility !== 'hidden' }; };
                 return { ended: st('ended-one-id'), awake: st('awake-one-id') }; })()`);
             assert.deepEqual(marks.ended, { moon: true, border: '0px', anim: 'none', shown: true }, `${w}: Ended has a stationary moon`);
-            assert.deepEqual(marks.awake, { moon: false, border: '0px', anim: 'none', shown: true }, `${w}: awake and idle leaves the slot empty`);
+            assert.deepEqual(marks.awake, { moon: false, border: mobile ? '3px' : '0px', anim: 'none', shown: true }, `${w}: idle uses the approved phone avatar dot or desktop empty slot`);
             await ev(`(() => { const b = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row) button') || document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row)'); b.click(); return true; })()`);
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')`, `${w}: the asleep rows open`, 6000);
             const napStyle = await ev(`getComputedStyle(document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot'), '::before').content`);
