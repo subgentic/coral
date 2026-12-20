@@ -36,30 +36,29 @@ const read = (k, d) => { try { return browserLocal.get(k) ?? d; } catch { return
 const write = (k, v) => { try { browserLocal.set(k, v); } catch { /* per-viewer only */ } };
 
 /** Group by (#21685, the Operator's approved mock v4): three check boxes in the agent list's Display panel, above the count: Computer, Team, Task. Ticked ones nest in that order (computer, then team,
- *  then task); none ticked is the Status view. Added to the sidebar's bar and the phone's (agent_list_bar.js builds them) at every draw and when the panel opens, so no start byte carries it.
+ *  then task); none ticked is the Status view. Only the desktop sidebar offers grouping. The phone sheet keeps its filters and Show options (#28179).
  *  They replace the Status | Team select (#21683) and the Display panel's "Group by computer" switch. */
 const BOXES = [['server', 'Computer'], ['team', 'Team'], ['task', 'Task']];
 function mountGroupBy(e) {
     if (e && e.type === DISPLAY_PANEL_OPEN) groupByStyles(); // the panel is opening: the boxes are about to show
-    for (const id of ['agent-list-bar', 'mobile-agent-list-bar']) {
-        const menu = document.querySelector(`#${id} .list-bar-menu`);
-        if (!menu) continue;
-        let box = menu.querySelector('fieldset[data-group-by]');
-        if (!box) {
-            box = document.createElement('fieldset'); box.className = 'list-bar-groupby'; box.setAttribute('data-group-by', '');
-            const legend = document.createElement('legend'); legend.className = 'list-bar-field-label'; legend.textContent = 'Group by'; box.append(legend);
-            for (const [k, label] of BOXES) {
-                const row = document.createElement('label'), input = document.createElement('input');
-                row.className = 'list-bar-check'; input.type = 'checkbox'; input.id = `${id}-group-${k}`; input.dataset.box = k;
-                input.addEventListener('change', () => { write(KEYS[k], String(input.checked)); syncBoxes(); redrawLiveList(); });
-                row.append(input, document.createTextNode(label)); box.append(row);
-            }
-            menu.insertBefore(box, menu.querySelector('.list-bar-count'));
+    const id = 'agent-list-bar';
+    const menu = document.querySelector(`#${id} .list-bar-menu`);
+    if (!menu) return;
+    let box = menu.querySelector('fieldset[data-group-by]');
+    if (!box) {
+        box = document.createElement('fieldset'); box.className = 'list-bar-groupby'; box.setAttribute('data-group-by', '');
+        const legend = document.createElement('legend'); legend.className = 'list-bar-field-label'; legend.textContent = 'Group by'; box.append(legend);
+        for (const [k, label] of BOXES) {
+            const row = document.createElement('label'), input = document.createElement('input');
+            row.className = 'list-bar-check'; input.type = 'checkbox'; input.id = `${id}-group-${k}`; input.dataset.box = k;
+            input.addEventListener('change', () => { write(KEYS[k], String(input.checked)); syncBoxes(); redrawLiveList(); });
+            row.append(input, document.createTextNode(label)); box.append(row);
         }
+        menu.insertBefore(box, menu.querySelector('.list-bar-count'));
     }
     syncBoxes();
 }
-const syncBoxes = () => { const g = groupBy(); for (const input of document.querySelectorAll('fieldset[data-group-by] input[data-box]')) if (input.checked !== g[input.dataset.box]) input.checked = g[input.dataset.box]; }; // the sidebar's bar and the phone's show the one choice
+const syncBoxes = () => { const g = groupBy(); for (const input of document.querySelectorAll('fieldset[data-group-by] input[data-box]')) if (input.checked !== g[input.dataset.box]) input.checked = g[input.dataset.box]; };
 document.addEventListener(DISPLAY_PANEL_OPEN, mountGroupBy);
 
 /** Which boxes are ticked: { server (the Computer box), team, task }. A box the viewer ticked or unticked keeps that; a browser that chose Status, Team or Group by computer before the boxes keeps
