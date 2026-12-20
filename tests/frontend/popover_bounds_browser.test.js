@@ -83,7 +83,7 @@ const SERVERS = [
             } else {
                 // Phone Computer-header popovers were removed. Verify the same
                 // identities, offline controls and update marker on Computers.
-                await ev(`(() => {T.state.cloud=false;const prior=window.fetch,servers=${JSON.stringify(SERVERS)};window.fetch=(u,o)=>new URL(typeof u==='string'?u:u.url,location.href).pathname==='/api/servers'?Promise.resolve(new Response(JSON.stringify(servers),{headers:{'content-type':'application/json'}})):prior(u,o);window.switchNavTab('servers');return true;})()`);
+                await ev(`(async () => {T.state.cloud=false;const prior=window.fetch,servers=${JSON.stringify(SERVERS)};window.fetch=(u,o)=>new URL(typeof u==='string'?u:u.url,location.href).pathname==='/api/servers'?Promise.resolve(new Response(JSON.stringify(servers),{headers:{'content-type':'application/json'}})):prior(u,o);window.switchNavTab('servers');await (await import((window.__coralStatic||'/static/')+'servers.js')).renderServersInto(document.getElementById('servers-tab-body'),{source:'registered'});return true;})()`);
                 await waitFor(`!!document.querySelector('#servers-tab-body .servers-page, #servers-tab-body #server-row-m1')`, 'phone Computers list or restored page',6000);
                 await ev(`document.querySelector('#servers-tab-body #servers-back')?.click();true`);
                 await waitFor(`!!document.querySelector('#server-row-m1')`, 'phone Computers',6000);
