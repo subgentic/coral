@@ -142,6 +142,25 @@ chmod +x "$APP_DIR/Contents/MacOS/install-cli.sh"
 
 "$PROJECT_DIR/tests/release/verify_standard_bundle.sh" "$APP_DIR/Contents/MacOS"
 
+# Ad-hoc signature with stable identifiers (task #28238). A local build has no Developer ID, and
+# the linker's ad-hoc signature names every program "a.out" and leaves the bundle unsealed, so
+# macOS could not tie the programs to one app and asked for Desktop access once per process.
+# Inner programs first, then the bundle as com.coral.dashboard (its Info.plist identifier).
+# tmux keeps the Developer ID signature its payload already carries. A local build still asks
+# again after each rebuild: an ad-hoc signature is bound to that build's hashes. The release
+# workflow signs with the Developer ID itself and does not run this script.
+if [ "${CORAL_ADHOC_SIGN:-1}" = "1" ] && command -v codesign &>/dev/null; then
+    echo "==> Ad-hoc signing Coral.app (stable identifiers)"
+    for f in "$APP_DIR"/Contents/MacOS/*; do
+        name="$(basename "$f")"
+        case "$name" in tmux|coral-tray) continue ;; esac
+        codesign --force --sign - --identifier "com.coral.$name" "$f"
+    done
+    codesign --force --sign - --identifier com.coral.dashboard "$APP_DIR/Contents/MacOS/coral-tray"
+    codesign --force --sign - --identifier com.coral.dashboard "$APP_DIR"
+    codesign --verify --deep --strict "$APP_DIR"
+fi
+
 # Cleanup temp binaries
 rm -f "$DIST_DIR/coral-arm64" "$DIST_DIR/coral-amd64"
 
