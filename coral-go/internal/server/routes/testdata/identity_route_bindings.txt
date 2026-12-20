@@ -15,6 +15,8 @@ DELETE /api/board/{project}/groups/{groupID}/members/{sessionID} | board-claims 
 DELETE /api/board/{project}/health/checks/{name} | board-claims +token-session
 DELETE /api/board/{project}/member-grants/{id} | board-claims | operator-only
 DELETE /api/board/{project}/messages/{messageID} | board-claims | operator-only
+DELETE /api/board/{project}/pools/{poolID} | board-claims
+DELETE /api/board/{project}/pools/{poolID}/members/{member} | board-claims
 DELETE /api/board/{project}/reminder | board-claims
 DELETE /api/board/{project}/seats/{subscriberID} | board-claims | operator-only
 DELETE /api/board/{project}/subscribe | board-claims
@@ -99,6 +101,8 @@ GET /api/board/{project}/orchestrator-grant | board-claims | operator-only
 GET /api/board/{project}/paused | board-claims
 GET /api/board/{project}/peek | board-claims
 GET /api/board/{project}/playbook/steps | board-claims
+GET /api/board/{project}/pools | board-claims
+GET /api/board/{project}/pools/{poolID} | board-claims
 GET /api/board/{project}/proposals | board-claims | operator-only
 GET /api/board/{project}/queue | board-claims
 GET /api/board/{project}/reef | board-claims | operator-only
@@ -284,6 +288,8 @@ POST /api/board/{project}/operator-artifacts | board-claims | operator-only
 POST /api/board/{project}/operator-artifacts/message | board-claims | operator-only
 POST /api/board/{project}/pause | board-claims | operator-only
 POST /api/board/{project}/playbook/steps | board-claims
+POST /api/board/{project}/pools | board-claims
+POST /api/board/{project}/pools/{poolID}/members | board-claims
 POST /api/board/{project}/proposals/{id}/approve | board-claims | operator-only
 POST /api/board/{project}/proposals/{id}/reject | board-claims | operator-only
 POST /api/board/{project}/relay-messages | board-claims +token-session
@@ -394,10 +400,12 @@ PUT /api/board/{project}/guide-roster | board-claims | operator-only
 PUT /api/board/{project}/health/checks/{name} | board-claims +token-session
 PUT /api/board/{project}/health/settings | board-claims +token-session
 PUT /api/board/{project}/orchestrator-grant | board-claims | operator-only
+PUT /api/board/{project}/pools/{poolID} | board-claims
 PUT /api/board/{project}/review-size | board-claims +token-session
 PUT /api/board/{project}/settings | board-claims +token-session | operator-only
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings | board-claims | operator-only
 PUT /api/board/{project}/tasks/{taskID}/goal | board-claims
+PUT /api/board/{project}/tasks/{taskID}/pool | board-claims
 PUT /api/board/{project}/workers/{name} | board-claims | operator-only
 PUT /api/board/{project}/working-mode | board-claims | operator-only
 PUT /api/board/{project}/working-mode/presets/{presetID} | board-claims | operator-only

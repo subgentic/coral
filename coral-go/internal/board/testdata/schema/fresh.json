@@ -103,6 +103,12 @@
       "type": "index"
     },
     {
+      "name": "idx_board_pools_name",
+      "sql": "CREATE UNIQUE INDEX idx_board_pools_name ON board_pools(board_id, name COLLATE NOCASE)",
+      "tbl_name": "board_pools",
+      "type": "index"
+    },
+    {
       "name": "idx_board_proposals_board",
       "sql": "CREATE INDEX idx_board_proposals_board ON board_proposals(board_id, state, id)",
       "tbl_name": "board_proposals",
@@ -538,6 +544,12 @@
       "name": "sqlite_autoindex_board_orch_grant_1",
       "sql": null,
       "tbl_name": "board_orch_grant",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_board_pool_members_1",
+      "sql": null,
+      "tbl_name": "board_pool_members",
       "type": "index"
     },
     {
@@ -1033,6 +1045,18 @@
       "type": "table"
     },
     {
+      "name": "board_pool_members",
+      "sql": "CREATE TABLE board_pool_members (\n\t\t\tpool_id INTEGER NOT NULL,\n\t\t\tsubscriber_id TEXT NOT NULL,\n\t\t\tPRIMARY KEY (pool_id, subscriber_id)\n\t\t)",
+      "tbl_name": "board_pool_members",
+      "type": "table"
+    },
+    {
+      "name": "board_pools",
+      "sql": "CREATE TABLE board_pools (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tboard_id TEXT NOT NULL,\n\t\t\tname TEXT NOT NULL,\n\t\t\tbuiltin INTEGER NOT NULL DEFAULT 0,\n\t\t\tcreated_at TEXT NOT NULL\n\t\t)",
+      "tbl_name": "board_pools",
+      "type": "table"
+    },
+    {
       "name": "board_proposals",
       "sql": "CREATE TABLE board_proposals (\n\t\t\tid               INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tboard_id         TEXT NOT NULL,\n\t\t\tkind             TEXT NOT NULL CHECK (kind IN ('goal', 'task')),\n\t\t\ttitle            TEXT NOT NULL,\n\t\t\tnorm_title       TEXT NOT NULL,\n\t\t\tpayload          TEXT NOT NULL,\n\t\t\tproposer         TEXT NOT NULL DEFAULT '',\n\t\t\tgoal_proposal_id INTEGER,\n\t\t\tstate            TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'approving', 'approved', 'rejected', 'expired')),\n\t\t\treason           TEXT NOT NULL DEFAULT '',\n\t\t\tcreated_at       TEXT NOT NULL,\n\t\t\texpires_at       TEXT NOT NULL,\n\t\t\tdecided_at       TEXT,\n\t\t\tcreated_ref      INTEGER,\n\t\t\tnotified         INTEGER NOT NULL DEFAULT 0,\n\t\t\tclaimed_at       TEXT,\n\t\t\tclaim_title      TEXT NOT NULL DEFAULT ''\n\t\t)",
       "tbl_name": "board_proposals",
@@ -1096,6 +1120,12 @@
       "name": "board_task_change_seq",
       "sql": "CREATE TABLE board_task_change_seq (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL)",
       "tbl_name": "board_task_change_seq",
+      "type": "table"
+    },
+    {
+      "name": "board_task_pools",
+      "sql": "CREATE TABLE board_task_pools (\n\t\t\ttask_id INTEGER PRIMARY KEY,\n\t\t\tpool_id INTEGER NOT NULL\n\t\t)",
+      "tbl_name": "board_task_pools",
       "type": "table"
     },
     {
@@ -1516,6 +1546,12 @@
       "name": "board_message_counts_au",
       "sql": "CREATE TRIGGER board_message_counts_au AFTER UPDATE OF project ON board_messages WHEN OLD.project IS NOT NEW.project BEGIN\n\tUPDATE board_message_counts SET n = n - 1 WHERE project = OLD.project;\n\tDELETE FROM board_message_counts WHERE project = OLD.project AND n \u003c= 0;\n\tINSERT INTO board_message_counts (project, n) VALUES (NEW.project, 1) ON CONFLICT (project) DO UPDATE SET n = n + 1;\nEND",
       "tbl_name": "board_messages",
+      "type": "trigger"
+    },
+    {
+      "name": "board_task_pools_assigned",
+      "sql": "CREATE TRIGGER board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to \u003c\u003e ''\n\t\t\tBEGIN DELETE FROM board_task_pools WHERE task_id = NEW.id; END",
+      "tbl_name": "board_tasks",
       "type": "trigger"
     },
     {
@@ -5810,6 +5846,147 @@
         }
       ]
     },
+    "board_pool_members": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "pool_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "subscriber_id",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "pool_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "subscriber_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_board_pool_members_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
+    "board_pools": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "name",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "builtin",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "NOCASE",
+              "desc": 0,
+              "key": 1,
+              "name": "name",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "idx_board_pools_name",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
     "board_proposals": {
       "columns": [
         {
@@ -7050,6 +7227,29 @@
           "dflt_value": null,
           "hidden": 0,
           "name": "seq",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "indexes": []
+    },
+    "board_task_pools": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "pool_id",
           "notnull": 1,
           "pk": 0,
           "type": "INTEGER"

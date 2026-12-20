@@ -1,0 +1,284 @@
+package board
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+
+	"github.com/jmoiron/sqlx"
+)
+
+// Task pools (goal #474): the Orchestrator makes named pools of agents and gives a task to a pool instead of a person. A pool has a name and members (subscriber ids, never display names) per board.
+// Every board has the built-in pool "Team": every member except Orchestrators, worked out when it is read, so it follows who joins and leaves. A task carries a pool or an assignee, never both.
+
+const (
+	// TeamPoolName is the built-in pool's name; no other pool may take it.
+	TeamPoolName = "Team"
+	maxPoolName  = 60
+)
+
+var (
+	ErrPoolNotFound    = errors.New("pool not found")
+	ErrPoolBuiltin     = errors.New("the Team pool is built in: it cannot be renamed, deleted or given members")
+	ErrPoolName        = errors.New("a pool needs a name of 1 to 60 characters that no other pool of the board uses (Team is taken)")
+	ErrPoolMember      = errors.New("a pool member must be a member of the board")
+	ErrPoolAndAssignee = errors.New("a task has a pool or an assignee, never both")
+)
+
+// Pool is a named group of a board's agents.
+type Pool struct {
+	ID        int64    `db:"id" json:"id"`
+	Board     string   `db:"board_id" json:"board_id"`
+	Name      string   `db:"name" json:"name"`
+	Builtin   bool     `db:"builtin" json:"builtin"`
+	CreatedAt string   `db:"created_at" json:"created_at"`
+	Members   []string `db:"-" json:"members"` // subscriber ids
+}
+
+// ensurePoolsSchema adds the pool tables: additive, so a database from an earlier release upgrades with no pools (Team is made on first read).
+func (s *Store) ensurePoolsSchema(ctx context.Context) error {
+	for _, ddl := range []string{
+		`CREATE TABLE IF NOT EXISTS board_pools (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			board_id TEXT NOT NULL,
+			name TEXT NOT NULL,
+			builtin INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_board_pools_name ON board_pools(board_id, name COLLATE NOCASE)`,
+		`CREATE TABLE IF NOT EXISTS board_pool_members (
+			pool_id INTEGER NOT NULL,
+			subscriber_id TEXT NOT NULL,
+			PRIMARY KEY (pool_id, subscriber_id)
+		)`,
+		`CREATE TABLE IF NOT EXISTS board_task_pools (
+			task_id INTEGER PRIMARY KEY,
+			pool_id INTEGER NOT NULL
+		)`,
+		// Whoever sets an assignee, by any path (the claim, an edit, a review hand-off), takes the pool off the task.
+		`CREATE TRIGGER IF NOT EXISTS board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks
+			WHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to <> ''
+			BEGIN DELETE FROM board_task_pools WHERE task_id = NEW.id; END`,
+	} {
+		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func cleanPoolName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len([]rune(name)) > maxPoolName || strings.EqualFold(name, TeamPoolName) {
+		return "", ErrPoolName
+	}
+	return name, nil
+}
+
+// ensureTeamPool makes the board's built-in pool if it is not there yet.
+func (s *Store) ensureTeamPool(ctx context.Context, board string) error {
+	var n int
+	if err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM board_pools WHERE board_id = ? AND builtin = 1`, board); err != nil || n > 0 {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO board_pools(board_id, name, builtin, created_at) VALUES (?, ?, 1, ?)`, board, TeamPoolName, nowUTC())
+	return err
+}
+
+// ListPools lists a board's pools: Team first, then the others by name.
+func (s *Store) ListPools(ctx context.Context, board string) ([]Pool, error) {
+	if err := s.ensureTeamPool(ctx, board); err != nil {
+		return nil, err
+	}
+	var pools []Pool
+	if err := s.db.SelectContext(ctx, &pools, `SELECT id, board_id, name, builtin, created_at FROM board_pools WHERE board_id = ? ORDER BY builtin DESC, name COLLATE NOCASE`, board); err != nil {
+		return nil, err
+	}
+	for i := range pools {
+		if err := s.fillPoolMembers(ctx, &pools[i]); err != nil {
+			return nil, err
+		}
+	}
+	return pools, nil
+}
+
+// GetPool reads one pool of a board.
+func (s *Store) GetPool(ctx context.Context, board string, id int64) (*Pool, error) {
+	if err := s.ensureTeamPool(ctx, board); err != nil {
+		return nil, err
+	}
+	return s.getPool(ctx, s.db, board, id)
+}
+
+func (s *Store) getPool(ctx context.Context, q sqlx.QueryerContext, board string, id int64) (*Pool, error) {
+	var p Pool
+	err := sqlx.GetContext(ctx, q, &p, `SELECT id, board_id, name, builtin, created_at FROM board_pools WHERE id = ? AND board_id = ?`, id, board)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrPoolNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := s.fillPoolMembers(ctx, &p); err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func (s *Store) fillPoolMembers(ctx context.Context, p *Pool) error {
+	p.Members = []string{}
+	if p.Builtin {
+		subs, err := s.ListSubscribers(ctx, p.Board)
+		if err != nil {
+			return err
+		}
+		for _, sub := range subs {
+			if !isOrchestrator(sub.SubscriberID, sub.JobTitle, sub.CanPeek) {
+				p.Members = append(p.Members, sub.SubscriberID)
+			}
+		}
+		return nil
+	}
+	return s.db.SelectContext(ctx, &p.Members, `SELECT subscriber_id FROM board_pool_members WHERE pool_id = ? ORDER BY subscriber_id COLLATE NOCASE`, p.ID)
+}
+
+// CreatePool makes an empty pool.
+func (s *Store) CreatePool(ctx context.Context, board, name string) (*Pool, error) {
+	name, err := cleanPoolName(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureTeamPool(ctx, board); err != nil {
+		return nil, err
+	}
+	res, err := s.execEnsuringBoard(ctx, board, `INSERT INTO board_pools(board_id, name, builtin, created_at) VALUES (?, ?, 0, ?)`, board, name, nowUTC())
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return nil, ErrPoolName
+		}
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	return s.GetPool(ctx, board, id)
+}
+
+// RenamePool renames a pool; its members and tasks keep it.
+func (s *Store) RenamePool(ctx context.Context, board string, id int64, name string) error {
+	p, err := s.GetPool(ctx, board, id)
+	if err != nil {
+		return err
+	}
+	if p.Builtin {
+		return ErrPoolBuiltin
+	}
+	name, err = cleanPoolName(name)
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE board_pools SET name = ? WHERE id = ? AND board_id = ?`, name, id, board); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ErrPoolName
+		}
+		return err
+	}
+	return nil
+}
+
+// DeletePool deletes a pool, and takes it off its tasks.
+func (s *Store) DeletePool(ctx context.Context, board string, id int64) error {
+	p, err := s.GetPool(ctx, board, id)
+	if err != nil {
+		return err
+	}
+	if p.Builtin {
+		return ErrPoolBuiltin
+	}
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`DELETE FROM board_task_pools WHERE pool_id = ?`,
+		`DELETE FROM board_pool_members WHERE pool_id = ?`,
+		`DELETE FROM board_pools WHERE id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// AddPoolMember puts a member of the board in a pool, by its subscriber id; adding one that is there is a no-op.
+func (s *Store) AddPoolMember(ctx context.Context, board string, id int64, member string) error {
+	p, err := s.GetPool(ctx, board, id)
+	if err != nil {
+		return err
+	}
+	if p.Builtin {
+		return ErrPoolBuiltin
+	}
+	var canonical string
+	err = s.db.GetContext(ctx, &canonical, `SELECT subscriber_id FROM board_subscribers WHERE project = ? AND subscriber_id = ? COLLATE NOCASE ORDER BY is_active DESC LIMIT 1`, board, strings.TrimSpace(member))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrPoolMember
+	}
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT OR IGNORE INTO board_pool_members(pool_id, subscriber_id) VALUES (?, ?)`, id, canonical)
+	return err
+}
+
+// RemovePoolMember takes a member out of a pool; one that is not in it is a no-op.
+func (s *Store) RemovePoolMember(ctx context.Context, board string, id int64, member string) error {
+	p, err := s.GetPool(ctx, board, id)
+	if err != nil {
+		return err
+	}
+	if p.Builtin {
+		return ErrPoolBuiltin
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM board_pool_members WHERE pool_id = ? AND subscriber_id = ? COLLATE NOCASE`, id, strings.TrimSpace(member))
+	return err
+}
+
+// SetTaskPool gives a task to a pool (nil takes it off). A task with an assignee takes none.
+func (s *Store) SetTaskPool(ctx context.Context, board string, taskID int64, poolID *int64) error {
+	var assignee sql.NullString
+	if err := s.db.GetContext(ctx, &assignee, `SELECT assigned_to FROM board_tasks WHERE id = ? AND board_id = ?`, taskID, board); errors.Is(err, sql.ErrNoRows) {
+		return sql.ErrNoRows
+	} else if err != nil {
+		return err
+	}
+	if poolID == nil {
+		_, err := s.db.ExecContext(ctx, `DELETE FROM board_task_pools WHERE task_id = ?`, taskID)
+		return err
+	}
+	if _, err := s.GetPool(ctx, board, *poolID); err != nil {
+		return err
+	}
+	if assignee.Valid && assignee.String != "" {
+		return ErrPoolAndAssignee
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_task_pools(task_id, pool_id) VALUES (?, ?) ON CONFLICT(task_id) DO UPDATE SET pool_id = excluded.pool_id`, taskID, *poolID)
+	return err
+}
+
+// fillTaskPool sets a task's Pool and PoolID: none for a task with an assignee.
+func (s *Store) fillTaskPool(ctx context.Context, t *Task) {
+	t.Pool, t.PoolID = nil, nil
+	if t.AssignedTo != nil && *t.AssignedTo != "" {
+		return
+	}
+	var row struct {
+		ID   int64  `db:"id"`
+		Name string `db:"name"`
+	}
+	if err := s.reader().GetContext(ctx, &row, `SELECT p.id, p.name FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = ?`, t.ID); err != nil {
+		return
+	}
+	t.Pool, t.PoolID = &row.Name, &row.ID
+}

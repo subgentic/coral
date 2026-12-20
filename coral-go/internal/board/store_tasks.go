@@ -45,6 +45,7 @@ func (s *Store) getTaskByID(ctx context.Context, project string, taskID int64) (
 	if err := s.hydrateWorkflow(ctx, &t); err != nil {
 		return nil, err
 	}
+	s.fillTaskPool(ctx, &t)
 	t.TargetRelease, _ = s.TargetReleaseOf(ctx, project, taskID)
 	t.ShippedIn = s.ShippedOf(ctx, project, taskID)
 	if t.ShippedIn == "" {
@@ -93,6 +94,8 @@ type CreateTaskOpts struct {
 	MaxDepth  int
 	Draft     bool
 	Workflow  TaskWorkflow
+	// PoolID gives the new task to a pool of its board instead of an assignee (goal #474); with an assignee it is refused.
+	PoolID *int64
 	// GoalID links the new task to a goal of its board (#7087); a goal of another board or a closed one refuses the task. A retry of a task that has a goal, with none given, continues under it.
 	GoalID *int64
 	// reviewTask is set only by Coral's own review flow (review_flow.go) for a review task it makes: such a task is exempt from a board's require-a-goal rule (#7116). It is unexported on purpose: no
@@ -146,6 +149,14 @@ func (s *Store) CreateTaskWithOpts(ctx context.Context, project, title, body, pr
 	if len(assignedTo) > 0 && assignedTo[0] != "" {
 		assignPtr = &assignedTo[0]
 	}
+	if opts != nil && opts.PoolID != nil {
+		if assignPtr != nil {
+			return nil, ErrPoolAndAssignee
+		}
+		if _, err := s.GetPool(ctx, project, *opts.PoolID); err != nil {
+			return nil, err
+		}
+	}
 
 	initialStatus := "draft"
 
@@ -169,6 +180,12 @@ func (s *Store) CreateTaskWithOpts(ctx context.Context, project, title, body, pr
 		return nil, err
 	}
 	taskID, _ := result.LastInsertId()
+	if opts != nil && opts.PoolID != nil {
+		if err := s.SetTaskPool(ctx, project, taskID, opts.PoolID); err != nil {
+			_, _ = s.db.ExecContext(ctx, `DELETE FROM board_tasks WHERE id = ? AND board_id = ?`, taskID, project)
+			return nil, err
+		}
+	}
 	_ = s.NoteActor(ctx, project, ActorTaskCreate, strconv.FormatInt(taskID, 10), "", createdBy)                   // who made it, for the Inbox row (task #25367)
 	if err := noteStep(ctx, s.db, project, taskID, StepCreated, createdBy, ptr.Value(assignPtr), ""); err != nil { // who made it, and for whom (#25366)
 		return nil, err
