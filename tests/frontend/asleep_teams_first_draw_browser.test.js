@@ -14,6 +14,10 @@ const { alone } = require('./helpers/bundle_files'); // modules merged into one 
     const check = (ok, msg) => { if (!ok) found.push(msg); };
     try {
         await Page.enable();
+        // Both layouts must request the lazy module, including a URL loaded by
+        // the previous navigation. A cached response cannot exercise Fetch hold.
+        await client.Network.enable();
+        await client.Network.setCacheDisabled({ cacheDisabled: true });
         const views = [
             ['teams', 1280, 900, false, `[...document.querySelectorAll('#live-sessions-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '#live-sessions-list .desktop-team-row'],
             ['phone-teams', 390, 844, true, `[...document.querySelectorAll('#mobile-session-list .desktop-team-row .desktop-team-head strong')].map(e => e.textContent.trim())`, '#mobile-session-list .desktop-team-row'],

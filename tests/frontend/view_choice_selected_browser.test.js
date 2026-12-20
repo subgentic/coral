@@ -16,7 +16,7 @@ const BASE = require('./test_base').BASE;
   await Emulation.setTouchEmulationEnabled({enabled:true});
   for (const saved of ['agents','teams']) {
    await Page.navigate({url:BASE});await Page.loadEventFired();await install();await coralReady(ev);
-   await ev(`localStorage.setItem('coral-phone-agents-view',${JSON.stringify(saved)}); window.switchNavTab('agents'); true`);
+   await ev(`localStorage.setItem('coral-phone-agents-view',${JSON.stringify(saved)}); window.__coral._goHome(); true`);
    await waitFor(`document.querySelector('#mobile-session-list.desktop-teams-list') && document.querySelector('[data-phone-teams-new]')?.getClientRects().length`, 'shared phone home');
    for (const theme of ['dark','light']) {
     await setTheme(ev,theme);await ev(framesJs(3));

@@ -48,7 +48,7 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`T.state.selectedTeam === 'team-one'`, 'Open team page button opens team page');
                 assert.equal(await ev(`T.state.selectedTeam`), 'team-one', dev + ': Open team page button enters team-one');
                 assert.equal(await ev(`${chev}.getAttribute('aria-expanded')`), 'true', dev + ': Open team page does not collapse the group');
-                await ev(`window.exitTeamPage?.({ force: true }); true`);
+                await ev(`window.exitTeamPage?.({ force: true }); window.__coral._goHome(); true`);
 
                 await ev(`${chev}.click(); true`);
                 await waitFor(`${chev}.getAttribute('aria-expanded') === 'false'`, 'the chevron collapses it again');
