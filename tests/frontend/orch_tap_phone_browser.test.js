@@ -39,7 +39,7 @@ const { framesJs } = require('./helpers/wait');
         await ev(`try { localStorage.removeItem('coral-status-folded'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); localStorage.setItem('coral-show-model', 'false'); } catch (e) {} true`);
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'liveListLoaded');
         await scene();
-        if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+        if (mobile) await ev(`(async()=>{const base=window.__coralStatic||'/static/';const {importOnce}=await import(base+'import_once.js');await importOnce('./desktop_teams.js');await importOnce('./active_teams.js');await (await import(base+'mobile.js')).syncMobileAgentList();const b=document.querySelector('#mobile-session-list .desktop-team-fold[data-team="shop"]');if(b?.getAttribute('aria-expanded')==='false')b.click();return true;})()`);
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });

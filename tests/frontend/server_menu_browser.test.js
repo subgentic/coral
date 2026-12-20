@@ -199,7 +199,7 @@ const SERVERS = [
                 assert.equal(controls.note, '', 'online: no blocking reason');
                 for (const kind of ['agent', 'team', 'terminal']) {
                     await ev(`document.querySelector('#servers-tab-body [data-computer-start="${kind}"]').click(); true`);
-                    await waitFor(`getComputedStyle(document.getElementById('launch-modal')).display !== 'none'`, 'phone launch flow', 5000);
+                    await waitFor(`!!document.getElementById('launch-modal') && getComputedStyle(document.getElementById('launch-modal')).display !== 'none'`, 'phone launch flow', 5000);
                     assert.equal(await ev(`document.getElementById('launch-server').value`), id, 'phone: chosen computer is selected');
                     assert.ok(await ev(`getComputedStyle(document.getElementById('launch-step-${kind}')).display !== 'none'`), `phone: ${kind} step is shown`);
                     await closeFlows();
