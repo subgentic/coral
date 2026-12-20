@@ -226,6 +226,20 @@ func (s *Store) HasUnreadNonHealthMessage(ctx context.Context, project, subscrib
 	return s.hasUnreadSenderMessage(ctx, project, subscriberID, "Coral Health Monitor", true)
 }
 
+// HasUnreadCrossTeamMessage reports whether the subscriber has an eligible unread message
+// delivered from another board (external_json set). Used by burst coalescing (#28337) so
+// cross-team messages wake immediately.
+func (s *Store) HasUnreadCrossTeamMessage(ctx context.Context, project, subscriberID string) (bool, error) {
+	return s.hasUnreadMatchingMessage(ctx, project, subscriberID, "COALESCE(m.external_json,'') NOT IN ('','null')")
+}
+
+// HasUnreadAskOrOperatorMention reports whether the subscriber has an eligible unread --ask
+// message (recorded in board_asks) or a message mentioning @Operator. Used by burst coalescing
+// (#28337) so @Operator/--ask notices wake immediately.
+func (s *Store) HasUnreadAskOrOperatorMention(ctx context.Context, project, subscriberID string) (bool, error) {
+	return s.hasUnreadMatchingMessage(ctx, project, subscriberID, "(EXISTS (SELECT 1 FROM board_asks a WHERE a.project=m.project AND a.message_id=m.id) OR LOWER(m.content) LIKE '%@operator%')")
+}
+
 // unreadSenderWhere is the condition of an unread message from (or, excluded, not from) one sender: the board, newer than what was read, not the
 // reader's own, not the task queue's. With the sender as an equality, idx_board_messages_sender (project, subscriber_id, id) answers it with a seek (#5354).
 func unreadSenderWhere(excludeSender bool) string {
@@ -237,6 +251,14 @@ func unreadSenderWhere(excludeSender bool) string {
 }
 
 func (s *Store) hasUnreadSenderMessage(ctx context.Context, project, subscriberID, sender string, excludeSender bool) (bool, error) {
+	clause := "m.subscriber_id=?"
+	if excludeSender {
+		clause = "m.subscriber_id!=?"
+	}
+	return s.hasUnreadMatchingMessage(ctx, project, subscriberID, clause, sender)
+}
+
+func (s *Store) hasUnreadMatchingMessage(ctx context.Context, project, subscriberID, extraWhere string, extraArgs ...interface{}) (bool, error) {
 	var sub struct {
 		LastReadID  int64  `db:"last_read_id"`
 		JobTitle    string `db:"job_title"`
@@ -249,8 +271,8 @@ func (s *Store) hasUnreadSenderMessage(ctx context.Context, project, subscriberI
 	if sub.ReceiveMode == "none" {
 		return false, nil
 	}
-	args := []interface{}{project, sub.LastReadID, subscriberID, sender}
-	where := unreadSenderWhere(excludeSender)
+	args := append([]interface{}{project, sub.LastReadID, subscriberID}, extraArgs...)
+	where := "m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND " + extraWhere
 	if !isOrchestrator(subscriberID, sub.JobTitle, sub.CanPeek) { // the selection of a plain read: tagged messages, whatever the mode
 		args[1] = max(sub.LastReadID, s.unreadFloor(ctx, project)) // within the unread window (#3875)
 		id, err := s.confirmedMention(ctx, project, subscriberID, sub.JobTitle, where, args, args[1].(int64), false)

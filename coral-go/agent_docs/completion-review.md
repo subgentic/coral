@@ -9,7 +9,7 @@ coral-board task submit-review TASK_ID --reason "Completion needs review" \
   --artifacts candidate-manifest.json
 ```
 
-*(Include a test-result line in `--message`, or pass `--no-tests "reason"` when no tests apply.)*
+*(Include your commit SHA, summary, and test-result line in `--message` — use `--message -` to read from stdin or `--message-file <path>` for multi-line notes with backticks — or pass `--no-tests "reason"` when no tests apply. Do not post a separate duplicate board summary after submitting; Coral includes your summary in the `[Task #N in review]` notice and `task detail`. The same `--message -` / `--message-file <path>` flags work on `coral-board task complete`.)*
 
 The current owner or an active registered orchestrator can submit an in-progress
 task for review. Use named artifacts with inline content or durable URIs and

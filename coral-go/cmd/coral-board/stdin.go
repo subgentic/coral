@@ -114,6 +114,31 @@ func flagText(v, what string) string {
 	return v
 }
 
+// resolveMessageFlag resolves --message (including "-" for stdin) and --message-file
+// (path or "-" for stdin). Passing both is refused with exit 2 and sends nothing.
+func resolveMessageFlag(value, filePath, what string) string {
+	if value != "" && filePath != "" {
+		fmt.Fprintln(os.Stderr, "Error: give --message or --message-file, not both")
+		os.Exit(2)
+	}
+	if filePath != "" {
+		if filePath == "-" {
+			return stdinTextOrExit(what)
+		}
+		text, err := readFileText(filePath, what)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			var u errUsage
+			if errors.As(err, &u) {
+				os.Exit(2)
+			}
+			clierr.Exit1()
+		}
+		return text
+	}
+	return flagText(value, what)
+}
+
 // startsCommandSubstitution reports whether trimmed text starts with an unexpanded
 // shell command substitution ($(...) or `...`).
 func startsCommandSubstitution(text string) bool {
