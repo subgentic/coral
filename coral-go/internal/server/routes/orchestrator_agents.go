@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -46,8 +47,10 @@ func operatorWrites(w http.ResponseWriter, r *http.Request, what string) bool {
 }
 
 type orchGrantBody struct {
-	Enabled     bool `json:"enabled"`
-	StopEnabled bool `json:"stop_enabled"`
+	Enabled bool `json:"enabled"`
+	// AutoWakeOnAssign is a pointer so a client that does not know the setting keeps what is saved instead of turning it off (#28366).
+	AutoWakeOnAssign *bool `json:"auto_wake_on_assign"`
+	StopEnabled      bool  `json:"stop_enabled"`
 	// TeamsEnabled and MaxTeams (#27311): a save that leaves them out keeps what the team has (an older page or script does not know them).
 	TeamsEnabled *bool `json:"teams_enabled"`
 	MaxTeams     int   `json:"max_teams"`
@@ -107,6 +110,10 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	g := board.OrchGrant{Project: project, Enabled: body.Enabled, StopEnabled: body.StopEnabled, SeatSession: strings.TrimSpace(body.SeatSession), MaxPerHour: body.MaxPerHour, MaxLive: body.MaxLive, IdleMin: body.IdleMinutes}
+	g.AutoWakeOnAssign = cur.AutoWakeOnAssign
+	if body.AutoWakeOnAssign != nil {
+		g.AutoWakeOnAssign = *body.AutoWakeOnAssign
+	}
 	g.ResourcesEnabled = cur.ResourcesEnabled
 	if body.ResourcesEnabled != nil {
 		g.ResourcesEnabled = *body.ResourcesEnabled
@@ -164,7 +171,7 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	noteSettingsChange(h.bs, r, project, orchGrantShown(cur), orchGrantShown(g)) // what the Orchestrator is told changed (#13173)
-	if cur.Enabled != g.Enabled || cur.StopEnabled != g.StopEnabled || cur.ResourcesEnabled != g.ResourcesEnabled || cur.AutomationsEnabled != g.AutomationsEnabled || cur.AutomationsMax != g.AutomationsMax || cur.AutomationsMinIntervalMin != g.AutomationsMinIntervalMin || cur.AutomationsShellNeedsApproval != g.AutomationsShellNeedsApproval || cur.TeamsEnabled != g.TeamsEnabled || cur.MaxTeams != g.MaxTeams || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
+	if cur.Enabled != g.Enabled || cur.AutoWakeOnAssign != g.AutoWakeOnAssign || cur.StopEnabled != g.StopEnabled || cur.ResourcesEnabled != g.ResourcesEnabled || cur.AutomationsEnabled != g.AutomationsEnabled || cur.AutomationsMax != g.AutomationsMax || cur.AutomationsMinIntervalMin != g.AutomationsMinIntervalMin || cur.AutomationsShellNeedsApproval != g.AutomationsShellNeedsApproval || cur.TeamsEnabled != g.TeamsEnabled || cur.MaxTeams != g.MaxTeams || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
 		if id, err := h.bs.ReserveLifecycle(r.Context(), project, "grant", "Operator", h.orchGrantWords(r.Context(), g), nil); err == nil {
 			_ = h.bs.FinishLifecycle(r.Context(), id, "ok", "")
 		}
@@ -196,6 +203,9 @@ func (h *SessionsHandler) orchGrantWords(ctx context.Context, g board.OrchGrant)
 	words := "switch off"
 	if g.Enabled {
 		words = "switch on"
+	}
+	if !g.AutoWakeOnAssign {
+		words += ", auto-wake on assign off"
 	}
 	if g.StopEnabled {
 		words += ", stop on"
@@ -404,6 +414,71 @@ func (h *SessionsHandler) OrchestratorWake(w http.ResponseWriter, r *http.Reques
 	h.tellWoken(r.Context(), project, member)
 	h.kickWS()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "woke": who})
+}
+
+// AutoWakeAssigneeForTask wakes a sleeping board member when the board's Orchestrator seat assigns or reassigns a task to it (#28366).
+// It honors the same wake grant, seat, board-pause, archive, terminal, and cap checks as OrchestratorWake and never runs through Coral Hub.
+// Returns (cleanedName, true) only when this call woke the agent; fails closed so the task write still succeeds with its normal warning.
+func (h *SessionsHandler) AutoWakeAssigneeForTask(r *http.Request, project, assignee string) (string, bool) {
+	assignee = strings.TrimSpace(assignee)
+	if r == nil || h.bs == nil || h.ss == nil || project == "" || assignee == "" || board.IsOperatorName(assignee) {
+		return "", false
+	}
+	if cloud.Tunneled(r) {
+		return "", false
+	}
+	ctx := r.Context()
+	owner, ok := VerifiedSession(ctx)
+	if !ok {
+		return "", false
+	}
+	g, err := h.bs.GetOrchGrant(ctx, project)
+	if err != nil || !g.Enabled || !g.AutoWakeOnAssign || g.SeatSession == "" || owner.SessionID != g.SeatSession {
+		return "", false
+	}
+	seat, err := h.ss.GetLiveSession(ctx, owner.SessionID)
+	if err != nil || seat == nil || ptr.Value(seat.BoardName) != project || seat.IsArchived == 1 {
+		return "", false
+	}
+	if h.boardHandler != nil && h.boardHandler.IsPaused(project) {
+		return "", false
+	}
+	sub, err := h.bs.GetProjectSubscription(ctx, project, assignee)
+	if err != nil || sub == nil || sub.SessionName == "" {
+		return "", false
+	}
+	sid := naming.SessionIDFromName(sub.SessionName)
+	target, err := h.ss.GetLiveSession(ctx, sid)
+	if err != nil || target == nil || ptr.Value(target.BoardName) != project || target.SessionID == seat.SessionID || target.AgentType == at.Terminal || target.IsArchived == 1 || target.IsSleeping != 1 {
+		return "", false
+	}
+	mu, _ := autoWakeLocks.LoadOrStore(sid, &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	target, err = h.ss.GetLiveSession(ctx, sid)
+	if err != nil || target == nil || ptr.Value(target.BoardName) != project || target.IsArchived == 1 || target.IsSleeping != 1 {
+		return "", false
+	}
+	if reason := sleepReason(*target); reason != "" && reason != store.SleepReasonIdle && reason != store.SleepReasonCoralStopped {
+		return "", false
+	}
+	actor, who := h.orchActor(seat), orchName(sub.SubscriberID)
+	id, err := h.reserveForBoard(ctx, project, board.LifecycleWake, actor, who, g)
+	if err != nil {
+		return "", false
+	}
+	wctx, cancel := lifecycleCtx(ctx)
+	defer cancel()
+	if err := h.wakeExistingSession(wctx, target); err != nil {
+		slog.Warn("auto-wake on task assign failed", "board", project, "assignee", who, "error", err)
+		_ = h.bs.FinishLifecycle(ctx, id, "failed", "the wake failed")
+		return "", false
+	}
+	_ = h.bs.FinishLifecycle(ctx, id, "ok", "")
+	h.sayLifecycle(ctx, project, actor+" woke "+who)
+	h.tellWoken(ctx, project, sub.SubscriberID)
+	h.kickWS()
+	return who, true
 }
 
 // OrchestratorWakeNotice is the ONE line a woken agent is given by Coral, never any text of the caller's: a resumed agent re-ran its last step (a runaway test) twice, so it is told to read the board first.
@@ -860,7 +935,7 @@ func launcherWords(name string) string {
 
 // orchGrantShown is a grant as the settings notice compares it: its settings, not who set it or when.
 func orchGrantShown(g board.OrchGrant) map[string]any {
-	return map[string]any{"orchestrator_grant.enabled": g.Enabled, "orchestrator_grant.stop_enabled": g.StopEnabled, "orchestrator_grant.resources_enabled": g.ResourcesEnabled, "orchestrator_grant.automations_enabled": g.AutomationsEnabled, "orchestrator_grant.automations_max": g.AutomationsMax, "orchestrator_grant.automations_min_interval": g.AutomationsMinIntervalMin, "orchestrator_grant.automations_shell_needs_approval": g.AutomationsShellNeedsApproval, "orchestrator_grant.teams_enabled": g.TeamsEnabled, "orchestrator_grant.max_teams": g.MaxTeams, "orchestrator_grant.seat_session": g.SeatSession, "orchestrator_grant.max_per_hour": g.MaxPerHour, "orchestrator_grant.max_live": g.MaxLive, "orchestrator_grant.idle_minutes": g.IdleMin}
+	return map[string]any{"orchestrator_grant.enabled": g.Enabled, "orchestrator_grant.auto_wake_on_assign": g.AutoWakeOnAssign, "orchestrator_grant.stop_enabled": g.StopEnabled, "orchestrator_grant.resources_enabled": g.ResourcesEnabled, "orchestrator_grant.automations_enabled": g.AutomationsEnabled, "orchestrator_grant.automations_max": g.AutomationsMax, "orchestrator_grant.automations_min_interval": g.AutomationsMinIntervalMin, "orchestrator_grant.automations_shell_needs_approval": g.AutomationsShellNeedsApproval, "orchestrator_grant.teams_enabled": g.TeamsEnabled, "orchestrator_grant.max_teams": g.MaxTeams, "orchestrator_grant.seat_session": g.SeatSession, "orchestrator_grant.max_per_hour": g.MaxPerHour, "orchestrator_grant.max_live": g.MaxLive, "orchestrator_grant.idle_minutes": g.IdleMin}
 }
 
 // launchedByOperator says a launch is the Operator's own (#13891): a person at the dashboard, the command line or an API key, or the Coral Hub owner. Never an agent's token or session, and never a Hub

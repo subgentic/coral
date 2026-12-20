@@ -83,17 +83,17 @@ func (h *BoardHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		h.noteForcedAssignment(r, project, taskID, *edit.AssignedTo, edit.SubscriberID, forcedPast)
 	}
 	reassigned := edit.AssignedTo != nil
+	woke, warning := "", ""
+	if edit.AssignedTo != nil {
+		woke, warning = h.autoWakeOrWarning(r, project, task, *edit.AssignedTo)
+	}
 	h.goBG(func() {
 		h.announceTaskEdit(context.Background(), project, reassigned, before, task, prevStatus)
 		if task.Version > before.Version {
 			h.announceTaskTextEdit(context.Background(), project, edit.SubscriberID, before, task)
 		}
 	})
-	warning := ""
-	if edit.AssignedTo != nil {
-		warning = h.heldOrRestWarning(r.Context(), project, task, *edit.AssignedTo)
-	}
-	writeJSON(w, http.StatusOK, withWarning(task, warning))
+	writeJSON(w, http.StatusOK, withWarningOrWoke(task, warning, woke))
 }
 
 // taskEdit is an UpdateTask request: edits to a task's title, priority, assignee or blockers.
@@ -366,6 +366,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 	}
 	h.noteForcedAssignment(r, project, task.ID, body.Assignee, body.SubscriberID, forcedPast)
 	movedReview := task.Workflow.ReviewOf > 0 // a review moved to another reviewer (#14866)
+	woke, warning := h.autoWakeOrWarning(r, project, task, body.Assignee)
 	h.goBG(func() {
 		ctx := context.Background()
 		notification := h.buildAssignmentNotification(ctx, project, task, body.Assignee, true)
@@ -403,7 +404,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 			h.postNotice(ctx, t.BoardID, msg)
 		}
 	})
-	if movedReview && h.memberRest != nil {
+	if movedReview && woke == "" && h.memberRest != nil {
 		// A reviewer whose CLI has ended or whose terminal is gone gets the review when it is restarted: the person moving it is told, as a post to such an agent is (#14866).
 		if state := h.memberRest(r.Context(), project, body.Assignee); state != "" {
 			raw, _ := json.Marshal(task)
@@ -414,7 +415,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, withWarning(task, h.heldOrRestWarning(r.Context(), project, task, body.Assignee)))
+	writeJSON(w, http.StatusOK, withWarningOrWoke(task, warning, woke))
 }
 
 // PublishTask transitions a draft task to pending or blocked.

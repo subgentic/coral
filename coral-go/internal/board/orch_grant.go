@@ -49,9 +49,11 @@ const (
 
 // OrchGrant is a board's grant: off unless Enabled, and then only for SeatSession.
 type OrchGrant struct {
-	Project     string `json:"project"`
-	Enabled     bool   `json:"enabled"`
-	StopEnabled bool   `json:"stop_enabled"` // separate switch for stop, off by default (#17348)
+	Project string `json:"project"`
+	Enabled bool   `json:"enabled"`
+	// AutoWakeOnAssign wakes a sleeping assignee automatically when the Orchestrator seat assigns or reassigns a task to it (#28366). ON by default; counts only while Enabled is on.
+	AutoWakeOnAssign bool `json:"auto_wake_on_assign"`
+	StopEnabled      bool `json:"stop_enabled"` // separate switch for stop, off by default (#17348)
 	// TeamsEnabled is the switch for starting new teams (#27311): off by default, on upgrade and for every new team (no seed sets it), and only ever on while Enabled is on.
 	TeamsEnabled bool `json:"teams_enabled"`
 	MaxTeams     int  `json:"max_teams"` // teams started by this board and not archived at once, 1 to MaxOrchMaxTeams
@@ -77,7 +79,7 @@ type OrchGrant struct {
 var ErrOrchGrantInvalid = errors.New("the grant is not valid")
 
 func defaultOrchGrant(project string) OrchGrant {
-	return OrchGrant{Project: project, ResourcesEnabled: true, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin, MaxTeams: DefaultOrchMaxTeams,
+	return OrchGrant{Project: project, AutoWakeOnAssign: true, ResourcesEnabled: true, MaxPerHour: DefaultOrchMaxPerHour, MaxLive: DefaultOrchMaxLive, IdleMin: DefaultOrchIdleMin, MaxTeams: DefaultOrchMaxTeams,
 		AutomationsMax: DefaultAutomationsMax, AutomationsMinIntervalMin: DefaultAutomationsMinInterval, AutomationsShellNeedsApproval: true}
 }
 
@@ -146,6 +148,7 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 		`ALTER TABLE board_orch_grant ADD COLUMN automations_min_interval INTEGER NOT NULL DEFAULT 5`,
 		`ALTER TABLE board_orch_grant ADD COLUMN automations_shell_approval INTEGER NOT NULL DEFAULT 1`,
 		`ALTER TABLE board_orch_grant ADD COLUMN resources_enabled INTEGER NOT NULL DEFAULT 1`,
+		`ALTER TABLE board_orch_grant ADD COLUMN auto_wake_on_assign INTEGER NOT NULL DEFAULT 1`,
 	} {
 		if _, err := s.db.ExecContext(ctx, col); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			log.Printf("board: %s: %v", col, err)
@@ -160,6 +163,7 @@ func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, er
 	g := defaultOrchGrant(project)
 	var row struct {
 		Enabled            int    `db:"enabled"`
+		AutoWakeOnAssign   int    `db:"auto_wake_on_assign"`
 		StopEnabled        int    `db:"stop_enabled"`
 		TeamsEnabled       int    `db:"teams_enabled"`
 		MaxTeams           int    `db:"max_teams"`
@@ -175,7 +179,7 @@ func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, er
 		SetBy              string `db:"set_by"`
 		SetAt              string `db:"set_at"`
 	}
-	err := s.reader().GetContext(ctx, &row, `SELECT enabled, stop_enabled, teams_enabled, max_teams, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
+	err := s.reader().GetContext(ctx, &row, `SELECT enabled, auto_wake_on_assign, stop_enabled, teams_enabled, max_teams, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at FROM board_orch_grant WHERE project = ?`, project)
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, nil
 	}
@@ -187,7 +191,7 @@ func (s *Store) GetOrchGrant(ctx context.Context, project string) (OrchGrant, er
 		g.MaxTeams = DefaultOrchMaxTeams
 	}
 	g.AutomationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, g.AutomationsShellNeedsApproval = row.AutomationsEnabled != 0, row.AutoMax, row.AutoMinInterval, row.AutoShellApproval != 0
-	g.Enabled, g.StopEnabled, g.ResourcesEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.StopEnabled != 0, row.Resources != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
+	g.Enabled, g.AutoWakeOnAssign, g.StopEnabled, g.ResourcesEnabled, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, g.SetBy, g.SetAt = row.Enabled != 0, row.AutoWakeOnAssign != 0, row.StopEnabled != 0, row.Resources != 0, row.SeatSession, row.MaxPerHour, row.MaxLive, row.IdleMin, row.SetBy, row.SetAt
 	return g, nil
 }
 
@@ -213,6 +217,10 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	if g.Enabled {
 		enabled = 1
 	}
+	autoWakeOnAssign := 0
+	if g.AutoWakeOnAssign {
+		autoWakeOnAssign = 1
+	}
 	stopEnabled := 0
 	if g.StopEnabled {
 		stopEnabled = 1
@@ -233,9 +241,9 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	if g.AutomationsShellNeedsApproval {
 		shellApproval = 1
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, stop_enabled, teams_enabled, max_teams, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, stop_enabled = excluded.stop_enabled, teams_enabled = excluded.teams_enabled, max_teams = excluded.max_teams, automations_enabled = excluded.automations_enabled, automations_max = excluded.automations_max, automations_min_interval = excluded.automations_min_interval, automations_shell_approval = excluded.automations_shell_approval, resources_enabled = excluded.resources_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
-		g.Project, enabled, stopEnabled, teamsEnabled, g.MaxTeams, automationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, shellApproval, resources, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_grant (project, enabled, auto_wake_on_assign, stop_enabled, teams_enabled, max_teams, automations_enabled, automations_max, automations_min_interval, automations_shell_approval, resources_enabled, seat_session, max_per_hour, max_live, idle_min, set_by, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(project) DO UPDATE SET enabled = excluded.enabled, auto_wake_on_assign = excluded.auto_wake_on_assign, stop_enabled = excluded.stop_enabled, teams_enabled = excluded.teams_enabled, max_teams = excluded.max_teams, automations_enabled = excluded.automations_enabled, automations_max = excluded.automations_max, automations_min_interval = excluded.automations_min_interval, automations_shell_approval = excluded.automations_shell_approval, resources_enabled = excluded.resources_enabled, seat_session = excluded.seat_session, max_per_hour = excluded.max_per_hour, max_live = excluded.max_live, idle_min = excluded.idle_min, set_by = excluded.set_by, set_at = excluded.set_at`,
+		g.Project, enabled, autoWakeOnAssign, stopEnabled, teamsEnabled, g.MaxTeams, automationsEnabled, g.AutomationsMax, g.AutomationsMinIntervalMin, shellApproval, resources, g.SeatSession, g.MaxPerHour, g.MaxLive, g.IdleMin, by, nowUTC())
 	return err
 }
 

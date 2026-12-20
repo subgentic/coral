@@ -54,6 +54,8 @@ type boardHandlerBoard struct {
 
 	// operatorWaker wakes a sleeping agent, whoever put it to sleep, for the Operator's own answer to its question (#19901); an archived agent is not woken. nil: nothing is woken.
 	operatorWaker func(ctx context.Context, sessionID string) bool
+	// assignWaker wakes a sleeping assignee when the board's Orchestrator seat assigns or reassigns a task to it (#28366). nil: nothing is woken.
+	assignWaker func(r *http.Request, project, assignee string) (string, bool)
 	// sessionThinking returns the thinking level a board session is set to, "" when it has none or is not known (#8915).
 	sessionThinking func(ctx context.Context, sessionName string) string
 

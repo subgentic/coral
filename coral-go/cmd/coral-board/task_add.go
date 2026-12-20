@@ -228,6 +228,9 @@ func cmdTaskAdd(st *boardState, args []string) {
 		return
 	}
 	fmt.Printf("Created Task #%.0f: %s\n", id, title)
+	if woke, _ := task["woke"].(string); woke != "" {
+		fmt.Printf("  Woke %s for Task #%.0f.\n", clitext.Clean(woke), id)
+	}
 	if note, _ := task["warning"].(string); note != "" { // the assignee will not read it now (#17657): said at once, as a post to it is
 		fmt.Printf("  Note: %s\n", clitext.Clean(note))
 	}
