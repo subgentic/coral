@@ -23,7 +23,7 @@ const { BASE } = require('./test_base');
    // The manta uses the same mesh buffer but is wider than the agent sprites.
    if(image.width===280 && w<(this.canvas.width===390?180:375))
      window.__view.fish.push({x:x+w/2,y:y+h/2,w,alpha:this.globalAlpha,facing:this.getTransform().a});
-   window.__reefFrames++;
+   if(this.canvas.isConnected) window.__reefFrames++;
  }
  return draw.apply(this,args)
  };
@@ -289,6 +289,39 @@ const { BASE } = require('./test_base');
       'reduced motion snapshot',
       5000,
     );
+    const still = await ev(`${W}.__reefFrames`);
+    assert.ok(still > 0, 'still scene painted');
+    checkDepth(await ev(`${W}.__view`), 390);
+    await ev(framesJs(8, 1000));
+    assert.equal(await ev(`${W}.__reefFrames`), still, 'reduced motion has no continuous paints');
+    assert.equal(await ev(`${D}.getElementById('motion').hidden`), true);
+    // Pick by the painted label, independently of roster and depth order.
+    assert.ok(
+      await ev(`(()=>{
+      const d=${D}, w=${W}, canvas=d.getElementById('tank'), rect=canvas.getBoundingClientRect();
+      const chip=w.__view.chips.find(c=>c.text.startsWith('Builder'));
+      const pos={clientX:rect.left+(chip.x+chip.w/2)*rect.width/canvas.width,
+        clientY:rect.top+(chip.y+chip.h/2)*rect.height/canvas.height};
+      canvas.dispatchEvent(new w.PointerEvent('pointermove',pos));
+      if(!canvas.title.startsWith('Builder ·')) return false;
+      canvas.dispatchEvent(new w.MouseEvent('click',pos));
+      const picked=d.querySelector('[data-agent-name="Builder"]').getAttribute('aria-pressed');
+      canvas.dispatchEvent(new w.MouseEvent('click',pos));
+      return picked==='true' && w.__view.chips.length===12;
+    })()`),
+      'hover and click select the labeled agent, then return to the tank',
+    );
+    assert.ok(
+      await ev(
+        `(()=>{const d=${D},c=d.getElementById('tank'),before=c.toDataURL();d.getElementById('night').click();return before!==c.toDataURL()})()`,
+      ),
+      'still scene repaints on explicit lighting changes',
+    );
+    assert.equal(
+      await ev(`${D}.getElementById('play').disabled`),
+      true,
+      'reduced motion does not animate playback',
+    );
     // Advance a separate tank's clock without waiting through a complete swim.
     // Follow one named fish by matching its label to the depth-sorted draw.
     const route = await ev(`(async()=>{
@@ -370,39 +403,6 @@ const { BASE } = require('./test_base');
         }
       }
     }
-    const still = await ev(`${W}.__reefFrames`);
-    assert.ok(still > 0, 'still scene painted');
-    checkDepth(await ev(`${W}.__view`), 390);
-    await ev(framesJs(8, 1000));
-    assert.equal(await ev(`${W}.__reefFrames`), still, 'reduced motion has no continuous paints');
-    assert.equal(await ev(`${D}.getElementById('motion').hidden`), true);
-    // Pick by the painted label, independently of roster and depth order.
-    assert.ok(
-      await ev(`(()=>{
-      const d=${D}, w=${W}, canvas=d.getElementById('tank'), rect=canvas.getBoundingClientRect();
-      const chip=w.__view.chips.find(c=>c.text.startsWith('Builder'));
-      const pos={clientX:rect.left+(chip.x+chip.w/2)*rect.width/canvas.width,
-        clientY:rect.top+(chip.y+chip.h/2)*rect.height/canvas.height};
-      canvas.dispatchEvent(new w.PointerEvent('pointermove',pos));
-      if(!canvas.title.startsWith('Builder ·')) return false;
-      canvas.dispatchEvent(new w.MouseEvent('click',pos));
-      const picked=d.querySelector('[data-agent-name="Builder"]').getAttribute('aria-pressed');
-      canvas.dispatchEvent(new w.MouseEvent('click',pos));
-      return picked==='true' && w.__view.chips.length===12;
-    })()`),
-      'hover and click select the labeled agent, then return to the tank',
-    );
-    assert.ok(
-      await ev(
-        `(()=>{const d=${D},c=d.getElementById('tank'),before=c.toDataURL();d.getElementById('night').click();return before!==c.toDataURL()})()`,
-      ),
-      'still scene repaints on explicit lighting changes',
-    );
-    assert.equal(
-      await ev(`${D}.getElementById('play').disabled`),
-      true,
-      'reduced motion does not animate playback',
-    );
     assert.equal(
       await ev(
         `[...document.querySelectorAll('nav a,nav button,.nav-tab')].some(e=>e.textContent.trim()==='Reef')`,
