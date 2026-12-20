@@ -625,14 +625,19 @@ GET /api/board/{project}/status
 ```sh
 coral-board status
 coral-board status --board my-team
+coral-board status --active --compact
 # Available agent identities for assigning board tasks:
 coral-board status | jq '.agents[] | select(.available) | {subscriber_id, role}'
 ```
 
 The CLI prints JSON and defaults to the subscribed board/server. `--board`
-queries an explicit board on the configured server without joining it. Errors
-exit nonzero. Reading status does not mark messages read, claim, assign, or
-reserve tasks. The team-menu availability view uses this same endpoint.
+queries an explicit board on the configured server without joining it. On large
+teams, `--active` excludes sleeping, auto-asleep, and archived agents with 0
+open tasks, and `--compact` omits verbose fields (such as `working_mode` prose,
+empty `tasks` arrays, and redundant agent metadata) while keeping `name`,
+`availability`, `open_tasks`, `reason`, and any non-empty tasks. Errors exit
+nonzero. Reading status does not mark messages read, claim, assign, or reserve
+tasks. The team-menu availability view uses this same endpoint.
 
 Response fields:
 

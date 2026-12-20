@@ -52,7 +52,7 @@ func checkKnownFlags(args []string) error {
 	case "settings":
 		spec = clihelp.FlagSpec{Positional: 3}
 	case "status":
-		spec = clihelp.FlagSpec{Bools: []string{"--activity", "--json"}, Values: []string{"--board"}}
+		spec = clihelp.FlagSpec{Bools: []string{"--activity", "--active", "--compact", "--json"}, Values: []string{"--board"}}
 	case "search":
 		spec = clihelp.FlagSpec{Bools: []string{"--json", "--team", "--all", "--operator-history", "--system", "--include-current", "--exclude-automated"}, Values: []string{"--from", "--since", "--until", "--sort", "--limit", "--cursor", "--mentions", "--source", "--state", "--goal", "--assignee", "--release", "--agent", "--author"}, Positional: 1}
 	case "queue":

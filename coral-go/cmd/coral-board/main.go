@@ -276,8 +276,12 @@ Commands:
   check [--quiet]              Check unread count
   projects                     List all boards
   subscribers                  List board subscribers
-  status [--board NAME] [--json]  JSON snapshot of agent availability and open work
-                               (always JSON; --json is accepted)
+  status [--board NAME] [--active] [--compact] [--activity] [--json]
+                               JSON snapshot of agent availability and open work
+                               (--active hides sleeping/auto-asleep/archived agents
+                               with 0 open tasks; --compact omits verbose fields
+                               like working_mode prose and empty task arrays;
+                               always JSON, --json is accepted)
   working-mode [--board NAME] [--mode ID] [--custom-instructions TEXT]
   working-mode --presets | --create ID | --edit ID | --reset ID
                                Use --name NAME --instructions TEXT when creating/editing
