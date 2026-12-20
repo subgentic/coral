@@ -13,6 +13,7 @@ import { loadModals } from './lazy_panels.js';
 import { relaunchNarrowing } from './codex_mode.js';
 import { launchFlags } from './launch_flags.js';
 import { _getXtermModule } from './control_runtime.js';
+import { joinSessionOwnership } from './ownership.js';
 
 export function restartSession() {
     if (!state.currentSession || state.currentSession.type !== "live") {
@@ -182,7 +183,10 @@ async function runRestart(config) {
             state.currentSession.sleeping = false;
             applySleepingView(false);
             // Update state with the new session_id (tmux session was renamed)
-            if (result.session_id) moveRestarting(restartId, state.currentSession.session_id = result.session_id); // the restart is now the replacement session's
+            if (result.session_id) {
+                moveRestarting(restartId, state.currentSession.session_id = result.session_id); // the restart is now the replacement session's
+                joinSessionOwnership(state.currentSession.session_id); // move pane-resize ownership to the replacement session (#28382)
+            }
             if (config.agentType) state.currentSession.agent_type = config.agentType;
             // Restart renames the tmux session and returns its canonical name.
             // Keep the browser target aligned with the replacement session.
@@ -208,7 +212,7 @@ async function runRestart(config) {
             watchRestarted(xtermMod, newName, newSessionId, newAgentType, () => {
                 if (state.currentSession && state.currentSession.session_id === newSessionId) showChatView(); // the feed's replacement of the row may have selected it again, with the view the person had last (#10297)
                 // Chat view has no terminal socket to take over (#3719): the Terminal view attaches when it is shown.
-                if (state.currentSession && state.currentSession.session_id === newSessionId && effectiveLiveViewMode() === 'terminal') xtermMod.connectTerminalWs(state.currentSession.tmux_session || newName, newAgentType, newSessionId, currentServer());
+                if (state.currentSession && state.currentSession.session_id === newSessionId && effectiveLiveViewMode() === 'terminal') xtermMod.connectTerminalWs(state.currentSession.tmux_session || newName, newAgentType, newSessionId, sessionServer(state.currentSession));
             });
         }
     } catch (e) {

@@ -33,6 +33,7 @@ import { syncAutoAcceptHeader, noteAutoAcceptPauses } from './auto_accept.js';
 import { pruneTerminalGone, syncTerminalGoneHeader } from './terminal_gone.js';
 import { setText } from './dom_write.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { isRestarting } from './session_overlay.js';
 
 // Reconnect pacing for the live feed. A fixed 5 s retry made every open dashboard reconnect in the same second after
 // a hub restart or deploy, and kept retrying forever after the sign-in ended. Retries now back off exponentially
@@ -403,12 +404,19 @@ function _syncViewedSession(data) {
                 state.currentSession.name = s.name;
             }
             if (matchedById && s.tmux_session) state.currentSession.tmux_session = s.tmux_session;
+            let adoptedReplacement = false;
             if (!matchedById && !isPopout() && s.session_id && s.session_id !== state.currentSession.session_id) {
                 // Matched by name only — adopt new session_id
                 // (only safe when there's a single session with this name)
                 const sameNameCount = data.sessions.filter(x => x.name === state.currentSession.name && sessionServer(x) === sessionServer(state.currentSession)).length;
                 if (sameNameCount === 1) {
+                    const prevSid = state.currentSession.session_id;
                     state.currentSession.session_id = s.session_id;
+                    if (s.tmux_session) state.currentSession.tmux_session = s.tmux_session;
+                    if (s.agent_type) state.currentSession.agent_type = s.agent_type;
+                    // External restart (CLI / another tab): re-select below so ownership and Terminal WS
+                    // follow the replacement session. Dashboard-initiated restarts own their own flow (#28382).
+                    adoptedReplacement = !isRestarting(prevSid) && !isRestarting(s.session_id);
                 }
             }
             // Keep all identity inputs in sync so the header and command
@@ -456,7 +464,7 @@ function _syncViewedSession(data) {
             // wake): select it again so the terminal attaches or the
             // history takes over. The popout follows its own lifecycle.
             if (!isPopout()) {
-                if (!!s.sleeping !== !!state.currentSession.sleeping) {
+                if (adoptedReplacement || !!s.sleeping !== !!state.currentSession.sleeping) {
                     if (!isPhoneLayout() || document.body.classList.contains('live-session-active')) openLive(state.currentSession); // a phone re-selects only while the chat is the screen shown: a team Wake from its list does not open it (#17243)
                 } else if (s.sleeping) {
                     // The placeholder above was the awake one; archived may have changed.
