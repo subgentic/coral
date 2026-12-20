@@ -38,7 +38,7 @@ func taskReviewRequested(task map[string]any) bool {
 // retried through another endpoint or treated as accepted.
 func cmdTaskReview(st *boardState, args []string, action string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "Usage: coral-board task", action, "<id> --reason <reason> [--message <message>] [--artifacts manifest.json]")
+		fmt.Fprintln(os.Stderr, "Usage: coral-board task", action, "<id> [--reason <reason>] [--message <message> | --message-file <file>] [--artifacts manifest.json]")
 		clierr.Exit1()
 	}
 	id, err := strconv.ParseInt(args[0], 10, 64)
@@ -48,7 +48,8 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 	}
 	fs := flag.NewFlagSet(action, flag.ContinueOnError)
 	reason := fs.String("reason", "", "Reason review is needed or capacity is being released")
-	message := fs.String("message", "", "Candidate completion message")
+	message := fs.String("message", "", "Candidate completion message ('-' reads stdin)")
+	messageFile := fs.String("message-file", "", "Read candidate completion message from a UTF-8 file ('-' reads stdin)")
 	revision := fs.Int("revision", 0, "Expected task revision after amendments (submit-review)")
 	outcome := fs.String("outcome", "success", "Proposed outcome: success or failed")
 	manifest := fs.String("artifacts", "", "Candidate artifact manifest: "+artifactjson.FlagHelp)
@@ -61,10 +62,17 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 	noTests := fs.String("no-tests", "", "Why the note carries no test result, e.g. a docs-only change (submit-review)")
 	skipRules := fs.String("skip-test-rules", "", skipFlagHelp)
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
-	*message = flagText(*message, "completion message")
+	*message = resolveMessageFlag(*message, *messageFile, "completion message")
 	if strings.TrimSpace(*reason) == "" {
-		fmt.Fprintln(os.Stderr, "--reason is required")
-		clierr.Exit1()
+		if action == "submit-review" && strings.TrimSpace(*message) != "" {
+			*reason = "ready for review"
+		} else if action == "submit-review" {
+			fmt.Fprintln(os.Stderr, "--reason or --message is required")
+			clierr.Exit1()
+		} else {
+			fmt.Fprintln(os.Stderr, "--reason is required")
+			clierr.Exit1()
+		}
 	}
 	if action == "submit-review" && strings.TrimSpace(*noTests) == "" && !hasTestResult(*message+"\n"+*reason) {
 		fmt.Fprintln(os.Stderr, "paste the last line of the test run you did (npm test:cloud, go test, or the one browser suite) into the note; a docs-only change says why with --no-tests \"why\"")

@@ -97,7 +97,7 @@ func cmdTaskCurrent(st *boardState, asJSON bool, rules ...bool) {
 
 func cmdTaskComplete(st *boardState, args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "Usage: coral-board task complete <id> [--revision N] [--message \"note\"] [--output \"<name>=commit:<sha>\"]...")
+		fmt.Fprintln(os.Stderr, "Usage: coral-board task complete <id> [--revision N] [--message \"note\" | --message-file FILE] [--output \"<name>=commit:<sha>\"]...")
 		clierr.Exit1()
 	}
 
@@ -108,7 +108,8 @@ func cmdTaskComplete(st *boardState, args []string) {
 	}
 
 	fs := flag.NewFlagSet("task-complete", flag.ContinueOnError)
-	message := fs.String("message", "", "Completion message")
+	message := fs.String("message", "", "Completion message ('-' reads stdin)")
+	messageFile := fs.String("message-file", "", "Read completion message from a UTF-8 file ('-' reads stdin)")
 	outcome := fs.String("outcome", "success", "success or failed")
 	artifactsFile := fs.String("artifacts", "", "Manifest of named artifacts (name, uri or content, revision, digest; a single object is a list of one). "+artifactjson.FlagHelp)
 	var outputs outputFlag
@@ -118,7 +119,7 @@ func cmdTaskComplete(st *boardState, args []string) {
 	skipRules := fs.String("skip-test-rules", "", skipFlagHelp)
 	skipReview := fs.String("skip-review", "", `Complete a task whose result names code without a review, when the team requires one (review.required): the Operator's or an Orchestrator's call, with the reason, which is added to the note`)
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
-	*message = flagText(*message, "completion message")
+	*message = resolveMessageFlag(*message, *messageFile, "completion message")
 	if *outcome == "success" {
 		if title, tbody, code := taskTextOf(st.Project, taskID); code {
 			if line := refuseTestProblems("complete", closeFlakeProblems(title, tbody, *message, manifestNames(*artifactsFile)), *skipRules); line != "" {

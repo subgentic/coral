@@ -116,12 +116,12 @@ func (h *BoardHandler) SubmitCompletionReview(w http.ResponseWriter, r *http.Req
 			mentions = append(mentions, "@"+rv.Reviewer)
 		}
 		h.postWakingNotice(ctx, project, fmt.Sprintf("%s [Task #%d resubmitted for review, round %d] %s submitted %s again (candidate: %s; %s). Review it again: coral-board task detail %d, then coral-board task approve %d --round %d, or reject %d --round %d --note \"why\". @%s the same reviewers have it; change them with coral-board task review %d --to \"...\"",
-			strings.Join(mentions, " "), id, reopened.Round, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, task.Title)), h.noticeText(ctx, project, candidate), h.noticeText(ctx, project, body.Reason), id, id, reopened.Round, id, reopened.Round, orch, id))
+			strings.Join(mentions, " "), id, reopened.Round, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, task.Title)), h.noticeText(ctx, project, candidate), h.reviewNoticeDetail(ctx, project, body.Reason, body.Message), id, id, reopened.Round, id, reopened.Round, orch, id))
 	} else if h.autoDelegateReview(ctx, project, id, orch) { // #4175: Coral delegates to the named reviewers
-	} else if h.putReviewInPool(ctx, project, id, task.Title, author, areas, body.Reviewers, candidate, body.Reason) { // #8957: or the review waits in the board's pool for an agent that only reviews
+	} else if h.putReviewInPool(ctx, project, id, task.Title, author, areas, body.Reviewers, candidate, body.Reason, body.Message) { // #8957: or the review waits in the board's pool for an agent that only reviews
 	} else {
 		h.postNotice(ctx, project, fmt.Sprintf("@%s [Task #%d in review] %s submitted %s (candidate: %s; %s). Complete it with 'coral-board task complete %d', or delegate it: coral-board task review %d --to \"Security Reviewer,QA Engineer\"",
-			orch, id, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, task.Title)), h.noticeText(ctx, project, candidate), h.noticeText(ctx, project, body.Reason), id, id))
+			orch, id, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, task.Title)), h.noticeText(ctx, project, candidate), h.reviewNoticeDetail(ctx, project, body.Reason, body.Message), id, id))
 	}
 	h.nudgeNextTask(ctx, project, author)
 	if h.notifyFn != nil {
@@ -376,13 +376,28 @@ func (h *BoardHandler) submitNewRevisionInReview(w http.ResponseWriter, r *http.
 			mentions = append(mentions, "@"+rv.Reviewer)
 		}
 		h.postWakingNotice(ctx, project, fmt.Sprintf("%s [Task #%d has a new revision, round %d] %s sent %s while it was in review (candidate: %s; %s). The previous revision is superseded: read it again with coral-board task detail %d, then coral-board task approve %d --round %d, or reject %d --round %d --note \"why\". Your review task is the same one. @%s",
-			strings.Join(mentions, " "), id, reopened.Round, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, title)), h.noticeText(ctx, project, candidate), h.noticeText(ctx, project, reason), id, id, reopened.Round, id, reopened.Round, orch))
+			strings.Join(mentions, " "), id, reopened.Round, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, title)), h.noticeText(ctx, project, candidate), h.reviewNoticeDetail(ctx, project, reason, message), id, id, reopened.Round, id, reopened.Round, orch))
 	} else {
 		h.postNotice(ctx, project, fmt.Sprintf("@%s [Task #%d has a new revision] %s sent %s while it was in review (candidate: %s; %s). The previous revision is superseded.",
-			orch, id, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, title)), h.noticeText(ctx, project, candidate), h.noticeText(ctx, project, reason)))
+			orch, id, h.noticeText(ctx, project, author), quoteNotice(h.noticeText(ctx, project, title)), h.noticeText(ctx, project, candidate), h.reviewNoticeDetail(ctx, project, reason, message)))
 	}
 	if h.notifyFn != nil {
 		h.notifyFn(project)
 	}
 	writeTaskVetted(w, task, vetted)
+}
+
+// reviewNoticeDetail formats the author's review reason and candidate summary message
+// into a single-line, bystander-safe detail string for review notices (#28337).
+func (h *BoardHandler) reviewNoticeDetail(ctx context.Context, project, reason, message string) string {
+	r := strings.TrimSpace(reason)
+	m := strings.TrimSpace(message)
+	switch {
+	case m == "" || m == r:
+		return h.noticeText(ctx, project, r)
+	case r == "" || r == "ready for review":
+		return h.noticeText(ctx, project, oneLine(m, 400))
+	default:
+		return h.noticeText(ctx, project, r) + " — " + h.noticeText(ctx, project, oneLine(m, 400))
+	}
 }

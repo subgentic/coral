@@ -47,8 +47,8 @@ var boardAreas = []clihelp.Area{
 		Examples: []string{
 			`coral-board task add "Fix the login bug" --assignee "Backend Dev" --priority high --body "details"`,
 			`coral-board task claim                              # the next task assigned to you`,
-			`coral-board task complete 12 --message "what was done"`,
-			`coral-board task submit-review 12 --branch my-branch --reason "why" --message "last test line"   # code goes to review, not complete`,
+			`coral-board task complete 12 --message "what was done"    # or --message - / --message-file FILE`,
+			`coral-board task submit-review 12 --branch my-branch --message-file summary.md   # code goes to review, not complete; no duplicate board post needed`,
 			`coral-board goal list                              # the team's goals (goal show N, goal add)`,
 		},
 		Rules: []string{
