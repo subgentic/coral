@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
-const { framesJs } = require('./helpers/wait');
+const { framesJs, coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -19,12 +19,12 @@ const { framesJs } = require('./helpers/wait');
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [tag, w, h, mobile, list, header] of [['1280', 1280, 800, false, '#live-sessions-list', '.sidebar-header'], ['390', 390, 844, true, '#mobile-session-list', '.mobile-list-header']]) {
-            const rows = async () => { await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); await openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await waitFor(`document.querySelectorAll('${list} .session-group-item[data-session-id]').length >= 2`, `${tag}: the rows`, 6000); };
+            const rows = async () => { await ev(`(async () => { const feed = ${JSON.stringify(ROWS)}; window.__m.agents = {}; const originalEntry = window.__m.entry.bind(window.__m); window.__m.entry = a => ({ ...originalEntry(a), ...feed.find(s => s.session_id === a.session_id) }); for (const row of feed) window.__m.add(row.name, 'A', 1, { ...row, sleeping: false }); T.state.liveSessions = feed; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); await openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await waitFor(`document.querySelectorAll('${list} .session-group-item[data-session-id]').length >= 2`, `${tag}: the rows`, 6000); };
             const B = `(k => document.querySelector('${header} [data-display-input="' + k + '"]'))`; // page side
             const line = () => ev(`(() => { const row = id => document.querySelector('${list} .session-group-item[data-session-id="' + id + '"]'), t = row('t1')?.querySelector('.session-task-line'), link = t?.querySelector('.task-id-link'), cs = t && getComputedStyle(t);
                 return { on: !!t, link: link ? link.textContent : '', text: t ? t.textContent : '', one: !!t && cs.whiteSpace === 'nowrap' && cs.textOverflow === 'ellipsis' && t.scrollWidth > t.clientWidth && t.getBoundingClientRect().height < 24, other: !!row('t2')?.querySelector('.session-task-line') }; })()`);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`try { localStorage.removeItem('coral-show-task'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {} true`);
             await rows();
             console.log(`${tag}: Show task sits under Show summary and Show model, on for a fresh profile; unticked, no row has a task line, the Task box's neither`);
@@ -59,7 +59,7 @@ const { framesJs } = require('./helpers/wait');
             assert.deepEqual([hover.h, hover.task, hover.name], [rest.h, rest.task, rest.name], `${tag}: same place on a hover ` + JSON.stringify([rest, hover]));
             await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: h - 1 });
             console.log(`${tag}: the choice survives a reload`);
-            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await rows(); await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="t1"] .session-task-line')`, `${tag}: the task line after a reload`, 6000);
             assert.equal(await ev(`${B}('task').checked`), true, `${tag}: Show task stays ticked`);
             console.log(`${tag}: off again, no task line`);
