@@ -57,7 +57,17 @@ const load=c=>c.onTask?`${c.onTask} on a task`:c.working?`${c.working} working`:
 function pulse(t){if(!teamActivity)return 'Loading counts…';const c=teamActivity(t.agents),n=blocked(t.key);return [n?`${n} needs you`:'',load(c)].filter(Boolean).join(' · ')||(c.awake?'Idle':`${c.asleep} asleep`);}
 // Task #27802 (the Operator): the blue count is the agents on a task (the On a task box's number), not the ones working this second. Task #27667 (the approved Calm Tree list, A1): line 2 says only signals: N needs you (amber, unseen only, #27631) and M working (blue); with neither, Idle, or N asleep on an all-asleep team.
 function pulseHtml(t){if(!teamActivity)return esc(pulse(t));const c=teamActivity(t.agents),needs=blocked(t.key),seg=(cls,text)=>`<span class="${cls}">${text}</span>`,sep=' <span class="pt-sep" aria-hidden="true">·</span> ',parts=[needs?seg('pt-needs-inline',`${needs} needs you`):'',load(c)?seg('pt-working-count',load(c)):''].filter(Boolean);return parts.length?parts.join(sep):seg('pt-muted-seg',esc(pulse(t)));}
-function build(rows){teams=new Map();for(const s of rows.filter(s=>!s.archived&&!s.team_archived&&!(s.agent_type==='terminal'&&s.sleeping))){const key=sessionTeamKey(s);if(!key)continue;if(!teams.has(key))teams.set(key,{key,name:keyLabel(key),agents:[]});teams.get(key).agents.push(s);}for(const t of teams.values())t.lead=leadOf(t.agents,state.liveSessions.filter(s=>sessionTeamKey(s)===t.key));}
+function build(rows){teams=new Map();for(const s of rows.filter(s=>!s.archived&&!s.team_archived&&!(s.agent_type==='terminal'&&s.sleeping))){const key=sessionTeamKey(s);if(!key)continue;if(!teams.has(key))teams.set(key,{key,name:keyLabel(key),agents:[]});teams.get(key).agents.push(s);}
+    const phone=isPhoneLayout();
+    for(const t of teams.values()){
+        // Match the phone chat header: prefer a visible titled lead, then a
+        // sleeping titled lead, before falling back to the permission flag.
+        const shown=phone?t.agents.filter(s=>inView(s)||isSelectedAgent(s)):t.agents;
+        const all=state.liveSessions.filter(s=>sessionTeamKey(s)===t.key&&(!phone||(!s.archived&&!s.team_archived)));
+        t.lead=leadOf(shown,all);
+    }
+}
+const phoneLead=t=>s=>!!t.lead && s.session_id===t.lead.session_id;
 const TEAM_ICON='<svg class="desktop-team-glyph" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'; // the Teams glyph, the Operator's pick (Lucide "users": two head-and-shoulders, one behind the other): a team name carries it, a project folder has its own (task #27802)
 const OPEN_ICON='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>';
 // Task #27667 (Calm Tree A1): line 1 is the name and awake count (one button: it opens and closes the team's agents), the Open team page icon (the only way to the page from the header), then the menu and the chevron at the right; line 2 the signals. No dot, bar or tint on the row; no Team page link under the agents.
@@ -79,7 +89,10 @@ const isPinnedMember=s=>!s.archived&&!!pinsMod()?.isPinned(s);
 const isSelectedAgent=s=>!state.selectedTeam&&!state.atWelcome&&state.currentSession?.type==='live'&&state.currentSession.session_id===s.session_id&&sessionServer(state.currentSession)===sessionServer(s);
 function asleepFold(asleep,t){
     if(!asleep.length)return '';
-    const expanded=browserLocal.get(`coral-sleeping-expanded:${t.key}`)==='true',ordered=[...asleep.filter(orch),...asleep.filter(s=>!orch(s))];
+    // The phone roster promotes only the chosen lead. Several team members
+    // can have the orchestrator permission without being the lead.
+    const first=isPhoneLayout()?phoneLead(t):orch;
+    const expanded=browserLocal.get(`coral-sleeping-expanded:${t.key}`)==='true',ordered=[...asleep.filter(first),...asleep.filter(s=>!first(s))];
     // Keep sleeping-summary-row for arrow navigation, with the same heading as On a task / No task.
     const restarted=asleep.filter(s=>s.sleep_reason==='coral_stopped').length,reason=restarted?`, ${restarted===asleep.length?'all':restarted} after Coral restarted`:'',label=`Sleeping ${asleep.length}${reason} in ${t.name}`; // The compact heading keeps the restart explanation in its hover text and accessible name (#10057, #27886).
     return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
@@ -104,7 +117,7 @@ function teamRows(t){
     const needs=pinNeed.size?{...found,by:new Map([...found.by].filter(([s])=>!pinNeed.has(s))),n:found.n-[...pinNeed.values()].reduce((a,w)=>a+w.length,0)}:found;
     const all=_sortByOrder(t.agents).filter(s=>!needs.by.has(s)),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>{const h=_renderSessionItem(s,t.key,true,false,''),w=pinNeed.get(s);return w?needLine(h,w):h;},m=loadedModule('./status_groups.js');
     let html='';
-    if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
+    if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name,isPhoneLayout()?phoneLead(t):undefined):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
     else{const inViewVisible=visible.filter(inView),pinnedAsleep=visible.filter(s=>!inView(s));html+=openAsleep.map(renderRow).join('')+(inViewVisible.length?_renderAgentListWithSubgroups(inViewVisible,'',true,t.key):'')+pinnedAsleep.map(renderRow).join('');}
     const group=needsGroup(t,needs,renderNeed),at=html.search(/<li[^>]*class="status-sub/);
     if(group && at>=0) html=html.slice(0,at)+group+html.slice(at);
