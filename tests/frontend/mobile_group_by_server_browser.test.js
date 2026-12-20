@@ -10,6 +10,7 @@ const { connect } = require('./agent_view_harness');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
 
+    const guard = await require('./helpers/settings_guard').guardSettings();
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -72,5 +73,5 @@ const { connect } = require('./agent_view_harness');
         await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
         assert.equal(await ev(`document.querySelectorAll('#mobile-agent-list li.server-group-header').length`), 0, 'with one server a saved Computer preference makes no headers');
         console.log('PASS phone display menu: Teams ignores saved grouping, Show computer remains usable and the panel fits');
-    } finally { await client.close(); }
+    } finally { await guard.restore(); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

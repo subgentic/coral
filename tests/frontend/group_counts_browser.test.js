@@ -72,8 +72,14 @@ const { coralReady } = require('./helpers/wait');
             // grouped by server: each server's header carries its agents
             v = await run(3, [], true);
             const servers = Object.entries(v.heads).filter(([n]) => n.startsWith('server:'));
+            if (mobile) {
+                assert.equal(servers.length, 0, 'phone: saved Computer grouping cannot restore Computer headers');
+                assert.deepEqual([v.heads[team].count, v.heads[team].shown], ['3', true], 'phone: team count survives saved Computer grouping');
+                assert.equal(v.aRows, 3, 'phone: project agents survive saved Computer grouping');
+            } else {
             assert.ok(servers.length >= 2, `${dev}: two server groups (${Object.keys(v.heads)})`);
             assert.ok(servers.every(([, s]) => s.shown && /^\d+$/.test(s.count)), `${dev}: each server group header shows a count: ${JSON.stringify(servers)}`);
+            }
             await ev(`localStorage.removeItem('coral_collapsed_groups'); localStorage.removeItem('coral-group-by-server'); true`);
         }
         console.log('PASS group counts: collapsed folder shows N, follows start and stop, stays when expanded; teams and server groups too; sidebar and phone');

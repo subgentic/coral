@@ -21,6 +21,13 @@ async function openPhoneTeams(ev) {
             if (!b) break;
             b.click();
         }
+        // An expanded team can still summarize ready workers after a reload.
+        // Individual-card fixtures open that real disclosure as well.
+        for (let i = 0; i < 100; i++) {
+            const b = document.querySelector('#mobile-session-list [data-on-click="status-fold"][aria-expanded="false"]');
+            if (!b) break;
+            b.click();
+        }
         return true;
     })()`);
 }
