@@ -121,7 +121,7 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 			wt, _ := os.Getwd()
 			in := submitHookInput{TaskID: id, Head: h, Branch: strings.TrimSpace(*branch), Base: strings.TrimSpace(*base), Worktree: wt, Note: *message + "\n" + *reason}
 			taskText := func() (string, string) { title, tbody, _ := taskTextOf(st.Project, id); return title, tbody }
-			if line := refuseSubmitHook(submitHookProblems(in, taskText), *skipRules); line != "" {
+			if line := refuseSubmitHook(submitHookProblems(st.Project, in, taskText), *skipRules); line != "" {
 				body["message"] = body["message"].(string) + "\n" + line
 			}
 		}

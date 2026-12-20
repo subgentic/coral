@@ -111,6 +111,7 @@ GET /api/board/{project}/settings | board-claims
 GET /api/board/{project}/settings/log | board-claims +token-session | operator-only
 GET /api/board/{project}/spend | board-claims | operator-only
 GET /api/board/{project}/status | board-claims
+GET /api/board/{project}/submit-review-hook | board-claims
 GET /api/board/{project}/subscribers | board-claims
 GET /api/board/{project}/tasks | board-claims
 GET /api/board/{project}/tasks/{taskID} | board-claims
@@ -397,6 +398,7 @@ PUT /api/board/{project}/health/settings | board-claims +token-session
 PUT /api/board/{project}/orchestrator-grant | board-claims | operator-only
 PUT /api/board/{project}/review-size | board-claims +token-session
 PUT /api/board/{project}/settings | board-claims +token-session | operator-only
+PUT /api/board/{project}/submit-review-hook | board-claims | operator-only
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings | board-claims | operator-only
 PUT /api/board/{project}/tasks/{taskID}/goal | board-claims
 PUT /api/board/{project}/workers/{name} | board-claims | operator-only

@@ -775,8 +775,6 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Get("/api/system/codex-trust-hooks", s.cloudHandler.CodexTrustHooks)                    // #153
 	r.Put("/api/cloud/hub-require-trusted-device", s.cloudHandler.SetHubRequireTrustedDevice) // #21883: the person here only
 	r.Put("/api/system/codex-trust-hooks", s.cloudHandler.SetCodexTrustHooks)
-	r.Get("/api/system/submit-review-hook", s.cloudHandler.SubmitReviewHook)                                  // #28367: the command submit-review runs, read by the agent's command line
-	r.With(routes.RefuseSignInLink).Put("/api/system/submit-review-hook", s.cloudHandler.SetSubmitReviewHook) // #28367: the Operator on this computer only
 	// Coral Hub's relaunch into a staged update (#5280): 404 until the feature is switched on and the updater exists.
 	// Where the owner routes read the owner's label recorded at enrolment (#5307).
 	ownerCloud := store.NewCloudStore(s.db, store.NewRemoteServerStore(s.db, s.cfg.CoralDir()))

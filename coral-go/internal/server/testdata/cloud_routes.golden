@@ -173,6 +173,7 @@ GET /api/board/{project}/settings view
 GET /api/board/{project}/settings/log never
 GET /api/board/{project}/spend never
 GET /api/board/{project}/status view
+GET /api/board/{project}/submit-review-hook never
 GET /api/board/{project}/subscribers view
 GET /api/board/{project}/tasks view
 GET /api/board/{project}/tasks/{taskID} view
@@ -352,7 +353,6 @@ GET /api/system/privacy never
 GET /api/system/proof never
 GET /api/system/qr never
 GET /api/system/status never
-GET /api/system/submit-review-hook never
 GET /api/system/telemetry never
 GET /api/system/terminal-backend never
 GET /api/system/terminal-logs never
@@ -772,6 +772,7 @@ PUT /api/board/{project}/health/settings never
 PUT /api/board/{project}/orchestrator-grant launch
 PUT /api/board/{project}/review-size never
 PUT /api/board/{project}/settings launch
+PUT /api/board/{project}/submit-review-hook never
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings never
 PUT /api/board/{project}/tasks/{taskID}/goal interact
 PUT /api/board/{project}/workers/{name} never
@@ -819,7 +820,6 @@ PUT /api/system/database-security never
 PUT /api/system/hub-mode never
 PUT /api/system/hub-operator never
 PUT /api/system/identity-actor never
-PUT /api/system/submit-review-hook never
 PUT /api/system/terminal-backend never
 PUT /api/system/update/settings never
 PUT /api/team-members/{memberID}/search-access never

@@ -1,6 +1,6 @@
 #!/bin/sh
 # This repo's submit-review hook (task #28367). The Operator sets it with
-#   PUT /api/system/submit-review-hook {"command": "sh tools/submit-review-check.sh"}
+#   PUT /api/board/<team>/submit-review-hook {"command": "sh tools/submit-review-check.sh"}
 # coral-board runs it in the agent's worktree, with the task, head, base and note as JSON on stdin; a non-zero exit refuses the submit.
 # The rules are in coral-go/cmd/submit-review-check (the test audit's, #24938).
 set -e
