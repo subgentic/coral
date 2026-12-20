@@ -175,7 +175,7 @@ func TestAnAwayWaiterIsSkippedAndSaysSo(t *testing.T) {
 
 func TestAVetoedMemberSkipsAPoolWaiterAndTheStatusSaysWhy(t *testing.T) {
 	c := &clock{t: time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC)}
-	q, err := New(Config{Now: c.now, AgeStep: -1, Veto: func(m Resource) bool { return m.Key == "mac-heavy" }})
+	q, err := New(Config{Now: c.now, AgeStep: -1, Veto: func(m Resource, _ Entry) bool { return m.Key == "mac-heavy" }})
 	require.NoError(t, err)
 	require.NoError(t, q.Define(Resource{Key: "mac-heavy", Slots: 1, Machine: "mac"}))
 	require.NoError(t, q.Define(Resource{Key: "cdp-pool", Members: []string{"mac-heavy"}}))

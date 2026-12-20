@@ -13,8 +13,11 @@ import (
 // task #24197): an instruction that faded in a long run is corrected by Coral, not by a reminder. "" when there is nothing to say: the claim was granted, the hook's own, or no capable box is free. It names
 // resources only, never a command. The claim stays in line: this is a steer, not a refusal.
 func Steer(all []resourcequeue.Status, resource, agent string, granted bool, via string) string {
-	if granted || via == "hook" {
+	if granted {
 		return ""
+	}
+	if via == "hook" { // the hook's own claim is by the pool's own rules: no pool steer, but a queued worker is told an overflow box is free (task #28362)
+		return overflowSteer(all, resource, agent)
 	}
 	if s := poolSteer(all, resource, agent); s != "" {
 		return s
@@ -32,7 +35,7 @@ func overflowSteer(all []resourcequeue.Status, resource, agent string) string {
 	}
 	for _, o := range all {
 		free := o.Resource.Slots - len(o.Holders)
-		if o.Resource.Key == resource || free <= 0 || !o.Resource.MayClaim(agent) || len(o.Queue) > 0 || !slices.ContainsFunc(names, func(n string) bool { return containsString(o.Resource.OverflowFor, n) }) {
+		if o.Resource.Key == resource || o.Resource.Drained || free <= 0 || !o.Resource.MayClaim(agent) || len(o.Queue) > 0 || !slices.ContainsFunc(names, func(n string) bool { return containsString(o.Resource.OverflowFor, n) }) {
 			continue
 		}
 		return fmt.Sprintf("Coral: %s has a line, and %s is free (%d of %d slots). Coral does not send your run there: coral-board resource info %s says how to run on it by hand. Your place in %s is kept until you release it.",
@@ -56,7 +59,7 @@ func poolSteer(all []resourcequeue.Status, resource, agent string) string {
 		var open []string
 		for _, m := range p.Resource.Members {
 			ms, ok := by[m]
-			if !ok || m == resource || !ms.Resource.MayClaim(agent) || len(ms.Resource.Members) > 0 || len(ms.Holders) >= ms.Resource.Slots || !resourcequeue.Meets(ms.Resource.Facts, p.Resource.Needs) {
+			if !ok || m == resource || ms.Resource.Drained || !ms.Resource.MayClaim(agent) || len(ms.Resource.Members) > 0 || len(ms.Holders) >= ms.Resource.Slots || !resourcequeue.Meets(ms.Resource.Facts, p.Resource.Needs) {
 				continue
 			}
 			open = append(open, m)

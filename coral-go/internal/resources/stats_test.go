@@ -176,3 +176,16 @@ func TestMacMemoryAndUnknownMemory(t *testing.T) {
 	assert.True(t, (&StatsBoard{cache: map[string]Stats{"remote:mini": zero}}).Closed("mini", "remote"), "known zero is not unknown")
 	assert.Contains(t, statsScript, "vm_stat")
 }
+
+// Task #28362 (P2A): the memory floor depends on the pool and the claim: cdp-pool needs 4 GB free (Chrome), a claim may ask for more with --min-mem, and every other pool keeps 1 GB.
+func TestThePoolsMemoryFloorFollowsThePoolAndTheClaim(t *testing.T) {
+	assert.Equal(t, 1024, MinMemFloor("go-pool", 0))
+	assert.Equal(t, 1024, MinMemFloor("cloud-pool", 0))
+	assert.Equal(t, 4096, MinMemFloor("cdp-pool", 0), "a browser pool needs room for Chrome")
+	assert.Equal(t, 6000, MinMemFloor("go-pool", 6000), "a claim's --min-mem raises any pool's floor")
+	assert.Equal(t, 4096, MinMemFloor("cdp-pool", 2000), "a claim cannot lower a pool's own floor")
+	assert.Equal(t, 65536, MinMemFloor("go-pool", 1<<30), "an absurd ask is capped")
+	b := &StatsBoard{cache: map[string]Stats{"remote:mini": {State: "ok", MemoryKnown: true, MemAvailMB: 3000, DiskFreeGB: 50}}}
+	assert.False(t, b.ClosedBelow("mini", "remote", MinMemFloor("go-pool", 0)), "3 GB free is enough for go test")
+	assert.True(t, b.ClosedBelow("mini", "remote", MinMemFloor("cdp-pool", 0)), "3 GB free is not enough for Chrome")
+}

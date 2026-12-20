@@ -313,3 +313,16 @@ func TestACallTheCliRanDespiteTheRefusalDropsItsWaitingPlaceAtItsEnd(t *testing.
 	g.h.After("s-a", "call-2")
 	assert.Equal(t, []string{"Agent A"}, g.holders(), "a granted place is kept")
 }
+
+// Task #28362 (P3A): a command the hook holds on a busy resource is told when an overflow box is free, and only then.
+func TestAHeldCommandIsToldAnOverflowBoxIsFree(t *testing.T) {
+	g := newHookRig(t)
+	_, err := g.m.Claim(t.Context(), "mac-heavy", "Agent B", "explicit")
+	require.NoError(t, err)
+	msg := g.h.Before(t.Context(), "s-a", "s-a", "call-1", heavy)
+	assert.Contains(t, msg, "number 1 in line")
+	assert.NotContains(t, msg, "is free", "no overflow box: nothing more is said")
+
+	require.NoError(t, g.m.Queue().Define(resourcequeue.Resource{Key: "frontier", Slots: 1, MaxLease: 30 * time.Minute, OverflowFor: []string{"mac-heavy"}}))
+	assert.Contains(t, g.h.Before(t.Context(), "s-a", "s-a", "call-2", heavy), "frontier is free", "the retry names the free overflow box")
+}

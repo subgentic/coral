@@ -38,7 +38,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
   resource status <name> [--json]                 One resource, and your place
   resource status --mine                          Every line you are in and every slot you hold, or "You are in no line"
   resource info <name> [--json]                   What it is for: its description (what it runs, how to reach it, its rules) and the machine's stats now
-  resource claim <name> [--wait] [--timeout 30m] [--note "why"] [--run [--limit 2h] -- <command>]
+  resource claim <name> [--wait] [--timeout 30m] [--note "why"] [--min-mem MB] [--run [--limit 2h] -- <command>]
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
   resource release <name>                         Give the slot back, or leave the line
   resource renew <name>                           A full lease from now
@@ -511,6 +511,7 @@ func resourceClaim(rest []string) {
 	timeout := fs.Duration("timeout", 0, "give up waiting after this long (0: wait as long as it takes)")
 	note := fs.String("note", "", "why, for the others to read")
 	limit := fs.Duration("limit", 0, "with --run: stop the command after this long (default: its go test -timeout values plus 10m, else 2h; at most 2h)")
+	minMem := fs.Int("min-mem", 0, "take only a box with at least this much free memory, in MB (on top of the pool's own floor, task #28362)")
 	run := fs.Bool("run", false, "after the grant, run the command that follows -- where the resource says (here, or sent to its machine over ssh as heavy run does), keep the slot while it runs and give it back when it ends (#18488)")
 	clihelp.ParseFlags(fs, rest[1:], func() string { return resourceUsageText })
 	cmdArgs := fs.Args()
@@ -524,7 +525,7 @@ func resourceClaim(rest []string) {
 		return
 	}
 	me := resolveSubscriberID()
-	body := map[string]any{"subscriber_id": me, "note": flagText(*note, "note"), "parent_pid": os.Getppid()} // the shell that runs this command: a job in the background keeps the slot while it runs
+	body := map[string]any{"subscriber_id": me, "note": flagText(*note, "note"), "parent_pid": os.Getppid(), "min_mem_mb": *minMem} // the shell that runs this command: a job in the background keeps the slot while it runs
 	runID := ""
 	if *run {
 		runID = newRunID() // this run's own: a second run of the same agent on the resource shares the slot, and this one's end gives back only its share (#21790)

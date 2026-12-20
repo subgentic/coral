@@ -35,7 +35,9 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	stats := &resources.StatsBoard{}
 	s.resourceStats = stats
 	mgr, err := resources.Open(resources.Options{
-		Veto:        func(m resourcequeue.Resource) bool { return stats.Closed(m.Machine, m.Where) }, // a pool takes no new run on a box that is unreachable or out of memory or disk (#17586)
+		Veto: func(m resourcequeue.Resource, c resourcequeue.Entry) bool {
+			return stats.ClosedBelow(m.Machine, m.Where, resources.MinMemFloor(c.Resource, c.MinMemMB))
+		}, // a pool takes no new run on a box that is unreachable or out of memory or disk (#17586)
 		Path:        filepath.Join(s.cfg.CoralDir(), "resources.json"),
 		HistoryPath: filepath.Join(s.cfg.CoralDir(), "resource_history.db"), // the record of the queue's use (#13671): its own small file, so a file that fails loses analytics only
 		Priorities:  resources.BoardPriorities{Store: s.boardStore},

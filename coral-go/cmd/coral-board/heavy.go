@@ -26,7 +26,7 @@ import (
 	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
-const heavyUsageText = `Usage: coral-board heavy run [--pool heavy] [--timeout 90m] -- <command...>
+const heavyUsageText = `Usage: coral-board heavy run [--pool heavy] [--timeout 90m] [--min-mem MB] -- <command...>
 
 Runs a heavy command on whichever machine the pool gives you (this one or a remote machine of the pool); you never name the machine.
 It claims the pool (waiting in line if it is busy), runs the command there, streams its output, returns its exit
@@ -81,6 +81,7 @@ func cmdHeavy() {
 	fs := flag.NewFlagSet("heavy-run", flag.ContinueOnError)
 	pool := fs.String("pool", "heavy", "the pool to claim")
 	timeout := fs.Duration("timeout", 90*time.Minute, "stop the command after this long (at most 2h)")
+	minMem := fs.Int("min-mem", 0, "take only a box with at least this much free memory, in MB (on top of the pool's own floor)")
 	clihelp.ParseFlags(fs, args[1:], func() string { return heavyUsageText })
 	rest := fs.Args()
 	if len(rest) == 0 {
@@ -104,8 +105,9 @@ func cmdHeavy() {
 		_, _, _ = resourceCall("POST", "/"+*pool+"/release", map[string]any{"subscriber_id": me, "run_id": runID, "log": logPath})
 	}
 	var res struct {
-		Granted bool `json:"granted"`
-		Place   int  `json:"place"`
+		Granted bool   `json:"granted"`
+		Place   int    `json:"place"`
+		Steer   string `json:"steer"` // a wait while another box is free (task #28362)
 		Entry   struct {
 			Member     string                       `json:"member"`
 			Machine    string                       `json:"machine"`
@@ -115,18 +117,23 @@ func cmdHeavy() {
 		} `json:"entry"`
 	}
 	last := -1
+	steered := "" // the steer last printed: told again only when it changes
 	attempt := 0
 retry:
 	for {
-		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "pattern": pattern, "parent_pid": os.Getppid(), "run_id": runID, "run_pid": os.Getpid()})
+		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "pattern": pattern, "parent_pid": os.Getppid(), "run_id": runID, "run_pid": os.Getpid(), "min_mem_mb": *minMem})
 		if err != nil || (status != http.StatusOK && status != http.StatusAccepted) {
 			resourceFail("Could not claim "+*pool, err, status, data)
 			return
 		}
-		res.Granted, res.Place = false, 0
+		res.Granted, res.Place, res.Steer = false, 0, ""
 		_ = json.Unmarshal(data, &res)
 		if res.Granted {
 			break
+		}
+		if res.Steer != "" && res.Steer != steered { // another box is free while this one has a line: the agent is told, once (task #28362)
+			fmt.Println("[heavy] " + plainText(res.Steer))
+			steered = res.Steer
 		}
 		if res.Place != last {
 			fmt.Printf("[heavy] %s is busy: you are number %d in line.\n", *pool, res.Place)
