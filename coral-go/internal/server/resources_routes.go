@@ -131,13 +131,15 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	s.goBackground(func(ctx context.Context) { // every minute: each box's numbers are read in the background so a pool's veto always has them (#17586), and a page or a claim never waits on a first read
 		t := time.NewTicker(time.Minute)
 		defer t.Stop()
+		health := &resources.HostHealth{} // a machine that goes down, or a drained one that is back, is told once (task #28374)
 		for {
-			for _, st := range mgr.Queue().All() {
-				if ctx.Err() != nil {
-					return
-				}
-				if len(st.Resource.Members) == 0 && st.Resource.Where != "" {
-					stats.Get(st.Resource.Machine, st.Resource.Where)
+			if ctx.Err() != nil {
+				return
+			}
+			for _, hs := range resources.HostSamples(mgr.Queue().All(), stats.Get) {
+				if text := health.Observe(hs); text != "" {
+					slog.Info("[resource] machine health", "machine", hs.Machine, "text", text)
+					s.tellOrchestratorsQuietly(ctx, text)
 				}
 			}
 			select {
@@ -158,6 +160,27 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	h.Register(r)
 	qh := &routes.QueuesHandler{R: h, B: s.boardStore, M: mergesHandler(s), Spend: s.spendQueues} // the one read over resources and merges (#24836), apply/check from a definition (task #24849), and the spend queues (task #24844)
 	qh.Register(r)
+}
+
+// tellOrchestratorsQuietly posts text to every board with an Orchestrator, without a wake (skip_notify): a machine's health is low-priority news for whoever routes work (task #28374). A failed post
+// loses the notice only.
+func (s *Server) tellOrchestratorsQuietly(ctx context.Context, text string) {
+	projects, err := s.boardStore.ListProjects(ctx)
+	if err != nil {
+		return
+	}
+	for _, p := range projects {
+		subs, err := s.boardStore.ListSubscribers(ctx, p.Project)
+		if err != nil {
+			continue
+		}
+		for _, sub := range subs {
+			if sub.SubscriberID == "Orchestrator" {
+				_, _ = s.boardStore.PostSystemMessageSilent(ctx, p.Project, "Coral Queue", "@Orchestrator "+text, nil)
+				break
+			}
+		}
+	}
 }
 
 // agentStillOnABoard is the queue's "is this agent alive": it still has an active subscription on some board. An agent that was removed (or the Operator's name) loses its place; a database error keeps it, because
