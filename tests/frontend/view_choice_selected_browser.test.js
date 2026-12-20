@@ -12,12 +12,13 @@ const BASE = require('./test_base').BASE;
  try {
   await Page.enable();
   await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  await Page.addScriptToEvaluateOnNewDocument({source:require('./helpers/phone_agents_mode').SOURCE});
   await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});
   await Emulation.setTouchEmulationEnabled({enabled:true});
   for (const saved of ['agents','teams']) {
    await Page.navigate({url:BASE});await Page.loadEventFired();await install();await coralReady(ev);
-   await ev(`localStorage.setItem('coral-phone-agents-view',${JSON.stringify(saved)}); window.__coral._goHome(); true`);
-   await waitFor(`document.querySelector('#mobile-session-list.desktop-teams-list') && document.querySelector('[data-phone-teams-new]')?.getClientRects().length`, 'shared phone home');
+   await ev(`localStorage.setItem('coral-phone-agents-view',${JSON.stringify(saved)}); window.__m.add('Lead', 'L', 2, { sleeping:false, board_project:'choice-team', board_is_orchestrator:true }); window.__m.add('Solo', 'S', 2, { sleeping:false }); T.state.liveSessions=Object.values(window.__m.agents).map(a=>window.__m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); window.__coral._goHome(); true`);
+   await waitFor(`document.querySelector('#mobile-session-list.desktop-teams-list') && window.__phoneCreate()?.getClientRects().length`, 'shared phone home');
    for (const theme of ['dark','light']) {
     await setTheme(ev,theme);await ev(framesJs(3));
     assert.equal(await ev(`document.querySelectorAll('.phone-teams-toggle button, [data-on-click="phone-teams-mode"]').length`),0,`${saved}/${theme}: both mode controls are absent`);
@@ -27,7 +28,7 @@ const BASE = require('./test_base').BASE;
    await Emulation.setEmulatedMedia({features:[{name:'forced-colors',value:'active'}]});
    await ev(framesJs(3));
    assert.equal(await ev(`document.querySelectorAll('.phone-teams-toggle button, [data-on-click="phone-teams-mode"]').length`),0,`${saved}: forced colours cannot restore a mode switch`);
-   const focus = await ev(`(() => { const b=document.querySelector('[data-phone-teams-new]'); b.focus({focusVisible:true}); const r=b.getBoundingClientRect(),s=getComputedStyle(b); return {on:document.activeElement===b,visible:b.matches(':focus-visible'),w:r.width,h:r.height,outline:s.outlineStyle}; })()`);
+   const focus = await ev(`(() => { const b=window.__phoneCreate(); b.focus({focusVisible:true}); const r=b.getBoundingClientRect(),s=getComputedStyle(b); return {on:document.activeElement===b,visible:b.matches(':focus-visible'),w:r.width,h:r.height,outline:s.outlineStyle}; })()`);
    assert.ok(focus.on&&focus.visible&&focus.w>=44&&focus.h>=44&&focus.outline!=='none',JSON.stringify(focus));
    await shot(`view-choice-forced-focus-${saved}-390`);
    await Emulation.setEmulatedMedia({features:[]});

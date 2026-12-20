@@ -60,7 +60,7 @@ const { connect } = require('./agent_view_harness');
     await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
     assert.equal(await ev(`document.querySelectorAll('${root} .desktop-team-row').length`),2,'saved grouping preferences cannot flatten or remove Teams');
     assert.equal(await ev(`[...document.querySelectorAll('${root} fieldset[data-group-by]')].filter(e=>e.getClientRects().length).length`),0,'removed grouping pills remain absent across reload');
-    assert.equal(await ev(`document.querySelectorAll('${root} .session-group-item').length`),8,'all eight agent cards survive reload');
+    assert.equal(await ev(`document.querySelectorAll('${root} .session-group-item').length`),8,'all eight agent cards survive reload: '+JSON.stringify(await ev(`(()=>{const root=document.querySelector('#mobile-session-list');return {live:T.state.liveSessions.map(s=>[s.display_name,s.server,s.board_project]),folds:[...root.querySelectorAll('.desktop-team-fold')].map(b=>[b.dataset.team,b.getAttribute('aria-expanded')]),rows:[...root.querySelectorAll('.session-group-item')].map(r=>r.dataset.name),html:root.innerHTML}})()`)));
    }
 
   }
