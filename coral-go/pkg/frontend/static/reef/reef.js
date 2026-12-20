@@ -391,9 +391,11 @@ function seek(t) {
   panels();
 }
 async function read(path) {
+  const team = $('reef-team').value;
+  if (!team) throw Error('No teams on this computer.');
   const r = await serverFetch(
     'local',
-    '/api/board/' + encodeURIComponent($('reef-team').value) + '/reef' + path,
+    '/api/board/' + encodeURIComponent(team) + '/reef' + path,
   );
   if (!r.ok)
     throw Error(
@@ -437,8 +439,13 @@ async function history(from, to, version) {
 async function load() {
   seenEvents.clear();
   const version = ++generation;
-  busy = true;
   playing = false;
+  if (!$('reef-team').value) {
+    busy = false;
+    $('reef-status').textContent = 'No teams on this computer.';
+    return;
+  }
+  busy = true;
   $('reef-status').textContent = 'Reading the Reef…';
   try {
     windowRange();
@@ -476,7 +483,7 @@ async function load() {
 }
 var seenEvents = new Set();
 async function poll() {
-  if (mode !== 'live' || busy || document.hidden) return;
+  if (mode !== 'live' || busy || document.hidden || !$('reef-team').value) return;
   const version = generation;
   busy = true;
   try {
