@@ -17,6 +17,10 @@ import { visibleName } from './artifact_names.js';
 import { OWNER_LABEL_NOTE } from './owner_label.js'; // beside a thumbnail that cannot load because the computer has not confirmed its owner (#6108)
 
 
+// A shared picture's thumbnail once drawn, by its artifact (task #28192): a bubble built again for it (the Sending bubble, then the sent message the transcript brings) draws it from its first
+// frame, not as its name chip until it is fetched. A picture being sent is put here with its local preview, which is this map's from then on (send_acceptance.js keeps it to 32).
+export const thumbs = new Map();
+
 const THUMB_W = 160, THUMB_H = 120; // px, fixed: the chat does not reflow when the image arrives; the whole picture fits inside (object-fit: contain), a wide screenshot is not cropped to a strip (#10311)
 
 /** The thumbnail's markup for an attachment ({ref, file}): hidden until the image has loaded. */
@@ -30,9 +34,10 @@ export function thumbHtml(att) {
     const label = /^Pasted image\b/.test(label0) ? label0.charAt(0).toLowerCase() + label0.slice(1) : label0;
     // An artifact (an image pasted in the dashboard, #5284) is served by the artifact route, locally and through Coral Hub; its owner can remove the shared copy (on this computer only).
     // Named for what it does (it does not remove the attachment): the message keeps its image; the copy shared on Coral Hub and in this chat goes (#6137). Shown on hover or focus on a desktop; on a phone it is in the opened image's toolbar.
-    const unshare = artifact && !isCloud() ? `<button type="button" class="chat-attachment-unshare" data-on-click="chat-thumb-unshare" data-artifact="${escapeAttr(artifact)}" aria-label="Remove shared copy of ${escapeAttr(label)}" title="Remove shared copy" hidden><span class="material-icons" aria-hidden="true">delete</span></button>` : '';
+    const hit = thumbs.get(artifact), shown = hit ? '' : ' hidden';
+    const unshare = artifact && !isCloud() ? `<button type="button" class="chat-attachment-unshare" data-on-click="chat-thumb-unshare" data-artifact="${escapeAttr(artifact)}" aria-label="Remove shared copy of ${escapeAttr(label)}" title="Remove shared copy"${shown}><span class="material-icons" aria-hidden="true">delete</span></button>` : '';
     return `<button type="button" class="chat-attachment-thumb" data-on-click="chat-thumb-open" data-artifact="${escapeAttr(artifact)}" data-ref="${escapeAttr(ref)}" data-upload="${escapeAttr(artifact || ref ? '' : file)}" ` +
-        `aria-label="Open ${escapeAttr(label)}" hidden><img alt="${escapeAttr(file || label)}" width="${THUMB_W}" height="${THUMB_H}" decoding="async"></button>${unshare}`;
+        `aria-label="Open ${escapeAttr(label)}"${hit ? ' data-loaded="1"' : shown}><img alt="${escapeAttr(file || label)}" width="${THUMB_W}" height="${THUMB_H}" ${hit ? `src="${escapeAttr(hit)}"` : 'decoding="async"'}></button>${unshare}`;
 }
 
 // The images pasted in the dashboard (#5284): a chip with the file's name and a thumbnail from the artifact, which Coral Hub serves too; a link that is gone (removed, retention, the owner's switch)
@@ -103,6 +108,7 @@ function askRemoveSharedCopy(x, after) {
     showConfirmModal('Remove the shared copy?', 'The image is removed from this chat, and from Coral Hub unless the same image is still shared elsewhere. The agent keeps its own file.', async () => {
         const result = await removeSharedCopy(serverOf(), s.session_id, x.dataset.artifact).catch(() => null);
         if (result) {
+            thumbs.delete(x.dataset.artifact); // a bubble drawn later shows the chip, not the copy that is gone
             const thumb = x.previousElementSibling;
             if (thumb) thumb.hidden = true;
             x.hidden = true; // the chip with the file's name stays
