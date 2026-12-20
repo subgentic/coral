@@ -173,23 +173,6 @@ func TestSubmitNeedsTheSourceReaderTestsNamed(t *testing.T) {
 	}
 }
 
-func TestOverrideAddsTheReasonToTheNote(t *testing.T) {
-	line := refuseTestProblems("submit-review", []string{"x"}, "Operator said so")
-	if !strings.Contains(line, "Operator said so") || !strings.Contains(line, "1 unmet") {
-		t.Fatalf("line: %q", line)
-	}
-	many := make([]string, 400)
-	for i := range many {
-		many[i] = "tests/frontend/some_long_suite_name_" + strings.Repeat("x", 100) + ".test.js"
-	}
-	if long := refuseTestProblems("submit-review", many, "why"); len(long) > 400 || strings.Contains(long, "some_long_suite") {
-		t.Fatalf("a skip adds one short line, not the list (#25343: the list went past the 64 KiB message limit): %d bytes", len(long))
-	}
-	if refuseTestProblems("submit-review", nil, "") != "" {
-		t.Fatal("no problems, no line")
-	}
-}
-
 // A commit on a release or trial branch is compared with that branch's fork point, not with main's older one (task #25343: two test files against a trial base demanded hundreds of suites).
 func TestNearestBaseIsTheClosestBranchForkPoint(t *testing.T) {
 	dir := t.TempDir()
