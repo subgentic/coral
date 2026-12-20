@@ -130,6 +130,9 @@
     #mobile-session-list .desktop-team-agents .session-need-line { color: var(--warning-text); overflow-wrap: anywhere; }
     #mobile-session-list.desktop-teams-list .desktop-team-agents .session-group-item.list-row .session-dot.mk-idle { background: var(--text-muted); border: 3px solid var(--bg-secondary); }
     #mobile-session-list .desktop-team-agents .session-group-item.list-row .session-task-line { overflow-wrap: anywhere; white-space: normal; }
+    /* Keep Unpin beside the timestamp so the middle of the card opens chat. */
+    #mobile-session-list .desktop-team-agents .session-group-item .row-pin-action { margin-inline-start: auto; }
+    #mobile-session-list .desktop-team-agents .session-group-item.list-row .row-pin-action + .session-name-spacer { display: none; }
     #mobile-session-list .desktop-team-agents .row-pin-action .row-pin-mark { width: 16px; height: 16px; }
     #mobile-session-list .desktop-team-agents .task-id-link { color: var(--link-text); }
 }
