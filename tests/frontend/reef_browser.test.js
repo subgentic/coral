@@ -308,6 +308,11 @@ const { BASE } = require('./test_base');
     })()`);
     for (const { fish, chips } of route) {
       assert.ok(fish.facing > 0, 'turns without flipping the sprite across its vertical axis');
+      const chip = chips.find((c) => c.text.startsWith('Fish 0 '));
+      assert.ok(
+        Math.abs(chip.y - fish.y - (30 * fish.w) / 138) < 0.01,
+        'name stays attached through crossings',
+      );
       checkChips(chips, 390);
     }
     const span = (key) => {
