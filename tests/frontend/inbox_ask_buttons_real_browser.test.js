@@ -133,9 +133,14 @@ async function httpJson(method, path, body, headers = {}) {
             if (decision === 'Approve') { await key('Tab', true); assert.match(await ev(`document.activeElement.getAttribute('aria-label')`), /^Approve, sends Yes/, 'real Shift+Tab returns to Approve'); }
             await key('Enter');
             await waitFor(`!document.querySelector('dialog.inbox-ask-dialog[open]')`, 'Enter sends the decision and draft', 6000);
-            const sent = await httpJson('GET', '/api/board/' + B + '/messages?subscriber_id=Button%20Walker', undefined, tok);
             const expected = decision === 'Approve' ? 'Yes' : 'No';
-            const replies = sent.data.filter(m => m.subscriber_id === 'Operator' && m.content.startsWith('@Button Walker ' + expected));
+            let sent, replies; // the box closes when the reply starts out, not when the server has it: poll the board (bounded) for it (task #28163)
+            for (const end = Date.now() + 8000; ;) {
+                sent = await httpJson('GET', '/api/board/' + B + '/messages?subscriber_id=Button%20Walker', undefined, tok);
+                replies = sent.data.filter(m => m.subscriber_id === 'Operator' && m.content.startsWith('@Button Walker ' + expected));
+                if (replies.length || Date.now() > end) break;
+                await new Promise(r => setTimeout(r, 100)); // timer-ok: bounded poll of the server's board, not a UI wait
+            }
             assert.equal(replies.length, 1, 'one complete reply is delivered, not a button click that loses the draft: ' + JSON.stringify(sent.data));
             if (draft) assert.ok(replies[0].content.includes(draft), 'the complete typed draft is delivered');
             if (image) assert.match(replies[0].content, /coral:\/\/artifacts\/[a-f0-9]{64}/, 'the real uploaded image is included');

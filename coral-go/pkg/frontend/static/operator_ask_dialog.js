@@ -1,5 +1,5 @@
 const { captureRowReturn } = await importOnce('./row_focus_return.js');
-const { askInboxAction } = await importOnce('./inbox_action_feedback.js');
+const { askInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
 const { answerAsk } = await importOnce('./leave_at_once.js');
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
@@ -172,6 +172,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
                     if (sending || (binary && picturesBlocked())) return;
                     const feedback = askInboxAction(a, `Sending ${label}: ${markHidden(a.asker, { strict: true })}…`);
                     sending = true; err.textContent = ''; sync();
+                    await paintInboxAction(); // the pressed choice and the row's "Sending" paint first; closing the box and redrawing the list come after that frame (task #28163)
                     try {
                         const draft = replyText();
                         if (a.kind === 'agent') { await answer(() => replyToAsk(a, draft ? `${b.label}\n\n${draft}` : b.label)); showToast(`Sent: ${markHidden(b.label, { strict: true })}`); return; } // a single agent's choice answers with its label, through the same Answer route as typing it (#18668)
@@ -264,6 +265,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
         if (sending || picturesBlocked()) return;
         const feedback = askInboxAction(a, `Sending reply to ${markHidden(a.asker, { strict: true })}…`);
         sending = true; err.textContent = ''; sync();
+        await paintInboxAction(); // the disabled Send and the row's "Sending" paint first: closing the box, hiding the question and the list's two redraws ran before any frame, 100-200 ms on a slow machine (task #28163)
         try { const words = replyText(); await answer(() => replyToAsk(a, words)); showToast(`Reply sent to ${markHidden(a.asker, { strict: true })}`); } // the dialog closes: say it went (#15078)
         catch (e) { feedback.fail(e); err.textContent = e.message || 'Not sent.'; sending = false; sync(); box.focus(); } finally { feedback.done(); } // the text stays
     });
