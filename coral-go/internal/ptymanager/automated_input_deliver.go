@@ -60,6 +60,9 @@ func DeliverAutomated(ctx context.Context, in AutomatedInput) (Delivery, error) 
 	}
 	if in.Ready != nil {
 		if err := in.Ready(ctx); err != nil {
+			if errors.Is(err, ErrNotWanted) {
+				clearSkippedWhat(in.Name, in.What)
+			}
 			return Sent, err
 		}
 	}
@@ -128,6 +131,14 @@ func DeliverAutomated(ctx context.Context, in AutomatedInput) (Delivery, error) 
 		// Safety net for a box that cannot be read: the last text of the same words may still be in the editor, and nothing can say it was not. It is not pasted again (they pile up there, #11165): only its
 		// Enter is pressed, once, and the next send pastes. At most one copy is ever waiting.
 		if memo, ok := gate.typedFor(in.Name); ok && memo.blind && memo.text == squeeze(in.Text) && gate.now().Sub(memo.at) <= pasteLeftoverWindow {
+			if in.Ready != nil {
+				if err := in.Ready(ctx); err != nil {
+					if errors.Is(err, ErrNotWanted) {
+						clearSkippedWhat(in.Name, in.What)
+					}
+					return Sent, err
+				}
+			}
 			in.submitLeftoverAndSay(ctx)
 			clearSkipped(in.Name)
 			return Skipped, nil
@@ -138,6 +149,10 @@ func DeliverAutomated(ctx context.Context, in AutomatedInput) (Delivery, error) 
 		return Skipped, nil
 	}
 	enterWithheld, err := gate.typeNow(ctx, in)
+	if errors.Is(err, ErrNotWanted) {
+		clearSkippedWhat(in.Name, in.What)
+		return Sent, err
+	}
 	if errors.Is(err, errPromptBeforeText) {
 		noteSkipped(in, SkipPrompt)
 		return Skipped, nil
@@ -337,6 +352,14 @@ func (g *inputGate) typeNow(ctx context.Context, in AutomatedInput) (enterWithhe
 			}
 		}
 	}
+	if in.Ready != nil {
+		// Re-checked right before pasting or typing (#28326): the agent may have read its unread
+		// messages (or exited) while the screen look, leftover settle, or team spacing waited.
+		// Without this, the PromptSender path bypassed in.Send and pasted a stale unread nudge.
+		if err := in.Ready(ctx); err != nil {
+			return false, err
+		}
+	}
 	pctx := tmux.WithBeforeEnter(ctx, check)
 	if _, known := BracketedPasteHint(pctx); !known {
 		if enabled, known := BracketedPasteFromLog(naming.DefaultLogDir(), agentType, sessionID); known {
@@ -358,6 +381,9 @@ func (g *inputGate) typeNow(ctx context.Context, in AutomatedInput) (enterWithhe
 	if !paste {
 		g.noteTyped(in.Name, in.Text, false)
 		err = in.Send(pctx)
+		if errors.Is(err, ErrNotWanted) {
+			g.forgetTyped(in.Name)
+		}
 	}
 	if err == nil {
 		g.noteSubmitted(in.Name)

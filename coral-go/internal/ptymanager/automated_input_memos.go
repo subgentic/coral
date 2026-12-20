@@ -134,6 +134,20 @@ func clearSkipped(name string) {
 	skipped.Unlock()
 }
 
+// clearSkippedWhat deletes the session's skip memo only when it was for what (e.g. a
+// stale "board nudge" memo whose unread messages have since been read, #28326).
+func clearSkippedWhat(name, what string) {
+	if what == "" {
+		return
+	}
+	name = sessionOfTarget(name)
+	skipped.Lock()
+	if s, ok := skipped.m[name]; ok && s.What == what {
+		delete(skipped.m, name)
+	}
+	skipped.Unlock()
+}
+
 // SkippedAtPrompt returns, by session name, since when automated input to that session has not been typed because a prompt or menu is
 // open, for the health check's notice to the Operator (#4175 step 3). Only the time is given: nothing of the screen or of any text.
 func SkippedAtPrompt() map[string]time.Time {

@@ -23,6 +23,7 @@ import (
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/naming"
+	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/tracking"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -72,6 +73,7 @@ func (h *BoardHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, err.Error())
 		return
 	}
+	h.clearPendingBoardNudge(r.Context(), project, body.SubscriberID)
 	writeJSON(w, http.StatusOK, map[string]any{"skipped": skipped, "first_skipped_id": first, "last_skipped_id": last})
 }
 
@@ -708,7 +710,25 @@ func (h *BoardHandler) ReadMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.noteCommentReads(r.Context(), project, subscriberID, messages)
+	h.clearPendingBoardNudge(r.Context(), project, subscriberID)
 	writeJSON(w, http.StatusOK, emptyIfNil(messages))
+}
+
+// clearPendingBoardNudge drops any held board-nudge notice or stale skip memo for
+// subscriberID's session once its unread cursor on project is drained (#28326).
+func (h *BoardHandler) clearPendingBoardNudge(ctx context.Context, project, subscriberID string) {
+	if h.bs == nil || project == "" || subscriberID == "" {
+		return
+	}
+	sub, err := h.bs.GetProjectSubscription(ctx, project, subscriberID)
+	if err != nil || sub == nil || sub.SessionName == "" {
+		return
+	}
+	unread, err := h.bs.CheckUnread(ctx, project, sub.SubscriberID)
+	if err != nil || unread > 0 {
+		return
+	}
+	ptymanager.ClearBoardNudgePending(sub.SessionName)
 }
 
 // SetCommentReadStamp tells the board what to do with the messages a member's coral-board read returned: stamp the comments they delivered (the sessions handler owns the asks, #14130).
