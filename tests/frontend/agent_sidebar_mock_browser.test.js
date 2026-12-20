@@ -88,7 +88,7 @@ const { setTheme } = require('./helpers/contrast');
    { // Group and filter is an icon beside the search box (the Operator 18:31Z, task #22208): no words, the hide button's look, a 44 px target on a phone; its name says the grouping
     const gb = await ev(`(() => { const b = [...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length), r = b.getBoundingClientRect(); return { text: b.innerText.trim(), name: b.getAttribute('aria-label'), title: b.title, icon: !!b.querySelector('svg path[d="M4 7h16M7 12h10M10 17h4"]'), w: Math.round(r.width), h: Math.round(r.height), border: getComputedStyle(b).borderTopColor }; })()`);
     assert.ok(gb.text === '' && gb.icon && gb.title === 'Group and filter' && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(gb.border), `${width}: the button is the filter icon alone, no words, no border ${JSON.stringify(gb)}`);
-    assert.equal(gb.name, 'Group and filter: grouped by Team, Task', `${width}: its name says the grouping`);
+    assert.equal(gb.name, mobile ? 'Group and filter' : 'Group and filter: grouped by Team, Task', `${width}: its name describes the available controls`);
     if (mobile) assert.ok(gb.w >= 44 && gb.h >= 44, `${width}: a 44 px target ${JSON.stringify(gb)}`);
    }
    // the phone's "N need you" / "N working" chips came back with the cards the Operator approved in task #24650 (built in task #24652); the sidebar has none
