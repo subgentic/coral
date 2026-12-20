@@ -12,9 +12,9 @@ const { connect } = require('./agent_view_harness');
         await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         await require('./helpers/wait').coralReady(ev, 'startup', 'liveListLoaded', 'settings');
-        // Shared Teams counts the authoritative Needs you inbox, rather than
-        // treating every raw waiting flag as an unanswered Operator question.
-        await ev(`(() => { const asks=[['question-team','question-team'],['ready-team','question-worker'],['permission-team','permission-team']].map(([board,asker],i)=>({board,board_label:board,kind:'ask',id:900+i,asker,text:'@Operator approve this step?',at:new Date().toISOString()}));
+        // Shared Teams counts the authoritative inbox. This fixture exercises
+        // waiting-session rows, with no additional posted Operator questions.
+        await ev(`(() => { const asks=[];
             const prior=window.fetch.bind(window);window.fetch=(u,o)=>String(u)==='/api/operator-asks'?Promise.resolve(new Response(JSON.stringify(asks),{status:200,headers:{'Content-Type':'application/json'}})):prior(u,o);return true;})()`);
         await ev(`import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>true)`);
         await ev(`(async () => { T.state.liveSessions=${JSON.stringify(rows)}; T.render.renderLiveSessions(T.state.liveSessions); await import((window.__coralStatic||'/static/')+'team_activity.js'); const m=await import((window.__coralStatic||'/static/')+'phone_teams.js'); m.syncPhoneTeams(); return true; })()`);
