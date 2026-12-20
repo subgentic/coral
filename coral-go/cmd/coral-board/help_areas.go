@@ -14,7 +14,7 @@ var boardAreas = []clihelp.Area{
 			`coral-board post --reply-to 42 "Done, see the task"  # answers message 42 (closes a question asked of you)`,
 			`coral-board post - <<'EOF'                         # several lines or backticks: a quoted heredoc, EOF on its own line`,
 			`coral-board subscribers                            # who is on the board`,
-			`coral-board status                                 # JSON: who is available and the open work`,
+			`coral-board status [--active] [--compact]          # JSON: who is available and the open work`,
 		},
 		Rules: []string{
 			"A post that notifies nobody is refused: @Name, --to, or --task N.",

@@ -69,7 +69,7 @@ func TestReadRefusesBadNumbers(t *testing.T) {
 func TestCheckKnownFlagsAcceptsWhatTheCommandsTake(t *testing.T) {
 	for _, args := range [][]string{
 		{"read"}, {"read", "--all"}, {"read", "-a", "--json"}, {"read", "--id", "7"}, {"read", "--last=3"},
-		{"check", "--quiet"}, {"status"}, {"status", "--json"}, {"status", "--board", "team", "--activity"},
+		{"check", "--quiet"}, {"status"}, {"status", "--json"}, {"status", "--active"}, {"status", "--compact"}, {"status", "--active", "--compact", "--json"}, {"status", "--board", "team", "--activity"},
 		{"queue", "--json"}, {"task", "list"}, {"task", "list", "--json"}, {"task", "detail", "4", "--json"}, {"task", "detail"},
 		{"task", "add", "a title", "--body", "x"}, // not in the table: its own parser
 		{"post", "--broadcast", "--nope"},         // post's own check handles its text

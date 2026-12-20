@@ -293,7 +293,8 @@ definitions below are unchanged by this layout.
 
 `GET /api/board/{project}/status` returns a routing snapshot for a local
 team/board. Agents can read it with `coral-board status` (current board) or
-`coral-board status --board NAME`. The original
+`coral-board status --board NAME` (add `--active` to exclude sleeping/auto-asleep/archived
+agents with 0 open tasks, and `--compact` to omit verbose `working_mode` prose and empty task arrays). The original
 `GET /api/teams/detail/{name}/availability` remains a compatibility alias. Open **Team view** from the team's three-dot menu to view
 it, including task titles and unassigned work. Use **Refresh** for a new snapshot.
 
