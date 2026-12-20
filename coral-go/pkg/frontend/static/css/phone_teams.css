@@ -136,3 +136,5 @@
     #mobile-session-list .desktop-team-agents .row-pin-action .row-pin-mark { width: 16px; height: 16px; }
     #mobile-session-list .desktop-team-agents .task-id-link { color: var(--link-text); }
 }
+
+#mobile-session-list .phone-pin-mark { flex: none; pointer-events: none; color: var(--link-text); }

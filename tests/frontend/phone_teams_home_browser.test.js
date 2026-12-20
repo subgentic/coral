@@ -37,6 +37,21 @@ const {removeBoards}=require('./helpers/board_cleanup');
   await waitFor(list+".textContent.includes('Projects') && "+team+"?.innerText.includes('1 on a task')",'Teams and Projects',5000);
   await waitFor(team+".querySelector('.team-pins .row-pin-mark')?.getClientRects().length",'visible folded pin',5000);
   assert.equal(await ev(list+".innerText.match(/1 working/g)?.length"),1,'one working count for a working team without tasks');
+  const row=team+".querySelector('.session-group-item[data-pinned]')";
+  const checkPin=async()=>{
+   const geometry=await ev(`(()=>{
+    const card=${row}, mark=card.querySelector('.phone-pin-mark'), button=card.querySelector('.row-pin-action');
+    if (!mark || !button) return null;
+    const name=card.querySelector('.session-label').getBoundingClientRect(), icon=mark.getBoundingClientRect();
+    const action=button.getBoundingClientRect(), box=card.getBoundingClientRect();
+    return {gap:icon.left-name.right, visible:icon.width>0 && icon.height>0,
+     decorative:mark.getAttribute('aria-hidden')==='true' && !mark.closest('button') && !mark.hasAttribute('data-on-click') && getComputedStyle(mark).pointerEvents==='none',
+     separate:action.width>=44 && action.height>=44 && action.left>box.left+box.width/2 && action.left>=icon.right};
+   })()`);
+   assert.ok(geometry?.decorative && geometry.visible && geometry.gap>=0 && geometry.gap<=12 && geometry.separate,
+    'noninteractive pin by the name, separate Unpin to the right of center: '+JSON.stringify(geometry));
+  };
+  await checkPin();
   await shot('phone-teams-home-folded');
   await ev(team+".querySelector('.desktop-team-fold').click();true");
   await waitFor(team+".textContent.includes('Check release build')",'task title',5000);
@@ -49,9 +64,9 @@ const {removeBoards}=require('./helpers/board_cleanup');
    assert.equal(await ev(list+'.scrollWidth <= innerWidth'),true);
    const buttons=await ev("[..."+team+".querySelectorAll('.desktop-team-fold,.desktop-team-open-page,.sidebar-kebab-btn')].map(b=>[b.offsetWidth,b.offsetHeight])");
    assert.ok(buttons.length>=5&&buttons.every(([w,h])=>w>=44&&h>=44),JSON.stringify(buttons));
+   await checkPin();
    await shot('phone-teams-home-'+theme);
   }
-  const row=team+".querySelector('.session-group-item[data-pinned]')";
   await ev(row+".querySelector('.sidebar-kebab-btn').click();true");
   await waitFor(row+".querySelector('.sidebar-kebab-menu [data-on-click=agent-pin]')?.innerText.includes('Unpin')",'Unpin in agent menu',5000);
  }catch(e){console.error(await ev("document.querySelector('#mobile-session-list')?.innerText"));await shot('phone-teams-home-fail');throw e;}finally{await removeBoards(ev,[TEAM,'coral-windows-team']);await client.close();}
