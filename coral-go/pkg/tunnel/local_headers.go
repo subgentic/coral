@@ -51,6 +51,9 @@ var forwardRequestHeaders = map[string]bool{
 // chat post (#3377), and who acted when Coral Hub acts as the Operator (#3404).
 const HubUserHeader = "X-Coral-Hub-User"
 
+// liveSettingsPath is the one route outside a board's own that gets the Hub user header: the owner's change of Coral Live's switches.
+const liveSettingsPath = "/api/live/settings"
+
 // hubUserRoute is where the Coral Hub user header is forwarded: a board's own routes,
 // /api/board/{project}/... (#3404). It is dropped everywhere else, so no other handler
 // can ever see it.
@@ -63,6 +66,9 @@ var hubUserRoute = regexp.MustCompile(`^/api/board/[^/]+/.+$`)
 // own HubUser field, never from a header: see stampUploader.)
 func ForwardsHubUser(method, decodedPath string) bool {
 	if ForwardsIdempotencyKey(method, decodedPath) {
+		return true
+	}
+	if method == http.MethodPut && decodedPath == liveSettingsPath { // Coral Live's two switches (#28289): the Activity row and the notice here say which Hub account changed one
 		return true
 	}
 	if method == http.MethodGet || method == http.MethodHead {

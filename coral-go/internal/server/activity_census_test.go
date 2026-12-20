@@ -19,6 +19,7 @@ import (
 
 // activityByHandler: the handler writes the row itself (in the store transaction of the decision, after the post, or by asking the recorder), for a person only.
 var activityByHandler = map[string]string{
+	"PUT /api/live/settings":                                              "a Coral Live switch turned on or off (live_switch, #28289): the handler records who, which switch, old to new and from where",
 	"POST /api/board/{project}/asks/{messageID}/answer":                   "the typed Operator answer delegates to PostMessage, which records the answer",
 	"POST /api/sessions/live/{sessionID}/sleep":                           "one agent put to sleep (agent_sleep), after it happened (#16972)",
 	"POST /api/sessions/live/{sessionID}/wake":                            "one agent woken (agent_wake), after it worked (#16972)",

@@ -118,6 +118,8 @@ type Link struct {
 	Computer     string    `json:"computer"` // this computer's identity when the link was made or went live (design 14.6, answer 3)
 	// HubMade is true for a link this computer made on the Hub itself (a create with a new id): only such a link can be stopped on the Hub from here. A pasted Hub link is stopped from the Hub (task #25947).
 	HubMade bool `json:"hub_made,omitempty"`
+	// StartedBy is the label of the Hub account that started the link from the Hub (v2.2.0), "" for a link started here. It is untrusted text (closed charset, 40 characters): shown with textContent, never typed to an agent.
+	StartedBy string `json:"started_by,omitempty"`
 }
 
 // Clock is this computer's wall clock; tests set it.
@@ -752,6 +754,26 @@ func (m *Manager) Stop(id string) (Link, error) {
 	}
 	l.State, l.PausedReason = StateStopped, ""
 	return *l, m.saveLocked()
+}
+
+// StopWhere stops, at once, every link that is not already stopped and that match says yes to, and returns them as they were stopped. It is how a switch turned off ends the links it covers (v2.2.0): it tells the
+// Hub nothing, as Stop does, and a stopped link is never pushed again.
+func (m *Manager) StopWhere(match func(Link) bool) ([]Link, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Link
+	for _, id := range m.order {
+		l, ok := m.links[id]
+		if !ok || l.State == StateStopped || !match(*l) {
+			continue
+		}
+		l.State, l.PausedReason = StateStopped, ""
+		out = append(out, *l)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, m.saveLocked()
 }
 
 // HubReply applies the one thing a frame reply may carry that this side uses: a stop or pause only turns things off (design 1), and the last-viewed age is shown, never decided on.

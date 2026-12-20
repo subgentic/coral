@@ -240,6 +240,7 @@ GET /api/live/links never
 GET /api/live/links/stop-targets view
 GET /api/live/links/{id}/preview never
 GET /api/live/links/{id}/viewers never
+GET /api/live/settings view
 GET /api/member-grants never
 GET /api/merges view
 GET /api/merges/queues view
@@ -799,6 +800,7 @@ PUT /api/dropbox/filters never
 PUT /api/dropbox/offload never
 PUT /api/dropbox/retention never
 PUT /api/live/links/{id}/views never
+PUT /api/live/settings interact
 PUT /api/people/me/name interact
 PUT /api/people/{key}/name never
 PUT /api/queues/{name} never

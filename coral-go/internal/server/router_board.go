@@ -33,6 +33,22 @@ func (s *Server) registerBoard(r *chi.Mux, h *routeHandlers) {
 	s.registerBoardAPI(r, boardHandler, h.sess)
 	if s.liveHandler != nil { // Coral Live chat (#21094): how an agent's session is found and its chat read
 		s.liveHandler.SetChat(h.sess.LiveChat())
+		// the two switches (v2.2.0): kept in the settings, every change in the Operator's record, a change from the Hub shown here, and the signed-in Hub page its Off opens
+		s.liveHandler.SetSettingsStore(store.NewSessionStore(s.db))
+		s.liveHandler.SetActivity(s.boardStore.RecordActivity)
+		s.liveHandler.SetNotice(h.sess.LiveNotice())
+		s.liveHandler.SetHubPage(func(ctx context.Context) string {
+			ls, err := store.NewCloudStore(s.db, nil).ListLinks(ctx)
+			if err != nil {
+				return ""
+			}
+			for _, l := range ls {
+				if l.State == store.LinkStateActive && l.HubOrigin != "" {
+					return l.HubOrigin
+				}
+			}
+			return ""
+		})
 	}
 	s.registerOneShotTasks(r)
 }

@@ -30,7 +30,7 @@ var activityActionLabel = map[string]string{
 	"saved_add": "Saved a message", "saved_update": "Changed a saved message", "saved_remove": "Removed a saved message", "chat_flag": "Starred or archived a chat", "chat_send": "Sent words to an agent", "run_seen": "Opened or dismissed a failed run",
 	"agents_record": "Recorded for all agents", "keep_full_access": "Changed Full access on restart", "goal_create": "Created a goal", "goal_edit": "Changed a goal", "goal_driver": "Changed the driver of a goal", "goal_move": "Moved a goal to another team", "goal_request_accept": "Accepted a goal request",
 	"goal_request_decline": "Declined a goal request", "inbox_hide": "Dismissed a row in Needs you", "agent_sleep": "Put an agent to sleep", "agent_wake": "Woke an agent", "worktree_kept": "Kept a worktree", "setting_change": "Changed settings", "link_key_make": "Made a request key for a Hub", "link_key_revoke": "Revoked a request key for a Hub", "preview_trust": "Trusted a file to run scripts in its preview", "preview_untrust": "Turned scripts off in a file preview",
-	"hub_update_check": "Coral Hub checked for an update", "hub_update_relaunch": "Coral Hub relaunched into an update",
+	"live_switch": "Turned a Coral Live switch on or off", "hub_update_check": "Coral Hub checked for an update", "hub_update_relaunch": "Coral Hub relaunched into an update",
 }
 
 // activityDecisionLabel is DECISION_LABEL, and activityDecisionOf decisionOf: the decision a row records, in the Decision filter's terms.

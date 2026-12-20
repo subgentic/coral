@@ -54,9 +54,15 @@ type LiveHandler struct {
 	linkStopper live.LinkStopper // tells the Hub a link is stopped (task #25947)
 	keptMu      sync.Mutex
 	keptSt      *keptStore
-	cacheMu     sync.Mutex
-	cacheAt     time.Time
-	cacheActive map[string]bool
+	// the two switches (v2.2.0): where they are kept, the Operator's record, the notice here and the signed-in Hub page; setMu keeps a read-change-write of them one step.
+	settingsStore SettingsStore
+	activity      ActivityFunc
+	notice        func(ctx context.Context, title, message, linkLabel, linkURL string)
+	hubPage       func(ctx context.Context) string
+	setMu         sync.Mutex
+	cacheMu       sync.Mutex
+	cacheAt       time.Time
+	cacheActive   map[string]bool
 }
 
 // linkActiveTTL is how long the active Hub links are remembered. A paused or removed Hub link has no tunnel, so a push through it is refused by the transport anyway (cloud.Manager.Live): this only bounds how
@@ -690,6 +696,8 @@ func (lh *LiveHandler) Register(r chi.Router) {
 	r.Get("/api/live/links", lh.ListLinks)
 	r.Post("/api/live/links", lh.CreateLink)
 	r.Get("/api/live/links/stop-targets", lh.StopTargets)
+	r.Get("/api/live/settings", lh.GetSettings)
+	r.Put("/api/live/settings", lh.PutSettings)
 	r.Put("/api/live/links/{id}/views", lh.SetViews)
 	r.Get("/api/live/links/{id}/preview", lh.Preview)
 	r.Post("/api/live/links/{id}/go-live", lh.GoLive)

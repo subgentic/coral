@@ -312,6 +312,10 @@ var routeTable = cat(
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/live/links/{id}/stop")),
 	// the phone's list of which one-agent links it can Stop (#25896): id, team, agent_key and state only; the full link list stays on this computer.
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/live/links/stop-targets")),
+	// Coral Live from the Hub (v2.2.0, #28289): the two switches (allow_live_from_hub, allow_public) and when the Hub last turned the public one on. The OWNER's alone; the handler asks for the owner stamp again. A change
+	// starts no link, and the first public link waits after a Hub switch-on, here, on this computer's clock.
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/live/settings")),
+	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/live/settings")),
 	owner(OwnerRefuse, rules(http.MethodPatch, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),
 	owner(OwnerRefuse, rules(http.MethodDelete, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),
 	// Send comments (#21194): hands the owner's own words (redacted, quoted as data) to an agent as ONE message, so it is agent input: Launch, as a comment's send is, and the OWNER's alone.

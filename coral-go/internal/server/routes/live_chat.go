@@ -34,6 +34,20 @@ func (h *SessionsHandler) LiveChat() (live.SessionLookup, live.ChatReader) {
 	return lookup, h.chatReader()
 }
 
+// LiveNotice is how Coral Live tells the person at this computer that something changed (a switch turned on from the Hub): a warning toast, with a link only when it has one.
+func (h *SessionsHandler) LiveNotice() func(ctx context.Context, title, message, linkLabel, linkURL string) {
+	return func(_ context.Context, title, message, linkLabel, linkURL string) {
+		if h.notifications == nil {
+			return
+		}
+		n := Notification{Title: title, Message: message, Level: "warning"}
+		if linkURL != "" {
+			n.Link = &NotificationLink{Label: linkLabel, URL: linkURL}
+		}
+		h.notifications.Push(n)
+	}
+}
+
 type liveChatEntry struct {
 	at   time.Time
 	rows []live.ChatRow

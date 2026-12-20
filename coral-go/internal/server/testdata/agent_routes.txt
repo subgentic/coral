@@ -850,6 +850,8 @@ b GET /api/live/links/{id}/viewers
 b POST /api/live/links/{id}/viewers
 b POST /api/live/links/{id}/viewers/forget
 b POST /api/live/links/{id}/viewers/{vid}/remove
+b GET /api/live/settings
+b PUT /api/live/settings
 
 a GET /api/board/{project}/workers
 a GET /api/board/{project}/workers/{name}

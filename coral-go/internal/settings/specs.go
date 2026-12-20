@@ -33,6 +33,11 @@ const (
 	TerminalDefaultNotice    = "terminal_default_notice"
 	HubMode                  = "hub_mode"
 	HubOperatorDisabled      = "hub_operator_disabled"
+	LiveFromHub              = "allow_live_from_hub"     // Coral Live: the Hub's owner may start a link here (v2.2.0); off until a person turns it on
+	LivePublic               = "allow_public"            // Coral Live: a link may be public, with its chat (v2.2.0); off until a person turns it on
+	LivePublicHubOnAt        = "allow_public_hub_on_at"  // when allow_public was last turned ON from the Hub (RFC 3339): the first public link waits after it, here, on this clock
+	LiveFromHubSrc           = "allow_live_from_hub_src" // who last changed the switch: "here" or "hub:<label>"
+	LivePublicSrc            = "allow_public_src"        // the same for allow_public
 	HubRedactTokens          = "hub_redact_tokens"
 	CloudAllowHubAutoAccept  = "cloud_allow_hub_auto_accept"
 	HubRelaunchUpdates       = "hub_relaunch_updates"
@@ -275,6 +280,11 @@ func init() {
 	// Set only with their own routes.
 	register(Spec{Key: TerminalBackend, Kind: KindEnum, Values: []string{"pty", "tmux"}, Class: ClassOwnRoute, Apply: ApplyRestart, Doc: "Terminal backend."})
 	ownRoute(HubOperatorDisabled, KindBool, "false", "The Hub may not act as the Operator.")
+	ownRoute(LiveFromHub, KindBool, "false", "Coral Live: the Hub's owner may start a live link from the Hub. Off unless a person turned it on; only its own route (PUT /api/live/settings) changes it.")
+	ownRoute(LivePublic, KindBool, "false", "Coral Live: a link may be public, and show the agent's chat. Off unless a person turned it on; only its own route (PUT /api/live/settings) changes it.")
+	coral(LivePublicHubOnAt, "When allow_public was last turned on from the Hub (RFC 3339): the first public link waits after it. Coral's own bookkeeping.")
+	coral(LiveFromHubSrc, "Who last changed allow_live_from_hub: here, or hub: and the account's label. Coral's own bookkeeping.")
+	coral(LivePublicSrc, "Who last changed allow_public: here, or hub: and the account's label. Coral's own bookkeeping.")
 	ownRoute(HubMode, KindBool, "false", "Coral is a Coral Hub's server.")
 	optIn(HubMode)
 	register(Spec{Key: IdentityActor, Kind: KindEnum, Values: []string{"log", "enforce"}, Default: "log", Class: ClassOwnRoute, Apply: ApplyLive, Doc: "Whether the actor header is enforced."})
