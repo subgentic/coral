@@ -15,6 +15,8 @@ export async function showReef() {
         new MutationObserver(() => { const doc = host.querySelector('iframe')?.contentDocument; if (doc?.documentElement) doc.documentElement.dataset.theme = document.documentElement.dataset.theme || 'dark'; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     }
     const frame = document.createElement('iframe'); frame.setAttribute('aria-label', 'The Reef');
-    frame.src = new URL('./reef/index.html', import.meta.url).href + '?' + new URLSearchParams({ board: state.selectedTeam || '', theme: document.documentElement.dataset.theme || 'dark' });
+    const url = new URL('./reef/index.html', import.meta.url);
+    url.pathname = url.pathname.replace(/^\/static\/bb\//, '/static/b/');
+    frame.src = url.href + '?' + new URLSearchParams({ board: state.selectedTeam || '', theme: document.documentElement.dataset.theme || 'dark' });
     host.replaceChildren(frame); showView('reef-view');
 }
