@@ -276,6 +276,30 @@ const { BASE } = require('./test_base');
       'reduced motion snapshot',
       5000,
     );
+    // Advance a separate tank's clock without waiting through a complete swim.
+    // Follow one named fish by matching its label to the depth-sorted draw.
+    const route = await ev(`(async()=>{
+      const w=${W}, {reef}=await import(new URL('scene.js',w.location.href));
+      const canvas=w.document.createElement('canvas');
+      canvas.id='tank';
+      const saved=w.__view, tank=reef(canvas,true,()=>{});
+      tank.setTeam(Array.from({length:12},(_,i)=>({id:i,name:'Fish '+i,state:'idle'})));
+      const points=[];
+      for(let t=0;t<=72;t+=2){
+        tank.render(t,false,false);
+        const {chips,fish}=w.__view;
+        points.push(fish[chips.findIndex(c=>c.text.startsWith('Fish 0 '))]);
+      }
+      w.__view=saved;
+      return points;
+    })()`);
+    const span = (key) => {
+      const values = route.map((f) => f[key]);
+      return Math.max(...values) - Math.min(...values);
+    };
+    assert.ok(span('x') > 390 * 0.68, 'crosses most of a full phone tank');
+    assert.ok(span('y') > 650 * 0.6, 'visits surface and deep water');
+    assert.ok(span('w') > 100, 'moves between distant and close planes');
     const still = await ev(`${W}.__reefFrames`);
     assert.ok(still > 0, 'still scene painted');
     checkDepth(await ev(`${W}.__view`), 390);
