@@ -117,14 +117,12 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 		}
 		if h != "" {
 			body["head"] = h
-			text := func() string { title, tbody, _ := taskTextOf(st.Project, id); return title + "\n" + tbody }
-			problems, deferred := submitTestChecks("", h, strings.TrimSpace(*base), *message+"\n"+*reason, text, manifestNames(*manifest))
 			body["message"] = *message
-			if line := refuseTestProblems("submit-review", problems, *skipRules); line != "" {
+			wt, _ := os.Getwd()
+			in := submitHookInput{TaskID: id, Head: h, Branch: strings.TrimSpace(*branch), Base: strings.TrimSpace(*base), Worktree: wt, Note: *message + "\n" + *reason}
+			taskText := func() (string, string) { title, tbody, _ := taskTextOf(st.Project, id); return title, tbody }
+			if line := refuseSubmitHook(submitHookProblems(in, taskText), *skipRules); line != "" {
 				body["message"] = body["message"].(string) + "\n" + line
-			}
-			if deferred != "" {
-				body["message"] = body["message"].(string) + "\n" + deferred // on the task, where DevOps Release Prep reads it (task #27278)
 			}
 		}
 	} else if *head != "" {

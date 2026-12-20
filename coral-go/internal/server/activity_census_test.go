@@ -466,6 +466,7 @@ var activityNotAnInboxAction = map[string]string{
 	"PUT /api/sessions/live/{name}/name-color":                             "an agent's own page: its controls, notes and tasks, not the Inbox",
 	"PUT /api/settings/git-diff-mode":                                      "this computer's settings",
 	"PUT /api/system/codex-trust-hooks":                                    "this computer's settings and controls, not an Inbox action",
+	"PUT /api/system/submit-review-hook":                                   "this computer's settings and controls, not an Inbox action",
 	"PUT /api/system/database-security":                                    "this computer's settings and controls, not an Inbox action",
 	"PUT /api/system/hub-mode":                                             "this computer's settings and controls, not an Inbox action",
 	"PUT /api/system/hub-operator":                                         "this computer's settings and controls, not an Inbox action",
