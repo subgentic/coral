@@ -241,23 +241,23 @@ export function terminalGroup(list, scope, rows, where = '') {
     const key = `t:${scope}:term`, folded = isFolded(key), drawn = folded ? t.filter(isOpen) : t;
     return subHead(key, 'Terminals', t.length, folded, where) + (drawn.length ? rows(drawn).replace(/<li /g, '<li data-in="1" ') : '');
 }
-export function teamList(saved, board, drawList, row, where = '') {
-    if (saved.some(isTerminal)) { const agents = saved.filter(s => !isTerminal(s)); return (agents.length ? teamList(agents, board, drawList, row, where) : '') + terminalGroup(saved, board, l => l.map(row).join(''), where); }
+export function teamList(saved, board, drawList, row, where = '', isLead = isOrch) {
+    if (saved.some(isTerminal)) { const agents = saved.filter(s => !isTerminal(s)); return (agents.length ? teamList(agents, board, drawList, row, where, isLead) : '') + terminalGroup(saved, board, l => l.map(row).join(''), where); }
     // a folded "N sleeping agents" line (more than three asleep, session_rows.js) keeps the open agent's row under it (task #26402): one reached by a jump is in the list
     const drawRows = l => { const nap = l.filter(s => !inView(s)), o = nap.find(isOpen); return drawList(l) + (o && nap.length > 3 && read(`coral-sleeping-expanded:${board}`, '') !== 'true' ? drawList([o]) : ''); };
     const task = groupBy().task, draw = l => eachRow(drawRows(l), l, (h, s) => withTaskLine(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line
-    const ordered = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator first
+    const ordered = [...saved.filter(isLead), ...saved.filter(s => !isLead(s))]; // the saved order, the orchestrator first
     const [orch, ...others] = ordered;
     // Pinned agents (task #23895): right under the orchestrator, above every group, in the order they were pinned, whatever their status (asleep ones too; an archived one is not in this list).
-    const pinned = isOrch(orch) ? pinnedIds(sessionTeamKey(orch)).map(id => others.find(s => s.session_id === id && !s.archived)).filter(Boolean) : [];
+    const pinned = isLead(orch) ? pinnedIds(sessionTeamKey(orch)).map(id => others.find(s => s.session_id === id && !s.archived)).filter(Boolean) : [];
     const rest = pinned.length ? others.filter(s => !pinned.includes(s)) : others, all = [orch, ...pinned, ...rest];
     const drawPinned = () => { const h = pinned.map(s => pinMark(withTaskLine(startupLine(row(s), s), s), s)).join(''); return task ? h.replace(/<li /g, '<li data-in="1" ') : h; }; // each pinned agent is its own row, an asleep one too (it is not folded into a sleeping line)
     const workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
     revealOpen();
     const split = list => taskSplit(list, board, draw, draw, where); // the Task box: the team's awake workers split On a task / No task, its asleep ones after them (task #26402)
     const openRow = () => { const o = rest.find(isOpen); return o ? draw([o]) : ''; }; // folded workers keep the open agent's row (task #26402)
-    if (task && !isOrch(orch)) return split(saved);
-    if (!task && (!isOrch(orch) || workers.length < WORKERS_MIN)) return pinned.length ? draw([orch]) + drawPinned() + draw(rest) : draw(all);
+    if (task && !isLead(orch)) return split(saved);
+    if (!task && (!isLead(orch) || workers.length < WORKERS_MIN)) return pinned.length ? draw([orch]) + drawPinned() + draw(rest) : draw(all);
     const fold = workers.length >= WORKERS_MIN; // a small team has no fold button (with the Task box its workers are split under the orchestrator all the same)
     const key = 'w:' + board, folded = task ? !!foldedMap()[key] : isFolded(key), // with the Task box the split is the point: the workers start open (the button still folds them)
          n = g => workers.filter(s => groupOf(s) === g).length;
