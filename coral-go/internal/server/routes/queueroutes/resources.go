@@ -309,6 +309,7 @@ type agentBody struct {
 	Note         string  `json:"note"`
 	KeepPlace    bool    `json:"keep_place,omitempty"` // release: a wait that ended without a turn (the CLI's --timeout): the place in line is kept for a grace, not dropped (#13706)
 	PollEntry    int64   `json:"poll_entry,omitempty"` // a claim --wait looking again: the entry its first claim queued. If that entry is gone (released, kicked), the answer is "cancelled", not a new place in line (#20345)
+	MinMemMB     int     `json:"min_mem_mb,omitempty"` // a claim: the least free memory the box needs (the CLI's --min-mem), on top of the pool's own floor (task #28362)
 	RunID        string  `json:"run_id,omitempty"`     // a claim --run: its own id, so two runs of one agent on one resource share its entry and each gives back only its share (#21790)
 	RunPID       int     `json:"run_pid,omitempty"`    // a claim --run: the coral-board process that runs the command; believed only from this computer, so a killed run frees its share (#21800)
 	ParentPID    int     `json:"parent_pid,omitempty"` // a claim by an agent: the shell that ran coral-board (a job in the background keeps the slot while it runs, #13718)
@@ -352,7 +353,7 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	runPID := localRunPID(r, body.RunPID)
-	res, err := h.M.ClaimRun(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), name, who, cleanText(body.Note, 200), cleanText(body.RunID, 64), runPID, body.Pattern)
+	res, err := h.M.ClaimRun(resources.WithMinMem(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), clampMinMem(body.MinMemMB)), name, who, cleanText(body.Note, 200), cleanText(body.RunID, 64), runPID, body.Pattern)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -1040,4 +1041,15 @@ func (h *ResourcesHandler) announceDrain(r *http.Request, box string, drained bo
 	if _, err := h.Board.PostSystemDefusedMessage(r.Context(), project, "Coral", text, nil); err != nil {
 		slog.Warn("resource drain notice not posted", "board", project, "error", err)
 	}
+}
+
+// clampMinMem keeps a claim's --min-mem to something a box could have: 0 (none) up to 64 GB.
+func clampMinMem(mb int) int {
+	if mb < 0 {
+		return 0
+	}
+	if mb > 65536 {
+		return 65536
+	}
+	return mb
 }

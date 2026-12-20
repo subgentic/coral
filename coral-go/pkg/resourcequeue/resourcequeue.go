@@ -79,6 +79,7 @@ type Claimant struct {
 	Needs    []string // what the member that takes this claim must have (a pool's Needs, copied when the claim is made); empty: any member
 	RunPID   int      // #21800: the process of that `claim --run` on the server's own computer (0: not known, or not local); a run whose process is gone is dropped on the next Reap, so a killed run frees the slot at once
 	Session  string   // #27179: the verified agent session the claim came from (the same name can be on two teams); "": not known
+	MinMemMB int      // task #28362: the least free memory (MB) the member that takes this claim must have, on top of its pool's own floor; 0: the pool's floor only
 	RunID    string   // #21790: the id of one `claim --run` (its own, made by the CLI): a second ask from the same agent joins the entry, and the run that ends gives back only its own share of it. "": a plain claim
 }
 
@@ -128,18 +129,18 @@ type Status struct {
 
 // Config tunes a Queue; the zero value is usable.
 type Config struct {
-	Now         func() time.Time           // the clock (default time.Now)
-	PidAlive    func(pid int) bool         // #21800: false: that run's process is gone (nil: every run is alive)
-	Alive       func(agent string) bool    // false: the agent's session is gone, and its entries are dropped on the next Reap (default: everyone is alive)
-	MaxPerAgent int                        // entries one agent may have waiting per resource (0: DefaultMaxPerAgent)
-	AgeStep     time.Duration              // every AgeStep spent waiting is worth one point of priority (0: DefaultAgeStep; negative: no aging)
-	AgeCap      int                        // aging adds at most this many points (0: DefaultAgeCap)
-	OnCleanup   func(CleanupJob)           // called, outside the lock, for each cleanup a slot's going back started (task #24838): it runs the line and answers with CleanupDone
-	OnGrant     func(Entry)                // called, outside the lock, for each entry that is granted by a release, a reap or a reorder (not for a claim answered at once: its Result says so)
-	OnEvent     func(Event)                // called, outside the lock, for each change (#13671, the analytics' record): a panic in it is dropped, and it must not block (the Manager's history queues and returns)
-	Persist     Persister                  // optional: the state is saved after each change
-	Veto        func(member Resource) bool // #17586: true closes a member to new grants through a pool (a stalled box, no memory or disk); it must answer from what is already known and never block
-	WaitStale   time.Duration              // #14170: a waiting entry nobody has asked about for this long is taken for abandoned (0: never, as before). The server sets WaitStale (30 s) as its waiting CLI asks every 3 s
+	Now         func() time.Time                        // the clock (default time.Now)
+	PidAlive    func(pid int) bool                      // #21800: false: that run's process is gone (nil: every run is alive)
+	Alive       func(agent string) bool                 // false: the agent's session is gone, and its entries are dropped on the next Reap (default: everyone is alive)
+	MaxPerAgent int                                     // entries one agent may have waiting per resource (0: DefaultMaxPerAgent)
+	AgeStep     time.Duration                           // every AgeStep spent waiting is worth one point of priority (0: DefaultAgeStep; negative: no aging)
+	AgeCap      int                                     // aging adds at most this many points (0: DefaultAgeCap)
+	OnCleanup   func(CleanupJob)                        // called, outside the lock, for each cleanup a slot's going back started (task #24838): it runs the line and answers with CleanupDone
+	OnGrant     func(Entry)                             // called, outside the lock, for each entry that is granted by a release, a reap or a reorder (not for a claim answered at once: its Result says so)
+	OnEvent     func(Event)                             // called, outside the lock, for each change (#13671, the analytics' record): a panic in it is dropped, and it must not block (the Manager's history queues and returns)
+	Persist     Persister                               // optional: the state is saved after each change
+	Veto        func(member Resource, claim Entry) bool // #17586, task #28362: claim is the waiting entry the member is judged for (its pool in Resource, its Needs and MinMemMB): true closes a member to new grants through a pool (a stalled box, no memory or disk); it must answer from what is already known and never block
+	WaitStale   time.Duration                           // #14170: a waiting entry nobody has asked about for this long is taken for abandoned (0: never, as before). The server sets WaitStale (30 s) as its waiting CLI asks every 3 s
 }
 
 // Event is one change in a queue, for the record of its use (#13671): who, which resource, how long it waited or held. It carries no command and no note.

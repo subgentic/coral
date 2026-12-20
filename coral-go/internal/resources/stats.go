@@ -331,7 +331,13 @@ func (b *StatsBoard) Cached(machine, where string) *Stats {
 
 // Closed reports whether what is known of a machine closes it to new runs through a pool (#17586): under 1 GB of free memory or 2 GB of free disk. Nothing known, or unreachable-but-never-sampled, leaves it open;
 // a machine whose last sample says unreachable is closed, as a run sent there would fail.
-func (b *StatsBoard) Closed(machine, where string) bool {
+func (b *StatsBoard) Closed(machine, where string) bool { return b.ClosedBelow(machine, where, 0) }
+
+// ClosedBelow is Closed with the memory floor given in MB (task #28362: a browser pool needs more than go test does); 0 or less is the default 1 GB.
+func (b *StatsBoard) ClosedBelow(machine, where string, minMemMB int) bool {
+	if minMemMB <= 0 {
+		minMemMB = defaultMinMemMB
+	}
 	st := b.Cached(machine, where)
 	if st == nil {
 		return false
@@ -340,7 +346,7 @@ func (b *StatsBoard) Closed(machine, where string) bool {
 	case "unreachable":
 		return true
 	case "ok":
-		return (st.MemoryKnown || st.MemAvailMB > 0) && st.MemAvailMB < 1024 || st.DiskFreeGB > 0 && st.DiskFreeGB < 2
+		return (st.MemoryKnown || st.MemAvailMB > 0) && st.MemAvailMB < int64(minMemMB) || st.DiskFreeGB > 0 && st.DiskFreeGB < 2
 	}
 	return false
 }

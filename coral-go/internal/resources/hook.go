@@ -585,7 +585,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 		}
 		ah.refused[toolUseID] = true
 		h.event(HookEvent{Kind: "refused", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
-		return refusal(res.Key, r.Place), ""
+		return h.refusalWithSteer(res.Key, r.Place, agent), ""
 	}
 	// in the line already (this agent's earlier refused call, or an explicit claim): still waiting
 	if mine != nil && !mine.Away.IsZero() { // the agent is back with the command (#13706): its kept place is its own again, no grace runs on it
@@ -600,7 +600,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 	}
 	_, place := placeOf(st, agent)
 	h.event(HookEvent{Kind: "refused", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
-	return refusal(res.Key, place), ""
+	return h.refusalWithSteer(res.Key, place, agent), ""
 }
 
 // runThereLocked ties the agent's hold to the call that is about to run its command on the machine the slot is on (what attachHeavyRun does for the follow-up of a redirect): the slot is the call's, kept while it
@@ -682,6 +682,17 @@ func (h *Hook) attachHeavyRun(session, agent, toolUseID string) {
 			_, _, _ = h.m.Queue().RenewIfLow(k.resource, k.agent)
 		}
 	}
+}
+
+// refusalWithSteer is refusal plus, when an overflow box (OverflowFor) is free and has no line, the one sentence that says so (task #28362): the worker who is held was never told the box was there.
+func (h *Hook) refusalWithSteer(resource string, place int, agent string) string {
+	text := refusal(resource, place)
+	if h != nil && h.m != nil {
+		if s := Steer(h.m.Queue().All(), resource, agent, false, "hook"); s != "" {
+			text += " " + s
+		}
+	}
+	return text
 }
 
 func refusal(resource string, place int) string {

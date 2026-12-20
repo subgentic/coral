@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +25,7 @@ type heavyStub struct {
 	statusBody  string // the answer to a GET of the resource itself (its own machine), when set
 	renews      int
 	prelude     string   // the answer to POST /api/resources/<name>/prelude when set (#27925)
+	lastBody    string   // the last claim's body as sent
 	runIDs      []string // "claim=<run_id>" and "release=<run_id>", in order (#25008)
 }
 
@@ -36,7 +38,11 @@ func (s *heavyStub) handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body map[string]any
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	raw, _ := io.ReadAll(r.Body)
+	_ = json.Unmarshal(raw, &body)
+	if strings.HasSuffix(r.URL.Path, "/claim") {
+		s.lastBody = string(raw)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	if strings.HasSuffix(r.URL.Path, "/claim") || strings.HasSuffix(r.URL.Path, "/release") {
 		id, _ := body["run_id"].(string)
@@ -380,5 +386,21 @@ func TestHeavyRunOnThisComputerRunsThePreludeOnceAndARefusingOneStopsIt(t *testi
 	out, code = runHeavy(t, last, "run", "--", "echo should-not-run")
 	if code != 122 || strings.Contains(out, "should-not-run") {
 		t.Fatalf("a prelude whose last command fails stops the run: code=%d out=%q", code, out)
+	}
+}
+
+// Task #28362 (P3A): a wait in line prints the steer the server sent (another box is free), once; --min-mem goes to the server with the claim.
+func TestHeavyRunPrintsTheSteerTheServerSent(t *testing.T) {
+	prev := resourcePoll
+	resourcePoll = 10 * time.Millisecond
+	defer func() { resourcePoll = prev }()
+	steer := `Coral: heavy has a line, and frontier is free (1 of 1 slots).`
+	s := &heavyStub{grants: []string{`{"granted":false,"place":2,"steer":"` + steer + `","entry":{"id":1}}`, `{"granted":false,"place":1,"steer":"` + steer + `","entry":{"id":1}}`, macGrant}}
+	out, code := runHeavy(t, s, "run", "--min-mem", "6000", "--", "echo after-the-wait")
+	if code != 0 || strings.Count(out, "frontier is free") != 1 {
+		t.Fatalf("the steer is printed once: code=%d out=%q", code, out)
+	}
+	if !strings.Contains(s.lastBody, `"min_mem_mb":6000`) {
+		t.Fatalf("--min-mem rides the claim: %q", s.lastBody)
 	}
 }

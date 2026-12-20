@@ -200,7 +200,7 @@ func (q *Queue) ineligibleWhy(x *Entry, m string) string {
 	if x.Via == "hook" && mr.Where != WhereHere && mr.Facts[RunnerFact] != "yes" { // fail closed (Security, task #24196): the shell hook sends a run in the agent's place only to a box the Operator marked runner=yes; a remote one that is not, or does not say where it is, is never chosen
 		return m + " is not marked runner=yes"
 	}
-	if q.cfg.Veto != nil && q.cfg.Veto(*mr) {
+	if q.cfg.Veto != nil && q.cfg.Veto(*mr, *x) {
 		return m + " is closed to new pool claims (low memory or disk)"
 	}
 	return ""

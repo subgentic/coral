@@ -68,7 +68,7 @@ func TestARunWithNeedsOnlyLandsOnABoxThatMeetsThem(t *testing.T) {
 
 func TestAClosedMemberTakesNoNewRunThroughThePool(t *testing.T) {
 	closed := map[string]bool{"epoch": true, "frontier": true, "mac": true}
-	q, _ := spreadQueue(t, Config{Veto: func(m Resource) bool { return closed[m.Key] }})
+	q, _ := spreadQueue(t, Config{Veto: func(m Resource, _ Entry) bool { return closed[m.Key] }})
 	r, err := q.Claim("any", Claimant{Agent: "a"})
 	require.NoError(t, err)
 	assert.Equal(t, "mini", r.Entry.Member)
@@ -101,4 +101,15 @@ func TestSpreadCountsMachineSizeOnce(t *testing.T) {
 		"small": {{from: c.t.Add(-90 * time.Second), to: c.t}},
 	}
 	assert.Equal(t, []string{"small", "large"}, q.byUse([]string{"large", "small"}), "240/18 exceeds 90/8: the small box has less use for its size")
+}
+
+// Task #28362 (P2A): the veto is told which pool and which claim it is deciding for, so a pool can set its own floor.
+func TestTheVetoIsToldThePoolAndTheClaim(t *testing.T) {
+	var seen []Entry
+	q, _ := spreadQueue(t, Config{Veto: func(m Resource, c Entry) bool { seen = append(seen, c); return false }})
+	_, err := q.Claim("any", Claimant{Agent: "a", MinMemMB: 6000})
+	require.NoError(t, err)
+	require.NotEmpty(t, seen)
+	assert.Equal(t, "any", seen[0].Resource, "the pool the claim is in")
+	assert.Equal(t, 6000, seen[0].MinMemMB, "what the claim asked for")
 }

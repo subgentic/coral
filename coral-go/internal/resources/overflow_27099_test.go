@@ -29,7 +29,7 @@ func TestAWaitingClaimIsToldOfAFreeOverflowBox(t *testing.T) {
 		assert.Contains(t, got, "Coral does not send your run there", name)
 	}
 	assert.Empty(t, Steer(all, "cloud-pool", "Dev", true, ""), "a granted claim")
-	assert.Empty(t, Steer(all, "cloud-pool", "Dev", false, "hook"), "the hook's own claim")
+	assert.Contains(t, Steer(all, "cloud-pool", "Dev", false, "hook"), "win is free (3 of 4 slots)", "the hook's own claim is told the overflow box is free (task #28362), not steered to a pool")
 	assert.Empty(t, Steer(all, "cdp-pool", "Dev", false, ""), "not named as overflow for it")
 	all[2] = res("win", 1, nil, []string{"cloud-pool"}, 1)
 	assert.Empty(t, Steer(all, "cloud-pool", "Dev", false, ""), "the overflow box is full")
