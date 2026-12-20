@@ -64,6 +64,6 @@ func screenTail(rt AgentRuntime) func(ctx context.Context, a AgentInfo) []string
 		if err != nil {
 			return nil
 		}
-		return ptymanager.ScreenTail(screen, teamhealth.TailLines)
+		return ptymanager.ScreenTail(screen, teamhealth.TailWindow)
 	}
 }
