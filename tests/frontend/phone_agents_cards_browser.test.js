@@ -24,6 +24,7 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
 
+    const guard = await require('./helpers/settings_guard').guardSettings();
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -34,7 +35,7 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
             await ev(`(async () => {
                 const extra = {}, base = window.__m.entry.bind(window.__m);
                 window.__m.entry = a => ({ ...base(a), ...(extra[a.session_id] || {}) });
-                T.state.hub = true; T.state.cloud = true; T.state.servers = ${JSON.stringify(SERVERS)}; window.__m.agents = {};
+                T.state.hub = true; T.state.cloud = true; T.state.servers = ${JSON.stringify(SERVERS)}; T.state.settings={...T.state.settings,show_session_server:'True'}; window.__m.agents = {};
                 for (const g of ${JSON.stringify(AGENTS)}) {
                     const a = window.__m.add(g.name, 'x', 0, { sleeping: false, server: g.server, board_project: g.board_project, board_is_orchestrator: g.board_is_orchestrator, session_id: g.session_id || null, board_subscriber_id: g.name });
                     const { name, server, board_project, board_is_orchestrator, session_id, ...rest } = g; extra[a.session_id] = rest;
@@ -114,5 +115,5 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
         assert.deepEqual(desk.displays, ['block'], 'the sidebar rows are the mock\'s block rows, not cards');
         assert.ok(desk.taskUnderModel, 'the sidebar\'s task line stays under the model line');
         console.log('PASS phone Agents cards at 390 (avatar, dot, time, preview, model + #N + queued, chips filter), computer then team; sidebar rows unchanged at 1280');
-    } finally { await client.close(); }
+    } finally { await guard.restore(); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
