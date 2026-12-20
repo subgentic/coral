@@ -1,6 +1,6 @@
 // Show task (task #22321, the Operator: "Lets add a show task, that shows the task without the grouping"): Group and filter has Show task under Show summary and Show model. Ticked, each agent row
 // with a task shows its task line (#N, the one link, and the title on one line cut with an ellipsis), as the Task box draws it, in any grouping, the Task box's too (task #22337: its rows had the line with the box unticked); on by default; the choice survives a reload; a hover
-// does not move the row. At 1280 px (the sidebar's panel) and 390 px (the phone's). Drives Chrome over CDP through agent_view_harness.js.
+// does not move the row. Phone follows approved mock v2: full task title wraps without clipping or horizontal overflow; desktop retains single-line ellipsis. At 1280 px (the sidebar's panel) and 390 px (the phone's). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
@@ -22,7 +22,7 @@ const { framesJs, coralReady } = require('./helpers/wait');
             const rows = async () => { await ev(`(async () => { const feed = ${JSON.stringify(ROWS)}; window.__m.agents = {}; const originalEntry = window.__m.entry.bind(window.__m); window.__m.entry = a => ({ ...originalEntry(a), ...feed.find(s => s.session_id === a.session_id) }); for (const row of feed) window.__m.add(row.name, 'A', 1, { ...row, sleeping: false }); T.state.liveSessions = feed; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); await openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`); await waitFor(`document.querySelectorAll('${list} .session-group-item[data-session-id]').length >= 2`, `${tag}: the rows`, 6000); };
             const B = `(k => document.querySelector('${header} [data-display-input="' + k + '"]'))`; // page side
             const line = () => ev(`(() => { const row = id => document.querySelector('${list} .session-group-item[data-session-id="' + id + '"]'), t = row('t1')?.querySelector('.session-task-line'), link = t?.querySelector('.task-id-link'), cs = t && getComputedStyle(t);
-                return { on: !!t, link: link ? link.textContent : '', text: t ? t.textContent : '', one: !!t && cs.whiteSpace === 'nowrap' && cs.textOverflow === 'ellipsis' && t.scrollWidth > t.clientWidth && t.getBoundingClientRect().height < 24, other: !!row('t2')?.querySelector('.session-task-line') }; })()`);
+                return { on: !!t, link: link ? link.textContent : '', text: t ? t.textContent : '', one: !!t && cs.whiteSpace === 'nowrap' && cs.textOverflow === 'ellipsis' && t.scrollWidth > t.clientWidth && t.getBoundingClientRect().height < 24, wrap: !!t && cs.whiteSpace === 'normal' && cs.overflowWrap === 'anywhere', unclipped: !!t && t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1, inside: !!t && t.getBoundingClientRect().left >= row('t1').getBoundingClientRect().left && t.getBoundingClientRect().right <= row('t1').getBoundingClientRect().right + 1, overflow: document.documentElement.scrollWidth - innerWidth, other: !!row('t2')?.querySelector('.session-task-line') }; })()`);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`try { localStorage.removeItem('coral-show-task'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {} true`);
@@ -48,7 +48,10 @@ const { framesJs, coralReady } = require('./helpers/wait');
                 const l = await line();
                 assert.equal(l.link, '#412', `${tag} ${how}: the #N link ` + JSON.stringify(l));
                 assert.equal(l.text, '#412' + TITLE, `${tag} ${how}: #N and the title ` + JSON.stringify(l));
-                assert.ok(l.one, `${tag} ${how}: one line, cut with an ellipsis ` + JSON.stringify(l));
+                if (mobile) {
+                    assert.ok(l.wrap && l.unclipped && l.inside, `${tag} ${how}: mock-v2 full task title wraps inside its card without clipping ` + JSON.stringify(l));
+                    assert.equal(l.overflow, 0, `${tag} ${how}: no horizontal overflow`);
+                } else assert.ok(l.one, `${tag} ${how}: one line, cut with an ellipsis ` + JSON.stringify(l));
                 assert.equal(l.other, false, `${tag} ${how}: an agent with no task has no line`);
             }
             console.log(`${tag}: a hover does not move the row's lines`);
