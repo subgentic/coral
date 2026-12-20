@@ -1512,15 +1512,15 @@ func TestBoardNudgeTask(t *testing.T) {
 		"title": "Add the loader", "created_by": "Orchestrator", "assigned_to": "Backend Dev",
 	}).Body.Close()
 	postJSON(t, base+"/tasks", map[string]string{"title": "Nobody's", "created_by": "Orchestrator"}).Body.Close()
-	// Both notices go out after their replies: task 1's and the pool's (task 2). The nudges below
-	// read the last send, so a pool notice landing after one would be read instead (#3788).
+	// Task 1's notice goes out after its reply. The pool's task (2) waits quietly: Backend Dev already has a ready task, so nobody is free for it and nothing is typed (goal #474). The nudges below
+	// read the last send, so task 1's notice landing after one would be read instead (#3788).
 	require.Eventually(t, func() bool {
-		var claim, pool bool
 		for _, s := range terminal.sentTo("claude-00000003-3864-4864-8864-000000000003") {
-			claim = claim || strings.Contains(s, "coral-board task claim 1")
-			pool = pool || s == taskNudge
+			if strings.Contains(s, "coral-board task claim 1") {
+				return true
+			}
 		}
-		return claim && pool
+		return false
 	}, 2*time.Second, 20*time.Millisecond)
 
 	nudge := func(id int) (int, string) {

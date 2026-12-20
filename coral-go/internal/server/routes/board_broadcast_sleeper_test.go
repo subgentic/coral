@@ -53,7 +53,7 @@ func TestAnUnassignedTasksNudgeNeverWakesASleepingAgent(t *testing.T) {
 	}
 	require.Eventually(t, func() bool {
 		for _, s := range terminal.sentTo(live) {
-			if s == taskNudge {
+			if strings.Contains(s, "coral-board task claim") { // routed to it from the pool: the claim nudge (goal #474)
 				return true
 			}
 		}
