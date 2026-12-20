@@ -120,17 +120,17 @@
     #mobile-agent-list .phone-chip[hidden] { display: none; }
     #mobile-agent-list .phone-chip-need { background: rgba(var(--fx-yellow-rgb), 0.18); color: var(--warning); }
     #mobile-agent-list .phone-chip[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
-    #mobile-session-list .session-group-item.list-row { display: block; margin: 0 0 3px; padding: 14px 12px 14px 72px !important; min-height: 76px; border: 0; border-radius: var(--radius-xl); background: var(--bg-secondary); box-shadow: none; }
+    #mobile-session-list .session-group-item.list-row { display: block; margin: 6px 12px; padding: 12px 6px 12px 72px !important; min-height: 76px; border: 0; border-radius: var(--radius-xl); background: var(--bg-secondary); box-shadow: none; }
     #mobile-session-list .session-group-item.list-row:hover { background: var(--bg-secondary); }
     #mobile-session-list .session-group-item.list-row.active, #mobile-session-list .session-group-item.list-row.active:hover { background: var(--bg-tertiary); }
-    #mobile-session-list .session-group-item.list-row .session-avatar { position: absolute; left: 12px; top: 14px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--avatar, var(--accent)) 62%, rgb(var(--black-rgb))); color: var(--text-on-accent); font-size: var(--fs-xl); font-weight: var(--fw-medium); }
+    #mobile-session-list .session-group-item.list-row .session-avatar { position: absolute; left: 12px; top: 12px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--avatar, var(--accent)) 62%, rgb(var(--black-rgb))); color: var(--text-on-accent); font-size: var(--fs-xl); font-weight: var(--fw-medium); }
     #mobile-session-list .session-group-item.list-row .session-info { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; min-width: 0; }
     #mobile-session-list .session-group-item.list-row .session-info > * { order: 2; }
     #mobile-session-list .session-group-item.list-row .session-info > .session-name-row { order: 0; }
     #mobile-session-list .session-group-item.list-row .session-info > .session-preview { order: 1; } /* phone_cards.js puts the avatar and the preview first in the info: the preview goes under the name */
     #mobile-session-list .session-group-item.list-row .session-info > :is(.session-name-row, .session-preview, .usage-limit-line, .session-line2, .session-startup-line) { flex: 1 0 100%; min-width: 0; }
     #mobile-session-list .session-group-item.list-row .session-info::after { content: ''; order: 3; flex: 0 0 44px; } /* the model line ends where the ⋯ starts */
-    #mobile-session-list .session-group-item.list-row .session-dot[class*="mk-"] { left: 46px; top: 48px; width: 16px; height: 16px; border: 3px solid var(--bg-secondary); }
+    #mobile-session-list .session-group-item.list-row .session-dot[class*="mk-"] { left: 46px; top: 46px; width: 16px; height: 16px; border: 3px solid var(--bg-secondary); }
     #mobile-session-list .session-group-item.list-row.active .session-dot[class*="mk-"] { border-color: var(--bg-tertiary); }
     #mobile-session-list .session-group-item.list-row .session-dot.mk-idle { background: var(--text-muted); }
     #mobile-session-list .session-group-item.list-row .session-dot.mk-need { box-shadow: 0 0 0 6px rgba(var(--fx-yellow-rgb), 0.12); }
