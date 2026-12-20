@@ -223,3 +223,20 @@ func TestRoutePoolRaceNeverGivesAMemberTwoTasks(t *testing.T) {
 	require.NoError(t, s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM board_tasks WHERE board_id = 'team' AND assigned_to = 'Dev A'`))
 	require.Equal(t, 1, n)
 }
+
+// Security's note on Pools 1: reading the pools of a board name nobody uses makes no row; the Team pool is made for a board that has members.
+func TestReadingPoolsOfAnUnknownBoardWritesNothing(t *testing.T) {
+	ctx := context.Background()
+	s := poolTeam(t)
+	pools, err := s.ListPools(ctx, "nobody-uses-this")
+	require.NoError(t, err)
+	require.Empty(t, pools)
+	_, err = s.GetPool(ctx, "nobody-uses-this", 1)
+	require.Error(t, err)
+	var n int
+	require.NoError(t, s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM board_pools WHERE board_id = 'nobody-uses-this'`))
+	require.Zero(t, n)
+	pools, err = s.ListPools(ctx, "team")
+	require.NoError(t, err)
+	require.Len(t, pools, 1)
+}
