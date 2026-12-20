@@ -322,6 +322,54 @@ const { BASE } = require('./test_base');
     assert.ok(span('x') > 390 * 0.68, 'crosses most of a full phone tank');
     assert.ok(span('y') > 650 * 0.6, 'visits surface and deep water');
     assert.ok(span('w') > 100, 'moves between distant and close planes');
+    // Recreate the reported crossing with the eight awake agents in the comparison.
+    // Sample the painted silhouette before the shared tint buffer is reused. The
+    // octopus's tall head reaches this pixel, the reviewer's blue tang does not.
+    for (const width of [390, 1280]) {
+      const passes = await ev(`(async()=>{
+        const w=${W}, {reef}=await import(new URL('scene.js',w.location.href));
+        const canvas=w.document.createElement('canvas');
+        canvas.id='tank';
+        const saved=w.__view, tank=reef(canvas,${width}===390,()=>{});
+        const names=['QA Engineer','Orchestrator','Security Reviewer','DevOps Engineer','Frontend Dev','Code Reviewer','Operator','Go Backend'];
+        tank.setTeam(names.map((name,i)=>({name,id:i,pattern:['Tester','Orchestrator','Reviewer'][i]||'Builder',
+          state:i===1||i===7?'working':'idle',load:([1,2,4,5,6,9,11,19][i]*73+23)%100})));
+        const ctx=canvas.getContext('2d'),draw=ctx.drawImage.bind(ctx);
+        ctx.drawImage=(image,...args)=>{
+          const count=w.__view.fish.length;
+          draw(image,...args);
+          if(w.__view.fish.length>count) w.__view.fish.at(-1).tall=image.getContext('2d').getImageData(140,65,1,1).data[3]>0;
+        };
+        const samples=[];
+        for(let t=0;t<=120;t+=2){
+          tank.render(t,false,false);
+          const {fish,chips}=w.__view;
+          samples.push(['Or','Se'].map(prefix=>{
+            const i=chips.findIndex(c=>c.text.startsWith(prefix));
+            return {body:fish[i],label:chips[i]};
+          }));
+        }
+        w.__view=saved;
+        return samples;
+      })()`);
+      for (const [octopus, reviewer] of passes) {
+        assert.ok(
+          octopus.body.tall && !reviewer.body.tall,
+          'painted silhouettes match Orchestrator and Security Reviewer',
+        );
+        for (const [a, b] of [
+          [octopus, reviewer],
+          [reviewer, octopus],
+        ]) {
+          const dx = Math.abs(a.label.x + a.label.w / 2 - b.body.x);
+          const dy = Math.abs(a.label.y + a.label.h / 2 - b.body.y);
+          assert.ok(
+            dx > a.label.w / 2 || dy > a.label.h / 2 + (16 * b.body.w) / 138,
+            'label clears the passing body',
+          );
+        }
+      }
+    }
     const still = await ev(`${W}.__reefFrames`);
     assert.ok(still > 0, 'still scene painted');
     checkDepth(await ev(`${W}.__view`), 390);
