@@ -57,6 +57,8 @@ type BlockedEntry struct {
 	// ModelRefused: a Codex agent whose model its login refuses (#13480), not a usage limit; Model is the model's name when it has a safe one, "" otherwise.
 	ModelRefused bool
 	Model        string
+	// NetworkError: an Antigravity agent whose screen shows its "network issue connecting to the server" banner (task #28368): stopped, not idle, and not a usage limit.
+	NetworkError bool
 }
 
 // OperatorPromptEntry is an agent held at a prompt only the Operator may answer (task #27280). Kind is one of ptymanager's fixed kinds ("sign-in", "folder trust", "API key", ...), never screen text.
@@ -139,6 +141,8 @@ type StalledTask struct {
 	Agent  string
 	Task   int64
 	Silent time.Duration
+	// Tail is the last lines of the agent's terminal as read (task #28368): untrusted screen text, shown only through TerminalTail.
+	Tail []string
 }
 
 // NameIssue is a member that mentions may not reach: its name starts or ends with punctuation (Edge), or no mention has reached it for Window while Posts posts @-addressed a part of its name; Age
@@ -395,7 +399,7 @@ func (r *Roster) Facts() []string {
 		out = append(out, fmt.Sprintf("w:%s/%t:%s", g.On, g.You, strings.Join(names, ",")))
 	}
 	for _, b := range r.Blocked {
-		out = append(out, fmt.Sprintf("b:%s/%t/%s", b.Name, b.ModelRefused, b.Model))
+		out = append(out, fmt.Sprintf("b:%s/%t/%s/%t", b.Name, b.ModelRefused, b.Model, b.NetworkError))
 	}
 	for _, p := range r.OperatorPrompts {
 		out = append(out, fmt.Sprintf("p:%s/%s", p.Name, p.Kind))

@@ -226,6 +226,12 @@ func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (
 					attention++
 					break
 				}
+				if m.netErr != nil && m.netErr(ctx, a) { // agy stopped on its network-error banner (task #28368): not idle, not working
+					r.Counts[teamhealth.StateBlocked]++
+					r.Blocked = append(r.Blocked, teamhealth.BlockedEntry{Name: name, NetworkError: true})
+					attention++
+					break
+				}
 				if resets, blocked := m.blockedByLimit(ctx, a); blocked {
 					r.Counts[teamhealth.StateBlocked]++
 					r.Blocked = append(r.Blocked, teamhealth.BlockedEntry{Name: name, Resets: resets, Vendor: a.AgentType, ResetAt: limitResetClock(m.now(), resets)})
@@ -238,6 +244,12 @@ func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (
 				if model, refused := m.modelRefused(ctx, a); refused { // its model is refused (#13480): not idle, and not for a nudge
 					r.Counts[teamhealth.StateRefused]++
 					r.Blocked = append(r.Blocked, teamhealth.BlockedEntry{Name: name, ModelRefused: true, Model: model})
+					attention++
+					break
+				}
+				if m.netErr != nil && m.netErr(ctx, a) { // agy stopped on its network-error banner (task #28368): not idle, not working
+					r.Counts[teamhealth.StateBlocked]++
+					r.Blocked = append(r.Blocked, teamhealth.BlockedEntry{Name: name, NetworkError: true})
 					attention++
 					break
 				}
@@ -495,7 +507,11 @@ func (m *BoardHealthMonitor) taskWaitLines(ctx context.Context, in rosterInputs,
 		if last.IsZero() || in.now.Sub(last) < stalledAfter {
 			continue
 		}
-		r.Stalled = append(r.Stalled, teamhealth.StalledTask{Agent: teamhealth.Name(sub.SubscriberID), Task: t.ID, Silent: in.now.Sub(last)})
+		var tail []string
+		if m.tail != nil {
+			tail = m.tail(ctx, a) // what its terminal says, so a CLI error or a prompt is visible without a peek (task #28368)
+		}
+		r.Stalled = append(r.Stalled, teamhealth.StalledTask{Agent: teamhealth.Name(sub.SubscriberID), Task: t.ID, Silent: in.now.Sub(last), Tail: tail})
 		n++
 		if working[sub.SubscriberID] && !stalledAgents[sub.SubscriberID] {
 			r.Counts[teamhealth.StateWorking]--

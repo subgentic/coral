@@ -41,6 +41,9 @@ type BoardHealthMonitor struct {
 	limit func(ctx context.Context, a AgentInfo) (resets time.Duration, blocked bool)
 	// refused says whether a live Codex agent's model is refused by its login, and which model (#13480); nil: nothing is. Such an agent also counts as blocked in limit, so every gate that skips a usage-limited agent skips it.
 	refused func(ctx context.Context, a AgentInfo) (model string, refused bool)
+	// netErr says whether a live Antigravity agent shows its network-error banner (task #28368); tail reads the last lines of an agent's terminal for a stalled alert. nil: nothing is read.
+	netErr func(ctx context.Context, a AgentInfo) bool
+	tail   func(ctx context.Context, a AgentInfo) []string
 
 	// queue lists the resource lines (pkg/resourcequeue.Queue.All); nil: none (#13707)
 	queue func() []resourcequeue.Status
@@ -90,6 +93,8 @@ func (m *BoardHealthMonitor) SetAgents(ts *store.TaskStore, rt AgentRuntime, dis
 	m.limit = screenLimit(rt)
 	m.claudeLimit = claudeTranscriptLimit(jsonl.NewSessionReader(m.transcriptReader))
 	m.refused = screenModelRefused(rt)
+	m.netErr = screenNetworkError(rt)
+	m.tail = screenTail(rt)
 	m.operatorPrompt = screenOperatorPrompt(rt)
 	m.deliver = func(ctx context.Context, a AgentInfo, _ string, text string) error {
 		_, err := deliverAutomated(ctx, rt, m.logger, naming.SessionName(a.AgentType, a.SessionID), a.AgentType, a.SessionID, typedHealth(text), "health check", false, false) // what reaches a terminal is the typed form (goal #7)
