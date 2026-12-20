@@ -45,6 +45,9 @@ type BoardHealthMonitor struct {
 	// queue lists the resource lines (pkg/resourcequeue.Queue.All); nil: none (#13707)
 	queue func() []resourcequeue.Status
 
+	// schedWaits lists active future one-time agent reminders / scheduled waits (#28383); nil: none
+	schedWaits func(ctx context.Context, now time.Time) []ScheduledWaitInfo
+
 	// orphans lists CPU-bound processes over an hour old that no claim could own, per pool machine (board_health_orphans.go, task #26883); nil: none
 	orphans func() []OrphanReport
 
@@ -259,22 +262,23 @@ func (m *BoardHealthMonitor) composeCheck(ctx context.Context, project, orch str
 	for _, w := range waits {
 		waiting[w.SubscriberID] = true
 	}
+	resState := collectResourceAndScheduledState(ctx, project, subs, bySession, tasks, m.queue, m.schedWaits, now)
 
 	items := m.escalationItems(ctx, project, parked, now)
 	reviews, _ := m.store.OpenReviews(ctx, project)
 	reviewers, _ := m.store.Reviewers(ctx, project)
-	idle, agents, idleNoWork := m.idleItems(ctx, subs, bySession, orch, busyAgents(tasks), waiting, now)
+	idle, agents, idleNoWork := m.idleItems(ctx, subs, bySession, orch, busyAgents(tasks), waiting, resState, now)
 	items = append(items, m.dialogItems(ctx, project, subs, bySession, orch, now)...) // an agent stopped at a dialog goes first (#11431)
 	items = append(items, m.failedTurnItems(ctx, subs, bySession, orch, now)...)      // an agent whose last turn failed, at once (task #26727)
 	items = append(items, idle...)
 	items = append(items, m.offBooksItems(ctx, project, orch, subs, bySession, tasks, now)...) // work done off the books (#7793)
 	items = append(items, reviewItems(reviews, reviewers, parked, idleNoWork)...)
-	items = append(items, m.noReviewTaskItems(ctx, project, now)...)                                    // a task in review nobody was asked to review (#17832)
-	items = append(items, m.idleReviewItems(ctx, project, orch, subs, bySession, tasks, waits, now)...) // a review waiting 20+ minutes with its reviewer idle (#19910)
-	items = append(items, m.poolReviewItems(ctx, project, now)...)                                      // a review that has waited in the pool (#8957)
-	items = append(items, m.orphanItems(ctx)...)                                                        // busy processes no claim owns on a pool machine (task #26883)
-	items = append(items, m.spreadWaitItems(ctx, now)...)                                               // an agent waits on one box while a capable one is free (#24197)
-	items = append(items, m.deviationItems(ctx, project, rcpt, tasks, parked, waits, subs, now)...)     // far past their own usual (#11729)
+	items = append(items, m.noReviewTaskItems(ctx, project, now)...)                                      // a task in review nobody was asked to review (#17832)
+	items = append(items, m.idleReviewItems(ctx, project, orch, subs, bySession, tasks, waits, now)...)   // a review waiting 20+ minutes with its reviewer idle (#19910)
+	items = append(items, m.poolReviewItems(ctx, project, now)...)                                        // a review that has waited in the pool (#8957)
+	items = append(items, m.orphanItems(ctx)...)                                                          // busy processes no claim owns on a pool machine (task #26883)
+	items = append(items, m.spreadWaitItems(ctx, now)...)                                                 // an agent waits on one box while a capable one is free (#24197)
+	items = append(items, m.deviationItems(ctx, project, rcpt, tasks, parked, waits, subs, resState, now)...) // far past their own usual (#11729)
 	sleepers := m.sleeperTagsOf(ctx, project, subs, rcpt, tasks)
 	items = append(items, sleeperItems(sleepers, subs, now)...) // asleep with something for it: a wake, once acknowledged it stays off (#11803)
 	items = append(items, m.askItems(ctx, project, now)...)
@@ -291,7 +295,7 @@ func (m *BoardHealthMonitor) composeCheck(ctx context.Context, project, orch str
 	}
 	items = m.dropAcknowledged(ctx, project, items, now)
 	rules := actionRules(m.store.GetHealthSettings(ctx, project).ActionList)
-	roster, attention := m.buildRoster(ctx, rosterInputs{project: project, recipient: rcpt, subs: subs, bySession: bySession, waits: waits, tasks: tasks, now: now, rules: rules, sleepers: sleepers})
+	roster, attention := m.buildRoster(ctx, rosterInputs{project: project, recipient: rcpt, subs: subs, bySession: bySession, waits: waits, tasks: tasks, now: now, rules: rules, sleepers: sleepers, res: resState})
 	rosterItems := m.dropAcknowledged(ctx, project, teamhealth.RosterItems(roster, rules), now) // the roster's own rules have ack ids too (#21702)
 
 	m.mu.Lock()
@@ -437,7 +441,7 @@ func busyAgents(tasks []board.Task) map[string]bool {
 // idleItems: 2. a running agent (not the orchestrator) with nothing in progress or assigned, not waiting, idle by
 // its hook events for idleAfter: it needs work. It also counts the running agents, and returns who is idle with no
 // work (for the review rule).
-func (m *BoardHealthMonitor) idleItems(ctx context.Context, subs []board.Subscriber, bySession map[string]AgentInfo, orch string, busy, waiting map[string]bool, now time.Time) (items []teamhealth.Item, agents int, idleNoWork map[string]bool) {
+func (m *BoardHealthMonitor) idleItems(ctx context.Context, subs []board.Subscriber, bySession map[string]AgentInfo, orch string, busy, waiting map[string]bool, res *resourceWaitSnapshot, now time.Time) (items []teamhealth.Item, agents int, idleNoWork map[string]bool) {
 	idleNoWork = map[string]bool{}
 	for _, sub := range subs {
 		a, live := bySession[sub.SessionName]
@@ -445,7 +449,7 @@ func (m *BoardHealthMonitor) idleItems(ctx context.Context, subs []board.Subscri
 			continue
 		}
 		agents++
-		if board.SameIdentity(sub.SubscriberID, orch) || busy[sub.SubscriberID] || waiting[sub.SubscriberID] {
+		if board.SameIdentity(sub.SubscriberID, orch) || busy[sub.SubscriberID] || waiting[sub.SubscriberID] || res.activeForAgent(sub.SubscriberID) {
 			continue
 		}
 		sig, known := m.signal(ctx, a.SessionID)

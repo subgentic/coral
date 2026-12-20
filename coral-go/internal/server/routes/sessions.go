@@ -33,6 +33,7 @@ import (
 	setreg "github.com/subgentic/coral/internal/settings"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/tmux"
+	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
 // SessionsHandler handles all live session API endpoints.
@@ -71,9 +72,10 @@ type SessionsHandler struct {
 	jsonl             *jsonl.SessionReader
 	backend           ptymanager.TerminalBackend // nil = use tmux directly
 
-	boardHandler  *BoardHandler          // for sleep/wake board pausing
-	schedStore    *store.ScheduleStore   // for active runs in websocket
-	notifications *NotificationStore     // for UI notifications via websocket
+	boardHandler  *BoardHandler               // for sleep/wake board pausing
+	schedStore    *store.ScheduleStore        // for active runs in websocket and scheduled waits
+	resourceQueue func() []resourcequeue.Status // for live resource holds and queue waits in board status (#28383)
+	notifications *NotificationStore          // for UI notifications via websocket
 	teamStore     *store.TeamStore       // for team persistence
 	tokenStore    *store.TokenUsageStore // for token usage tracking
 
@@ -191,6 +193,15 @@ func (h *SessionsHandler) SetNotificationStore(ns *NotificationStore) {
 // SetScheduleStore sets the schedule store for active runs in websocket.
 func (h *SessionsHandler) SetScheduleStore(ss *store.ScheduleStore) {
 	h.schedStore = ss
+}
+
+// SetResourceQueue sets the resource queue snapshot source for board status visibility (#28383).
+func (h *SessionsHandler) SetResourceQueue(q *resourcequeue.Queue) {
+	if q == nil {
+		h.resourceQueue = nil
+		return
+	}
+	h.resourceQueue = q.All
 }
 
 // SetAgentOperatorGate sets the check for Operator-only choices an agent's token may not

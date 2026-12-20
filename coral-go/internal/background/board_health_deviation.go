@@ -26,7 +26,7 @@ type deviationSaid struct {
 }
 
 // deviationItems returns the findings not said yet at their current level, and notes them to be marked said once a check has been delivered with them.
-func (m *BoardHealthMonitor) deviationItems(ctx context.Context, project string, rcpt *board.Subscriber, tasks []board.Task, parked map[string]bool, waits []board.RegisteredWait, subs []board.Subscriber, now time.Time) []teamhealth.Item {
+func (m *BoardHealthMonitor) deviationItems(ctx context.Context, project string, rcpt *board.Subscriber, tasks []board.Task, parked map[string]bool, waits []board.RegisteredWait, subs []board.Subscriber, res *resourceWaitSnapshot, now time.Time) []teamhealth.Item {
 	dev := m.store.GetHealthSettings(ctx, project).Deviations
 	if !dev.On {
 		return nil
@@ -46,6 +46,12 @@ func (m *BoardHealthMonitor) deviationItems(ctx context.Context, project string,
 	var team []time.Duration
 	for _, ds := range hist {
 		team = append(team, ds...)
+	}
+	taskWaits := map[int64]bool{}
+	if tw, err := m.store.ListTaskWaits(ctx, project); err == nil {
+		for _, w := range tw {
+			taskWaits[w.TaskID] = true
+		}
 	}
 	live := map[string]bool{} // "<kind>|<id>" of everything still going on, so what is gone is cleared
 	var items []teamhealth.Item
@@ -70,11 +76,17 @@ func (m *BoardHealthMonitor) deviationItems(ctx context.Context, project string,
 		if t.Status != "in_progress" || t.AssignedTo == nil || t.ClaimedAt == nil || parked[fmt.Sprint(t.ID)] {
 			continue
 		}
+		agent, name := *t.AssignedTo, teamhealth.Name(*t.AssignedTo)
+		if taskWaits[t.ID] || waitingIn(waits, agent) || res.activeForTask(agent, t.ID) {
+			continue // legitimately running on a resource, queued on a resource, or in an expected/scheduled wait (#28383)
+		}
+		if until, _ := m.store.TaskSnoozedUntil(ctx, project, t.ID); until.After(now) {
+			continue // explicitly snoozed
+		}
 		claimed, err := time.Parse(time.RFC3339, *t.ClaimedAt)
 		if err != nil {
 			continue
 		}
-		agent, name := *t.AssignedTo, teamhealth.Name(*t.AssignedTo)
 		id := fmt.Sprint(t.ID)
 		age := now.Sub(claimed)
 		// A: longer than its owner's usual

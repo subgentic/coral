@@ -13,6 +13,9 @@ import (
 	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/teamhealth"
+	"github.com/subgentic/coral/internal/timefmt"
+	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
 // availabilityBlocker is an open blocker of a task on another board.
@@ -32,6 +35,21 @@ type availabilityTask struct {
 	WaitingOnElsewhere []availabilityBlocker `json:"waiting_on_elsewhere,omitempty"`
 }
 
+// availabilityResourceHold describes an active resource slot held by an agent (#28383).
+// Only sanitized resource names and immutable timestamps are included (never free-text claim notes).
+type availabilityResourceHold struct {
+	Resource string `json:"resource"`
+	Member   string `json:"member,omitempty"`
+	Since    string `json:"since,omitempty"`
+}
+
+// availabilityResourceWait describes an active resource queue place for an agent (#28383).
+type availabilityResourceWait struct {
+	Resource string `json:"resource"`
+	Place    int    `json:"place,omitempty"`
+	Since    string `json:"since,omitempty"`
+}
+
 type availableAgent struct {
 	SessionID    string             `json:"session_id,omitempty"`
 	SubscriberID string             `json:"subscriber_id,omitempty"`
@@ -44,12 +62,15 @@ type availableAgent struct {
 	TaskState    string             `json:"task_state,omitempty"`
 	Tasks        []availabilityTask `json:"tasks"`
 	// OpenTasks is the board tasks assigned to this agent that are pending, in progress or in review, and TaskSince the claim of its task in progress (the earliest when there are several): the team Agents view's Open tasks and Time on current task (#14861).
-	OpenTasks               int                   `json:"open_tasks"`
-	TaskSince               string                `json:"task_since,omitempty"`
-	WaitingOn               *board.RegisteredWait `json:"waiting_on,omitempty"`
-	Reminder                bool                  `json:"reminder,omitempty"`
-	ReminderIntervalSeconds int                   `json:"reminder_interval_seconds,omitempty"`
-	Activity                string                `json:"activity,omitempty"`
+	OpenTasks               int                        `json:"open_tasks"`
+	TaskSince               string                     `json:"task_since,omitempty"`
+	WaitingOn               *board.RegisteredWait      `json:"waiting_on,omitempty"`
+	ResourceHolds           []availabilityResourceHold `json:"resource_holds,omitempty"`
+	ResourceWaits           []availabilityResourceWait `json:"resource_waits,omitempty"`
+	ScheduledWaitUntil      string                     `json:"scheduled_wait_until,omitempty"`
+	Reminder                bool                       `json:"reminder,omitempty"`
+	ReminderIntervalSeconds int                        `json:"reminder_interval_seconds,omitempty"`
+	Activity                string                     `json:"activity,omitempty"`
 	// JoinNotice is whether the team was told of an agent added to it that has no task yet (#17343): "told" (the Orchestrator has read the notice) or "not_told" (none sent, or not read yet). Omitted once it has work.
 	JoinNotice string `json:"join_notice,omitempty"`
 	// EndedSession is the session a Resume of an ended agent starts from (#15294): only on an offline row whose agent was ended here and not started again.
@@ -103,6 +124,9 @@ type boardStatusSnapshot struct {
 	events            map[string][]store.AgentEvent
 	waitsBySubscriber map[string]*board.RegisteredWait
 	personalBySession map[string][]store.AgentTask
+	resourceStatuses  []resourcequeue.Status // nil when queue is unset or empty (#28383)
+	scheduledBySess   map[string]time.Time   // session_id -> earliest future one-time reminder (#28383)
+	scheduledBySub    map[string]time.Time   // lower(subscriber_id) -> earliest future task remind_at (#28383)
 }
 
 // statusError is a board status request that can't be answered: forbidden, or the server's fault.
@@ -266,6 +290,57 @@ func (h *SessionsHandler) loadBoardStatus(r *http.Request, trace *phaseTrace, na
 	if snap.personalBySession, err = h.ts.ListAgentTasksForSessions(ctx, ids); err != nil {
 		return nil, internal(err)
 	}
+	now := time.Now()
+	if h.resourceQueue != nil {
+		snap.resourceStatuses = h.resourceQueue()
+	}
+	if h.schedStore != nil {
+		if checks, err := h.schedStore.ChiefChecks(ctx); err == nil {
+			for _, c := range checks {
+				if !c.Enabled || c.Deleted || c.Paused || !c.IsReminder() || c.ScheduleKind != "once" {
+					continue
+				}
+				if c.TargetSession == "" || c.Timezone == "" || c.Timezone == "Local" {
+					continue
+				}
+				if c.TargetBoard != "" && !strings.EqualFold(strings.TrimSpace(c.TargetBoard), strings.TrimSpace(name)) {
+					continue
+				}
+				loc, err := time.LoadLocation(c.Timezone)
+				if err != nil {
+					continue
+				}
+				at, err := time.ParseInLocation("2006-01-02T15:04", c.At, loc)
+				if err != nil || !at.After(now) {
+					continue
+				}
+				if snap.scheduledBySess == nil {
+					snap.scheduledBySess = map[string]time.Time{}
+				}
+				utc := at.UTC()
+				if cur, ok := snap.scheduledBySess[c.TargetSession]; !ok || utc.Before(cur) {
+					snap.scheduledBySess[c.TargetSession] = utc
+				}
+			}
+		}
+	}
+	for _, t := range snap.tasks {
+		if t.Status != "in_progress" || t.AssignedTo == nil || *t.AssignedTo == "" || t.RemindAt == nil || *t.RemindAt == "" {
+			continue
+		}
+		at, ok := timefmt.Parse(*t.RemindAt)
+		if !ok || !at.After(now) {
+			continue
+		}
+		if snap.scheduledBySub == nil {
+			snap.scheduledBySub = map[string]time.Time{}
+		}
+		k := strings.ToLower(strings.TrimSpace(*t.AssignedTo))
+		utc := at.UTC()
+		if cur, ok := snap.scheduledBySub[k]; !ok || utc.Before(cur) {
+			snap.scheduledBySub[k] = utc
+		}
+	}
 	return snap, nil
 }
 
@@ -327,12 +402,13 @@ func (h *SessionsHandler) liveAgentStatus(ctx context.Context, snap *boardStatus
 	if a.SubscriberID != "" {
 		activeWait = snap.waitsBySubscriber[a.SubscriberID]
 	}
+	applyAvailabilityResources(&a, snap, name, s, sub, subscribed, time.Now())
 	a.TaskState = taskStateOf(a.Tasks, a.SubscriberID, personal, snap.underReview)
 	state := DeriveSessionState(input)
 	classifyAvailability(&a, s, snap.live[s.SessionID], subscribed && sub.IsActive != 0, state, len(input.Events) > 0, activeWait)
-	// An agent parked on a wait while its task is in progress isn't idle: it said what it
-	// waits for.
-	if a.TaskState == "active" && activeWait == nil && !state.Working {
+	// An agent parked on a wait, holding a live resource, queued on a resource, or on an active
+	// scheduled wait while its task is in progress isn't idle (#28383).
+	if a.TaskState == "active" && activeWait == nil && !state.Working && len(a.ResourceHolds) == 0 && len(a.ResourceWaits) == 0 && a.ScheduledWaitUntil == "" {
 		a.TaskState = "idle"
 	}
 	return a
@@ -562,6 +638,15 @@ func classifyAvailability(a *availableAgent, s store.LiveSession, online, subscr
 	case active && state.Working:
 		a.Availability = "busy"
 		a.Reason = "Has an in-progress task and is working"
+	case len(a.ResourceHolds) > 0:
+		a.Availability = "busy"
+		a.Reason = resourceHoldReason(a.ResourceHolds)
+	case len(a.ResourceWaits) > 0:
+		a.Availability = "waiting"
+		a.Reason = resourceWaitReason(a.ResourceWaits)
+	case a.ScheduledWaitUntil != "":
+		a.Availability = "waiting"
+		a.Reason = "Scheduled wait until " + a.ScheduledWaitUntil
 	case active:
 		a.Availability = "task_idle"
 		a.Reason = "Agent has task but is idle"
@@ -632,4 +717,92 @@ func taskLoad(tasks []board.Task, subscriber string) (int, string) {
 		}
 	}
 	return open, since
+}
+
+// applyAvailabilityResources populates a's active resource holds, active resource queue waits,
+// and earliest active scheduled wait from snap (#28383). It allocates nothing when none are present.
+func applyAvailabilityResources(a *availableAgent, snap *boardStatusSnapshot, project string, s store.LiveSession, sub board.Subscriber, subscribed bool, now time.Time) {
+	sessionName := s.AgentType + "-" + s.SessionID
+	if subscribed && sub.SessionName != "" {
+		sessionName = sub.SessionName
+	}
+	matchesEntry := func(e resourcequeue.Entry) bool {
+		if e.Project != "" && !strings.EqualFold(strings.TrimSpace(e.Project), strings.TrimSpace(project)) {
+			return false
+		}
+		if e.Session != "" {
+			return e.Session == sessionName || e.Session == s.SessionID
+		}
+		if subscribed && board.SameIdentity(e.Agent, sub.SubscriberID) {
+			return true
+		}
+		return a.Name != "" && board.SameIdentity(e.Agent, a.Name)
+	}
+	for _, st := range snap.resourceStatuses {
+		for _, h := range st.Holders {
+			if (h.Resource != "" && h.Resource != st.Resource.Key) || (!h.Lease.IsZero() && !h.Lease.After(now)) || !matchesEntry(h) {
+				continue
+			}
+			since := ""
+			if !h.Granted.IsZero() {
+				since = h.Granted.UTC().Format(time.RFC3339)
+			}
+			a.ResourceHolds = append(a.ResourceHolds, availabilityResourceHold{
+				Resource: teamhealth.Name(st.Resource.Key),
+				Member:   teamhealth.Name(h.Member),
+				Since:    since,
+			})
+		}
+		for idx, e := range st.Queue {
+			if (e.Resource != "" && e.Resource != st.Resource.Key) || !e.Away.IsZero() || !matchesEntry(e) {
+				continue
+			}
+			place := e.Place
+			if place <= 0 {
+				place = idx + 1
+			}
+			since := ""
+			if !e.Enqueued.IsZero() {
+				since = e.Enqueued.UTC().Format(time.RFC3339)
+			}
+			a.ResourceWaits = append(a.ResourceWaits, availabilityResourceWait{
+				Resource: teamhealth.Name(st.Resource.Key),
+				Place:    place,
+				Since:    since,
+			})
+		}
+	}
+	var earliest time.Time
+	if snap.scheduledBySess != nil {
+		if at, ok := snap.scheduledBySess[s.SessionID]; ok && at.After(now) {
+			earliest = at
+		}
+	}
+	if subscribed && snap.scheduledBySub != nil {
+		if at, ok := snap.scheduledBySub[strings.ToLower(strings.TrimSpace(sub.SubscriberID))]; ok && at.After(now) {
+			if earliest.IsZero() || at.Before(earliest) {
+				earliest = at
+			}
+		}
+	}
+	if !earliest.IsZero() {
+		a.ScheduledWaitUntil = earliest.UTC().Format(time.RFC3339)
+	}
+}
+
+func resourceHoldReason(holds []availabilityResourceHold) string {
+	h := holds[0]
+	label := h.Resource
+	if h.Member != "" && !strings.EqualFold(h.Member, h.Resource) {
+		label += "/" + h.Member
+	}
+	return "Holding resource " + label
+}
+
+func resourceWaitReason(waits []availabilityResourceWait) string {
+	w := waits[0]
+	if w.Place > 0 {
+		return fmt.Sprintf("Queued on resource %s (#%d)", w.Resource, w.Place)
+	}
+	return "Queued on resource " + w.Resource
 }
