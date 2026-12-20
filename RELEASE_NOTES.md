@@ -1,5 +1,57 @@
 # Release Notes
 
+## v2.1.54 — A bug-fix release: the phone shows Teams first, you can make a missing folder when you open it, a picture you send keeps its thumbnail, drag to reorder teams, and a quieter board
+
+Task numbers in brackets. Built on v2.1.53. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **The phone shows Teams first, like the desktop** (#28179, #28200): Teams and Projects share one list, with full agent cards, folded pins and counts, a decorative pin by an agent's name with Unpin beside the time, computer names on rows, the chosen team lead first, and card menus aligned with the time. Grouping controls stay on the desktop; the phone keeps its display options.
+- **Open a folder that is not there, and Coral offers to create it** (#28182, #28313): the Open folder dialog asks before it makes the folder, and resolves links before its home-folder check.
+- **One folder picker everywhere** (#28190): every Browse opens the same Choose a folder window; focus goes into it and Escape closes it. Opening New agent or New team no longer lists a Recent folder you did not pick, and no longer probes for missing ones on open (#28237).
+- **A picture you send keeps its thumbnail from Send until the turn settles**, so it no longer flashes away and back (#28192, #28256).
+- **Drag and keyboard reorder for Teams** (#28181, rebased as #28375): move a team in the list with the mouse or the keyboard; the fold chevron acts on pointerdown so a live redraw cannot lose a click (#28347).
+- **The Reef** (#28284, #28299, #28306): agents swim through depth on their own paths with readable name chips, turn through continuous 3D poses, keep their labels paired through crossings, and only awake agents take a tank slot.
+- **Send and the choice buttons in the answer box paint their response before the box closes** (#28163).
+
+#### Needs you, Inbox and review
+
+- **A Needs you answer to an agent's board question ends the line**, with no bracketed sentence after it (#28262). The Waiting on an agent list ends in its empty state after a computer's first read, keeps Show more when a computer has more pages, and a failed read offers Retry (#28185, #28205).
+- **Review comments on a file opened with no team reach its uploader** (#28198).
+- **Agent info opens the prompt as a Markdown preview**, the way memory files do (#28178). On the phone the Ask bar lies over the chat instead of shortening it, so the chat no longer jumps (#28199).
+- **The Inbox Goals list notes its place from the rows near the view only**, not every row (#28162).
+
+#### Live and the menu bar
+
+- **Live carries the team name and each shown agent's display name**; an agent whose name is its role keeps its role, and a team name that holds an agent's name is not carried (#28207, #28244).
+- **The macOS menu bar menu has monochrome icons** and no longer lists Needs you (#28301). A failed read of the grant table keeps open Hub streams for up to three sweeps, then fails closed (#28206).
+- **Antigravity folder trust is grouped** under Security's seven conditions (#28085).
+
+#### Agents, restarts and the board
+
+- **Restart never types an empty --session-id or --settings**, starts an alias on its full model ID, and wakes a never-started agent fresh (#28307). The Orchestrator can restart an agent onto another full model ID with `coral-board restart --model` (#28310). The restart nudge skips parked tasks (#28325).
+- **Quieter wakeups**: a stale unread-message nudge is dropped after `coral-board read` (#28326), low-priority system posts do not notify (#28339), `submit-review` and `complete` take `--message-file` or `--message -`, and bursts are coalesced for five seconds (#28337, #28348). A reminder of open goals reads on a per-team timer (#28338). `coral-board status` has `--active` and `--compact` (#28327).
+- **Resource queue**: moving a resource across sibling pools shares one line and reports no-ops honestly (#28319); leaked `auto:` holds stop after a command exits (#28361).
+
+### Test and gate fixes in this release
+
+- Red-first, golden and census tests for the changes above; fixed waits replaced with condition waits (#28180, #28196, #28232, #28241); the sleep and animation-frame baselines are lowered, not raised (#28200 follow-up).
+- The safefs census lists the sanitized Claude conversation folder join (#28391). The typed-notice census fails a word that starts with ( on every OS (#28262).
+- Start-bytes budget: app JS is accepted to 401829 for the picture, folder and Teams-first changes (#28190, #28182, #28192).
+- Gate: gofmt, go-tests, go-race and the browser gate are green on the gated commit. The browser gate's first run on it failed with 390 px timeouts in 19 jobs on a loaded runner; a second run on the same commit passed all parts.
+
+### Known issues
+
+- `agent_sidebar_mock_browser` at 390 px failed in every multi-suite run on this release's candidate heads and passed alone; it has its own fix task. The gated run passed it. The 390 px timeouts seen in the first gate run are tracked for the next release.
+- Share to Google is experimental and off by default.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.54 or restore the data folder from before the upgrade.
+
+### Not in this release
+
+- Inbox read time parsing (#28161) and the pool and harness changes (#28362, #28366, #28367, #28374, #28382, #28383) move to v2.1.55.
+
 ## v2.1.53 — A steadier Team view: one row lights at a time, a name opens its Orchestrator, keyboard stops and carets, a quieter chat status line, Inbox icons that keep their row
 
 Task numbers in brackets. Built on v2.1.52, and it carries what was planned as v2.1.54. A prerelease until the Operator approves it.
