@@ -124,6 +124,10 @@ type Goal struct {
 	// MadeByOrchestrator is set on the way out (never stored) when the team's Orchestrator wrote this goal itself (#11887): the goal page says so instead of "nobody was told".
 	MadeByOrchestrator bool       `db:"-" json:"made_by_orchestrator,omitempty"`
 	Rollup             GoalRollup `db:"-" json:"rollup"`
+	// TargetRelease: the release the goal is planned for ("v2.2.0", "next"), "" for none; its tasks follow it unless they carry their own. ReleaseInherit and ReleaseOverride count the tasks that follow it and the ones that carry their own; filled where one goal is read.
+	TargetRelease   string `db:"-" json:"target_release,omitempty"`
+	ReleaseInherit  int    `db:"-" json:"release_inherit,omitempty"`
+	ReleaseOverride int    `db:"-" json:"release_override,omitempty"`
 	// LooksDoneAt is the latest relevant completion or task move for an active goal with all current and moved work finished. The quiet period starts there, never at goal creation.
 	LooksDoneAt *string `db:"-" json:"looks_done_at,omitempty"`
 	// MovedOpen prevents a completion hint when unfinished work was moved off a goal whose current tasks are all done.
@@ -276,6 +280,9 @@ func (s *Store) GetGoal(ctx context.Context, board string, id int64) (*Goal, err
 		return nil, err
 	}
 	g.Rollup = rollups[id]
+	if g.TargetRelease = s.GoalTargetRelease(ctx, board, id); g.TargetRelease != "" {
+		g.ReleaseInherit, g.ReleaseOverride = s.GoalReleaseCounts(ctx, board, id)
+	}
 	if g.FollowUpsOpen, err = s.goalFollowUpsOpen(ctx, board, id); err != nil {
 		return nil, err
 	}

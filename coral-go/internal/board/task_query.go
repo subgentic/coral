@@ -617,8 +617,8 @@ func taskQueryWhere(q *TaskQuery, sortExpr string) (join string, where []string,
 		where = append(where, "("+strings.Join(alts, " OR ")+")")
 	}
 	if q.Release != "" {
-		where = append(where, "(board_id, id) IN (SELECT board_id, task_id FROM task_target_release WHERE release = ? UNION SELECT board_id, task_id FROM task_shipped WHERE release = ?)")
-		args = append(args, q.Release, q.Release)
+		where = append(where, "(board_id, id) IN (SELECT board_id, task_id FROM task_target_release WHERE release = ? UNION SELECT board_id, task_id FROM task_shipped WHERE release = ? UNION SELECT t.board_id, t.id FROM board_tasks t JOIN goal_target_release g ON g.board_id = t.board_id AND g.goal_id = t.goal_id WHERE g.release = ? AND NOT EXISTS (SELECT 1 FROM task_target_release o WHERE o.board_id = t.board_id AND o.task_id = t.id))")
+		args = append(args, q.Release, q.Release, q.Release)
 	}
 	if len(q.IDs) > 0 {
 		where = append(where, "id IN ("+sqlmarks.Marks(len(q.IDs))+")")

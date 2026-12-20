@@ -746,14 +746,16 @@ coral-board goal add "title" [--outcome "..."] [--done-when "..."] [--state acti
 coral-board goal list [--state open|all|proposed,active,blocked,done,dropped] [--json]    # open (active and blocked) by default; never the backlog unless asked
 coral-board goal show <id> [--json]                  # the goal, how its tasks stand, and the tasks
 coral-board goal brief <goal> [--json]               # to brief yourself on a goal: its fields, its OPEN tasks only, and every artifact its tasks hold (coral:// links). <goal> is 65, #65, goal #65 or the goal page's link
-coral-board goal update <id> [--title T] [--outcome T] [--done-when T] [--state proposed|active|blocked] [--driver NAME | --driver ""]
+coral-board goal update <id> [--title T] [--outcome T] [--done-when T] [--state proposed|active|blocked] [--driver NAME | --driver ""] [--target-release vX.Y.Z|next|none]
             [--blocked-on T]    # a blocked goal needs --blocked-on, a plain reason
 coral-board goal close <id> --reason "why" (--result <file|coral://artifacts link> | --no-result "why") [--state done|dropped]    # its open tasks are left as they are and counted
 coral-board task add "title" --goal <id>             # a task joins a goal when it is added...
 coral-board task goal <task-id> <goal-id|none>       # ...or later; none takes it off
 coral-board task list --goal <id>                    # one goal's tasks
 coral-board task list --release v2.1.33            # tasks planned for or shipped in a release (#25154)
-coral-board task target-release <task-id> v2.1.33|next|none   # plan a task for a release (Operator or orchestrator; shipped_in is read from git)
+coral-board task target-release <task-id> v2.1.33|next|none|inherit   # plan a task for a release (Operator or orchestrator; shipped_in is read from git); inherit follows the goal's release, none means no release even if the goal has one
+
+**A goal's release.** `goal update <id> --target-release vX.Y.Z|next|none` plans a goal for a release (Operator or orchestrator; any other agent gets 403; `PATCH /api/board/{project}/goals/{id}` with `target_release`). Its tasks follow it: a task's planned release is its own value if it has one, else its goal's, and `task show` says `planned v2.2.0 (from goal #474)` or `(own)`. Changing the goal's release moves every task that has no value of its own; a task with its own value (a release, or `none`) stays until `task target-release <id> inherit` clears it. The effective release is what `task list --release`, `search --release` (and its `planned vX` label), the merge/release views and `next` at approval read; `goal show` prints `Release: v2.2.0 (N tasks inherit, M override)` and the goal page shows it. A goal with no release, and every task made before this, behave as they did.
 # task show / task list say "not found in a release" for an approved task no tag held (release_state not_found; clears when it ships or is sent back)
 coral-board task unlanded [--ref main] [--since 7d]   # approved tasks whose head (from the approval, the submit text, an artifact revision or the recorded head) is not on the ref, or on no remote branch (run it in the repo; read-only)
 ```

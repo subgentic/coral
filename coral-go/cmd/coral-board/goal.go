@@ -27,7 +27,7 @@ Subcommands:
   show <id> [--json]               A goal, its fields, how its tasks stand and the tasks
   brief <goal> [--json]            To brief an agent: the goal's fields, its OPEN tasks only, and every artifact its tasks hold (coral:// links); <goal> is 65, #65, "goal #65" or the goal page's link
   update <id> [--title T] [--outcome T] [--done-when T] [--state proposed|active|blocked] [--driver NAME | --driver ""]
-              [--blocked-on "the reason"]
+              [--blocked-on "the reason"] [--target-release vX.Y.Z|next|none]
                                    A goal that is blocked needs --blocked-on, a plain reason (a goal does not wait on a person: a task or an agent does)
   close <id> --reason "why" (--result <file|coral://artifacts link> | --no-result "why") [--state done|dropped]
                                    Close a goal (done by default); its open tasks are left as they are and counted. --result sends the finished result to the Operator's Needs you
@@ -282,6 +282,9 @@ func cmdGoalShow(st *boardState, args []string) {
 	line("State", "state")
 	line("Driver", "driver")
 	line("Outcome", "outcome")
+	if rel := str(g["target_release"]); rel != "" {
+		fmt.Printf("  %-15s %s (%.0f tasks inherit, %.0f override)\n", "Release:", rel, num(g["release_inherit"]), num(g["release_override"]))
+	}
 	line("Done when", "done_when")
 	line("Blocked on", "blocked_on")
 	line("Closed", "closed_reason")
@@ -302,13 +305,13 @@ func num(v any) float64 { f, _ := v.(float64); return f }
 
 func cmdGoalUpdate(st *boardState, args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, `Usage: coral-board goal update <id> [--title T] [--outcome T] [--done-when T] [--state S] [--driver NAME] [--blocked-on T]`)
+		fmt.Fprintln(os.Stderr, `Usage: coral-board goal update <id> [--title T] [--outcome T] [--done-when T] [--state S] [--driver NAME] [--blocked-on T] [--target-release vX.Y.Z|next|none]`)
 		clierr.Exit1()
 	}
 	id := goalID(args[0], "Usage: coral-board goal update <id> [options]")
 	fs := flag.NewFlagSet("goal-update", flag.ContinueOnError)
 	vals := map[string]*string{}
-	for _, name := range []string{"title", "outcome", "done-when", "state", "driver", "blocked-on"} {
+	for _, name := range []string{"title", "outcome", "done-when", "state", "driver", "blocked-on", "target-release"} {
 		vals[name] = fs.String(name, "", "")
 	}
 	clihelp.ParseFlags(fs, args[1:], func() string { return goalUsageText })

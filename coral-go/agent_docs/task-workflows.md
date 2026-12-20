@@ -95,7 +95,7 @@ are easy to miss:
   completion can satisfy the workflow.
 - Release labels (board tasks): planners (Operator or orchestrator) set
   `target_release` via `task add --target-release vX.Y.Z|next` or
-  `task target-release <id> vX.Y.Z|next|none`; `shipped_in` is derived from git
+  `task target-release <id> vX.Y.Z|next|none|inherit` (inherit follows the goal's `goal update --target-release`); `shipped_in` is derived from git
   and read-only. Filter with `task list --release vX.Y.Z` or
   `coral-board search --release vX.Y.Z`, and inspect both fields in `task show <id>`.
 - Queue state commands (board tasks): `task park <id> --reason "..."` is for

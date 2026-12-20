@@ -36,6 +36,19 @@ func releaseWords(planned, shipped, state string) string {
 	return ""
 }
 
+// releaseSource says where a planned release came from: " (from goal #474)" when the task follows its goal, " (own)" when the task carries its own value.
+func releaseSource(planned, from string, goal int64) string {
+	switch {
+	case planned == "":
+		return ""
+	case from == "goal" && goal > 0:
+		return fmt.Sprintf(" (from goal #%d)", goal)
+	case from == "own":
+		return " (own)"
+	}
+	return ""
+}
+
 func taskReleaseWords(task map[string]any) string {
 	p, _ := task["target_release"].(string)
 	s, _ := task["shipped_in"].(string)
@@ -43,9 +56,9 @@ func taskReleaseWords(task map[string]any) string {
 	return releaseWords(p, s, st)
 }
 
-// cmdTaskTargetRelease is "task target-release <task-id> <vX.Y.Z|next|none>": plan a task for a release (an orchestrator's or the Operator's), say it rides the open batch's release (next), or clear the plan.
+// cmdTaskTargetRelease is "task target-release <task-id> <vX.Y.Z|next|none|inherit>": plan a task for a release (an orchestrator's or the Operator's), say it rides the open batch's release (next), or clear the plan.
 func cmdTaskTargetRelease(st *boardState, args []string) {
-	const usage = "Usage: coral-board task target-release <task-id> <vX.Y.Z|next|none>"
+	const usage = "Usage: coral-board task target-release <task-id> <vX.Y.Z|next|none|inherit>"
 	if len(args) != 2 {
 		fmt.Fprintln(os.Stderr, usage)
 		clierr.Exit1()

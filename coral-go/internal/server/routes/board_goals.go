@@ -493,13 +493,15 @@ func (h *BoardHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) {
 		BlockedOn    *string `json:"blocked_on"`
 		Driver       *string `json:"driver"`
 		SubscriberID string  `json:"subscriber_id"`
+		// TargetRelease plans the goal for a release (v2.2.0, next, or none/"" to clear): its tasks with no release of their own follow it. The Operator's or an orchestrator's, as a task's is.
+		TargetRelease *string `json:"target_release"`
 		// Images is {"description": [hex]} (#20731): the goal's pictures, replaced as a set ([] clears; omitted leaves them). A picture is one the goal has already, or one the Operator just uploaded through goal-images.
 		Images map[string][]string `json:"images"`
 	}
 	// a field that cannot be changed (id, goal_uid, board_id, closed_at) or is mistyped is refused by name, not dropped (#7239)
 	if err := decodeJSONStrict(r, &body); err != nil {
 		if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
-			errBadRequest(w, fmt.Sprintf("unknown field %s: a goal's title, outcome, done_when, state, blocked_on, driver, images and subscriber_id can be sent", shortKey(strings.Trim(name, `"`))))
+			errBadRequest(w, fmt.Sprintf("unknown field %s: a goal's title, outcome, done_when, state, blocked_on, driver, target_release, images and subscriber_id can be sent", shortKey(strings.Trim(name, `"`))))
 			return
 		}
 		errBadRequest(w, "invalid JSON")
@@ -508,6 +510,17 @@ func (h *BoardHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) {
 	actor, ok := h.goalActor(w, r, project, body.SubscriberID)
 	if !ok {
 		return
+	}
+	var wantRelease string
+	if body.TargetRelease != nil {
+		var err error
+		if wantRelease, err = board.ValidTargetRelease(*body.TargetRelease); err != nil {
+			errBadRequest(w, "target_release: "+err.Error())
+			return
+		}
+		if !h.requireTaskPlanner(w, r, project, body.SubscriberID) {
+			return
+		}
 	}
 	var kept []board.GoalImage
 	if body.Images != nil {
@@ -524,6 +537,14 @@ func (h *BoardHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) {
 			wasTitle, wasOutcome, wasDoneWhen = cur.Title, cur.Outcome, cur.DoneWhen
 		}
 	}
+	if body.TargetRelease != nil {
+		if err := h.bs.SetGoalTargetRelease(r.Context(), project, id, wantRelease, actor); err != nil {
+			if !goalError(w, err) {
+				errInternalServer(w, err.Error())
+			}
+			return
+		}
+	}
 	g, err := h.bs.UpdateGoal(r.Context(), project, id, board.GoalUpdate{Title: body.Title, Outcome: body.Outcome, DoneWhen: body.DoneWhen, State: body.State, BlockedOn: body.BlockedOn, Driver: body.Driver})
 	if err != nil {
 		if !goalError(w, err) {
@@ -531,6 +552,7 @@ func (h *BoardHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	g.TargetRelease = h.bs.GoalTargetRelease(r.Context(), project, id)
 	if body.Images != nil {
 		if err := h.bs.SetGoalImages(r.Context(), project, id, kept); err != nil {
 			slog.Warn("[goals] the pictures of a goal were not kept", "board", project, "goal", id, "error", err)

@@ -73,7 +73,9 @@ type Task struct {
 	RemindAt *string `db:"remind_at" json:"remind_at,omitempty"`
 	// TargetRelease: the release the task is planned for ("v2.1.33", or "next" until it is approved); ShippedIn: the first release tag that holds its change, from git (task_release.go, #25154). Filled where a task is read.
 	TargetRelease string `db:"-" json:"target_release,omitempty"`
-	ShippedIn     string `db:"-" json:"shipped_in,omitempty"`
+	// TargetReleaseFrom says where TargetRelease comes from: "own" (set on the task, "none" included) or "goal" (the task's goal); empty when the task has no plan.
+	TargetReleaseFrom string `db:"-" json:"target_release_from,omitempty"`
+	ShippedIn         string `db:"-" json:"shipped_in,omitempty"`
 	// ReleaseState: "not_found" for an approved task no release tag holds, once a newer tag exists (#25193). Empty otherwise.
 	ReleaseState string `db:"-" json:"release_state,omitempty"`
 	// GoalID is the goal of this board the task works toward (#7087), or nil.

@@ -45,7 +45,14 @@ func (s *Store) getTaskByID(ctx context.Context, project string, taskID int64) (
 	if err := s.hydrateWorkflow(ctx, &t); err != nil {
 		return nil, err
 	}
-	t.TargetRelease, _ = s.TargetReleaseOf(ctx, project, taskID)
+	plan := s.TaskPlanOf(ctx, project, taskID)
+	t.TargetRelease, t.TargetReleaseFrom = plan.Release, plan.From
+	if plan.Release == "" {
+		t.TargetReleaseFrom = ""
+		if plan.From == ReleaseOwn {
+			t.TargetReleaseFrom = ReleaseOwn
+		}
+	}
 	t.ShippedIn = s.ShippedOf(ctx, project, taskID)
 	if t.ShippedIn == "" {
 		if lost, err := s.NotFoundTasks(ctx, project); err == nil && lost[taskID] != "" {

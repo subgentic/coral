@@ -15,6 +15,7 @@ export function toGoal(g) {
         state: text(g && g.state).toLowerCase(),
         blockedOn: text(g && (g.blocked_on ?? g.blockedOn)),
         driver: text(g && g.driver),
+        ...(text(g && g.target_release) ? { release: text(g.target_release) } : {}), // the release the goal is planned for (its tasks follow it); read-only on the goal page
         images: Array.isArray(g && g.images) ? g.images.map(i => ({ hex: text(i && i.hex), name: text(i && i.name) })).filter(i => /^[0-9a-f]{64}$/.test(i.hex)) : [], // the pictures the goal was made with, in the order sent (#11653)
         updatedAt: text(g && (g.updated_at ?? g.updatedAt)),
         closedBy: text(g && g.closed_by), closedReason: text(g && g.closed_reason),

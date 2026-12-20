@@ -490,15 +490,25 @@ func (h *BoardHandler) setTargetRelease(w http.ResponseWriter, r *http.Request, 
 		errBadRequest(w, "target_release is set on its own, not with other edits")
 		return
 	}
-	rel, err := board.ValidTargetRelease(*e.TargetRelease)
-	if err != nil {
-		errBadRequest(w, "target_release: "+err.Error())
-		return
+	inherit := strings.EqualFold(strings.TrimSpace(*e.TargetRelease), board.InheritRelease)
+	rel := ""
+	if !inherit {
+		var err error
+		if rel, err = board.ValidTargetRelease(*e.TargetRelease); err != nil {
+			errBadRequest(w, "target_release: "+err.Error())
+			return
+		}
 	}
 	if !h.requireTaskPlanner(w, r, project, e.SubscriberID) {
 		return
 	}
-	if err := h.bs.SetTargetRelease(r.Context(), project, taskID, rel, e.SubscriberID); err != nil {
+	var err error
+	if inherit { // the task follows its goal's release again
+		err = h.bs.ClearTargetRelease(r.Context(), project, taskID)
+	} else {
+		err = h.bs.SetTargetRelease(r.Context(), project, taskID, rel, e.SubscriberID)
+	}
+	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			errNotFound(w, "task not found")
 			return

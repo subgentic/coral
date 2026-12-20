@@ -40,8 +40,11 @@ type taskShow struct {
 	WaitingOn string `json:"waiting_on,omitempty"`
 	// TargetRelease and ShippedIn: the release it is planned for and the first release tag that holds it (#25154).
 	TargetRelease string `json:"target_release,omitempty"`
-	ShippedIn     string `json:"shipped_in,omitempty"`
-	ReleaseState  string `json:"release_state,omitempty"`
+	// TargetReleaseFrom: "own" or "goal" (the goal GoalID); how the planned release was set.
+	TargetReleaseFrom string `json:"target_release_from,omitempty"`
+	GoalID            int64  `json:"goal_id,omitempty"`
+	ShippedIn         string `json:"shipped_in,omitempty"`
+	ReleaseState      string `json:"release_state,omitempty"`
 	// FollowUpOf is the task this one was made from (task add --follow-up), and FollowUps the tasks made from it (#7791).
 	FollowUpOf int64              `json:"follow_up_of,omitempty"`
 	FollowUps  []taskShowFollowUp `json:"follow_ups,omitempty"`
@@ -102,6 +105,8 @@ func parseTaskShow(data []byte) (taskShow, error) {
 		Body              *string `json:"body"`
 		CompletionMessage *string `json:"completion_message"`
 		TargetRelease     string  `json:"target_release"`
+		TargetReleaseFrom string  `json:"target_release_from"`
+		GoalID            *int64  `json:"goal_id"`
 		ShippedIn         string  `json:"shipped_in"`
 		ReleaseState      string  `json:"release_state"`
 		FollowUps         []struct {
@@ -143,6 +148,10 @@ func parseTaskShow(data []byte) (taskShow, error) {
 		Body: val(raw.Body), Outcome: clitext.CleanName(raw.Workflow.Outcome), Message: val(raw.CompletionMessage), Artifacts: []taskShowArtifact{}}
 	t.FollowUpOf = raw.Workflow.ParentTaskID
 	t.TargetRelease, t.ShippedIn, t.ReleaseState = clitext.CleanName(raw.TargetRelease), clitext.CleanName(raw.ShippedIn), clitext.CleanName(raw.ReleaseState)
+	t.TargetReleaseFrom = clitext.CleanName(raw.TargetReleaseFrom)
+	if raw.GoalID != nil {
+		t.GoalID = *raw.GoalID
+	}
 	if w := raw.Workflow.WaitingOn; w != nil {
 		target := w.Member
 		if target == "" {
@@ -181,7 +190,7 @@ func printTaskShow(w io.Writer, t taskShow) {
 		fmt.Fprintln(w, strings.Join(who, "  "))
 	}
 	if words := releaseWords(t.TargetRelease, t.ShippedIn, t.ReleaseState); words != "" {
-		fmt.Fprintln(w, "Release: "+words)
+		fmt.Fprintln(w, "Release: "+words+releaseSource(t.TargetRelease, t.TargetReleaseFrom, t.GoalID))
 	}
 	if t.WaitingOn != "" {
 		fmt.Fprintln(w, "Waiting on: "+t.WaitingOn)

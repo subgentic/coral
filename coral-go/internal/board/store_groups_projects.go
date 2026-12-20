@@ -280,6 +280,7 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM task_steps WHERE board_id = ?", 1},           // its tasks' steps (#25366)
 		{"DELETE FROM record_actors WHERE board_id = ?", 1},        // who made its task edits, verdicts and decisions (#25364); a session's inputs (board "") are not a board's
 		{"DELETE FROM task_target_release WHERE board_id = ?", 1},  // a task's planned release (#25154)
+		{"DELETE FROM goal_target_release WHERE board_id = ?", 1},  // a goal's planned release
 		{"DELETE FROM task_shipped WHERE board_id = ?", 1},         // and the release git found it in
 		{"DELETE FROM task_release_lost WHERE board_id = ?", 1},    // and a task no release held (#25193)
 		{"DELETE FROM merge_entries WHERE board_id = ?", 1},        // what a merge queue recorded of its tasks (#24581)

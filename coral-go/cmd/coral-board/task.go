@@ -22,7 +22,7 @@ func cmdTask() {
 Subcommands:
   add "title" [--body "details"] [--priority P] [--goal ID] [--target-release vX.Y.Z|next]
   list [--json] [--all] [--goal ID] [--release vX.Y.Z]
-  target-release <id> <vX.Y.Z|next|none>   (Operator or orchestrator: plan a task for a release)
+  target-release <id> <vX.Y.Z|next|none|inherit>   (Operator or orchestrator: plan a task for a release; inherit follows its goal's release)
   claim
   submit-review <id> [--reason "review pending"] [--no-tests "why"] [--revision N] [--candidate-revision REVISION] [--head SHA | --branch NAME] [--message "note"|- | --message-file FILE] [--outcome success|failed] [--artifacts manifest.json] [--areas ui,go] [--reviewers 1|2]
   release-review <id> --reason "slot released pending review" (orchestrator only)
@@ -163,7 +163,7 @@ Subcommands:
                                    --follow-up ID: follow-up work from task ID (including a completed task): takes its goal, reviewers and assignee unless you give your own,
                                    and ID lists it (task show ID, task detail ID, the goal page's "N follow-ups open")
   list [--json] [--all] [--goal ID] [--release vX.Y.Z]  The open tasks and the 20 newest done ones; --all every task, --goal one goal's, --release the tasks planned for or shipped in a release; --json prints them as a JSON array
-  target-release <task-id> <vX.Y.Z|next|none>  Plan a task for a release (Operator or orchestrator); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
+  target-release <task-id> <vX.Y.Z|next|none|inherit>  Plan a task for a release (Operator or orchestrator); inherit clears the task's own value so it follows its goal's release (none means no release at all, even if the goal has one); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
   current [--rules] [--json]         Show your current task; --rules includes team instructions

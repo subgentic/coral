@@ -106,8 +106,8 @@ func (s *Store) SearchWork(ctx context.Context, q WorkQuery) (hits []WorkHit, mo
 			args = append(args, strings.ToLower(strings.TrimSpace(q.Assignee)))
 		}
 		if q.Release != "" {
-			sqlText += " AND id IN (SELECT task_id FROM task_target_release WHERE board_id = ? AND release = ? UNION SELECT task_id FROM task_shipped WHERE board_id = ? AND release = ?)"
-			args = append(args, q.Board, q.Release, q.Board, q.Release)
+			sqlText += " AND id IN (SELECT task_id FROM task_target_release WHERE board_id = ? AND release = ? UNION SELECT task_id FROM task_shipped WHERE board_id = ? AND release = ? UNION " + inheritingReleaseSQL + ")"
+			args = append(args, q.Board, q.Release, q.Board, q.Release, q.Board, q.Release)
 		}
 		if q.Since != "" {
 			sqlText += " AND " + updatedAtSQL + " >= ?"

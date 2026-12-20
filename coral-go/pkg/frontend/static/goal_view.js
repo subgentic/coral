@@ -220,6 +220,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         // the title is in the header row: a phone puts the back beside it and the link and actions under (team_page.css), as on the task page
         foldWayBack(main, '.goals-back', '.goals-detail-title');
         const line = el('div', 'goals-detail-line'); line.append(stateChip(g), el('span', 'chip chip-tag goals-detail-team', keyLabel(model.project))); // the owning team beside the state (walk 2; the review desk's head already says it)
+        if (g.release) line.append(el('span', 'chip chip-tag goals-detail-release', `Release ${g.release}`)); // the goal's planned release, read-only: it is set with coral-board goal update --target-release
         const meta = W.driverLine(g.driver, whenText(g.updatedAt)); if (meta) { const m = el('span', 'goal-card-meta'); const d = String(g.driver || '').trim(); if (d) { m.append('Driver: ', agentLink(d, { board: model.project }), meta.slice(`Driver: ${d}`.length)); } else m.textContent = meta; line.append(m); } // the driver opens its chat (#12182)
         // A small robot button at the end of the detail line (#11004, #15063): copies a line to paste to an agent, which then runs `coral-board goal brief` to read the goal's open tasks and artifacts, and the docs section to read
         const copyBtn = agentCopyButton('goal', () => W.agentBriefLine(g), { className: 'goal-copy-agent' }); // the robot: copies the goal's line and where in the docs to read (#15063)
