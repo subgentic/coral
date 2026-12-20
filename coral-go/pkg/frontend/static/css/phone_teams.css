@@ -66,7 +66,7 @@
 }
 
 @media (max-width: 639px) {
-    #mobile-agent-list[data-phone-teams] { font-family: var(--font-system); }
+    #mobile-agent-list[data-phone-teams] { font-family: var(--font-system); scrollbar-width: none; }
     #mobile-agent-list[data-phone-teams] .phone-chips { display: none; }
     .phone-team-sheet-agent .phone-solo-avatar { position: relative; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); }
     .phone-team-sheet.has-needs .phone-team-sheet-tiles [data-tab="needs"] { border-color: var(--warning); }
@@ -115,7 +115,6 @@
 
 /* Use the shared Teams rows with the phone's full agent cards. */
 @media (max-width: 639px) {
-    #mobile-agent-list[data-phone-teams] { scrollbar-width: none; }
     #mobile-session-list.desktop-teams-list {
         --phone-idle-dot: #98989f;
         --phone-team-name: #fafafa;
