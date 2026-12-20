@@ -1,5 +1,72 @@
 # Release Notes
 
+## v2.1.53 — A steadier Team view: one row lights at a time, a name opens its Orchestrator, keyboard stops and carets, a quieter chat status line, Inbox icons that keep their row
+
+Task numbers in brackets. Built on v2.1.52, and it carries what was planned as v2.1.54. A prerelease until the Operator approves it.
+
+### Changes
+
+#### Team view
+
+- **Only the row under the pointer lights.** Before, hovering one row filled the whole open team (header, rows and section bars) and the selected team and agent had fills of their own, so several boxes lit at once. The selected agent keeps its blue edge, with no fill (#27802).
+- **A team's name and its status line open its Orchestrator and leave the fold alone; only the chevron folds** (#27802, #27857). The chevron is a real control again, with its own Tab stop, a Collapse / Expand name and its state read out, and the name reads "Open <team>" for a screen reader (#27802).
+- **The line under a team name says "N on a task"**, the same number as the On a task section; with none, it keeps Idle / N asleep. Each team has a small Teams glyph beside its name (#27802).
+- **A pinned agent's mark is an Unpin control** you can use with the pointer or the keyboard, with a 44 px target on touch. At rest the pin is still not drawn (#27801).
+- **Team view polish**: the Teams / Agents switch sits over the list, Teams first as on the phone; a Solo heading parts the last team from the folders; a cut team or agent name shows its full name as a tooltip; the Sleeping heading is a square hairline like On a task and No task, and each heading names its team for a screen reader; Wake has a sun, not the Sleep moon, and Needs you and More get icons so every label starts at one edge (#27817).
+- **Keyboard**: Escape on a sidebar ⋯ menu closes it and keeps focus on its ⋯ button, instead of going back a page (#27813). The On a task, No task and Sleeping headings show a caret, right when folded and down when open (#27813). Tab stops once on each open team, so it reaches every open team's rows, and a redraw of the list keeps focus on the same team's ⋯ and Collapse buttons (#27813).
+- **The agent header's desktop More (⋯) menu is hidden for now**; at 1100 px and below the header's own Agent details button is offered as before. The phone header's ⋯ menu is unchanged (#27823).
+- **Go live in the agent header is an icon button** like its neighbours (#27994).
+- **A goal's task list keeps a gap before the avatar** for its file count, and a phone task row's status chip keeps a gap after the agent's name (#27998).
+- **Keyboard and focus**: opening a chat by keyboard or mouse puts focus in it, and coming back to the tab refreshes what changed (#28174).
+
+- **The desktop sidebar lists Teams and Projects only**; the separate desktop Agents list is gone (the phone keeps its Agents filter). A team's Needs you group sits at the top of the team, one agent per item (#27886, #27984).
+- **The team lead is the agent titled Orchestrator**, on desktop and phone, and a mouse acts on pointerdown so a redraw cannot lose the click (#27878, #27904).
+- **Rows and headers**: a selected row shows the hover fill with no blue bar (#28037); an open team's header stays flat and a folded team keeps the fill on its header (#28074); a folded team that holds the selection keeps its blue edge (#27870); no divider lines and a 7 px status dot (#27890); a repeated team click leaves no mark and Ctrl+click on a team name opens nothing (#27901); the header line is not selectable text (#28083).
+- **Team counts**: the line under a team says "N working" when its agents work with no task, not Idle (#28169); a Codex agent at a permission footer counts as working (#28044); the team page's tab counts hold one number across live updates, and its Agents tab counts sleeping members to match its list (#27884).
+- **Carets and contrast**: a section heading's caret starts at the team name (#27879) and stays put on touch (#27917); "N on a task", a hovered row's number and a lit header's count reach 4.5:1 contrast (#27871); the Teams / Agents switch is a 44 px target on touch (#27874).
+- **The Teams list loads its Needs you groups with the first team it draws**, not when the list module loads, so the start page asks for no extra code before it is shown (#28211).
+
+#### Chat and the Board
+
+- **The chat status line reads "Working… · <step>"**; the elapsed time and step count move to a tooltip on hover, on keyboard focus (Escape closes it) and on a tap at phone width. Clicking the bar, its text or the context chip no longer lights the Terminal button (#27820).
+- **A turn's steps stay on the page as one collapsed box from the first step**, so nothing jumps when the turn ends; every reply still stays on the page (#27805).
+- **A paste no longer moves the chat a frame late**, and the picture tray keeps its height when an upload ends, so the chat does not move (#27836).
+- **An empty chat keeps the CLI's own capital** in its Auto mode line (Antigravity) (#28175), and a message that changes nothing no longer rewrites the thinking chip's title (#28176).
+- **Working… stays whole at 200% text size** (#27873). The context popover shows the turn's token use (#27809).
+- **Thinking**: a level no one chose says "The CLI's own default level" on the chip, row and hover card (#28049).
+- **Previews indent and highlight JSON** without changing its bytes (#27853, #27861).
+- **Files search**: Tab from the empty box moves on instead of opening the first file (#27855).
+
+#### Inbox and Needs you
+
+- **Save for later, Mark read and Dismiss no longer grow the row**: their "Saving…" and "Dismissing…" words float over the row's action line while the write is in flight, and the row keeps its height (#27812).
+- **A Needs you answer to an agent's board question is typed into that agent**, with no stray space before the full stop (#28082, #28141, #28166).
+- **Needs you and Starred no longer jump**: the Needs you list keeps its layout while rows arrive and the Starred chats list keeps its place on a poll (#28056, #28134). The Needs you open button is placed again after a resize (#28135). The read mark's redraw after a click on an answer waits for the first frame (#28055).
+- **The bar over the Orchestrator's chat goes as soon as its question is answered or its file approved** (#28043).
+- **Inbox Goals refreshes only what changed** while busy (#27988).
+
+#### Resources and the queue
+
+- **One agent holds one slot across sibling pools** that share its box, and a sibling-pool place is joined only when every box it could grant is in the pool (#27889, #27910). A run's end frees its slot after a compaction mid-run (#27896). The spread weighs the slots a member holds now before its history, and away waiters no longer count as long waits (#27856, #28081). No lease rewrite on every claim and poll (#27814).
+- **A box's prelude runs on this computer too**, once, and a prelude that refuses stops the run (#27918, #27925, #27937).
+- **The team's Orchestrator seat may approve or deny a cleanup proposal** (#27795). `resource define` keeps every field it is not given; a plain resource with no "where" runs here with a warning (#27841).
+- **The Hub's team artifacts list is cheaper to read** (#27807).
+
+### Test and gate fixes in this release
+
+- team_half_asleep expects Wake to draw a sun and Sleep team to keep the moon (#27854).
+- label_injection_browser no longer presses the launch dialog's Launch buttons while it crawls, and its planted and tainted passes are two suites sharing one helper, each with a 300 s limit (#27852).
+- Tests and golden fixtures updated for this release's Team view changes (#27802, #27817, #27857), and the gate suites moved off the removed desktop Agents list (#28122).
+- Fixed waits replaced with condition waits, and census baselines updated (#27869, #27883, #28099, #28120, #28123, #28127, #28147, #28152, #28153, #28165).
+- The macOS binaries smoke job reads with contents: read only (#27759).
+- Gate fixes on the release head: phone goal row times, the Antigravity Auto recap, the first-run leftover race, and terminal_gone moved out of the prod-tier shard (#28176, #28177); the automated input test waits on the agent's screen reads instead of a fixed sleep (#28177).
+
+### Known issues
+
+- The Queue tab's resource group views (#27181, #27575) are still held back.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.53 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+
 ## v2.1.52 — The Orchestrator can run its team's automations and resources, a calmer Teams list with a Terminals group, team chat that shows posts as they land, Inbox icon buttons
 
 Task numbers in brackets. Built on v2.1.51. A prerelease until the Operator approves it.
