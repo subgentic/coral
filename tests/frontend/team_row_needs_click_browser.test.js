@@ -25,7 +25,7 @@ const row = (id, team) => ({ session_id: id, name: id, agent_type: 'claude', wor
                 const ago = m => new Date(Date.now() - m * 60000).toISOString(); window.__asks = [{ board: '${ALPHA}', board_label: '${ALPHA}', kind: 'ask', id: 5, asker: 'Orchestrator', text: '@Operator approve the plan?', at: ago(5) }];
                 const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify(window.__asks), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
             await ev(`import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
-            const header = mobile ? `document.querySelector('li.session-team-group > .session-group-header[data-group-name="${ALPHA}"]')` : `document.querySelector('#live-sessions-list li.desktop-team-row:has(.desktop-team-toggle[data-team="${ALPHA}"])')`; // #27886: the desktop list is Teams, the phone keeps its Agents cards
+            const header = `document.querySelector('${mobile ? '#mobile-session-list' : '#live-sessions-list'} li.desktop-team-row:has(.desktop-team-toggle[data-team="${ALPHA}"])')`;
             const selected = () => ev(`(() => { const t = window.__tp.allTabs().find(x => x.getAttribute('aria-selected') === 'true'); return t ? window.__tp.tabLabel(t).replace(/\\s*\\d+\\+?$/, '') : null; })()`);
             const openFrom = async (what, key) => {
                 await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions(${JSON.stringify([row('a1', ALPHA), row('b1', 'beta')])}); true`);
@@ -41,8 +41,8 @@ const row = (id, team) => ({ session_id: id, name: id, agent_type: 'claude', wor
                 await waitFor(`!!${header} && !!${header}.querySelector('.team-needs-item')`, at + 'the Needs you item in the team menu', 15000);
             }
             if (chip === 'key') assert.equal(await ev(`(() => { const c = ${header}.querySelector('.team-needs-item'); return c.tagName === 'BUTTON' && c.tabIndex >= 0 && /^Needs you/.test(c.textContent.trim()); })()`), true, at + 'the item is a button with a name, so the keyboard reaches it');
-            const menu = `${header}.querySelector('.group-kebab-btn').click();`; // the item is in the team's ⋯ menu
-            await openFrom(chip === 'key' ? `${menu} true` : chip ? `${menu} ${header}.querySelector('.team-needs-item').click(); true` : `${mobile ? header : header + '.querySelector(".desktop-team-open-page")'}.click(); true`, chip === 'key');
+            const menu = `${header}.querySelector('.sidebar-kebab-btn').click();`; // the item is in the team's ⋯ menu
+            await openFrom(chip === 'key' ? `${menu} true` : chip ? `${menu} ${header}.querySelector('.team-needs-item').click(); true` : `${header + '.querySelector(".desktop-team-open-page")'}.click(); true`, chip === 'key');
             await settle(600); // the page draws its tab before the picture
             if (process.env.CORAL_SCREENSHOT_DIR && chip) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/${process.env.SHOT_TAG || 'after'}-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } // after the chip's click: the tab that opened
             assert.equal(await selected(), chip ? 'Needs you' : 'Goals', at + (chip ? 'the item opens Needs you' : 'the rest of the row opens the team on Goals'));

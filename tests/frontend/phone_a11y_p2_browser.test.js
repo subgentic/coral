@@ -22,6 +22,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`for (const n of ['Ada', 'Bo', 'Cy', 'Di']) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: 'team-a' }); true`);
         await waitFor(`(window.__qaState.liveSessions || []).length >= 4`, 'the agents', 10000);
         await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(` getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 && getComputedStyle(window.__phoneCreate()).display !== 'none'`, 'the home, its card, the nav and the +', 10000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`({ cards: document.querySelectorAll('#mobile-session-list .session-group-item').length, fab: getComputedStyle(window.__phoneCreate()).display, body: document.body.className, nav: getComputedStyle(document.getElementById('phone-nav')).display, empty: !!document.querySelector('#mobile-agent-list .empty-launch') })`))); });
         await ev(`document.documentElement.style.fontSize = '${fs}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`);
     };

@@ -22,6 +22,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'); const lm = { Ada: { role: 'user', text: 'please ship  it\\n today', at: 'x' }, Bo: { role: 'assistant', text: 'Done: the suite passes', at: 'x' }, Cy: null, Di: null };
             for (const r of s.state.liveSessions) { r.last_message = lm[r.name]; if (r.name === 'Di') r.summary = 'Fix the cold start'; if (r.name === 'Ada') r.waiting_for_input = true; if (r.name === 'Bo') r.working = true; } const r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
         await ev(`document.documentElement.style.fontSize = '${fs}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
         await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length >= 4 && getComputedStyle(document.getElementById('phone-nav')).display !== 'none'`, `${w}@${fs}: the cards and the nav`, 10000);
     };
     try {
