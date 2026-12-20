@@ -34,9 +34,9 @@ const { coralReady } = require('./helpers/wait');
                     header: { bg: cs(hdr).backgroundColor, radius: cs(hdr).borderTopLeftRadius }, kebab: rows.map(r => { const k = r.querySelector('.sidebar-kebab-btn'); const b = k && k.getBoundingClientRect(); return b ? [Math.round(b.width), Math.round(b.height)] : null; }) }; })()`);
             assert.equal(g.title, 'Teams', `${theme}: the title is Teams`);
             assert.ok(g.rowH.every(h => h >= 48), `${theme}: every agent row is at least 48 px (the approved sidebar mock v2, #22105): ${JSON.stringify(g.rowH)}`);
-            // Full phone cards retain their state mark, visible status and accessible name.
+            // The approved cards express state through their mark and accessible name.
             assert.ok(g.marks.some(c => /mk-need/.test(c)) && g.marks.some(c => /mk-work/.test(c)), `${theme}: the marks say needs you and working: ${JSON.stringify(g.marks)}`);
-            assert.ok(g.statusShown.every(Boolean), `${theme}: every full phone card shows its status line: ${JSON.stringify(g.statusShown)}`);
+            assert.ok(g.statusShown.every(v => !v), `${theme}: no status line under the name: ${JSON.stringify(g.statusShown)}`);
             assert.ok(g.named.every(Boolean), `${theme}: each row's accessible name has its status: ${JSON.stringify(g.named)}`);
             assert.equal(g.pill, false, `${theme}: no state pill on a row`);
             assert.deepEqual([g.upper, g.italic], [[], []], `${theme}: no ALL-CAPS and no italics in the list`);

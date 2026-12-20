@@ -15,7 +15,7 @@ const row = (n, o) => Object.assign({ name: 'ag-' + n, session_id: uid(n), agent
     const check = (ok, msg) => { if (!ok) found.push(msg); };
     const shot = require('./helpers/browser_shot')(Page);
     const show = async sessions => { await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(sessions)}; T.render.renderLiveSessions(T.state.liveSessions); window.syncMobileAgentList?.(); return true; })()`);
-        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev); await new Promise(r => setTimeout(r, 300)); /* sleep-ok: the list is drawn */ };
+        await ev(require('./helpers/wait').framesJs(2)); };
     const list = (root = '#live-sessions-list') => ev(`(() => ({ order: [...document.querySelectorAll('${root} .session-group-item')].map(li => ({ name: li.querySelector('.session-label-name')?.textContent.trim(), asleep: li.classList.contains('sleeping'), chip: [...li.querySelectorAll('.chip')].map(c => c.textContent.trim()), mark: li.querySelector('.session-dot')?.getAttribute('aria-label'), wake: (() => { const b = li.querySelector('.session-name-row > .btn[data-mode="wake"]'); return b ? { name: b.getAttribute('aria-label'), display: getComputedStyle(b).display } : null; })() })), summary: [...document.querySelectorAll('${root} .sleeping-summary-row')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()) }))()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -58,16 +58,23 @@ const row = (n, o) => Object.assign({ name: 'ag-' + n, session_id: uid(n), agent
         check(l.summary.length === 1 && /5 sleeping agents/.test(l.summary[0]), 'desktop folder: five asleep are one line, "5 sleeping agents": ' + JSON.stringify(l.summary));
         check(l.order.filter(x => x.asleep).length === 0, 'desktop folder: no asleep row drawn until opened: ' + JSON.stringify(l.order.map(x => x.name)));
 
-        console.log('3. Phone 390 Agents view: team keeps 1-3 rows vs 5 folded');
+        console.log('3. Phone Teams: two and five sleepers use their counted disclosure');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true });
+        await Page.navigate({url:process.env.CORAL_TEST_URL+'/'});await Page.loadEventFired();await install();await coralReady(ev);
         await show([row(1, { sleeping: true }), row(2), row(3, { sleeping: true })]);
+        await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-fold')`, 'phone team fold');
+        await ev(`document.querySelector('#mobile-session-list .desktop-team-fold').click();true`);
         l = await list('#mobile-session-list');
-        check(l.summary.length === 0, 'phone: no folded "sleeping agents" line for two: ' + JSON.stringify(l.summary));
+        check(l.summary.length === 1 && l.summary[0] === 'Sleeping 2', 'phone: two sleepers retain their counted disclosure: '+JSON.stringify(l.summary));
+        check(l.order.filter(x=>x.asleep).length === 0, 'phone: sleepers are hidden until expanded');
+        await ev(`document.querySelector('#mobile-session-list .sleeping-summary-row button').click();true`);
+        l = await list('#mobile-session-list');
         check(l.order.map(x => x.name).join() === 'Agent 2,Agent 1,Agent 3', 'phone: awake first, then two sleeping rows: ' + JSON.stringify(l.order.map(x => x.name)));
+        await ev(`document.querySelector('#mobile-session-list .sleeping-summary-row button').click();true`);
         await show([row(1), row(2, { sleeping: true }), row(3, { sleeping: true }), row(4, { sleeping: true }), row(5, { sleeping: true }), row(6, { sleeping: true })]);
         l = await list('#mobile-session-list');
-        check(l.summary.length === 1 && /5 sleeping agents/.test(l.summary[0]), 'phone: five asleep are one line, "5 sleeping agents": ' + JSON.stringify(l.summary));
+        check(l.summary.length === 1 && /^Sleeping 5$/.test(l.summary[0]), 'phone: five asleep are one line, "5 sleeping agents": ' + JSON.stringify(l.summary));
         check(l.order.filter(x => x.asleep).length === 0, 'phone: no asleep row drawn until opened: ' + JSON.stringify(l.order.map(x => x.name)));
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS desktop Teams asleepFold, desktop Projects folder and phone 1-3 vs 4+ sleeping rows');

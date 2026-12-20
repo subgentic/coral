@@ -30,7 +30,7 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         const open = async (width, height, mobile) => {
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
-            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await require('./helpers/wait').coralReady(ev, 'startup', 'liveListLoaded', 'settings');
             await ev(`localStorage.setItem('coral-group-computer', 'true'); true`);
             await ev(`(async () => {
                 const extra = {}, base = window.__m.entry.bind(window.__m);
