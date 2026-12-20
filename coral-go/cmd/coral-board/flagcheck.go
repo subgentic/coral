@@ -48,7 +48,7 @@ func checkKnownFlags(args []string) error {
 	case "interrupt":
 		spec = clihelp.FlagSpec{Values: []string{"--board"}, Positional: 1}
 	case "restart":
-		spec = clihelp.FlagSpec{Bools: []string{"--when-idle"}, Values: []string{"--board"}, Positional: 1}
+		spec = clihelp.FlagSpec{Bools: []string{"--when-idle"}, Values: []string{"--board", "--model"}, Positional: 1}
 	case "settings":
 		spec = clihelp.FlagSpec{Values: []string{"--board"}, Positional: 3}
 	case "status":

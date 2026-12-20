@@ -349,7 +349,7 @@ Commands:
                                (the Orchestrator) start one with a task's text as its first message
                                (--worktree: in its own worktree task-N), or archive one (--remove-worktree
                                also takes its clean worktree away)
-  restart <member> [--board <project>] [--when-idle]
+  restart <member> [--board <project>] [--when-idle] [--model <id>]
                                The Orchestrator only, with the Operator's grant: restart an
                                agent of this board as a fresh session with its launch settings
   settings set [--board <project>] <key> <value>

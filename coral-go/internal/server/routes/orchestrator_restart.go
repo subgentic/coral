@@ -17,7 +17,8 @@ import (
 
 // POST /api/board/{project}/agents/{subscriber}/restart[?when_idle=1] (#15112): the board's Orchestrator restarts an agent of its board as a fresh session with the settings it was launched with (its CLI, model, mode, folder,
 // board seat and job title: the dashboard's own Restart with nothing changed), under the Operator's wake grant. The same narrow rules as wake and sleep: the seat the Operator named, on EVERY request, the switch on, the
-// board not paused, a member of this board that is a plain agent, never the seat itself, the hour's cap shared with wake and launch, no body read, never through the Hub or a sign-in link.
+// board not paused, a member of this board that is a plain agent, never the seat itself, the hour's cap shared with wake and launch, never through the Hub or a sign-in link. The body may name a model and nothing
+// else ({"model": "<full model ID>"}, task #28310): the agent restarts onto it, with every other setting as launched (orchestrator_restart_model.go).
 
 // restartWhenIdleFor is how long a restart that waits for the agent's next idle waits before it is dropped.
 const restartWhenIdleFor = 2 * time.Hour
@@ -47,7 +48,7 @@ func (c *orchRestartCapture) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// OrchestratorRestart: POST /api/board/{project}/agents/{subscriber}/restart. No body is read; ?when_idle=1 queues it for the agent's next idle.
+// OrchestratorRestart: POST /api/board/{project}/agents/{subscriber}/restart. The body may name a model and nothing else; ?when_idle=1 queues it for the agent's next idle.
 func (h *SessionsHandler) OrchestratorRestart(w http.ResponseWriter, r *http.Request) {
 	project := chi.URLParam(r, "project")
 	g, seat, ok := h.orchSeat(w, r, project)
@@ -59,24 +60,35 @@ func (h *SessionsHandler) OrchestratorRestart(w http.ResponseWriter, r *http.Req
 		return
 	}
 	actor, who := h.orchActor(seat), orchName(member)
+	model, bad := readOrchRestartModel(r)
+	if bad != "" {
+		orchRefusal(w, http.StatusBadRequest, "bad_restart_body", bad)
+		return
+	}
+	if model != "" {
+		if why := h.restartModelProblem(r.Context(), target.AgentType, model); why != "" {
+			orchRefusal(w, http.StatusBadRequest, "unknown_model", why)
+			return
+		}
+	}
 	if code, why := h.restartBusyReason(r.Context(), target); code != "" {
 		if r.URL.Query().Get("when_idle") == "" {
 			orchRefusal(w, http.StatusConflict, code, why+" (ask again when it is idle, or restart with when_idle to queue it)")
 			return
 		}
-		if !h.queueRestart(project, target.SessionID, member, who, actor, g) {
+		if !h.queueRestart(project, target.SessionID, member, who, actor, model, g) {
 			orchRefusal(w, http.StatusConflict, "already_queued", "a restart of that agent is already waiting for its next idle")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "queued": who, "note": why})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "queued": who, "model": model, "note": why})
 		return
 	}
-	status, code, msg := h.restartAsSeat(r.Context(), project, target, member, who, actor, g)
+	status, code, msg := h.restartAsSeat(r.Context(), project, target, member, who, actor, model, g)
 	if status != http.StatusOK {
 		orchRefusal(w, status, code, msg)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "restarted": who})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "restarted": who, "model": model})
 }
 
 // restartBusyReason says why an agent is not restarted now: it is in the middle of a turn, or waits on the person (a restart would lose the question).
@@ -94,8 +106,9 @@ func (h *SessionsHandler) restartBusyReason(ctx context.Context, target *store.L
 	return "", ""
 }
 
-// restartAsSeat reserves the restart in the log (within the caps), restarts the session as the dashboard's Restart does with nothing changed, and says it on the board. status is 200 when it was done.
-func (h *SessionsHandler) restartAsSeat(ctx context.Context, project string, target *store.LiveSession, member, who, actor string, g board.OrchGrant) (status int, code, msg string) {
+// restartAsSeat reserves the restart in the log (within the caps), restarts the session as the dashboard's Restart does with nothing changed but the model when one is named (checked by the caller), and says it on
+// the board. status is 200 when it was done.
+func (h *SessionsHandler) restartAsSeat(ctx context.Context, project string, target *store.LiveSession, member, who, actor, model string, g board.OrchGrant) (status int, code, msg string) {
 	id, err := h.reserveForBoard(ctx, project, board.LifecycleRestart, actor, who, g)
 	if err != nil {
 		code, m := capRefusal(err, g)
@@ -118,7 +131,11 @@ func (h *SessionsHandler) restartAsSeat(ctx context.Context, project string, tar
 		_ = h.bs.FinishLifecycle(ctx, id, "failed", note)
 		return http.StatusBadGateway, "restart_failed", "Coral could not restart that agent"
 	}
-	plan, failed := h.restartResolve(lctx, name, restartRequest{SessionID: target.SessionID, AgentType: target.AgentType})
+	req := restartRequest{SessionID: target.SessionID, AgentType: target.AgentType}
+	if model != "" {
+		req.Model = &model // the only setting this path changes; restartRecord stores it, so later restarts and wakes keep it
+	}
+	plan, failed := h.restartResolve(lctx, name, req)
 	if failed != nil {
 		var c orchRestartCapture
 		failed(&c)
@@ -154,12 +171,16 @@ func (h *SessionsHandler) restartAsSeat(ctx context.Context, project string, tar
 	}
 	h.restartRecord(lctx, plan)
 	_ = h.bs.FinishLifecycle(ctx, id, "ok", "")
-	h.sayLifecycle(ctx, project, actor+" restarted "+who)
+	said := actor + " restarted " + who
+	if model != "" {
+		said += " onto model " + model
+	}
+	h.sayLifecycle(ctx, project, said)
 	return http.StatusOK, "", ""
 }
 
 // pendingRestarts holds the agents whose restart waits for their next idle: one per session.
-func (h *SessionsHandler) queueRestart(project, sessionID, member, who, actor string, g board.OrchGrant) bool {
+func (h *SessionsHandler) queueRestart(project, sessionID, member, who, actor, model string, g board.OrchGrant) bool {
 	if _, dup := h.restartQueued.LoadOrStore(sessionID, struct{}{}); dup {
 		return false
 	}
@@ -192,7 +213,7 @@ func (h *SessionsHandler) queueRestart(project, sessionID, member, who, actor st
 			if code, _ := h.restartBusyReason(ctx, cur); code != "" {
 				continue
 			}
-			if st, code, msg := h.restartAsSeat(ctx, project, cur, member, who, actor, g); st != http.StatusOK {
+			if st, code, msg := h.restartAsSeat(ctx, project, cur, member, who, actor, model, g); st != http.StatusOK {
 				slog.Warn("orchestrator restart: the queued restart was refused", "board", project, "code", code, "message", msg)
 			}
 			return

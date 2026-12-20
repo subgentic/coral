@@ -367,6 +367,7 @@ func (s *Server) newRouteHandlers() *routeHandlers {
 	sysHandler.SetPasswordSet(s.keyStore.PasswordSet)
 	sessHandler.SetRequireDevice(routes.RequireTrustedDeviceFromSettings(store.NewSessionStore(s.db))) // a terminal frame through the Hub cannot be signed (#21883)
 	sessHandler.SetPiModelCheck(sysHandler.PiModelProblem)                                             // a Pi model that Pi does not list is said so at launch (#11105)
+	sessHandler.SetModelValues(sysHandler.ModelValues)                                                 // the Orchestrator's restart onto a model takes one the picker lists (task #28310)
 	sysHandler.SetTerminal(s.terminal)
 	sysHandler.SetSigninTerminal(sessHandler.LaunchSigninTerminal)
 	if s.boardStore != nil {

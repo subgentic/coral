@@ -82,6 +82,7 @@ var boardAreas = []clihelp.Area{
 			`coral-board peek "Frontend Dev"                     # the agent's terminal (orchestrator only)`,
 			`coral-board waiting "Frontend Dev"                  # what waits for it: unread messages, a send not typed`,
 			`coral-board wake "Frontend Dev"                      # start an asleep agent (also: sleep, restart, stop, interrupt)`,
+			`coral-board restart "Frontend Dev" --model claude-sonnet-5-5  # a fresh session on another model, nothing else changed`,
 			`coral-board worker launch "Reviewer" --task 12      # start one of the workers the Operator approved for the team`,
 			`coral-board worker launch "Dev" --task 12 --worktree  # the same, in its own git worktree task-12`,
 			`coral-board worker archive "Dev #12" --remove-worktree  # stop it; its clean worktree goes, the branch stays`,
