@@ -87,3 +87,20 @@ func TestTheFiveHundredCutIsByRuneAndTheCutTextIsScannedAgain(t *testing.T) {
 	raw, _ := json.Marshal(f)
 	assert.NotContains(t, string(raw), tok[:len(tok)/2], "no half of a token goes out")
 }
+
+// Security's SHOULD on slice 1: the five messages around a withheld one are five TEXT rows, so steps between them do not shorten the window.
+func TestStepRowsDoNotCountInTheWindowAroundAWithheldMessage(t *testing.T) {
+	rows := []ChatRow{{From: "agent", Text: "token: ghp_" + strings.Repeat("x9Y8", 9)}}
+	for i := 0; i < 5; i++ {
+		rows = append(rows, ChatRow{Step: true, From: "agent", Text: "Searched"})
+	}
+	for _, w := range []string{"tone", "ttwo", "tthree", "tfour", "tfive", "tsix"} {
+		rows = append(rows, ChatRow{From: "agent", Text: w})
+	}
+	f := Build(Input{Agents: chatAgents(rows)}, Options{}, hubScan())
+	raw, _ := json.Marshal(f)
+	for _, w := range []string{"tone", "ttwo", "tthree", "tfour", "tfive"} {
+		assert.NotContains(t, string(raw), w, "the five text rows after the secret are withheld")
+	}
+	assert.Contains(t, string(raw), "tsix", "the sixth text row after it is shown")
+}

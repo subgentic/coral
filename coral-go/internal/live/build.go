@@ -251,9 +251,20 @@ func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []C
 		}
 		items[i] = Chat{Kind: kind, From: from, Text: text, At: unixOrZero(r.At)}
 	}
-	for i, w := range spreadHits(red, raws, hit) {
-		if w && !rows[i].Step {
-			items[i] = Chat{W: true}
+	// The windows count text rows only: a step row between two messages is no part of the five before and five after (Security's SHOULD on slice 1), so each window is the same size with or without steps.
+	var at []int
+	var textRaws []string
+	var textHit []bool
+	for i, r := range rows {
+		if !r.Step {
+			at = append(at, i)
+			textRaws = append(textRaws, raws[i])
+			textHit = append(textHit, hit[i])
+		}
+	}
+	for k, w := range spreadHits(red, textRaws, textHit) {
+		if w {
+			items[at[k]] = Chat{W: true}
 		}
 	}
 	var out []Chat

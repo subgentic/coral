@@ -57,10 +57,57 @@ var (
 	ErrNotRead         = errors.New("not_read")
 	ErrBadViews        = errors.New("bad_views")
 	ErrNotAllowed      = errors.New("not_allowed")
-	ErrBadVia          = errors.New("bad_via")   // the Hub link to push through is not one of this computer's active links
-	ErrViaDown         = errors.New("via_down")  // that Hub link is paused, being removed or gone
-	ErrBadAgent        = errors.New("bad_agent") // the agent key of a one-agent link is not an agent of that team that can be shown (unknown, archived, or no key)
+	ErrBadVia          = errors.New("bad_via")       // the Hub link to push through is not one of this computer's active links
+	ErrViaDown         = errors.New("via_down")      // that Hub link is paused, being removed or gone
+	ErrPublicExpiry    = errors.New("public_expiry") // a public link needs an expiry of 1 hour to 30 days
+	ErrPublicDelay     = errors.New("public_delay")  // a public link's delay is 30 to 90 seconds
+	ErrPublicOff       = errors.New("public_off")    // "Allow public links" is off
+	ErrPublicWait      = errors.New("public_wait")   // the 15 minutes after a Hub switch-on are not over
+	ErrAlreadyLive     = errors.New("already_live")  // another link of the same agent and audience is live
+	ErrBadAgent        = errors.New("bad_agent")     // the agent key of a one-agent link is not an agent of that team that can be shown (unknown, archived, or no key)
 )
+
+// Audiences, and the limits of a public link (v2.2.0).
+const (
+	AudienceNamed  = "named"
+	AudiencePublic = "public"
+	// PublicMinExpiry and PublicMaxExpiry bound a public link's life: it has one, 1 hour to 30 days. A renew never takes the end past MaxExpiry from now.
+	PublicMinExpiry = time.Hour
+	MaxExpiry       = 30 * 24 * time.Hour
+	PublicMinDelayS = 30
+)
+
+// Public is whether the link, as drafted or as approved, shows anyone with the Hub link.
+func (l Link) Public() bool {
+	return l.Views.Audience == AudiencePublic || (l.Approved != nil && l.Approved.Audience == AudiencePublic)
+}
+
+// expiryOf reads a request's expiry: seconds when given, else the label. It returns the seconds and the label the draft keeps.
+func expiryOf(label string, secs int) (int, string, error) {
+	if secs < 0 || time.Duration(secs)*time.Second > MaxExpiry {
+		return 0, "", ErrBadViews
+	}
+	if secs == 0 {
+		switch label {
+		case "", "none":
+		case "24h":
+			secs = 24 * 3600
+		case "7d":
+			secs = 7 * 24 * 3600
+		default:
+			return 0, "", ErrBadViews
+		}
+	}
+	switch secs {
+	case 0:
+		return 0, "none", nil
+	case 24 * 3600:
+		return secs, "24h", nil
+	case 7 * 24 * 3600:
+		return secs, "7d", nil
+	}
+	return secs, "custom", nil
+}
 
 // MaxOneAgentPeriod is the longest "Ask me again" of a one-agent link: 7 days, and there is no "never" (Security, task #25883). It is also the default.
 const MaxOneAgentPeriod = 7
@@ -78,8 +125,12 @@ type Views struct {
 	AgentKey   string `json:"agent_key"`
 	ChatKey    string `json:"chat_key"` // the agent whose chat is shown, "" for none
 	PeriodDays int    `json:"period_days"`
-	ExpiresIn  string `json:"expires_in"` // none | 24h | 7d
-	DelayS     int    `json:"delay_s"`    // 30 | 60
+	// ExpiresIn is a label (none | 24h | 7d | custom) kept for the dashboard; ExpiresInS is the length in seconds (0 is none). A request may give either: seconds win. A saved draft always carries both.
+	ExpiresIn  string `json:"expires_in"`
+	ExpiresInS int    `json:"expires_in_s"`
+	DelayS     int    `json:"delay_s"` // named: 30 | 60 (0 is 30); public: 30 to 90
+	// Audience is named (the people the owner lists) or public (anyone with the Hub link). "" is named.
+	Audience string `json:"audience"`
 }
 
 // Approved is the snapshot taken at go-live: the only thing a frame is built from (MUST A).
@@ -90,6 +141,8 @@ type Approved struct {
 	ChatKey    string    `json:"chat_key"`
 	ChatGen    string    `json:"chat_gen"` // the session generation the chat pick is bound to (MUST B)
 	ExpiresIn  string    `json:"expires_in"`
+	ExpiresInS int       `json:"expires_in_s"`
+	Audience   string    `json:"audience"`
 	DelayS     int       `json:"delay_s"`
 	PeriodDays int       `json:"period_days"`
 	At         time.Time `json:"at"`
@@ -187,6 +240,8 @@ type Config struct {
 	OneAgentOnly bool
 	// LinkActive says whether id is one of this computer's own Hub links, active now (not paused, removing, revoked or gone). Nil: none is.
 	LinkActive func(id string) bool
+	// Switches reads "Allow Live from the Hub" and "Allow public links" now. Nil: both off.
+	Switches func() Switches
 }
 
 // Manager holds the links.
@@ -412,7 +467,7 @@ func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool) (Li
 	}
 	now := m.cfg.Clock.Now()
 	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made,
-		Views: Views{AgentKey: agentKey, PeriodDays: defaultPeriod(agentKey), ExpiresIn: "none", DelayS: 30}}
+		Views: Views{AgentKey: agentKey, PeriodDays: defaultPeriod(agentKey), ExpiresIn: "none", DelayS: 30, Audience: AudienceNamed}}
 	m.links[l.ID] = l
 	m.order = append(m.order, l.ID)
 	return *l, m.saveLocked()
@@ -426,19 +481,31 @@ func (m *Manager) SetViews(ctx context.Context, id string, v Views) (Link, error
 	if v.PeriodDays < 1 || v.PeriodDays > MaxPeriod || (v.AgentKey != "" && v.PeriodDays > MaxOneAgentPeriod) {
 		return Link{}, ErrBadPeriod
 	}
-	switch v.ExpiresIn {
-	case "", "none":
-		v.ExpiresIn = "none"
-	case "24h", "7d":
+	switch v.Audience {
+	case "", AudienceNamed:
+		v.Audience = AudienceNamed
+	case AudiencePublic:
 	default:
 		return Link{}, ErrBadViews
 	}
-	switch v.DelayS {
-	case 0:
-		v.DelayS = 30
-	case 30, 60: // 300 is refused: a frame held that long would be older than maxFrameAge when it goes out
-	default:
-		return Link{}, ErrBadViews
+	secs, label, err := expiryOf(v.ExpiresIn, v.ExpiresInS)
+	if err != nil {
+		return Link{}, err
+	}
+	v.ExpiresInS, v.ExpiresIn = secs, label
+	if v.Audience == AudiencePublic {
+		if d := time.Duration(secs) * time.Second; d < PublicMinExpiry || d > MaxExpiry {
+			return Link{}, ErrPublicExpiry
+		}
+		if v.DelayS < PublicMinDelayS || v.DelayS > MaxDelayS {
+			return Link{}, ErrPublicDelay
+		}
+	} else {
+		switch v.DelayS {
+		case 0, 30, 60: // named: 0 is no hold (the plan, #28285); 300 is refused: a frame held that long would be older than maxFrameAge when it goes out
+		default:
+			return Link{}, ErrBadViews
+		}
 	}
 	m.mu.Lock()
 	l, ok := m.links[id]
@@ -639,6 +706,9 @@ func (m *Manager) GoLive(ctx context.Context, id, hash string, read bool) (Link,
 	if m.cfg.OneAgentOnly && l.Views.AgentKey == "" {
 		return Link{}, ErrNotAllowed // a team link is shut
 	}
+	if err := m.mayGoLive(l); err != nil {
+		return Link{}, err
+	}
 	rows, err := m.cfg.Source(l.Team).Agents(ctx)
 	if err != nil {
 		return Link{}, err
@@ -653,7 +723,7 @@ func (m *Manager) GoLive(ctx context.Context, id, hash string, read bool) (Link,
 
 func (m *Manager) approve(l *Link, keys []string, hash string) {
 	now := m.cfg.Clock.Now()
-	l.Approved = &Approved{Hash: hash, AgentKeys: keys, AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, ChatGen: l.ChatGen, ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, At: now}
+	l.Approved = &Approved{Hash: hash, AgentKeys: keys, AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, ChatGen: l.ChatGen, ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, Audience: l.Views.Audience, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, At: now}
 	l.State, l.PausedReason, l.ChatOffWhy = StateLive, "", ""
 	l.Computer = m.cfg.Computer
 	l.ConfirmedAt, l.LiveSince = now, now
@@ -662,11 +732,8 @@ func (m *Manager) approve(l *Link, keys []string, hash string) {
 		l.ChatSince = now
 	}
 	l.ExpiresAt = time.Time{}
-	switch l.Views.ExpiresIn {
-	case "24h":
-		l.ExpiresAt = now.Add(24 * time.Hour)
-	case "7d":
-		l.ExpiresAt = now.Add(7 * 24 * time.Hour)
+	if l.Views.ExpiresInS > 0 {
+		l.ExpiresAt = now.Add(time.Duration(l.Views.ExpiresInS) * time.Second)
 	}
 	m.out = append(m.out, m.confirmMsg(l, true))
 }
@@ -732,6 +799,9 @@ func (m *Manager) Resume(ctx context.Context, id, hash string) (Link, error) {
 	if m.cfg.OneAgentOnly && l.Views.AgentKey == "" {
 		return Link{}, ErrNotAllowed // a team link is shut
 	}
+	if err := m.mayGoLive(l); err != nil {
+		return Link{}, err
+	}
 	rows, err := m.cfg.Source(l.Team).Agents(ctx)
 	if err != nil {
 		return Link{}, err
@@ -742,6 +812,96 @@ func (m *Manager) Resume(ctx context.Context, id, hash string) (Link, error) {
 	}
 	m.approve(l, keys, p.Hash)
 	return *l, m.saveLocked()
+}
+
+// switches reads the two Live switches now; with no reader every switch is off.
+func (m *Manager) switches() Switches {
+	if m.cfg.Switches == nil {
+		return Switches{}
+	}
+	return m.cfg.Switches()
+}
+
+// publicOK is the rule of a public link at every step that shows it: "Allow public links" is on, and the 15 minutes after a Hub switch-on are over. A named link is always fine. The caller holds mu.
+func (m *Manager) publicOK() error {
+	sw := m.switches()
+	if !sw.Public {
+		return ErrPublicOff
+	}
+	if sw.PublicWaiting(m.cfg.Clock.Now()) {
+		return ErrPublicWait
+	}
+	return nil
+}
+
+// mayGoLive is what taking a link live (go-live, resume) needs beyond the preview: a public link passes publicOK, and no other link of the same agent and audience is live (one per agent per audience). The caller holds mu.
+func (m *Manager) mayGoLive(l *Link) error {
+	if l.Views.Audience == AudiencePublic {
+		if err := m.publicOK(); err != nil {
+			return err
+		}
+	}
+	if l.Views.AgentKey == "" {
+		return nil
+	}
+	for _, o := range m.links {
+		if o.ID != l.ID && o.State == StateLive && o.Team == l.Team && o.Views.AgentKey == l.Views.AgentKey && audienceOf(o) == audienceOf(l) {
+			return ErrAlreadyLive
+		}
+	}
+	return nil
+}
+
+func audienceOf(l *Link) string {
+	if l.Views.Audience == AudiencePublic {
+		return AudiencePublic
+	}
+	return AudienceNamed
+}
+
+// Renew moves a live link's end later by add seconds, never past 30 days from now, on the same address with the same viewers. It touches nothing else: the re-confirm clock (7 days with chat, the idle pause) is not lifted. A link with no end has nothing to renew.
+func (m *Manager) Renew(id string, addS int) (Link, error) {
+	if addS < 1 {
+		return Link{}, ErrBadViews
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.links[id]
+	if !ok {
+		return Link{}, ErrNotFound
+	}
+	if l.State != StateLive || l.ExpiresAt.IsZero() {
+		return Link{}, ErrState
+	}
+	if l.Public() {
+		if err := m.publicOK(); err != nil {
+			return Link{}, err
+		}
+	}
+	now := m.cfg.Clock.Now()
+	end := l.ExpiresAt.Add(time.Duration(addS) * time.Second)
+	if limit := now.Add(MaxExpiry); end.After(limit) {
+		end = limit
+	}
+	if end.After(l.ExpiresAt) {
+		l.ExpiresAt = end
+	}
+	return *l, m.saveLocked()
+}
+
+// LowerExpiry applies the end the Hub holds for the link: the link ends at the earlier of its own end and the Hub's, and never later. Coral never extends a public link by itself.
+func (m *Manager) LowerExpiry(id string, hubEnd time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.links[id]
+	if !ok {
+		return ErrNotFound
+	}
+	if hubEnd.IsZero() || (!l.ExpiresAt.IsZero() && !hubEnd.Before(l.ExpiresAt)) {
+		return nil
+	}
+	l.ExpiresAt = hubEnd
+	return m.saveLocked()
 }
 
 // Stop ends a link here, at once. It tells the Hub nothing: the Hub learns by the next frame's absence and by the owner's own stop there.
@@ -868,6 +1028,11 @@ func (m *Manager) CanPush(id, hubLink string) error {
 	}
 	if !hubLinkRE.MatchString(hubLink) || hubLink != l.HubLink {
 		return ErrBadHubLink
+	}
+	if l.Public() {
+		if err := m.publicOK(); err != nil { // every public push: the switch is on and the wait after a Hub switch-on is over
+			return err
+		}
 	}
 	if m.cfg.LinkActive == nil || !m.cfg.LinkActive(l.Via) {
 		return ErrViaDown

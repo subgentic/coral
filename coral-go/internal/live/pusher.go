@@ -267,7 +267,7 @@ func (p *Pusher) frame(ctx context.Context, now time.Time, l Link) {
 		s.buf = append(s.buf, buffered{at: now, key: key, f: f})
 	}
 	delay := time.Duration(min(l.Approved.DelayS, MaxDelayS)) * time.Second
-	if l.Approved.DelayS == 0 {
+	if l.Approved.DelayS == 0 && l.Approved.Audience == "" { // a snapshot from before audiences existed never held 0: it keeps the default; a named link's 0 is no hold
 		delay = defaultDelayS * time.Second
 	}
 	rel := -1

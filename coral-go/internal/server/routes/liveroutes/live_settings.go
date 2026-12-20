@@ -304,6 +304,14 @@ func (lh *LiveHandler) changeSwitch(ctx context.Context, who settingsCaller, key
 	if key == settings.LivePublic {
 		srcKey = settings.LivePublicSrc
 	}
+	// A switch the Hub turns ON is recorded first, and the change is refused if the record cannot be written: it never happens with no row (Security's SHOULD on slice 2). Every other change is recorded after it, and a
+	// failed row is logged.
+	hubOn := who.hub && want
+	if hubOn {
+		if err := lh.recordSwitch(ctx, who, key, old, want); err != nil {
+			return err
+		}
+	}
 	if err := lh.settingsStore.SetSetting(ctx, key, boolWord(want)); err != nil {
 		return err
 	}
@@ -319,7 +327,11 @@ func (lh *LiveHandler) changeSwitch(ctx context.Context, who settingsCaller, key
 			return err
 		}
 	}
-	lh.recordSwitch(ctx, who, key, old, want)
+	if !hubOn {
+		if err := lh.recordSwitch(ctx, who, key, old, want); err != nil {
+			slog.Warn("[live] could not record a switch change in the Operator's record", "switch", key, "error", err)
+		}
+	}
 	if who.hub {
 		lh.noticeSwitch(ctx, who, key, want)
 	}
@@ -329,20 +341,20 @@ func (lh *LiveHandler) changeSwitch(ctx context.Context, who settingsCaller, key
 	return nil
 }
 
-// recordSwitch writes the Operator's row: who, the switch, old to new and where from. A failure is logged, never a reason to leave the switch as it was.
-func (lh *LiveHandler) recordSwitch(ctx context.Context, who settingsCaller, key string, old, want bool) {
+// recordSwitch writes the Operator's row: who, the switch, old to new and where from. With no recorder wired it is an error.
+func (lh *LiveHandler) recordSwitch(ctx context.Context, who settingsCaller, key string, old, want bool) error {
 	if lh.activity == nil {
-		return
+		return errNoRecorder
 	}
 	source, from := "local", "here"
 	if who.hub {
 		source, from = "hub", "from the Hub"
 	}
 	m := board.ActivityMeta{Actor: who.actor, Source: source, Title: key, Note: onOff(old) + " to " + onOff(want) + ", " + from}
-	if err := lh.activity(context.WithoutCancel(ctx), m, board.ActLiveSwitch, "setting", key, "", ""); err != nil {
-		slog.Warn("[live] could not record a switch change in the Operator's record", "switch", key, "error", err)
-	}
+	return lh.activity(context.WithoutCancel(ctx), m, board.ActLiveSwitch, "setting", key, "", "")
 }
+
+var errNoRecorder = &settingsError{"no Operator record"}
 
 // noticeSwitch tells the person at this computer that the Hub changed a switch. When it was turned on, the notice offers Off, which opens the signed-in Hub page (an address with no query, no sign-in token and no
 // bearer value in it).
@@ -377,16 +389,17 @@ func plainHubPage(raw string) string {
 	return u.String()
 }
 
-// stopCovered stops, at once, every link the switch that was just turned off covers. allow_live_from_hub covers the links started from the Hub; allow_public covers the public ones, which come with the
-// audience slice (none can exist before it).
+// stopCovered stops, at once, every link the switch that was just turned off covers. allow_live_from_hub covers the links started from the Hub; allow_public covers every public link, whoever started it.
 func (lh *LiveHandler) stopCovered(key string) error {
-	if key != settings.LiveFromHub {
-		return nil
-	}
 	m, err := lh.manager()
 	if err != nil {
 		return err
 	}
-	_, err = m.StopWhere(func(l live.Link) bool { return l.StartedBy != "" })
+	switch key {
+	case settings.LiveFromHub:
+		_, err = m.StopWhere(func(l live.Link) bool { return l.StartedBy != "" })
+	case settings.LivePublic:
+		_, err = m.StopWhere(func(l live.Link) bool { return l.Public() })
+	}
 	return err
 }

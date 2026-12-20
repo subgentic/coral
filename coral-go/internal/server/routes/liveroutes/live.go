@@ -190,6 +190,7 @@ func (lh *LiveHandler) manager() (*live.Manager, error) {
 		ChatAvailable: lh.chatAvailable,
 		Redactor:      secrets.HubRedactor(func() bool { return true }),
 		OneAgentOnly:  !lh.open,
+		Switches:      lh.liveSwitches,
 	})
 	if err != nil {
 		return nil, err
@@ -265,6 +266,16 @@ func liveFail(w http.ResponseWriter, err error) {
 		liveErr(w, http.StatusBadRequest, "not_read")
 	case errors.Is(err, live.ErrBadViews):
 		liveErr(w, http.StatusBadRequest, "bad_views")
+	case errors.Is(err, live.ErrPublicExpiry):
+		liveErr(w, http.StatusBadRequest, "public_expiry")
+	case errors.Is(err, live.ErrPublicDelay):
+		liveErr(w, http.StatusBadRequest, "public_delay")
+	case errors.Is(err, live.ErrPublicOff):
+		liveErr(w, http.StatusForbidden, "public_off")
+	case errors.Is(err, live.ErrPublicWait):
+		liveErr(w, http.StatusConflict, "public_wait")
+	case errors.Is(err, live.ErrAlreadyLive):
+		liveErr(w, http.StatusConflict, "already_live")
 	case errors.Is(err, live.ErrHubDown):
 		liveErr(w, http.StatusBadGateway, "hub_unavailable")
 	case errors.Is(err, live.ErrHubRevoked):
@@ -289,7 +300,9 @@ type liveDraftView struct {
 	ChatKey    string `json:"chat_key"`
 	PeriodDays int    `json:"period_days"`
 	ExpiresIn  string `json:"expires_in"`
+	ExpiresInS int    `json:"expires_in_s"`
 	DelayS     int    `json:"delay_s"`
+	Audience   string `json:"audience"`
 }
 
 type liveLinkView struct {
@@ -302,6 +315,9 @@ type liveLinkView struct {
 	CreatedBy    string          `json:"created_by"`
 	LiveSince    *time.Time      `json:"live_since,omitempty"`
 	ExpiresIn    string          `json:"expires_in"`
+	ExpiresInS   int             `json:"expires_in_s"`
+	Audience     string          `json:"audience"`
+	ExpiresAt    *time.Time      `json:"expires_at,omitempty"`
 	DelayS       int             `json:"delay_s"`
 	PeriodDays   int             `json:"period_days"`
 	ConfirmedAt  *time.Time      `json:"confirmed_at,omitempty"`
@@ -319,6 +335,23 @@ type liveLinkView struct {
 	StopHub string `json:"stop_hub,omitempty"`
 }
 
+// audienceWord is the audience a link shows: a link saved before audiences existed is named.
+func audienceWord(a string) string {
+	if a == live.AudiencePublic {
+		return a
+	}
+	return live.AudienceNamed
+}
+
+// liveSwitches is the Manager's reader of the two switches: any trouble reading them is both off.
+func (lh *LiveHandler) liveSwitches() live.Switches {
+	sw, err := lh.Switches(context.Background())
+	if err != nil {
+		return live.Switches{}
+	}
+	return sw
+}
+
 func tp(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil
@@ -328,8 +361,8 @@ func tp(t time.Time) *time.Time {
 
 func (lh *LiveHandler) view(ctx context.Context, m *live.Manager, l live.Link) liveLinkView {
 	v := liveLinkView{ID: l.ID, Team: l.Team, Hub: l.HubLink, State: l.State, PausedReason: l.PausedReason, CreatedBy: l.CreatedBy,
-		ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, LastViewedS: l.LastViewedS, HubStops: l.HubStops, ChatOffWhy: l.ChatOffWhy, Agents: []liveAgentView{},
-		Draft: liveDraftView{AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, PeriodDays: l.Views.PeriodDays, ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS}}
+		ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, Audience: audienceWord(l.Views.Audience), ExpiresAt: tp(l.ExpiresAt), DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, LastViewedS: l.LastViewedS, HubStops: l.HubStops, ChatOffWhy: l.ChatOffWhy, Agents: []liveAgentView{},
+		Draft: liveDraftView{AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, PeriodDays: l.Views.PeriodDays, ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, DelayS: l.Views.DelayS, Audience: audienceWord(l.Views.Audience)}}
 	v.Via = lh.viaOf(ctx, l.Via)
 	approvedKeys := map[string]bool{}
 	isLive := l.Approved != nil && l.State == live.StateLive
@@ -339,7 +372,8 @@ func (lh *LiveHandler) view(ctx context.Context, m *live.Manager, l live.Link) l
 			approvedKeys[k] = true
 		}
 		chatKey = l.Approved.ChatKey
-		v.ExpiresIn, v.DelayS, v.PeriodDays = l.Approved.ExpiresIn, l.Approved.DelayS, l.Approved.PeriodDays
+		v.ExpiresIn, v.ExpiresInS, v.DelayS, v.PeriodDays = l.Approved.ExpiresIn, l.Approved.ExpiresInS, l.Approved.DelayS, l.Approved.PeriodDays
+		v.Audience = audienceWord(l.Approved.Audience)
 	}
 	if rows, err := lh.boardSource(l.Team, lh.state).Agents(ctx); err == nil {
 		for _, r := range rows {

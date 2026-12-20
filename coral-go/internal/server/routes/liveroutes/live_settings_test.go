@@ -3,6 +3,7 @@ package liveroutes
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -324,3 +325,40 @@ func TestAHubAccountLabelIsAClosedCharsetOfFortyCharacters(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestAHubSwitchOnIsRefusedWhenItsRowCannotBeWritten(t *testing.T) {
+	rig := newSwitchRig(t)
+	rig.lh.SetActivity(func(context.Context, board.ActivityMeta, string, string, string, string, string) error {
+		return errors.New("disk full")
+	})
+	code, body, _ := rig.call("PUT", `{"allow_public":true}`, asHub("owner", "u1"))
+	assert.NotEqual(t, http.StatusOK, code, body)
+	sw, err := rig.lh.Switches(context.Background())
+	require.NoError(t, err)
+	assert.False(t, sw.Public, "no record, no change")
+	assert.True(t, sw.PublicHubOnAt.IsZero(), "and no wait started")
+	assert.Empty(t, rig.notices, "and no notice for a change that did not happen")
+
+	// a person here, or a Hub change to off, is still made when the row fails (it is logged)
+	code, body, _ = rig.call("PUT", `{"allow_public":true}`, livePerson)
+	require.Equal(t, http.StatusOK, code, body)
+}
+
+func TestTurningPublicLinksOffStopsEveryPublicLinkAndOnlyThose(t *testing.T) {
+	rig := newSwitchRig(t)
+	rig.call("PUT", `{"allow_public":true}`, livePerson)
+	m, err := rig.lh.manager()
+	require.NoError(t, err)
+	pub, err := m.Create(liveHub, "team", "Operator", "lnk-11111111")
+	require.NoError(t, err)
+	_, err = m.SetViews(context.Background(), pub.ID, live.Views{Audience: live.AudiencePublic, ExpiresInS: 3600, DelayS: 30, PeriodDays: 7})
+	require.NoError(t, err)
+	named, err := m.Create(liveHub[:len(liveHub)-1]+"0", "team", "Operator", "lnk-11111111")
+	require.NoError(t, err)
+	code, body, _ := rig.call("PUT", `{"allow_public":false}`, livePerson)
+	require.Equal(t, http.StatusOK, code, body)
+	p, _ := m.Get(pub.ID)
+	n, _ := m.Get(named.ID)
+	assert.Equal(t, live.StateStopped, p.State)
+	assert.NotEqual(t, live.StateStopped, n.State, "a named link is not covered by this switch")
+}
