@@ -25,7 +25,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const original = window.fetch, json = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
                 const answer = body => mode === 'failed' ? json({ error: 'boom' }, 500) : mode === 'slow' ? new Promise(r => setTimeout(() => r(json(body)), 1500)) : json(mode === 'more' ? { ...body, has_more: true, next_cursor: 'c-' + Math.random().toString(36).slice(2) } : body);
                 window.fetch = (url, opts = {}) => {
-                    const pu = new URL(String(url), location.href), page = pu.pathname === '/api/team-artifacts' ? window.__reviewFixturePage(pu, location.href, window.__items) : null; if (page) return answer(page);
+                    const pu = new URL(String(url), location.href); if (pu.pathname === '/api/team-artifacts') (window.__reads = window.__reads || []).push(pu.search); const first = new URL(pu); first.searchParams.delete('cursor'); /* a next page here is the same rows again: the fixture knows only its own cursors */ const page = pu.pathname === '/api/team-artifacts' ? window.__reviewFixturePage(first, location.href, window.__items) : null; if (page) return answer(page);
                     const u = window.__reviewFixtureURL(String(url), location.origin);
                     if (u.pathname === '/api/settings' && opts.method === 'PUT') return json({ ok: true });
                     if (u.pathname === '/api/waiting-on-agent') return json({ items: [] });
@@ -43,6 +43,14 @@ const { coralReady, framesJs } = require('./helpers/wait');
             const ok = await waitFor(settled, `${mode}: settled`, 8000).then(() => true, () => false);
             await ev(framesJs(4));
             const list = await ev(words);
+            if (mode === 'more' && ok) { // task #28205: a computer with more pages keeps Show more and says some files are not read yet (a file sent back for changes may be on a later page), never a bare "Nothing"
+                const more = `[...document.querySelectorAll('${V} button')].find(b => b.getClientRects().length && /^Show more$/.test(b.textContent.trim()))`;
+                const offered = /not read yet/.test(list) && await ev(`!!${more}`);
+                if (!offered) return { ok: false, list: list + ' | no Show more, or nothing says some files are not read yet' };
+                await ev(`window.__reads = []; ${more}.click(); true`);
+                const read = await waitFor(`(window.__reads || []).some(q => /[?&]cursor=c-/.test(q))`, 'more: Show more reads the next page', 8000).then(() => true, () => false);
+                return { ok: read, list: list + (read ? '' : ' | Show more did not read the next page: ' + JSON.stringify(await ev('window.__reads'))) };
+            }
             if (mode !== 'failed' || !ok) return { ok, list };
             // Retry reads again: with the computer answering now, the tab ends in its empty state
             await ev(`(() => { window.__items['${A}'] = []; const f = window.fetch; window.fetch = (url, opts) => { const p = new URL(String(url), location.href).pathname; return p === '/api/team-artifacts' || p === '/api/board/${A}/artifacts' ? Promise.resolve(new Response(JSON.stringify(p === '/api/team-artifacts' ? window.__reviewFixturePage(new URL(String(url), location.href), location.href, window.__items) : { project: '${A}', artifacts: [], has_more: false }), { headers: { 'Content-Type': 'application/json' } })) : f(url, opts); }; [...document.querySelectorAll('${V} button')].find(b => b.getClientRects().length && /^Retry\\b/.test((b.getAttribute('aria-label') || b.textContent).trim())).click(); return true; })()`);
