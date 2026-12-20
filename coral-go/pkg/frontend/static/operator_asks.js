@@ -79,6 +79,14 @@ export function askOpened(a, { code = false } = {}) {
 /** A stable id of one question among the rows. */
 export const askKey = a => `operator-ask:${a.server && !isLocalServer(a.server) ? `${a.server}/` : ''}${a.board}:${a.kind}:${a.id}`; // two computers can each have a team of one name and a question of one number
 
+let dialogWarmed = false;
+/** The answer box loads on the first Answer click, with its modules and styles: 80-130 ms on a slow machine, in front of the first frame (task #28365). Once a question waits, load it at idle so the click finds it ready. */
+function warmAnswerBox() {
+    if (dialogWarmed) return;
+    dialogWarmed = true;
+    const go = () => importOnce('./operator_ask_dialog.js').catch(() => { dialogWarmed = false; });
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 1000);
+}
 /** Read the list (at most once in 15 s unless forced; one read at a time). Safe to call after every live update. */
 export function refreshOperatorAsks(force = false) {
     if (pending) return force ? pending.then(() => refreshOperatorAsks(true)) : pending; // a forced read is not dropped: it runs when the one on its way ends, which may have started before the change that asked (task #24342: it came back with the answered question)
@@ -116,6 +124,7 @@ export function refreshOperatorAsks(force = false) {
             if (rows === null) { state.inboxFailed?.('asks'); return; }
             const next = rows.filter(a => a && typeof a.board === 'string' && typeof a.asker === 'string' && Number.isFinite(Number(a.id)));
             await prepareAskReviews(next);
+            if (next.length) warmAnswerBox();
             asks = [...asks.filter(a => (a.server || LOCAL_SERVER) !== server), ...next.filter(a => !(gone.get(askKey(a)) >= read && gone.get(askKey(a)) < Infinity))];
         } finally { settled.add(server); loading.delete(server); fire(); }
     })).finally(() => { pending = null; }).then(fire).catch(() => {});
