@@ -350,6 +350,7 @@ var joinSites = map[string]joinEntry{
 	"internal/hooks/cache.go\topenCacheFile":                                                 {1, joinOwn, "taskCacheName: a validated task id"},
 	"internal/hooks/cache.go\tpruneTaskCache":                                                {1, joinOwn, "taskCacheName: a validated task id"},
 	"internal/inputlog/inputlog.go\tSetup":                                                   {1, joinFixed, "names from a directory listing or numbers and hashes the program makes"},
+	"internal/jsonl/transcript_paths.go\tClaudeFolderHasConversations":                       {1, joinOwn, "transcriptlink.ClaudeProjectDirName maps both the supplied and resolved paths to ASCII letters, digits and hyphens only, including the optional base-36 suffix, so the name contains no separator or dot-dot"},
 	"internal/jsonl/transcript_paths.go\tresolveAgyTranscriptFromHistory":                    {1, joinID, "transcriptlink.IsSessionID or safefs.IsSafeID before the join"},
 	"internal/jsonl/transcript_paths.go\tresolveAgyTranscriptMode":                           {3, joinID, "transcriptlink.IsSessionID or safefs.IsSafeID before the join"},
 	"internal/jsonl/transcript_paths.go\tresolveClaudeTranscriptFile":                        {2, joinID, "transcriptlink.IsSessionID or safefs.IsSafeID before the join"},
