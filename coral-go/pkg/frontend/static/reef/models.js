@@ -2,11 +2,6 @@
 function aquariumModels() {
   const { sin, cos, abs, sqrt, pow, PI, max, min } = Math;
   const size = 280,
-    target = document.createElement('canvas');
-  target.width = target.height = size;
-  const ctx = target.getContext('2d'),
-    img = ctx.createImageData(size, size),
-    pixels = new Uint32Array(img.data.buffer),
     zbuffer = new Float32Array(size * size);
   const models = [];
   for (let i = 0; i < 7; i++) {
@@ -206,7 +201,7 @@ function aquariumModels() {
     }
     models.push([vertices, faces, new Float32Array(vertices.length * 6)]);
   }
-  return (i, t, yaw, pitch) => {
+  return (i, t, yaw, pitch, pixels) => {
     let [vertices, faces, out] = models[i],
       cs = cos(yaw),
       sn = sin(yaw),
@@ -306,28 +301,26 @@ function aquariumModels() {
             (h * out[a + 3] + m * out[b + 3] + n * out[d + 3]);
         }
     }
-    ctx.putImageData(img, 0, 0);
-    return target;
   };
 }
 const model = aquariumModels(),
   frames = [];
-export function renderFish(i, t, yaw, pitch) {
+export function renderFish(ctx, i, t, yaw, pitch) {
   // Keep the two broadside poses cached independently as the shoal passes.
   const slot = 2 * i + (yaw > Math.PI / 2 ? 1 : 0);
   let frame = frames[slot];
   if (!frame) {
-    let cv = document.createElement('canvas');
-    cv.width = cv.height = 280;
-    frame = frames[slot] = { cv, ctx: cv.getContext('2d') };
+    const img = ctx.createImageData(280, 280);
+    frame = frames[slot] = { img, pixels: new Uint32Array(img.data.buffer) };
   }
   if (frame.t !== t || frame.yaw !== yaw || frame.pitch !== pitch) {
-    frame.ctx.clearRect(0, 0, 280, 280);
-    frame.ctx.drawImage(model(i, t, yaw, pitch), 0, 0);
+    model(i, t, yaw, pitch, frame.pixels);
     frame.t = t;
     frame.yaw = yaw;
     frame.pitch = pitch;
   }
-  return frame.cv;
+  // Copy the cached pose into the swimmer's own drawing surface. A later
+  // render can replace this slot without changing an earlier draw source.
+  ctx.putImageData(frame.img, 0, 0);
 }
 // Adapted from PC Aquarium, see licenses/pc-aquarium-MIT.txt

@@ -711,6 +711,14 @@ export function reef(canvas, mobile, select) {
   c = canvas.getContext('2d');
   const labelWidth = mobile ? 120 : 166;
   const labelHeight = mobile ? 25 : 32;
+  // A depth sort can change the draw order every frame. Keep each source
+  // canvas with its named swimmer, independent of paint order and species.
+  function sprite() {
+    const surface = document.createElement('canvas');
+    surface.width = surface.height = 280;
+    return surface.getContext('2d');
+  }
+  const manta = sprite();
   const tracks = new Map();
   function trackFor(name) {
     let hash = 2166136261;
@@ -719,7 +727,7 @@ export function reef(canvas, mobile, select) {
     hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
     const random = () => (hash = (Math.imul(hash, 1664525) + 1013904223) >>> 0) / 4294967296;
     const phase = () => random() * Math.PI * 2;
-    return { angle: phase(), dive: phase(), depth: phase(), speed: 0.86 + random() * 0.28 };
+    return { sprite: sprite(), angle: phase(), dive: phase(), depth: phase(), speed: 0.86 + random() * 0.28 };
   }
 
   function swim({ name, state, pattern, load }, index, t, elapsed) {
@@ -735,14 +743,17 @@ export function reef(canvas, mobile, select) {
     const wave = 0.5 + 0.5 * sin(track.depth + t * 0.178 * track.speed);
     const z = 0.055 + 0.94 * wave + track.bias * (1 - wave);
     const pace = state === 'working' ? 0.235 : 0.2;
-    track.angle += elapsed * pace * track.speed * (0.58 + 0.84 * z);
+    const rate = pace * track.speed * (0.58 + 0.84 * z);
+    track.angle += elapsed * rate;
     const p = track.angle;
     const s = mobile ? 0.34 + 0.95 * z : 0.43 + 1.58 * z;
-    const x = W / 2 + (W / 2 - (mobile ? 47 : 90)) * sin(p);
+    const radius = W / 2 - (mobile ? 47 : 90);
+    const x = W / 2 + radius * sin(p);
+    const vx = radius * cos(p) * rate;
     const cx = Math.max(labelWidth / 2 + 4, Math.min(W - labelWidth / 2 - 4, x));
     const cy = H * 0.535 + H * 0.41 * sin(track.dive + t * 0.15 * track.speed);
     const offset = (i === 5 ? 43 : 30) * s + labelHeight / 2;
-    return { x, cx, cy, offset, track, s, p, species, index, z };
+    return { x, vx, cx, cy, offset, track, s, p, species, index, z };
   }
 
   // Shoalmates steer above or below one another before their chips meet.
@@ -761,13 +772,17 @@ export function reef(canvas, mobile, select) {
     for (let i = 0; i < lanes.length; i++) {
       const a = lanes[i];
       for (const b of lanes.slice(i + 1)) {
-        const dx = Math.abs(a.cx - b.cx);
+        // When two swimmers approach head-on, leave enough time for their
+        // vertical steering to clear the other label before their paths meet.
+        const closing = (a.vx - b.vx) * Math.sign(b.x - a.x);
+        const lead = Math.max(0, closing * 0.45 - 36);
+        const dx = Math.abs(a.cx - b.cx) - lead;
         const span = (a.track.width + b.track.width) / 2;
         const room = Math.min(1, Math.max(0, (span + (mobile ? 29 : 100) - dx) / (mobile ? 25 : 96)));
         if (!room) continue;
         // The lower body sits above its own label. Reserve its full height
         // under the upper label, easing out as the two pass side by side.
-        const edge = Math.abs(a.cx - b.x) - a.track.width / 2;
+        const edge = Math.abs(a.cx - b.x) - a.track.width / 2 - lead;
         const extent = Math.min(1, Math.max(0, 1 - edge / (44 * b.s + 12)));
         const head = (b.species === 5 ? 46 : 26) * b.s;
         const clearance = b.offset + head + labelHeight / 2 + 3;
@@ -803,19 +818,14 @@ export function reef(canvas, mobile, select) {
       a.y = a.cy - a.offset;
     }
   }
-  const haze = document.createElement('canvas');
-  haze.width = haze.height = 280;
-  const tint = haze.getContext('2d');
-  function underwater(body, z) {
-    tint.clearRect(0, 0, 280, 280);
-    tint.drawImage(body, 0, 0);
+  function underwater(tint, z) {
     tint.globalCompositeOperation = 'source-atop';
     tint.fillStyle = '#5abdeaff';
     tint.globalAlpha = 0.54 * (1 - z);
     tint.fillRect(0, 0, 280, 280);
     tint.globalCompositeOperation = 'source-over';
     tint.globalAlpha = 1;
-    return haze;
+    return tint.canvas;
   }
   let hover = 0,
     tilt = 0,
@@ -910,12 +920,12 @@ export function reef(canvas, mobile, select) {
     c.drawImage(near, -19 - parallax * 24, -8 + 5 * sin(t * 0.28), W + 38, H + 16);
     // A manta banks across the back of the tank.
     let glide = t * 0.133 + 0.02;
-    let manta = renderFish(6, t * 1.83, 1.24 + 0.31 * sin(glide * 2), 0.1 * sin(t * 0.4));
+    renderFish(manta, 6, t * 1.83, 1.24 + 0.31 * sin(glide * 2), 0.1 * sin(t * 0.4));
     let span = mobile ? 185 : 407;
     let rx = W * 0.54 + sin(glide) * W * 0.61,
       ry = H * 0.175 + sin(glide * 2 + 0.9) * H * 0.058;
     c.globalAlpha = 0.66;
-    c.drawImage(manta, rx - span / 2, ry - span / 2, span, span);
+    c.drawImage(manta.canvas, rx - span / 2, ry - span / 2, span, span);
     c.globalAlpha = 1;
     // A common goal and a local avoidance vector hold the shoal together.
     for (let [a, b, size, phase] of swarm) {
@@ -998,7 +1008,7 @@ export function reef(canvas, mobile, select) {
     }
     // Selection and camera use team indices. Only the painting order changes.
     targets = [];
-    for (const { x, y, cx, cy, s, p, species, index, z } of roster.sort((a, b) => a.z - b.z)) {
+    for (const { x, y, cx, cy, s, p, species, index, z, track } of roster.sort((a, b) => a.z - b.z)) {
       if (!paintedRim && z >= 0.5) paintRim();
       const floor = H * (0.75 + 0.23 * z);
       c.save();
@@ -1010,7 +1020,7 @@ export function reef(canvas, mobile, select) {
       // Ease into the shared side views without ever mirroring the canvas.
       const heading = Math.max(-1, Math.min(1, cos(p) / 0.36));
       const yaw = Math.PI / 2 - (Math.PI / 2 - 0.14) * heading * (1.5 - 0.5 * heading * heading);
-      const body = renderFish(species, t * [5.4, 3, 3.5, 3, 0.7, 1.6][species], species === 5 ? 0 : yaw, 0);
+      renderFish(track.sprite, species, t * [5.4, 3, 3.5, 3, 0.7, 1.6][species], species === 5 ? 0 : yaw, 0);
       c.save();
       c.translate(x, y + 9 * s);
       c.scale(1, 0.64);
@@ -1021,7 +1031,7 @@ export function reef(canvas, mobile, select) {
       c.translate(x, y);
       c.rotate(-0.12 * cos(1.7 * p));
       c.translate(-x, -y);
-      c.drawImage(underwater(body, z), x - 69 * s, y - 69 * s, 138 * s, 138 * s);
+      c.drawImage(underwater(track.sprite, z), x - 69 * s, y - 69 * s, 138 * s, 138 * s);
       c.restore();
 
       const target = { x, y, s, index, cx, cy };

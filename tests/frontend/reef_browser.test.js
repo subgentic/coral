@@ -370,30 +370,39 @@ const { BASE } = require('./test_base');
         const ctx=canvas.getContext('2d'),draw=ctx.drawImage.bind(ctx);
         const tall=image=>image.getContext('2d').getImageData(140,65,1,1).data[3]>0;
         const sources=[];
+        const head=body=>ctx.getImageData(Math.round(body.x),Math.round(body.y-33*body.w/138),1,1).data.join(',');
         ctx.drawImage=(image,...args)=>{
           const count=w.__view.fish.length;
           draw(image,...args);
           if(w.__view.fish.length>count){
             sources.push(image);
-            w.__view.fish.at(-1).tall=tall(image);
+            const body=w.__view.fish.at(-1);
+            body.tall=tall(image);
+            if(body.tall) body.head=head(body);
           }
         };
         const samples=[];
         const times=Array.from({length:61},(_,i)=>i*2);
         // Include consecutive frames as the depth order changes.
-        times.push(...Array.from({length:39},(_,i)=>(i+1)/20));
+        times.push(...Array.from({length:39},(_,i)=>2+(i+1)/20));
+        // A second close pass at 10.8s previously put another name over the octopus.
+        times.push(...Array.from({length:19},(_,i)=>10+(i+1)/20));
         for(const t of times.sort((a,b)=>a-b)){
           sources.length=0;
           tank.render(t,false,false);
           const {fish,chips}=w.__view;
           samples.push(['Or','Se'].map(prefix=>{
             const i=chips.findIndex(c=>c.text.startsWith(prefix));
-            return {body:fish[i],label:chips[i],finalTall:tall(sources[i]),time:t,slot:i};
+            return {body:fish[i],label:chips[i],finalTall:tall(sources[i]),finalHead:head(fish[i]),time:t,slot:i};
           }));
         }
         w.__view=saved;
         return samples;
       })()`);
+      assert.ok(
+        new Set(passes.filter(([o]) => o.time >= 2 && o.time <= 4).map(([o]) => o.slot)).size > 1,
+        'consecutive samples include a depth-order change',
+      );
       let previous;
       for (const [octopus, reviewer] of passes) {
         assert.ok(
@@ -404,6 +413,13 @@ const { BASE } = require('./test_base');
           assert.ok(
             Math.hypot(octopus.body.x - previous.body.x, octopus.body.y - previous.body.y) < 30,
             'no teleport on consecutive frames',
+          );
+        }
+        if (octopus.time >= 10 && octopus.time <= 11) {
+          assert.equal(
+            octopus.finalHead,
+            octopus.body.head,
+            'foreground octopus head remains visible in the final frame',
           );
         }
         previous = octopus;
