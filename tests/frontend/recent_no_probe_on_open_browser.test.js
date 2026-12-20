@@ -36,12 +36,12 @@ const GONE = '/no-such-folder-for-coral-28237', GONE2 = '/another/missing/28237'
             assert.deepEqual((await stored()).sort(), [EXISTS, GONE, GONE2].sort(), 'and the Recent folders are all still kept');
         });
         await S.run('picking a Recent folder that is gone drops it and empties the field; one that exists is kept', async () => {
-            await ev(`document.querySelector('#launch-dir-recents button[data-dir=${JSON.stringify(JSON.stringify(GONE))}]').click(); true`);
-            await waitFor(`!document.querySelector('#launch-dir-recents button[data-dir=${JSON.stringify(JSON.stringify(GONE))}]')`, 'the gone folder leaves Recent', 8000);
+            await ev(`document.querySelector('#launch-dir-recents button[data-dir=${JSON.stringify(GONE)}]').click(); true`);
+            await waitFor(`!document.querySelector('#launch-dir-recents button[data-dir=${JSON.stringify(GONE)}]')`, 'the gone folder leaves Recent', 8000);
             assert.deepEqual(await recentLists(), [GONE], 'only the picked folder was asked about');
             assert.ok(!(await stored()).includes(GONE), 'and it is no longer stored');
             assert.notEqual(await ev(`document.getElementById('launch-dir').value`), GONE, 'the field does not keep a folder that is gone');
-            await ev(`document.querySelector('#launch-dir-recents button[data-dir=${JSON.stringify(JSON.stringify(EXISTS))}]').click(); true`);
+            await ev(`document.querySelector('#launch-dir-recents button[data-dir=${JSON.stringify(EXISTS)}]').click(); true`);
             await waitFor(`window.__lists.includes(${JSON.stringify(EXISTS)})`, 'the picked folder is asked about', 8000);
             await settled();
             assert.equal(await ev(`document.getElementById('launch-dir').value`), EXISTS, 'a folder that exists stays in the field');
@@ -60,8 +60,8 @@ const GONE = '/no-such-folder-for-coral-28237', GONE2 = '/another/missing/28237'
         });
         await S.run('New team: a gone Recent folder picked in the window leaves Recent, and the empty field gets a new folder', async () => {
             await ev(`(() => { const i = document.getElementById('launch-team-dir'); i.value = ''; return true; })()`);
-            await ev(`document.querySelector('#dir-browser-team .dir-browser-recent[data-dir=${JSON.stringify(JSON.stringify(GONE))}]').click(); true`);
-            await waitFor(`!document.querySelector('#dir-browser-team .dir-browser-recent[data-dir=${JSON.stringify(JSON.stringify(GONE))}]')`, 'the gone folder leaves the window', 8000);
+            await ev(`document.querySelector('#dir-browser-team .dir-browser-recent[data-dir=${JSON.stringify(GONE)}]').click(); true`);
+            await waitFor(`!document.querySelector('#dir-browser-team .dir-browser-recent[data-dir=${JSON.stringify(GONE)}]')`, 'the gone folder leaves the window', 8000);
             assert.ok(!(await stored()).includes(GONE), 'and is no longer stored');
             assert.ok((await stored()).includes(EXISTS), 'the one that exists is kept');
             const v = await ev(`document.getElementById('launch-team-dir').value`);
