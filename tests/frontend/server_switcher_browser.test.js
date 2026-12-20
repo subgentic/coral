@@ -292,6 +292,7 @@ const SETTINGS_PRELOAD = `(() => {
             const pre = id => [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .group-server-line')].find(p => p.closest('li').textContent.includes(id));
             return { neutral, m1: team('team-m1'), m2: team('team-m2'), m3: team('team-m3'), m3down: pre('team-m3')?.classList.contains('is-down'), m3sr: pre('team-m3')?.querySelector('.sr-only').textContent.trim() };
         })()`);
+        assert.equal(col.neutral, 'rgb(240, 240, 242)', 'verified v2.1.53 desktop name colour');
         assert.equal(col.m1, col.neutral, `a team with no color of its own is the neutral group color (${JSON.stringify(col)})`);
         assert.equal(col.m3, col.neutral, 'every such team: the same neutral color');
         // Orchestrator 06:10 conditional amendment, FD7 Chromium baseline 06:21:
