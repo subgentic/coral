@@ -282,11 +282,11 @@ const SETTINGS_PRELOAD = `(() => {
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
         await require('./helpers/wait').bind(ev).coralReady('startup', 'settings');
 
-        console.log('6. One neutral team color unless the user picked one; an unchecked server is not shown as offline (#3507 v3)');
+        console.log('6. Desktop v2.1.53 name colours; an unchecked server is not shown as offline');
         await ev(`localStorage.setItem('coral-group-computer', 'false'); localStorage.setItem('coral-board-colors', JSON.stringify({ '@m2/team-m2': '#c678dd' })); true`);
         await scene([THREE[0], THREE[1], { ...THREE[2], status: 'unknown' }], `T.state.settings = { ...T.state.settings, show_session_server: 'True' };`);
         const col = await ev(`(() => {
-            const probe = document.createElement('span'); probe.style.color = 'color-mix(in srgb, var(--text-primary) 82%, transparent)'; document.body.appendChild(probe);
+            const probe = document.createElement('span'); probe.style.color = 'var(--text-primary)'; document.body.appendChild(probe);
             const neutral = getComputedStyle(probe).color; probe.remove();
             const team = id => { const l = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.desktop-team-row')].find(x => x.querySelector('.desktop-team-head strong')?.textContent === id); return l && getComputedStyle(l.querySelector('.desktop-team-head strong')).color; };
             const pre = id => [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) .group-server-line')].find(p => p.closest('li').textContent.includes(id));
@@ -294,7 +294,9 @@ const SETTINGS_PRELOAD = `(() => {
         })()`);
         assert.equal(col.m1, col.neutral, `a team with no color of its own is the neutral group color (${JSON.stringify(col)})`);
         assert.equal(col.m3, col.neutral, 'every such team: the same neutral color');
-        assert.equal(col.m2, 'rgb(198, 120, 221)', 'a color the user picked is kept');
+        // Orchestrator 06:10 conditional amendment, FD7 Chromium baseline 06:21:
+        // v2.1.53 shared desktop names use primary even with a saved picked colour.
+        assert.equal(col.m2, col.neutral, 'shared desktop matches v2.1.53 primary name colour even with a picked colour');
         assert.equal(col.m3down, false, "an 'unknown' server (not checked yet) isn't dimmed"); assert.equal(col.m3sr, '(computer)');
         await ev(`localStorage.setItem('coral-group-computer', 'true'); T.render.renderLiveSessions(T.state.liveSessions); true`);
         const unk = await ev(`(() => { const h = document.querySelector(':is(#live-sessions-list, #mobile-session-list) li.server-group-header[data-server-group="m3"]'); return { down: h.classList.contains('is-down'), state: h.querySelector('.server-group-state')?.textContent || null }; })()`);
