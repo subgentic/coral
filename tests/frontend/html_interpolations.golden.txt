@@ -157,6 +157,8 @@
 1	chat_thumbs.js	THUMB_H
 1	chat_thumbs.js	THUMB_W
 1	chat_thumbs.js	chips.join("")
+1	chat_thumbs.js	hit ? ' data-loaded="1"' : shown
+1	chat_thumbs.js	shown
 1	chat_thumbs.js	thumbHtml({ artifact: im.hex, name: im.name })
 1	chat_thumbs.js	unshare
 2	chat_tool_cards.js	bodyHtml

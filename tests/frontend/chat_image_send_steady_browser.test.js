@@ -41,8 +41,8 @@ const { framesJs } = require('./helpers/wait');
                 const newest = () => [...box.querySelectorAll('.chat-bubble.human')].pop();
                 const tick = () => { if (!rec.on) return; const b = newest(); const t = b ? [...b.querySelectorAll('.chat-attachment-thumb')] : [];
                     rec.frames.push({ pending: !!b && b.classList.contains('pending'), shown: t.filter(e => !e.hidden && e.getClientRects().length).length, top: b ? Math.round(b.getBoundingClientRect().top) : null, h: b ? Math.round(b.getBoundingClientRect().height) : null });
-                    requestAnimationFrame(tick); };
-                requestAnimationFrame(tick);
+                    requestAnimationFrame(tick); }; // raf-ok: per-frame sample of the bubble is the measurement; waitFor below bounds a hidden page
+                requestAnimationFrame(tick); // raf-ok: start the per-frame recorder before Send
                 new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput && e.sources.some(s => s.node && box.contains(s.node))) rec.shifts.push(Math.round(e.value * 10000) / 10000); }).observe({ type: 'layout-shift' });
                 new MutationObserver(rs => { for (const r of rs) for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches('.chat-bubble, .chat-message, [data-msg-key]') || n.querySelector?.('.chat-bubble'))) rec.removed.push((n.className || n.nodeName) + (n.dataset?.pendingId ? '#pending' : '')); }).observe(box, { childList: true, subtree: true });
                 return true; })()`);
