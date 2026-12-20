@@ -5,7 +5,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 const { BASE } = require('./test_base');
 (async () => {
   const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-  const stub = `(()=>{const real=fetch,now=Date.now(),members=[{name:'Orchestrator',role:'Orchestrator',state:'working',context_pct:12},{name:'Builder',role:'Frontend Dev',state:'idle',context_pct:20,state_at_from:{state:'unknown'}},{name:'Watcher',role:'QA Engineer',state:'waiting',state_at_from:{state:'waiting'}},...Array.from({length:9},(_,i)=>({name:'Reef agent '+i,role:'Developer',state:i===2?'working':'idle'}))];window.__reefPoll=0;window.__reefFrom=[];window.fetch=(u,o)=>{const p=new URL(String(u),location.href);const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));if(p.pathname==='/api/board/projects'&&location.pathname.includes('/reef/'))return json(['reef-test']);if(p.pathname==='/api/board/reef-test/reef/now')return json({board:'reef-test',now:new Date(now).toISOString(),members});if(p.pathname==='/api/board/reef-test/reef'){window.__reefPoll++;window.__reefFrom.push(p.searchParams.get('from'));const from=Date.parse(p.searchParams.get('from')),live=Date.now()-from<10000;return json({board:'reef-test',from:new Date(from).toISOString(),to:p.searchParams.get('to'),now:new Date().toISOString(),members,truncated:false,events:live?[{id:'wait',t:new Date().toISOString(),kind:'agent.waiting',agent:'Builder'},{id:'new',t:new Date().toISOString(),kind:'agent.launched',agent:'New worker'}]:[{id:'start',t:new Date(from+60000).toISOString(),kind:'agent.working',agent:'Builder'},{id:'sleep',t:new Date(from+120000).toISOString(),kind:'agent.slept',agent:'Builder'},{id:'post',t:new Date(from+180000).toISOString(),kind:'post',agent:'Builder',body:'SECRET MESSAGE MUST NEVER APPEAR'},...Array.from({length:10},(_,i)=>({id:'task'+i,t:new Date(from+100000).toISOString(),kind:'task.added',task:{id:100+i}})),...Array.from({length:6},(_,i)=>({id:'done'+i,t:new Date(from+110000).toISOString(),kind:'task.completed',agent:'Builder',task:{id:100+i}}))]});}return real(u,o);};})();`;
+  const stub = `(()=>{const real=fetch,now=Date.now(),members=[{name:'Orchestrator',role:'Orchestrator',state:'working',context_pct:12},{name:'Builder',role:'Frontend Dev',state:'idle',context_pct:20,state_at_from:{state:'unknown'}},{name:'Watcher',role:'QA Engineer',state:'waiting',state_at_from:{state:'waiting'}},{name:'Sleeper',role:'Developer',state:'asleep'},...Array.from({length:9},(_,i)=>({name:'Reef agent '+i,role:'Developer',state:i===2?'working':'idle'}))];window.__reefPoll=0;window.__reefFrom=[];window.fetch=(u,o)=>{const p=new URL(String(u),location.href);const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));if(p.pathname==='/api/board/projects'&&location.pathname.includes('/reef/'))return json(['reef-test']);if(p.pathname==='/api/board/reef-test/reef/now')return json({board:'reef-test',now:new Date(now).toISOString(),members});if(p.pathname==='/api/board/reef-test/reef'){window.__reefPoll++;window.__reefFrom.push(p.searchParams.get('from'));const from=Date.parse(p.searchParams.get('from')),live=Date.now()-from<10000;return json({board:'reef-test',from:new Date(from).toISOString(),to:p.searchParams.get('to'),now:new Date().toISOString(),members,truncated:false,events:live?[{id:'wait',t:new Date().toISOString(),kind:'agent.waiting',agent:'Builder'},{id:'new',t:new Date().toISOString(),kind:'agent.launched',agent:'New worker'}]:[{id:'start',t:new Date(from+60000).toISOString(),kind:'agent.working',agent:'Builder'},{id:'sleep',t:new Date(from+120000).toISOString(),kind:'agent.slept',agent:'Builder'},{id:'post',t:new Date(from+180000).toISOString(),kind:'post',agent:'Builder',body:'SECRET MESSAGE MUST NEVER APPEAR'},...Array.from({length:10},(_,i)=>({id:'task'+i,t:new Date(from+100000).toISOString(),kind:'task.added',task:{id:100+i}})),...Array.from({length:6},(_,i)=>({id:'done'+i,t:new Date(from+110000).toISOString(),kind:'task.completed',agent:'Builder',task:{id:100+i}}))]});}return real(u,o);};})();`;
   // Observe the scheduler in the isolated frame, including visibility changes.
   const trace = `(()=>{
  if(!location.pathname.includes('/reef/'))return;
@@ -123,6 +123,12 @@ const { BASE } = require('./test_base');
         'Frontend Dev uses builder pattern',
       );
       assert.equal(await ev(`${D}.querySelector('#tank').width`), width, 'responsive canvas');
+      assert.ok(
+        await ev(
+          `${W}.__view.chips.every(c=>!c.text.startsWith('Sleeper')) && ${D}.getElementById('pages').hidden`,
+        ),
+        'sleeping agents draw no fish and consume no page slots',
+      );
       checkDepth(await ev(`${W}.__view`), width);
       assert.equal(
         await ev(`${D}.documentElement.scrollWidth<=${D}.documentElement.clientWidth`),
@@ -199,6 +205,10 @@ const { BASE } = require('./test_base');
       assert.ok(
         (await ev(`${D}.getElementById('info').textContent`)).includes('asleep'),
         `${width}: seek applies recorded state`,
+      );
+      assert.ok(
+        await ev(`${W}.__view.chips.length>0 && ${W}.__view.chips.every(c=>!c.text.startsWith('Builder'))`),
+        'a sleeping Replay agent stays in the roster without taking over the camera',
       );
       assert.equal(
         await ev(`${D}.getElementById('sail').position`),
