@@ -972,6 +972,29 @@ func resourceMove(rest []string) {
 		resourceFail("Could not move the entry", err, status, data)
 		return
 	}
+	var res struct {
+		Moved    *bool  `json:"moved"`
+		From     int    `json:"from"`
+		To       int    `json:"to"`
+		Resource string `json:"resource"`
+	}
+	_ = json.Unmarshal(data, &res)
+	if res.Moved != nil && !*res.Moved {
+		where := "in line"
+		if res.Resource != "" {
+			where = "in line for " + plainText(res.Resource)
+		}
+		edge := "first"
+		if rest[1] == "down" {
+			edge = "last"
+		}
+		fmt.Printf("Entry #%d is already %s %s (#%d; unchanged).\n", id, edge, where, res.To)
+		return
+	}
+	if res.To > 0 {
+		fmt.Printf("Moved entry #%d %s (now #%d in line).\n", id, rest[1], res.To)
+		return
+	}
 	fmt.Printf("Moved entry #%d %s.\n", id, rest[1])
 }
 

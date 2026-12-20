@@ -544,3 +544,75 @@ func TestResourceClaimRefusesAnotherPoolMembersMachine(t *testing.T) {
 	require.Equal(t, http.StatusConflict, code)
 	require.Equal(t, "wrong_resource_target", body["code"])
 }
+
+// Task #28319: POST /api/resources/entries/{id}/move reorders across sibling pools so GET /api/resources
+// matches the move, and reports moved=false on a boundary no-op.
+func TestMoveAcrossSiblingPoolsReturnsMovedStatusAndUpdatesList(t *testing.T) {
+	g := newResRig(t)
+	g.subscribe("alpha", "Orchestrator", "Orchestrator", true)
+	for _, who := range []string{"Holder1", "Holder2", "Backend Dev", "DevOps", "Frontend Dev 9", "Backend Dev 2"} {
+		g.subscribe("alpha", who, "Developer", false)
+	}
+	for _, m := range []string{"epoch-go", "mini"} {
+		c, _ := g.do("operator", "PUT", "/api/resources/"+m, map[string]any{"slots": 1})
+		require.Equal(t, 200, c)
+	}
+	for _, p := range []string{"cdp-pool", "go-pool"} {
+		c, _ := g.do("operator", "PUT", "/api/resources/"+p, map[string]any{"members": []string{"epoch-go", "mini"}})
+		require.Equal(t, 200, c)
+	}
+
+	c, _ := g.do("token:Holder1", "POST", "/api/resources/epoch-go/claim", map[string]any{})
+	require.Equal(t, 200, c)
+	c, _ = g.do("token:Holder2", "POST", "/api/resources/mini/claim", map[string]any{})
+	require.Equal(t, 200, c)
+
+	claimWait := func(who, res string) int {
+		t.Helper()
+		code, out := g.do("token:"+who, "POST", "/api/resources/"+res+"/claim", map[string]any{})
+		require.Equal(t, 202, code, "%s on %s: %v", who, res, out)
+		return int(out["entry"].(map[string]any)["id"].(float64))
+	}
+	idBD := claimWait("Backend Dev", "go-pool")
+	idDO := claimWait("DevOps", "cdp-pool")
+	_ = claimWait("Frontend Dev 9", "cdp-pool")
+	idBD2 := claimWait("Backend Dev 2", "go-pool")
+
+	listOrder := func(name string) []string {
+		t.Helper()
+		code, out := g.do("operator", "GET", "/api/resources/"+name, nil)
+		require.Equal(t, 200, code)
+		var agents []string
+		for _, raw := range out["queue"].([]any) {
+			agents = append(agents, raw.(map[string]any)["agent"].(string))
+		}
+		return agents
+	}
+	assert.Equal(t, []string{"Backend Dev", "DevOps", "Frontend Dev 9", "Backend Dev 2"}, listOrder("cdp-pool"))
+
+	code, mv := g.do("token:Orchestrator", "POST", "/api/resources/entries/"+strconv.Itoa(idDO)+"/move", map[string]any{"how": "first"})
+	require.Equal(t, 200, code)
+	assert.Equal(t, true, mv["moved"])
+	assert.EqualValues(t, 2, mv["from"])
+	assert.EqualValues(t, 1, mv["to"])
+	assert.Equal(t, []string{"DevOps", "Backend Dev", "Frontend Dev 9", "Backend Dev 2"}, listOrder("cdp-pool"))
+	assert.Equal(t, []string{"DevOps", "Backend Dev", "Frontend Dev 9", "Backend Dev 2"}, listOrder("go-pool"))
+
+	// Already first: moved=false.
+	code, mv = g.do("token:Orchestrator", "POST", "/api/resources/entries/"+strconv.Itoa(idDO)+"/move", map[string]any{"how": "first"})
+	require.Equal(t, 200, code)
+	assert.Equal(t, false, mv["moved"])
+	assert.EqualValues(t, 1, mv["to"])
+
+	// Move Backend Dev down swaps with Frontend Dev 9 (not Backend Dev 2).
+	code, mv = g.do("token:Orchestrator", "POST", "/api/resources/entries/"+strconv.Itoa(idBD)+"/move", map[string]any{"how": "down"})
+	require.Equal(t, 200, code)
+	assert.Equal(t, true, mv["moved"])
+	assert.Equal(t, []string{"DevOps", "Frontend Dev 9", "Backend Dev", "Backend Dev 2"}, listOrder("cdp-pool"))
+
+	// Already last: moved=false.
+	code, mv = g.do("token:Orchestrator", "POST", "/api/resources/entries/"+strconv.Itoa(idBD2)+"/move", map[string]any{"how": "down"})
+	require.Equal(t, 200, code)
+	assert.Equal(t, false, mv["moved"])
+	assert.EqualValues(t, 4, mv["to"])
+}

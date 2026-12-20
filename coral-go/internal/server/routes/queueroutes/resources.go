@@ -807,11 +807,18 @@ func (h *ResourcesHandler) Move(w http.ResponseWriter, r *http.Request) {
 		routekit.ErrBadRequest(w, `how is "first", "up" or "down"`)
 		return
 	}
-	if err := h.M.Queue().Move(id, body.How); err != nil {
+	res, err := h.M.Queue().MoveEntry(id, body.How)
+	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"moved":    res.Moved,
+		"from":     res.From,
+		"to":       res.To,
+		"resource": res.Resource,
+	})
 }
 
 // Cancel answers DELETE /api/resources/entries/{id}.
