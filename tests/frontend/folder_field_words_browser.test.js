@@ -29,7 +29,10 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.getElementById('btn-browse') && document.getElementById('btn-browse').getClientRects().length > 0`, 'New agent again', 8000);
         await ev(`document.getElementById('btn-browse').click(); true`);
         await waitFor(`document.getElementById('dir-browser') && getComputedStyle(document.getElementById('dir-browser')).display !== 'none'`, 'the Browse panel', 8000);
-        const p = await ev(`(() => { const e = document.getElementById('browser-current-path'); e.textContent = '/Users/someone/Software/a-long-project-name/with/many/nested/folders/and-one-more-deep-folder'; const c = getComputedStyle(e); return { whole: e.scrollWidth <= e.clientWidth + 1, ellipsis: c.textOverflow === 'ellipsis' && c.whiteSpace === 'nowrap', lines: Math.round(e.getBoundingClientRect().height / parseFloat(c.lineHeight || 16)) }; })()`);
+        // task #28190: the Browse window shows the path in its crumb (browser.js still writes it to #browser-current-path, now for screen readers)
+        await ev(`document.getElementById('browser-current-path').textContent = '/Users/someone/Software/a-long-project-name/with/many/nested/folders/and-one-more-deep-folder'; true`);
+        await waitFor(`/and-one-more-deep-folder/.test((document.querySelector('#dir-browser .dir-browser-crumb') || {}).textContent || '')`, 'the crumb shows the long path', 8000);
+        const p = await ev(`(() => { const e = document.querySelector('#dir-browser .dir-browser-crumb'); const c = getComputedStyle(e); return { whole: e.scrollWidth <= e.clientWidth + 1 && [...e.children].every(k => k.getBoundingClientRect().right <= e.getBoundingClientRect().right + 1), ellipsis: c.textOverflow === 'ellipsis' && c.whiteSpace === 'nowrap', lines: Math.round(e.getBoundingClientRect().height / parseFloat(c.lineHeight || 16)) }; })()`);
         assert.ok(p.whole && !p.ellipsis, 'the Browse panel shows the whole path (wrapped), not cut at its end: ' + JSON.stringify(p));
         console.log('PASS');
     } finally { try { await client.close(); } catch (e) {} }

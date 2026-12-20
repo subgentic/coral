@@ -18,6 +18,9 @@ function activeServer() {
     return normServer(_dirServerResolver ? _dirServerResolver(_activeDirInputId) : LOCAL_SERVER);
 }
 
+/** The computer the open list browses (another computer's folders are listed by that computer). */
+export const folderServer = () => activeServer();
+
 let browserCurrentPath = "~";
 // Track which dir-input + browser pair is active
 let _activeDirInputId = "launch-dir";
@@ -118,7 +121,7 @@ export function toggleBrowser(dirInputId, browserId, listId, pathId) {
     return toggleReadyBrowser(dirInputId, browserId, listId, pathId);
 }
 
-function toggleReadyBrowser(dirInputId, browserId, listId, pathId) {
+async function toggleReadyBrowser(dirInputId, browserId, listId, pathId) {
     // If called with arguments, use those; otherwise default to agent form
     if (dirInputId) {
         _activeDirInputId = dirInputId;
@@ -134,6 +137,11 @@ function toggleReadyBrowser(dirInputId, browserId, listId, pathId) {
 
     const browser = document.getElementById(_activeBrowserId);
     const isVisible = browser.style.display !== "none";
+    if (!isVisible) { // every Browse opens the one Choose a folder window (task #28190): New team's, for every dialog that picks a folder
+        const input = document.getElementById(_activeDirInputId);
+        browser._openedWith = input ? input.value : undefined; // what Cancel puts back: the list writes the field at every step
+        try { (await importOnce('./folder_window.js')).folderWindow(browser, input); } catch (e) { console.error(e); } // the list still opens if the window could not be made
+    }
     browser.style.display = isVisible ? "none" : "";
     if (!isVisible) {
         importOnce('./browser_filter.js').then(m => m.mount(browser)).catch(() => {});

@@ -22,6 +22,7 @@ export async function mount(browser) {
     apply();
 }
 
+/** The folders, by name. No hover title: the name is shown whole, and the tip drew over the Choose a folder window's title (task #28190). */
 export function renderEntries(list, entries) {
     if (!entries.length) {
         list.innerHTML = '<li class="empty-state">No subdirectories</li>';
@@ -29,7 +30,7 @@ export function renderEntries(list, entries) {
     }
 
     list.innerHTML = entries.map(name =>
-        `<li data-on-click="browser-nav" data-name="${escapeAttr(name)}" title="${escapeAttr(name)}"><button type="button" class="row-btn">
+        `<li data-on-click="browser-nav" data-name="${escapeAttr(name)}"><button type="button" class="row-btn">
         <span class="dir-icon material-icons" aria-hidden="true">folder</span>
         <span class="dir-name">${escapeHtml(name)}</span>
         </button></li>`
