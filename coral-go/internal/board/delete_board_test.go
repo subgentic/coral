@@ -85,6 +85,8 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	require.NoError(t, err)
 	require.NoError(t, s.RecordAskSubject(ctx, project, hello.ID, 0, first.ID, true))
 	_, err = s.db.ExecContext(ctx, `INSERT INTO board_goal_task_moves (board_id, goal_id, task_id, moved_at) VALUES (?, 1, ?, ?)`, project, first.ID, nowUTC())
+	_, err = s.db.ExecContext(ctx, `INSERT INTO goal_target_release (board_id, goal_id, release, set_by, set_at) VALUES (?, 1, 'v2.2.0', 'Boss', ?)`, project, nowUTC()) // and the release a goal plans its tasks for
+	require.NoError(t, err)
 	require.NoError(t, err)
 	_, err = s.db.ExecContext(ctx, `INSERT INTO board_rule_warnings (task_id, board_id, goal_id, rule, missing, created_at, updated_at) VALUES (?, ?, 1, 'reviewers', 'none', ?, ?)`, first.ID, project, nowUTC(), nowUTC())
 	require.NoError(t, err)
