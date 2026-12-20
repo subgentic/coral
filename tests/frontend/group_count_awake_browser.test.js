@@ -20,7 +20,7 @@ const { framesJs } = require('./helpers/wait');
                     for (const n of ['nap-1', 'nap-2', 'nap-3', 'nap-4']) m.add(n, 'N', 2, { sleeping: true, board_project: 'count-team', board_is_orchestrator: false });
                     T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
                 if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
-                else {
+                {
                     await waitFor(`!!document.querySelector('${list} .desktop-team-fold')`, `${w}: the team row`, 6000);
                     await ev(`(() => { const b = document.querySelector('${list} .desktop-team-fold'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
                 }
@@ -30,28 +30,14 @@ const { framesJs } = require('./helpers/wait');
             const heads = () => ev(`[...document.querySelectorAll('${list} :is(.board-card-header, .status-sub, .status-head) ')].filter(e => e.getClientRects().length).map(e => [(e.querySelector('.group-name-text, .status-name') || {}).textContent?.trim(), Number(e.querySelector('.session-group-count')?.textContent)])`);
             const fold = () => ev(`(() => { const f = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row)'); return f ? f.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
 
-            // Team, no Task box: phone team header counts its two rows (awake + Ended); desktop Teams folds asleep behind Sleeping 4
-            await draw(true, false);
-            let hs = await heads();
-            if (mobile) {
-                assert.deepEqual(hs.find(x => /count-team/.test(x[0] || '')), ['count-team', 2], `${w} Team: the header counts the rows ` + JSON.stringify(hs));
-                assert.match(await fold(), /^4 sleeping agents/, `${w} Team: the fold line keeps its own count`);
-            } else {
-                assert.match(await fold(), /^Sleeping 4$/, `${w} Teams: the Sleeping fold keeps its own count: ` + await fold());
-            }
-
-            // Team and Task: "No task" counts the same two
-            await draw(true, true);
-            hs = await heads();
-            assert.deepEqual(hs.find(x => x[0] === 'No task'), ['No task', 2], `${w} Task: No task counts the rows ` + JSON.stringify(hs));
-            assert.match(await fold(), mobile ? /^4 sleeping agents/ : /^Sleeping 4$/, `${w} Task: the fold line keeps its own count`);
-
-            // no grouping (Status view, phone Agents view only after #27886): the Status groups count only the agents awake or asking for a hand
-            if (mobile) {
-                await draw(false, false);
-                hs = await heads();
-                const total = hs.reduce((n, x) => n + (x[1] || 0), 0);
-                assert.equal(total, 2, `${w} Status: the headers count the awake agent and the Ended one, not the four asleep ` + JSON.stringify(hs));
+            // Shared Teams count visible members within their task sections;
+            // ordinary sleepers retain a separate counted disclosure.
+            for (const [team, task] of [[true,false],[true,true],[false,false]]) {
+                await draw(team, task);
+                const hs = await heads();
+                assert.deepEqual(hs.find(x=>x[0]==='No task'), ['No task',2], `${w}: awake and Ended rows count as two with saved Team=${team}, Task=${task}: ${JSON.stringify(hs)}`);
+                assert.match(await fold(), /^Sleeping 4$/, `${w}: sleeping disclosure counts four separately`);
+                assert.equal(await ev(`document.querySelectorAll('${list} .desktop-team-row').length`),1, `${w}: saved grouping cannot remove the team`);
             }
 
             // Sleeping in a team is a moon, including a row kept visible by its Ended chip (#27635).
@@ -68,13 +54,22 @@ const { framesJs } = require('./helpers/wait');
             await ev(`(() => { T.state.hub = true; T.state.servers = [{ id: 'srv-b', label: 'bench', status: 'online', update: 'current' }]; localStorage.setItem('coral-group-computer', 'true'); localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'false');
                 const m = window.__m; for (const id of Object.keys(m.agents)) delete m.agents[id];
                 m.add('here-one', 'H', 2, { sleeping: false });
-                m.add('b-awake', 'A', 2, { sleeping: false, server: 'srv-b' }); m.add('b-ended', 'E', 2, { sleeping: true, sleep_reason: 'agent_exited', server: 'srv-b' });
-                for (const n of ['b-nap-1', 'b-nap-2', 'b-nap-3', 'b-nap-4']) m.add(n, 'N', 2, { sleeping: true, server: 'srv-b' });
+                m.add('b-awake', 'A', 2, { sleeping: false, server: 'srv-b', ${mobile ? "board_project: 'remote-count'" : ''} }); m.add('b-ended', 'E', 2, { sleeping: true, sleep_reason: 'agent_exited', server: 'srv-b', ${mobile ? "board_project: 'remote-count'" : ''} });
+                for (const n of ['b-nap-1', 'b-nap-2', 'b-nap-3', 'b-nap-4']) m.add(n, 'N', 2, { sleeping: true, server: 'srv-b', ${mobile ? "board_project: 'remote-count'" : ''} });
                 T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
             if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            if (mobile) {
+                await waitFor(`!!document.querySelector('${list} .desktop-team-fold[data-team="@srv-b/remote-count"]')`, 'remote team retains its computer scope');
+                await ev(`document.querySelector('${list} .desktop-team-fold[data-team="@srv-b/remote-count"]').click();true`);
+                const hs=await heads();
+                assert.deepEqual(hs.find(x=>x[0]==='No task'),['No task',2], 'phone: remote awake and Ended rows count as two');
+                assert.match(await fold(),/^Sleeping 4$/, 'phone: four remote sleepers keep their own count');
+                assert.equal(await ev(`document.querySelectorAll('${list} li.server-group-header').length`),0,'phone: saved Computer grouping cannot create headers');
+            } else {
             await waitFor(`!!document.querySelector('${list} li.server-group-header[data-server-group="srv-b"] .session-group-count')`, `${w}: the computer headers`, 6000);
             const comp = await ev(`document.querySelector('${list} li.server-group-header[data-server-group="srv-b"] .session-group-count').textContent`);
             assert.equal(comp, '2', `${w} Computer: the computer's header counts its agent awake and the Ended one, not the four asleep`);
+            }
             await ev(`localStorage.removeItem('coral-group-computer'); T.state.servers = []; true`);
             await ev(`localStorage.removeItem('coral-sleeping-expanded:count-team'); localStorage.removeItem('coral-group-team'); localStorage.removeItem('coral-group-task'); true`);
             console.log(`ok ${w}`);
