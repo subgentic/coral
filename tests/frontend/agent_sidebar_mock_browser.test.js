@@ -69,6 +69,11 @@ const { setTheme } = require('./helpers/contrast');
     await ev(`document.querySelector('[data-on-click="phone-teams-search"]')?.click();true`);
     await waitFor(`(() => { const i = [...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents and messages' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, '390: the whole search hint, and it fits');
     assert.equal(await ev(`[...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length).getAttribute('aria-label')`), 'Search agents and messages', '390: the search box keeps its name');
+    // Return from Search before testing a card's actual hit area, and bring
+    // Writer into the viewport so elementFromPoint can hit the task link.
+    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await client.Input.dispatchKeyEvent({type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await ev(`${R('Writer')}.querySelector('.task-id-link').scrollIntoView({block:'center'});true`);
     // the #N is a 44 px tall target on touch, drawn as before (task #22179)
     const hit = await ev(`(() => { const a = ${R('Writer')}.querySelector('.task-id-link'), b = a.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, on = dy => document.elementFromPoint(x, y + dy)?.closest('.task-id-link') === a; let tall = 0; for (let dy = -40; dy <= 40; dy++) tall += on(dy) ? 1 : 0; return { h: Math.round(b.height), tall }; })()`);
     assert.ok(hit.h <= 20 && hit.tall >= 44, '390: the #N takes a tap over at least 44 px of height; the number looks the same ' + JSON.stringify(hit));
