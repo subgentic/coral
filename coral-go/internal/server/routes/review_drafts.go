@@ -145,6 +145,7 @@ func (h *SessionsHandler) listReviewDrafts(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
+	board = h.reviewBoardFor(r.Context(), id, board) // a file opened with no team: the board of the agent that uploaded it (task #28198)
 	drafts, rev, err := h.ss.ListReviewDrafts(r.Context(), id, key)
 	if err != nil {
 		slog.Warn("[review drafts] list failed", "error", err)

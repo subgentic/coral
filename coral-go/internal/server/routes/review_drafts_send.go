@@ -185,6 +185,7 @@ type preparedReview struct {
 // prepareReviewSend makes every check of a send (the press already recorded, the lock, a paused board, the hourly limit, the revision, the drafts, who it goes to, what is quoted and the size of the one message)
 // and changes nothing. A refusal is the whole answer; replay is the first answer of a press already made.
 func (h *SessionsHandler) prepareReviewSend(r *http.Request, key string, caller commentCaller, id, board, requestID string, revision int64, extraWords, decision string) (p *preparedReview, refused *reviewRefusal, replay map[string]any) {
+	board = h.reviewBoardFor(r.Context(), id, board) // the board the drafts list offered Send for (task #28198)
 	if rec, found, err := h.ss.GetReviewBatch(r.Context(), key, requestID); err != nil {
 		return nil, refuseReview(http.StatusInternalServerError, "internal", "could not read the send"), nil
 	} else if found {
