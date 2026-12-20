@@ -68,8 +68,15 @@ func TestTheFollowUpHeavyRunIsTheSameHoldAndEndsWithItsCall(t *testing.T) {
 	require.Contains(t, g.h.Before(t.Context(), "s-b", "s-b", "call-2", heavy), "heavy run")
 	// B runs the same command through heavy run: the hook sees a Bash call that is not itself a heavy command, and ties it to B's slot
 	assert.Equal(t, "", g.h.Before(t.Context(), "s-b", "s-b", "call-4", "coral-board heavy run -- go test -count=1 ./..."))
+	g.mu.Lock()
+	g.procs["s-b"] = []string{"coral-board heavy run -- go test -count=1 ./..."}
+	g.mu.Unlock()
 	g.add(5 * time.Minute) // longer than the claim window: the call is running, so the slot stays
 	assert.Contains(t, holdersOf(g, "heavy"), "Agent B@mini")
+	g.mu.Lock()
+	g.procs["s-b"] = nil
+	g.now = g.now.Add(4 * time.Second) // past procTTL so After reads the fresh process list
+	g.mu.Unlock()
 	g.h.After("s-b", "call-4")
 	assert.NotContains(t, holdersOf(g, "heavy"), "Agent B@mini", "the call ended: the slot goes back")
 }
@@ -156,6 +163,9 @@ func TestTheSweepNeverFreesAFollowUpsSlotWhileItsCallRunsHoweverLongAfterTheWind
 	require.Equal(t, "", g.h.Before(t.Context(), "s-a", "s-a", "call-1", heavy))
 	require.Contains(t, g.h.Before(t.Context(), "s-b", "s-b", "call-2", heavy), "heavy run")
 	require.Equal(t, "", g.h.Before(t.Context(), "s-b", "s-b", "call-4", "coral-board heavy run -- go test ./..."))
+	g.mu.Lock()
+	g.procs["s-b"] = []string{"coral-board heavy run -- go test ./..."}
+	g.mu.Unlock()
 	for i := 0; i < 12; i++ { // an hour in five-minute steps: far past the two-minute window and past the mini's ten-minute lease
 		g.add(5 * time.Minute)
 		g.h.Sweep()
@@ -167,6 +177,10 @@ func TestTheSweepNeverFreesAFollowUpsSlotWhileItsCallRunsHoweverLongAfterTheWind
 			assert.True(t, e.Lease.After(g.clock()), "the sweep kept the lease renewed")
 		}
 	}
+	g.mu.Lock()
+	g.procs["s-b"] = nil
+	g.now = g.now.Add(4 * time.Second) // past procTTL so After reads the fresh process list
+	g.mu.Unlock()
 	g.h.After("s-b", "call-4")
 	assert.NotContains(t, holdersOf(g, "heavy"), "Agent B@mini", "and the call's end frees it")
 }
@@ -177,6 +191,9 @@ func TestAHeavyRunHoldIsKeptUpToTheWrappersCapAndNotBeyondIt(t *testing.T) {
 	require.Equal(t, "", g.h.Before(t.Context(), "s-a", "s-a", "call-1", heavy))
 	require.Contains(t, g.h.Before(t.Context(), "s-b", "s-b", "call-2", heavy), "heavy run")
 	require.Equal(t, "", g.h.Before(t.Context(), "s-b", "s-b", "call-4", "coral-board heavy run -- go test ./..."))
+	g.mu.Lock()
+	g.procs["s-b"] = []string{"coral-board heavy run -- go test ./..."}
+	g.mu.Unlock()
 	for i := 0; i < 24; i++ { // two hours
 		g.add(5 * time.Minute)
 		g.h.Sweep()

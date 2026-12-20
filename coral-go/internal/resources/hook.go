@@ -116,15 +116,16 @@ type HookEvent struct {
 type holdKey struct{ resource, agent string }
 
 type autoHold struct {
-	entry   int64
-	session string // the session id
-	name    string // its name
-	pattern string
-	calls   map[string]bool // tool_use ids of the matched calls still running
-	refused map[string]bool // tool_use ids of the matched calls this hook held: a CLI that ran one anyway says so at its end (#13647)
-	granted time.Time       // first seen holding the slot
-	window  time.Time       // before this a slot with no call yet is kept for its agent
-	remote  bool            // the call is a coral-board heavy run: its work is on another machine, so no local process shows it and its own client renews the lease and stops it when the slot is lost (#13751)
+	entry    int64
+	session  string // the session id
+	name     string // its name
+	pattern  string
+	calls    map[string]bool // tool_use ids of the matched calls still running
+	refused  map[string]bool // tool_use ids of the matched calls this hook held: a CLI that ran one anyway says so at its end (#13647)
+	granted  time.Time       // first seen holding the slot
+	window   time.Time       // before this a slot with no call yet is kept for its agent
+	remote   bool            // the call is a coral-board heavy run: its work is on another machine (#13751)
+	remoteAt time.Time       // when the remote run started; startup grace runs from here (#28361)
 }
 
 // handBind is what a hand claim (coral-board resource claim, run by an agent) is tied to: the tool call it was made in and, for a job that outlives the call (Claude's run_in_background, Codex's background terminal), the work
@@ -426,6 +427,14 @@ const procTTL = 3 * time.Second
 // remoteCap is the longest a heavy-run hold is kept: above the wrapper's own 2 h cap on a run.
 const remoteCap = 150 * time.Minute
 
+// remoteStartupGrace is how long a newly started remote auto-hold is kept while `heavy run`
+// starts up and registers its run_id or spawns ssh. Past this grace, renewal requires live work
+// (a live RunID in the queue or a live local `coral-board heavy` / `ssh` process, #28361).
+const remoteStartupGrace = 2 * time.Minute
+
+// remoteWorkPatterns are the local wrapper/transport processes that represent an active remote run.
+var remoteWorkPatterns = []string{"coral-board heavy", "ssh"}
+
 // Active reports whether any resource has a match: with none the hook has nothing to do, and a caller skips every lookup before it.
 func (h *Hook) Active() bool {
 	if h == nil || h.m == nil {
@@ -606,12 +615,14 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 // runThereLocked ties the agent's hold to the call that is about to run its command on the machine the slot is on (what attachHeavyRun does for the follow-up of a redirect): the slot is the call's, kept while it
 // runs and given back when it ends. The caller holds h.mu.
 func (h *Hook) runThereLocked(res resourcequeue.Resource, ah *autoHold, agent, session, toolUseID, pattern string) {
+	now := h.o.Now()
 	ah.calls[toolUseID] = true
 	ah.session = session
 	ah.remote = true
+	ah.remoteAt = now
 	ah.window = time.Time{}
 	if ah.granted.IsZero() {
-		ah.granted = h.o.Now()
+		ah.granted = now
 	}
 	_, _, _ = h.m.Queue().RenewIfLow(res.Key, agent)
 	h.event(HookEvent{Kind: "ran_there", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
@@ -678,6 +689,7 @@ func (h *Hook) attachHeavyRun(session, agent, toolUseID string) {
 			ah.calls[toolUseID] = true
 			ah.session = session
 			ah.remote = true
+			ah.remoteAt = h.o.Now()
 			ah.window = time.Time{}
 			_, _, _ = h.m.Queue().RenewIfLow(k.resource, k.agent)
 		}
@@ -792,7 +804,7 @@ func (h *Hook) snapshot() map[string][]string {
 	h.mu.Lock()
 	var names []string
 	for k, ah := range h.hold {
-		if len(ah.calls) == 0 || h.pastFirstLeaseLocked(k, ah) { // a call that never reported its end is believed only within the first lease: after it, the work must be seen
+		if len(ah.calls) == 0 || h.pastFirstLeaseLocked(k, ah) || (ah.remote && h.pastRemoteGraceLocked(ah)) { // a call that never reported its end is believed only within the first lease (or remote startup grace): after it, live work must be seen (#13743, #28361)
 			names = append(names, ah.name)
 		}
 	}
@@ -881,8 +893,18 @@ func (h *Hook) sweepLocked(snap map[string][]string) {
 			h.releaseLocked(k, ah, "cap")
 			continue
 		}
-		openCall := len(ah.calls) > 0 && (ah.remote || now.Sub(ah.granted) <= lease) // a call that never reported its end holds the claim for the first lease only: a renewal never passes it without the work still running (#13743)
-		if openCall || h.startedWorkRuns(ah, st.Resource, snap) {
+		var alive bool
+		if ah.remote {
+			// #28361: a remote auto-hold only gets blind renewal during remoteStartupGrace;
+			// after that, a missed PostToolUse must NOT renew forever without a live RunID
+			// in the queue or a live local `coral-board heavy` / `ssh` process.
+			inGrace := len(ah.calls) > 0 && !h.pastRemoteGraceLocked(ah)
+			alive = inGrace || h.m.Queue().HasLiveRun(k.resource, k.agent) || h.remoteWorkRuns(ah, snap)
+		} else {
+			openCall := len(ah.calls) > 0 && now.Sub(ah.granted) <= lease // a call that never reported its end holds the claim for the first lease only: a renewal never passes it without the work still running (#13743)
+			alive = openCall || h.startedWorkRuns(ah, st.Resource, snap)
+		}
+		if alive {
 			if !e.Lease.IsZero() && e.Lease.Sub(now) > lease/2 { // a lease with more than half left is not extended: each renewal is a write (#27680)
 				continue
 			}
@@ -895,6 +917,8 @@ func (h *Hook) sweepLocked(snap map[string][]string) {
 		why := "call ended"
 		if !ah.window.IsZero() {
 			why = "unclaimed"
+		} else if ah.remote && len(ah.calls) > 0 {
+			why = "run ended"
 		}
 		h.releaseLocked(k, ah, why)
 	}
@@ -903,6 +927,15 @@ func (h *Hook) sweepLocked(snap map[string][]string) {
 // startedWorkRuns reports whether a process the session's agent started, and that matches the resource's patterns, still runs: a call that returned while its work goes on (an &, nohup, a script that forks the suite)
 // keeps the slot until that work is gone.
 func (h *Hook) startedWorkRuns(ah *autoHold, res resourcequeue.Resource, snap map[string][]string) bool {
+	return h.matchesRunningWork(ah, res.Match, snap)
+}
+
+// remoteWorkRuns reports whether the session still has a live local `coral-board heavy` or `ssh` process driving its remote run (#28361).
+func (h *Hook) remoteWorkRuns(ah *autoHold, snap map[string][]string) bool {
+	return h.matchesRunningWork(ah, remoteWorkPatterns, snap)
+}
+
+func (h *Hook) matchesRunningWork(ah *autoHold, patterns []string, snap map[string][]string) bool {
 	if h.o.Commands == nil {
 		return false
 	}
@@ -918,14 +951,26 @@ func (h *Hook) startedWorkRuns(ah *autoHold, res resourcequeue.Resource, snap ma
 		if c == unknownRunning {
 			return true
 		}
-		if !strings.ContainsAny(c, " \t") && MatchImage(c, res.Match) { // a bare program name: a list with no command lines (Windows)
+		if !strings.ContainsAny(c, " \t") && MatchImage(c, patterns) { // a bare program name: a list with no command lines (Windows)
 			return true
 		}
-		if _, hit := MatchCommand(c, res.Match); hit {
+		if _, hit := MatchCommand(c, patterns); hit {
 			return true
 		}
 	}
 	return false
+}
+
+// pastRemoteGraceLocked says whether a remote auto-hold is past its initial startup grace (h.mu held).
+func (h *Hook) pastRemoteGraceLocked(ah *autoHold) bool {
+	since := ah.remoteAt
+	if since.IsZero() {
+		since = ah.granted
+	}
+	if since.IsZero() {
+		return false
+	}
+	return h.o.Now().Sub(since) > remoteStartupGrace
 }
 
 // pastFirstLeaseLocked says whether the claim has been held longer than its resource's lease (h.mu held).

@@ -372,8 +372,8 @@ func (h *SessionsHandler) notePendingToolEvent(sessionID, eventType, toolUseID s
 		h.resourceHook.After(sessionID, toolUseID)
 	case "session_reset", "session_end":
 		h.resourceHook.SessionEnded(sessionID)
-	case "stop":
-		h.resourceHook.TurnEnded(sessionID) // the turn is over: a hand claim whose call never reported its end goes back (#13718)
+	case "stop", "prompt_submit":
+		h.resourceHook.TurnEnded(sessionID) // the turn is over or moved on: a hold whose call never reported its end goes back (#13718, #28361)
 	}
 	switch eventType { // the calls in flight, whichever the single slot below holds (#6687)
 	case "tool_use":

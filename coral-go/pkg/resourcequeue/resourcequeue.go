@@ -679,7 +679,15 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		}
 	}
 	if e != nil {
+		// #28361: a hook auto-hold starts with Base=true before the wrapped `heavy run` joins
+		// with a run_id. Hand off Base to the run so ReleaseRun / dropDeadRuns frees the slot
+		// cleanly when the run finishes or dies (even if PostToolUse never arrives), while
+		// preserving Base=true for plain manual claims (Via=="") or a manual claim added later.
+		wasHookOnly := e.Via == "hook" && e.Base && len(e.Runs) == 0 && !e.Folded
 		e.join(who.RunID, who.RunPID)
+		if wasHookOnly && len(e.Runs) > 0 && !e.Folded {
+			e.Base = false
+		}
 		if who.Session != "" { // a restarted agent asks again from a new session
 			e.Session = who.Session
 		}

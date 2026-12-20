@@ -351,15 +351,16 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 		routekit.WriteError(w, http.StatusGone, "cancelled", "your place in line for "+cleanText(name, 80)+" was cancelled (released or removed): nothing was claimed")
 		return
 	}
+	runID := cleanText(body.RunID, 64)
 	runPID := localRunPID(r, body.RunPID)
-	res, err := h.M.ClaimRun(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), name, who, cleanText(body.Note, 200), cleanText(body.RunID, 64), runPID, body.Pattern)
+	res, err := h.M.ClaimRun(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), name, who, cleanText(body.Note, 200), runID, runPID, body.Pattern)
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
 	if owner, ok := routekit.VerifiedSession(r.Context()); !ok || owner == nil {
 		slog.Info("[resource] a claim with no verified session keeps its lease", "agent", who, "resource", name)
-	} else if h.Hook != nil && h.ToolCalls != nil { // an agent's claim belongs to the tool call it is made in (#13718)
+	} else if runID == "" && h.Hook != nil && h.ToolCalls != nil { // an agent's plain claim belongs to the tool call it is made in (#13718); run claims (`heavy run`) track their own run_id/run_pid lifecycle (#28361)
 		var agentPID int
 		if h.AgentPID != nil {
 			agentPID = h.AgentPID(owner.SessionName)
