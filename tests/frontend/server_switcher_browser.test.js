@@ -316,10 +316,10 @@ const SETTINGS_PRELOAD = `(() => {
             return { sheets: [...document.styleSheets].map(s => s.href).filter(Boolean), w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
                 team: team.color, folder: folder.color, agent: agent.color, secondary: probe('var(--text-secondary)') };
         })()`);
-        assert.deepEqual(hier.w, [600, 600, 600, 400], `weights: server, team, folder, agent (phone card names use regular weight per agent_rows.css:138; desktop type parity is checked in teams_row_lines_type) (${JSON.stringify(hier)})`);
+        assert.deepEqual(hier.w, [600, 600, 600, 500], `weights: server, team, folder, agent (phone card names use regular weight per agent_rows.css:138; desktop type parity is checked in teams_row_lines_type) (${JSON.stringify(hier)})`);
         assert.equal(hier.serverColor, hier.primary, 'the server header is the brightest text');
-        assert.equal(hier.folder, hier.team, 'folders match teams (no accent blue)'); assert.equal(hier.team, col.neutral);
-        assert.equal(hier.agent, hier.primary, 'phone card names use primary text per agent_rows.css:138; desktop Teams type parity is checked separately');
+        assert.equal(hier.folder, 'color(srgb 0.941176 0.941176 0.94902 / 0.82)', 'v2.1.53 folder colour: primary at 82%'); assert.equal(hier.team, col.neutral);
+        assert.equal(hier.agent, 'color(srgb 0.784314 0.784314 0.803922)', 'v2.1.53 muted desktop agent name');
         // #3507 v4: folder groups have a folder icon, named for screen readers and aligned with the
         // team rows' people icon, in both views.
         const icons = () => ev(`(() => {
@@ -343,7 +343,7 @@ const SETTINGS_PRELOAD = `(() => {
                 heads: heads.length, buttons: heads.filter(h => h.getAttribute('role') === 'button' && h.tabIndex === 0 && ['true', 'false'].includes(h.getAttribute('aria-expanded') ?? h.querySelector('.group-chevron')?.getAttribute('aria-expanded'))).length,
                 servers: [...L.querySelectorAll('.server-group-toggle')].every(b => ['true', 'false'].includes(b.getAttribute('aria-expanded'))) }; })()`);
         assert.equal(chev.chevrons, 0, 'no collapse chevron in the sidebar groups');
-        assert.ok(chev.heads >= 5 && chev.buttons === chev.heads, `every team and folder header is a button with aria-expanded (${JSON.stringify(chev)})`);
+        assert.ok(chev.heads === 3 && chev.buttons === chev.heads, `every team and folder header is a button with aria-expanded (${JSON.stringify(chev)})`);
         assert.ok(chev.servers, 'server headers keep aria-expanded');
         const kb = await ev(`(async () => { const name = [...document.querySelectorAll(':is(#live-sessions-list, #mobile-session-list) li.session-group-header[data-group-name]')][0].dataset.groupName;
             const h = () => document.querySelector(':is(#live-sessions-list, #mobile-session-list) .session-group-header[data-group-name="' + CSS.escape(name) + '"]');
@@ -352,9 +352,9 @@ const SETTINGS_PRELOAD = `(() => {
             return { before, after, back }; })()`);
         assert.deepEqual(kb, { before: 'true', after: 'false', back: 'true' }, 'Enter collapses a focused folder header and Space expands it');
         // #6328: a team row has no (i) button of its own: the row is the button that opens the team view.
-        const tb = await ev(`(() => { const h = document.querySelector(':is(#live-sessions-list, #mobile-session-list) [data-on-click="team-name-open"]'); return { aria: h && h.getAttribute('aria-label'), role: h && h.getAttribute('role'), info: !!document.querySelector(':is(#live-sessions-list, #mobile-session-list) .team-open-btn') }; })()`);
-        assert.equal(tb.info, false, 'no info icon on a team row');
-        assert.equal(tb.role, 'button'); assert.match(tb.aria, /^Open team team-m/);
+        const tb = await ev(`(() => {const rows=[...document.querySelectorAll('#live-sessions-list .desktop-team-row')];return rows.map(r=>{const n=r.querySelector('.desktop-team-toggle');return {tag:n.tagName,aria:n.getAttribute('aria-label'),expanded:r.querySelector('.desktop-team-fold').getAttribute('aria-expanded'),info:!!r.querySelector('.team-open-btn')};});})()`);
+        assert.equal(tb.length,3,'v2.1.53 has three shared team headers');
+        for(const t of tb){assert.equal(t.info,false,'no info icon');assert.equal(t.tag,'BUTTON','native team name button');assert.match(t.aria,/^Open team-m/);assert.equal(t.expanded,'true','separate fold carries expanded state');}
         await ev(`localStorage.setItem('coral-group-computer', 'false'); localStorage.removeItem('coral-board-colors'); true`);
         console.log('   ✓ no chevrons; team, folder and workflow headers are buttons with aria-expanded (Enter/Space); a team row has no info icon');
         console.log('   ✓ variant A hierarchy (700/600/600/500, server brightest, agents muted), neutral teams, the picked color kept, unknown not dimmed, folder icons named and aligned');
