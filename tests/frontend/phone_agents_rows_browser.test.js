@@ -27,16 +27,16 @@ const { coralReady } = require('./helpers/wait');
         for (const theme of ['dark', 'light']) {
             await setTheme(ev, theme); await sleep(400); // sleep-ok: the theme settles over frames
             const g = await ev(`(() => { const list = document.getElementById('mobile-session-list'), rows = [...list.querySelectorAll('.session-group-item[data-session-id]')], cs = (e, p) => getComputedStyle(e, p);
-                const hdr = list.querySelector('.session-group-header'), all = [...list.querySelectorAll('*')];
+                const hdr = list.querySelector('.desktop-team-line'), all = [...list.querySelectorAll('*')];
                 return { title: document.querySelector('.mobile-list-title').textContent.trim(), rowH: rows.map(r => Math.round(r.getBoundingClientRect().height)), status: rows.map(r => { const l = r.querySelector('.session-info > .session-status-line'); return l ? l.textContent.trim() : null; }), statusShown: rows.map(r => { const l = r.querySelector('.session-status-line'); return !!l && cs(l).display !== 'none' && l.getClientRects().length > 0; }), statusBefore: rows.map(r => cs(r.querySelector('.session-info'), '::after').content), named: rows.map(r => { const l = r.querySelector('.session-status-line'); return !!l && (r.getAttribute('aria-label') || '').includes(l.textContent.trim()); }), found: ['Needs input', 'Working'].map(t => { getSelection().removeAllRanges(); return window.find(t, false, false, true); }),
                     marks: rows.map(r => (r.querySelector('.session-dot') || {}).className || ''), pill: rows.some(r => { const p = r.querySelector('.chip.session-state-pill'); return !!p && cs(p).display !== 'none'; }),
                     upper: all.filter(e => e.getClientRects().length && e.textContent.trim() && cs(e).textTransform === 'uppercase').map(e => e.className).slice(0, 5), italic: all.filter(e => e.getClientRects().length && e.textContent.trim() && cs(e).fontStyle === 'italic').map(e => e.className).slice(0, 5),
                     header: { bg: cs(hdr).backgroundColor, radius: cs(hdr).borderTopLeftRadius }, kebab: rows.map(r => { const k = r.querySelector('.sidebar-kebab-btn'); const b = k && k.getBoundingClientRect(); return b ? [Math.round(b.width), Math.round(b.height)] : null; }) }; })()`);
-            assert.equal(g.title, 'Agents', `${theme}: the title is Agents`);
+            assert.equal(g.title, 'Teams', `${theme}: the title is Teams`);
             assert.ok(g.rowH.every(h => h >= 48), `${theme}: every agent row is at least 48 px (the approved sidebar mock v2, #22105): ${JSON.stringify(g.rowH)}`);
-            // the state is the mark (amber needs you, filled green working) and the row's accessible name; no status line is drawn (mock v2: the name, then the task line)
+            // Full phone cards retain their state mark, visible status and accessible name.
             assert.ok(g.marks.some(c => /mk-need/.test(c)) && g.marks.some(c => /mk-work/.test(c)), `${theme}: the marks say needs you and working: ${JSON.stringify(g.marks)}`);
-            assert.ok(g.statusShown.every(v => !v), `${theme}: no status line under the name: ${JSON.stringify(g.statusShown)}`);
+            assert.ok(g.statusShown.every(Boolean), `${theme}: every full phone card shows its status line: ${JSON.stringify(g.statusShown)}`);
             assert.ok(g.named.every(Boolean), `${theme}: each row's accessible name has its status: ${JSON.stringify(g.named)}`);
             assert.equal(g.pill, false, `${theme}: no state pill on a row`);
             assert.deepEqual([g.upper, g.italic], [[], []], `${theme}: no ALL-CAPS and no italics in the list`);
