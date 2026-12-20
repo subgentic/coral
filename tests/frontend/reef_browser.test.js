@@ -356,7 +356,7 @@ const { BASE } = require('./test_base');
     assert.ok(span('y') > 650 * 0.6, 'visits surface and deep water');
     assert.ok(span('w') > 100, 'moves between distant and close planes');
     // Recreate the reported crossing with the eight awake agents in the comparison.
-    // Sample the painted silhouette before the shared tint buffer is reused. The
+    // Check the silhouette at draw time and again after the last paint. The
     // octopus's tall head reaches this pixel, the reviewer's blue tang does not.
     for (const width of [390, 1280]) {
       const passes = await ev(`(async()=>{
@@ -368,24 +368,45 @@ const { BASE } = require('./test_base');
         tank.setTeam(names.map((name,i)=>({name,id:i,pattern:['Tester','Orchestrator','Reviewer'][i]||'Builder',
           state:i===1||i===7?'working':'idle',load:([1,2,4,5,6,9,11,19][i]*73+23)%100})));
         const ctx=canvas.getContext('2d'),draw=ctx.drawImage.bind(ctx);
+        const tall=image=>image.getContext('2d').getImageData(140,65,1,1).data[3]>0;
+        const sources=[];
         ctx.drawImage=(image,...args)=>{
           const count=w.__view.fish.length;
           draw(image,...args);
-          if(w.__view.fish.length>count) w.__view.fish.at(-1).tall=image.getContext('2d').getImageData(140,65,1,1).data[3]>0;
+          if(w.__view.fish.length>count){
+            sources.push(image);
+            w.__view.fish.at(-1).tall=tall(image);
+          }
         };
         const samples=[];
-        for(let t=0;t<=120;t+=2){
+        const times=Array.from({length:61},(_,i)=>i*2);
+        // Include consecutive frames as the depth order changes.
+        times.push(...Array.from({length:39},(_,i)=>(i+1)/20));
+        for(const t of times.sort((a,b)=>a-b)){
+          sources.length=0;
           tank.render(t,false,false);
           const {fish,chips}=w.__view;
           samples.push(['Or','Se'].map(prefix=>{
             const i=chips.findIndex(c=>c.text.startsWith(prefix));
-            return {body:fish[i],label:chips[i]};
+            return {body:fish[i],label:chips[i],finalTall:tall(sources[i]),time:t,slot:i};
           }));
         }
         w.__view=saved;
         return samples;
       })()`);
+      let previous;
       for (const [octopus, reviewer] of passes) {
+        assert.ok(
+          octopus.finalTall && !reviewer.finalTall,
+          'later draws preserve both sprite silhouettes until frame completion',
+        );
+        if (previous && octopus.time - previous.time < 0.06) {
+          assert.ok(
+            Math.hypot(octopus.body.x - previous.body.x, octopus.body.y - previous.body.y) < 30,
+            'no teleport on consecutive frames',
+          );
+        }
+        previous = octopus;
         assert.ok(
           octopus.body.tall && !reviewer.body.tall,
           'painted silhouettes match Orchestrator and Security Reviewer',
