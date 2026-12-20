@@ -77,6 +77,44 @@ const set = new WeakMap(); // the scrollTop this module last left each scroller 
 export const letGo = () => stopLast?.(); // a page that moves on ends the hold on the place it left (tasks #27056, #27062)
 export const dropWaiting = host => waiting.delete(host); // a page that turned to another (a goal opened or closed) drops the draw of the old one that waited for the finger (task #27062)
 
+// Task #28162: what sidebar_groups.js notes before a table's redraw: each scroller's place and the shown rows' keys in page order, with their tops near the view only. putBack reads
+// the tops of the first row at a scroller's top, the rows beside it and the one it lands on; a long list's other rows (312 goals) are not measured: a row above the view has the top
+// -Infinity and one below it Infinity, so they keep their order and none is taken for the row being read. The first row at the highest scroller's top is found by halves; the
+// one clipped above it, the rows down to the window's bottom and a few under it (the rows beside the one read, the next when it left) are measured.
+const DRAWN = 'tr[data-key],.ir-row[data-row-key]';
+const BELOW = 4;
+function nearRows(host, from) {
+    const all = [...host.querySelectorAll(DRAWN)].filter(r => !r.closest('[hidden]')), seen = new Map();
+    const box = i => { const r = all[i]; let b = seen.get(r); if (b === undefined) seen.set(r, b = r.getClientRects().length ? r.getBoundingClientRect() : null); return b; };
+    const topAt = i => { for (; i < all.length; i++) { const b = box(i); if (b) return b.top; } return Infinity; }, view = innerHeight;
+    let lo = 0, hi = all.length, under = 0;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (topAt(mid) < from - 0.5) lo = mid + 1; else hi = mid; }
+    const out = [];
+    let i = lo - 1, last = -Infinity;
+    while (i > 0 && !box(i)) i--; // the shown row just above: a clipped first row is read too
+    i = Math.max(0, i);
+    for (let k = 0; k < i; k++) out.push([keyOf(all[k]), -Infinity]);
+    for (; i < all.length; i++) {
+        const b = box(i);
+        if (!b) continue;
+        if (b.top < last - 0.5) return null; // rows not in page order: measure them all
+        last = b.top; out.push([keyOf(all[i]), b.top, all[i].classList.contains('nl-row') ? b.bottom : undefined]); // Needs you can insert delayed posts between the clipped first row and the next one (#27393)
+        if (b.top > view && ++under >= BELOW) { i++; break; }
+    }
+    for (; i < all.length; i++) out.push([keyOf(all[i]), Infinity]);
+    return out;
+}
+const allRows = host => [...host.querySelectorAll(DRAWN)].filter(r => r.getClientRects().length).map(r => { const b = r.getBoundingClientRect(); return [keyOf(r), b.top, r.classList.contains('nl-row') ? b.bottom : undefined]; });
+export function capture(host) {
+    const out = [];
+    for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0 || (e === host && host.dataset.pointerRests)) out.push([e, e.scrollTop, e.getBoundingClientRect().top]); // at the top too while a mouse rests on the list: a new row above does not slide another one under it (task #27056)
+    const page = document.scrollingElement;
+    if (page?.scrollTop > 0 && !out.some(([e]) => e === page)) out.push([page, page.scrollTop, 0]);
+    if (!out.length) return out; // at the top: no row is held, none is measured
+    const rows = nearRows(host, Math.min(...out.map(x => x[2]))) || allRows(host);
+    return out.map(x => [...x, rows]);
+}
+
 export function follow(host, scrolls) {
     stopLast?.();
     // a mouse resting on the list (inbox_sidebar.js marks it): the row under it is the one held, so a row that arrives or moves above it cannot slide another under it (task #27056)

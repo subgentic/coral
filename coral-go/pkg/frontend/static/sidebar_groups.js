@@ -174,18 +174,8 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     const host = document.getElementById('group-table-view');
     const src = open && sources.get(open.kind);
     // Capture before source builders mutate the live toolbar and force layout (#22355).
-    const scrolls = [];
-    if (src && host?.dataset.group === open.kind + ':' + open.key) {
-        // with each scroller its top and every shown row's key and top: keep_place.js finds the row that was read again after the draw (task #26696)
-        const rows = [...host.querySelectorAll('tr[data-key],.ir-row[data-row-key]')].filter(r => r.getClientRects().length).map(r => {
-            const rect = r.getBoundingClientRect();
-            // Needs you can insert delayed posts between the clipped first row and the next one (#27393).
-            return [r.dataset.key ?? r.dataset.rowKey, rect.top, r.classList.contains('nl-row') ? rect.bottom : undefined];
-        });
-        for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0 || (e === host && host.dataset.pointerRests)) scrolls.push([e, e.scrollTop, e.getBoundingClientRect().top, rows]); // at the top too while a mouse rests on the list: a new row above does not slide another one under it (task #27056)
-        const page = document.scrollingElement;
-        if (page?.scrollTop > 0 && !scrolls.some(([e]) => e === page)) scrolls.push([page, page.scrollTop, 0, rows]);
-    }
+    // each scroller's place and the rows near the view (keep_place.js, loaded when a table opens; task #28162: not every row of a long list)
+    const scrolls = src && host?.dataset.group === open.kind + ':' + open.key ? (KP ? KP.capture(host) : KP_NONE(host)) : [];
     // the landing ('*') of a tab that says so (landing: true): every group's table, one under the other, each with its own head and count, so the page and the sidebar count the same items (#7722)
     const tables = !src ? [] : open.key === LANDING ? src.keys().map(k => src.table(k)).filter(Boolean).map((x, i) => (i ? { ...x, extra: undefined } : x)) : [src.table(open.key)].filter(Boolean);
     if (!host || !tables.length) return false;
@@ -262,13 +252,15 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     }
 }
 
-let placeGen = 0;
+let placeGen = 0, KP = null;
+// keep_place.js not loaded yet: each scroller's place without rows, so the draw puts the number back
+const KP_NONE = host => { const out = []; for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) out.push([e, e.scrollTop, 0, []]); return out; };
 /** A fresh folder starts at its top: a place a draw kept before this is not followed (task #26848). */
 export const dropPlace = () => placeGen++;
 /** Opens a group as a table in the centre. */
 export function openGroupTable(kind, key, { focus = false } = {}) {
     open = open?.kind === kind && open.key === key ? open : { kind, key };
-    importOnce('./keep_place.js'); // loaded before the first redraw that keeps a place
+    importOnce('./keep_place.js').then(m => { KP = m; }); // loaded before the first redraw that keeps a place
     if (kind === 'hub-inbox') clearPhonePageName(key); // the phone bar's Tasks page ends when the Inbox's own tab is anything else (#11401)
     if (!drawTable()) { open = null; return false; }
     showView('group-table-view');
