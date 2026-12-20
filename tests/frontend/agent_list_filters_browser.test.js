@@ -136,6 +136,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
                     if(e.matches('.status-sub,.sleeping-summary-row,.status-workers-sum')) {if(current.length)groups.push(current);current=[];}
                     if(e.matches('.session-group-item'))current.push(e.dataset.sessionId);
                 }if(current.length)groups.push(current);return groups;})()`);
+            assert.ok(groups.length > 0, `rendered sort sections exist for ${team}`);
             return groups.map(ids=>ids.map(id=>SESSIONS.find(s=>s.session_id===id)));
         };
         const within = async team => (await parts(team))[0];
