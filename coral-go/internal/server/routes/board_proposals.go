@@ -126,6 +126,17 @@ type taskCreation struct {
 }
 
 func (h *BoardHandler) makeTask(ctx context.Context, project string, c taskCreation) (*board.Task, error) {
+	// A task with no assignee waits in the Team pool, and is routed to a free member (goal #474); a review task is placed by the review flow, not by a pool.
+	if c.AssignedTo == "" && (c.Opts == nil || (c.Opts.PoolID == nil && c.Opts.Workflow.ReviewOf == 0)) {
+		if id, err := h.bs.TeamPoolID(ctx, project); err == nil {
+			opts := board.CreateTaskOpts{}
+			if c.Opts != nil {
+				opts = *c.Opts
+			}
+			opts.PoolID = &id
+			c.Opts = &opts
+		}
+	}
 	task, err := h.bs.CreateTaskWithOpts(ctx, project, c.Title, c.Body, c.Priority, c.CreatedBy, c.Opts, c.AssignedTo)
 	if err != nil {
 		return nil, err

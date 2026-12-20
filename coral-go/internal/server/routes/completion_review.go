@@ -192,6 +192,7 @@ func (h *BoardHandler) DelegateReview(w http.ResponseWriter, r *http.Request) {
 	if h.notifyFn != nil {
 		h.notifyFn(project)
 	}
+	h.routePoolsBG(project) // the author has handed it in and is free for a pool's task (goal #474)
 	writeJSON(w, http.StatusOK, map[string]any{"task": task, "reviews": reviews})
 }
 

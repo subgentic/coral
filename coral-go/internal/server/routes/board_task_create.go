@@ -5,6 +5,7 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,7 +14,6 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/board"
-	"github.com/subgentic/coral/internal/naming"
 )
 
 // requireTaskPlanner follows the local board identity model: subscriber_id
@@ -86,6 +86,7 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		CreatedBy      string              `json:"created_by"`
 		SubscriberID   string              `json:"subscriber_id"`
 		AssignedTo     string              `json:"assigned_to"`
+		Pool           string              `json:"pool,omitempty"` // the name of a pool of this board: the task waits there for a free member (goal #474); not with assigned_to
 		BlockedBy      json.RawMessage     `json:"blocked_by,omitempty"`
 		Draft          bool                `json:"draft,omitempty"`
 		Workflow       board.TaskWorkflow  `json:"workflow,omitempty"`
@@ -223,6 +224,22 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		opts.BlockedBy, opts.MaxDepth = deps, 32
 	}
 
+	if body.Pool != "" {
+		if body.AssignedTo != "" {
+			errBadRequest(w, "a task goes to a pool or to an assignee, not both")
+			return
+		}
+		id, err := h.bs.PoolIDByName(r.Context(), project, body.Pool)
+		if err != nil {
+			if errors.Is(err, board.ErrPoolNotFound) {
+				errBadRequest(w, "pool: no pool of this board is named "+strconv.Quote(body.Pool))
+				return
+			}
+			errInternalServer(w, err.Error())
+			return
+		}
+		opts.PoolID = &id
+	}
 	if h.refuseArchivedAssignee(w, r.Context(), project, body.AssignedTo) {
 		return
 	}
@@ -316,16 +333,7 @@ func (h *BoardHandler) announceCreatedTask(project string, task *board.Task) {
 						h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID, h.bs.TaskRequiredOutputs(ctx, task.ID)))
 					}
 				} else {
-					idle := h.bs.FindIdleSubscriber(ctx, project, func(sub *board.Subscriber) bool {
-						// A broadcast names no one, so it wakes no one (#14859): a sleeping agent (auto-asleep or put to sleep) is passed over and reads the task on the board when it next wakes.
-						return (h.isArchivedSession != nil && h.isArchivedSession(ctx, sub.SessionName)) ||
-							(h.sessionAsleep != nil && h.sessionAsleep(ctx, naming.SessionIDFromName(sub.SessionName)))
-					})
-					if idle != nil && idle.SessionName != "" {
-						if err := h.sendAutomated(ctx, project, idle.SessionName, taskNudge); err != nil {
-							slog.Warn("failed to nudge agent", "subscriber", idle.SubscriberID, "session", idle.SessionName, "error", err)
-						}
-					}
+					h.routePools(ctx, project) // no assignee: the task waits in its pool and goes to a free member, or waits quietly (goal #474)
 				}
 			}
 		})

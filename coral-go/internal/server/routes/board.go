@@ -66,6 +66,8 @@ type BoardHandler struct {
 	memberRest func(ctx context.Context, project, member string) string
 	// sessionAsleep reports whether a live session is asleep, ended or archived: an approval's message waits for it (SetSessionAsleepLookup). Nil: not known.
 	sessionAsleep func(ctx context.Context, sessionID string) bool
+	// poolBusy reports whether a live session waits at a person's prompt: it is not free for a pool's task (SetPoolBusyLookup). Nil: not known.
+	poolBusy func(ctx context.Context, sessionID string) bool
 	// uploads caches per-session upload records for the artifact views.
 	uploads uploadDirCache
 

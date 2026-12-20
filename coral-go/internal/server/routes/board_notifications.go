@@ -43,10 +43,15 @@ func (h *BoardHandler) buildAssignmentNotification(ctx context.Context, project 
 		return fmt.Sprintf("[Task #%d assigned to %s; parked, not to be started yet: %s] %s", task.ID, assignee, why, title)
 	}
 	if assignee == "" {
-		if reassigned {
-			return fmt.Sprintf("@notify-all [Task #%d reassigned — now unassigned] %s — run 'coral-board task claim' to pick it up", task.ID, title)
+		// A task with no assignee waits in a pool for a free member and is routed to one (goal #474): the board keeps a line that mentions no one, so nobody is woken or typed at (the old @notify-all is gone).
+		pool := board.TeamPoolName
+		if task.Pool != nil {
+			pool = *task.Pool
 		}
-		return fmt.Sprintf("@notify-all [New Task #%d (%s)] %s — run 'coral-board task claim' to pick it up", task.ID, task.Priority, title)
+		if reassigned {
+			return fmt.Sprintf("[Task #%d reassigned — now unassigned, waiting in pool %s] %s", task.ID, h.noticeText(ctx, project, pool), title)
+		}
+		return fmt.Sprintf("[New Task #%d (%s), waiting in pool %s for a free member] %s", task.ID, task.Priority, h.noticeText(ctx, project, pool), title)
 	}
 
 	hasActiveTask, err := h.bs.HasActiveTaskForAssignee(ctx, project, assignee, task.ID)

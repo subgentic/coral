@@ -32,6 +32,7 @@ type Store struct {
 	inboxMoved              atomic.Pointer[func()]      // told after a write a person's Needs you shows at once (a question, an Operator wait, a proposal; inbox_signature.go)
 	settingsMu              sync.Mutex                  // the settings changes waiting to be told to a team's Orchestrator (settings_notice.go)
 	settingsPending         map[string]*settingsPending // by board
+	routeMu                 sync.Mutex                  // one routing pass of pool tasks at a time (pool_route.go)
 	activityMu              sync.Mutex                  // one writer of the Activity record's chain at a time (operator_actions.go)
 	dbPath                  string                      // the board file's path (the disk the message search index is built on)
 	lastRead                atomic.Int64                // when the board was last read (unix nanoseconds): the index check waits until nobody is reading (#13310)

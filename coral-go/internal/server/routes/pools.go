@@ -212,5 +212,6 @@ func (h *BoardHandler) SetTaskPool(w http.ResponseWriter, r *http.Request) {
 		poolFail(w, err)
 		return
 	}
+	h.routePoolsBG(project) // a pool with a free member takes it now (goal #474)
 	writeJSON(w, http.StatusOK, t)
 }
