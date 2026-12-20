@@ -150,10 +150,20 @@ func pinCreateRefusal(r *http.Request, raw, p string) string {
 	if !isDir(filepath.Dir(p)) {
 		return fmt.Sprintf("can't create %s: %s is not a folder that exists", p, filepath.Dir(p))
 	}
+	// The check above reads the path as typed; a link inside the home folder (~/link -> /elsewhere) would put the new folder outside it. The folder it goes in is looked at with every link resolved, against the
+	// home folder resolved the same way (macOS's temp and home folders can be reached through links), and must still be inside it (task #28313).
+	if !insideResolvedHome(home, filepath.Dir(p)) {
+		return fmt.Sprintf("can't create %s: Coral makes a new folder only inside your home folder, and %s leads outside it", p, filepath.Dir(p))
+	}
 	if !chosenFolderNameOK(filepath.Base(p)) {
 		return fmt.Sprintf("can't create %s: a folder name takes letters, digits, dots, dashes and underscores", p)
 	}
 	return ""
+}
+
+// insideResolvedHome reports whether dir, with every link in it resolved (safefs, so Windows junctions too), is the home folder or inside it (home resolved the same way). A path that cannot be resolved is not inside.
+func insideResolvedHome(home, dir string) bool {
+	return within(realPath(home), realPath(dir))
 }
 
 // UnpinFolder: DELETE /api/pinned-folders {path}. The Operator only.
