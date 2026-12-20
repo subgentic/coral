@@ -134,15 +134,19 @@ function keeperLook() {
   });
 });
 keeperLook();
+function swimmers() {
+  return IDS.filter((id) => S.ag[id].state !== 'asleep');
+}
 function panels() {
   if (!S) return;
-  const team = IDS.map((id) => ({
+  const team = swimmers().map((id) => ({
     ...DEF[id],
     id,
     state: S.ag[id].state,
     load: S.ag[id].known ? Math.round(S.ag[id].ctx) : null,
   }));
   const count = Math.max(1, Math.ceil(team.length / capacity));
+  page = Math.min(page, count - 1);
   $('pages').hidden = count === 1;
   $('page').textContent = page + 1 + ' / ' + count;
   $('prev').disabled = !page;
@@ -238,7 +242,8 @@ function roster(members) {
     Object.assign(button.dataset, { id, agentName: name, rolePattern: pattern });
     button.onclick = () => {
       selected = id;
-      page = Math.floor(i / capacity);
+      const position = swimmers().indexOf(id);
+      if (position >= 0) page = Math.floor(position / capacity);
       panels();
       scene.follow(id);
       paint();
@@ -601,7 +606,7 @@ $('next').onclick = () => {
 phone.addEventListener('change', () => {
   scene = createScene();
   capacity = phone.matches ? 12 : 24;
-  page = Math.floor(Math.max(0, IDS.indexOf(selected)) / capacity);
+  page = Math.floor(Math.max(0, swimmers().indexOf(selected)) / capacity);
   if (S) panels();
   else paint();
 });
