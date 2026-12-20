@@ -377,7 +377,7 @@ func (p *restartPlan) restartSettings() {
 		p.prompt = p.req.Prompt
 	}
 	if p.req.Model != nil {
-		if m := strings.TrimSpace(*p.req.Model); m != "" {
+		if m := agentmodels.FullModelID(p.agentType, strings.TrimSpace(*p.req.Model)); m != "" { // an alias ("sonnet") starts on the full ID Coral knows for it (task #28307)
 			p.model = m
 			p.contextWindow = proxy.LookupContextWindow(m)
 		} else {

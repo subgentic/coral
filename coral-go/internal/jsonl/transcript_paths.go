@@ -109,16 +109,45 @@ func resolveClaudeTranscript(sessionID, workingDirectory string) string {
 	return resolveClaudeTranscriptFile(sessionID, workingDirectory)
 }
 
-func resolveClaudeTranscriptFile(sessionID, workingDirectory string) string {
+// claudeProjectsBase is the folder Claude files its projects' sessions under, as Coral sees it.
+func claudeProjectsBase() string {
+	if basePath := os.Getenv("CLAUDE_PROJECTS_DIR"); basePath != "" {
+		return basePath
+	}
+	if cfg := os.Getenv("CLAUDE_CONFIG_DIR"); cfg != "" && filepath.IsAbs(cfg) { // Claude files its sessions under its config folder when one is set (#12714)
+		return filepath.Join(cfg, "projects")
+	}
 	home, _ := os.UserHomeDir()
-	basePath := os.Getenv("CLAUDE_PROJECTS_DIR")
-	if basePath == "" {
-		if cfg := os.Getenv("CLAUDE_CONFIG_DIR"); cfg != "" && filepath.IsAbs(cfg) { // Claude files its sessions under its config folder when one is set (#12714)
-			basePath = filepath.Join(cfg, "projects")
-		} else {
-			basePath = filepath.Join(home, ".claude", "projects")
+	return filepath.Join(home, ".claude", "projects")
+}
+
+// ClaudeFolderHasConversations reports whether the folder Claude files workingDirectory's sessions under, where Coral looks, holds at least one conversation (task #28307). It does: Coral's look there is the
+// agent's own Claude's, so a session missing from it never had a conversation (a start killed before its first turn) or lost it. An agent with a config folder of its own files nothing here, and is not judged by it.
+func ClaudeFolderHasConversations(workingDirectory string) bool {
+	if workingDirectory == "" {
+		return false
+	}
+	base := claudeProjectsBase()
+	hints := []string{workingDirectory}
+	if real, err := filepath.EvalSymlinks(workingDirectory); err == nil && real != workingDirectory {
+		hints = append(hints, real)
+	}
+	for _, dir := range hints {
+		entries, err := os.ReadDir(filepath.Join(base, transcriptlink.ClaudeProjectDirName(dir)))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.Type().IsRegular() && strings.HasSuffix(e.Name(), ".jsonl") {
+				return true
+			}
 		}
 	}
+	return false
+}
+
+func resolveClaudeTranscriptFile(sessionID, workingDirectory string) string {
+	basePath := claudeProjectsBase()
 
 	// The folder Claude Code files a session under is the project's real path, with every link in it resolved: a project reached through a symlink (macOS's /tmp is one of /private/tmp) is under the
 	// resolved name, and a session that was started under the other name and resumed has a file in each. Both are looked at, and the one written last is the live one (#6219: after a wake Claude wrote

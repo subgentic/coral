@@ -27,6 +27,9 @@ var claudeConversationFound = func(sessionID, workingDir string) bool {
 	return jsonl.ResolveClaudeTranscript(sessionID, workingDir) != ""
 }
 
+// claudeFolderSeen says whether Coral's look for a Claude transcript in workingDir is the agent's own: the folder Claude files that directory's sessions under holds other conversations (a variable for tests).
+var claudeFolderSeen = jsonl.ClaudeFolderHasConversations
+
 // conversationGoneLine is what the Claude CLI prints when it is asked to resume a conversation it does not have.
 const conversationGoneLine = "No conversation found with session ID"
 

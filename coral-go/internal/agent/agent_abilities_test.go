@@ -57,9 +57,9 @@ func TestEveryAgentTypesOrchestratorCommandCarriesTheSection(t *testing.T) {
 		"agy":    func(p LaunchParams) (string, error) { return (&AgyAgent{}).LaunchCommand(p) },
 		"pi":     func(p LaunchParams) (string, error) { return (&PiAgent{}).LaunchCommand(p) },
 	} {
-		orch, err := build(LaunchParams{WorkingDir: t.TempDir(), BoardName: "team", Role: "Orchestrator", SessionName: "s-" + name, CoralDir: t.TempDir()})
+		orch, err := build(LaunchParams{SessionID: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", WorkingDir: t.TempDir(), BoardName: "team", Role: "Orchestrator", SessionName: "s-" + name, CoralDir: t.TempDir()})
 		assert.NoError(t, err, name)
-		worker, err := build(LaunchParams{WorkingDir: t.TempDir(), BoardName: "team", Role: "Developer", SessionName: "s-" + name, CoralDir: t.TempDir()})
+		worker, err := build(LaunchParams{SessionID: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", WorkingDir: t.TempDir(), BoardName: "team", Role: "Developer", SessionName: "s-" + name, CoralDir: t.TempDir()})
 		assert.NoError(t, err, name)
 		assert.Contains(t, commandAndFiles(orch), "ABILITIES-SECTION-17622", name+": the Orchestrator's command")
 		assert.NotContains(t, commandAndFiles(worker), "ABILITIES-SECTION-17622", name+": a worker's command")
