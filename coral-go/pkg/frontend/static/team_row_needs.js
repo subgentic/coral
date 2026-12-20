@@ -13,7 +13,7 @@ registerActions({ 'team-needs-open': (el, event) => { event.stopPropagation(); c
 let count = null, shown = null; // null: nothing drawn with a count yet, so the first count always draws the list again (the first draw ran before this file was loaded, and knows no team)
 const teams = new Set(); // the teams the list has drawn: the chip's counts are compared on these
 const sum = () => (count ? [...teams].map(t => `${t}=${count(t).value}`).join('|') : '');
-const changed = () => { const now = sum(); if (now !== shown) { shown = now; setTimeout(redrawLiveList); } }; // a tick later: the list asks loadedModule for this file, which knows it only once it has finished loading
+const changed = () => { if (!count) return; const now = sum(); if (now !== shown) { shown = now; setTimeout(redrawLiveList); } }; // wait until inbox_sidebar.js sets count so an earlier ask read cannot poison shown before the first count draws; a tick later so loadedModule sees this file
 importOnce('./inbox_sidebar.js').then(m => { count = m.teamNeedsCount; changed(); }).catch(() => {});
 onOperatorAsksChanged(changed);
 document.addEventListener('coral:team-needs-count', changed);
