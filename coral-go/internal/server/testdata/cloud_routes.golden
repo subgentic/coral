@@ -352,6 +352,7 @@ GET /api/system/privacy never
 GET /api/system/proof never
 GET /api/system/qr never
 GET /api/system/status never
+GET /api/system/submit-review-hook never
 GET /api/system/telemetry never
 GET /api/system/terminal-backend never
 GET /api/system/terminal-logs never
@@ -818,6 +819,7 @@ PUT /api/system/database-security never
 PUT /api/system/hub-mode never
 PUT /api/system/hub-operator never
 PUT /api/system/identity-actor never
+PUT /api/system/submit-review-hook never
 PUT /api/system/terminal-backend never
 PUT /api/system/update/settings never
 PUT /api/team-members/{memberID}/search-access never

@@ -17,6 +17,11 @@ func TestSubmitReviewSendsAreasAndReviewersAndSaysItIsInThePool(t *testing.T) {
 	saveState(&boardState{Project: "pool", JobTitle: "Developer"})
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/system/submit-review-hook" { // submit-review reads the Operator's hook first (#28367): none set
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"command":"","set":false}`))
+			return
+		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Error(err)
 		}
