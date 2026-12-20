@@ -106,7 +106,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #28049 (thinking level tooltip): Orchestrator approved +63 gz start JS (2026-12-19 18:55Z); main 401496 -> 401559 (go1.26.11), start CSS unchanged.
 // Task #28175 (go gate red fix): Orchestrator approved +23 gz start JS (2026-12-19); main 401559 -> 401582 (go1.26.11), start CSS unchanged.
 // Task #28174 (go gate red fix): Orchestrator approved +131 gz start JS (2026-12-19); main 401582 -> 401713 (go1.26.11), start CSS unchanged.
-export const ACCEPTED_START_APP = 401713;
+// Task #28192 (sent pictures keep their thumbnails, the chat_thumbs.js cache): Orchestrator approved +46 gz start JS (2026-12-20); main 401709 -> 401755 (go1.26.11), start CSS unchanged.
+export const ACCEPTED_START_APP = 401755;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
