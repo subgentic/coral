@@ -55,6 +55,13 @@ func Run(t *testing.T, cases []Case) {
 					t.Errorf("%s (%s): has %q, which a shell acts on wherever it is: %q", c.Name, form.which, bad, form.line)
 				}
 			}
+			// A word that starts with "(" is a sub-expression PowerShell evaluates as an argument (task #28262: "Their answer: Postgres
+			// (the full reply ...)" ran "the" on Windows). This is the parser check below, made where PowerShell is not installed. A word
+			// that starts with "#" begins a comment, so only the part before it counts ("[Coral UI action #7] ... (revision 3)" is a comment).
+			code, _, _ := strings.Cut(" "+form.line, " #")
+			if strings.Contains(code, " (") {
+				t.Errorf("%s (%s): a word starts with \"(\", which PowerShell evaluates as a sub-expression: %q", c.Name, form.which, form.line)
+			}
 		}
 		for _, ch := range cmdChars + shellChars {
 			if p, h := strings.Count(c.Plain, string(ch)), strings.Count(c.Hostile, string(ch)); h != p {
