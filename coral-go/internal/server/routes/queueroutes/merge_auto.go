@@ -211,7 +211,7 @@ func (h *MergesHandler) reconcileQueue(ctx context.Context, q *board.MergeQueue)
 			if had, _ := h.bs.TargetReleaseOf(ctx, m.Board, m.TaskID); had == "" { // Coral names the release a task rides in when nobody planned one (#25154)
 				_ = h.bs.SetTargetRelease(ctx, m.Board, m.TaskID, v, mergeAutoWho)
 			}
-			h.announceRecordCtx(ctx, rc, "added task #"+strconv.FormatInt(m.TaskID, 10)+" to merge batch "+strconv.Itoa(open.Number)+" (found on "+branches[v]+", "+matchWords(match.How)+")")
+			h.announceRecordCtx(board.WithSkipNotify(ctx), rc, "added task #"+strconv.FormatInt(m.TaskID, 10)+" to merge batch "+strconv.Itoa(open.Number)+" (found on "+branches[v]+", "+matchWords(match.How)+")")
 		}
 	}
 

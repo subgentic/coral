@@ -130,7 +130,7 @@ func (s *Store) countMentionsUnreadBatch(ctx context.Context, project string, su
 		}
 		if newest.Valid && newest.Int64 > minFrom {
 			if err := tx.SelectContext(ctx, &msgs,
-				`SELECT id, subscriber_id, content FROM board_messages WHERE project = ? AND id > ? AND id <= ? ORDER BY id`,
+				`SELECT id, subscriber_id, content FROM board_messages WHERE project = ? AND id > ? AND id <= ? AND COALESCE(skip_notify, 0) = 0 ORDER BY id`,
 				project, minFrom, newest.Int64); err != nil {
 				return err
 			}

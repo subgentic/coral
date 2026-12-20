@@ -77,9 +77,10 @@ func (h *BoardHandler) ClaimTask(w http.ResponseWriter, r *http.Request) {
 		who := body.SubscriberID
 		h.goBG(func() { h.spendSlow(context.Background(), project, who) })
 	}
-	// Post board notification asynchronously to avoid DB contention
+	// Post board notification asynchronously to avoid DB contention; claim notices are
+	// pure confirmation audit logs and skip standalone unread wakeups (task #28339).
 	h.goBG(func() {
-		ctx := context.Background()
+		ctx := board.WithSkipNotify(context.Background())
 		notification := fmt.Sprintf("[Task #%d claimed by %s] %s", task.ID, h.noticeText(ctx, project, body.SubscriberID), h.noticeText(ctx, project, task.Title))
 		h.postNotice(ctx, project, notification)
 	})

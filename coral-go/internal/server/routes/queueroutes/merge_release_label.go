@@ -96,7 +96,7 @@ func (h *MergesHandler) labelReleases(ctx context.Context, q *board.MergeQueue, 
 					continue
 				}
 				inBatch[m.TaskID] = true
-				h.announceRecordCtx(ctx, rc, "added task #"+strconv.FormatInt(m.TaskID, 10)+" to merge batch "+strconv.Itoa(open.Number)+" (it was planned for "+plan.Release+" by "+plan.By+")")
+				h.announceRecordCtx(board.WithSkipNotify(ctx), rc, "added task #"+strconv.FormatInt(m.TaskID, 10)+" to merge batch "+strconv.Itoa(open.Number)+" (it was planned for "+plan.Release+" by "+plan.By+")")
 			}
 		}
 	}

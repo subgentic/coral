@@ -41,6 +41,7 @@ func (s *Store) migrateBoardColumns(ctx context.Context) {
 		"ALTER TABLE board_messages ADD COLUMN no_answer INTEGER NOT NULL DEFAULT 0", // a post that arrived through a Hub link that may not answer asks (#20413): never counts as an answer, by reply or by @mention
 		"ALTER TABLE board_messages ADD COLUMN via_link TEXT",                        // the Hub link and person a tunneled post arrived through (#20387); NULL for a local post, added after no_answer
 		"ALTER TABLE board_messages ADD COLUMN via_hub_user TEXT",
+		"ALTER TABLE board_messages ADD COLUMN skip_notify INTEGER NOT NULL DEFAULT 0", // internal log-only system confirmation post (task #28339): visible in board history/reads, skipped by unread wakeup queries
 		"ALTER TABLE board_tasks ADD COLUMN parked_reason TEXT",
 		"ALTER TABLE board_tasks ADD COLUMN parked_until TEXT",
 		"ALTER TABLE board_tasks ADD COLUMN parked_at TEXT", // when the task was parked (#11660): the health check lists parks older than a day; NULL on a park made before it was recorded
