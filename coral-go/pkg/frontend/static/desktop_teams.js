@@ -74,8 +74,8 @@ function asleepFold(asleep,t){
     return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
 }
 // The team's Needs you group at its top (task #27984, team_needs.js): one heading whose number is the team row's count, each agent behind it once with what it needs.
-const NO_NEEDS={n:0,by:new Map(),loose:0},teamNeeds=t=>loadedModule('./team_needs.js')?.teamNeeds(t)||NO_NEEDS; // loaded with importOnce, so a failed load is retried (import_hygiene); the list redraws when it arrives (task #27984)
-importOnce('./team_needs.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{});
+// Asked for by the first team drawn, not when this module loads (task #28211): it sits in the Inbox's lazy file, which a start with no team never needs (startup_sequence_golden).
+let needsLoad=null;const NO_NEEDS={n:0,by:new Map(),loose:0},teamNeeds=t=>{const m=loadedModule('./team_needs.js');if(!m)needsLoad||=importOnce('./team_needs.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{needsLoad=null;});return m?.teamNeeds(t)||NO_NEEDS;}; // loaded with importOnce, so a failed load is retried on the next draw (import_hygiene); the list redraws when it arrives
 const ROW_END=/\s*<\/div>\s*<div class="session-tooltip">/;
 const needLine=(h,words)=>h.replace(ROW_END,m=>`<span class="session-need-line">${esc(words.join(' · '))}</span>`+m);
 function needsGroup(t,needs,renderRow){
