@@ -39,7 +39,8 @@ function fixture() {
             } else plan.phase='done';
         }
         if (op==='token' && o.method==='GET' && plan.phase==='running') {
-            if (++window.reads===1) plan.steps[0].title='Installing package';
+            // the page shows a step for one second and reads again: the test lets that first read answer once it has seen the step (#28232: at CPU x4 its look came after the second)
+            if (++window.reads===1) { if (!window.stepSeen) await new Promise(resolve=>window.nextStep=resolve); plan.steps[0].title='Installing package'; }
             else if (window.reads===3) {
                 await new Promise(resolve=>window.resumeJob=resolve);
                 Object.assign(plan,{phase:'failed',error:'Signature check failed'});
@@ -101,6 +102,8 @@ function fixture() {
                 new MutationObserver(() => changes.push(live.textContent)).observe(live,{childList:true,subtree:true,characterData:true});
                 return !bar.hasAttribute('role') && !bar.contains(live) && live.getAttribute('aria-live')==='polite';
             })()`));
+            await waitFor('!!window.nextStep','the first read after Run');
+            await ev('stepSeen=true;nextStep();true'); // the later runs below are not held
             await waitFor('!!window.resumeJob','second upgrade',8000);
             assert.deepEqual(await ev('changes'),['mac-studio · Installing package']);
             assert.ok(await ev('stopButton.isConnected'));
