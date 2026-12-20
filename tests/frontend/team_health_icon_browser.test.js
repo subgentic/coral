@@ -52,12 +52,20 @@ const { coralReady } = require('./helpers/wait');
           }
             await setTheme(ev, 'dark');
 
-            // A long team name ends in an ellipsis, with the whole name as its title, and nothing in the header wraps or leaves it.
+            // Desktop keeps ellipsis; the approved phone mock wraps the full
+            // team name. In both layouts the actions remain inside the header.
             await render(true, LONG);
             const long = await ev(`(() => { const d = !!document.querySelector('.desktop-team-row'); const t = document.querySelector(d ? '.desktop-team-toggle strong' : '.group-name-text'); const hdr = document.querySelector(d ? '.desktop-team-row .desktop-team-line1' : '.session-team-group .board-card-header'); /* #27886: the desktop list is Teams */ const hb = hdr.getBoundingClientRect(); const btn = hdr.querySelector('.group-kebab').getBoundingClientRect();
-                const cs = getComputedStyle(t); return { title: t.getAttribute('title'), truncated: t.scrollWidth > t.clientWidth, ellipsis: cs.textOverflow, nowrap: cs.whiteSpace, oneLine: t.getBoundingClientRect().height < 28, hdrH: Math.round(hb.height), btnInside: btn.right <= hb.right + 1 && btn.left >= hb.left }; })()`);
+                const cs = getComputedStyle(t), tb = t.getBoundingClientRect(); return { text: t.textContent, fullHeight: t.scrollHeight <= t.clientHeight + 1, fits: tb.left >= 0 && tb.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth, controls: [...hdr.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); return { w:r.width, h:r.height, inside:r.left>=hb.left && r.right<=hb.right+1 && r.top>=hb.top && r.bottom<=hb.bottom+1 }; }), title: t.getAttribute('title'), truncated: t.scrollWidth > t.clientWidth, ellipsis: cs.textOverflow, nowrap: cs.whiteSpace, oneLine: t.getBoundingClientRect().height < 28, hdrH: Math.round(hb.height), btnInside: btn.right <= hb.right + 1 && btn.left >= hb.left }; })()`);
             assert.equal(long.title, LONG, `${dev}: the whole name is the title`);
+            if (mobile) {
+                assert.equal(long.text, LONG, 'phone: the complete team name is rendered');
+                assert.ok(!long.truncated && long.fullHeight && long.fits, 'phone: full name wraps without clipping or horizontal overflow '+JSON.stringify(long));
+                assert.equal(long.controls.length, 4, 'phone: name, team page, menu and fold remain available');
+                assert.ok(long.controls.every(b=>b.inside&&b.w>=44&&b.h>=44), 'phone: controls remain inside the header with 44px targets '+JSON.stringify(long.controls));
+            } else {
             assert.ok(long.truncated && long.ellipsis === 'ellipsis' && long.nowrap === 'nowrap' && long.oneLine, `${dev}: the long name is cut with an ellipsis on one line ${JSON.stringify(long)}`);
+            }
             assert.ok(long.btnInside, `${dev}: the buttons stay inside the header ${JSON.stringify(long)}`);
             await shot(`${dev}-long-name`);
 
