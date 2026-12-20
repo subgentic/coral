@@ -106,26 +106,21 @@ const BASE = require('./test_base').BASE;
         assert.deepEqual(await remaining(), ['a1', 'o1', 'r1', 't1', 'w1'], 'hidden team and workflow agents remain untouched');
         console.log('   ✓ desktop Projects with stale coral-group-by-team=false: killed s1, s2 only; kept t1, w1');
 
-        console.log('6. Phone 390 Group by Team off: flat folders include team members in Stop all (#16419)');
+        console.log('6. Phone Teams-only ignores the old flat-folder preference; Projects Stop all protects team members');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true });
-        await Page.navigate({ url: BASE });
-        await Page.loadEventFired();
-        await install();
+        await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
+        await require('./helpers/wait').coralReady(ev, 'startup', 'liveListLoaded', 'settings');
         await ev(`localStorage.setItem('coral-group-by-team', 'false'); true`);
         await seed();
-        await waitFor(`!!document.querySelector('#mobile-session-list li[data-session-id="t1"]')`, 'phone flat folder shows team member', 5000);
-        const nested = await ev(`(() => ({
-            shown: !!document.querySelector('#mobile-session-list li[data-session-id="t1"]'),
-            killTeam: !!document.querySelector('#mobile-session-list [onclick*="killBoard("], #mobile-session-list [data-on-click="team-kill"]'),
-        }))()`);
-        assert.ok(nested.shown, 'the team member is listed in phone folder mode');
-        assert.equal(nested.killTeam, false, 'no nested team section remains');
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+        await waitFor(`!!document.querySelector('#mobile-session-list .desktop-team-agents li[data-session-id="t1"]')`, 'phone team member stays inside its team', 5000);
+        assert.equal(await ev(`document.querySelectorAll('#mobile-session-list .desktop-team-row').length`), 1, 'saved flat preference cannot remove the team section');
         r = await killAll('repo', '#mobile-session-list');
-        assert.deepEqual(r.kills.map(k => k.sid).sort(), ['s1', 's2', 't1', 'w1'], `phone folder Kill all: every shown agent in the folder (got ${JSON.stringify(r.kills)})`);
-        assert.match(r.message, /Stop all 4 agents, including 1 team member in/, `the confirm counts what will be killed: ${r.message}`);
-        assert.deepEqual(await remaining(), ['a1', 'o1', 'r1'], 'archived, remote and other-folder agents are untouched');
-        console.log('   ✓ phone flat folder: killed s1, s2, t1, w1; kept a1, r1, o1');
+        assert.deepEqual(r.kills.map(k => k.sid).sort(), ['s1', 's2'], `phone Projects Stop all kills only standalone folder members (got ${JSON.stringify(r.kills)})`);
+        assert.match(r.message, /Stop all 2 agents in/, `phone confirmation counts the folder members: ${r.message}`);
+        assert.deepEqual(await remaining(), ['a1', 'o1', 'r1', 't1', 'w1'], 'team, workflow, archived, remote and other-folder agents are untouched on phone');
+        assert.ok(await ev(`!!document.querySelector('#mobile-session-list .desktop-team-agents li[data-session-id="t1"]')`), 'the protected team member remains listed');
 
         console.log('\nAll kill-group checks passed');
     } finally {
