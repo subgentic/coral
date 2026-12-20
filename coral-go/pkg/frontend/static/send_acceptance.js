@@ -4,24 +4,31 @@ import { state, sessionKey, saveSessionDraft } from './state.js';
 import { addPendingMessage, removePendingMessage, announceSendStarting } from './pending_messages.js';
 import { getPendingAttachments, renderAttachments, clearAttachments } from './image_composer.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { thumbs } from './chat_thumbs.js';
 
 export function createSendAcceptance(session, input, text, command, at, defer, attachments) {
     const sid = session.session_id;
     announceSendStarting(sid);
     const original = input.value.trim() === text ? input.value : text;
     let committed = false, pending = false;
+    // A sent picture's local preview is its thumbnail in the Sending bubble and in the sent message (task #28192): drawn at once, not fetched while the chat shows its name.
+    const hexOf = p => (/([0-9a-f]{64})$/.exec(p.artifact?.uri || '') || [])[1];
+    for (const p of attachments) if (p.previewUrl && !p.isFile && hexOf(p)) thumbs.set(hexOf(p), p.previewUrl);
     // Keep preview URLs alive until POST settles. The next draft can already have pictures.
     const desktopChat = session.agent_type !== 'terminal' && !isPhoneLayout();
     const redraw = () => {
         if (state.currentSession?.session_id === sid) renderAttachments(session);
     };
     const finishAttachments = () => {
+        for (const p of attachments) if (p.previewUrl && thumbs.get(hexOf(p)) === p.previewUrl) p.previewUrl = ''; // the thumbnails keep it now
+        for (const [k, v] of thumbs) { if (thumbs.size <= 32) break; thumbs.delete(k); URL.revokeObjectURL(v); }
         if (!desktopChat) return clearAttachments(session);
         for (const picture of attachments.splice(0)) {
             if (picture.previewUrl) URL.revokeObjectURL(picture.previewUrl);
         }
     };
     const restoreDraft = () => {
+        for (const p of attachments) if (thumbs.get(hexOf(p)) === p.previewUrl) thumbs.delete(hexOf(p)); // back in the message box, which may let it go
         if (committed && desktopChat && attachments.length) {
             getPendingAttachments(session).unshift(...attachments.splice(0));
             redraw();
