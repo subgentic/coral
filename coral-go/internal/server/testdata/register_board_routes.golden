@@ -78,6 +78,7 @@ GET /api/board/{project}/settings | (*BoardHandler).GetBoardSettings-fm
 GET /api/board/{project}/settings/log | (*BoardHandler).GetCrossTeamLog-fm
 GET /api/board/{project}/spend | github.com/subgentic/coral/internal/server/routes/analyticsroutes.(*SpendHandler).Spend-fm
 GET /api/board/{project}/status | (*SessionsHandler).TeamAvailability-fm
+GET /api/board/{project}/submit-review-hook | (*BoardHandler).SubmitReviewHook-fm
 GET /api/board/{project}/subscribers | (*BoardHandler).ListSubscribers-fm
 GET /api/board/{project}/tasks | (*BoardHandler).ListTasks-fm
 GET /api/board/{project}/tasks/{taskID} | (*BoardHandler).GetTask-fm
@@ -214,6 +215,7 @@ PUT /api/board/{project}/health/settings | (*BoardHandler).PutHealthSettings-fm
 PUT /api/board/{project}/orchestrator-grant | (*SessionsHandler).OrchestratorGrant-fm
 PUT /api/board/{project}/review-size | (*BoardHandler).PutReviewSizeSetting-fm
 PUT /api/board/{project}/settings | (*BoardHandler).UpdateBoardSettings-fm
+PUT /api/board/{project}/submit-review-hook | (*BoardHandler).SetSubmitReviewHook-fm
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings | (*BoardHandler).SetReviewSettings-fm
 PUT /api/board/{project}/tasks/{taskID}/goal | (*BoardHandler).SetTaskGoal-fm
 PUT /api/board/{project}/workers/{name} | (*BoardHandler).Worker-fm

@@ -263,7 +263,6 @@ var operatorOnlyRoutes = map[string]string{
 	"PUT /api/cloud/hub-cross-team":                  "change whether Coral Hub may turn cross-team messaging and file sharing on or off",       // #5572
 	"PUT /api/system/identity-actor":                 "change how Coral decides who is calling",
 	"PUT /api/system/codex-trust-hooks":              "change whether Coral trusts its own hooks for the Codex agents it launches", // #153
-	"PUT /api/system/submit-review-hook":             "change the command a submit-for-review runs first",                          // #28367
 	"GET /api/system/codex-trust-hooks":              "read whether Coral trusts its own hooks for the Codex agents it launches",   // #153
 	"POST /api/cloud/connect":                        "connect to Coral Hub",
 	"POST /api/cloud/connect/cancel":                 "cancel connecting to Coral Hub",
@@ -464,6 +463,7 @@ var operatorOnlyRoutes = map[string]string{
 	// each other's terminals.
 	"POST /api/board/{project}/groups/{groupID}/members":               "add a member to a board group",
 	"DELETE /api/board/{project}/groups/{groupID}/members/{sessionID}": "remove a member from a board group",
+	"PUT /api/board/{project}/submit-review-hook":                      "change the command a team's submit-for-review runs first", // #28424
 	"PUT /api/board/{project}/settings":                                "change a board's settings",
 	"POST /api/sessions/live/{name}/send":                              "type into an agent's terminal",
 	"DELETE /api/sessions/live/{name}/held/{id}":                       "cancel a person's queued chat message",

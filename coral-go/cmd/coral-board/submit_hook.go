@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strconv"
@@ -17,7 +18,7 @@ import (
 	"github.com/subgentic/coral/internal/shellscript"
 )
 
-// The submit-review hook (task #28367): one command the Operator sets (PUT /api/system/submit-review-hook), run here, on the agent's computer, before submit-review sends anything. A non-zero exit or a timeout refuses
+// The submit-review hook (task #28367): the team's one command, set by the Operator (PUT /api/board/{project}/submit-review-hook), run here, on the agent's computer, before submit-review sends anything. A non-zero exit or a timeout refuses
 // the submit. Security's rules: the command is the stored text and nothing else; the task, note, branch and folder go only in the environment and in the JSON on stdin; the child gets an environment built from
 // nothing (PATH, HOME, the five CORAL_ values), never this process's own, which holds the agent's token; its output is cleaned and capped.
 
@@ -126,9 +127,9 @@ func runSubmitHook(command string, in submitHookInput, timeout time.Duration) st
 	return text
 }
 
-// fetchSubmitHook reads the stored command. An older Coral without the route (404) has no hook; any other failure is said and refuses the submit, so a check that cannot be read is never a silent pass.
-func fetchSubmitHook() (command string, problem string) {
-	data, status, err := apiCallRawAt("", "GET", "/api/system/submit-review-hook", nil, 10*time.Second)
+// fetchSubmitHook reads the team's stored command (GET /api/board/{project}/submit-review-hook). An older Coral without the route (404) has no hook; any other failure is said and refuses the submit, so a check that cannot be read is never a silent pass.
+func fetchSubmitHook(project string) (command string, problem string) {
+	data, status, err := apiCallRaw("GET", "/"+url.PathEscape(project)+"/submit-review-hook", nil)
 	if status == http.StatusNotFound {
 		return "", ""
 	}
@@ -145,8 +146,8 @@ func fetchSubmitHook() (command string, problem string) {
 }
 
 // submitHookProblems is the hook's answer for a submit: the problem lines (empty when none is set or it passed).
-func submitHookProblems(in submitHookInput, taskText func() (string, string)) []string {
-	cmd, problem := fetchSubmitHook()
+func submitHookProblems(project string, in submitHookInput, taskText func() (string, string)) []string {
+	cmd, problem := fetchSubmitHook(project)
 	if problem != "" {
 		return []string{problem}
 	}

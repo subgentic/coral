@@ -42,7 +42,6 @@ const (
 	HubRelayedJoin           = "hub_relayed_join"
 	UpdateAuto               = "update_auto"
 	CodexTrustCoralHooks     = "codex_trust_coral_hooks"
-	SubmitReviewHook         = "submit_review_hook"
 	CodexTrustedPublishers   = "codex_trusted_publishers"
 	HubCrossTeamSettings     = "hub_cross_team_settings"
 	CrossTeamLinksSeen       = "cross_team_links_seen"
@@ -282,7 +281,6 @@ func init() {
 	ownRoute(CloudMaxMode, KindText, "", "The most access Coral Hub may have.")
 	ownRoute(CloudAllowHubAutoAccept, KindBool, "true", "The Hub may auto-accept, or start an agent that skips permission prompts (on unless the owner turned it off; the Hub owner may change it, #5840).")
 	ownRoute(CodexTrustCoralHooks, KindBool, "true", "Coral trusts its own hooks for each Codex it launches, on every OS and only its exact hook commands (#153, #16008); off, Codex asks the person to review them.")
-	register(Spec{Key: SubmitReviewHook, Kind: KindText, Default: "", Class: ClassOwnRoute, Apply: ApplyLive, MaxLen: 4096, Doc: "The command coral-board task submit-review runs on the agent's computer before it submits (#28367): a non-zero exit refuses the submit. Empty: no check. Set only by the Operator, on this computer, with PUT /api/system/submit-review-hook; no other route, Coral Hub or agent sets it."})
 	ownRoute(CodexTrustedPublishers, KindText, "[]", "GitHub-owner identities explicitly trusted by the person for Codex plugin hooks and updates; empty by default, changed only through the local hook-trust route.")
 	ownRoute(UpdateAuto, KindBool, "true", "Coral checks for updates in the background and keeps a verified one ready (#5280); installing one needs a person to relaunch it unless update_auto_install is on (#11170).")
 	ownRoute(HubRelaunchUpdates, KindBool, "false", "The Hub's owner may relaunch this Coral to install a staged update (#5280). Off until the person at this computer turns it on (#6290): an install the person here was not asked about is never the default.")
