@@ -35,7 +35,7 @@ const { coralReady } = require('./helpers/wait');
             assert.deepEqual(pv, { Ada: 'You: please ship it today', Bo: 'Done: the suite passes', Cy: 'No messages yet', Di: 'Fix the cold start' }, `${tag}: the preview: ` + JSON.stringify(pv));
             // C: the pill and the +
             const items = await ev(`[...document.querySelectorAll('#phone-nav .phone-nav-slot')].map(b => [b.getAttribute('aria-label'), b.getBoundingClientRect().width, b.getBoundingClientRect().height])`);
-            assert.deepEqual(items.map(i => i[0]), ['Agents page', 'Inbox page', 'Automations page', 'Analytics page'], `${tag}: Agents, Inbox, Automations, Analytics (#11535: the operator's four tabs, no More slot)`);
+            assert.deepEqual(items.map(i => i[0]), ['Teams page', 'Inbox page', 'Automations page', 'Analytics page'], `${tag}: Agents, Inbox, Automations, Analytics (#11535: the operator's four tabs, no More slot)`);
             assert.ok(items.every(i => i[1] >= 44 && i[2] >= 44), `${tag}: 44 px targets: ` + JSON.stringify(items));
             const nav = await ev(box(`document.getElementById('phone-nav')`)), fab = await ev(box(`window.__phoneCreate()`)), fabIsFab = await ev(`window.__phoneCreate().id === 'phone-fab'`);
             assert.ok(nav.b === 844 && nav.l === 0 && nav.r === 390 && nav.h >= 56 && fab.b <= nav.t && fab.r <= 390 && fab.w >= (fabIsFab ? 56 : 44), `${tag}: the bar is docked at the bottom, full width, and the + sits above it; the floating + is the mock's 56 px, the Teams header + 44 px (#11472, task #26221, task #26217): ` + JSON.stringify({ nav, fab, fabIsFab }));

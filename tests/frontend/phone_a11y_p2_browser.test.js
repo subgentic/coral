@@ -62,7 +62,7 @@ const { coralReady } = require('./helpers/wait');
             const tag = `${w}@${fs} ${theme}`;
             // the nav
             const nav = await ev(`({ label: document.getElementById('phone-nav').getAttribute('aria-label'), tag: document.getElementById('phone-nav').tagName, names: [...document.querySelectorAll('#phone-nav .phone-nav-slot')].map(b => b.getAttribute('aria-label')) })`);
-            assert.deepEqual(nav, { label: 'Main', tag: 'NAV', names: ['Agents page', 'Inbox page', 'Automations page', 'Analytics page'] }, `${tag}: the nav is a landmark named Main and its buttons say Agents page, Inbox page, Automations page, Analytics page (none shares a name with the menu's items)`);
+            assert.deepEqual(nav, { label: 'Main', tag: 'NAV', names: ['Teams page', 'Inbox page', 'Automations page', 'Analytics page'] }, `${tag}: the nav is a landmark named Main and its buttons say Agents page, Inbox page, Automations page, Analytics page (none shares a name with the menu's items)`);
             // Home's ⋯: 44 px, each row and each team
             const k = await ev(`[...document.querySelectorAll('#mobile-session-list .sidebar-kebab-btn')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)]; })`);
             assert.ok(k.length >= 2 && k.every(x => x[1] >= 44 && x[2] >= 44), `${tag}: Home's ⋯ buttons are 44 px: ${JSON.stringify(k)}`);

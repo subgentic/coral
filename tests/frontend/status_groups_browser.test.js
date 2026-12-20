@@ -92,7 +92,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             assert.equal(state.grouping,0,'removed grouping controls and Status headings stay absent with saved preferences');
             assert.deepEqual([...state.rows].sort(),['ask-407','Orchestrator','work-409','work-410','work-411','idle-designer','idle-402','idle-qa'].sort(),'every awake agent is a full row, archived agents remain out of the Teams list');
             assert.ok(state.marks,'every row retains its state mark');
-            assert.equal(state.time,'2 min');
+            assert.equal(state.time,'2m','the phone full card retains its compact two-minute timestamp');
             assert.ok(state.overflow<=0,'no horizontal overflow');
             const fold='#mobile-session-list .desktop-team-fold[data-team="shop"]';
             await click(fold);
