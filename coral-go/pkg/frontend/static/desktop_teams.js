@@ -25,7 +25,11 @@ function activityReady() {
     if (activity) { ({teamActivity, teamActivityText} = activity); return true; }
     if (!activityLoading && !activityFailed) {
         activityLoading = true;
-        importOnce('./team_activity.js').then(() => { activityLoading = false; syncDesktopTeams(); }, () => { activityLoading = false; activityFailed = true; syncDesktopTeams(); });
+        importOnce('./team_activity.js').then(() => {
+            activityLoading = false;
+            syncDesktopTeams();
+            loadedModule('./phone_teams.js')?.syncPhoneTeams();
+        }, () => { activityLoading = false; activityFailed = true; syncDesktopTeams(); });
     }
     return false;
 }
