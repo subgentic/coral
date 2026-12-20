@@ -22,7 +22,7 @@ const { BASE } = require('./test_base');
    }
    // The manta uses the same mesh buffer but is wider than the agent sprites.
    if(image.width===280 && w<(this.canvas.width===390?180:375))
-     window.__view.fish.push({x:x+w/2,y:y+h/2,w,alpha:this.globalAlpha});
+     window.__view.fish.push({x:x+w/2,y:y+h/2,w,alpha:this.globalAlpha,facing:this.getTransform().a});
    window.__reefFrames++;
  }
  return draw.apply(this,args)
@@ -65,6 +65,9 @@ const { BASE } = require('./test_base');
       fonts.every((size) => size >= 11),
       'legible in CSS pixels',
     );
+    checkChips(chips, width);
+  }
+  function checkChips(chips, width) {
     for (const [i, a] of chips.entries()) {
       assert.ok(
         a.x >= 0 && a.x + a.w <= width && a.y >= 0 && a.y + a.h <= (width === 390 ? 650 : 676),
@@ -288,13 +291,17 @@ const { BASE } = require('./test_base');
       for(let t=0;t<=72;t+=2){
         tank.render(t,false,false);
         const {chips,fish}=w.__view;
-        points.push(fish[chips.findIndex(c=>c.text.startsWith('Fish 0 '))]);
+        points.push({fish:fish[chips.findIndex(c=>c.text.startsWith('Fish 0 '))],chips});
       }
       w.__view=saved;
       return points;
     })()`);
+    for (const { fish, chips } of route) {
+      assert.ok(fish.facing > 0, 'turns without flipping the sprite across its vertical axis');
+      checkChips(chips, 390);
+    }
     const span = (key) => {
-      const values = route.map((f) => f[key]);
+      const values = route.map(({ fish }) => fish[key]);
       return Math.max(...values) - Math.min(...values);
     };
     assert.ok(span('x') > 390 * 0.68, 'crosses most of a full phone tank');

@@ -313,11 +313,13 @@ function aquariumModels() {
 const model = aquariumModels(),
   frames = [];
 export function renderFish(i, t, yaw, pitch) {
-  let frame = frames[i];
+  // Keep the two broadside poses cached independently as the shoal passes.
+  const slot = 2 * i + (yaw > Math.PI / 2 ? 1 : 0);
+  let frame = frames[slot];
   if (!frame) {
     let cv = document.createElement('canvas');
     cv.width = cv.height = 280;
-    frame = frames[i] = { cv, ctx: cv.getContext('2d') };
+    frame = frames[slot] = { cv, ctx: cv.getContext('2d') };
   }
   if (frame.t !== t || frame.yaw !== yaw || frame.pitch !== pitch) {
     frame.ctx.clearRect(0, 0, 280, 280);

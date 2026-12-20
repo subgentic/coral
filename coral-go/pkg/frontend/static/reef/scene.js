@@ -709,60 +709,86 @@ export function reef(canvas, mobile, select) {
     dot(x, y, 0.25 + rnd() * 1.6, 0.35 + rnd() * 0.77, rnd() < 0.5 ? '#fff2bf11' : '#54627f0c', rnd() * 3);
   }
   c = canvas.getContext('2d');
-  // Choose the best-spaced of a set of name-seeded samples. The anchor is the
-  // centre of the label so that a change of depth never moves it into a neighbour.
-  const labelWidth = mobile ? 158 : 176;
+  const labelWidth = mobile ? 132 : 166;
   const labelHeight = mobile ? 25 : 32;
-  const halfWidth = labelWidth / 2 + 5;
   const tracks = new Map();
   function trackFor(name) {
     let hash = 2166136261;
     for (const ch of name) hash = Math.imul(hash ^ ch.codePointAt(0), 16777619);
     const random = () => (hash = (Math.imul(hash, 1664525) + 1013904223) >>> 0) / 4294967296;
-    const phase = random() * Math.PI * 2;
-    const offset = random() * Math.PI * 2;
-    const top = mobile ? 90 : 130;
-    const bottom = H - labelHeight / 2 - 11;
-    let best = -1,
-      x,
-      y;
-    for (let attempt = 0; attempt < 320; attempt++) {
-      const u = halfWidth + random() * (W - 2 * halfWidth);
-      const v = top + random() * (bottom - top);
-      let score = Infinity;
-      for (const other of tracks.values()) {
-        const dx = Math.abs(u - other.x),
-          dy = Math.abs(v - other.y);
-        const clearance = Math.max(dx / (labelWidth + 6), dy / (labelHeight + 6));
-        const spread =
-          Math.max(dx / (labelWidth + 12), dy / (mobile ? 92 : 127)) + Math.hypot(dx, dy) * 0.0001;
-        score = Math.min(score, clearance < 1 ? clearance - 1 : spread);
-      }
-      if (score > best) {
-        best = score;
-        x = u;
-        y = v;
-      }
-    }
-    return { x, y, phase, offset, angle: phase, bias: undefined };
+    const phase = () => random() * Math.PI * 2;
+    return { angle: phase(), dive: phase(), depth: phase(), speed: 0.86 + random() * 0.28 };
   }
 
-  function layout(next) {
-    const names = new Set(next.map((m) => m.name));
-    for (const name of tracks.keys()) if (!names.has(name)) tracks.delete(name);
-    for (const name of [...names].sort()) if (!tracks.has(name)) tracks.set(name, trackFor(name));
-    // Bound each orbit by the gaps between neighbouring chips. Split the
-    // available space on the axis that gives the pair the most room to pass.
-    for (const a of tracks.values()) {
-      a.dx = mobile ? 32 : 108;
-      a.dy = mobile ? 19 : 39;
-      for (const b of tracks.values()) {
-        if (a === b) continue;
-        const gapX = (Math.abs(a.x - b.x) - labelWidth - 4) / 2;
-        const gapY = (Math.abs(a.y - b.y) - labelHeight - 4) / 2;
-        if (gapX > (gapY - 20) * 1.7 && gapX >= 0) a.dx = Math.min(a.dx, Math.max(0, gapX));
-        else a.dy = Math.min(a.dy, Math.max(0, gapY - 18));
+  // Round the ends of long traversals without lingering at the glass.
+  const traverse = (angle) => Math.asin(0.94 * sin(angle)) / Math.asin(0.94);
+  function swim({ name, state, pattern, load }, index, t, elapsed) {
+    const track = tracks.get(name);
+    const i = pattern === 'Orchestrator' ? 5 : states.indexOf(state);
+    const species =
+      i === 5 || i === 4
+        ? i
+        : ({ Builder: 0, Reviewer: 1, Writer: 2, Tester: 3 }[pattern] ?? (i < 0 ? 1 : i));
+    const bias = (state === 'working' ? 0.22 : 0) + ((load ?? 50) - 50) * 0.001;
+    if (track.bias === undefined || paused) track.bias = bias;
+    track.bias += (bias - track.bias) * Math.min(1, elapsed);
+    const wave = 0.5 + 0.5 * sin(track.depth + t * 0.178 * track.speed);
+    const z = 0.055 + 0.94 * wave + track.bias * (1 - wave);
+    const pace = state === 'asleep' ? 0.125 : state === 'working' ? 0.235 : 0.175;
+    track.angle += elapsed * pace * track.speed * (0.58 + 0.84 * z);
+    const p = track.angle;
+    const s = mobile ? 0.34 + 0.95 * z : 0.43 + 1.58 * z;
+    const x = W / 2 + (W / 2 - (mobile ? 53 : 90)) * traverse(p);
+    const cx = Math.max(labelWidth / 2 + 4, Math.min(W - labelWidth / 2 - 4, x));
+    const cy = H * 0.54 + H * 0.38 * traverse(track.dive + p * 0.73);
+    const offset = (i === 5 ? 43 : 30) * s + labelHeight / 2;
+    return { x, cx, cy, offset, track, s, p, species, index, z };
+  }
+
+  // Shoalmates steer above or below one another before their chips meet.
+  // Fit the chips first, then ease the bodies into position at a bounded speed.
+  function separate(roster, elapsed) {
+    const bottom = H - labelHeight / 2 - 5;
+    for (const a of roster) {
+      a.ideal = a.cy;
+      a.top = a.offset + 32 * a.s;
+      a.cy = Math.max(a.top, a.cy);
+    }
+    const lanes = [...roster].sort((a, b) => a.cy - b.cy);
+    const pairs = [];
+    for (let i = 0; i < lanes.length; i++) {
+      const a = lanes[i];
+      for (const b of lanes.slice(i + 1)) {
+        const dx = Math.abs(a.cx - b.cx);
+        const room = Math.min(1, Math.max(0, (labelWidth + (mobile ? 38 : 88) - dx) / (mobile ? 34 : 84)));
+        if (room > 0)
+          pairs.push({
+            a,
+            b,
+            gap: room * (labelHeight + 5 + Math.max(0, 1 - dx / labelWidth) * Math.min(50, b.offset) * 0.82),
+          });
       }
+    }
+    // In a tight group relax body clearance before compromising label space.
+    for (let pass = 0; pass < 48; pass++) {
+      let worst = 0;
+      for (const { a, b, gap } of pairs) {
+        const overlap = (pass < 24 ? gap : Math.min(gap, labelHeight + 4)) - (b.cy - a.cy);
+        if (overlap <= 0) continue;
+        worst = Math.max(worst, overlap);
+        const lift = Math.min(a.cy - a.top, Math.max(overlap / 2, overlap - (bottom - b.cy)));
+        a.cy -= lift;
+        b.cy = Math.min(bottom, b.cy + overlap - lift);
+      }
+      if (worst < 0.2) break;
+    }
+    for (const a of roster) {
+      const correction = a.cy - a.ideal;
+      const old = a.track.shift ?? correction;
+      const limit = elapsed * 55;
+      a.track.shift =
+        old + Math.max(-limit, Math.min(limit, (correction - old) * Math.min(1, elapsed * 2.8)));
+      a.y = Math.min(bottom - a.offset, Math.max(32 * a.s, a.ideal + a.track.shift - a.offset));
     }
   }
 
@@ -774,7 +800,7 @@ export function reef(canvas, mobile, select) {
     tint.drawImage(body, 0, 0);
     tint.globalCompositeOperation = 'source-atop';
     tint.fillStyle = '#5abdeaff';
-    tint.globalAlpha = 0.44 * (1 - z);
+    tint.globalAlpha = 0.54 * (1 - z);
     tint.fillRect(0, 0, 280, 280);
     tint.globalCompositeOperation = 'source-over';
     tint.globalAlpha = 1;
@@ -798,7 +824,7 @@ export function reef(canvas, mobile, select) {
     if (chosen >= 0) return -1;
     // Labels are on top. Overlapping bodies are picked nearest first.
     for (const a of targets)
-      if (Math.abs(a.x - x) <= a.w / 2 && Math.abs(a.cy - y) <= labelHeight / 2) return a.index;
+      if (Math.abs(a.cx - x) <= a.w / 2 && Math.abs(a.cy - y) <= labelHeight / 2) return a.index;
     for (let j = targets.length - 1; j >= 0; j--) {
       const a = targets[j];
       if (Math.hypot((a.x - x) / 55, (a.y - y) / 34) < a.s) return a.index;
@@ -840,35 +866,8 @@ export function reef(canvas, mobile, select) {
     tilt = paused ? 0 : tilt * 0.93 + hover * 0.07;
     const dt = t - ripple;
 
-    const crowded = team.length > 6;
-    const roster = team.map(({ name, state, pattern, load }, index) => {
-      const status = states.indexOf(state);
-      const i = pattern === 'Orchestrator' ? 5 : status < 0 ? 1 : status;
-      const species =
-        i === 5 || i === 4 ? i : ({ Builder: 0, Reviewer: 1, Writer: 2, Tester: 3 }[pattern] ?? i);
-      const a = tracks.get(name);
-      // z increases toward the viewer. Ease status/context changes instead of
-      // recomputing motion from wall time when the feed refreshes.
-      const bias = (state === 'working' ? 0.31 : 0) + ((load ?? 50) - 50) * 0.0015;
-      if (a.bias === undefined || paused) a.bias = bias;
-      a.bias += (bias - a.bias) * Math.min(1, elapsed * 0.8);
-      const wave = 0.5 + 0.5 * sin(a.offset + t * (0.119 + 0.023 * cos(a.phase)));
-      const z = 0.04 + 0.9 * wave + a.bias * (1 - wave);
-      const pace = state === 'asleep' ? 0.045 : state === 'working' ? 0.54 : 0.25;
-      a.angle += elapsed * pace * (0.36 + 0.85 * z);
-      const p = a.angle;
-      const s = (mobile ? 0.51 : 0.69) + (mobile ? 0.57 : crowded ? 0.91 : 1.22) * z;
-      // A new teammate can narrow the orbit. Ease toward the new path.
-      a.radiusX = (a.radiusX ?? a.dx) + (a.dx - (a.radiusX ?? a.dx)) * Math.min(1, elapsed * 2);
-      a.radiusY = (a.radiusY ?? a.dy) + (a.dy - (a.radiusY ?? a.dy)) * Math.min(1, elapsed * 2);
-      const x = Math.max(halfWidth, Math.min(W - halfWidth, a.x + a.radiusX * sin(p)));
-      const cy = Math.max(
-        mobile ? 86 : 124,
-        Math.min(H - labelHeight / 2 - 5, a.y + a.radiusY * sin(1.7 * p + a.offset)),
-      );
-      const y = cy - (i === 5 ? 44 : 30) * s - labelHeight / 2;
-      return { x, y, cy, s, p, i, species, index, z };
-    });
+    const roster = team.map((member, index) => swim(member, index, t, elapsed));
+    separate(roster, elapsed);
     if (chosen >= 0) focus = chosen;
     let amt = paused ? 1 : Math.min(1, dt * 1.4);
     amt = amt * amt * (3 - 2 * amt);
@@ -967,12 +966,15 @@ export function reef(canvas, mobile, select) {
     const font = Math.max(mobile ? 12 : 15, Math.min(22, Math.ceil((11.5 * W) / (canvas.clientWidth || W))));
     let paintedRim = false;
     function paintRim() {
+      c.save();
+      c.globalAlpha = 0.74;
       c.drawImage(rim, -33 - parallax * 42, -12 + 9 * sin(t * 0.28), W + 66, H + 24);
+      c.restore();
       paintedRim = true;
     }
     // Selection and camera use team indices. Only the painting order changes.
     targets = [];
-    for (const { x, y, cy, s, p, i, species, index, z } of roster.sort((a, b) => a.z - b.z)) {
+    for (const { x, y, cx, cy, s, p, species, index, z } of roster.sort((a, b) => a.z - b.z)) {
       if (!paintedRim && z >= 0.5) paintRim();
       const floor = H * (0.75 + 0.23 * z);
       c.save();
@@ -980,17 +982,11 @@ export function reef(canvas, mobile, select) {
       c.scale(1, 0.18);
       lightShadow(0, 0, s * 81, 0.09 + 0.15 * z);
       c.restore();
-      // Share the expensive pose within a species. Turn each body locally.
-      const pose = crowded ? species : i;
-      const turning = Math.abs(cos(p)) < 0.24;
-      // Meet the shared side pose at each end of the turn.
-      const yaw = crowded ? Math.PI / 2 - (Math.PI / 2 - 0.18) * (cos(p) / 0.24) : Math.atan2(0.18, cos(p));
-      const body = renderFish(
-        species,
-        t * [5.4, 3, 3.5, 3, 0, 1.6][pose],
-        species === 5 ? 0 : crowded && !turning ? 0.18 : yaw,
-        crowded ? 0 : 0.08 * cos(p * 2),
-      );
+      // Rotate the mesh continuously through a head-on pose at the glass.
+      // Ease into the shared side views without ever mirroring the canvas.
+      const heading = Math.max(-1, Math.min(1, cos(p) / 0.36));
+      const yaw = Math.PI / 2 - (Math.PI / 2 - 0.14) * heading * (1.5 - 0.5 * heading * heading);
+      const body = renderFish(species, t * [5.4, 3, 3.5, 3, 0.7, 1.6][species], species === 5 ? 0 : yaw, 0);
       c.save();
       c.translate(x, y + 9 * s);
       c.scale(1, 0.64);
@@ -998,18 +994,23 @@ export function reef(canvas, mobile, select) {
       c.restore();
       c.save();
       c.globalAlpha = 0.68 + 0.32 * z;
-      if (crowded && species !== 5) {
-        c.translate(x, y);
-        c.rotate(0.08 * cos(1.7 * p));
-        if (!turning) c.scale(Math.sign(cos(p)), 1);
-        c.translate(-x, -y);
-      }
+      c.translate(x, y);
+      c.rotate(-0.12 * cos(1.7 * p));
+      c.translate(-x, -y);
       c.drawImage(underwater(body, z), x - 69 * s, y - 69 * s, 138 * s, 138 * s);
       c.restore();
 
-      const target = { x, y, s, index, cy };
+      const target = { x, y, s, index, cx, cy };
       targets.push(target);
       if (chosen >= 0) continue;
+      if (Math.abs(cy - y) > 34 * s + labelHeight / 2 + 5 || Math.abs(cx - x) > 10) {
+        c.beginPath();
+        c.moveTo(x, y + 16 * s);
+        c.lineTo(cx, cy);
+        c.strokeStyle = '#ffffff88';
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
       labels.push(() => {
         const { name, state } = team[index],
           status = states.indexOf(state);
@@ -1024,14 +1025,14 @@ export function reef(canvas, mobile, select) {
         const label = caption();
         const w = (target.w = Math.min(labelWidth, c.measureText(label).width + 18));
         c.beginPath();
-        c.roundRect(x - w / 2, cy - labelHeight / 2, w, labelHeight, labelHeight / 2);
+        c.roundRect(cx - w / 2, cy - labelHeight / 2, w, labelHeight, labelHeight / 2);
         c.fillStyle = '#294957ea';
         c.fill();
         c.strokeStyle = status === 0 || status === 2 || status === 3 ? color : '#ffffff33';
         c.lineWidth = status === 0 ? 2 : 1;
         c.stroke();
         c.fillStyle = color;
-        c.fillText(label, x, cy + font * 0.34, w - 14);
+        c.fillText(label, cx, cy + font * 0.34, w - 14);
       });
     }
     if (!paintedRim) paintRim();
@@ -1090,7 +1091,9 @@ export function reef(canvas, mobile, select) {
     setTeam(next) {
       if (team.length !== next.length || team.some((member, i) => member.name !== next[i].name)) {
         chosen = focus = -1;
-        layout(next);
+        const names = new Set(next.map((m) => m.name));
+        for (const name of tracks.keys()) if (!names.has(name)) tracks.delete(name);
+        for (const name of names) if (!tracks.has(name)) tracks.set(name, trackFor(name));
         targets = [];
         ripple = -10;
       }
