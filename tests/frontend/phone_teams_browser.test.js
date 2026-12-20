@@ -52,7 +52,7 @@ const {removeBoards}=require('./helpers/board_cleanup');
   await waitFor(`!!document.querySelector('.phone-team-sheet[open] .phone-team-full-page')`,'full Team page control');
   await ev(`document.querySelector('.phone-team-full-page').click();true`);
   await waitFor(`[...document.querySelectorAll('#team-page-view h1')].some(e=>e.getClientRects().length&&e.textContent.includes('coral-go-team'))`,'full Team page opens from Teams roster',10000);
-  await ev(`window.switchNavTab('home');true`);
+  await ev(`window.__coral._goHome();true`);
   await waitFor(`!!document.querySelector('#mobile-session-list.desktop-teams-list')?.getClientRects().length`,'Teams home restored');
   await ev(`localStorage.setItem('coral-phone-agents-view','agents'); import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList()).then(()=>true)`);
   assert.equal(await ev(`document.getElementById('mobile-agent-list').dataset.phoneTeams`),'teams','old Agents preference cannot restore the switch');

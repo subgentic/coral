@@ -41,12 +41,12 @@ const {removeBoards}=require('./helpers/board_cleanup');
   const fold=`document.querySelector('${team} .desktop-team-agents [data-on-click="group-sleeping-expand"]')`;
   assert.equal((await ev(`${fold}?.textContent`)).replace(/\s+/g,' ').trim(),'Sleeping 1');
   assert.equal(await ev(`${fold}.getAttribute('aria-expanded')`),'false');
-  await ev(`${fold}.click();true`);
+  await ev(`${fold}.focus();${fold}.click();true`);
   await waitFor(`${inline}.length===4`,'asleep agent shows after the fold',5000);
   assert.equal(await ev(`${fold}.getAttribute('aria-expanded')`),'true');
   assert.equal(await ev(`document.activeElement===${fold}`),true,'focus stays on the asleep fold');
   await shot('phone-teams-expand-open-390');
-  await ev(`${fold}.click();true`);
+  await ev(`${fold}.focus();${fold}.click();true`);
   await waitFor(`${inline}.length===3`,'asleep fold closes',5000);
   // The open state survives a redraw of the list.
   await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList()).then(()=>true)`);

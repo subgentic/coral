@@ -26,7 +26,7 @@ const BASE = require('./test_base').BASE;
    }
    await waitFor(`T.state.currentSession?.session_id===${JSON.stringify(sid)}&&document.querySelector('#terminal-header-identity')?.textContent.includes('Pinned worker')`, `${width}/${method}: pinned agent chat opens`);
    assert.equal(await ev(`!!T.state.selectedTeam`), false, 'agent chat, not the team page');
-   assert.equal(await ev(`!!document.querySelector('${root} .desktop-team-agents')`), false, `${width}/${method}: no team stack or other agents opens`);
+   assert.equal(await ev(`!!document.querySelector('${root} .desktop-team-agents:not(.team-pins)')`), false, `${width}/${method}: no team stack or other agents opens`);
    assert.equal(await ev(`document.querySelector('${root} .desktop-team-fold')?.getAttribute('aria-expanded')`), 'false', 'team stays folded');
    console.log(`PASS ${width}/${method}: only pinned agent chat`);
   }

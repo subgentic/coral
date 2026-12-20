@@ -46,12 +46,12 @@ const { coralReady, waitStable } = require('./helpers/wait');
             const x = (Math.max(r.l, 0) + Math.min(r.r, 390)) / 2, y = (r.t + r.b) / 2;
             await Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x, y }] }); await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); await settle(400);
         };
-        const HEADER = '#mobile-session-list .board-card-header';
+        const HEADER = '#mobile-session-list .desktop-team-row';
         const open = async () => {
             assert.equal(await scene(), 2);
-            await waitFor(`!!document.querySelector(${JSON.stringify(HEADER + ' .group-kebab-btn')})`, 'the team card on the phone list', 6000);
-            const k = await hit(HEADER + ' .group-kebab-btn'); assert.ok(k.w >= 44 && k.h >= 44, `the team's menu button is touch-sized (${k.w}x${k.h})`);
-            await tap(HEADER + ' .group-kebab-btn');
+            await waitFor(`!!document.querySelector(${JSON.stringify(HEADER + ' .sidebar-kebab-btn')})`, 'the team card on the phone list', 6000);
+            const k = await hit(HEADER + ' .sidebar-kebab-btn'); assert.ok(k.w >= 44 && k.h >= 44, `the team's menu button is touch-sized (${k.w}x${k.h})`);
+            await tap(HEADER + ' .sidebar-kebab-btn');
             await waitFor(`(() => { const e = document.querySelector(${JSON.stringify(HEADER + ' [data-on-click="team-working-mode"]')}); return !!e && e.getBoundingClientRect().height > 0; })()`, 'the Team settings item in the open menu', 6000);
             const item = await rect(HEADER + ' [data-on-click="team-working-mode"]'); assert.ok(item && item.h >= 44, 'Team settings is in the menu, touch-sized: ' + JSON.stringify(item));
             await tap(HEADER + ' [data-on-click="team-working-mode"]');
@@ -84,14 +84,14 @@ const { coralReady, waitStable } = require('./helpers/wait');
         await reach('light');
         console.log('   ✓ light: the team menu → Team settings');
 
-        // The team's row opens the team page (its Goals tab, #7453); the side panel stays shut
+        // The team's page icon opens the team page (its Goals tab, #7453); the side panel stays shut
         await load('dark');
         assert.equal(await scene(), 2);
-        await waitFor(`!!document.querySelector(${JSON.stringify(HEADER + ' .group-name-text')})`, 'the team card', 6000);
-        await tap(HEADER + ' .group-name-text');
+        await waitFor(`!!document.querySelector(${JSON.stringify(HEADER + ' .desktop-team-open-page')})`, 'the team card', 6000);
+        await tap(HEADER + ' .desktop-team-open-page');
         await waitFor(`!!document.getElementById('team-page-view') && getComputedStyle(document.getElementById('team-page-view')).display !== 'none'`, 'the team page', 6000);
         const view = await ev(`(() => { const a = document.getElementById('agentic-state'); return { open: a.classList.contains('mobile-panel-overlay'), page: getComputedStyle(document.getElementById('team-page-view')).display !== 'none', tab: document.querySelector('#team-tabs [aria-selected=true]')?.textContent.trim().replace(/\\s*\\d+$/, '') }; })()`);
-        assert.deepEqual(view, { open: false, page: true, tab: 'Goals' }, 'Opening the team (its row) shows the team page on Goals with the side panel shut');
+        assert.deepEqual(view, { open: false, page: true, tab: 'Goals' }, 'Opening the team (its page icon) shows the team page on Goals with the side panel shut');
         console.log('   ✓ opening the team shows its page, panel shut');
         console.log('team_settings_phone: ok');
         await removeBoards(ev, [TEAM]); await client.close(); process.exit(0);

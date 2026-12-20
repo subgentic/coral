@@ -93,7 +93,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const team = `#mobile-session-list .desktop-team-row:has(.desktop-team-fold[data-team=${JSON.stringify(key)}])`;
             await ev(`document.querySelector('${team} .desktop-team-toggle').click(); true`);
             await waitFor(`T.state.selectedTeam === ${JSON.stringify(key)} || (() => {const c=T.state.currentSession;const s=T.state.liveSessions.find(s=>s.session_id===c?.session_id);return !!document.querySelector('#live-session-view')?.getClientRects().length && s && (s.server&&s.server!=='local'?'@'+s.server+'/':'')+s.board_project===${JSON.stringify(key)};})()`, 'team name chooses lead or page for '+key,6000);
-            await ev(`(() => {window.__observedLeads ||= {}; window.__observedLeads[${JSON.stringify(key)}]=T.state.selectedTeam?null:T.state.currentSession?.session_id;window.switchNavTab('home');return true;})()`);
+            await ev(`(() => {window.__observedLeads ||= {}; window.__observedLeads[${JSON.stringify(key)}]=T.state.selectedTeam?null:T.state.currentSession?.session_id;window.__coral._goHome();return true;})()`);
             await waitFor(`!!document.querySelector('${team} .desktop-team-fold')?.getClientRects().length`, 'back to team '+key,4000);
             await ev(`(() => {const b=document.querySelector('${team} .desktop-team-fold');if(b.getAttribute('aria-expanded')!=='true')b.click();return true;})()`);
             await waitFor(`!!document.querySelector('${team} .desktop-team-agents')`, 'expanded '+key,4000);
