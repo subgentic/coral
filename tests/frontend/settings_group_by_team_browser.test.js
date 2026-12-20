@@ -10,7 +10,7 @@ const SESSIONS = [S('Team A lead','team-a'),S('Team A dev','team-a',{display_nam
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
     const list = '#mobile-session-list';
-    const ids = () => ev(`[...document.querySelectorAll('${list} > li.session-group-item')].map(r=>r.dataset.sessionId)`);
+    const ids = () => ev(`[...document.querySelectorAll('${list} li.session-group-item')].map(r=>r.dataset.sessionId)`);
     const setGrouping = async on => {
         await ev(`window.showSettingsModal('general')`);
         await waitFor(`!!document.querySelector('#settings-group-by-team')`, 'the grouping setting', 8000);
@@ -34,25 +34,29 @@ const SESSIONS = [S('Team A lead','team-a'),S('Team A dev','team-a',{display_nam
         await ev(`(() => { localStorage.removeItem('coral_collapsed_groups'); localStorage.setItem('coral-group-by-team','true');
             window.__m.agents={}; for(const s of ${JSON.stringify(SESSIONS)})window.__m.add(s.name,'S',5,s);
             window._coralSetLiveSessions(${JSON.stringify(SESSIONS)}); window.syncMobileAgentList?.(); })()`);
-        await waitFor(`document.querySelectorAll('${list} .session-team-group').length === 2`, 'team grouping on', 5000);
+        await waitFor(`document.querySelectorAll('${list} .desktop-team-row').length === 2`, 'team grouping on', 5000);
         await setGrouping(false);
-        assert.equal(await ev(`document.querySelectorAll('${list} .session-team-group').length`),0,'off means no team cards, including inside a folder');
-        assert.equal(await ev(`document.querySelectorAll('${list} .board-card-header').length`),0,'no team/workflow subgroup header remains');
+        assert.equal(await ev(`document.querySelectorAll('${list} .desktop-team-row').length`),2,'saved grouping off cannot remove the two shared teams');
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+        assert.equal(await ev(`document.querySelectorAll('${list} fieldset[data-group-by]').length`),0,'phone grouping controls remain absent');
         const localIds = await ids();
-        for(const id of ['Team A lead','Team A dev','Team B dev','Solo'])assert.ok(localIds.includes(id),id+' is a direct agent row');
-        assert.equal(await ev(`document.querySelector('${list} > .session-group-header[data-group-name="repo"] .session-group-count').textContent`),'4','folder counts all four local awake agents');
-        await stopCount(4,3); // Cancel: no agent is stopped by this test.
+        for(const id of ['Team A lead','Team A dev','Team B dev','Solo'])assert.ok(localIds.includes(id),id+' remains available through Teams and Projects');
+        assert.equal(await ev(`document.querySelector('${list} > .session-group-header[data-group-name="repo"] .session-group-count').textContent`),'1','Projects folder counts only its standalone local agent');
+        await stopCount(1,0); // Cancel: no agent is stopped by this test.
         await ev(`document.querySelector('${list} > .session-group-header[data-group-name="repo"]').click(); true`);
-        assert.ok(!(await ids()).includes('Team A lead'),'folder collapse hides its team members too');
+        assert.ok(!(await ids()).includes('Solo'),'folder collapse hides its standalone member');
+        assert.ok((await ids()).includes('Team A lead'),'folder collapse does not hide team members outside Projects');
         await ev(`document.querySelector('${list} > .session-group-header[data-group-name="repo"]').click(); true`);
-        assert.ok((await ids()).includes('Team A lead'),'expanding restores them');
+        assert.ok((await ids()).includes('Solo'),'expanding restores its standalone member');
         await ev(`window.filterLiveAgents('Needle'); window.syncMobileAgentList?.(); true`);
-        await stopCount(1,1);
+        await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
+        assert.deepEqual(await ids(), ['Team A dev'], 'search retains exactly its matching team member');
+        assert.equal(await ev(`document.querySelectorAll('${list} [data-on-click="group-kill"][data-group="repo"]').length`),0,'search cannot offer Projects Stop all for a team-only match');
         await ev(`window.filterLiveAgents(''); window.syncMobileAgentList?.(); true`);
         await setGrouping(true);
-        await waitFor(`document.querySelectorAll('${list} .session-team-group').length === 2`, 'team cards return', 5000);
+        await waitFor(`document.querySelectorAll('${list} .desktop-team-row').length === 2`, 'team cards return', 5000);
         await stopCount(1,0); // Grouped teams retain their own actions; the folder contains only Solo.
         assert.ok((await ids()).includes('Solo'),'standalone agent stays in its folder');
-        console.log('PASS real group-by-team setting (phone 390): flat folders when off, team cards when on, collapse/search and Stop all counts agree');
+        console.log('PASS real group-by-team setting (phone 390): Teams and Projects survive either saved preference, collapse/search and Stop all counts agree');
     } finally { await client.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});
