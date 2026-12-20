@@ -12,6 +12,7 @@ const { connect } = require('./agent_view_harness');
 
 const BASE = require('./test_base').BASE;
 const { TOUCH_AREA } = require('./helpers/touch_area');
+const { framesJs } = require('./helpers/wait');
 
 const ONE = [{ id: 'm1', label: 'studio-mac.local', status: 'online', version: '1.4.6', last_seen: new Date().toISOString() }];
 const THREE = [
@@ -203,7 +204,7 @@ const SETTINGS_PRELOAD = `(() => {
         const m2rows = ['solo-m2-id', 'team-m2-id'];
         assert.ok(m2rows.every(id => v.rows.includes(id)), 'm2 agents listed while expanded');
         await ev(`document.querySelector('li.server-group-header[data-server-group="m2"] .server-group-toggle').click(); true`);
-        await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+        await ev(framesJs(2));
         v = await view();
         assert.equal(v.headers.find(h => h.id === 'm2').expanded, 'false', 'aria-expanded=false after collapse');
         assert.equal(await ev(`localStorage.getItem('coral-server-collapsed:m2')`), 'true', 'collapse persisted');
@@ -224,7 +225,7 @@ const SETTINGS_PRELOAD = `(() => {
         assert.equal(v.headers.find(h => h.id === 'm2').expanded, 'false', 'm2 still collapsed after reload');
         assert.ok(m2rows.every(id => !v.rows.includes(id)), 'and its agents still hidden');
         await ev(`document.querySelector('li.server-group-header[data-server-group="m2"] .server-group-toggle').click(); true`);
-        await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+        await ev(framesJs(2));
         assert.equal(await ev(`localStorage.getItem('coral-server-collapsed:m2')`), 'false', 'expand persisted too');
         console.log('   ✓ "3 servers", aggregate status, chips by default, headers incl. (unreachable), collapse + reload persistence, ⋮ details');
 
