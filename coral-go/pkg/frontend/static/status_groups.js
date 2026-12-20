@@ -196,9 +196,14 @@ let arch = []; // the archived agents of the last draw (a team's "done today" ro
  * lay() calls it on every draw; a filter can hide every agent, and then render.js returns before lay(), so it also runs as this module loads
  * and after any change or click (a filter, a box, a chip's remove, Clear). It lives here, in a lazy module, so start JS stays net zero. */
 export function nameButton() {
-    const g = groupBy(), on = BOXES.filter(([k]) => g[k]).map(([, l]) => l).join(', '), f = getListFilters(), n = [f.state, f.board, f.machine].filter(Boolean).length,
-        name = 'Group and filter' + (on || n ? ': ' : '') + [on && 'grouped by ' + on, n && `${n} filter${n === 1 ? '' : 's'} on`].filter(Boolean).join(', ');
-    for (const b of document.querySelectorAll('.sidebar-groupby-btn')) if (b.getAttribute('aria-label') !== name) b.setAttribute('aria-label', name);
+    const g = groupBy(), groups = BOXES.filter(([k]) => g[k]).map(([, l]) => l).join(', ');
+    const f = getListFilters(), n = [f.state, f.board, f.machine].filter(Boolean).length;
+    for (const b of document.querySelectorAll('.sidebar-groupby-btn')) {
+        // Both phone buttons control a filter panel without the desktop grouping choices.
+        const on = b.getAttribute('aria-controls') === 'mobile-display-panel' ? '' : groups;
+        const name = 'Group and filter' + (on || n ? ': ' : '') + [on && 'grouped by ' + on, n && `${n} filter${n === 1 ? '' : 's'} on`].filter(Boolean).join(', ');
+        if (b.getAttribute('aria-label') !== name) b.setAttribute('aria-label', name);
+    }
 }
 for (const t of ['change', 'click']) document.addEventListener(t, () => setTimeout(nameButton)); // after the bar's own handlers have set the filters
 nameButton();
