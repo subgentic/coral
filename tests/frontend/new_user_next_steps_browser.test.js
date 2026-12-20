@@ -114,34 +114,14 @@ const TEAM = `qa-next-steps-${Date.now() % 100000}`;
             n0 = await sn(); check(n0 && !n0.shown, `Pi ${what}: no notice: ${JSON.stringify(n0)}`);
         }
         await ev(`document.getElementById('sn-host').remove(); true`);
-        // (7) recent folders that are gone (#11336 item 9): the browser keeps them when the data folder is wiped; the dialogs drop them, and a person left with none is offered the first folder
+        // (7) recent folders that are gone (#11336 item 9): the browser keeps them when the data folder is wiped; one the person picks is asked about and dropped when gone. Opening a dialog asks
+        // about none (task #28237: the folder-access prompt); the dialogs' side is recent_no_probe_on_open_browser.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         const GONE = '/no-such-folder-for-coral-test', GONE2 = '/another/missing/one';
-        const rc = await ev(`import(${S} + 'browser.js').then(async m => { m.recordRecentDir(${JSON.stringify(GONE2)}); m.recordRecentDir(${JSON.stringify(EXISTS)}); m.recordRecentDir(${JSON.stringify(GONE)}); const before = m.getRecentDirs(); const changed = await m.pruneMissingRecents(); const again = await m.pruneMissingRecents(); const other = await m.pruneMissingRecents('box-b'); return { before, changed, after: m.getRecentDirs(), again, other }; })`);
-        check(rc.changed === true && JSON.stringify(rc.after) === JSON.stringify([EXISTS]), `missing recents are dropped and an existing one kept: ${JSON.stringify(rc)}`);
-        check(rc.again === false && rc.other === false, `nothing more to drop is false, and another server is not asked: ${JSON.stringify([rc.again, rc.other])}`);
-        await ev(`import(${S} + 'browser.js').then(m => { m.recordRecentDir(${JSON.stringify(GONE)}); m.recordRecentDir(${JSON.stringify(EXISTS)}); return true; })`);
-        await installNT(ev); await openNewTeam(ev, waitFor);
-        await waitFor(`!!document.getElementById('btn-browse-team') && document.getElementById('btn-browse-team').getClientRects().length > 0`, 'step 1 with Browse', 8000);
-        await waitFor(`!Object.keys(localStorage).some(k => k.includes('coral-recent-dirs') && localStorage.getItem(k).includes(${JSON.stringify(GONE)}))`, 'the dialog drops the missing recent folder', 8000).catch(() => {});
-        await ev(`document.getElementById('btn-browse-team').click(); true`); // task #24358: the recent folders are in Browse
-        await waitFor(`!document.querySelector('#dir-browser-team .dir-browser-recent[data-dir=${JSON.stringify(GONE)}]') && !!document.querySelector('#dir-browser-team .dir-browser-recent')`, 'the missing folder dropped from the recent folders', 8000).catch(() => {});
-        const tb = await ev(`[...document.querySelectorAll('#dir-browser-team .dir-browser-recent')].map(b => b.dataset.dir)`);
-        check(JSON.stringify(tb) === JSON.stringify([EXISTS]), `New team shows only the recent folder that exists: ${JSON.stringify(tb)}`);
-        const fresh = async recents => { // a returning person: a new page whose browser still holds these recent folders
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await ev(`import(${S} + 'browser.js').then(m => { for (const k of Object.keys(localStorage)) if (k.includes('coral-recent-dirs')) localStorage.removeItem(k); for (const d of ${JSON.stringify(recents)}) m.recordRecentDir(d); return true; })`);
-        };
-        await fresh([GONE]); await installNT(ev); await openNewTeam(ev, waitFor);
-        await waitFor(`/[\\\\/]Coral$/.test(document.getElementById('launch-team-dir').value)`, 'the first folder offered once the stale one is dropped', 8000).catch(() => {});
-        const tf = await ev(`({ value: document.getElementById('launch-team-dir').value, buttons: document.querySelectorAll('#dir-browser-team .dir-browser-recent').length })`);
-        check(/[\\/]Coral$/.test(tf.value) && tf.buttons === 0, `a person left with only a missing folder is offered the Coral parent folder, no buttons: ${JSON.stringify(tf)}`);
-        // the same for New agent's folder step
-        await fresh([EXISTS, GONE]); await installNA(ev); await openNewAgent(ev, waitFor);
-        await waitFor(`!document.querySelector('#launch-dir-recents [data-dir=${JSON.stringify(GONE)}]')`, 'the missing folder dropped from New agent', 8000).catch(() => {});
-        const ab = await ev(`[...document.querySelectorAll('#launch-dir-recents button')].map(b => b.dataset.dir)`);
-        check(JSON.stringify(ab) === JSON.stringify([EXISTS]), `New agent shows only the recent folder that exists: ${JSON.stringify(ab)}`);
+        const rc = await ev(`import(${S} + 'browser.js').then(async m => { m.recordRecentDir(${JSON.stringify(GONE2)}); m.recordRecentDir(${JSON.stringify(EXISTS)}); m.recordRecentDir(${JSON.stringify(GONE)}); const before = m.getRecentDirs(); const told = []; const on = e => told.push(e.detail.dropped); document.addEventListener('recent-dirs-changed', on); const gone = await m.dropRecentIfGone(${JSON.stringify(GONE)}); const kept = await m.dropRecentIfGone(${JSON.stringify(EXISTS)}); const again = await m.dropRecentIfGone(${JSON.stringify(GONE)}); const other = await m.dropRecentIfGone(${JSON.stringify(GONE2)}, 'box-b'); document.removeEventListener('recent-dirs-changed', on); return { before, gone, kept, again, other, told, after: m.getRecentDirs() }; })`);
+        check(rc.gone === true && JSON.stringify(rc.after) === JSON.stringify([EXISTS, GONE2]) && JSON.stringify(rc.told) === JSON.stringify([GONE]), `a picked folder that is gone is dropped, the others kept, and the dialogs told: ${JSON.stringify(rc)}`);
+        check(rc.kept === false && rc.again === false && rc.other === false, `a folder that exists, one no longer listed, and another computer's are not dropped: ${JSON.stringify([rc.kept, rc.again, rc.other])}`);
         // (8) the no-password banner is not left behind the password dialog (#11336, Mobile Beta Tester): hidden while the dialog is open, back when it closes
         for (const [w, mobile] of [[1280, false], [390, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

@@ -7,12 +7,12 @@ const { checkTeamProviders, templateMemberProvider } = await importOnce('./team_
 import { showToast, escapeHtml, escapeAttr, boardNameProblem } from './utils.js';
 import { loadLiveSessions } from './api.js';
 import { state } from './state.js';
-import { recordRecentDir, pruneMissingRecents } from './browser.js';
+import { recordRecentDir } from './browser.js';
 import { onBuilt } from './lazy_dom.js';
 import { teamForm, showTeamWorktree, showTeamDescribe, syncSuggestionExists, trustTicked, resetFolderTrust, scheduleFolderTrust } from './team_form.js';
 import { agentNameForm } from './agent_form.js';
 const { cliPathButton } = await importOnce('./prerequisites.js');
-import { serverFetch, LOCAL_SERVER, isHub } from './server_base.js';
+import { serverFetch, LOCAL_SERVER, isHub, normServer } from './server_base.js';
 import { debounce } from './debounce.js';
 const { launch } = await importOnce('./launch_state.js');
 const { _acfServer, _effectiveServer, _settingsFor } = await importOnce('./launch_models.js');
@@ -517,11 +517,18 @@ function _applyTeamDefaultMode() {
     _updatePermModeDescription(el);
 }
 
+// A Recent folder that was picked and is gone has left the list (browser.js dropRecentIfGone; nothing is listed when the dialog opens, task #28237): redraw, and an empty field gets a new folder (#11336).
+document.addEventListener('recent-dirs-changed', e => {
+    if (e.detail?.server !== normServer(_effectiveServer(launch.server)) || !document.getElementById('launch-team-dir-recents')) return;
+    _renderTeamDirRecents();
+    const f = document.getElementById('launch-team-dir');
+    if (f && !f.value && teamWhereMode() === 'new' && !_settingsFor(_effectiveServer(launch.server)).default_working_dir) useNewFolder();
+});
+
 /** The last three folders as buttons under the folder field (a repeat launch is one click), with the "Recent:" label (#7407). */
 function _renderTeamDirRecents() {
     const box = document.getElementById('launch-team-dir-recents');
     if (!box) return;
-    if (!box._pruned) { box._pruned = true; pruneMissingRecents(_effectiveServer(launch.server)).then(changed => { box._pruned = false; if (!changed) return; _renderTeamDirRecents(); const f = document.getElementById('launch-team-dir'); if (f && !f.value && teamWhereMode() === 'new' && !_settingsFor(_effectiveServer(launch.server)).default_working_dir) useNewFolder(); }).catch(() => { box._pruned = false; }); } // folders that are gone are dropped once per opening (#11336)
     drawRecentFolders(_effectiveServer(launch.server)); // each by name with its path under it (task #24302)
 }
 

@@ -50,23 +50,20 @@ export function recordRecentDir(path, server = LOCAL_SERVER) {
     } catch (_) {}
 }
 
-/** Drop the recent folders that are gone from this computer (#11336 item 9: the browser keeps them when the data folder is wiped, so a person was offered buttons to folders that do not exist).
- *  Only for this computer's own dashboard: there the folder list answers 403 for a folder that does not exist, is not a folder or is a network path, and for nothing else; a server that is
- *  another computer, or Coral Hub, is not asked. A network error or any other answer keeps the folder. Resolves true when the list changed. */
-export async function pruneMissingRecents(server = LOCAL_SERVER) {
-    if (normServer(server) !== LOCAL_SERVER || isCloud()) return false;
-    const dirs = getRecentDirs(server);
-    if (!dirs.length) return false;
-    const gone = new Set();
-    await Promise.all(dirs.map(async d => {
-        try {
-            const r = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(d)}`, { cache: 'no-store' });
-            if (r.status === 403) gone.add(d);
-        } catch { /* cannot ask: keep it */ }
-    }));
-    if (!gone.size) return false;
-    const now = getRecentDirs(server).filter(d => !gone.has(d)); // read again: a launch while we asked may have added one
+/** Drop one recent folder when it is gone from this computer (#11336 item 9: the browser keeps them when the data folder is wiped). Asked only for the folder the person just picked, never for the whole
+ *  list when a dialog opens (task #28237): listing every Recent folder at once read ~/Desktop and other protected folders before anyone clicked, and macOS asked for access several times.
+ *  Only for this computer's own dashboard: there the folder list answers 403 for a folder that does not exist, is not a folder or is a network path, and for nothing else; another computer, or
+ *  Coral Hub, is not asked. A network error or any other answer keeps the folder. When it was dropped, beforeTell runs, the dialogs are told ('recent-dirs-changed'), and it resolves true. */
+export async function dropRecentIfGone(dir, server = LOCAL_SERVER, beforeTell = null) {
+    if (normServer(server) !== LOCAL_SERVER || isCloud() || !dir || !getRecentDirs(server).includes(dir)) return false;
+    try {
+        const r = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(dir)}`, { cache: 'no-store' });
+        if (r.status !== 403) return false;
+    } catch { return false; } // cannot ask: keep it
+    const now = getRecentDirs(server).filter(d => d !== dir); // read again: a launch while we asked may have added one
     try { browserLocal.set(recentDirsKey(server), JSON.stringify(now)); } catch (_) { return false; }
+    beforeTell?.(); // the caller's own field is put right first, so the dialogs redraw from it
+    document.dispatchEvent(new CustomEvent('recent-dirs-changed', { detail: { server: normServer(server), dropped: dir } }));
     return true;
 }
 
@@ -152,6 +149,7 @@ async function toggleReadyBrowser(dirInputId, browserId, listId, pathId) {
     }
 }
 
+/** Lists path in the open picker; resolves true when it was listed and written into the field. */
 export async function loadBrowserEntries(path) {
     const list = document.getElementById(_activeListId);
     const pathDisplay = document.getElementById(_activePathId);
@@ -182,10 +180,12 @@ export async function loadBrowserEntries(path) {
         dirInput.dispatchEvent(new Event('change', { bubbles: true })); // bubbling: the Open folder box's error line is taken away by a delegated listener (#10572)
 
         (await importOnce('./browser_filter.js')).renderEntries(list, data.entries);
+        return true;
     } catch (e) {
         list.innerHTML = '<li class="empty-state">Failed to load</li>';
         console.error(e);
     }
+    return false;
 }
 
 export function browserNavigateTo(name) {
@@ -194,8 +194,9 @@ export function browserNavigateTo(name) {
 }
 
 export function browserSelectRecent(path) {
-    // A recent folder is a choice, not a step on the way: the list closes once it is in the field.
-    loadBrowserEntries(path).then(browserUse);
+    // A recent folder is a choice, not a step on the way: the list closes once it is in the field. One that cannot be listed stays on screen with its error, and is dropped from Recent when it is gone (task #28237).
+    const server = activeServer();
+    loadBrowserEntries(path).then(ok => { if (ok) { browserUse(); return; } dropRecentIfGone(path, server).then(gone => { if (gone) renderRecentDirs(); }); });
 }
 
 /** "Use this folder": the field already holds the folder the list is showing; close the list so what is under it (More options) has the room (#6199). */
@@ -214,9 +215,20 @@ export function browserNavigateUp() {
     }
 }
 
+/** A Recent button was picked: only that folder is asked about (task #28237). When it is gone it leaves Recent, and the field it was put in is emptied if it still holds it, so the dialog offers its own folder. */
+function dropGonePick(input, dir, server) {
+    dropRecentIfGone(dir, server, () => {
+        if (input.value !== dir) return;
+        input.value = '';
+        if (input.dataset.trustChosen === dir) delete input.dataset.trustChosen;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+}
+
 // The folder browser's recent folders and its entries (#3645).
 registerActions({
-    'launch-dir-recent': el => { const d = textOf(el.dataset.dir, 4096), team = el.dataset.team === '1', i = document.getElementById(team ? 'launch-team-dir' : 'launch-dir'); if (d && i) { i.value = d; if (team) i.dataset.trustChosen = d; i.dispatchEvent(new Event('input', { bubbles: true })); if (team) i.dispatchEvent(new Event('change', { bubbles: true })); /* the choice is the trust (task #24302) */ document.getElementById(team ? 'launch-team-next' : 'launch-agent-next')?.focus(); } }, // (a team's folder, #7407)
+    'launch-dir-recent': el => { const d = textOf(el.dataset.dir, 4096), team = el.dataset.team === '1', id = team ? 'launch-team-dir' : 'launch-dir', i = document.getElementById(id); if (d && i) { i.value = d; if (team) i.dataset.trustChosen = d; i.dispatchEvent(new Event('input', { bubbles: true })); if (team) i.dispatchEvent(new Event('change', { bubbles: true })); /* the choice is the trust (task #24302) */ document.getElementById(team ? 'launch-team-next' : 'launch-agent-next')?.focus(); dropGonePick(i, d, normServer(_dirServerResolver ? _dirServerResolver(id) : LOCAL_SERVER)); } }, // (a team's folder, #7407)
     'browser-recent': el => { const d = textOf(el.dataset.dir, 4096); if (d) window.browserSelectRecent(d); },
     'browser-nav': el => { const n = textOf(el.dataset.name, 1024); if (n) window.browserNavigateTo(n); },
 });
