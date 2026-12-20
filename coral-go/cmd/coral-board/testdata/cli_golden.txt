@@ -903,7 +903,7 @@ Subcommands:
                                    --follow-up ID: follow-up work from task ID (including a completed task): takes its goal, reviewers and assignee unless you give your own,
                                    and ID lists it (task show ID, task detail ID, the goal page's "N follow-ups open")
   list [--json] [--all] [--goal ID] [--release vX.Y.Z]  The open tasks and the 20 newest done ones; --all every task, --goal one goal's, --release the tasks planned for or shipped in a release; --json prints them as a JSON array
-  target-release <task-id> <vX.Y.Z|next|none>  Plan a task for a release (Operator or orchestrator); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
+  target-release <task-id> <vX.Y.Z|next|none|inherit>  Plan a task for a release (Operator or orchestrator); inherit clears the task's own value so it follows its goal's release (none means no release at all, even if the goal has one); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
   current [--rules] [--json]         Show your current task; --rules includes team instructions
@@ -963,7 +963,7 @@ Subcommands:
   show <id> [--json]               A goal, its fields, how its tasks stand and the tasks
   brief <goal> [--json]            To brief an agent: the goal's fields, its OPEN tasks only, and every artifact its tasks hold (coral:// links); <goal> is 65, #65, "goal #65" or the goal page's link
   update <id> [--title T] [--outcome T] [--done-when T] [--state proposed|active|blocked] [--driver NAME | --driver ""]
-              [--blocked-on "the reason"]
+              [--blocked-on "the reason"] [--target-release vX.Y.Z|next|none]
                                    A goal that is blocked needs --blocked-on, a plain reason (a goal does not wait on a person: a task or an agent does)
   close <id> --reason "why" (--result <file|coral://artifacts link> | --no-result "why") [--state done|dropped]
                                    Close a goal (done by default); its open tasks are left as they are and counted. --result sends the finished result to the Operator's Needs you
@@ -989,7 +989,7 @@ Subcommands:
                                    --follow-up ID: follow-up work from task ID (including a completed task): takes its goal, reviewers and assignee unless you give your own,
                                    and ID lists it (task show ID, task detail ID, the goal page's "N follow-ups open")
   list [--json] [--all] [--goal ID] [--release vX.Y.Z]  The open tasks and the 20 newest done ones; --all every task, --goal one goal's, --release the tasks planned for or shipped in a release; --json prints them as a JSON array
-  target-release <task-id> <vX.Y.Z|next|none>  Plan a task for a release (Operator or orchestrator); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
+  target-release <task-id> <vX.Y.Z|next|none|inherit>  Plan a task for a release (Operator or orchestrator); inherit clears the task's own value so it follows its goal's release (none means no release at all, even if the goal has one); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
   current [--rules] [--json]         Show your current task; --rules includes team instructions
@@ -1092,7 +1092,7 @@ Subcommands:
   show <id> [--json]               A goal, its fields, how its tasks stand and the tasks
   brief <goal> [--json]            To brief an agent: the goal's fields, its OPEN tasks only, and every artifact its tasks hold (coral:// links); <goal> is 65, #65, "goal #65" or the goal page's link
   update <id> [--title T] [--outcome T] [--done-when T] [--state proposed|active|blocked] [--driver NAME | --driver ""]
-              [--blocked-on "the reason"]
+              [--blocked-on "the reason"] [--target-release vX.Y.Z|next|none]
                                    A goal that is blocked needs --blocked-on, a plain reason (a goal does not wait on a person: a task or an agent does)
   close <id> --reason "why" (--result <file|coral://artifacts link> | --no-result "why") [--state done|dropped]
                                    Close a goal (done by default); its open tasks are left as they are and counted. --result sends the finished result to the Operator's Needs you
@@ -1117,7 +1117,7 @@ Subcommands:
   show <id> [--json]               A goal, its fields, how its tasks stand and the tasks
   brief <goal> [--json]            To brief an agent: the goal's fields, its OPEN tasks only, and every artifact its tasks hold (coral:// links); <goal> is 65, #65, "goal #65" or the goal page's link
   update <id> [--title T] [--outcome T] [--done-when T] [--state proposed|active|blocked] [--driver NAME | --driver ""]
-              [--blocked-on "the reason"]
+              [--blocked-on "the reason"] [--target-release vX.Y.Z|next|none]
                                    A goal that is blocked needs --blocked-on, a plain reason (a goal does not wait on a person: a task or an agent does)
   close <id> --reason "why" (--result <file|coral://artifacts link> | --no-result "why") [--state done|dropped]
                                    Close a goal (done by default); its open tasks are left as they are and counted. --result sends the finished result to the Operator's Needs you
