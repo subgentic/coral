@@ -44,20 +44,21 @@ func TestFrameFieldCensus(t *testing.T) {
 		sort.Strings(out)
 		return out
 	}
-	require.Equal(t, []string{"Agents:[]live.Agent", "Posts:[]live.Post", "Seq:uint64", "V:int"}, names(Frame{}))
-	require.Equal(t, []string{"Chat:[]live.Chat", "Role:string", "Status:string", "Task:string"}, names(Agent{}))
+	require.Equal(t, []string{"Agents:[]live.Agent", "Posts:[]live.Post", "Seq:uint64", "Team:string", "V:int"}, names(Frame{}))
+	require.Equal(t, []string{"Chat:[]live.Chat", "Name:string", "Role:string", "Status:string", "Task:string"}, names(Agent{}))
 	require.Equal(t, []string{"At:int64", "From:string", "Text:string", "W:bool"}, names(Post{}))
 	require.Equal(t, []string{"At:int64", "From:string", "Text:string", "W:bool"}, names(Chat{}))
 }
 
-// Every field of the input is filled with a unique marker: only the public ones may come out, and a real name never does.
+// Every field of the input is filled with a unique marker: only the public ones may come out, and a real name only as the shown agent's own Name field (task #28207).
 func TestNothingButTheNamedFieldsComesOut(t *testing.T) {
 	agents := []AgentFacts{{RealName: "REALNAME-9f3", Role: "pub-role", Status: StatusWorking, TaskTitle: "TITLE-1", Shown: true}}
 	f := Build(Input{Agents: agents, Posts: []PostFacts{post("REALNAME-9f3", "hello there", 1)}}, Options{Seq: 7}, hubScan())
 	raw, err := json.Marshal(f)
 	require.NoError(t, err)
 	s := string(raw)
-	require.NotContains(t, s, "REALNAME-9f3", "the real name is never in a frame")
+	require.Equal(t, 1, strings.Count(s, "REALNAME-9f3"), "the display name is in the frame once, as the agent's name (task #28207), never in a post or a label")
+	require.Equal(t, "REALNAME-9f3", f.Agents[0].Name)
 	require.Contains(t, s, `"v":1`)
 	require.Contains(t, s, `"seq":7`)
 	require.Contains(t, s, "pub-role")
@@ -88,7 +89,7 @@ func TestHiddenAgentsPostsAndRealNamesAreNotShown(t *testing.T) {
 		post("Backend Dev", "Backend Dev finished the page", 5),
 	}}
 	f := Build(in, Options{}, hubScan())
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	for _, bad := range []string{"QA Engineer", "Ada Lovelace", "Backend Dev", "@someone", "@QA", "tests are green"} {
 		require.NotContains(t, string(raw), bad)
 	}
@@ -103,7 +104,7 @@ func TestCorpusIsWithheldAndNeighboursToo(t *testing.T) {
 	}
 	posts[7].Text = "deploy with api_key=" + "sk_live_" + strings.Repeat("a1B2", 6)
 	f := Build(Input{Agents: twoAgents(), Posts: posts}, Options{}, hubScan())
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	require.NotContains(t, string(raw), "sk_live_")
 	shown := 0
 	for _, p := range f.Posts {
@@ -156,7 +157,7 @@ func TestPathsIdsAndControlCharactersAreNotShown(t *testing.T) {
 		post("Backend Dev", strings.Repeat("x", 900), 4),
 	}}
 	f := Build(in, Options{}, hubScan())
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	s := string(raw)
 	require.NotContains(t, s, "coral://")
 	require.NotContains(t, s, "/Users/")
@@ -192,7 +193,7 @@ func TestUnusualCaseCharactersBeforeANameDoNotLeakIt(t *testing.T) {
 		}}
 		require.NotPanics(t, func() {
 			f := Build(in, Options{}, hubScan())
-			raw, _ := json.Marshal(f)
+			raw, _ := json.Marshal(withoutNames(f))
 			low := strings.ToLower(string(raw))
 			for _, bad := range []string{"backend dev", "ada lovelace", "qa engineer"} {
 				require.NotContains(t, low, bad, "pre=%q", pre)
@@ -221,7 +222,7 @@ func TestStatusIsOneOfFourWordsAndRoleIsScanned(t *testing.T) {
 	f := Build(Input{Agents: ag}, Options{}, hubScan())
 	require.Equal(t, "idle", f.Agents[0].Status)
 	require.Equal(t, "Agent 1", f.Agents[0].Role, "a role with a secret is not shown")
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	require.NotContains(t, string(raw), "sk_live_")
 }
 
@@ -229,7 +230,7 @@ func TestStatusIsOneOfFourWordsAndRoleIsScanned(t *testing.T) {
 func TestNamesSplitByWhiteSpaceAreStillNames(t *testing.T) {
 	for _, split := range []string{"Backend  Dev", "Backend\nDev", "Backend Dev", "backend \t dev", "BACKEND DEV"} {
 		f := Build(Input{Agents: twoAgents(), Posts: []PostFacts{post("Ada Lovelace", "thanks "+split+" for it", 1)}}, Options{}, hubScan())
-		raw, _ := json.Marshal(f)
+		raw, _ := json.Marshal(withoutNames(f))
 		require.NotContains(t, strings.ToLower(string(raw)), "dev", "split=%q", split)
 		require.Equal(t, "thanks backend for it", f.Posts[0].Text, "split=%q", split)
 	}

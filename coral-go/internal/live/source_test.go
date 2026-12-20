@@ -45,7 +45,7 @@ func TestEveryTeamAgentIsHandedOverAndOnlyChosenOnesAreShown(t *testing.T) {
 	f := Build(in, Options{}, hubScan())
 	require.Len(t, f.Agents, 2)
 	require.Equal(t, "asleep", f.Agents[1].Status)
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	require.NotContains(t, string(raw), "Gone Two")
 }
 
@@ -57,7 +57,7 @@ func TestPostsByAnArchivedAgentAreWithheldAndItsNameNeverAppears(t *testing.T) {
 	in, err := Gather(context.Background(), src, ViewChoice{Shown: map[string]bool{"s1": true}})
 	require.NoError(t, err)
 	f := Build(in, Options{}, hubScan())
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	require.NotContains(t, string(raw), "Gone Two")
 	require.NotContains(t, string(raw), `"text":"done"`)
 }
@@ -83,7 +83,7 @@ func TestASecretSplitAcrossTwoPostsIsCaught(t *testing.T) {
 	posts[6].Text = first
 	posts[7].Text = second
 	f := Build(Input{Agents: twoAgents(), Posts: posts}, Options{}, hubScan())
-	raw, _ := json.Marshal(f)
+	raw, _ := json.Marshal(withoutNames(f))
 	require.NotContains(t, string(raw), first)
 	require.NotContains(t, string(raw), second)
 }
