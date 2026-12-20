@@ -42,7 +42,7 @@ const { setTheme } = require('./helpers/contrast');
     await ev(`(() => { const f = document.querySelector('${root} .desktop-team-fold[data-team="shop-site"][aria-expanded="false"]'); if (f) f.click(); const s = document.querySelector('${root} .sleeping-summary-row > button[aria-expanded="false"]'); if (s) s.click(); document.activeElement?.blur(); return true; })()`);
    }
    await waitFor(`document.querySelectorAll('${root} .session-group-item').length === 12`, `${width}: every agent is a row (no fold)`);
-   if (!mobile) await waitFor(`!!document.querySelector('${root} .desktop-team-needs-head')`, `${width}: the team's Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands`);
+   await waitFor(`!!document.querySelector('${root} .desktop-team-needs-head')`, `${width}: the team's Needs you group, which comes with the Needs you count (task #27984): the rows move when it lands`);
    const R = n => `[...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === '${n}')`;
    // 1. one mark, four meanings, named
    const marks = await ev(`Object.fromEntries(['Designer','Frontend Dev','QA','Copy Editor'].map(n => { const d = [...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === n).querySelector('.session-dot'); return [n, [d.getAttribute('aria-label'), d.getClientRects().length > 0]]; }))`);
@@ -66,7 +66,8 @@ const { setTheme } = require('./helpers/contrast');
     await waitFor(`(() => { const i = document.getElementById('agent-search-input'), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, `${width}: the whole search hint, and it fits`);
     assert.equal(await ev(`document.getElementById('agent-search-input').getAttribute('aria-label')`), 'Search agents', `${width}: the search box keeps its name`);
    } else { // the phone's box: "Search agents and messages" was cut at 390 (task #22179, it showed "Search"); with Group and filter an icon (task #22208) the whole hint fits
-    await ev(`document.querySelector('[data-on-click="phone-teams-search"]')?.click();true`);
+    await waitFor(`!!document.querySelector('[data-on-click="phone-teams-search"]')`, '390: phone teams search button');
+    await ev(`document.querySelector('[data-on-click="phone-teams-search"]').click();true`);
     await waitFor(`(() => { const i = [...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents and messages' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, '390: the whole search hint, and it fits');
     assert.equal(await ev(`[...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length).getAttribute('aria-label')`), 'Search agents and messages', '390: the search box keeps its name');
     // Return from Search before testing a card's actual hit area, and bring

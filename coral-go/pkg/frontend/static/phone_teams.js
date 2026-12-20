@@ -22,6 +22,7 @@ function refreshAttention() {
         importOnce('./inbox_sidebar.js').then(m => m.refreshTeamNeedsCount(t.key)).then(count => {
             attention.set(t.key, {at: Date.now(), value: count.value || 0, complete: count.complete, firstReviewName: count.firstReviewName});
             syncPhoneTeams();
+            loadedModule('./desktop_teams.js')?.syncDesktopTeams();
         }).catch(() => { attention.set(t.key, {at: Date.now(), value: 0, complete: false}); })
           .finally(() => attentionPending.delete(t.key));
     }
