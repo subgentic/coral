@@ -64,6 +64,7 @@ func TestTasksInheritTheirGoalsRelease(t *testing.T) {
 	// The task list and the filters read the effective release.
 	tasks, err := s.ListTasks(ctx, "team")
 	require.NoError(t, err)
+	require.NoError(t, s.FillTargetReleases(ctx, tasks))
 	by := map[int64]board.Task{}
 	for _, tk := range tasks {
 		by[tk.ID] = tk
@@ -71,6 +72,14 @@ func TestTasksInheritTheirGoalsRelease(t *testing.T) {
 	assert.Equal(t, "v2.2.0", by[inherits].TargetRelease)
 	assert.Equal(t, board.ReleaseGoal, by[inherits].TargetReleaseFrom)
 	assert.Equal(t, board.ReleaseOwn, by[own].TargetReleaseFrom)
+	page, err := s.ListTaskPage(ctx, "team", board.TaskListQuery{Status: board.TaskListAll})
+	require.NoError(t, err)
+	for _, it := range page.Tasks {
+		if it.ID == inherits {
+			assert.Equal(t, "v2.2.0", it.TargetRelease, "the task list item says it too")
+			assert.Equal(t, board.ReleaseGoal, it.TargetReleaseFrom)
+		}
+	}
 	ids, err := s.TaskIDsForRelease(ctx, "team", "v2.2.0")
 	require.NoError(t, err)
 	assert.Equal(t, []int64{inherits}, ids)

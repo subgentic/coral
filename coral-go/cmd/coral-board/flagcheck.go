@@ -105,7 +105,7 @@ func checkKnownFlags(args []string) error {
 		case "add":
 			spec = clihelp.FlagSpec{Values: []string{"--outcome", "--done-when", "--state", "--driver"}, Positional: 1}
 		case "update":
-			spec = clihelp.FlagSpec{Values: []string{"--title", "--outcome", "--done-when", "--state", "--driver", "--blocked-on"}, Positional: 1}
+			spec = clihelp.FlagSpec{Values: []string{"--title", "--outcome", "--done-when", "--state", "--driver", "--blocked-on", "--target-release"}, Positional: 1}
 		case "close":
 			spec = clihelp.FlagSpec{Values: []string{"--reason", "--state", "--result", "--no-result"}, Positional: 1}
 		case "request":
