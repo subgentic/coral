@@ -488,6 +488,8 @@ var knownPathParams = map[string]string{
 	"requestID":    "a goal request the board received, by the board's own number (another board's request is not found): a target; who answers it comes from the caller derivation and the planner check",
 	"category":     "a template category",
 	"kid":          "a paired device addressed by its key id (a public hash, 43 base64url characters): a target; the routes are local only (refuseCloud), so who is acting is the person at this computer, never an id from the path (#19669)",
+	"poolID":       "a task pool of the board addressed by its number (another board's pool is not found): a target; the changing routes are the Orchestrator's or the Operator's (healthAdmin), so who is acting comes from the caller, never from a path (goal #474)",
+	"member":       "a member of the board a pool's membership is changed for, by subscriber id: a target; the route is the Orchestrator's or the Operator's (healthAdmin), so who is acting comes from the caller, never from a path (goal #474)",
 	"subscriberID": "a member of the board whose review setting the Operator changes (#8957): a target; the route is operator-only, so who is acting is the Operator, never a name from the path",
 	"ref":          "an image of the session's own transcript, by the hash of its bytes (the chat's attachment): a target inside the session addressed by {name}",
 	"*":            "the rest of a path: a file inside a workflow run's step, or a remote server's own path (board remotes, the call metrics' remote pattern)",
