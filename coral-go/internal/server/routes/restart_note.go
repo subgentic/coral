@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/board"
 )
@@ -47,20 +48,36 @@ func restartNoteText(name, subscriber string, tasks []board.Task) string {
 		b.WriteString(" You hold no task now: read the board with coral-board read and wait for instructions there.")
 		return b.String()
 	}
-	b.WriteString(" You still hold these tasks; carry on with them (coral-board task show <id> has the details).")
-	for _, t := range tasks {
-		if t.Status == "in_progress" { // already claimed: the prompt's "task claim" would be refused for it (#18150)
-			b.WriteString(" Run coral-board task current first: it shows the task you have in progress, which you do not claim again.")
-			break
+	now := time.Now().UTC()
+	hasUnparked, hasActiveInProgress := false, false
+	for i := range tasks {
+		if isTaskParked(&tasks[i], now) {
+			continue
+		}
+		hasUnparked = true
+		if tasks[i].Status == "in_progress" {
+			hasActiveInProgress = true
 		}
 	}
-	b.WriteString(" Your tasks:")
+	if !hasUnparked {
+		b.WriteString(" Your only held tasks are parked (set aside until unparked); read the board with coral-board read and wait for instructions there. Parked tasks:")
+	} else {
+		b.WriteString(" You still hold these tasks; carry on with them (coral-board task show <id> has the details).")
+		if hasActiveInProgress { // already claimed: the prompt's "task claim" would be refused for it (#18150)
+			b.WriteString(" Run coral-board task current first: it shows the task you have in progress, which you do not claim again.")
+		}
+		b.WriteString(" Your tasks:")
+	}
 	for i, t := range tasks {
 		if i == 5 {
 			fmt.Fprintf(&b, "\n- and %d more (coral-board task list)", len(tasks)-5)
 			break
 		}
-		fmt.Fprintf(&b, "\n- #%d %s (%s)", t.ID, noteLine(t.Title, 100), strings.ReplaceAll(t.Status, "_", " ")) // one clean line: a title is a person's or an agent's text
+		status := strings.ReplaceAll(t.Status, "_", " ")
+		if isTaskParked(&t, now) {
+			status = "parked"
+		}
+		fmt.Fprintf(&b, "\n- #%d %s (%s)", t.ID, noteLine(t.Title, 100), status) // one clean line: a title is a person's or an agent's text
 	}
 	return b.String()
 }

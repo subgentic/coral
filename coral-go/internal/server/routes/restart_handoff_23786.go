@@ -219,7 +219,11 @@ func (h *SessionsHandler) restartStateHandoff(ctx context.Context, p *restartPla
 		byID[t.ID] = t
 	}
 	fill := func(t board.Task) handoffTask {
-		ht := handoffTask{ID: t.ID, Title: t.Title, Status: t.Status}
+		status := t.Status
+		if isTaskParked(&t, now) {
+			status = "parked"
+		}
+		ht := handoffTask{ID: t.ID, Title: t.Title, Status: status}
 		if t.AssignedTo != nil {
 			ht.Owner = *t.AssignedTo
 		}

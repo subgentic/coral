@@ -676,12 +676,13 @@ func (s *Store) FindIdleSubscriber(ctx context.Context, project string, skip fun
 	return nil
 }
 
-// ActiveTaskForSubscriber returns the subscriber's current in-progress task, or nil.
+// ActiveTaskForSubscriber returns the subscriber's current unparked in_progress task (holdsSlotSQL), or nil.
+// A parked task is set aside on purpose (#4175 step 3, #7819, #28325) and does not hold the active slot.
 func (s *Store) ActiveTaskForSubscriber(ctx context.Context, project, subscriberID string) *Task {
 	var task Task
 	err := s.reader().GetContext(ctx, &task,
 		`SELECT `+taskColumnsGoal+`
-		 FROM board_tasks WHERE board_id = ? AND assigned_to = ? AND status = 'in_progress'
+		 FROM board_tasks WHERE board_id = ? AND assigned_to = ? AND `+holdsSlotSQL+`
 		 ORDER BY claimed_at DESC, id DESC LIMIT 1`, project, subscriberID)
 	if err != nil {
 		return nil
