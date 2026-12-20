@@ -115,12 +115,23 @@
 
 /* Use the shared Teams rows with the phone's full agent cards. */
 @media (max-width: 639px) {
-    #mobile-session-list .desktop-team-line { padding: 6px 0 8px 12px; border-bottom: 1px solid var(--border-color); border-radius: 0; user-select: none; }
+    #mobile-agent-list[data-phone-teams] { scrollbar-width: none; }
+    #mobile-session-list.desktop-teams-list {
+        --phone-idle-dot: #98989f;
+        --phone-team-name: #fafafa;
+        padding-inline: 0;
+    }
+    [data-theme="light"] #mobile-session-list.desktop-teams-list { --phone-idle-dot: var(--text-muted); --phone-team-name: var(--text-primary); }
+    #mobile-session-list .desktop-team-row + .desktop-team-row { margin-top: 0; padding-top: 0; }
+    #mobile-session-list .desktop-teams-section { padding-inline: 16px; }
+    #mobile-session-list.desktop-teams-list > .session-group-header { padding-inline: 20px 0 !important; }
+    #mobile-session-list .desktop-team-line { padding: 6px 0 8px 14px; border-bottom: 1px solid var(--border-color); border-radius: 0; user-select: none; }
     #mobile-session-list .desktop-team-line1, #mobile-session-list .desktop-team-tools { gap: 0; }
     #mobile-session-list .desktop-team-tools { width: 88px; }
     #mobile-session-list .desktop-team-head { white-space: normal; align-items: center; }
     #mobile-session-list .desktop-team-toggle { min-height: 44px; align-items: center; }
     #mobile-session-list .desktop-team-toggle strong { overflow-wrap: anywhere; font-size: var(--fs-xl); }
+    #mobile-session-list .desktop-team-row:not(.is-asleep) .desktop-team-toggle strong { font-weight: var(--fw-title); color: var(--phone-team-name); }
     #mobile-session-list .desktop-team-line small { white-space: normal; line-height: var(--lh-label); }
     #mobile-session-list .desktop-team-line :is(.desktop-team-open-page, .desktop-team-fold, .group-kebab-btn) { min-width: 44px; min-height: 44px; opacity: 1; pointer-events: auto; }
     #mobile-session-list .desktop-team-line button > svg { width: var(--fs-xl); height: var(--fs-xl); }
@@ -128,7 +139,8 @@
     #mobile-session-list .desktop-team-agents .status-sub .status-caret { display: block; width: 8px; height: 8px; margin: 0 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
     #mobile-session-list .desktop-team-agents [aria-expanded="true"] .status-caret { transform: rotate(45deg); }
     #mobile-session-list .desktop-team-agents .session-need-line { color: var(--warning-text); overflow-wrap: anywhere; }
-    #mobile-session-list.desktop-teams-list .desktop-team-agents .session-group-item.list-row .session-dot.mk-idle { background: var(--text-muted); border: 3px solid var(--bg-secondary); }
+    #mobile-session-list.desktop-teams-list .desktop-team-agents .session-group-item.list-row .session-dot.mk-idle,
+    #mobile-session-list.desktop-teams-list > .session-group-item.list-row .session-dot.mk-idle { background: var(--phone-idle-dot); border: 3px solid var(--bg-secondary); }
     #mobile-session-list .desktop-team-agents .session-group-item.list-row .session-task-line { overflow-wrap: anywhere; white-space: normal; }
     /* Keep Unpin beside the timestamp so the middle of the card opens chat. */
     #mobile-session-list .desktop-team-agents .session-group-item .row-pin-action { margin-inline-start: auto; }
