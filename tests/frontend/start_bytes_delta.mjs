@@ -108,7 +108,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #28174 (go gate red fix): Orchestrator approved +131 gz start JS (2026-12-19); main 401582 -> 401713 (go1.26.11), start CSS unchanged.
 // Task #28190 (one folder picker): Orchestrator approved +58 gz start JS (2026-12-20); main 401709 -> 401767 (go1.26.11), start CSS unchanged.
 // Task #28182 (create a missing folder): Orchestrator approved +3 gz start JS and +16 gz start CSS (2026-12-20); main 401767 -> 401770 (go1.26.11); start CSS 105576 stays under its accepted 106343.
-export const ACCEPTED_START_APP = 401770;
+// Task #28192 (a sent picture keeps its thumbnail): Orchestrator approved +59 gz start JS over the accepted figure (2026-12-20); main actual 401746 -> 401829 (go1.26.11), start CSS unchanged.
+export const ACCEPTED_START_APP = 401829;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
