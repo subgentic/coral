@@ -130,11 +130,12 @@ export function syncDesktopTeams(rows){
     const keys=new Set(own.map(sessionTeamKey)),solo=own.filter(s=>!sessionTeamKey(s)&&!s.archived);
     const withPins=serverId===undefined||serverId===LOCAL_SERVER;
     const soloHtml=_renderGroups(solo,true,withPins,`<span class="group-chevron group-chevron-deco group-chevron-end" aria-hidden="true">${CHEV_DOWN}</span>`);
-    // Keep the list's current sort until a team order is saved. Only the menu needs team_order.js.
+    // Phone keeps the first drawn order across feed and activity changes (#27626). Desktop follows its current sort until an order is saved.
     const byKey=new Map([...teams].filter(([key])=>keys.has(key)));
     const entries=[...byKey].map(([key,t])=>[key,t.agents]);
-    const ordered=_getGroupOrder().length?_sortGroups(entries):entries;
-    const picked=ordered.length?(AT?AT.pick(ordered):Object.assign(quickPick(ordered),{row:''})):[];
+    const phone=isPhoneLayout();
+    const ordered=phone||_getGroupOrder().length?_sortGroups(entries):entries;
+    const picked=ordered.length?(AT?AT.pick(ordered,{hold:phone}):Object.assign(quickPick(ordered),{row:''})):[];
     return `<li class="desktop-teams-section"><strong>Teams · ${picked.length}</strong></li>${picked.map(([k])=>row(byKey.get(k))).join('')}${picked.row||''}${soloHtml?`<li class="desktop-teams-section desktop-solo-section"><strong>${solo.length?`Projects · ${solo.length}`:'Projects'}</strong></li>`:''}${soloHtml}`;
  };
  const active=rows.filter(s=>!s.archived&&!s.team_archived);
