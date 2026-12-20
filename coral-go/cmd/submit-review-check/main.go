@@ -3,12 +3,26 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"time"
+
+	"github.com/subgentic/coral/internal/gitutil"
 )
+
+// gitIn runs git in dir, each call under a minute.
+func gitIn(dir string) func(args ...string) (string, bool) {
+	return func(args ...string) (string, bool) {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		out, err := gitutil.Command(ctx, dir, args...).Output()
+		return string(out), err == nil
+	}
+}
 
 type hookInput struct {
 	TaskID   int64  `json:"task_id"`
@@ -28,7 +42,12 @@ func main() {
 		fmt.Println("submit-review-check: the hook input on stdin was not understood")
 		os.Exit(1)
 	}
-	problems, deferred := submitTestChecks(in.Worktree, in.Head, in.Base, in.Note, func() string { return in.Title + "\n" + in.Body }, nil)
+	var problems []string
+	if in.Head != "" {
+		problems = append(problems, pushedHeadProblems(in.Head, in.Note, gitIn(in.Worktree))...)
+	}
+	more, deferred := submitTestChecks(in.Worktree, in.Head, in.Base, in.Note, func() string { return in.Title + "\n" + in.Body }, nil)
+	problems = append(problems, more...)
 	if deferred != "" {
 		fmt.Fprintln(os.Stderr, deferred)
 	}
