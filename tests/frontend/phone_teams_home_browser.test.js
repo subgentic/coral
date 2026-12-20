@@ -61,6 +61,15 @@ const {removeBoards}=require('./helpers/board_cleanup');
   await waitFor(team+".textContent.includes('Check release build')",'task title',5000);
   for(const theme of ['dark','light']){
    await require("./helpers/contrast").setTheme(ev,theme);
+   const layout=await ev(`(()=>{
+    const group=${team}, title=group.querySelector('.desktop-team-toggle strong');
+    const card=group.querySelector('.session-group-item').getBoundingClientRect();
+    return {left:card.left,right:innerWidth-card.right,color:getComputedStyle(title).color,
+     heading:parseFloat(getComputedStyle(${list}.querySelector('.desktop-teams-section')).paddingLeft),
+     header:parseFloat(getComputedStyle(group.querySelector('.desktop-team-line')).paddingLeft)};
+   })()`);
+   assert.deepEqual(layout,{left:12,right:12,color:theme==='dark'?'rgb(250, 250, 250)':'rgb(31, 35, 40)',heading:16,header:14},
+    theme+' phone matches the approved card insets, heading and header spacing, and team name colour');
    assert.equal(await ev(team+".querySelector('.session-group-item').dataset.sessionId"),TEAM+'0-id');
    assert.ok(await ev(team+".querySelector('.sleeping-summary-row .status-caret').offsetWidth > 0"),'sleeping fold has a visible chevron');
    assert.ok(await ev(team+".querySelector('.session-avatar').offsetWidth >= 44 && "+team+".innerText.includes('Checking the release notes.')"),'full agent card');

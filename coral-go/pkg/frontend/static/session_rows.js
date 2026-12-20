@@ -11,6 +11,7 @@ import { sessionServer, keyLabel, isCloud } from './server_base.js';
 import { instructionsOffered } from './agent_instructions_offer.js';
 import { redrawLiveList } from './list_hooks.js';
 import { state } from './state.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { skippedOf } from './waiting.js';
 import { modelName, typeName, sessionLevel } from './model_labels.js';
 import { terminalGoneChip } from './terminal_gone.js';
@@ -430,7 +431,8 @@ function rowLinesHtml(s) {
 
 /** The Computer box of Group by (per viewer, off unless chosen; a browser that chose the old 'Group by computer' keeps it); only with 2+ servers. */
  export function isGroupedByServer() {
-    if (serversShown().length < 2) return false;
+    // The phone shows computer names on rows even with saved desktop grouping.
+    if (isPhoneLayout() || serversShown().length < 2) return false;
     try { return (browserLocal.get('coral-group-computer') ?? browserLocal.get('coral-group-by-server')) === 'true'; } catch { return false; }
 }
 

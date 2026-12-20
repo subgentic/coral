@@ -108,9 +108,15 @@
 /* Phone folder menus have a 44px touch target. Centre all controls on the same line. */
 #mobile-session-list.desktop-teams-list > .session-group-header { align-items: center; }
 #mobile-session-list.desktop-teams-list > .session-group-header > :is(.folder-copy-btn, .group-kebab, .group-chevron-end) { align-self: center; }
+#mobile-session-list.desktop-teams-list > .session-group-header > .group-chevron-end { left: 0; padding-left: 0; justify-content: center; }
 @media (max-width: 639px) {
-    #mobile-session-list.desktop-teams-list > .session-group-header > .group-chevron-end { padding-left: 4px; }
+    #mobile-session-list.desktop-teams-list > .session-group-header > .group-chevron-end { margin-right: 0; }
     #mobile-session-list.desktop-teams-list > .session-group-header > .group-chevron-end svg { width: var(--fs-xl); height: var(--fs-xl); }
+}
+
+/* Compact rows have no card inset to absorb the old menu's negative margin. */
+@media (min-width: 601px) {
+    #mobile-session-list .desktop-team-agents .session-name-row .sidebar-kebab-wrapper { margin-right: 0; }
 }
 
 /* In a short landscape viewport, keep the search and New controls on the title row. */

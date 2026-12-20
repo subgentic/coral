@@ -107,7 +107,19 @@ function teamRows(t){
     if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
     else{const inViewVisible=visible.filter(inView),pinnedAsleep=visible.filter(s=>!inView(s));html+=openAsleep.map(renderRow).join('')+(inViewVisible.length?_renderAgentListWithSubgroups(inViewVisible,'',true,t.key):'')+pinnedAsleep.map(renderRow).join('');}
     const group=needsGroup(t,needs,renderNeed),at=html.search(/<li[^>]*class="status-sub/);
-    html=!group?html:at>=0?html.slice(0,at)+group+html.slice(at):group+(html?restHead(t,(html.match(/class="session-group-item/g)||[]).length):'')+html; // the group sits under the orchestrator, closed by the first task heading; a list that draws no heading gets "Others" after it, so its rows do not read as part of the group
+    if(group && at>=0) html=html.slice(0,at)+group+html.slice(at);
+    else if(group){
+        // With no task headings, keep the phone lead and pins above Needs you.
+        // Only the remaining workers belong under Others.
+        const rows=html.split(/(?=<li )/);
+        let firstWorker=0;
+        if(isPhoneLayout() && t.lead && rows[0].includes(`data-session-id="${escapeAttr(t.lead.session_id)}"`)){
+            firstWorker=1;
+            while(rows[firstWorker]?.startsWith('<li data-pinned=')) firstWorker++;
+        }
+        const rest=rows.slice(firstWorker).join('');
+        html=rows.slice(0,firstWorker).join('')+group+(rest?restHead(t,(rest.match(/class="session-group-item/g)||[]).length):'')+rest;
+    }
     return html+asleepFold(foldedAsleep,t)+(m?m.terminalGroup(all,t.key,l=>l.map(renderRow).join(''),t.name):all.filter(s=>s.agent_type==='terminal').map(renderRow).join('')); // terminals last, in their own group (task #27669)
 }
 /** One Tab stop per open team (task #27813, beta H3; the Orchestrator's call): its row holding the focus, else its selected agent, else its first row. The list's one-stop rule (#10579) left the
