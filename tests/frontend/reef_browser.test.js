@@ -5,7 +5,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 const { BASE } = require('./test_base');
 (async () => {
   const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-  const stub = `(()=>{const real=fetch,now=Date.now(),members=[{name:'Orchestrator',role:'Orchestrator',state:'working',context_pct:12},{name:'Builder',role:'Frontend Dev',state:'idle',context_pct:20,state_at_from:{state:'unknown'}},{name:'Watcher',role:'QA Engineer',state:'waiting',state_at_from:{state:'waiting'}}];window.__reefPoll=0;window.__reefFrom=[];window.fetch=(u,o)=>{const p=new URL(String(u),location.href);const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));if(p.pathname==='/api/board/projects'&&location.pathname.includes('/reef/'))return json(['reef-test']);if(p.pathname==='/api/board/reef-test/reef/now')return json({board:'reef-test',now:new Date(now).toISOString(),members});if(p.pathname==='/api/board/reef-test/reef'){window.__reefPoll++;window.__reefFrom.push(p.searchParams.get('from'));const from=Date.parse(p.searchParams.get('from')),live=Date.now()-from<10000;return json({board:'reef-test',from:new Date(from).toISOString(),to:p.searchParams.get('to'),now:new Date().toISOString(),members,truncated:false,events:live?[{id:'wait',t:new Date().toISOString(),kind:'agent.waiting',agent:'Builder'},{id:'new',t:new Date().toISOString(),kind:'agent.launched',agent:'New worker'}]:[{id:'start',t:new Date(from+60000).toISOString(),kind:'agent.working',agent:'Builder'},{id:'sleep',t:new Date(from+120000).toISOString(),kind:'agent.slept',agent:'Builder'},{id:'post',t:new Date(from+180000).toISOString(),kind:'post',agent:'Builder',body:'SECRET MESSAGE MUST NEVER APPEAR'},...Array.from({length:10},(_,i)=>({id:'task'+i,t:new Date(from+100000).toISOString(),kind:'task.added',task:{id:100+i}})),...Array.from({length:6},(_,i)=>({id:'done'+i,t:new Date(from+110000).toISOString(),kind:'task.completed',agent:'Builder',task:{id:100+i}}))]});}return real(u,o);};})();`;
+  const stub = `(()=>{const real=fetch,now=Date.now(),members=[{name:'Orchestrator',role:'Orchestrator',state:'working',context_pct:12},{name:'Builder',role:'Frontend Dev',state:'idle',context_pct:20,state_at_from:{state:'unknown'}},{name:'Watcher',role:'QA Engineer',state:'waiting',state_at_from:{state:'waiting'}},...Array.from({length:9},(_,i)=>({name:'Reef agent '+i,role:'Developer',state:i===2?'working':'idle'}))];window.__reefPoll=0;window.__reefFrom=[];window.fetch=(u,o)=>{const p=new URL(String(u),location.href);const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));if(p.pathname==='/api/board/projects'&&location.pathname.includes('/reef/'))return json(['reef-test']);if(p.pathname==='/api/board/reef-test/reef/now')return json({board:'reef-test',now:new Date(now).toISOString(),members});if(p.pathname==='/api/board/reef-test/reef'){window.__reefPoll++;window.__reefFrom.push(p.searchParams.get('from'));const from=Date.parse(p.searchParams.get('from')),live=Date.now()-from<10000;return json({board:'reef-test',from:new Date(from).toISOString(),to:p.searchParams.get('to'),now:new Date().toISOString(),members,truncated:false,events:live?[{id:'wait',t:new Date().toISOString(),kind:'agent.waiting',agent:'Builder'},{id:'new',t:new Date().toISOString(),kind:'agent.launched',agent:'New worker'}]:[{id:'start',t:new Date(from+60000).toISOString(),kind:'agent.working',agent:'Builder'},{id:'sleep',t:new Date(from+120000).toISOString(),kind:'agent.slept',agent:'Builder'},{id:'post',t:new Date(from+180000).toISOString(),kind:'post',agent:'Builder',body:'SECRET MESSAGE MUST NEVER APPEAR'},...Array.from({length:10},(_,i)=>({id:'task'+i,t:new Date(from+100000).toISOString(),kind:'task.added',task:{id:100+i}})),...Array.from({length:6},(_,i)=>({id:'done'+i,t:new Date(from+110000).toISOString(),kind:'task.completed',agent:'Builder',task:{id:100+i}}))]});}return real(u,o);};})();`;
   // Observe the scheduler in the isolated frame, including visibility changes.
   const trace = `(()=>{
  if(!location.pathname.includes('/reef/'))return;
@@ -13,8 +13,29 @@ const { BASE } = require('./test_base');
  const proto=CanvasRenderingContext2D.prototype,draw=proto.drawImage;
  window.__reefFrames=0;
  proto.drawImage=function(...args){
- if(this.canvas.id==='tank')window.__reefFrames++;
+ if(this.canvas.id==='tank'){
+   const [image,x,y,w,h]=args;
+   if(image.width===this.canvas.width && ++window.__planes===1) window.__view={fish:[],chips:[],fonts:[]};
+   if(image.width===this.canvas.width && window.__planes===4){
+     window.__view.rim=window.__view.fish.length;
+     window.__planes=0;
+   }
+   // The manta uses the same mesh buffer but is wider than the agent sprites.
+   if(image.width===280 && w<(this.canvas.width===390?180:375))
+     window.__view.fish.push({x:x+w/2,y:y+h/2,w,alpha:this.globalAlpha});
+   window.__reefFrames++;
+ }
  return draw.apply(this,args)
+ };
+ window.__planes=0;
+ const rect=proto.roundRect,fill=proto.fillText;
+ proto.roundRect=function(x,y,w,h,...rest){
+   if(this.canvas.id==='tank') window.__view.chips.push({x,y,w,h});
+   return rect.call(this,x,y,w,h,...rest);
+ };
+ proto.fillText=function(...args){
+   if(this.canvas.id==='tank') window.__view.fonts.push(parseFloat(this.font.match(/[0-9.]+px/)[0])*this.canvas.clientWidth/this.canvas.width);
+   return fill.apply(this,args);
  };
  const cancel=window.cancelAnimationFrame.bind(window); // raf-ok: record cancellation by the page under test
  window.__cancelled=0;
@@ -24,6 +45,21 @@ const { BASE } = require('./test_base');
  document.dispatchEvent(new Event('visibilitychange'));
  };
  })();`;
+  function checkDepth({fish,chips,fonts,rim},width){
+    assert.equal(fish.length,12,'all agents visible');
+    assert.ok(new Set(fish.map(f=>Math.round(f.alpha*10))).size>=3,'at least three depths by water haze');
+    assert.ok(new Set(fish.map(f=>Math.round(f.y/10))).size>=7,'spread vertically');
+    assert.ok(fish.at(-1).w>fish[0].w*1.4,'nearer agents look larger');
+    assert.ok(fish.every((f,i)=>!i||f.alpha>=fish[i-1].alpha&&f.w>=fish[i-1].w),'ordered from small and hazy to large and clear');
+    assert.ok(rim>0&&rim<fish.length,'foreground coral splits far and near agents');
+    assert.equal(chips.length,fish.length);
+    assert.equal(fonts.length,fish.length);
+    assert.ok(fonts.every(size=>size>=11),'legible in CSS pixels');
+    for(const [i,a] of chips.entries()){
+      assert.ok(a.x>=0&&a.x+a.w<=width&&a.y>=0&&a.y+a.h<=(width===390?650:676),'chip in bounds');
+      for(const b of chips.slice(0,i))assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,'chips do not overlap');
+    }
+  }
   const D = "(document.querySelector('#reef-view iframe')?.contentDocument)";
   const W = "(document.querySelector('#reef-view iframe')?.contentWindow)";
   try {
@@ -67,6 +103,7 @@ const { BASE } = require('./test_base');
         'Frontend Dev uses builder pattern',
       );
       assert.equal(await ev(`${D}.querySelector('#tank').width`), width, 'responsive canvas');
+      checkDepth(await ev(`${W}.__view`),width);
       assert.equal(
         await ev(`${D}.documentElement.scrollWidth<=${D}.documentElement.clientWidth`),
         true,
@@ -224,6 +261,7 @@ const { BASE } = require('./test_base');
     );
     const still = await ev(`${W}.__reefFrames`);
     assert.ok(still > 0, 'still scene painted');
+    checkDepth(await ev(`${W}.__view`),390);
     await ev(framesJs(8, 1000));
     assert.equal(await ev(`${W}.__reefFrames`), still, 'reduced motion has no continuous paints');
     assert.equal(await ev(`${D}.getElementById('motion').hidden`), true);
