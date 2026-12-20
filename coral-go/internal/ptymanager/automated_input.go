@@ -95,10 +95,11 @@ type ScreenReader interface {
 // typedMemo is the last text Coral typed to a session, squeezed, and whether it went as a paste: what an input box holding exactly
 // that is taken to be Coral's own.
 type typedMemo struct {
-	text  string
-	paste bool
-	at    time.Time // when Coral typed it: a paste placeholder is Coral's own only for a short while after
-	blind bool      // it went to an agent whose box Coral cannot read: nothing says it was taken (#11165)
+	text        string
+	paste       bool
+	at          time.Time // when Coral typed it: a paste placeholder is Coral's own only for a short while after
+	submittedAt time.Time // when Coral finished writing Enter: leftoverSettle counts from here, not from before submitGap (#28196)
+	blind       bool      // it went to an agent whose box Coral cannot read: nothing says it was taken (#11165)
 }
 
 type inputGate struct {
@@ -132,6 +133,17 @@ func (g *inputGate) noteTyped(name, text string, paste bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.lastTyped[name] = typedMemo{text: squeeze(text), paste: paste, at: g.now()}
+}
+
+// noteSubmitted stamps when Enter actually finished writing for the last text typed to name,
+// so leftoverSettle waits from after Enter rather than from before lineSubmitDelay/promptSubmitDelay (#28196).
+func (g *inputGate) noteSubmitted(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if m, ok := g.lastTyped[name]; ok {
+		m.submittedAt = g.now()
+		g.lastTyped[name] = m
+	}
 }
 
 // markBlind notes that the text just typed to name went to a box that cannot be read.

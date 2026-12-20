@@ -71,6 +71,13 @@ func automatedInputBlocked(ctx context.Context, term any, name, agentType, sessi
 		return true
 	}
 	exited, fg := ptymanager.AgentExited(ctx, term, name, agentType, sessionID)
+	if exited && ptymanager.NoticeWaitingForLaunch(ctx, term, name, agentType, sessionID) {
+		// A freshly launched team's shell may still be starting the CLI when the first task notice arrives (#28196): wait for the adoption watch instead of declaring the CLI exited.
+		if blocked, _ := ptymanager.NoticeBlockedWait(ctx, term, name, agentType, sessionID, what); blocked {
+			return true
+		}
+		exited, fg = ptymanager.AgentExited(ctx, term, name, agentType, sessionID)
+	}
 	if !exited {
 		exitLogged.Delete(key)
 		// The agent has not exited, but the foreground of its terminal may not be the agent either (a shell or program a person started): notices go only to the recorded agent process (#389).

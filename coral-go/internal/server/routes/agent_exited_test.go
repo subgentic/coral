@@ -164,6 +164,41 @@ func TestWakeLeavesARunningAgentAlone(t *testing.T) {
 	assert.Empty(t, term.sentTo(name+".0"), "nothing typed into a running agent")
 }
 
+// adoptingFGTerminal models a freshly launched PTY whose shell is still starting the CLI:
+// for the first waitChecks checks AgentShellIdle sees /bin/sh while AgentNoticeTarget reports wait=true,
+// then the CLI starts (node) and AgentNoticeTarget reports ok=true.
+type adoptingFGTerminal struct {
+	*fgSessionTerminal
+	mu         sync.Mutex
+	waitChecks int
+	calls      int
+}
+
+func (a *adoptingFGTerminal) AgentNoticeTarget(_ context.Context, name, _, _ string) (ok, wait bool, why string, known bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.calls++
+	if a.calls <= a.waitChecks {
+		return false, true, "starting", true
+	}
+	a.setFG(name, "node")
+	return true, false, "", true
+}
+
+// #28196: a task-claim notice arriving moments after Launch Team while /bin/sh is still starting the CLI
+// must wait for launch adoption instead of failing immediately with errAgentExited.
+func TestBoardSendAutomatedWaitsWhileFreshLaunchShellIsAdopting(t *testing.T) {
+	term := &adoptingFGTerminal{fgSessionTerminal: newFGTerminal(newMockTerminal()), waitChecks: 2}
+	ctx := context.Background()
+	name := naming.SessionName("claude", exitedTestSID)
+	h := noticeBoard(t, term, name)
+	term.addSession(name, "/tmp/test")
+	term.setFG(name, "/bin/sh")
+
+	require.NoError(t, h.sendAutomated(ctx, "team", name, "Run 'coral-board task claim 1'"))
+	assert.Equal(t, []string{"Run 'coral-board task claim 1'"}, term.sentTo(name), "claim notice waits for adoption and delivers once the CLI starts")
+}
+
 func httptestServer(t *testing.T, h http.Handler) string {
 	t.Helper()
 	srv := httptest.NewServer(h)

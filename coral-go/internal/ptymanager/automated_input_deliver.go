@@ -84,10 +84,10 @@ func DeliverAutomated(ctx context.Context, in AutomatedInput) (Delivery, error) 
 		}
 	}
 	if v.leftover {
-		// A second send arriving right behind Coral's previous one (e.g. a new team's goal notice followed immediately by its task-claim notice) can read the pane before the CLI finishes taking the previous Enter and redrawing an empty box (#28177). Wait up to leftoverSettle from the previous send before declaring its Enter lost and pressing a second Enter.
-		if memo, ok := gate.typedFor(in.Name); ok && !memo.at.IsZero() {
+		// A second send arriving right behind Coral's previous one (e.g. a new team's goal notice followed immediately by its task-claim notice) can read the pane before the CLI finishes taking the previous Enter and redrawing an empty box (#28177, #28196). Wait up to leftoverSettle from when Enter was actually sent (not before submitGap slept) before declaring its Enter lost and pressing a second Enter.
+		if memo, ok := gate.typedFor(in.Name); ok && !memo.submittedAt.IsZero() {
 			w := waits()
-			if rem := w.leftoverSettle - gate.now().Sub(memo.at); rem > 0 {
+			if rem := w.leftoverSettle - gate.now().Sub(memo.submittedAt); rem > 0 {
 				if rem > w.leftoverSettle {
 					rem = w.leftoverSettle
 				}
@@ -358,6 +358,9 @@ func (g *inputGate) typeNow(ctx context.Context, in AutomatedInput) (enterWithhe
 	if !paste {
 		g.noteTyped(in.Name, in.Text, false)
 		err = in.Send(pctx)
+	}
+	if err == nil {
+		g.noteSubmitted(in.Name)
 	}
 	forgetLookShot(in.Name)
 	if errors.Is(err, tmux.ErrEnterWithheld) {
