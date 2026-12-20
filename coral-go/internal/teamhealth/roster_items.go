@@ -24,6 +24,10 @@ func RosterItems(r *Roster, rules Rules) []Item {
 		out = append(out, l)
 	}
 	for _, b := range r.Blocked {
+		if b.NetworkError { // task #28368: agy stopped on its network-error banner
+			out = append(out, Item{Rank: 5, Key: "blocked|network|" + b.Name, State: "shown", Text: b.Name + " is stopped: Antigravity shows \"There was a network issue connecting to the server\" on its terminal, so it does no work and looks idle. Check the network, then tell it to try again (coral-board peek \"" + b.Name + "\" shows its screen)."})
+			continue
+		}
 		if b.Vendor != "" && !b.ModelRefused {
 			continue
 		}
@@ -71,7 +75,7 @@ func RosterItems(r *Roster, rules Rules) []Item {
 		out = append(out, Item{Age: q.Silent, Key: fmt.Sprintf("requeued|%s|%d", q.Agent, q.Task), State: "shown", Text: fmt.Sprintf("%s's #%d had no activity for %s while %s was away: it went back to pending, still %s's. Reassign it (coral-board task reassign %d --to \"Name\") if %s will not be back soon.", q.Agent, q.Task, age(q.Silent), q.Agent, q.Agent, q.Task, q.Agent)})
 	}
 	for _, st := range r.Stalled {
-		out = append(out, Item{Age: st.Silent, Key: fmt.Sprintf("stalled|%s|%d", st.Agent, st.Task), State: "shown", Text: fmt.Sprintf("%s's #%d is in progress with no activity and no wait-on for %s: stalled, not working. Ask %s what is holding it; if it waits on someone, it should say so with coral-board task wait-on.", st.Agent, st.Task, age(st.Silent), st.Agent)})
+		out = append(out, Item{Age: st.Silent, Key: fmt.Sprintf("stalled|%s|%d", st.Agent, st.Task), State: "shown", Text: fmt.Sprintf("%s's #%d is in progress with no activity and no wait-on for %s: stalled, not working. Ask %s what is holding it; if it waits on someone, it should say so with coral-board task wait-on.%s", st.Agent, st.Task, age(st.Silent), st.Agent, TerminalTail(st.Tail))})
 	}
 	for _, ni := range r.NameIssues {
 		if ni.Edge {
@@ -101,7 +105,7 @@ func usageLimitHealthItems(entries []BlockedEntry) []Item {
 	}
 	groups := map[string]*group{}
 	for _, b := range entries {
-		if b.ModelRefused || b.Vendor == "" {
+		if b.ModelRefused || b.NetworkError || b.Vendor == "" {
 			continue
 		}
 		vendor := map[string]string{"claude": "Claude", "codex": "Codex", "agy": "Antigravity", "antigravity": "Antigravity", "gemini": "Antigravity"}[b.Vendor]
