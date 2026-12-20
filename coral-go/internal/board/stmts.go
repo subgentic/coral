@@ -27,7 +27,7 @@ const (
 	// the catch-up's check for new messages, CheckUnread's count from the index, and, on the write pool, the catch-up's
 	// own statements.
 	sqlNewestMessageID = "SELECT COALESCE(MAX(id), 0) FROM board_messages"
-	sqlMentionCount    = `SELECT content FROM board_messages WHERE subscriber_id != ? AND subscriber_id NOT IN ('Coral Task Queue') AND ` +
+	sqlMentionCount    = `SELECT content FROM board_messages WHERE subscriber_id != ? AND subscriber_id NOT IN ('Coral Task Queue') AND COALESCE(skip_notify, 0) = 0 AND ` +
 		mentionIndexClauseNoAlias + ` AND project = ? AND id > ? AND id <= ?`
 	sqlMentionChunk   = "SELECT id, content FROM board_messages WHERE id > ? ORDER BY id ASC LIMIT ?"
 	sqlMentionInsert  = "INSERT OR IGNORE INTO board_message_mentions (token, message_id) VALUES (?, ?)"

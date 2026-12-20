@@ -110,6 +110,10 @@ func (s *Store) insertMessage(ctx context.Context, project, subscriberID, conten
 	if NoAnswerFrom(ctx) {
 		noAnswer = 1
 	}
+	skipNotify := 0
+	if system && SkipNotifyFrom(ctx) {
+		skipNotify = 1
+	}
 	var viaLink, viaUser *string // the Hub link and person behind a tunneled post, from the context's stamp (#20387)
 	if v, ok := ActionViaFrom(ctx); ok && v.LinkID != "" {
 		viaLink = &v.LinkID
@@ -118,14 +122,14 @@ func (s *Store) insertMessage(ctx context.Context, project, subscriberID, conten
 		}
 	}
 	result, err := s.execEnsuringBoard(ctx, project,
-		"INSERT INTO board_messages (project, session_id, subscriber_id, content, target_group_id, created_at, origin, hub_user, is_system, task_id, no_answer, via_link, via_hub_user) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		project, subscriberID, subscriberID, content, targetGroupID, now, originVal, hubUserVal, system, taskID, noAnswer, viaLink, viaUser)
+		"INSERT INTO board_messages (project, session_id, subscriber_id, content, target_group_id, created_at, origin, hub_user, is_system, skip_notify, task_id, no_answer, via_link, via_hub_user) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		project, subscriberID, subscriberID, content, targetGroupID, now, originVal, hubUserVal, system, skipNotify, taskID, noAnswer, viaLink, viaUser)
 	if err != nil {
 		return nil, err
 	}
 	s.NoteMessagesChanged(project) // the live feed's board_msgs_rev: an open Board panel reads now (task #25540)
 	id, _ := result.LastInsertId()
-	msg := &Message{ID: id, Project: project, SubscriberID: subscriberID, Content: content, CreatedAt: now, Origin: originVal, HubUser: hubUserVal, ViaLink: viaLink, ViaHubUser: viaUser, IsSystem: system, TaskID: taskID}
+	msg := &Message{ID: id, Project: project, SubscriberID: subscriberID, Content: content, CreatedAt: now, Origin: originVal, HubUser: hubUserVal, ViaLink: viaLink, ViaHubUser: viaUser, IsSystem: system, SkipNotify: skipNotify == 1, TaskID: taskID}
 	if targetGroupID != nil {
 		msg.TargetGroupID = targetGroupID
 	}
@@ -223,7 +227,7 @@ func (s *Store) selectRead(ctx context.Context, project string, rule *readRule, 
 		notices, nargs = noticeReachFilter("m.subscriber_id", "m.content", rule.subscriberID, rule.jobTitle)
 	}
 	err = s.reader().SelectContext(ctx, &messages,
-		`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.task_id, m.created_at,
+		`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.skip_notify, m.task_id, m.created_at,
 		        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title
 		 FROM board_messages m
 		 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
@@ -504,7 +508,7 @@ func (s *Store) ListMessages(ctx context.Context, project string, limit, offset 
 // listMessagesSelect is the dashboard message row; callers append the WHERE.
 const listMessagesSelect = `SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
 	        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-	        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
+	        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.skip_notify, m.task_id
 	 FROM board_messages m
 	 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id`
 

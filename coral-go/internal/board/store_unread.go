@@ -60,7 +60,7 @@ func (s *Store) countReviewNotices(ctx context.Context, project, subscriberID st
 	cond, cargs := reviewNoticeCond("content", subscriberID)
 	args := append([]any{project, lastReadID}, cargs...)
 	var n int
-	err := s.reader().GetContext(ctx, &n, `SELECT COUNT(*) FROM board_messages WHERE project = ? AND id > ? AND subscriber_id = 'Coral Task Queue' AND `+cond, args...)
+	err := s.reader().GetContext(ctx, &n, `SELECT COUNT(*) FROM board_messages WHERE project = ? AND id > ? AND subscriber_id = 'Coral Task Queue' AND COALESCE(skip_notify, 0) = 0 AND `+cond, args...)
 	return n, err
 }
 
@@ -90,8 +90,9 @@ func (s *Store) CheckUnread(ctx context.Context, project, subscriberID string) (
 		return 0, nil
 	}
 
-	// System senders post audit messages that should not trigger notifications
-	systemFilter := " AND subscriber_id NOT IN ('Coral Task Queue')"
+	// System senders post audit messages that should not trigger notifications;
+	// internal skip_notify system posts also stay out of the unread wakeup queue (task #28339).
+	systemFilter := " AND subscriber_id NOT IN ('Coral Task Queue') AND COALESCE(skip_notify, 0) = 0"
 
 	// What is counted is what the member's next plain read returns (ReadMessages), so it is nudged only when there is something to read: an orchestrator's read returns every unread message, any
 	// other member's the ones that tag it, whatever its mode says it receives (the operator, #7757: "prevent notifications when there is nothing to read").
@@ -103,7 +104,7 @@ func (s *Store) CheckUnread(ctx context.Context, project, subscriberID string) (
 		qargs := append([]any{project, sub.LastReadID, subscriberID}, fargs...)
 		qargs = append(qargs, "@"+sub.JobTitle)
 		err := s.reader().GetContext(ctx, &count,
-			`SELECT COUNT(*) FROM board_messages WHERE project = ? AND id > ? AND subscriber_id != ?`+filter+
+			`SELECT COUNT(*) FROM board_messages WHERE project = ? AND id > ? AND subscriber_id != ? AND COALESCE(skip_notify, 0) = 0`+filter+
 				` AND (subscriber_id != '`+CoralSender+`' OR instr(content, ?) > 0)`, qargs...)
 		return count, err
 	}
@@ -154,10 +155,10 @@ func (s *Store) LatestUnreadMessageID(ctx context.Context, project, subscriberID
 		return 0, nil
 	}
 	args := []interface{}{project, sub.LastReadID, subscriberID}
-	where := "m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue'"
+	where := "m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND COALESCE(m.skip_notify, 0) = 0"
 	if isOrchestrator(subscriberID, sub.JobTitle, sub.CanPeek) { // its plain read returns the review notice that names it, so that notice is a latest message too (#14104)
 		filter, fargs := orchestratorQueueFilter("m.subscriber_id", "m.content", subscriberID)
-		where = "m.project=? AND m.id>? AND m.subscriber_id!=?" + filter
+		where = "m.project=? AND m.id>? AND m.subscriber_id!=? AND COALESCE(m.skip_notify, 0) = 0" + filter
 		args = append(args, fargs...)
 		nf, nargs := noticeReachFilter("m.subscriber_id", "m.content", subscriberID, sub.JobTitle)
 		where += nf
@@ -211,7 +212,7 @@ func (s *Store) hasUnreadMention(ctx context.Context, project, subscriberID, ext
 	}
 	from := max(sub.LastReadID, s.unreadFloor(ctx, project)) // within the unread window (#3875)
 	id, err := s.confirmedMention(ctx, project, subscriberID, sub.JobTitle,
-		"m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue'"+extraWhere,
+		"m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND COALESCE(m.skip_notify, 0) = 0"+extraWhere,
 		[]interface{}{project, from, subscriberID}, from, false)
 	return id > 0, err
 }
@@ -232,7 +233,7 @@ func unreadSenderWhere(excludeSender bool) string {
 	if excludeSender {
 		senderClause = "m.subscriber_id!=?"
 	}
-	return "m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND " + senderClause
+	return "m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND COALESCE(m.skip_notify, 0) = 0 AND " + senderClause
 }
 
 func (s *Store) hasUnreadSenderMessage(ctx context.Context, project, subscriberID, sender string, excludeSender bool) (bool, error) {
@@ -441,7 +442,7 @@ func (s *Store) countProjectUnread(ctx context.Context, project string, projectS
 			var n int
 			nf, nargs := noticeReachFilter("subscriber_id", "content", sub.SubscriberID, sub.JobTitle)
 			if err := s.reader().GetContext(ctx, &n,
-				"SELECT COUNT(*) FROM board_messages WHERE project = ? AND id > ? AND id <= ? AND subscriber_id != ? AND subscriber_id != 'Coral Task Queue'"+nf,
+				"SELECT COUNT(*) FROM board_messages WHERE project = ? AND id > ? AND id <= ? AND subscriber_id != ? AND subscriber_id != 'Coral Task Queue' AND COALESCE(skip_notify, 0) = 0"+nf,
 				append([]any{project, sub.start, hi, sub.SubscriberID}, nargs...)...); err != nil {
 				return 0, err
 			}
@@ -474,7 +475,7 @@ func (s *Store) streamUnread(ctx context.Context, project string, streamed []*un
 	numbered := s.numberedNamesCached(ctx, project)
 	// Stream messages instead of retaining every unread body in memory.
 	rows, err := s.reader().QueryxContext(ctx,
-		"SELECT id, subscriber_id, content FROM board_messages WHERE project = ? AND id > ? AND id <= ? AND subscriber_id != 'Coral Task Queue' ORDER BY id",
+		"SELECT id, subscriber_id, content FROM board_messages WHERE project = ? AND id > ? AND id <= ? AND subscriber_id != 'Coral Task Queue' AND COALESCE(skip_notify, 0) = 0 ORDER BY id",
 		project, minStart, hi)
 	if err != nil {
 		return err
@@ -595,7 +596,7 @@ func (s *Store) PeekCounted(ctx context.Context, project, subscriberID string, l
 	everything := sub.ReceiveMode == "all" && isOrchestrator(subscriberID, sub.JobTitle, sub.CanPeek) // CheckUnread's first branch: every message from others
 	rule := &readRule{subscriberID: subscriberID, jobTitle: sub.JobTitle, lastReadID: sub.LastReadID, tagged: !everything, hideNotices: true}
 	counted := func(m Message) bool {
-		if m.SubscriberID == "Coral Task Queue" {
+		if m.SkipNotify || m.SubscriberID == "Coral Task Queue" {
 			return false
 		}
 		return !everything || m.SubscriberID != CoralSender || strings.Contains(m.Content, "@"+sub.JobTitle) // Coral's own notice counts only for the agent it names

@@ -155,6 +155,10 @@ type Message struct {
 	// health monitor), never inferred from the sender's name (#3387). The chat
 	// collapses these (#3343).
 	IsSystem bool `db:"is_system" json:"is_system"`
+	// SkipNotify is set by internal subsystems only (for system posts, task #28339):
+	// the message stays visible in board history/UI and the next read, while skipping
+	// the unread-wakeup queue.
+	SkipNotify bool `db:"skip_notify" json:"skip_notify,omitempty"`
 	// TaskID is the task this message replies to (POST .../tasks/{id}/reply, #5463): set by the server only, absent for every other message.
 	TaskID *int64 `db:"task_id" json:"task_id,omitempty"`
 	// Ask: this message is a question (post --ask, asks.go) and who has not answered it; ReplyTo: the message this one answers (post --reply-to). Filled where messages are read, never stored on the row.
