@@ -10,18 +10,6 @@ import { registerActions } from './actions.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { agentRowMark, inView } from './session_rows.js';
 
-// The phone chat header and roster use the same count rules as the list.
-let teamActivity, teamActivityText, activityLoading = false, activityFailed = false;
-function activityReady() {
-    const activity = loadedModule('./team_activity.js');
-    if (activity) { ({teamActivity, teamActivityText} = activity); return true; }
-    if (!activityLoading && !activityFailed) {
-        activityLoading = true;
-        importOnce('./team_activity.js').then(() => { activityLoading = false; syncPhoneTeams(); }, () => { activityLoading = false; activityFailed = true; syncPhoneTeams(); });
-    }
-    return false;
-}
-
 const phone = () => window.matchMedia('(max-width: 639px)').matches;
 const esc = escapeHtml;
 let currentTeam = null;
@@ -56,6 +44,9 @@ const leadOf = (agents, all) =>
     || all.find(orchFlag);
 const isLead = (t, s) => sameSession(t?.lead, s);
 function collect() {
+    // The shared list owns the import and its Retry button. A second loader here
+    // would automatically retry a failure before the person sees it.
+    const {teamActivity} = loadedModule('./team_activity.js') || {};
     teams.clear();
     for (const s of state.liveSessions || []) {
         if (s.archived || s.team_archived || (s.agent_type === 'terminal' && s.sleeping)) continue; // a terminal whose shell is gone is not listed or counted (task #27669)
@@ -75,7 +66,7 @@ function collect() {
         t.firstReviewName = attention.get(t.key)?.firstReviewName || '';
     }
 }
-const pulse = t => teamActivityText ? teamActivityText(t, t.needs, true) : 'Loading counts…';
+const pulse = t => loadedModule('./team_activity.js')?.teamActivityText(t, t.needs, true) ?? 'Loading counts…';
 const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
 const leadFirst = (t, list) => [...list.filter(s => isLead(t, s)), ...list.filter(s => !isLead(t, s))];
@@ -104,7 +95,6 @@ export function syncPhoneTeams() {
         syncPhoneTeamHeader(null);return;
     }
     host.setAttribute('data-phone-teams', 'teams');
-    activityReady();
     collect();
     if (teams.size && host.getClientRects().length) refreshAttention();
     const bar = host.querySelector('.phone-bar');
