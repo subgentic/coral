@@ -157,7 +157,7 @@ export async function loadBrowserEntries(path) {
     const pathDisplay = document.getElementById(_activePathId);
     list.innerHTML = '<li class="empty-state">Loading...</li>';
 
-    const server = activeServer();
+    const server = activeServer(), panel = document.getElementById(_activeBrowserId);
     // Coral Hub with no machine connected has no folders to browse: say what to do, not "Failed to load".
     if (machineBlock()) { list.innerHTML = `<li class="empty-state">${machineBlock()}</li>`; return; }
     try {
@@ -166,6 +166,8 @@ export async function loadBrowserEntries(path) {
         // The input may have been re-pointed at another server while we waited;
         // never write a path from one server into a field now owned by another.
         if (server !== activeServer()) return;
+        // Cancel or Escape closed the window while the list was loading: the field already holds what it had when Browse opened, so a late answer does not write it again (task #28190).
+        if (panel && panel.style.display === 'none') return;
 
         if (data.error) {
             list.innerHTML = `<li class="empty-state">${escapeHtml(data.error)}</li>`;

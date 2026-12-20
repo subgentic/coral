@@ -61,7 +61,7 @@ export function show(server) { // server: the computer whose server menu offered
     syncOpenFolderServer();
     attachDialogFocus(modal);
     modal.style.display = 'flex'; // display-ok: a modal is shown by its inline display
-    if (input) requestAnimationFrame(() => { input.focus(); input.select(); });
+    if (input) requestAnimationFrame(() => { if (browser && browser.style.display !== 'none') return; input.focus(); input.select(); }); // Browse pressed first: focus stays in the Choose a folder window (task #28190)
 }
 
 /** The folder just added is open in the list with its menu showing, so the next click is Add Agent or Add Terminal (#10077: the row used to appear closed, with its actions behind a hover). */

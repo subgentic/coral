@@ -79,6 +79,7 @@ export function folderWindow(panel, input, opts = {}) {
     new MutationObserver(() => { // what browser.js and browser_filter.js add: Recent goes into the side column, the filter into the toolbar; Recent paths say ~
         const r = panel.querySelector(':scope > .dir-browser-recents'); if (r) side.prepend(r);
         const f = panel.querySelector(':scope > .dir-browser-search'); if (f) bar.append(f);
+        if (f && wasOpen) focusIn(); // the Filter field comes in after the window opens (browser_filter.js mounts it)
         const home = opts.hideHome ? homeOf(input) : '';
         for (const e of panel.querySelectorAll('.dir-browser-recent')) {
             if (!e.dataset.dir) continue; // a row with nothing to pick is left alone
@@ -91,12 +92,19 @@ export function folderWindow(panel, input, opts = {}) {
         markCurrent();
     }).observe(panel, { childList: true, subtree: true });
     let wasOpen = false;
+    // Focus goes into the window when it opens: the Filter field (or the crumb until it is there). Escape and Tab then work in the window, not in the dialog behind it (task #28190, UI Accessibility).
+    const focusIn = () => {
+        if (panel.style.display === 'none') return;
+        const f = bar.querySelector('.dir-browser-search'), a = document.activeElement;
+        if (f && (!panel.contains(a) || a === crumb)) f.focus({ preventScroll: true });
+        else if (!f && !panel.contains(a)) crumb.focus({ preventScroll: true });
+    };
     new MutationObserver(() => { // open: the window over the dimmed dialog, the mock's frame (92% x 90% of a 680 x 540 dialog, 96% x 90% of a 640 high sheet on a phone), centred
         const open = panel.style.display !== 'none'; if (!open) { wasOpen = false; return; }
         const mc = modalContent(); if (mc && panel.parentElement !== mc) mc.append(panel);
         const vw = window.innerWidth, vh = window.innerHeight, phone = vw < 600, w = phone ? vw * .96 : Math.min(626, vw - 16), h = Math.min(phone ? 576 : 486, vh - 32);
         panel.style.setProperty('--bw-x', `${(vw - w) / 2}px`); panel.style.setProperty('--bw-y', `${(vh - h) / 2}px`); panel.style.setProperty('--bw-w', `${w}px`); panel.style.setProperty('--bw-h', `${h}px`);
-        if (!wasOpen) { wasOpen = true; showCrumb(); drawPlaces(places, input); }
+        if (!wasOpen) { wasOpen = true; showCrumb(); drawPlaces(places, input); focusIn(); }
         paintCrumb(); markCurrent();
     }).observe(panel, { attributes: true, attributeFilter: ['style'] });
 }
