@@ -110,8 +110,8 @@ const openKey = key => `coral-phone-team-open:${key}`;
 const teamOpen = key => browserLocal.get(openKey(key)) === '1';
 const leadFirst = (t, list) => [...list.filter(s => isLead(t, s)), ...list.filter(s => !isLead(t, s))];
 // The team's Needs you group first (task #27984, team_needs.js): its number is the row's count, each agent behind it once with what it needs; they leave the groups below.
-const NO_NEEDS = {n: 0, by: new Map(), loose: 0}, teamNeeds = t => loadedModule('./team_needs.js')?.teamNeeds(t) || NO_NEEDS; // loaded with importOnce, so a failed load is retried (import_hygiene); the list redraws when it arrives (task #27984)
-importOnce('./team_needs.js').then(() => syncPhoneTeams(), () => {});
+const NO_NEEDS = {n: 0, by: new Map(), loose: 0}, teamNeeds = t => { const m = loadedModule('./team_needs.js'); if (!m) needsLoad ||= importOnce('./team_needs.js').then(() => syncPhoneTeams(), () => { needsLoad = null; }); return m?.teamNeeds(t) || NO_NEEDS; }; // loaded with importOnce, so a failed load is retried (import_hygiene); the list redraws when it arrives (task #27984)
+let needsLoad = null; // task #28211: team_needs.js is asked for by the first team drawn (teamNeeds), not when this module loads: it sits in the Inbox's lazy file, which a list with no team never needs
 function needsGroup(t, needs) {
     if (!needs.n) return '';
     const more = needs.loose ? `<button type="button" class="btn btn-quiet phone-team-needs-more" data-on-click="phone-team-needs-page" ${attrs(t)}>${needs.loose === needs.n ? 'Open Needs you' : esc(`${needs.loose} more in Needs you`)}</button>` : '';
