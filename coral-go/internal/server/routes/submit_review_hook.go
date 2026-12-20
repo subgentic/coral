@@ -1,4 +1,4 @@
-// The submit-review hook (#28367): one command, set by the Operator, that `coral-board task submit-review` runs on the agent's computer before it submits.
+// The submit-review hook (#28367, per team since #28424): one command per team, set by the Operator, that `coral-board task submit-review` runs on the agent's computer before it submits.
 
 package routes
 
@@ -8,37 +8,42 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
-	setreg "github.com/subgentic/coral/internal/settings"
 )
-
-// SubmitReviewHookSetting is the command line the hook runs, "" for none.
-const SubmitReviewHookSetting = setreg.SubmitReviewHook
 
 // maxSubmitHookLen is the longest command stored: it is a line a person types, not a script.
 const maxSubmitHookLen = 4096
 
-// SubmitReviewHook: GET /api/system/submit-review-hook. The stored command, read by the command line of the agent that submits. Never through Coral Hub.
-func (h *CloudHandler) SubmitReviewHook(w http.ResponseWriter, r *http.Request) {
+// SubmitReviewHook: GET /api/board/{project}/submit-review-hook. The team's stored command, read by the command line of the agent that submits. A team's agent reads only its own team's (the board check in front of
+// the route). Never through Coral Hub.
+func (h *BoardHandler) SubmitReviewHook(w http.ResponseWriter, r *http.Request) {
 	if cloudTunneledRefusal(w, r) {
 		return
 	}
-	s, err := h.ss.GetSettings(r.Context())
+	cmd, err := h.bs.GetSubmitReviewHook(r.Context(), urlParam(r, "project"))
 	if err != nil {
-		errInternalServer(w, "Could not read the submit-review hook setting")
+		errInternalServer(w, "Could not read the submit-review hook")
 		return
 	}
-	cmd := setreg.Raw(s, SubmitReviewHookSetting)
 	writeJSON(w, http.StatusOK, map[string]any{"command": cmd, "set": cmd != ""})
 }
 
-// SetSubmitReviewHook: PUT /api/system/submit-review-hook {"command": "..."}. The Operator's own hand on this computer: refused through Coral Hub or a sign-in link,
-// for an agent's token, and for the Orchestrator. A command line set remotely would be code on this computer. "" removes the hook.
-func (h *CloudHandler) SetSubmitReviewHook(w http.ResponseWriter, r *http.Request) {
+// SetSubmitReviewHook: PUT /api/board/{project}/submit-review-hook {"command": "..."}. The Operator's own hand on this computer: refused through Coral Hub or a sign-in link, for an agent's token, and for the
+// Orchestrator. A command line set remotely would be code on this computer. "" removes the team's hook.
+func (h *BoardHandler) SetSubmitReviewHook(w http.ResponseWriter, r *http.Request) {
 	if cloudTunneledRefusal(w, r) {
 		return
 	}
 	if a := callerActor(r); a.Kind != ActorOperator || !a.IsOperator() {
 		writeError(w, http.StatusForbidden, "operator_only", "only the Operator may set the submit-review hook")
+		return
+	}
+	project := urlParam(r, "project")
+	if h.bs.StaysDeleted(r.Context(), project) {
+		writeError(w, http.StatusNotFound, "board_deleted", "this board was deleted")
+		return
+	}
+	if ok, err := h.bs.BoardExists(r.Context(), project); err != nil || !ok {
+		writeError(w, http.StatusNotFound, "not_found", "no such team")
 		return
 	}
 	if !requireJSON(w, r) {
@@ -62,15 +67,12 @@ func (h *CloudHandler) SetSubmitReviewHook(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
-	old := ""
-	if s, err := h.ss.GetSettings(r.Context()); err == nil {
-		old = setreg.Raw(s, SubmitReviewHookSetting)
-	}
-	if err := h.ss.SetSetting(r.Context(), SubmitReviewHookSetting, cmd); err != nil {
-		errInternalServer(w, "Could not save the setting")
+	old, _ := h.bs.GetSubmitReviewHook(r.Context(), project)
+	if err := h.bs.SetSubmitReviewHook(r.Context(), project, cmd); err != nil {
+		errInternalServer(w, "Could not save the submit-review hook")
 		return
 	}
-	noteActivity(r, board.ActSettingChange, "setting", SubmitReviewHookSetting, "", capText(cmd, 200), "was: "+capText(old, 200))
+	noteActivity(r, board.ActSettingChange, "setting", "submit_review_hook", project, capText(cmd, 200), "was: "+capText(old, 200))
 	writeJSON(w, http.StatusOK, map[string]any{"command": cmd, "set": cmd != ""})
 }
 

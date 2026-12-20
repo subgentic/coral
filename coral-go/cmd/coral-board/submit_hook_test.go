@@ -123,7 +123,7 @@ func TestFetchSubmitHookReadsTheCommandAndNeverPassesAnUnreadableOne(t *testing.
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/api/system/submit-review-hook" {
+				if r.URL.Path != "/api/board/team x/submit-review-hook" { // the team's own route, the name escaped
 					t.Errorf("wrong path %s", r.URL.Path)
 				}
 				w.WriteHeader(c.status)
@@ -133,7 +133,7 @@ func TestFetchSubmitHookReadsTheCommandAndNeverPassesAnUnreadableOne(t *testing.
 			old := serverURL
 			serverURL = srv.URL
 			defer func() { serverURL = old }()
-			cmd, problem := fetchSubmitHook()
+			cmd, problem := fetchSubmitHook("team x")
 			if cmd != c.cmd || (problem != "") != c.problem {
 				t.Fatalf("got %q / %q", cmd, problem)
 			}
