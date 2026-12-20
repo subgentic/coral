@@ -49,6 +49,9 @@ const { framesJs } = require('./helpers/wait');
             await ev(`document.getElementById('command-input').value = 'look at this'; window.sendCommand(); true`);
             await waitFor(`!!window.__typed`, 'the send', 8000);
             await waitFor(`(() => { const b = document.querySelector('#live-history-messages .chat-bubble.human.pending'); return !!b && b.querySelectorAll('.chat-attachment-thumb:not([hidden])').length === ${count}; })()`, 'the Sending bubble shows its thumbnails', 8000).catch(() => {});
+            // The Sending bubble is on screen for a frame before the transcript catches up, as it is for a person (the agent's history comes from the next poll). Without this an idle
+            // machine sent, read and drew the sent message inside one frame, and the recorder's first frame was already the sent message (#28256): nothing flashed, but nothing was measured.
+            await waitFor(`window.__rec.frames.some(f => f.pending)`, 'a drawn frame of the Sending bubble', 8000).catch(() => {});
             const firstShown = await ev(`window.__rec.frames.findIndex(f => f.pending)`); // the Sending bubble's first frame: from it on the pictures are shown
             const getsBefore = await ev(`window.__art.gets`);
             // The transcript catches up: the message as the agent got it, read by the history poll.
