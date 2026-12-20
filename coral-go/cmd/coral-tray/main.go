@@ -472,27 +472,32 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 		// The server's state when it is not simply running (#4151, #4163): why it stopped, its
 		// log, and a retry.
 		mReason := systray.AddMenuItem("", "")
+		setMenuIcon(mReason, menuIconStatusWarning)
 		mReason.Disable()
 		mLog := systray.AddMenuItem("Open Log", "Open tray.log, which says why")
+		setMenuIcon(mLog, menuIconOpenLog)
 		mRetry := systray.AddMenuItem("Retry", "Start Coral's server again")
+		setMenuIcon(mRetry, menuIconRetry)
 		status.attach(mReason, mLog, mRetry)
 		mOpenApp := systray.AddMenuItem("Open Coral", "Open Coral in its own window")
-		mNeedsYou := systray.AddMenuItem("Needs you", "Open the Inbox’s Needs you list")
+		setMenuIcon(mOpenApp, menuIconOpenCoral)
 		go func() {
 			defer safego.Recover("coral-tray/needsYou")
 			nativebadge.Watch(ctx, url, dataDir, func(count int) {
 				systray.SetTitle(nativebadge.Label(count))
-				mNeedsYou.SetTitle(nativebadge.MenuTitle(count))
-				mNeedsYou.SetTooltip(nativebadge.MenuTitle(count))
 			})
 		}()
 		mOpenBrowser := systray.AddMenuItem("Open in Browser", "Open Coral in web browser")
+		setMenuIcon(mOpenBrowser, menuIconOpenBrowser)
 		mUpdate := systray.AddMenuItem("Check for Updates", "Check for new versions")
+		setMenuIcon(mUpdate, menuIconCheckUpdates)
 		// "Update to vX available": shown only while the server reports a newer approved release and the update feature is on (updater D, #6006)
 		mUpdateAvail := systray.AddMenuItem("", "A newer release of Coral is out")
+		setMenuIcon(mUpdateAvail, menuIconUpdateAvailable)
 		mUpdateAvail.Hide()
 		// The one-time setup code another device asks for, where the person is and not only in a terminal (#6410): hidden until the server has a code to show
 		mSetupCode := systray.AddMenuItem(setupCodeMenuTitle, "The one-time code another device asks for when it signs in to Coral or links this computer to Coral Hub")
+		setMenuIcon(mSetupCode, menuIconSetupCode)
 		mSetupCode.Hide()
 		setup := newSetupCodeItem(mSetupCode)
 		go func() {
@@ -513,7 +518,9 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 		runningBackend.Store("pty")
 		items := exitItemsFor(runtime.GOOS, runningBackend.Load().(string), 0, true)
 		mShutdown = systray.AddMenuItem(items.shutdown, items.shutTip)
+		setMenuIcon(mShutdown, menuIconShutdown)
 		mQuit = systray.AddMenuItem(items.quit, items.quitTip)
+		setMenuIcon(mQuit, menuIconQuit)
 		if items.oneExit {
 			mShutdown.Hide()
 		}
@@ -550,8 +557,6 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 				select {
 				case <-mOpenApp.ClickedCh:
 					go func() { defer safego.Recover("coral-tray/main:launchCoralApp"); launchCoralApp(url, mintLink) }()
-				case <-mNeedsYou.ClickedCh:
-					executil.OpenLogin(loginlink.OnPage(loginlink.Or(url, mintLink), "/inbox/needs"))
 				case <-mOpenBrowser.ClickedCh:
 					executil.OpenLogin(loginlink.Or(url, mintLink))
 				case <-mUpdateAvail.ClickedCh:
