@@ -35,7 +35,13 @@ const { framesJs, coralReady } = require('./helpers/wait');
         
         console.log('1. Typing: no selector over the whole document per keystroke');
         await ev(`document.getElementById('command-input').focus(); true`); await taken();
+        // A key puts the chat's poll back to every second (poll_backoff.js), so one poll comes within a second of typing; a lookup it made over the page landed inside a slow run of keys (CPU x4, #28180).
+        // The count runs until one chat read after the keys has answered and its tick has finished, so the poll is always inside it.
+        await ev(`(() => { window.__chatReads = 0; const f = window.fetch; window.fetch = function (u) { const p = f.apply(this, arguments); if (/\\/api\\/sessions\\/live\\/[^/]+\\/chat\\?/.test(String((u && u.url) || u))) p.then(() => { window.__chatReads++; }, () => {}); return p; }; return true; })()`);
         for (const ch of 'hello there, a few words to type') { await Input.dispatchKeyEvent({ type: 'keyDown', key: ch, text: ch }); await Input.dispatchKeyEvent({ type: 'keyUp', key: ch }); }
+        const readsAfterKeys = await ev(`window.__chatReads`);
+        await waitFor(`window.__chatReads > ${readsAfterKeys}`, 'a chat poll after the keys', 5000);
+        await ev(`(async () => { await ${framesJs(3)}; return true; })()`);
         const typed = await taken();
         const walkers = typed.filter(s => !/^#[\w-]+$/.test(s));
         // Typing makes no page-wide lookup (#6887): the budget used to be one per key (32), which a per-key lookup in the Stop/Keys state used up entirely (#6802: 32 + the Saved count refresh = 33 failed the 164 gate).
