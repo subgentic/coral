@@ -54,7 +54,7 @@ func (h *SessionsHandler) chatReader() live.ChatReader {
 			return e.rows, e.ok
 		}
 		mu.Unlock()
-		msgs, ok := h.jsonl.ChatTail(f.ID, f.WorkingDir, f.Type, n)
+		msgs, ok := h.jsonl.ChatTailSteps(f.ID, f.WorkingDir, f.Type, n)
 		var rows []live.ChatRow
 		for _, m := range msgs {
 			from := "agent"
@@ -62,7 +62,7 @@ func (h *SessionsHandler) chatReader() live.ChatReader {
 				from = "person"
 			}
 			t, _ := time.Parse(time.RFC3339Nano, m.At) // no readable time: the zero time, no time on the wire
-			rows = append(rows, live.ChatRow{From: from, Text: m.Text, At: t})
+			rows = append(rows, live.ChatRow{Step: m.Role == "step", From: from, Text: m.Text, At: t})
 		}
 		mu.Lock()
 		if len(cache) > 64 {

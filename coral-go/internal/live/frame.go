@@ -30,8 +30,9 @@ type Agent struct {
 	Chat   []Chat `json:"chat,omitempty"`
 }
 
-// Chat is one chat message of the chosen agent, or {w:true} for a withheld one. From is "person" (what a person typed to the agent) or "agent" (its reply): a closed pair.
+// Chat is one chat message of the chosen agent, or {w:true} for a withheld one. From is "person" (what a person typed to the agent) or "agent" (its reply): a closed pair. A step line has From "agent".
 type Chat struct {
+	Kind string `json:"kind,omitempty"` // "user" (typed by a person), "agent" (its words) or "step" (one line from the closed list in StepLines); From stays beside it so an older viewer still works
 	From string `json:"from,omitempty"`
 	Text string `json:"text,omitempty"`
 	At   int64  `json:"at,omitempty"`

@@ -39,6 +39,15 @@ func ChatSupported(agentType string) bool {
 
 // ChatTail returns the newest n chat messages of a session, oldest first. ok is false when the CLI has no tested chat, the session id is not one, or there is no transcript.
 func (r *SessionReader) ChatTail(sessionID, workingDir, agentType string, n int) ([]ChatMessage, bool) {
+	return r.chatTail(sessionID, workingDir, agentType, n, false)
+}
+
+// ChatTailSteps is ChatTail with the agent's own tool calls added as one-line steps (Role "step", Text from the closed list in stepText, chosen by the tool's NAME only): Live's chat from the Hub (v2.2.0).
+func (r *SessionReader) ChatTailSteps(sessionID, workingDir, agentType string, n int) ([]ChatMessage, bool) {
+	return r.chatTail(sessionID, workingDir, agentType, n, true)
+}
+
+func (r *SessionReader) chatTail(sessionID, workingDir, agentType string, n int, steps bool) ([]ChatMessage, bool) {
 	if n <= 0 || !ChatSupported(agentType) || !transcriptlink.IsSessionID(sessionID) {
 		return nil, false
 	}
@@ -76,7 +85,7 @@ func (r *SessionReader) ChatTail(sessionID, workingDir, agentType string, n int)
 		if nl := bytes.LastIndexByte(buf, '\n'); nl >= 0 && nl < len(buf)-1 { // a last line still being written is not read
 			buf = buf[:nl+1]
 		}
-		msgs := chatMessagesIn(buf, agentType)
+		msgs := chatMessagesIn(buf, agentType, steps)
 		if len(msgs) >= n || want >= size || want >= lastMessageTailMax {
 			if len(msgs) > n {
 				msgs = msgs[len(msgs)-n:]
@@ -87,7 +96,7 @@ func (r *SessionReader) ChatTail(sessionID, workingDir, agentType string, n int)
 }
 
 // chatMessagesIn is every chat message among complete lines, oldest first.
-func chatMessagesIn(buf []byte, agentType string) []ChatMessage {
+func chatMessagesIn(buf []byte, agentType string, steps bool) []ChatMessage {
 	var out []ChatMessage
 	names := map[string]string{}
 	for _, line := range bytes.Split(buf, []byte("\n")) {
@@ -105,6 +114,9 @@ func chatMessagesIn(buf []byte, agentType string) []ChatMessage {
 		for _, m := range parseTranscriptEntry(entry, names, agentType) {
 			if c, ok := chatMessageOf(m); ok {
 				out = append(out, c)
+			}
+			if steps {
+				out = appendSteps(out, m)
 			}
 		}
 	}
@@ -184,4 +196,52 @@ func coralInjected(text string) bool {
 	return strings.Contains(text, at.CoralSessionMarkerPrefix) ||
 		strings.Contains(text, "automatically joined to message board") ||
 		strings.Contains(text, "coral-board ") || strings.Contains(text, "coral-agent ")
+}
+
+// The closed list of step lines (Live from the Hub, MUST 8): a constant chosen by the tool's NAME. No argument, command, file name or output is ever read into one.
+const (
+	stepRan    = "Ran a command"
+	stepEdited = "Edited a file"
+	stepRead   = "Read files"
+	stepSearch = "Searched"
+	stepWaited = "Waited for input"
+)
+
+// stepText maps a tool name to its line. A tool Coral does not know (an MCP tool, a custom one, a new one) has none and is left out, never guessed.
+func stepText(tool string) string {
+	switch strings.ToLower(tool) {
+	case "bash", "shell", "exec_command", "run_shell_command", "run_command", "local_shell":
+		return stepRan
+	case "edit", "multiedit", "write", "notebookedit", "apply_patch", "write_file", "replace":
+		return stepEdited
+	case "read", "glob", "read_file", "read_many_files", "list_directory":
+		return stepRead
+	case "grep", "websearch", "webfetch", "search_file_content", "google_web_search":
+		return stepSearch
+	case "askuserquestion":
+		return stepWaited
+	}
+	return ""
+}
+
+// appendSteps adds a step for each known tool call of an assistant entry the parser produced: from the agent's own tool events only (a user-role or system entry has no step), the entry's time, and never two
+// identical steps in a row (a burst of reads is one line).
+func appendSteps(out []ChatMessage, m map[string]any) []ChatMessage {
+	if role, _ := m["type"].(string); role != "assistant" {
+		return out
+	}
+	uses, _ := m["tool_uses"].([]map[string]any)
+	at, _ := m["timestamp"].(string)
+	for _, u := range uses {
+		name, _ := u["name"].(string)
+		text := stepText(name)
+		if text == "" {
+			continue
+		}
+		if n := len(out); n > 0 && out[n-1].Role == "step" && out[n-1].Text == text {
+			continue
+		}
+		out = append(out, ChatMessage{Role: "step", Text: text, At: at})
+	}
+	return out
 }

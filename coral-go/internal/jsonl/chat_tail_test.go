@@ -199,7 +199,7 @@ func TestChatTailLeavesOutCompactionSummariesAndInjectedContextForEveryCLI(t *te
 	}
 	for typ, body := range lines {
 		t.Run(typ, func(t *testing.T) {
-			got := chatMessagesIn([]byte(body+"\n"), typ)
+			got := chatMessagesIn([]byte(body+"\n"), typ, false)
 			for _, m := range got {
 				assert.NotContains(t, m.Text, secret, "context a CLI wrote reached the chat")
 				assert.NotContains(t, m.Text, "SYSTEM NOTIFICATION")

@@ -47,7 +47,7 @@ func TestFrameFieldCensus(t *testing.T) {
 	require.Equal(t, []string{"Agents:[]live.Agent", "Posts:[]live.Post", "Seq:uint64", "V:int"}, names(Frame{}))
 	require.Equal(t, []string{"Chat:[]live.Chat", "Role:string", "Status:string", "Task:string"}, names(Agent{}))
 	require.Equal(t, []string{"At:int64", "From:string", "Text:string", "W:bool"}, names(Post{}))
-	require.Equal(t, []string{"At:int64", "From:string", "Text:string", "W:bool"}, names(Chat{}))
+	require.Equal(t, []string{"At:int64", "From:string", "Kind:string", "Text:string", "W:bool"}, names(Chat{}))
 }
 
 // Every field of the input is filled with a unique marker: only the public ones may come out, and a real name never does.

@@ -43,10 +43,12 @@ func TestTheSessionsHandlerGivesTheLiveSourceItsSessionAndChat(t *testing.T) {
 
 	rows, ok := read(f, 12)
 	require.True(t, ok)
-	require.Len(t, rows, 2)
+	require.Len(t, rows, 3, "the two messages and the one step of the Bash call")
 	assert.Equal(t, live.ChatRow{From: "person", Text: "typed words", At: time.Date(2026, 10, 29, 10, 0, 0, 0, time.UTC)}, rows[0])
 	assert.Equal(t, "agent", rows[1].From)
 	assert.Equal(t, "spoken words", rows[1].Text)
+	assert.True(t, rows[2].Step)
+	assert.Equal(t, "Ran a command", rows[2].Text, "a step is the closed line, never the command")
 	for _, r := range rows {
 		assert.NotContains(t, r.Text, "TOOL-OUTPUT")
 	}

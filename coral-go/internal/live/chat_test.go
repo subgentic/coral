@@ -39,7 +39,7 @@ func chatAgents(chat []ChatRow) []AgentFacts {
 func TestChatIsThePersonsAndTheAgentsWordsInOrderWithAFixedPairOfSenders(t *testing.T) {
 	f := Build(Input{Agents: chatAgents(chatRows(3))}, Options{}, hubScan())
 	require.Len(t, f.Agents[0].Chat, 3)
-	assert.Equal(t, Chat{From: "person", Text: "message 00", At: 1700000000}, f.Agents[0].Chat[0])
+	assert.Equal(t, Chat{Kind: "user", From: "person", Text: "message 00", At: 1700000000}, f.Agents[0].Chat[0])
 	assert.Equal(t, "agent", f.Agents[0].Chat[1].From)
 	assert.Empty(t, f.Agents[1].Chat, "chat is on the chosen agent only")
 	raw, _ := json.Marshal(f)

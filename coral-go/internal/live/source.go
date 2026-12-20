@@ -43,6 +43,7 @@ type ViewChoice struct {
 
 // ChatRow is one message of the chosen agent's chat as a source has it: From is "person" or "agent".
 type ChatRow struct {
+	Step bool // a one-line step of the agent's own tool use: Text must be one of StepLines, and anything else is dropped
 	From string
 	Text string
 	At   time.Time

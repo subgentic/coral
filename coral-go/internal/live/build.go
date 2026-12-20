@@ -223,11 +223,21 @@ func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []C
 	items := make([]Chat, len(rows))
 	hit := make([]bool, len(rows))
 	raws := make([]string, len(rows))
+	stepGone := make([]bool, len(rows)) // a bad step is left out, not shown as withheld
 	for i, r := range rows {
+		if r.Step { // a step is a constant from the closed list: nothing of it is free text, so nothing is scanned or cut; any other text is no step
+			if isStepLine(r.Text) {
+				items[i] = Chat{Kind: "step", From: "agent", Text: r.Text, At: unixOrZero(r.At)}
+			} else {
+				items[i] = Chat{W: true}
+				stepGone[i] = true
+			}
+			continue
+		}
 		raws[i] = r.Text
-		from := "agent"
+		from, kind := "agent", "agent"
 		if r.From == "person" {
-			from = "person"
+			from, kind = "person", "user"
 		}
 		text, ok := publicText(r.Text, label)
 		if !ok || text == "" {
@@ -239,15 +249,18 @@ func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []C
 			hit[i] = true
 			continue
 		}
-		items[i] = Chat{From: from, Text: text, At: unixOrZero(r.At)}
+		items[i] = Chat{Kind: kind, From: from, Text: text, At: unixOrZero(r.At)}
 	}
 	for i, w := range spreadHits(red, raws, hit) {
-		if w {
+		if w && !rows[i].Step {
 			items[i] = Chat{W: true}
 		}
 	}
 	var out []Chat
-	for _, it := range items {
+	for i, it := range items {
+		if stepGone[i] {
+			continue
+		}
 		if it.W && len(out) > 0 && out[len(out)-1].W {
 			continue
 		}
@@ -416,4 +429,16 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(d)
+}
+
+// StepLines is the closed list of step lines a chat may carry (Live from the Hub, MUST 8): chosen from the tool's name, never from its input or output.
+var StepLines = []string{"Ran a command", "Edited a file", "Read files", "Searched", "Waited for input"}
+
+func isStepLine(s string) bool {
+	for _, l := range StepLines {
+		if s == l {
+			return true
+		}
+	}
+	return false
 }
