@@ -464,6 +464,39 @@ func TestBackToBackSendWaitsForBoxToClearBeforeLeftoverEnter(t *testing.T) {
 	assert.Equal(t, []string{"Read the board", "Run 'coral-board task claim 1'"}, a.sent())
 }
 
+// #28196: leftoverSettle must count from after Send/Enter finished (not before lineSubmitDelay/promptSubmitDelay slept); otherwise a 400 ms submit gap consumes the settle window before Enter is even written.
+func TestBackToBackSendSettleCountsFromAfterEnterNotBeforeSubmitDelay(t *testing.T) {
+	setWaits(t, func(w *waitTimings) {
+		w.leftoverSettle, w.leftoverStep = 250*time.Millisecond, 5*time.Millisecond
+	})
+	var mu sync.Mutex
+	cur := time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
+	clk := func() time.Time { mu.Lock(); defer mu.Unlock(); return cur }
+	prev := gate.nowFn.Swap(&clk)
+	t.Cleanup(func() { gate.nowFn.Store(prev) })
+
+	n := "claude-t-backtoback-submit-gap"
+	freshSession(t, n)
+	a := &fakeAgent{screen: idleInputBox}
+	in1 := a.input(n, "Read the board", false)
+	origSend := in1.Send
+	in1.Send = func(ctx context.Context) error {
+		// Simulate lineSubmitDelay (400 ms > leftoverSettle 250 ms) elapsing between noteTyped and Enter.
+		mu.Lock()
+		cur = cur.Add(400 * time.Millisecond)
+		mu.Unlock()
+		return origSend(ctx)
+	}
+	d1, err := DeliverAutomated(context.Background(), in1)
+	require.NoError(t, err)
+	assert.Equal(t, Sent, d1)
+
+	a.showSequence(claudeMonitorWithText, claudeMonitorWithText, idleInputBox)
+	assert.Equal(t, Sent, deliver(t, a, n, "Run 'coral-board task claim 1'"), "settle window starts after Enter, not before submitGap")
+	assert.Zero(t, a.enters, "no spurious leftover Enter after submitGap")
+	assert.Equal(t, []string{"Read the board", "Run 'coral-board task claim 1'"}, a.sent())
+}
+
 const agyQuotaSurveyScreen = `● Ran (coral-board read && echo "=== TASK 22386 ===") (ctrl+o to expand)
 
   Registered coral-board wait --task 22386 and pausing for Operator review feedback.

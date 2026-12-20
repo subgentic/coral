@@ -94,6 +94,20 @@ func NoticeBlocked(ctx context.Context, term any, name, agentType, sessionID, wh
 	return blocked, why
 }
 
+// NoticeWaitingForLaunch reports whether term says the agent's launch is still adopting its process
+// (a pane created moments ago whose shell has not finished starting the CLI yet, #28196).
+func NoticeWaitingForLaunch(ctx context.Context, term any, name, agentType, sessionID string) bool {
+	if noticeCheckIsOff() || IsTerminalAgent(name, agentType) {
+		return false
+	}
+	c, ok := term.(NoticeTargetChecker)
+	if !ok {
+		return false
+	}
+	allowed, wait, _, known := c.AgentNoticeTarget(ctx, name, agentType, sessionID)
+	return known && !allowed && wait
+}
+
 // NoticeBlockedWait is NoticeBlocked for a notice that must not be lost: when the only reason is that the agent's process is still being recorded (a launch moments ago), the notice is held and the check
 // repeated every waits().noticeHoldStep, up to waits().noticeHoldMax, until the process is recorded; nothing is typed before then, so this only delays. If the record never lands the notice is withheld as before and the cause is
 // logged once. The caller's goroutine waits, never the launch.
