@@ -286,6 +286,10 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 		body.HealthPatch = p
 		body.Health = &merged
 	}
+	if body.GoalsRemindMin != nil && (*body.GoalsRemindMin < 0 || *body.GoalsRemindMin > board.MaxGoalsRemindMin) {
+		errBadRequest(w, fmt.Sprintf("goals_remind_min is 0 (only on goal changes) to %d", board.MaxGoalsRemindMin))
+		return
+	}
 	project := urlParam(r, "project")
 	var before board.BoardSettings
 	if body.CrossTeamAllowed != nil {
