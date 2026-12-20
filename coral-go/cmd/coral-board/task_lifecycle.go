@@ -332,6 +332,9 @@ func cmdTaskReassign(st *boardState, args []string) {
 	} else {
 		fmt.Printf("Reassigned Task #%d (now unassigned): %s\n", taskID, title)
 	}
+	if woke, _ := task["woke"].(string); woke != "" {
+		fmt.Printf("  Woke %s for Task #%d.\n", clitext.Clean(woke), taskID)
+	}
 	if note, _ := task["warning"].(string); note != "" { // the assignee will not read it now (#17657)
 		fmt.Printf("  Note: %s\n", clitext.Clean(note))
 	}

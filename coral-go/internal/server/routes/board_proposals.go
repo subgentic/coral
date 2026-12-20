@@ -123,6 +123,7 @@ type taskCreation struct {
 	Opts                                         *board.CreateTaskOpts
 	RemindAt                                     time.Time
 	Later                                        bool // backlog (#21701): parked before it is announced, so the announcement is the quiet parked one
+	SkipAnnounce                                 bool // caller runs announceCreatedTask after auto-wake (#28366)
 }
 
 func (h *BoardHandler) makeTask(ctx context.Context, project string, c taskCreation) (*board.Task, error) {
@@ -142,7 +143,9 @@ func (h *BoardHandler) makeTask(ctx context.Context, project string, c taskCreat
 			task = backlog
 		}
 	}
-	h.announceCreatedTask(project, task)
+	if !c.SkipAnnounce {
+		h.announceCreatedTask(project, task)
+	}
 	return task, nil
 }
 

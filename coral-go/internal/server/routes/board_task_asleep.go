@@ -3,7 +3,9 @@ package routes
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/board"
 )
@@ -65,11 +67,35 @@ func joinShown(entries []string) string {
 
 // withWarning is the task as the route answers it, with a "warning" beside it when there is one: the task's own fields stay where they were.
 func withWarning(task *board.Task, warning string) any {
-	if warning == "" || task == nil {
+	return withWarningOrWoke(task, warning, "")
+}
+
+// withWarningOrWoke is withWarning plus an optional "woke" name when task assignment auto-woke a sleeping assignee (#28366).
+func withWarningOrWoke(task *board.Task, warning, woke string) any {
+	if (warning == "" && woke == "") || task == nil {
 		return task
 	}
 	return struct {
 		*board.Task
-		Warning string `json:"warning"`
-	}{task, warning}
+		Warning string `json:"warning,omitempty"`
+		Woke    string `json:"woke,omitempty"`
+	}{task, warning, woke}
+}
+
+// autoWakeOrWarning wakes a sleeping assignee when the Orchestrator seat assigns a ready task and auto_wake_on_assign is on (#28366),
+// otherwise returns the normal held-goal or asleep warning.
+func (h *BoardHandler) autoWakeOrWarning(r *http.Request, project string, task *board.Task, assignee string) (woke, warning string) {
+	if refusal := board.HeldRefusal(task); refusal != nil {
+		return "", refusal.Error() + ". Nobody is told of it until then."
+	}
+	assignee = strings.TrimSpace(assignee)
+	if assignee == "" || board.IsOperatorName(assignee) {
+		return "", ""
+	}
+	if h.assignWaker != nil && task != nil && task.Status == "pending" && !task.Quiet(time.Now()) {
+		if who, ok := h.assignWaker(r, project, assignee); ok {
+			return who, ""
+		}
+	}
+	return "", h.assigneeRestWarning(r.Context(), project, assignee)
 }

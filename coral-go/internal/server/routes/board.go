@@ -93,6 +93,11 @@ func (h *BoardHandler) SetOperatorWaker(fn func(ctx context.Context, sessionID s
 	h.operatorWaker = fn
 }
 
+// SetAssignWaker gives the board the way to auto-wake a sleeping assignee when the Orchestrator seat assigns a task (#28366).
+func (h *BoardHandler) SetAssignWaker(fn func(r *http.Request, project, assignee string) (string, bool)) {
+	h.assignWaker = fn
+}
+
 // SetIdleWaker gives the board the way to wake an auto-asleep agent for a delivery (#12111).
 func (h *BoardHandler) SetIdleWaker(fn func(ctx context.Context, sessionID string) bool) {
 	h.idleWaker = fn

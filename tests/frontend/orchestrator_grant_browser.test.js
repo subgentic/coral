@@ -24,7 +24,7 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
         const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { 'content-type': 'application/json' } }));
         window.fetch = (u, o = {}) => { const p = new URL(String(u && u.url || u), location.origin).pathname; const m = (o.method || 'GET').toUpperCase();
             if (p === '/api/board/${TEAM}/orchestrator-grant' && m === 'GET') return json(window.__og.grant.body, window.__og.grant.status);
-            if (p === '/api/board/${TEAM}/orchestrator-grant' && m === 'PUT') { const b = JSON.parse(o.body); window.__og.puts.push(b); if (window.__og.putAnswer) return json(window.__og.putAnswer.body, window.__og.putAnswer.status); window.__og.grant.body = { ...window.__og.grant.body, enabled: b.enabled, stop_enabled: b.stop_enabled, teams_enabled: b.teams_enabled, max_teams: b.max_teams, resources_enabled: b.resources_enabled, seat_session: b.seat_session, max_per_hour: b.max_per_hour, max_live: b.max_live, idle_minutes: b.idle_minutes }; return json(window.__og.grant.body); }
+            if (p === '/api/board/${TEAM}/orchestrator-grant' && m === 'PUT') { const b = JSON.parse(o.body); window.__og.puts.push(b); if (window.__og.putAnswer) return json(window.__og.putAnswer.body, window.__og.putAnswer.status); window.__og.grant.body = { ...window.__og.grant.body, enabled: b.enabled, auto_wake_on_assign: b.auto_wake_on_assign, stop_enabled: b.stop_enabled, teams_enabled: b.teams_enabled, max_teams: b.max_teams, resources_enabled: b.resources_enabled, seat_session: b.seat_session, max_per_hour: b.max_per_hour, max_live: b.max_live, idle_minutes: b.idle_minutes }; return json(window.__og.grant.body); }
             if (p === '/api/board/${TEAM}/lifecycle-log' && m === 'GET') return json(window.__og.log);
             return R(u, o); }; return true; })()`);
     const open = async () => {
@@ -85,9 +85,18 @@ const SEAT = '0b7c2e4a-5d1f-4c8e-9a36-2f4d8e1b7c90';
             await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await got(`window.__og.puts.length >= 1`, 'the PUT');
             await settle(150);
             const puts = await ev(`window.__og.puts`);
-            check(`${theme}: Save sends the whole grant and nothing else (no actor, no claim)`, puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify({ enabled: true, stop_enabled: false, teams_enabled: false, max_teams: 2, automations_enabled: false, automations_max: 10, automations_min_interval: 5, automations_shell_needs_approval: true, resources_enabled: true, seat_session: SEAT, max_per_hour: 10, max_live: 12, idle_minutes: 5 }), JSON.stringify(puts));
+            check(`${theme}: Save sends the whole grant and nothing else (no actor, no claim)`, puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify({ enabled: true, auto_wake_on_assign: true, stop_enabled: false, teams_enabled: false, max_teams: 2, automations_enabled: false, automations_max: 10, automations_min_interval: 5, automations_shell_needs_approval: true, resources_enabled: true, seat_session: SEAT, max_per_hour: 10, max_live: 12, idle_minutes: 5 }), JSON.stringify(puts));
             await got(`${q('input[name=og_max_live]')}.value === '12' && document.querySelector('#team-settings-workspace .sv-save').disabled`, 'the form to show what the server kept');
             check(`${theme}: the form shows what the server kept and is clean`, (await ev(`${q('input[name=og_max_live]')}.value`)) === '12' && (await ev(`document.querySelector('#team-settings-workspace .sv-save').disabled`)));
+
+            // auto-wake on assign toggle (#28366): on by default for a grant that does not say, off saves auto_wake_on_assign: false
+            await ev(`window.__og.puts.length = 0; true`);
+            check(`${theme}: auto-wake on assign shows on when the grant does not say`, await ev(`${q('input[name=og_auto_wake_on_assign]')}.checked`));
+            await ev(`${q('input[name=og_auto_wake_on_assign]')}.click(); true`); await settle(100);
+            await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`); await got(`window.__og.puts.length >= 1`, 'the PUT');
+            await settle(150);
+            const wakePuts = await ev(`window.__og.puts`);
+            check(`${theme}: turning auto-wake on assign off saves auto_wake_on_assign: false`, wakePuts.length === 1 && wakePuts[0].auto_wake_on_assign === false && wakePuts[0].enabled === true, JSON.stringify(wakePuts));
 
             // stop toggle: on (needs main switch), saves stop_enabled: true
             await ev(`window.__og.puts.length = 0; true`);

@@ -81,6 +81,7 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	boardHandler.SetCommentReadStamp(sessHandler.StampCommentReads)                                                         // the Operator's comment says when the asked agent read it (#14130)
 	boardHandler.SetIdleWaker(sessHandler.WakeIdleForDelivery)                                                              // any typed delivery to an auto-asleep agent wakes it first (#12111)
 	boardHandler.SetOperatorWaker(sessHandler.WakeForOperator)                                                              // the Operator's answer to an agent's question wakes a sleeping asker, whoever put it to sleep (#19901)
+	boardHandler.SetAssignWaker(sessHandler.AutoWakeAssigneeForTask)                                                        // task assignment by the Orchestrator seat auto-wakes a sleeping assignee when enabled (#28366)
 	boardHandler.SetNeedsYouDeviceKeys(routes.DeviceKeyNoticeItems(store.NewSessionStore(s.db), time.Now))                  // a device key a signed message added or raised, by its fingerprint (#20515 M4)
 	boardHandler.SetNeedsYouTeamLaunches(routes.TeamLaunchNoticeItems(s.boardStore, store.NewSessionStore(s.db), time.Now)) // a team an Orchestrator's seat started and linked, for a day (#27315)
 	boardHandler.SetNeedsYouMemberFull(routes.MemberGrantNoticeItems(s.boardStore, time.Now))                               // a live Full grant of a Hub person stays in Needs you until it ends (#20581 d)

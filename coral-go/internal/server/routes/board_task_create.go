@@ -257,7 +257,7 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		h.proposeAnswer(w, r, board.ProposalInput{Board: project, Kind: board.ProposalTask, Title: body.Title, Payload: payload, Proposer: createdBy, GoalProposalID: body.GoalProposalID})
 		return
 	}
-	task, err := h.makeTask(r.Context(), project, taskCreation{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: createdBy, AssignedTo: body.AssignedTo, Opts: opts, RemindAt: remindAt, Later: body.Later})
+	task, err := h.makeTask(r.Context(), project, taskCreation{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: createdBy, AssignedTo: body.AssignedTo, Opts: opts, RemindAt: remindAt, Later: body.Later, SkipAnnounce: true})
 	if err != nil {
 		if task == nil {
 			if !goalError(w, err) {
@@ -265,11 +265,13 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
+		h.announceCreatedTask(project, task)
 		errInternalServer(w, err.Error()) // the task was made, its reminder was not
 		return
 	}
 	if targetRelease != "" {
 		if err := h.bs.SetTargetRelease(r.Context(), project, task.ID, targetRelease, verifiedName(r, createdBy)); err != nil {
+			h.announceCreatedTask(project, task)
 			errInternalServer(w, "the task was made, its release was not planned: "+err.Error())
 			return
 		}
@@ -278,7 +280,9 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	h.keepTaskPictures(r, project, task, pictures)
 	noteActivity(r, board.ActTaskCreate, "task", strconv.FormatInt(task.ID, 10), project, task.Title, "") // the new task's number, so the row opens it (#13621)
 	h.noteForcedAssignment(r, project, task.ID, body.AssignedTo, verifiedName(r, createdBy), forcedPast)
-	writeJSON(w, http.StatusCreated, withWarning(task, h.heldOrRestWarning(r.Context(), project, task, body.AssignedTo)))
+	woke, warning := h.autoWakeOrWarning(r, project, task, body.AssignedTo)
+	h.announceCreatedTask(project, task)
+	writeJSON(w, http.StatusCreated, withWarningOrWoke(task, warning, woke))
 }
 
 // announceCreatedTask tells the board (and nudges an agent) about a task that was just created: a draft or blocked one on the queue line, a published one with its assignment.
