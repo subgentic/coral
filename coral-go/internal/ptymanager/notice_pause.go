@@ -81,15 +81,16 @@ func notHeld(what string) bool {
 }
 
 type noticeState struct {
-	until     time.Time                      // an explicit pause ends here (zero: not paused)
-	latest    map[string]int                 // sender -> the largest "You have N unread" a held board nudge said: a nudge states a count, so that count is what is told, never the number of nudges
-	toldBoard bool                           // a summary that stood for held board nudges was typed: the notifier does not nudge the same messages again
-	extra     map[string]int                 // sender -> notices past maxHeldDistinct, counted and not remembered
-	held      map[string]map[uint64]struct{} // sender -> the distinct notices held (by hash of their text: a notice asked again is one)
-	since     time.Time                      // when the first notice was held
-	tmpl      AutomatedInput                 // where and how the summary is typed: the terminal, the names, the sender's own checks
-	flusher   bool                           // a flush of this session is running
-	timer     *time.Timer                    // the next look at whether the hold has ended (none while nothing is held)
+	until      time.Time                      // an explicit pause ends here (zero: not paused)
+	latest     map[string]int                 // sender -> the largest "You have N unread" a held board nudge said: a nudge states a count, so that count is what is told, never the number of nudges
+	boardReady func(context.Context) error    // Ready check for held boardNudgeWhat, kept separate from st.tmpl.Ready so other held notices neither clobber nor inherit it (#28326)
+	toldBoard  bool                           // a summary that stood for held board nudges was typed: the notifier does not nudge the same messages again
+	extra      map[string]int                 // sender -> notices past maxHeldDistinct, counted and not remembered
+	held       map[string]map[uint64]struct{} // sender -> the distinct notices held (by hash of their text: a notice asked again is one)
+	since      time.Time                      // when the first notice was held
+	tmpl       AutomatedInput                 // where and how the summary is typed: the terminal, the names, the sender's own checks
+	flusher    bool                           // a flush of this session is running
+	timer      *time.Timer                    // the next look at whether the hold has ended (none while nothing is held)
 }
 
 var notices = struct {
@@ -174,7 +175,7 @@ func holdNotice(in AutomatedInput) {
 	defer notices.Unlock()
 	st := stateOf(in.SessionID)
 	if !st.since.IsZero() && noticeNow().Sub(st.since) > heldKeepFor { // forgotten here too, not only at a flush: a pause for hours does not grow without end
-		st.held, st.extra, st.latest, st.since = map[string]map[uint64]struct{}{}, map[string]int{}, map[string]int{}, time.Time{}
+		st.held, st.extra, st.latest, st.boardReady, st.since = map[string]map[uint64]struct{}{}, map[string]int{}, map[string]int{}, nil, time.Time{}
 	}
 	if n, ok := nudgeCount(in); ok { // a board nudge states how many messages are unread: keep the largest
 		if n > st.latest[in.What] {
@@ -183,7 +184,10 @@ func holdNotice(in AutomatedInput) {
 		if st.since.IsZero() {
 			st.since = noticeNow()
 		}
-		st.tmpl = AutomatedInput{Term: in.Term, Name: in.Name, AgentType: in.AgentType, SessionID: in.SessionID, Ready: in.Ready}
+		if in.Ready != nil {
+			st.boardReady = in.Ready
+		}
+		st.tmpl = AutomatedInput{Term: in.Term, Name: in.Name, AgentType: in.AgentType, SessionID: in.SessionID, Ready: st.tmpl.Ready}
 		scheduleFlushLocked(in.SessionID, st, 3*time.Second)
 		return
 	}
@@ -314,6 +318,9 @@ func flushHeld(sessionID string) {
 		notices.Unlock()
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
 	notices.Lock()
 	st := notices.m[sessionID]
 	if st == nil || (len(st.held) == 0 && len(st.extra) == 0 && len(st.latest) == 0) || st.flusher {
@@ -321,11 +328,44 @@ func flushHeld(sessionID string) {
 		return
 	}
 	if !st.since.IsZero() && noticeNow().Sub(st.since) > heldKeepFor {
-		st.held, st.extra, st.latest, st.since = map[string]map[uint64]struct{}{}, map[string]int{}, map[string]int{}, time.Time{}
+		st.held, st.extra, st.latest, st.boardReady, st.since = map[string]map[uint64]struct{}{}, map[string]int{}, map[string]int{}, nil, time.Time{}
 		notices.Unlock()
 		return
 	}
 	st.flusher = true
+	boardCount := st.latest[boardNudgeWhat]
+	boardReady := st.boardReady
+	boardName := st.tmpl.Name
+	notices.Unlock()
+
+	if boardCount > 0 && boardReady != nil {
+		if err := boardReady(ctx); errors.Is(err, ErrNotWanted) {
+			notices.Lock()
+			if cur := notices.m[sessionID]; cur != nil && cur.latest[boardNudgeWhat] == boardCount {
+				delete(cur.latest, boardNudgeWhat)
+				cur.boardReady = nil
+				if len(cur.held) == 0 && len(cur.extra) == 0 && len(cur.latest) == 0 {
+					cur.since = time.Time{}
+					cur.flusher = false
+					notices.Unlock()
+					clearSkippedWhat(boardName, boardNudgeWhat)
+					return
+				}
+			}
+			notices.Unlock()
+			clearSkippedWhat(boardName, boardNudgeWhat)
+		}
+	}
+
+	notices.Lock()
+	st = notices.m[sessionID]
+	if st == nil || (len(st.held) == 0 && len(st.extra) == 0 && len(st.latest) == 0) {
+		if st != nil {
+			st.flusher = false
+		}
+		notices.Unlock()
+		return
+	}
 	text, tmpl := heldSummary(heldCounts(st.held, st.extra, st.latest)), st.tmpl
 	taken, takenExtra := map[string][]uint64{}, map[string]int{} // a snapshot: what is held while the line is typed stays held
 	for what, set := range st.held {
@@ -339,6 +379,11 @@ func flushHeld(sessionID string) {
 	takenLatest := map[string]int{}
 	for what, n := range st.latest {
 		takenLatest[what] = n
+	}
+	onlyBoard := len(taken) == 0 && len(takenExtra) == 0 && len(takenLatest) == 1 && takenLatest[boardNudgeWhat] > 0
+	summaryReady := tmpl.Ready
+	if onlyBoard && st.boardReady != nil {
+		summaryReady = st.boardReady
 	}
 	notices.Unlock()
 
@@ -367,6 +412,9 @@ func flushHeld(sessionID string) {
 				for what, n := range takenLatest {
 					if cur.latest[what] == n { // a bigger count that arrived while the line was typed stays
 						delete(cur.latest, what)
+						if what == boardNudgeWhat {
+							cur.boardReady = nil
+						}
 					}
 				}
 				if sent && takenLatest[boardNudgeWhat] > 0 {
@@ -379,14 +427,12 @@ func flushHeld(sessionID string) {
 		}
 		notices.Unlock()
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
 	d, err := DeliverAutomated(ctx, AutomatedInput{
 		Term: tmpl.Term, Name: tmpl.Name, AgentType: tmpl.AgentType, SessionID: tmpl.SessionID,
-		Text: text, What: heldWhat, Paste: true, Ready: tmpl.Ready,
+		Text: text, What: heldWhat, Paste: true, Ready: summaryReady,
 		Send: func(ctx context.Context) error {
-			if tmpl.Ready != nil {
-				if err := tmpl.Ready(ctx); err != nil {
+			if summaryReady != nil {
+				if err := summaryReady(ctx); err != nil {
 					return err
 				}
 			}
@@ -397,6 +443,33 @@ func flushHeld(sessionID string) {
 	if err != nil || d == Sent { // typed, or an error that no later try mends (the agent exited): either way it is over
 		done = true
 	}
+}
+
+// ClearBoardNudgePending drops any held board nudge and stale board-nudge skip memo for
+// sessionName once the subscriber has drained its unread messages (coral-board read, #28326).
+func ClearBoardNudgePending(sessionName string) {
+	name := sessionOfTarget(sessionName)
+	if name == "" {
+		return
+	}
+	clearSkippedWhat(name, boardNudgeWhat)
+	id := naming.SessionIDFromName(name)
+	if id == "" {
+		return
+	}
+	notices.Lock()
+	if st := notices.m[id]; st != nil {
+		delete(st.latest, boardNudgeWhat)
+		st.boardReady = nil
+		if len(st.held) == 0 && len(st.extra) == 0 && len(st.latest) == 0 {
+			st.since = time.Time{}
+			if st.timer != nil {
+				st.timer.Stop()
+				st.timer = nil
+			}
+		}
+	}
+	notices.Unlock()
 }
 
 // forgetNotices drops a session's pause and what it held when the session ends.

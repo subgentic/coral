@@ -235,5 +235,8 @@ func (h *SessionsHandler) DismissWaiting(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	after, _ := h.bs.CheckUnread(r.Context(), sub.Project, sub.SubscriberID)
+	if after == 0 {
+		ptymanager.ClearBoardNudgePending(name)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "dismissed": max(before-after, 0), "unread": after})
 }
