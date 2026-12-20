@@ -22,6 +22,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 await ev(`for (const n of ['Ada', 'Bo', 'Cy']) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: 'team-a' }); true`);
                 await waitFor(`(window.__qaState.liveSessions || []).length >= 3`, 'the agents', 10000);
                 await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
+                if (route === '/agents') await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
                 await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 || ${JSON.stringify(route)} !== '/agents'`, 'the rows', 10000);
                 const tag = `${w}x${h} ${route}`;
                 const r = await ev(`(() => { const nav = document.querySelector('.view-list-nav'); const out = { coarse: matchMedia('(pointer: coarse)').matches, nav: null, vl: null };

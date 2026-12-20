@@ -10,7 +10,7 @@ const { safePaused } = require('./helpers/paused');
  const { Fetch } = client;
  try {
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-  // Task-only flat grouping (Team unticked, Task ticked) lives on the 390 px phone Agents view after #27886.
+  // An old Task-only preference must not bring back phone Agents grouping.
   await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.removeItem('coral-agent-grouping'); localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'true'); } catch {} const RealTimeout = window.setTimeout; window.setTimeout = function (f, ms, ...a) { return ms === 3000 ? 0 : RealTimeout.call(this, f, ms, ...a); }; /* lazy_styles' 3 s give-up never fires, so the held sheet stays held however slow the machine is */ const Real = window.WebSocket; function Dead(u) { this.url = String(u); this.readyState = 0; } Dead.prototype.send = Dead.prototype.close = Dead.prototype.addEventListener = Dead.prototype.removeEventListener = function () {}; function W(u, p) { return /\\/ws\\/(coral|terminal)/.test(String(u)) ? new Dead(u) : p === undefined ? new Real(u) : new Real(u, p); } W.prototype = Real.prototype; W.CONNECTING = 0; W.OPEN = 1; W.CLOSING = 2; W.CLOSED = 3; window.WebSocket = W; // no feed: its first update would replace the mocked list with the test server's empty one
   window.__qaSeed = ['a1', 'a2', 'a3'].map(n => ({ name: n, prefix: 'P', n: 3, sleeping: false, display_name: n }));` });
@@ -25,9 +25,11 @@ const { safePaused } = require('./helpers/paused');
   assert.equal(await ev(`!!document.querySelector('#mobile-session-list .status-sub, #live-sessions-list .status-sub')`), false, 'no task split is drawn while its sheet is still out');
   assert.equal(await ev(`document.querySelectorAll('#mobile-session-list .session-group-item, #live-sessions-list .session-group-item').length`), 0, 'nor any unstyled row of the grouped list');
   await Fetch.continueRequest({ requestId: held });
-  await waitFor(`!!document.querySelector('#mobile-session-list .status-sub, #live-sessions-list .status-sub')`, 'the task split is drawn once the sheet is in');
-  const st = await ev(`(() => { const h = document.querySelector('#mobile-session-list .status-sub, #live-sessions-list .status-sub'), c = getComputedStyle(h); return { list: c.listStyleType, indent: parseFloat(c.paddingInlineStart) + parseFloat(c.marginInlineStart) }; })() /* the heading's indent: padding or, since #22105, margin */`);
-  assert.equal(st.list, 'none', 'styled: ' + JSON.stringify(st)); assert.ok(st.indent > 0, 'indented: ' + JSON.stringify(st));
+  await waitFor(`document.querySelectorAll('#mobile-session-list .session-group-item').length===3`, 'all phone cards are drawn once the sheet is in');
+  assert.equal(await ev(`document.querySelectorAll('#mobile-session-list .status-sub').length`),0,'saved Task grouping cannot restore the removed flat task split');
+  assert.equal(await ev(`[...document.querySelectorAll('#mobile-agent-list fieldset[data-group-by]')].filter(e=>e.getClientRects().length).length`),0,'grouping pills remain absent');
+  const st = await ev(`(() => { const h = document.querySelector('#mobile-session-list .session-group-item'), c = getComputedStyle(h); return { list: c.listStyleType, indent: parseFloat(c.paddingInlineStart) + parseFloat(c.marginInlineStart) }; })() /* the heading's indent: padding or, since #22105, margin */`);
+  assert.equal(st.list, 'none', 'styled: ' + JSON.stringify(st)); assert.ok(st.indent > 0, 'styled card padding: ' + JSON.stringify(st));
   await Fetch.disable();
   console.log('group_by_first_frame_browser: ok');
  } finally { try { client.close(); } catch {} }

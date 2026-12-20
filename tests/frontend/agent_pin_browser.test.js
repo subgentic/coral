@@ -47,6 +47,7 @@ async function run() {
       await until(`!!document.querySelector('#live-sessions-list .desktop-team-fold[data-team="${TEAM}"]')`, 'the desktop team fold', 8000);
       await ev(`(() => { const f = document.querySelector('#live-sessions-list .desktop-team-fold[data-team="${TEAM}"][aria-expanded="false"]'); if (f) f.click(); document.activeElement?.blur(); return true; })()`);
     }
+    if (mobile) await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
     await until(`document.querySelectorAll('${LIST(mobile)} .session-group-item').length >= 5`, 'the five rows', 8000); // LIST: the desktop list is #live-sessions-list; the old #live-session-list matched nothing, so each desktop boot waited out the 8 s (task #27570)
   };
   const LIST = (mobile) => mobile ? '#mobile-session-list' : '#live-sessions-list';
