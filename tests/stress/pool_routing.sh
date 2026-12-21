@@ -16,6 +16,7 @@
 #  h  the server restarted mid-run: no duplicate or lost assignment
 
 PR_BOARD="pool-routing"
+set +e   # every step is judged by a check, never by an unguarded exit; set -e comes back at the end of this file
 [[ -n "${POOL_TRACE:-}" ]] && { PS4='+pool:${LINENO}: '; set -x; }
 PR_N=8
 PR_SNAP="$TMPDIR_AT/pr-snap.json"
@@ -41,7 +42,32 @@ pr_until() {
     return 1
 }
 # pr_wait <seconds> '<expression>': pr_until that records a failure (and goes on) instead of stopping the run when the time is up.
-pr_wait() { pr_until "$@" || fail "timed out after $1 s waiting for: ${*:2}"; return 0; }
+pr_diag() {   # what the board looked like when a wait ran out: every task not finished, and the last pool notices
+    log "  DIAG open tasks:"; pr_snap
+    python3 - "$PR_SNAP" <<'PY' 2>&1 | sed 's/^/    /'
+import json, sys
+t = json.load(open(sys.argv[1]))
+t = t.get("tasks", []) if isinstance(t, dict) else t
+for x in t:
+    if x["status"] not in ("completed", "skipped", "cancelled"):
+        print(x["id"], x["status"], x.get("assigned_to"), x.get("title"))
+PY
+    log "  DIAG recent notices:"
+    pr_api GET "/messages/all?limit=15" | jget "'\n'.join('    ' + (m.get('content') or '')[:160] for m in (d if isinstance(d, list) else d.get('messages', [])))" 2>&1
+}
+pr_wait() { pr_until "$@" || { fail "timed out after $1 s waiting for: ${*:2}"; pr_diag; }; return 0; }
+# pr_retry <seconds> <command...>: the command until it succeeds; each failure's text is kept in PR_RETRIED (printed at the end), so a transient refusal is never silent.
+PR_RETRIED=""
+pr_retry() {
+    local limit=$(( $1 * 4 )) i out; shift
+    for i in $(seq 1 "$limit"); do
+        if out=$("$@" 2>&1); then return 0; fi
+        PR_RETRIED="$PR_RETRIED
+[$*] $(echo "$out" | head -2 | tr '\n' ' ')"
+        sleep 0.25
+    done
+    return 1
+}
 # pr_watch <seconds> <command...>: false at once if the command ever fails during the time (a thing that must stay true, seen across a whole routing tick).
 pr_watch() {
     local limit=$(( $1 * 2 )) i; shift
@@ -291,7 +317,8 @@ check "pool f: a sleeping member is woken for the waiting task" '[[ "$(pr_msgs "
 check "pool f: nobody was launched for it" '[[ "$(launches)" == "$LAUNCHES_BEFORE" ]]'
 pr_wait 120 '[[ "$(pr_chk W1 assignee)" == PW3 ]]'
 check "pool f: the woken member got the task" '[[ "$(pr_chk W1 assignee)" == PW3 ]]'
-pw PW3 task claim "$WK" >/dev/null 2>&1; pw PW3 task complete "$WK" >/dev/null 2>&1; pw PW4 task complete "$W0" >/dev/null 2>&1
+check "pool f: the woken member claims and finishes it" 'pr_retry 30 pw PW3 task claim "$WK" && pr_retry 30 pw PW3 task complete "$WK"'
+check "pool f: the member that was busy finishes its own task" 'pr_retry 30 pw PW4 task complete "$W0"'
 
 # ── g: pool edits while tasks are routed ────────────────────────────────
 log "Pool g: members removed while tasks are routed..."
@@ -337,4 +364,6 @@ check "pool h: no member held two" '[[ -z "$PR_DOUBLE" ]]' "$PR_DOUBLE"
 OUT=$(pr_exactly_once H) || true
 check "pool h: each task was assigned exactly once across the restart" '[[ -z "$OUT" ]]' "$OUT"
 check "pool: every concurrent task add went through" '[[ -z "$PR_ADD_ALL" ]]' "$PR_ADD_ALL"
+[[ -z "$PR_RETRIED" ]] || log "retried refusals (each succeeded later): $PR_RETRIED"
+set -e
 log "Pool routing scenarios finished"
