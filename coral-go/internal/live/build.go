@@ -353,6 +353,15 @@ func publicText(text string, label map[string]string, own string, max int, prote
 		}
 		t = replaceSpans(t, spans, l)
 	}
+	for _, real := range namesLongestFirst(label) {
+		if real == own {
+			continue
+		}
+		var ok bool
+		if t, ok = replaceEquivalent(t, real, label[real]); !ok {
+			return "", false
+		}
+	}
 	if len(protected) > 0 {
 		tw := canonWords(t)
 		for _, w := range protected {
@@ -369,6 +378,64 @@ func publicText(text string, label map[string]string, own string, max int, prote
 		}
 	}
 	return t, true
+}
+
+// replaceEquivalent replaces every whole-word occurrence of another agent's real name written in an equivalent Unicode form (composed or decomposed, compatibility forms such as fullwidth, any case incl. Greek final sigma;
+// the same comparison as canonWords) with its public label, as a literal match is (task #28520, Hub #28486). A hidden name (label "") withholds the text. ok is false only then.
+func replaceEquivalent(t, real, label string) (string, bool) {
+	nw := canonWords(real)
+	if len(nw) == 0 {
+		return t, true
+	}
+	type word struct {
+		w          string
+		start, end int // byte span of the token (a run of letters, digits and marks) the word came from
+	}
+	var flat []word
+	rs := []rune(t)
+	pos := make([]int, len(rs)+1) // byte offset of each rune
+	for i, r := range rs {
+		pos[i+1] = pos[i] + utf8.RuneLen(r)
+	}
+	for i := 0; i < len(rs); {
+		if !isTokRune(rs[i]) {
+			i++
+			continue
+		}
+		j := i
+		for j < len(rs) && isTokRune(rs[j]) {
+			j++
+		}
+		for _, w := range canonWords(string(rs[i:j])) {
+			flat = append(flat, word{w, pos[i], pos[j]})
+		}
+		i = j
+	}
+	var spans [][2]int
+	for i := 0; i+len(nw) <= len(flat); {
+		ok := true
+		for j := range nw {
+			if flat[i+j].w != nw[j] {
+				ok = false
+				break
+			}
+		}
+		if !ok {
+			i++
+			continue
+		}
+		if sp := [2]int{flat[i].start, flat[i+len(nw)-1].end}; len(spans) == 0 || sp[0] >= spans[len(spans)-1][1] {
+			spans = append(spans, sp) // two words of one token never overlap a span
+		}
+		i += len(nw)
+	}
+	if len(spans) == 0 {
+		return t, true
+	}
+	if label == "" {
+		return "", false
+	}
+	return replaceSpans(t, spans, label), true
 }
 
 // cutAtName cuts t to max characters. A name cut in two at the cut, inside a word or between the words of a multi-word name, leaves nothing of it: the words of the name seen before the cut (every real name of the label
