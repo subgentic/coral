@@ -192,6 +192,7 @@ var activityNotAnInboxAction = map[string]string{
 	"PUT /api/board/{project}/review-size":                                 "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"POST /api/board/{project}/pools":                                      "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"PUT /api/board/{project}/pools/{poolID}":                              "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
+	"PUT /api/board/{project}/pools/{poolID}/launch":                       "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"DELETE /api/board/{project}/pools/{poolID}":                           "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"POST /api/board/{project}/pools/{poolID}/members":                     "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"DELETE /api/board/{project}/pools/{poolID}/members/{member}":          "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",

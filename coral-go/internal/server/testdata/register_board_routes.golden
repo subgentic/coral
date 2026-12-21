@@ -221,6 +221,7 @@ PUT /api/board/{project}/health/checks/{name} | (*BoardHandler).ChangeHealthChec
 PUT /api/board/{project}/health/settings | (*BoardHandler).PutHealthSettings-fm
 PUT /api/board/{project}/orchestrator-grant | (*SessionsHandler).OrchestratorGrant-fm
 PUT /api/board/{project}/pools/{poolID} | (*BoardHandler).RenamePool-fm
+PUT /api/board/{project}/pools/{poolID}/launch | (*BoardHandler).SetPoolLaunch-fm
 PUT /api/board/{project}/review-size | (*BoardHandler).PutReviewSizeSetting-fm
 PUT /api/board/{project}/settings | (*BoardHandler).UpdateBoardSettings-fm
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings | (*BoardHandler).SetReviewSettings-fm
