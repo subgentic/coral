@@ -28,7 +28,7 @@ func poolFail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, board.ErrPoolNotFound), errors.Is(err, sql.ErrNoRows):
 		errNotFound(w, "pool or task not found")
-	case errors.Is(err, board.ErrPoolName), errors.Is(err, board.ErrPoolMember), errors.Is(err, board.ErrPoolAndAssignee):
+	case errors.Is(err, board.ErrPoolName), errors.Is(err, board.ErrPoolMember), errors.Is(err, board.ErrPoolAndAssignee), errors.Is(err, board.ErrPoolTemplate):
 		errBadRequest(w, err.Error())
 	case errors.Is(err, board.ErrPoolBuiltin):
 		errConflict(w, err.Error())

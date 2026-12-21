@@ -34,6 +34,10 @@ type Pool struct {
 	Builtin   bool     `db:"builtin" json:"builtin"`
 	CreatedAt string   `db:"created_at" json:"created_at"`
 	Members   []string `db:"-" json:"members"` // subscriber ids
+	// Template is the approved worker (a name in the team's workers) Coral may start for a task that waits here with nobody free; "" means the task just waits. AutoLaunch is the switch for that,
+	// OFF by default: the pool names a template, and only the Operator or the Orchestrator turns the launching on (goal #474, Pools 4).
+	Template   string `db:"template" json:"template"`
+	AutoLaunch bool   `db:"auto_launch" json:"auto_launch"`
 }
 
 // ensurePoolsSchema adds the pool tables: additive, so a database from an earlier release upgrades with no pools (Team is made on first read).
@@ -65,7 +69,7 @@ func (s *Store) ensurePoolsSchema(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return s.ensurePoolLaunchSchema(ctx)
 }
 
 func cleanPoolName(name string) (string, error) {
@@ -101,7 +105,7 @@ func (s *Store) ListPools(ctx context.Context, board string) ([]Pool, error) {
 		return nil, err
 	}
 	var pools []Pool
-	if err := s.db.SelectContext(ctx, &pools, `SELECT id, board_id, name, builtin, created_at FROM board_pools WHERE board_id = ? ORDER BY builtin DESC, name COLLATE NOCASE`, board); err != nil {
+	if err := s.db.SelectContext(ctx, &pools, `SELECT id, board_id, name, builtin, created_at, template, auto_launch FROM board_pools WHERE board_id = ? ORDER BY builtin DESC, name COLLATE NOCASE`, board); err != nil {
 		return nil, err
 	}
 	for i := range pools {
@@ -122,7 +126,7 @@ func (s *Store) GetPool(ctx context.Context, board string, id int64) (*Pool, err
 
 func (s *Store) getPool(ctx context.Context, q sqlx.QueryerContext, board string, id int64) (*Pool, error) {
 	var p Pool
-	err := sqlx.GetContext(ctx, q, &p, `SELECT id, board_id, name, builtin, created_at FROM board_pools WHERE id = ? AND board_id = ?`, id, board)
+	err := sqlx.GetContext(ctx, q, &p, `SELECT id, board_id, name, builtin, created_at, template, auto_launch FROM board_pools WHERE id = ? AND board_id = ?`, id, board)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrPoolNotFound
 	}

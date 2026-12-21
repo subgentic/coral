@@ -39,6 +39,7 @@ func (h *BoardHandler) routePools(ctx context.Context, project string) {
 		slog.Warn("route pool tasks failed", "project", project, "error", err)
 		return
 	}
+	defer h.escalatePools(ctx, project) // what no free member could take: wake a sleeper, or start a worker (Pools 4)
 	for _, r := range routed {
 		notice := h.buildAssignmentNotification(ctx, project, r.Task, r.Member, false)
 		h.postNotice(ctx, project, strings.TrimSpace(notice)+fmt.Sprintf(" — routed from pool %s", h.noticeText(ctx, project, r.Pool)))
