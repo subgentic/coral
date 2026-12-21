@@ -181,12 +181,12 @@ c GET /api/cloud/status
 c GET /api/cloud/enroll-qr
 b GET /api/custom-models
 b GET /api/custom-modes
-c GET /api/filesystem/is-git
+b GET /api/filesystem/is-git
 c GET /api/launch/check
 c GET /api/launch/where
 c GET /api/gdoc/status
 b GET /api/filesystem/trust-probe
-c GET /api/filesystem/list
+b GET /api/filesystem/list
 c GET /api/folder-tags
 c GET /api/folder-tags/{folderName}
 b GET /api/goal-links
@@ -289,9 +289,9 @@ b GET /api/system/terminal-logs
 b GET /api/system/update
 c GET /api/system/update-check
 c GET /api/tags
-c GET /api/tasks/active
-c GET /api/tasks/runs
-c GET /api/tasks/runs/{runID}
+b GET /api/tasks/active
+b GET /api/tasks/runs
+b GET /api/tasks/runs/{runID}
 b GET /api/team-artifacts
 b GET /api/teams/all
 b GET /api/teams/detail/{name}

@@ -424,6 +424,12 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/teams/detail/{name}/daily-knowledge":    "read a team's daily knowledge state",
 	"GET /api/teams/all":                              "list every team and its configuration",
 	"GET /api/teams/detail/{name}":                    "read a team's member configuration",
+	// Host filesystem directory browsing / git probing and Operator one-shot task runs: Operator-only.
+	"GET /api/filesystem/list":   "browse directories on this computer",
+	"GET /api/filesystem/is-git": "probe directories on this computer for git repositories",
+	"GET /api/tasks/runs":        "list the Operator's one-shot task runs",
+	"GET /api/tasks/runs/{runID}": "read the status and output of a one-shot task run",
+	"GET /api/tasks/active":      "list active one-shot task runs",
 	// #3583 (Security's sweep item 4): a team import reads files from a folder the request names.
 	"POST /api/teams/import": "import a team from a folder",
 	// #3685 (Security's #3670 follow-up): the hub's server registry (each entry holds a remote
