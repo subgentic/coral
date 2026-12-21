@@ -32,12 +32,12 @@ function paint(v) {
     for (const [key, on, via, by, id] of rows) {
         const box = $(id); if (box) box.checked = !!on;
         const src = $(`${id}-src`); if (!src) continue;
-        // Where it last changed: only said when the Hub turned it off, and only while it is still off
-        const hub = via === 'hub' && !on;
+        // Where it last changed: said whenever the Hub set it, on or off, while it still stands
+        const hub = via === 'hub';
         src.hidden = !hub;
         if (hub) {
             const n = v.hub_notice && v.hub_notice.switch === key ? v.hub_notice : null;
-            src.replaceChildren(icon('cloud'), document.createTextNode(`Turned off from the Hub${by ? ' by ' + label(by) : ''}${n ? ', ' + ago(n.at) : ''}`));
+            src.replaceChildren(icon('cloud'), document.createTextNode(`Turned ${on ? 'on' : 'off'} from the Hub${by ? ' by ' + label(by) : ''}${n && !on ? ', ' + ago(n.at) : ''}`));
         }
     }
     paintNotice(v.hub_notice);
@@ -69,7 +69,7 @@ export async function loadLiveSwitches() {
 }
 
 async function change(box) {
-    if (busy) return;
+    if (busy) { box.checked = !box.checked; return; } // a second change while one is in flight: put it back, the page never shows a state the server did not get
     busy = true; say('');
     const want = box.checked;
     try {
@@ -85,7 +85,7 @@ export function initLiveSwitches() {
     if (!root.dataset.bound) {
         root.dataset.bound = '1';
         root.querySelectorAll('input[data-live-switch]').forEach(b => b.addEventListener('change', () => change(b)));
-        document.addEventListener('coral-settings-group', () => loadLiveSwitches());
+        document.addEventListener('coral-settings-group', e => { if (e.detail?.id === document.getElementById('settings-pane-network')?.dataset.group) loadLiveSwitches(); }); // only this group's pane re-reads
     }
     loadLiveSwitches();
 }
