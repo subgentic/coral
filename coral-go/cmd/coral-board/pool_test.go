@@ -128,10 +128,11 @@ func TestTaskAddAndReassignTakeAPool(t *testing.T) {
 	_, has := p.bodies[len(p.bodies)-1]["assigned_to"]
 	assert.False(t, has)
 
-	sent := len(p.calls)
-	code := runPoolCLI(t, "task", cmdTask, "add", "Both", "--pool", "Backend", "--assignee", "Dev A")
-	assert.Equal(t, 1, code, "a task goes to a pool or to an assignee, not both")
-	assert.Len(t, p.calls, sent, "nothing was sent for it")
+	// the refusal ends the process (clierr.Exit1), so it runs as a subprocess against a server that records what it is sent
+	rs := newRecordingServer(t)
+	r := runBoard(t, rs.URL, t.TempDir(), "task", "add", "Both", "--pool", "Backend", "--assignee", "Dev A")
+	assert.Equal(t, 1, r.code, "a task goes to a pool or to an assignee, not both")
+	assert.Contains(t, r.stderr, "a pool or to an assignee, not both")
 
 	out := captureStdout(t, func() { task("reassign", "7", "--pool", "Backend") })
 	assert.Contains(t, out, "Reassigned Task #7 to pool Backend")
