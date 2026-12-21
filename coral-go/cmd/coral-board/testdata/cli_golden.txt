@@ -229,6 +229,7 @@ coral-board help overview: what you can do with Coral from here
   automation  Draft a workflow for the Operator to approve (the Orchestrator).  (coral-board help automation)
   health      The team's health check: what it watches and how to tune it.  (coral-board help health)
   glossary    The team's own words and what they mean (slice, gate, pick list).  (coral-board help glossary)
+  pool        Named groups of agents: give a task to a pool and a free member takes it.  (coral-board help pool)
   search      Find a message, task, goal or past chat; and what is in a release.  (coral-board help search)
   artifacts   Share a file (report, log, screenshot, page) as a Coral artifact.  (coral-board help artifacts)
   cross-team  Message other teams on this Coral or other Corals (link, send, Hub).  (coral-board help cross-team)
@@ -467,6 +468,7 @@ coral-board help overview: what you can do with Coral from here
   automation  Draft a workflow for the Operator to approve (the Orchestrator).  (coral-board help automation)
   health      The team's health check: what it watches and how to tune it.  (coral-board help health)
   glossary    The team's own words and what they mean (slice, gate, pick list).  (coral-board help glossary)
+  pool        Named groups of agents: give a task to a pool and a free member takes it.  (coral-board help pool)
   search      Find a message, task, goal or past chat; and what is in a release.  (coral-board help search)
   artifacts   Share a file (report, log, screenshot, page) as a Coral artifact.  (coral-board help artifacts)
   cross-team  Message other teams on this Coral or other Corals (link, send, Hub).  (coral-board help cross-team)
@@ -882,6 +884,7 @@ Usage: coral-board task <subcommand> [args]
 
 Subcommands:
   add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
+  add "title" --pool NAME         Give the task to a pool (coral-board pool list): a free member of it takes it, longest idle first; with none free it waits quietly. Not together with --assignee. Without --assignee it waits in the Team pool
   add "title" --assignee "Agent Name" --later   Backlog: assigned for later. No wake, no nudge, the health check ignores it; the assignee claims it by number (task claim N), or the orchestrator promotes it (task unpark N). Unassigning (reassign with no --to) wakes nobody
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
                                    --goal ID: required on boards with require-a-goal on. --target-release vX.Y.Z|next: plan for a release (Operator or orchestrator)
@@ -912,6 +915,7 @@ Subcommands:
   release-review <id> --reason "slot released pending review" (orchestrator only; for a candidate submitted before v1.4.56)
   complete <id> [--revision N] [--message "note"] [--outcome success|failed] [--candidate-revision REVISION] [--output "<name>=commit:<sha or branch>|file:<path>|text:<words>"]... [--artifacts manifest.json]
   cancel <id> --message "reason"
+  reassign <id> --pool NAME        Move it to a pool: a free member of it takes it (not together with --to)
   reassign <id> --to "Agent Name" --later   Move it to that agent's backlog (as add --later)
   reassign <id> [--to "Agent Name"] [--force]   An agent that already has the team's limit of waiting tasks (3 by default) is refused, with the less loaded agents named; --force assigns anyway and is recorded
                                    A review task moves to another reviewer the same way: the round follows, the old reviewer is told, the others' verdicts stay
@@ -968,6 +972,7 @@ Usage: coral-board task <subcommand> [args]
 
 Subcommands:
   add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
+  add "title" --pool NAME         Give the task to a pool (coral-board pool list): a free member of it takes it, longest idle first; with none free it waits quietly. Not together with --assignee. Without --assignee it waits in the Team pool
   add "title" --assignee "Agent Name" --later   Backlog: assigned for later. No wake, no nudge, the health check ignores it; the assignee claims it by number (task claim N), or the orchestrator promotes it (task unpark N). Unassigning (reassign with no --to) wakes nobody
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
                                    --goal ID: required on boards with require-a-goal on. --target-release vX.Y.Z|next: plan for a release (Operator or orchestrator)
@@ -998,6 +1003,7 @@ Subcommands:
   release-review <id> --reason "slot released pending review" (orchestrator only; for a candidate submitted before v1.4.56)
   complete <id> [--revision N] [--message "note"] [--outcome success|failed] [--candidate-revision REVISION] [--output "<name>=commit:<sha or branch>|file:<path>|text:<words>"]... [--artifacts manifest.json]
   cancel <id> --message "reason"
+  reassign <id> --pool NAME        Move it to a pool: a free member of it takes it (not together with --to)
   reassign <id> --to "Agent Name" --later   Move it to that agent's backlog (as add --later)
   reassign <id> [--to "Agent Name"] [--force]   An agent that already has the team's limit of waiting tasks (3 by default) is refused, with the less loaded agents named; --force assigns anyway and is recorded
                                    A review task moves to another reviewer the same way: the round follows, the old reviewer is told, the others' verdicts stay
