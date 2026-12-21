@@ -112,7 +112,7 @@
 .coral-live-origin{border:1px solid var(--success);color:var(--success-text);margin-left:6px}
 .settings-live{margin-top:18px;border-top:1px solid var(--border);padding-top:6px}
 .settings-live[hidden]{display:none}
-.settings-live-head{margin:10px 0 0;font-size:var(--fs-sm);color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}
+.coral-live-grouphead{margin:10px 0 0;font-size:var(--fs-sm);color:var(--text-secondary);text-transform:uppercase;letter-spacing:var(--ls-caps)}
 .settings-live-src{display:flex;gap:6px;align-items:center;margin:6px 0 0;color:var(--text-muted)}
-.settings-live-src .material-icons{font-size:16px}
+.settings-live-src .material-icons{font-size:var(--icon-inline-size)}
 .settings-live-notice{margin:12px 0 0}

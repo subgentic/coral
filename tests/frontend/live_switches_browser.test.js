@@ -44,7 +44,7 @@ const { coralReady } = require('./helpers/wait');
         for (const [w, theme] of [[1280, 'dark'], [1280, 'light'], [390, 'dark'], [390, 'light']]) {
             await load(w, theme);
             const tag = `${w} ${theme}`;
-            assert.equal(await text('#settings-live .settings-live-head'), 'Live');
+            assert.equal(await text('#settings-live .coral-live-grouphead'), 'Live');
             assert.equal(await text('label[for=settings-live-from-hub]'), 'Allow Live from the Hub');
             assert.equal(await text('label[for=settings-live-public]'), 'Allow public links');
             assert.equal(await text('#settings-live-from-hub-desc'), "Lets the Hub's owner start, change and stop a live link for this computer. Only you can turn this on, here. The Hub can turn it off.");
