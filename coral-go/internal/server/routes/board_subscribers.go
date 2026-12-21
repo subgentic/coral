@@ -18,8 +18,26 @@ import (
 func (h *BoardHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 	projects, err := h.bs.ListProjects(r.Context())
 	if err != nil {
-		errInternalServer(w, err.Error())
+		errInternalServer(w, "could not list projects")
 		return
+	}
+	if owner, isAgent := VerifiedSession(r.Context()); isAgent {
+		ownBoards, err := h.bs.BoardsOfSession(r.Context(), owner.SessionName)
+		if err != nil {
+			errInternalServer(w, "could not list projects")
+			return
+		}
+		allowed := make(map[string]bool, len(ownBoards))
+		for _, b := range ownBoards {
+			allowed[b] = true
+		}
+		filtered := make([]board.ProjectInfo, 0, len(allowed))
+		for _, p := range projects {
+			if allowed[p.Project] {
+				filtered = append(filtered, p)
+			}
+		}
+		projects = filtered
 	}
 	writeJSON(w, http.StatusOK, emptyIfNil(projects))
 }
