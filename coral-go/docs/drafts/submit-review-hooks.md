@@ -4,24 +4,26 @@ An agent finishes a patch in one worktree. Its submission note describes tests f
 
 We hit these problems while running several coding agents against one repository. We also had repository-specific test rules inside Coral's command-line tool. Changing our test policy meant changing the orchestration binary.
 
-The new `submit_review_hook` moves that policy into a command the Operator chooses. Coral runs it before sending a review submission. The repository supplies the rules.
+The new `submit_review_hook` moves that policy into a command the Operator chooses for each team. Coral runs it before sending a review submission. The repository supplies the rules.
 
 ## Set the hook
 
-The setting is named `submit_review_hook`. There is no Settings screen for it yet. From an authenticated local Operator session, send this API request:
+Each team has its own `submit_review_hook`. A team can use a different command or have no hook. There is no Settings screen for it yet. From an authenticated local Operator session, send this API request:
 
 ```http
-PUT /api/system/submit-review-hook
+PUT /api/board/example-team/submit-review-hook
 Content-Type: application/json
 
 {"command":"sh tools/submit-review-check.sh"}
 ```
 
+Replace `example-team` with an existing team’s board ID. Sending `{"command":""}` removes only that team’s hook. The CLI reads the hook for the team where it submits.
+
 This example uses the script in Coral's repository. It is not a checker bundled for every project. Copy its approach and write checks that fit your own repository.
 
-Only the Operator can change the setting. Agents and the Orchestrator cannot. The route refuses tunneled requests. Keep secrets out of the command text: agents on the machine can read it so their CLI can run it.
+Only the Operator can change the setting. Agents and the Orchestrator cannot. The route refuses tunneled requests. Keep secrets out of the command text: agents belonging to that team can read it so their CLI can run it.
 
-No configured hook means no hook check. An older server returning 404 also means no hook check. Other failures reading the setting refuse the submission rather than silently passing it.
+No hook configured for that team means no hook check. An older server returning 404 also means no hook check. Other failures reading the setting refuse the submission rather than silently passing it.
 
 ## What the script receives
 
@@ -72,4 +74,4 @@ For stronger enforcement, configure a pinned checker outside the submitter's wor
 
 The useful boundary is modest: Coral carries the submission and runs the chosen command. The repository defines what a reviewable handoff must contain. Review and the batch gate still establish whether the patch is ready to land.
 
-*Draft checked against the approved implementation at `590005d03a`. Configuration requires a Coral build containing that implementation.*
+*Draft checked against the approved per-team implementation at `7e418db134`. Configuration requires a Coral build containing that implementation.*
