@@ -174,6 +174,7 @@ type StatsBoard struct {
 	cache  map[string]Stats
 	at     map[string]time.Time
 	flight map[string]bool
+	everOK map[string]bool // keys that have read "ok" once: such a machine runs the Unix command, so a later read that does not parse is a failed probe, never "no stats on this OS"
 }
 
 func (b *StatsBoard) now() time.Time {
@@ -249,6 +250,17 @@ func (b *StatsBoard) refresh(machine, where, key string) {
 	}
 	st.SampledAtUTC = b.now().UTC().Format(time.RFC3339)
 	b.mu.Lock()
+	if where == "remote" {
+		if b.everOK == nil {
+			b.everOK = map[string]bool{}
+		}
+		if st.State == "ok" {
+			b.everOK[key] = true
+		} else if b.everOK[key] && (st.State == NoStats || st.State == "unavailable") {
+			// An overloaded Unix box whose probe connected but came back empty or unparseable is not a Windows box: NoStats would leave ClosedBelow open and count the box as up. Fail closed, as an unreachable read does.
+			st = Stats{State: "unreachable", SampledAtUTC: st.SampledAtUTC}
+		}
+	}
 	b.cache[key], b.at[key] = st, b.now()
 	delete(b.flight, key)
 	b.mu.Unlock()

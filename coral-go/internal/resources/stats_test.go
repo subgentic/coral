@@ -189,3 +189,45 @@ func TestThePoolsMemoryFloorFollowsThePoolAndTheClaim(t *testing.T) {
 	assert.False(t, b.ClosedBelow("mini", "remote", MinMemFloor("go-pool", 0)), "3 GB free is enough for go test")
 	assert.True(t, b.ClosedBelow("mini", "remote", MinMemFloor("cdp-pool", 0)), "3 GB free is not enough for Chrome")
 }
+
+// A machine that has read "ok" once is a Unix box: a later probe that connects but answers empty, unparseable or with a non-zero exit is a failed read, not "no stats on this OS". It closes the machine to pool runs
+// and counts as down toward host health, not up (caught on a loaded mini).
+func TestAnEverOKMachineWhoseProbeFailsIsUnreachableNotNoStats(t *testing.T) {
+	now := time.Now()
+	out, err := linuxOut, error(nil)
+	b := &StatsBoard{Now: func() time.Time { return now }, Run: func(context.Context, string, string) (string, error) { return out, err }}
+	b.cache, b.at, b.flight = map[string]Stats{}, map[string]time.Time{}, map[string]bool{}
+	b.refresh("mini", "remote", "remote:mini")
+	require.Equal(t, "ok", b.Cached("mini", "remote").State)
+
+	for name, c := range map[string]struct {
+		out string
+		err error
+	}{
+		"empty output, exit 0":          {"", nil},
+		"unparseable output, exit 0":    {"garbage\n", nil},
+		"unparseable output, exit code": {"The system cannot find the path specified.\n", &RemoteExit{Code: 1}},
+	} {
+		out, err = c.out, c.err
+		b.refresh("mini", "remote", "remote:mini")
+		st := b.Cached("mini", "remote")
+		assert.Equal(t, "unreachable", st.State, name)
+		assert.True(t, b.Closed("mini", "remote"), name+": the pool's veto fails closed")
+		assert.Equal(t, "down", hostUpDown(st.State), name+": host health does not read it as up")
+		assert.NotEmpty(t, st.SampledAtUTC, name)
+	}
+
+	// it recovers on the next good read
+	out, err = linuxOut, nil
+	b.refresh("mini", "remote", "remote:mini")
+	assert.Equal(t, "ok", b.Cached("mini", "remote").State)
+
+	// a machine never seen ok keeps the Windows behaviour: up with no stats, open
+	w := &StatsBoard{Now: func() time.Time { return now }, Run: func(context.Context, string, string) (string, error) {
+		return "The system cannot find the path specified.\n", &RemoteExit{Code: 1}
+	}}
+	w.cache, w.at, w.flight = map[string]Stats{}, map[string]time.Time{}, map[string]bool{}
+	w.refresh("frontier", "remote", "remote:frontier")
+	assert.Equal(t, NoStats, w.Cached("frontier", "remote").State)
+	assert.False(t, w.Closed("frontier", "remote"))
+}
