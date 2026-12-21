@@ -157,6 +157,7 @@ const taskUsageText = `Usage: coral-board task <subcommand> [args]
 
 Subcommands:
   add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
+  add "title" --pool NAME         Give the task to a pool (coral-board pool list): a free member of it takes it, longest idle first; with none free it waits quietly. Not together with --assignee. Without --assignee it waits in the Team pool
   add "title" --assignee "Agent Name" --later   Backlog: assigned for later. No wake, no nudge, the health check ignores it; the assignee claims it by number (task claim N), or the orchestrator promotes it (task unpark N). Unassigning (reassign with no --to) wakes nobody
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
                                    --goal ID: required on boards with require-a-goal on. --target-release vX.Y.Z|next: plan for a release (Operator or orchestrator)
@@ -187,6 +188,7 @@ Subcommands:
   release-review <id> --reason "slot released pending review" (orchestrator only; for a candidate submitted before v1.4.56)
   complete <id> [--revision N] [--message "note"|- | --message-file FILE] [--outcome success|failed] [--candidate-revision REVISION] [--output "<name>=commit:<sha or branch>|file:<path>|text:<words>"]... [--artifacts manifest.json]
   cancel <id> --message "reason"
+  reassign <id> --pool NAME        Move it to a pool: a free member of it takes it (not together with --to)
   reassign <id> --to "Agent Name" --later   Move it to that agent's backlog (as add --later)
   reassign <id> [--to "Agent Name"] [--force]   An agent that already has the team's limit of waiting tasks (3 by default) is refused, with the less loaded agents named; --force assigns anyway and is recorded
                                    A review task moves to another reviewer the same way: the round follows, the old reviewer is told, the others' verdicts stay
@@ -350,6 +352,9 @@ func printTaskList(tasks []map[string]any, asJSON bool) {
 		tAssignee := "—"
 		if a, ok := task["assigned_to"].(string); ok && a != "" {
 			tAssignee = a
+		}
+		if p, ok := task["pool"].(string); ok && p != "" && tAssignee == "—" { // waiting for a free member of a pool (goal #474)
+			tAssignee = "pool: " + clitext.CleanName(p)
 		}
 		tTitle, _ := task["title"].(string)
 		if words := taskReleaseWords(task); words != "" {

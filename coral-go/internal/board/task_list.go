@@ -82,6 +82,8 @@ type TaskListItem struct {
 	TargetRelease string `db:"-" json:"target_release,omitempty"`
 	ShippedIn     string `db:"-" json:"shipped_in,omitempty"`
 	ReleaseState  string `db:"-" json:"release_state,omitempty"`
+	// Pool: the pool a task with no assignee waits in (goal #474), by name; absent for a task with an assignee.
+	Pool string `db:"-" json:"pool,omitempty"`
 	// Verification: a finished task's verification state, as Task.Verification says it (loadListVerification); absent for any other task.
 	Verification *Verification `db:"-" json:"verification,omitempty"`
 	BlockedBy    []TaskDep     `db:"-" json:"blocked_by,omitempty"`
@@ -174,6 +176,7 @@ func (s *Store) ListTaskPage(ctx context.Context, project string, q TaskListQuer
 	}
 	s.loadListVerification(ctx, page.Tasks)
 	s.fillListReleases(ctx, page.Tasks)
+	s.fillListPools(ctx, page.Tasks)
 	s.fillListWaitingOn(ctx, page.Tasks)
 	fillListReviewers(page.Tasks)
 	s.fillListArtifactCounts(ctx, page.Tasks)
@@ -545,5 +548,33 @@ func (s *Store) fillListReleases(ctx context.Context, items []TaskListItem) {
 	}
 	for i := range items {
 		items[i].TargetRelease, items[i].ShippedIn, items[i].ReleaseState = tasks[i].TargetRelease, tasks[i].ShippedIn, tasks[i].ReleaseState
+	}
+}
+
+// fillListPools names the pool of each item that waits in one (goal #474), from one query for the page; a failed read leaves the name off.
+func (s *Store) fillListPools(ctx context.Context, items []TaskListItem) {
+	if len(items) == 0 {
+		return
+	}
+	ids := make([]any, len(items))
+	marks := make([]string, len(items))
+	for i := range items {
+		ids[i], marks[i] = items[i].ID, "?"
+	}
+	var rows []struct {
+		TaskID int64  `db:"task_id"`
+		Name   string `db:"name"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT tp.task_id, p.name FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id IN (`+strings.Join(marks, ",")+`)`, ids...); err != nil {
+		return
+	}
+	name := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		name[r.TaskID] = r.Name
+	}
+	for i := range items {
+		if items[i].AssignedTo == nil || *items[i].AssignedTo == "" {
+			items[i].Pool = name[items[i].ID]
+		}
 	}
 }

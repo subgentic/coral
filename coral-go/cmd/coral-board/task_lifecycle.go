@@ -282,6 +282,25 @@ func parseReassign(args []string) (string, bool, error) {
 	return *assignee, *force, nil
 }
 
+// takePoolFlag removes --pool NAME (or --pool=NAME) from args and returns its value ("" when absent).
+func takePoolFlag(args []string) (pool string, rest []string, err error) {
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--pool":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
+				return "", nil, fmt.Errorf("--pool needs the name of a pool (coral-board pool list)")
+			}
+			pool = args[i+1]
+			i++
+		case strings.HasPrefix(a, "--pool="):
+			pool = strings.TrimPrefix(a, "--pool=")
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return pool, rest, nil
+}
+
 func cmdTaskReassign(st *boardState, args []string) {
 	if len(args) < 1 {
 		fmt.Fprintln(os.Stderr, `Usage: coral-board task reassign <id> [--to "Agent Name"]`)
@@ -294,10 +313,19 @@ func cmdTaskReassign(st *boardState, args []string) {
 		clierr.Exit1()
 	}
 
-	later := clihelp.HasFlag(args[1:], "--later")
-	newAssignee, force, err := parseReassign(clihelp.WithoutFlag(args[1:], "--later"))
+	pool, restArgs, err := takePoolFlag(args[1:])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	later := clihelp.HasFlag(restArgs, "--later")
+	newAssignee, force, err := parseReassign(clihelp.WithoutFlag(restArgs, "--later"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	if pool != "" && (newAssignee != "" || later) {
+		fmt.Fprintln(os.Stderr, "a task goes to a pool or to an assignee, not both: use --pool NAME alone (the pool routes it to a free member)")
 		os.Exit(2)
 	}
 	assignee := &newAssignee
@@ -313,6 +341,9 @@ func cmdTaskReassign(st *boardState, args []string) {
 	if later {
 		body["later"] = true
 	}
+	if pool != "" {
+		body["pool"] = pool
+	}
 
 	data, status, err := apiCallRaw("POST", fmt.Sprintf("/%s/tasks/%d/reassign", url.PathEscape(st.Project), taskID), body)
 	if err != nil {
@@ -327,7 +358,9 @@ func cmdTaskReassign(st *boardState, args []string) {
 	var task map[string]any
 	json.Unmarshal(data, &task)
 	title, _ := task["title"].(string)
-	if *assignee != "" {
+	if pool != "" {
+		fmt.Printf("Reassigned Task #%d to pool %s (a free member takes it): %s\n", taskID, clitext.CleanName(pool), title)
+	} else if *assignee != "" {
 		fmt.Printf("Reassigned Task #%d to %s: %s\n", taskID, *assignee, title)
 	} else {
 		fmt.Printf("Reassigned Task #%d (now unassigned): %s\n", taskID, title)

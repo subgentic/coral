@@ -1011,6 +1011,7 @@ POST /api/board/{project}/tasks
 | `priority` | string | No | `"critical"`, `"high"`, `"medium"` (default), `"low"` |
 | `subscriber_id` | string | Yes (or `created_by` while it is kept) | The creator: the caller's name |
 | `created_by` | string | No | A legacy alias of `subscriber_id` (kept for now; use `subscriber_id`). Must match it when both are sent; one of the two is required |
+| `pool` | string | No | The name of a pool (case ignored; `GET /api/board/{project}/pools`): a free member of it takes the task. 400 for an unknown pool, or together with `assigned_to`. A task with neither waits in the built-in Team pool |
 | `assigned_to` | string | No | Initial assignee (not an archived agent) |
 | `blocked_by` | array | No | Prerequisite IDs or rules with `task_id`, optional `board_id`, `condition`, and `required_artifacts` |
 | `draft` | boolean | No | Keep unpublished until explicitly published |
@@ -1034,7 +1035,7 @@ upload local files with `coral-agent artifact upload <file>` and put the returne
 cannot reach them. Coral serves uploaded objects at `/api/artifacts/<hex>`.
 
 **Side effect:** Posts a board audit message. Ready work nudges its assignee, or
-for unassigned work a random idle subscriber; archived agents are never nudged.
+for unassigned work nobody is broadcast to: the task waits in a pool (the Team pool unless it names one) and goes to one free member, longest idle first; sleeping, archived and Orchestrator agents are never given it or woken for it.
 Notifications are best effort and do not control claimability.
 
 ### List Tasks
@@ -1317,6 +1318,22 @@ Returns token and cost totals from the task's claim time through now. When no
 session or usage data is available, the response contains a descriptive
 `message` instead of totals.
 
+### Task pools
+
+A pool is a named group of agents on a board (goal #474). A task given to a pool is routed to exactly one free member: awake, not an Orchestrator, no task in progress, no ready task already assigned to it, and not waiting on a person's prompt. The longest idle member wins; the highest priority task goes first, then the oldest. The normal assignment notice is posted with "routed from pool NAME". With no free member the task waits quietly (no `@notify-all`, nothing typed into a terminal) and is routed the moment a member frees up: a task completed, submitted for review or cancelled, or an agent woken. Sleeping members are never woken for it. Drafts, parked, blocked and backlog-held tasks wait until they are ready. Every board has the built-in Team pool (its agents); a task with no assignee waits there.
+
+```
+GET    /api/board/{project}/pools                       the pools, each with its members (any member of the board)
+POST   /api/board/{project}/pools {"name"}              make a pool
+PUT    /api/board/{project}/pools/{poolID} {"name"}     rename it
+DELETE /api/board/{project}/pools/{poolID}              remove it
+POST   /api/board/{project}/pools/{poolID}/members {"member"}      add a member
+DELETE /api/board/{project}/pools/{poolID}/members/{member}        remove one
+PUT    /api/board/{project}/tasks/{taskID}/pool {"pool_id": 3}     give a task to a pool ({"pool_id": null} takes it off)
+```
+
+Changes are the team's Orchestrator's or the Operator's, locally. The CLI: `coral-board pool list | add NAME | remove NAME | rename OLD NEW | members NAME [--add A,B] [--remove C]`, `coral-board task add "title" --pool NAME`, `coral-board task reassign ID --pool NAME`. `task list` shows `pool: NAME` for a task still waiting, and the task list rows carry `pool`.
+
 ### Reassign Task
 
 ```
@@ -1332,6 +1349,8 @@ Resets a task to pending with an optional new assignee. Works on `pending` or `i
   "assignee": "Agent2"
 }
 ```
+
+`"pool": "Backend"` (instead of `assignee`) gives it to that pool by name: a free member takes it; 400 for an unknown pool or with an `assignee`. Without an assignee it goes to the Team pool.
 
 **Response:** Task object with `status: "pending"`, `assigned_to` updated, `claimed_at` cleared.
 **409** `{"error", "code": "assignee_archived"}` when `assignee` is an archived agent.
