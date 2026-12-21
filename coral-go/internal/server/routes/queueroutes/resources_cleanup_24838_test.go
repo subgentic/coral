@@ -69,6 +69,7 @@ func TestTheOperatorsCleanupRunsWhenASlotGoesBack(t *testing.T) {
 func TestAFailedCleanupClosesTheSlotAndTellsTheTeam(t *testing.T) {
 	c := &cleanRan{fail: true}
 	g := newResRigWith(t, func(o *resources.Options) { o.Cleanup, o.Tell = c.run, c.tell })
+	g.subscribe("alpha", "Orchestrator", "Orchestrator", true)
 	g.subscribe("alpha", "Dev A", "Developer", false)
 	g.do("operator", "PUT", "/api/resources/ts", map[string]any{"slots": 1, "handouts": folder, "cleanup": "rm -rf {folder}"})
 	g.do("token:Dev A", "POST", "/api/resources/ts/claim", map[string]any{})
@@ -88,7 +89,10 @@ func TestAFailedCleanupClosesTheSlotAndTellsTheTeam(t *testing.T) {
 	c.mu.Lock()
 	c.fail = false
 	c.mu.Unlock()
-	code, out := g.do("token:Dev A", "POST", "/api/resources/ts/clean", map[string]any{})
+	// A regular agent cannot trigger cleanup execution; the Orchestrator or Operator can.
+	code, _ := g.do("token:Dev A", "POST", "/api/resources/ts/clean", map[string]any{})
+	assert.Equal(t, 403, code)
+	code, out := g.do("token:Orchestrator", "POST", "/api/resources/ts/clean", map[string]any{})
 	require.Equal(t, 200, code)
 	assert.EqualValues(t, 1, out["started"])
 	require.Eventually(t, func() bool {

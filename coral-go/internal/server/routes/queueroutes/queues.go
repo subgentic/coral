@@ -240,7 +240,7 @@ func queueTypeParam(r *http.Request) (string, bool) {
 var spendStageWords = map[string]string{"running": "Running", "told": "Told", "slowed": "Slowed", "waiting": "Waiting", "asked": "Asked"}
 
 // spendDocs are the spend queues in the shared shape: limits.budgets is the definition's, details.meters where each budget stands, and the items are the agents whose work is held.
-func (h *QueuesHandler) spendDocs(r *http.Request, withItems bool) ([]QueueDoc, error) {
+func (h *QueuesHandler) spendDocs(r *http.Request, withItems bool, team string) ([]QueueDoc, error) {
 	if h.Spend == nil {
 		return nil, nil
 	}
@@ -250,9 +250,28 @@ func (h *QueuesHandler) spendDocs(r *http.Request, withItems bool) ([]QueueDoc, 
 	}
 	out := make([]QueueDoc, 0, len(views))
 	for _, v := range views {
+		if team != "" && !ownTeamBudgets(v.Budgets, team) {
+			continue
+		}
 		out = append(out, spendDoc(v, withItems))
 	}
 	return out, nil
+}
+
+// canReadDeploys matches MergesHandler.reader: Operator, Hub owner, or registered Orchestrator.
+func (h *QueuesHandler) canReadDeploys(r *http.Request) bool {
+	if cloud.Tunneled(r) && routekit.HubOwnerRequest(r).Owner {
+		return true
+	}
+	actor := routekit.CallerActor(r)
+	if actor.IsOperator() {
+		return true
+	}
+	if actor.Kind == routekit.ActorToken && actor.Session != "" && h.B != nil {
+		is, err := h.B.SessionIsRegisteredOrchestrator(r.Context(), actor.Session)
+		return err == nil && is
+	}
+	return false
 }
 
 func spendDoc(v SpendQueueView, withItems bool) QueueDoc {
@@ -307,20 +326,31 @@ func (h *QueuesHandler) List(w http.ResponseWriter, r *http.Request) {
 		docs = append(docs, h.resourceDocs(r, false)...)
 	}
 	if typ == "" || typ == "deploys" {
-		d, err := h.deployDocs(r, false)
-		if err != nil {
-			routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the deploys queues")
+		if h.canReadDeploys(r) {
+			d, err := h.deployDocs(r, false)
+			if err != nil {
+				routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the deploys queues")
+				return
+			}
+			docs = append(docs, d...)
+		} else if typ == "deploys" {
+			routekit.WriteError(w, http.StatusForbidden, "manager_only", "only the Operator or an Orchestrator can read deploys queues")
 			return
 		}
-		docs = append(docs, d...)
 	}
-	if typ == "" || typ == "spend" {
-		d, err := h.spendDocs(r, false)
-		if err != nil {
-			routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the spend queues")
+	if (typ == "" || typ == "spend") && h.Spend != nil {
+		allowed, team := h.Spend.canRead(r)
+		if allowed {
+			d, err := h.spendDocs(r, false, team)
+			if err != nil {
+				routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the spend queues")
+				return
+			}
+			docs = append(docs, d...)
+		} else if typ == "spend" {
+			routekit.WriteError(w, http.StatusForbidden, "manager_only", "only the Operator or an Orchestrator can read spend queues")
 			return
 		}
-		docs = append(docs, d...)
 	}
 	sort.SliceStable(docs, func(i, j int) bool { return docs[i].Type+"/"+docs[i].Name < docs[j].Type+"/"+docs[j].Name })
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"queues": docs})
@@ -346,36 +376,54 @@ func (h *QueuesHandler) Show(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if typ == "" || typ == "deploys" {
-		qs, err := h.B.ListMergeQueues(r.Context())
-		if err != nil {
-			routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the deploys queues")
-			return
-		}
-		for _, q := range qs {
-			if q.Name != name {
-				continue
-			}
-			d, err := h.deployDoc(r, q, true)
+		if h.canReadDeploys(r) {
+			qs, err := h.B.ListMergeQueues(r.Context())
 			if err != nil {
-				routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the deploys queue")
+				routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the deploys queues")
 				return
 			}
-			found = append(found, d)
+			for _, q := range qs {
+				if q.Name != name {
+					continue
+				}
+				d, err := h.deployDoc(r, q, true)
+				if err != nil {
+					routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the deploys queue")
+					return
+				}
+				found = append(found, d)
+			}
+		} else if typ == "deploys" {
+			routekit.WriteError(w, http.StatusForbidden, "manager_only", "only the Operator or an Orchestrator can read deploys queues")
+			return
 		}
 	}
 	if (typ == "" || typ == "spend") && h.Spend != nil {
-		q, err := h.B.GetSpendQueue(r.Context(), name)
-		if err != nil {
-			routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the spend queue")
-			return
-		}
-		if q != nil {
-			v, err := h.Spend.view(r.Context(), *q, false)
+		allowed, team := h.Spend.canRead(r)
+		if allowed {
+			q, err := h.B.GetSpendQueue(r.Context(), name)
 			if err != nil {
-				routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the token use")
+				routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the spend queue")
 				return
 			}
-			found = append(found, spendDoc(v, true))
+			if q != nil {
+				if team != "" && !ownTeamBudgets(q.Budgets, team) {
+					if typ == "spend" {
+						routekit.WriteError(w, http.StatusForbidden, "own_team_only", "this queue has a budget beyond your team ("+team+"): only the Operator reads it")
+						return
+					}
+				} else {
+					v, err := h.Spend.view(r.Context(), *q, false)
+					if err != nil {
+						routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the token use")
+						return
+					}
+					found = append(found, spendDoc(v, true))
+				}
+			}
+		} else if typ == "spend" {
+			routekit.WriteError(w, http.StatusForbidden, "manager_only", "only the Operator or an Orchestrator can read spend queues")
+			return
 		}
 	}
 	switch len(found) {
