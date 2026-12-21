@@ -239,16 +239,19 @@ pw PW1 task claim "$D0" >/dev/null
 for spec in "D_low1:low" "D_med1:medium" "D_crit:critical" "D_high:high" "D_med2:medium" "D_low2:low"; do
     pr_orch task add "${spec%%:*}" --priority "${spec##*:}" --pool Solo >/dev/null
 done
+ORDER=""; D_T0=$(date +%s); D_LAT=""
 pw PW1 task complete "$D0" >/dev/null
-ORDER=""
+log "  d: the complete call took $(( $(date +%s) - D_T0 )) s"
 for i in 1 2 3 4 5 6; do
     pr_wait 30 '[[ "$(pr_chk D_ mine | wc -l | tr -d " ")" == 1 ]]'
+    D_LAT="$D_LAT $(( $(date +%s) - D_T0 ))s"
     pr_snap
     line=$(python3 "$PR_CHECK" "$PR_SNAP" mine "D_")
     id=${line%% *}
     ORDER="$ORDER $(pr_api GET "/tasks/$id" | jget "d['title']")"
-    pw PW1 task claim "$id" >/dev/null; pw PW1 task complete "$id" >/dev/null
+    pw PW1 task claim "$id" >/dev/null; pw PW1 task complete "$id" >/dev/null; D_T0=$(date +%s)
 done
+log "  d: seconds from each completion to the next routing:$D_LAT"
 check "pool d: critical, then high, then medium (oldest first), then low (oldest first)" '[[ "$ORDER" == " D_crit D_high D_med1 D_med2 D_low1 D_low2" ]]' "$ORDER"
 
 # ── e: no free member: the tasks wait quietly ─────────────────────────────
