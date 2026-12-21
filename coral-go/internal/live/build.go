@@ -451,11 +451,24 @@ func roleLabel(red redact.Redactor, a AgentFacts, agents []AgentFacts) string {
 	return r
 }
 
-// canonWords is a text as a list of words for comparing names: control and format characters taken out (a zero-width space inside a name), canonically and compatibility equivalent forms made one (NFKC), case
-// folded, split on anything that is not a letter, digit, "_" or a combining mark.
+// canonWords is a text as a list of words for comparing names: control and format characters taken out (a zero-width space inside a name), canonically and compatibility equivalent forms made one (NFKC), every
+// letter reduced to one member of its Unicode simple case-folding class (so Greek final sigma, capital sigma and sigma are one letter), split on anything that is not a letter, digit or combining mark ("_" and "-"
+// separate words).
 func canonWords(s string) []string {
-	s = strings.ToLower(norm.NFKC.String(clean(s, len(s))))
-	return strings.FieldsFunc(s, func(r rune) bool { return !isWord(r) && !unicode.IsMark(r) })
+	s = norm.NFKC.String(clean(s, len(s)))
+	s = strings.Map(foldRune, s)
+	return strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) })
+}
+
+// foldRune is the smallest rune of r's simple case-folding class, the same for every case form of a letter.
+func foldRune(r rune) rune {
+	m := r
+	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+		if f < m {
+			m = f
+		}
+	}
+	return m
 }
 
 // holdsWords reports whether text holds name's words, whole and in order.

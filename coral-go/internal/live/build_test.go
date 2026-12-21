@@ -407,3 +407,26 @@ func TestSharedComparisonSetLabelsAndContainment(t *testing.T) {
 	require.Equal(t, "Alicetown Backend", team("Alicetown Backend", "Al\u200Bice"), "negative control for the team")
 	require.Equal(t, "Platform Team", team("Platform Team", "Al\u200Bice"))
 }
+
+// Task #28494 (coral-hub, Hub #28486): the matcher folds case by Unicode simple case folding (Greek final sigma) and treats "_" as a word separator.
+func TestWithheldNameMatchFoldsFinalSigmaAndSplitsOnUnderscore(t *testing.T) {
+	red := hubScan()
+	team := func(team, real string) string {
+		return Build(Input{Team: team, Agents: []AgentFacts{{RealName: real, Shown: false}}}, Options{}, red).Team
+	}
+	sigma := "\u039f\u0394\u03a5\u03a3\u03a3\u0395\u03a5\u03a3\u200b" // capital letters with a zero-width space: withheld
+	require.Equal(t, "", displayName(red, sigma))
+	for _, w := range []string{"\u03bf\u03b4\u03c5\u03c3\u03c3\u03b5\u03c5\u03c2", "\u03bf\u03b4\u03c5\u03c3\u03c3\u03b5\u03c5\u03c3", "\u039f\u0394\u03a5\u03a3\u03a3\u0395\u03a5\u03a3"} { // final sigma, plain sigma, capitals
+		require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: sigma, Role: w + " Lead"}), "role %q", w)
+		require.Equal(t, "", team(w+" Lead", sigma), "team %q", w)
+	}
+	for _, role := range []string{"Alice_Backend", "Backend_Alice", "alice-backend"} {
+		require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: "Al\u200Bice", Role: role}), "role %q", role)
+		require.Equal(t, "", team(role, "Al\u200Bice"), "team %q", role)
+	}
+	// negative controls
+	require.Equal(t, "Alicetown Backend", roleOf(t, AgentFacts{RealName: "Al\u200Bice", Role: "Alicetown Backend"}))
+	require.Equal(t, "Alicetown Backend", team("Alicetown Backend", "Al\u200Bice"))
+	require.Equal(t, "Alicetown_Backend", roleOf(t, AgentFacts{RealName: "Al\u200Bice", Role: "Alicetown_Backend"}))
+	require.Equal(t, "Platform Team", team("Platform Team", sigma))
+}
