@@ -147,6 +147,14 @@ task_states() {  # name sid -> "id:completed id:completed ..."
     api GET "/api/sessions/live/$1/tasks?session_id=$2" | jget "' '.join(f\"{t['id']}:{t['completed']}\" for t in d)"
 }
 
+# The server, as this suite runs it. A function so a scenario can restart it on the same data folder (pool_routing.sh, case h).
+start_server() {
+env -u CORAL_PORT -u CORAL_URL -u CORAL_SESSION_NAME -u CORAL_SUBSCRIBER_ID -u CLAUDE_PROJECTS_DIR -u GEMINI_TMP_DIR -u ANTIGRAVITY_DATA_DIR -u PI_CODING_AGENT_DIR -u CORAL_CLOUD_URL HOME="$TMPDIR_AT/host-home" USERPROFILE="$TMPDIR_AT/host-home" PATH="$CORAL_TEST_STUB_BIN:$PATH" \
+    MOCK_AGENT_ENV_DUMP="$TMPDIR_AT/env-dump" \
+    "$TMPDIR_AT/coral" --home "$CORAL_DATA_DIR" --no-browser --cloud-url off --host "$HOST" --port "$PORT" --backend "$CORAL_TEST_BACKEND" >"$TMPDIR_AT/server.log" 2>&1 &
+    SERVER_PID=$!
+}
+
 # ── Setup ────────────────────────────────────────────────────────────
 
 TMPDIR_AT="$(mktemp -d "${TMPDIR:-/tmp}/coral-test-agent_tasks.XXXXXX")"
@@ -174,10 +182,7 @@ log "Starting coral server on port $PORT..."
 mkdir -p "$TMPDIR_AT/host-home"
 mkdir -p "$TMPDIR_AT/env-dump"
 coral_test_sandbox   # #4354: stub claude/codex/gemini first on PATH; checked at the end
-env -u CORAL_PORT -u CORAL_URL -u CORAL_SESSION_NAME -u CORAL_SUBSCRIBER_ID -u CLAUDE_PROJECTS_DIR -u GEMINI_TMP_DIR -u ANTIGRAVITY_DATA_DIR -u PI_CODING_AGENT_DIR -u CORAL_CLOUD_URL HOME="$TMPDIR_AT/host-home" USERPROFILE="$TMPDIR_AT/host-home" PATH="$CORAL_TEST_STUB_BIN:$PATH" \
-    MOCK_AGENT_ENV_DUMP="$TMPDIR_AT/env-dump" \
-    "$TMPDIR_AT/coral" --home "$CORAL_DATA_DIR" --no-browser --cloud-url off --host "$HOST" --port "$PORT" --backend "$CORAL_TEST_BACKEND" >"$TMPDIR_AT/server.log" 2>&1 &
-SERVER_PID=$!
+start_server
 wait_for_server
 
 # Strict local auth is the default (#3936): the per-session task routes take an agent's token or
@@ -193,6 +198,20 @@ DASHBOARD_HEADERS+=(-H "Cookie: $COOKIE")
 
 # The dummy agent stands in for the Claude CLI
 coral_test_require_ok "$(api PUT "/api/settings" -d "{\"cli_path_claude\": \"$MOCK_AGENT_NATIVE\"}")" "cli_path_claude=$MOCK_AGENT_NATIVE"
+# This throwaway server's Operator has read the first-launch notice (a dashboard launch that uses the default mode is refused until then).
+api POST "/api/launch-disclosure/ack" -d "{\"id\": \"full-permissions-5\"}" >/dev/null
+
+
+# CORAL_STRESS_ONLY=pool runs only the pool routing stress (pool_routing.sh) on this server: the quick way to repeat it (--runs 10).
+if [[ "${CORAL_STRESS_ONLY:-}" == pool ]]; then
+    source "$SCRIPT_DIR/board_helpers.sh"
+    source "$SCRIPT_DIR/pool_routing.sh"
+    echo
+    coral_test_sandbox_check || FAIL=$((FAIL + 1))
+    log "Results: $PASS passed, $FAIL failed"
+    [[ $FAIL -eq 0 ]]
+    exit $?
+fi
 
 # ── Test 1: launch a dummy agent (no board) ──────────────────────────
 
@@ -351,6 +370,7 @@ SESS_REVIEWER=$(echo "$LR" | jget "d.get('session_name') or ('claude-' + d.get('
 
 source "$SCRIPT_DIR/personal_task_workflows.sh"
 source "$SCRIPT_DIR/agent_task_workflows.sh"
+source "$SCRIPT_DIR/pool_routing.sh"
 
 # ── Test 14: FIFO claimability honors cancellation, dependencies, and ownership ──
 
