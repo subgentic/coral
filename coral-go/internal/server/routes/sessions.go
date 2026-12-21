@@ -72,12 +72,12 @@ type SessionsHandler struct {
 	jsonl             *jsonl.SessionReader
 	backend           ptymanager.TerminalBackend // nil = use tmux directly
 
-	boardHandler  *BoardHandler               // for sleep/wake board pausing
-	schedStore    *store.ScheduleStore        // for active runs in websocket and scheduled waits
+	boardHandler  *BoardHandler                 // for sleep/wake board pausing
+	schedStore    *store.ScheduleStore          // for active runs in websocket and scheduled waits
 	resourceQueue func() []resourcequeue.Status // for live resource holds and queue waits in board status (#28383)
-	notifications *NotificationStore          // for UI notifications via websocket
-	teamStore     *store.TeamStore       // for team persistence
-	tokenStore    *store.TokenUsageStore // for token usage tracking
+	notifications *NotificationStore            // for UI notifications via websocket
+	teamStore     *store.TeamStore              // for team persistence
+	tokenStore    *store.TokenUsageStore        // for token usage tracking
 
 	machineHealth MachineHealthSource // nil until StartMachineHealth (#3444)
 
