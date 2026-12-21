@@ -215,27 +215,7 @@ func (h *SessionsHandler) LaunchWorker(w http.ResponseWriter, r *http.Request) {
 	}
 	display := h.freeWorkerName(r.Context(), project, worker.Name, in.TaskID)
 	prompt := workerLaunchPrompt(worker, taskText)
-	req := map[string]any{
-		"agent_type": worker.AgentType, "display_name": display, "board_id": project, "board_name": project, "prompt": prompt,
-	}
-	if worker.WorkingDir != "" {
-		req["working_dir"] = worker.WorkingDir
-	}
-	if worker.Model != "" {
-		req["model"] = worker.Model
-	}
-	if worker.Thinking != "" {
-		req["thinking"] = worker.Thinking
-	}
-	if len(worker.Skills) > 0 {
-		req["skills"] = worker.Skills
-	}
-	if worker.PermissionMode == "default" || (strings.HasPrefix(worker.PermissionMode, "custom:") && !agentCaller(r)) { // an agent never starts an agent in a custom mode
-		req["permission_mode"] = worker.PermissionMode
-	}
-	if c := worker.Capabilities; c != nil && (len(c.Allow) > 0 || len(c.Deny) > 0) {
-		req["capabilities"] = c // the launch route caps it by the caller's own, as for any launch
-	}
+	req := workerLaunchRequest(worker, display, project, prompt, agentCaller(r), 0)
 	if in.Worktree {
 		req["worktree_task"] = in.TaskID
 	}
@@ -304,4 +284,33 @@ func (h *SessionsHandler) freeWorkerName(ctx context.Context, project, worker st
 		name = fmt.Sprintf("%s %d", base, n)
 	}
 	return name
+}
+
+// workerLaunchRequest is the body of the launch of a worker: what the saved setup asks for. The launch route caps it by the caller's own rights. A custom permission mode is left out of an agent's launch.
+func workerLaunchRequest(worker *board.Worker, display, project, prompt string, byAgent bool, worktreeTask int64) map[string]any {
+	req := map[string]any{
+		"agent_type": worker.AgentType, "display_name": display, "board_id": project, "board_name": project, "prompt": prompt,
+	}
+	if worker.WorkingDir != "" {
+		req["working_dir"] = worker.WorkingDir
+	}
+	if worker.Model != "" {
+		req["model"] = worker.Model
+	}
+	if worker.Thinking != "" {
+		req["thinking"] = worker.Thinking
+	}
+	if len(worker.Skills) > 0 {
+		req["skills"] = worker.Skills
+	}
+	if worker.PermissionMode == "default" || (strings.HasPrefix(worker.PermissionMode, "custom:") && !byAgent) { // an agent never starts an agent in a custom mode
+		req["permission_mode"] = worker.PermissionMode
+	}
+	if c := worker.Capabilities; c != nil && (len(c.Allow) > 0 || len(c.Deny) > 0) {
+		req["capabilities"] = c // the launch route caps it by the caller's own, as for any launch
+	}
+	if worktreeTask > 0 {
+		req["worktree_task"] = worktreeTask
+	}
+	return req
 }

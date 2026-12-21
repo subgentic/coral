@@ -1320,7 +1320,7 @@ session or usage data is available, the response contains a descriptive
 
 ### Task pools
 
-A pool is a named group of agents on a board (goal #474). A task given to a pool is routed to exactly one free member: awake, not an Orchestrator, no task in progress, no ready task already assigned to it, and not waiting on a person's prompt. The longest idle member wins; the highest priority task goes first, then the oldest. The normal assignment notice is posted with "routed from pool NAME". With no free member the task waits quietly (no `@notify-all`, nothing typed into a terminal) and is routed the moment a member frees up: a task completed, submitted for review or cancelled, or an agent woken. Sleeping members are never woken for it. Drafts, parked, blocked and backlog-held tasks wait until they are ready. Every board has the built-in Team pool (its agents); a task with no assignee waits there.
+A pool is a named group of agents on a board (goal #474). A task given to a pool is routed to exactly one free member: awake, not an Orchestrator, no task in progress, no ready task already assigned to it, and not waiting on a person's prompt. The longest idle member wins; the highest priority task goes first, then the oldest. The normal assignment notice is posted with "routed from pool NAME". With no free member the task waits quietly (no `@notify-all`, nothing typed into a terminal) and is routed the moment a member frees up: a task completed, submitted for review or cancelled, or an agent woken. Sleeping members are not woken for it unless the pool names a template (below). Drafts, parked, blocked and backlog-held tasks wait until they are ready. Every board has the built-in Team pool (its agents); a task with no assignee waits there.
 
 ```
 GET    /api/board/{project}/pools                       the pools, each with its members (any member of the board)
@@ -1329,10 +1329,18 @@ PUT    /api/board/{project}/pools/{poolID} {"name"}     rename it
 DELETE /api/board/{project}/pools/{poolID}              remove it
 POST   /api/board/{project}/pools/{poolID}/members {"member"}      add a member
 DELETE /api/board/{project}/pools/{poolID}/members/{member}        remove one
+PUT    /api/board/{project}/pools/{poolID}/launch {"template", "auto_launch"}   the pool's worker and its launch switch
 PUT    /api/board/{project}/tasks/{taskID}/pool {"pool_id": 3}     give a task to a pool ({"pool_id": null} takes it off)
 ```
 
-Changes are the team's Orchestrator's or the Operator's, locally. The CLI: `coral-board pool list | add NAME | remove NAME | rename OLD NEW | members NAME [--add A,B] [--remove C]`, `coral-board task add "title" --pool NAME`, `coral-board task reassign ID --pool NAME`. `task list` shows `pool: NAME` for a task still waiting, and the task list rows carry `pool`.
+**A pool that starts a worker.** A pool may name a `template`: one of the team's approved workers (`coral-board worker list`), so its CLI, model and capabilities are already approved. A pool without a template only routes, as above. `auto_launch` is the switch for starting workers and is OFF until turned on; it needs a template. A pool may hold any number of agents. For a task that waits in a pool with a template and has no free member, Coral does this, in order:
+
+1. Wakes one sleeping member of the pool (once per task). No worker is started for about three minutes while it starts.
+2. Only with `auto_launch` on, starts one worker from the template, gives it the task and adds it to the pool. One launch per waiting task: two waiting tasks start two workers, never more.
+
+Waking and starting count toward the board's hourly limit of launches and wakes (and its limit of live agents) and need the Operator's switch "the orchestrator may wake, sleep, stop and start agents". With the switch off or a limit reached, the task waits and the board says why once. When a worker is started the board says `launched NAME from template T for pool P to take task #N.` A started worker that sits idle follows the team's normal auto-sleep; Coral never archives it. Only the Operator or the Orchestrator sets a template or the switch; any other agent token gets 403.
+
+Changes are the team's Orchestrator's or the Operator's, locally. The CLI: `coral-board pool list | add NAME | remove NAME | rename OLD NEW | members NAME [--add A,B] [--remove C] | set NAME [--template WORKER | --no-template] [--auto-launch on|off]`, `coral-board task add "title" --pool NAME`, `coral-board task reassign ID --pool NAME`. `task list` shows `pool: NAME` for a task still waiting, and the task list rows carry `pool`.
 
 ### Reassign Task
 

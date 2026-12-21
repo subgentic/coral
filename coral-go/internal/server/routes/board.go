@@ -68,6 +68,9 @@ type BoardHandler struct {
 	sessionAsleep func(ctx context.Context, sessionID string) bool
 	// poolBusy reports whether a live session waits at a person's prompt: it is not free for a pool's task (SetPoolBusyLookup). Nil: not known.
 	poolBusy func(ctx context.Context, sessionID string) bool
+	// poolFleet wakes a sleeping member and starts a worker for a task that waits in a pool with a template (SetPoolFleet, Pools 4); poolEscalateMu keeps those passes one at a time.
+	poolFleet      PoolFleet
+	poolEscalateMu sync.Mutex
 	// uploads caches per-session upload records for the artifact views.
 	uploads uploadDirCache
 

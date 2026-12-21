@@ -18,7 +18,7 @@ var boardOwnedRows = []struct{ table, col string }{
 	{"board_subscribers", "project"}, {"board_messages", "project"}, {"board_reminders", "project"}, {"board_join_notices", "project"}, {"board_groups", "project"},
 	{"board_tasks", "board_id"}, {"board_settings", "project"}, {"board_waits", "project"}, {"board_working_modes", "board_id"},
 	{"board_workflow_presets", "board_id"}, {"health_counters", "project"}, {"health_items", "project"}, {"health_offbooks", "project"}, {"health_goal_size", "project"}, {"health_checks", "project"}, {"boards", "id"},
-	{"board_proposals", "board_id"}, {"board_goals", "board_id"}, {"board_goal_meta", "board_id"}, {"board_goal_images", "board_id"}, {"board_field_images", "board_id"}, {"board_field_uploads", "board_id"}, {"board_goal_events", "board_id"}, {"board_rule_warnings", "board_id"}, {"board_rule_waivers", "board_id"}, {"task_worktree_records", "board_id"}, {"task_operator_asks", "board_id"}, {"board_settings_log", "board_id"}, {"board_pools", "board_id"}, // the goals tables were missing from this census until #7355
+	{"board_proposals", "board_id"}, {"board_goals", "board_id"}, {"board_goal_meta", "board_id"}, {"board_goal_images", "board_id"}, {"board_field_images", "board_id"}, {"board_field_uploads", "board_id"}, {"board_goal_events", "board_id"}, {"board_rule_warnings", "board_id"}, {"board_rule_waivers", "board_id"}, {"task_worktree_records", "board_id"}, {"task_operator_asks", "board_id"}, {"board_settings_log", "board_id"}, {"board_pools", "board_id"}, {"board_pool_launches", "board_id"}, // the goals tables were missing from this census until #7355
 	{"board_goal_requests_in", "board_id"}, {"board_goal_requests_out", "board_id"}, // #7361: a goal request goes with either of its two boards
 	{"board_asks", "project"}, {"board_replies", "project"}, {"board_ask_closed", "project"}, {"board_opening_ask", "project"}, {"board_ask_reopened", "project"}, {"board_ask_links", "project"}, {"board_ask_buttons", "project"}, {"board_ask_subjects", "project"}, {"board_orch_grant", "project"}, {"member_grant", "board_id"}, {"board_clashes", "project"}, {"board_lifecycle_log", "project"}, // #7794: a question and the link of a reply go with their board
 	{"artifact_tags", "board_id"},                                                                        // #8583: a team's tags of its artifacts
@@ -50,6 +50,7 @@ var taskOwnedRows = []struct{ table, sel string }{
 	{"task_dependency_rules", "task_id IN (SELECT id FROM board_tasks WHERE board_id = ?)"},
 	{"task_ready_notifications", "task_id IN (SELECT id FROM board_tasks WHERE board_id = ?)"},
 	{"board_task_pools", "task_id IN (SELECT id FROM board_tasks WHERE board_id = ?)"},
+	{"board_pool_notes", "task_id IN (SELECT id FROM board_tasks WHERE board_id = ?)"},
 }
 
 // fillBoard gives a board one of everything a board has.
@@ -182,6 +183,9 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	require.NoError(t, s.AddPoolMember(ctx, project, pool.ID, "Dev"))
 	_, err = s.db.ExecContext(ctx, `INSERT INTO board_task_pools (task_id, pool_id) VALUES (?, ?)`, first.ID, pool.ID)
 	require.NoError(t, err)
+	_, err = s.ClaimPoolLaunch(ctx, project, second.ID, pool.ID) // a launch made for a task, and a reason given once
+	require.NoError(t, err)
+	require.True(t, s.NotePoolWait(ctx, second.ID, "test"))
 	return []int64{first.ID, second.ID}
 }
 

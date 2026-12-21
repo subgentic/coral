@@ -164,6 +164,7 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	s.goBackground(boardHandler.RecoverTaskNotifications)
 	s.goBackground(boardHandler.RunWaitTimeouts)
 	boardHandler.SetPoolBusyLookup(background.AgentWaitingFromEvents(store.NewTaskStore(s.db))) // an agent at a person's prompt is not free for a pool's task (goal #474)
+	boardHandler.SetPoolFleet(sessHandler)                                                      // a task that waits in a pool with a template may wake a sleeper or start a worker (Pools 4)
 	s.goBackground(func(ctx context.Context) { boardHandler.RunPoolRouting(ctx, 20*time.Second) })
 	s.goBackground(func(ctx context.Context) {
 		if err := boardHandler.RestoreSubscriberReminders(ctx); err != nil {
@@ -470,6 +471,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/pools", boardHandler.CreatePool)
 	r.With(routes.RefuseSignInLink).Get("/api/board/{project}/pools/{poolID}", boardHandler.GetPool)
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/pools/{poolID}", boardHandler.RenamePool)
+	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/pools/{poolID}/launch", boardHandler.SetPoolLaunch)
 	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/pools/{poolID}", boardHandler.DeletePool)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/pools/{poolID}/members", boardHandler.AddPoolMember)
 	r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/pools/{poolID}/members/{member}", boardHandler.RemovePoolMember)

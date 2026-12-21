@@ -12,7 +12,7 @@ import (
 	"github.com/subgentic/coral/internal/clitext"
 )
 
-const poolUsageText = `Usage: coral-board pool <list|add|remove|rename|members> [args]
+const poolUsageText = `Usage: coral-board pool <list|add|remove|rename|members|set> [args]
 
 A pool is a named group of agents. A task given to a pool is routed to one free member of it (awake, not the Orchestrator, nothing in progress, not waiting on a person); with no free member it waits quietly
 and goes to the first member that frees up. Every board has the built-in Team pool (all its agents), where a task with no assignee waits. Anyone on the board lists pools; only the team's Orchestrator or the Operator changes them.
@@ -23,6 +23,14 @@ and goes to the first member that frees up. Every board has the built-in Team po
   pool rename <old> <new>                  rename a pool (the Team pool cannot be renamed)
   pool members <name> [--add A,B] [--remove C]   show the members, or add and remove them (names of agents on the board)
 
+  pool set <name> [--template WORKER | --no-template] [--auto-launch on|off]
+                                           the approved worker (coral-board worker list) Coral may start for a task that waits here with no free member,
+                                           and the switch for that (off until turned on; it needs a template). The order for a waiting task: a free member;
+                                           else a sleeping member of the pool is woken; else, with auto-launch on, a worker is started from the template and
+                                           joins the pool. A pool may hold any number of agents. Waking and starting count toward the board's hourly limit and
+                                           need the Operator's switch "the orchestrator may wake, sleep, stop and start agents"; with it off, or the limit
+                                           reached, the task waits and the board says why once.
+
   task add "title" --pool <name>           give a new task to a pool (not together with --assignee)
   task reassign <id> --pool <name>         move a task to a pool
 `
@@ -32,6 +40,9 @@ type poolView struct {
 	Name    string   `json:"name"`
 	Builtin bool     `json:"builtin"`
 	Members []string `json:"members"`
+	// Template and AutoLaunch: the worker Coral may start for a waiting task, and whether it may (Pools 4).
+	Template   string `json:"template"`
+	AutoLaunch bool   `json:"auto_launch"`
 }
 
 func poolFailure(what string) {
@@ -63,6 +74,8 @@ func cmdPool() {
 		poolRename(base, rest)
 	case "members":
 		poolMembers(base, rest)
+	case "set":
+		poolSet(base, rest)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown pool command: "+sub)
 		fmt.Fprint(os.Stderr, poolUsageText)
@@ -148,7 +161,16 @@ func poolWords(p poolView) string {
 		}
 		members = fmt.Sprintf("%d member(s): %s", len(names), strings.Join(names, ", "))
 	}
-	return fmt.Sprintf("%s%s: %s", clitext.CleanName(p.Name), kind, members)
+	launch := ""
+	if p.Template != "" {
+		launch = ", worker " + clitext.CleanName(p.Template) + ", auto-launch "
+		if p.AutoLaunch {
+			launch += "on"
+		} else {
+			launch += "off"
+		}
+	}
+	return fmt.Sprintf("%s%s: %s%s", clitext.CleanName(p.Name), kind, members, launch)
 }
 
 func poolArg(rest []string, n int, usage string) []string {
@@ -269,4 +291,61 @@ func poolMembers(base string, rest []string) {
 		}
 	}
 	fmt.Println(poolWords(p))
+}
+
+// poolSet: pool set <name> [--template W | --no-template] [--auto-launch on|off].
+func poolSet(base string, rest []string) {
+	const usage = "coral-board pool set <name> [--template WORKER | --no-template] [--auto-launch on|off]"
+	name := ""
+	body := map[string]any{}
+	for i := 0; i < len(rest); i++ {
+		switch a := rest[i]; {
+		case a == "--no-template":
+			body["template"] = ""
+		case a == "--template" || a == "--auto-launch":
+			if i+1 >= len(rest) {
+				poolFailure("Usage: " + usage)
+				return
+			}
+			v := rest[i+1]
+			i++
+			if a == "--template" {
+				body["template"] = v
+				break
+			}
+			switch strings.ToLower(v) {
+			case "on", "true", "yes":
+				body["auto_launch"] = true
+			case "off", "false", "no":
+				body["auto_launch"] = false
+			default:
+				poolFailure("--auto-launch is on or off\nUsage: " + usage)
+				return
+			}
+		case strings.HasPrefix(a, "-"):
+			poolFailure("Unknown option " + a + "\nUsage: " + usage)
+			return
+		case name == "":
+			name = a
+		default:
+			poolFailure("Usage: " + usage)
+			return
+		}
+	}
+	if name == "" || len(body) == 0 {
+		poolFailure("Usage: " + usage)
+		return
+	}
+	p, ok := poolByName(base, name)
+	if !ok {
+		return
+	}
+	data, status, err := apiCallRaw(http.MethodPut, fmt.Sprintf("%s/%d/launch", base, p.ID), body)
+	if err != nil || status != http.StatusOK {
+		poolFailure("Could not change the pool: " + clierr.Describe(err, status, data))
+		return
+	}
+	var out poolView
+	_ = json.Unmarshal(data, &out)
+	fmt.Println(poolWords(out))
 }

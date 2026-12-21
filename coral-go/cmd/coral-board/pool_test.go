@@ -179,3 +179,30 @@ func TestTaskListShowsThePoolOfAWaitingTask(t *testing.T) {
 	assert.NotContains(t, owned, "pool:")
 	assert.NotContains(t, nobody, "pool:")
 }
+
+func TestPoolSetTakesATemplateAndTheLaunchSwitch(t *testing.T) {
+	p := &poolStub{}
+	p.start(t)
+	pool := func(args ...string) int { return runPoolCLI(t, "pool", cmdPool, args...) }
+
+	captureStdout(t, func() { pool("set", "backend", "--template", "Helper", "--auto-launch", "on") })
+	assert.Equal(t, "PUT /api/board/team-a/pools/4/launch", p.calls[len(p.calls)-1])
+	assert.Equal(t, map[string]any{"template": "Helper", "auto_launch": true}, p.bodies[len(p.bodies)-1])
+
+	captureStdout(t, func() { pool("set", "Backend", "--auto-launch", "off") })
+	assert.Equal(t, map[string]any{"auto_launch": false}, p.bodies[len(p.bodies)-1], "only what was named is sent")
+
+	captureStdout(t, func() { pool("set", "Backend", "--no-template") })
+	assert.Equal(t, map[string]any{"template": ""}, p.bodies[len(p.bodies)-1])
+
+	before := len(p.calls)
+	assert.Equal(t, 1, pool("set", "Backend"), "something to set is needed")
+	assert.Equal(t, 1, pool("set", "Backend", "--auto-launch", "maybe"))
+	assert.Equal(t, 1, pool("set"))
+	assert.Equal(t, before, len(p.calls), "a refused set sends nothing")
+
+	p.list = `{"pools":[{"id":4,"name":"Backend","builtin":false,"members":["Dev A"],"template":"Helper","auto_launch":true},{"id":5,"name":"Plain","builtin":false,"members":[],"template":"","auto_launch":false}]}`
+	out := captureStdout(t, func() { pool("list") })
+	assert.Contains(t, out, "Backend: 1 member(s): Dev A, worker Helper, auto-launch on")
+	assert.Contains(t, out, "Plain: no members\n", "no template: nothing more is said")
+}
