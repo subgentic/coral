@@ -167,7 +167,7 @@ func (h *ResourcesHandler) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, resourcequeue.ErrNoCapable):
 		routekit.WriteError(w, http.StatusConflict, "no_capable_member", err.Error())
 	default:
-		routekit.ErrInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, "internal error")
 	}
 }
 
@@ -989,8 +989,11 @@ func (h *ResourcesHandler) DenyCleanup(w http.ResponseWriter, r *http.Request) {
 	routekit.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// Clean answers POST /api/resources/{name}/clean: run the cleanup of the slots still closed again (after a failure). It runs only the line the Operator approved, so anyone who may see the queue may ask.
+// Clean answers POST /api/resources/{name}/clean: run the cleanup of the slots still closed again (after a failure). Only the Operator or a registered Orchestrator may trigger cleanup execution.
 func (h *ResourcesHandler) Clean(w http.ResponseWriter, r *http.Request) {
+	if !h.manager(w, r) {
+		return
+	}
 	name := chi.URLParam(r, "name")
 	if _, err := h.M.Queue().Status(name); err != nil {
 		h.fail(w, err)

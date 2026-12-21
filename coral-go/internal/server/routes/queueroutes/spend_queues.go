@@ -352,10 +352,24 @@ func (h *SpendQueuesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
+	allowed, team := h.canRead(r)
+	if !allowed {
+		routekit.WriteError(w, http.StatusForbidden, "manager_only", "only the Operator or an Orchestrator can read spend queues")
+		return
+	}
 	views, err := h.views(r.Context(), false)
 	if err != nil {
 		routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the spend queues")
 		return
+	}
+	if team != "" {
+		filtered := make([]SpendQueueView, 0, len(views))
+		for _, v := range views {
+			if ownTeamBudgets(v.Budgets, team) {
+				filtered = append(filtered, v)
+			}
+		}
+		views = filtered
 	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"queues": views})
 }
@@ -381,6 +395,11 @@ func (h *SpendQueuesHandler) Show(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
+	allowed, team := h.canRead(r)
+	if !allowed {
+		routekit.WriteError(w, http.StatusForbidden, "manager_only", "only the Operator or an Orchestrator can read spend queues")
+		return
+	}
 	q, err := h.B.GetSpendQueue(r.Context(), chi.URLParam(r, "name"))
 	if err != nil {
 		routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the spend queue")
@@ -390,12 +409,33 @@ func (h *SpendQueuesHandler) Show(w http.ResponseWriter, r *http.Request) {
 		routekit.ErrNotFound(w, "no spend queue named "+chi.URLParam(r, "name"))
 		return
 	}
+	if team != "" && !ownTeamBudgets(q.Budgets, team) {
+		routekit.WriteError(w, http.StatusForbidden, "own_team_only", "this queue has a budget beyond your team ("+team+"): only the Operator reads it")
+		return
+	}
 	v, err := h.view(r.Context(), *q, true)
 	if err != nil {
 		routekit.WriteError(w, http.StatusInternalServerError, "", "could not read the token use")
 		return
 	}
 	routekit.WriteJSON(w, http.StatusOK, v)
+}
+
+// canRead reports whether the caller may read spend queues (Operator: all, team == "";
+// registered Orchestrator: own team's queues only, team != ""; regular agent: denied).
+func (h *SpendQueuesHandler) canRead(r *http.Request) (allowed bool, team string) {
+	actor := routekit.CallerActor(r)
+	if actor.IsOperator() {
+		return true, ""
+	}
+	if actor.Kind == routekit.ActorToken && actor.Session != "" && h.B != nil {
+		if is, err := h.B.SessionIsRegisteredOrchestrator(r.Context(), actor.Session); err == nil && is {
+			if sub, err := h.B.GetSubscriptionBySessionName(r.Context(), actor.Session); err == nil && sub != nil {
+				return true, sub.Project
+			}
+		}
+	}
+	return false, ""
 }
 
 // manager is the Operator (any queue), or a registered Orchestrator (team: its own; it may make only budgets of its own team, spec section 5).
