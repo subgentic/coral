@@ -395,7 +395,7 @@ func cutAtName(t string, max int, label map[string]string) string {
 		for j < len(cut) && isTokRune(cut[j]) {
 			j++
 		}
-		toks = append(toks, tok{i, j, strings.Join(canonWords(string(cut[i:j])), "")})
+		toks = append(toks, tok{i, j, norm.NFD.String(strings.Join(canonWords(string(cut[i:j])), ""))})
 		i = j
 	}
 	drop := len(cut)
@@ -404,6 +404,9 @@ func cutAtName(t string, max int, label map[string]string) string {
 		m := len(nw)
 		if m == 0 {
 			continue
+		}
+		for i := range nw {
+			nw[i] = norm.NFD.String(nw[i]) // a cut between a letter and its combining mark leaves the bare letter: compare decomposed
 		}
 		for k := 1; k <= m && k <= len(toks); k++ {
 			first := len(toks) - k
