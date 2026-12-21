@@ -38,6 +38,7 @@ const (
 	LivePublicHubOnAt        = "allow_public_hub_on_at"  // when allow_public was last turned ON from the Hub (RFC 3339): the first public link waits after it, here, on this clock
 	LiveFromHubSrc           = "allow_live_from_hub_src" // who last changed the switch: "here" or "hub:<label>"
 	LivePublicSrc            = "allow_public_src"        // the same for allow_public
+	LiveHubNotice            = "live_hub_notice"         // the last switch the Hub turned off: "<switch>|<account label>|<unix seconds>|<links stopped>", shown here until dismissed
 	HubRedactTokens          = "hub_redact_tokens"
 	CloudAllowHubAutoAccept  = "cloud_allow_hub_auto_accept"
 	HubRelaunchUpdates       = "hub_relaunch_updates"
@@ -284,6 +285,7 @@ func init() {
 	ownRoute(LivePublic, KindBool, "false", "Coral Live: a link may be public, and show the agent's chat. Off unless a person turned it on; only its own route (PUT /api/live/settings) changes it.")
 	coral(LivePublicHubOnAt, "When allow_public was last turned on from the Hub (RFC 3339): the first public link waits after it. Coral's own bookkeeping.")
 	coral(LiveFromHubSrc, "Who last changed allow_live_from_hub: here, or hub: and the account's label. Coral's own bookkeeping.")
+	coral(LiveHubNotice, "The last Coral Live switch the Hub turned off: which, by whom, when, how many links were stopped. Coral's own bookkeeping, shown at this computer until dismissed.")
 	coral(LivePublicSrc, "Who last changed allow_public: here, or hub: and the account's label. Coral's own bookkeeping.")
 	ownRoute(HubMode, KindBool, "false", "Coral is a Coral Hub's server.")
 	optIn(HubMode)

@@ -27,15 +27,17 @@ func TestSwitchesAreOffAndAHubSwitchOnWaitsFifteenMinutesByTheStoredTimeAlone(t 
 }
 
 func TestStopWhereStopsTheLinksThatMatchAndOnlyThose(t *testing.T) {
-	m, _, _, st := fixture(t)
-	require.NoError(t, st.Save([]Link{
+	m2, _, _, st := fixture(t) // links are put in after the manager is up: a restart already ends the Hub-started ones (TestARestartStopsEveryHubStartedLinkAndOnlyThose)
+	for _, l := range []Link{
 		{ID: "A", Team: "team", State: StateLive, StartedBy: "alice"},
 		{ID: "B", Team: "team", State: StatePaused, StartedBy: "alice"},
 		{ID: "C", Team: "team", State: StateLive},
 		{ID: "D", Team: "team", State: StateStopped, StartedBy: "alice"},
-	}))
-	m2 := newMgr(t, st, &mutSource{}, &fakeClock{t: time.Unix(1700000000, 0)})
-	_ = m
+	} {
+		l := l
+		m2.links[l.ID] = &l
+		m2.order = append(m2.order, l.ID)
+	}
 	got, err := m2.StopWhere(func(l Link) bool { return l.StartedBy != "" })
 	require.NoError(t, err)
 	var ids []string

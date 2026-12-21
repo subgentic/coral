@@ -217,11 +217,12 @@
       "reason": "Local human-only Live list; answeredLocally refuses cloud and remote teams before fetch. Never tunneled."
     },
     "live_needs.js": {
-      "count": 1,
+      "count": 2,
       "routes": [
-        "/api/live/links/{}/stop"
+        "/api/live/links/{}/stop",
+        "/api/live/settings"
       ],
-      "reason": "Local human-only Stop from Needs you; answeredLocally refuses cloud before fetch. Never tunneled."
+      "reason": "Local human-only Stop from Needs you and the Live banner's notice read; answeredLocally refuses cloud before fetch. Never tunneled."
     },
     "settings_storage.js": {
       "count": 1,

@@ -2,6 +2,7 @@ package liveroutes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -390,4 +391,23 @@ func TestTurningTheSwitchOffStopsTheHubStartedLinksAndQueuesOneStoppedEach(t *te
 	require.Len(t, stopped, 1)
 	assert.Equal(t, live.StopSwitchOff, stopped[0].Reason)
 	assert.Equal(t, g.link(t, id).HubLink, stopped[0].HubLink)
+}
+
+// The person's own list says which Hub account started a link (text, cleaned), so the page can show the banner and the card; a link started here says nothing.
+func TestTheLinkListNamesTheHubAccountThatStartedALink(t *testing.T) {
+	g := newHubRig(t)
+	id := g.made(t)
+	m, err := g.lh.manager()
+	require.NoError(t, err)
+	l, err := m.Get(id)
+	require.NoError(t, err)
+	v := g.lh.view(context.Background(), m, l)
+	assert.Equal(t, phoneOwner, v.StartedBy)
+	raw, err := json.Marshal(v)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"started_by":"`+phoneOwner+`"`)
+	l.StartedBy = ""
+	raw, err = json.Marshal(g.lh.view(context.Background(), m, l))
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "started_by")
 }

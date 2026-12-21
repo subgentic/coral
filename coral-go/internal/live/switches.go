@@ -16,7 +16,8 @@ type Switches struct {
 	PublicHubOnAt time.Time // when the Hub last turned Public on; zero when a person did it here, or it is off
 	FromHubSrc    string    // "here", or "hub:" and the account's label; "" when never changed
 	PublicSrc     string
-	waitUnknown   bool // the stored time is there but unreadable: the wait is treated as not over
+	HubNotice     string // the last switch the Hub turned off, as stored: "<switch>|<label>|<unix>|<stopped>"; "" when none
+	waitUnknown   bool   // the stored time is there but unreadable: the wait is treated as not over
 }
 
 // ReadSwitches reads the two switches and the time the Hub last turned the public one on. A stored time that cannot be read counts as a wait that is not over (PublicWaiting).
@@ -26,6 +27,7 @@ func ReadSwitches(m map[string]string) Switches {
 		Public:     settings.Bool(m, settings.LivePublic),
 		FromHubSrc: settings.Raw(m, settings.LiveFromHubSrc),
 		PublicSrc:  settings.Raw(m, settings.LivePublicSrc),
+		HubNotice:  settings.Raw(m, settings.LiveHubNotice),
 	}
 	if raw := settings.Raw(m, settings.LivePublicHubOnAt); raw != "" {
 		if t, err := time.Parse(time.RFC3339Nano, raw); err == nil {

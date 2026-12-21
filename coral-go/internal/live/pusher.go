@@ -121,7 +121,7 @@ func encode(msg Message) (path string, body []byte, ok bool) {
 		path = PathPaused
 		body, err = json.Marshal(pausedBody{Link: msg.HubLink, Reason: msg.Reason})
 	case "stopped":
-		if (msg.Reason != ReasonOwner && msg.Reason != StopSwitchOff && msg.Reason != StopExpired && msg.Reason != ReasonRestart) || msg.At <= 0 {
+		if (msg.Reason != ReasonOwner && msg.Reason != StopSwitchOff && msg.Reason != StopExpired && msg.Reason != ReasonRestart) || msg.At <= 0 || !hubLinkRE.MatchString(msg.HubLink) { // the link is a Hub link id: its length and characters are checked before anything is sent (Security's SHOULD, slice 4)
 			return "", nil, false
 		}
 		path = PathStopped

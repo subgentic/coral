@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -66,6 +67,7 @@ func TestTheStoppedMessageIsClosedAndSmall(t *testing.T) {
 		"no reason":    {Kind: "stopped", HubLink: hubA, At: 1},
 		"no time":      {Kind: "stopped", HubLink: hubA, Reason: ReasonOwner},
 		"a bad link":   {Kind: "stopped", HubLink: "https://hub.example/x", Reason: ReasonOwner, At: 1},
+		"too long":     {Kind: "stopped", HubLink: hubA + strings.Repeat("a", 300), Reason: ReasonOwner, At: 1},
 		"an unknown":   {Kind: "gone", HubLink: hubA, Reason: ReasonOwner, At: 1},
 	} {
 		_, _, ok := encode(msg)
@@ -163,4 +165,28 @@ func TestAnOddAnswerToAStoppedMessageBlocksNothing(t *testing.T) {
 	require.False(t, p.hubOf(hubA).blocked, "an odd answer to a stopped message blocks no link")
 	l, _ := m.Get("L1")
 	require.Equal(t, StateStopped, l.State, "and revives nothing")
+}
+
+// A restart ends every link a Hub account started (v2.2.0, plan item 4): it is stopped with the closed reason restart and one stopped message is queued. A link started here is not touched.
+func TestARestartStopsEveryHubStartedLinkAndOnlyThose(t *testing.T) {
+	m, src, clk, st := fixture(t)
+	goLive(t, m)
+	ls, err := st.Load()
+	require.NoError(t, err)
+	ls[0].StartedBy = "chris"
+	require.NoError(t, st.Save(ls))
+	again, err := NewManager(Config{Clock: clk, Store: st, LinkActive: linkActive, Computer: m.cfg.Computer, Source: func(string) LiveSource { return src }, Redactor: hubScan(), NewID: func() string { return "L2" }})
+	require.NoError(t, err)
+	l, _ := again.Get("L1")
+	require.Equal(t, StateStopped, l.State)
+	require.Equal(t, []Message{{Kind: "stopped", HubLink: hubA, Via: testVia, Reason: ReasonRestart, At: clk.Now().Unix()}}, again.Drain())
+
+	// a link started here stays as it was
+	here, _, clk2, st2 := fixture(t)
+	goLive(t, here)
+	back, err := NewManager(Config{Clock: clk2, Store: st2, LinkActive: linkActive, Computer: here.cfg.Computer, Source: func(string) LiveSource { return src }, Redactor: hubScan(), NewID: func() string { return "L2" }})
+	require.NoError(t, err)
+	l, _ = back.Get("L1")
+	require.Equal(t, StateLive, l.State)
+	require.Empty(t, back.Drain())
 }

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -75,18 +76,45 @@ type switchesView struct {
 	PublicBy         string `json:"public_by,omitempty"`
 	// PublicWaitUntil is when a public link may first go live, in unix seconds: 15 minutes after the Hub turned the public switch on. 0 when there is no wait.
 	PublicWaitUntil int64 `json:"public_wait_until"`
+	// HubNotice is the last switch the Hub turned off while it is still off: which, by whom (untrusted text), when, and how many links were stopped. The page shows it until it is dismissed.
+	HubNotice *hubNotice `json:"hub_notice,omitempty"`
+}
+
+type hubNotice struct {
+	Switch  string `json:"switch"`
+	By      string `json:"by"`
+	At      int64  `json:"at"`
+	Stopped int    `json:"stopped"`
 }
 
 func viewOfSwitches(s live.Switches) switchesView {
 	v := switchesView{AllowLiveFromHub: s.FromHub, AllowPublic: s.Public}
 	v.LiveFromHubVia, v.LiveFromHubBy = splitSrc(s.FromHubSrc)
 	v.PublicVia, v.PublicBy = splitSrc(s.PublicSrc)
+	v.HubNotice = parseHubNotice(s)
 	if s.Public {
 		if u := s.PublicWaitUntil(); !u.IsZero() {
 			v.PublicWaitUntil = u.Unix()
 		}
 	}
 	return v
+}
+
+// parseHubNotice reads the stored notice. It shows only while the switch it names is still off, and only when it is whole: a known switch, a cleaned label, a time and a small count.
+func parseHubNotice(s live.Switches) *hubNotice {
+	f := strings.Split(s.HubNotice, "|")
+	if len(f) != 4 || (f[0] != settings.LiveFromHub && f[0] != settings.LivePublic) {
+		return nil
+	}
+	if f[0] == settings.LiveFromHub && s.FromHub || f[0] == settings.LivePublic && s.Public {
+		return nil
+	}
+	at, err1 := strconv.ParseInt(f[2], 10, 64)
+	n, err2 := strconv.Atoi(f[3])
+	if err1 != nil || err2 != nil || at <= 0 || n < 0 || n > 10000 {
+		return nil
+	}
+	return &hubNotice{Switch: f[0], By: cleanHubLabel(f[1]), At: at, Stopped: n}
 }
 
 // splitSrc turns the stored "here" or "hub:<label>" into its two words. A value that is neither reads as nothing.
@@ -332,13 +360,21 @@ func (lh *LiveHandler) changeSwitch(ctx context.Context, who settingsCaller, key
 			slog.Warn("[live] could not record a switch change in the Operator's record", "switch", key, "error", err)
 		}
 	}
-	if who.hub {
-		lh.noticeSwitch(ctx, who, key, want)
-	}
+	stopped := 0
+	var err error
 	if !want {
-		return lh.stopCovered(key)
+		stopped, err = lh.stopCovered(key)
 	}
-	return nil
+	if who.hub {
+		if !want { // kept for the page: the notice at this computer stays until it is dismissed
+			note := key + "|" + who.label + "|" + strconv.FormatInt(lh.now().Unix(), 10) + "|" + strconv.Itoa(stopped)
+			if e := lh.settingsStore.SetSetting(ctx, settings.LiveHubNotice, note); e != nil {
+				slog.Warn("[live] could not keep the switch notice", "error", e)
+			}
+		}
+		lh.noticeSwitch(ctx, who, key, want, stopped)
+	}
+	return err
 }
 
 // recordSwitch writes the Operator's row: who, the switch, old to new and where from. With no recorder wired it is an error.
@@ -358,7 +394,7 @@ var errNoRecorder = &settingsError{"no Operator record"}
 
 // noticeSwitch tells the person at this computer that the Hub changed a switch. When it was turned on, the notice offers Off, which opens the signed-in Hub page (an address with no query, no sign-in token and no
 // bearer value in it).
-func (lh *LiveHandler) noticeSwitch(ctx context.Context, who settingsCaller, key string, want bool) {
+func (lh *LiveHandler) noticeSwitch(ctx context.Context, who settingsCaller, key string, want bool, stopped int) {
 	if lh.notice == nil {
 		return
 	}
@@ -371,6 +407,9 @@ func (lh *LiveHandler) noticeSwitch(ctx context.Context, who settingsCaller, key
 		by = "a Hub account"
 	}
 	msg := name + " was turned " + onOff(want) + " from the Hub by " + by + "."
+	if !want {
+		msg += " " + stoppedWords(stopped) + " stopped."
+	}
 	label, link := "", ""
 	if want && lh.hubPage != nil {
 		if u := plainHubPage(lh.hubPage(ctx)); u != "" {
@@ -390,16 +429,28 @@ func plainHubPage(raw string) string {
 }
 
 // stopCovered stops, at once, every link the switch that was just turned off covers. allow_live_from_hub covers the links started from the Hub; allow_public covers every public link, whoever started it.
-func (lh *LiveHandler) stopCovered(key string) error {
+func (lh *LiveHandler) stopCovered(key string) (int, error) {
 	m, err := lh.manager()
 	if err != nil {
-		return err
+		return 0, err
 	}
+	var stopped []live.Link
 	switch key {
 	case settings.LiveFromHub:
-		_, err = m.StopWhere(func(l live.Link) bool { return l.StartedBy != "" })
+		stopped, err = m.StopWhere(func(l live.Link) bool { return l.StartedBy != "" })
 	case settings.LivePublic:
-		_, err = m.StopWhere(func(l live.Link) bool { return l.Public() })
+		stopped, err = m.StopWhere(func(l live.Link) bool { return l.Public() })
 	}
-	return err
+	return len(stopped), err
+}
+
+// stoppedWords is "No live links were", "1 live link was" or "N live links were": the count the notice gives.
+func stoppedWords(n int) string {
+	switch n {
+	case 0:
+		return "No live links were"
+	case 1:
+		return "1 live link was"
+	}
+	return strconv.Itoa(n) + " live links were"
 }

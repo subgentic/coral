@@ -91,3 +91,20 @@
 .coral-live .coral-live-chip-paused{color:var(--warning-text);background:color-mix(in srgb,var(--warning) 14%,transparent);border-color:color-mix(in srgb,var(--warning) 55%,transparent)}
 .coral-live .coral-live-nrow button.coral-live-danger{border-color:var(--error);color:var(--error)}
 .coral-live .coral-live-nrow p:empty{display:none}
+/* Live from the Hub (v2.2.0, mock task #28287): the strip under the top bar while a Hub-started link is live, the switch notice, and the pill on the Needs-you card. */
+.coral-live-hubbar:empty{display:none}
+.coral-live-hubbar{padding:0 16px}
+.coral-live-hubban{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;margin:12px 0 14px;background:color-mix(in srgb,var(--success) 12%,var(--bg-secondary));border:1px solid var(--success);border-radius:var(--radius-lg)}
+.coral-live-hubdot{width:10px;height:10px;border-radius:50%;background:var(--success);flex:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--success) 12%,var(--bg-secondary))}
+.coral-live-hubtxt{flex:1 1 280px;min-width:0}
+.coral-live-hubtxt strong{display:block}
+.coral-live-hubtxt span{color:var(--text-secondary);font-size:var(--fs-md)}
+.coral-live-hubact{display:flex;gap:8px;flex-wrap:wrap}
+.coral-live-hubact button{min-height:44px}
+.coral-live-hubact button.coral-live-danger{border-color:var(--error);color:var(--error)}
+.coral-live-hubban .coral-live-muted:empty{display:none}
+.coral-live-hubnotice{display:flex;gap:10px;align-items:flex-start;margin:12px 0 14px}
+.coral-live-hubnotice p{margin:0}
+.coral-live-hubnotice .coral-live-muted{color:var(--text-secondary);font-size:var(--fs-md)}
+.coral-live-hubx{margin-left:auto;min-width:44px;min-height:44px}
+.coral-live-origin{border:1px solid var(--success);color:var(--success-text);margin-left:6px}

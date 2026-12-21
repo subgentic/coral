@@ -498,6 +498,7 @@ if (!isCloud()) importOnce('./live_needs.js').then(m => {
     liveAttention = m;
     m.watchLiveAttention(() => { updateInboxTab(); renderInboxNav(true); });
     m.refreshLiveAttention();
+    m.mountLiveHubBar();
 }).catch(() => {});
 
 const needsRows = () => {

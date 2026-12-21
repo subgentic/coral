@@ -3,6 +3,7 @@ package liveroutes
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -361,4 +362,44 @@ func TestTurningPublicLinksOffStopsEveryPublicLinkAndOnlyThose(t *testing.T) {
 	n, _ := m.Get(named.ID)
 	assert.Equal(t, live.StateStopped, p.State)
 	assert.NotEqual(t, live.StateStopped, n.State, "a named link is not covered by this switch")
+}
+
+// v2.2.0 slice 5 (the approved mock): a switch the Hub turns off leaves a notice that stays at this computer until dismissed, with the count of links it stopped; the notice goes when a person turns the switch back on.
+func TestASwitchTheHubTurnsOffLeavesANoticeWithTheCountUntilItIsOnAgain(t *testing.T) {
+	rig := newSwitchRig(t)
+	code, body, _ := rig.call("PUT", `{"allow_public":true}`, livePerson)
+	require.Equal(t, http.StatusOK, code, body)
+	rig.notices = nil
+	code, body, _ = rig.call("PUT", `{"allow_public":false}`, asOwner)
+	require.Equal(t, http.StatusOK, code, body)
+	require.Len(t, rig.notices, 1)
+	assert.Contains(t, rig.notices[0].msg, "Allow public links was turned off from the Hub by "+phoneOwner)
+	assert.Contains(t, rig.notices[0].msg, "No live links were stopped.")
+	code, body, _ = rig.call("GET", "", livePerson)
+	require.Equal(t, http.StatusOK, code, body)
+	var v struct {
+		HubNotice *hubNotice `json:"hub_notice"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &v))
+	require.NotNil(t, v.HubNotice, body)
+	assert.Equal(t, settings.LivePublic, v.HubNotice.Switch)
+	assert.Equal(t, phoneOwner, v.HubNotice.By)
+	assert.Equal(t, 0, v.HubNotice.Stopped)
+	assert.Equal(t, rig.clock.t.Unix(), v.HubNotice.At)
+	// a person turns it back on here: the notice is over
+	code, body, _ = rig.call("PUT", `{"allow_public":true}`, livePerson)
+	require.Equal(t, http.StatusOK, code, body)
+	assert.NotContains(t, body, "hub_notice")
+	// a switch a person turned off here leaves no notice
+	code, body, _ = rig.call("PUT", `{"allow_live_from_hub":true}`, livePerson)
+	require.Equal(t, http.StatusOK, code, body)
+	code, body, _ = rig.call("PUT", `{"allow_live_from_hub":false}`, livePerson)
+	require.Equal(t, http.StatusOK, code, body)
+	assert.NotContains(t, body, "hub_notice")
+}
+
+func TestStoppedWordsReadWellForAnyCount(t *testing.T) {
+	assert.Equal(t, "No live links were", stoppedWords(0))
+	assert.Equal(t, "1 live link was", stoppedWords(1))
+	assert.Equal(t, "2 live links were", stoppedWords(2))
 }

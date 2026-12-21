@@ -283,6 +283,12 @@ func NewManager(cfg Config) (*Manager, error) {
 			l := ls[i]
 			m.links[l.ID] = &l
 			m.order = append(m.order, l.ID)
+			// v2.2.0: a restart ends every link a Hub account started; none is live again until the Hub starts it anew. The "stopped" message (reason restart) is queued for the Hub.
+			if l.StartedBy != "" && (l.State == StateLive || l.State == StatePaused) {
+				m.stopLocked(&l, ReasonRestart)
+				m.links[l.ID] = &l
+				continue
+			}
 			if l.State == StateLive && ((l.Approved != nil && l.Approved.ChatKey != "") || l.Computer != cfg.Computer) {
 				m.pause(&l, ReasonRestart)
 				m.links[l.ID] = &l
