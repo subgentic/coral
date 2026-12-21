@@ -22,6 +22,11 @@ type Priorities interface {
 	Of(ctx context.Context, agent string) (task int, project string, priority int, err error)
 }
 
+// ReleaseLookup is a Priorities that also knows the release a task is planned for (task #28321): its own or its goal's, "" for none. A Priorities without it ranks by priority alone.
+type ReleaseLookup interface {
+	ReleaseOf(ctx context.Context, project string, task int) string
+}
+
 // TaskRank maps a board task priority to the number the queue ranks by: critical 30, high 20, medium 10, low and anything else 0.
 func TaskRank(priority string) int {
 	switch priority {
@@ -152,6 +157,9 @@ func (m *Manager) claim(ctx context.Context, resource string, who resourcequeue.
 	if m.pri != nil {
 		if task, project, prio, err := m.pri.Of(ctx, agent); err == nil {
 			who.Task, who.Project, who.Priority = task, project, prio
+			if rl, ok := m.pri.(ReleaseLookup); ok && task > 0 {
+				who.Release = rl.ReleaseOf(ctx, project, task)
+			}
 		}
 	}
 	if st, err := m.q.Status(resource); err == nil && len(st.Resource.Needs) > 0 { // a pool's needs travel with the claim (#17586)

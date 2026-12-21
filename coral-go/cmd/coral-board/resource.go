@@ -153,6 +153,7 @@ type resEntry struct {
 	Lease    string                       `json:"lease_until"`
 	Place    int                          `json:"place"`
 	Priority int                          `json:"priority"`
+	Release  string                       `json:"release"`   // task #28321
 	Member   string                       `json:"member"`    // a pool's hold: the member it was granted
 	Machine  string                       `json:"machine"`   // and where that is
 	IdleMin  *int                         `json:"idle_min"`  // nothing has run under the claim for this many minutes (#14079)
@@ -373,7 +374,11 @@ func printResource(v resView, me string) {
 func taskWords(e resEntry) string {
 	s := ""
 	if e.Task > 0 {
-		s += fmt.Sprintf(" (task #%d)", e.Task)
+		if e.Release != "" { // task #28321: the release the task is planned for, "next" for the open one
+			s += fmt.Sprintf(" (task #%d, %s)", e.Task, plainText(e.Release))
+		} else {
+			s += fmt.Sprintf(" (task #%d)", e.Task)
+		}
 	}
 	if e.Note != "" {
 		s += ": " + plainText(e.Note)

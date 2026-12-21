@@ -58,6 +58,7 @@ type entryView struct {
 	GoalID    int64                        `json:"goal_id,omitempty"` // the task's goal, read from the board with the list (#13704)
 	GoalTitle string                       `json:"goal_title,omitempty"`
 	Priority  int                          `json:"priority"`
+	Release   string                       `json:"release,omitempty"` // task #28321: the release the task is planned for (its own or its goal's); "next" ranks ahead of a later release
 	Note      string                       `json:"note,omitempty"`
 	Enqueued  string                       `json:"enqueued_at"`
 	Granted   string                       `json:"granted_at,omitempty"`
@@ -117,7 +118,7 @@ type resourceView struct {
 }
 
 func viewEntry(e resourcequeue.Entry, place int) entryView {
-	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts}
+	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Release: e.Release, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts}
 	if !e.Granted.IsZero() {
 		v.Granted = e.Granted.UTC().Format(time.RFC3339)
 		v.Lease = e.Lease.UTC().Format(time.RFC3339)

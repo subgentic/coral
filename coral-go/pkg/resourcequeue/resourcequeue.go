@@ -72,6 +72,7 @@ type Claimant struct {
 	Task     int      // what it is working on, for people to read (0: none)
 	Project  string   // the board that task is on (task numbers repeat across boards; #13704 links to it), "" when there is no task
 	Priority int      // bigger goes first; supplied by the caller from the agent's task and goal
+	Release  string   // task #28321: the release the task is planned for, its own or its goal's ("next", "v2.2.0", "" for none); only the open release ("next") ranks ahead, the rest is shown
 	Note     string   // why, for people to read
 	Via      string   // how the claim came: "hook" for the shell hook's own, "" for a person's or an agent's (#13671)
 	Polls    bool     // #14170: the claim came from a command that keeps asking about its place (the CLI, every 3 s); only such a place can be taken for abandoned
@@ -688,6 +689,9 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		}
 		if who.Priority > e.Priority {
 			e.Priority = who.Priority
+		}
+		if who.Release != "" || who.Task == e.Task { // the task's plan may have changed since the first ask; a claim with no task says nothing about it
+			e.Release = who.Release
 		}
 		if !e.Away.IsZero() { // the agent is back (#13706): its place, still where it was, is its own again, and a free slot is its now
 			e.Away = time.Time{}
@@ -1364,7 +1368,20 @@ func (q *Queue) bonus(e *Entry) int {
 	return min(max(n, 0), q.ageCap())
 }
 
-func (q *Queue) rank(e *Entry) int { return e.Priority + q.bonus(e) }
+// OpenReleaseBoost is what work for the open release ("next") adds to its rank (task #28321): half a step between two task priorities (10), so within a priority it goes ahead of work for a later release
+// or none, while a higher priority still wins and about 15 minutes of waiting by the other makes up for it.
+const OpenReleaseBoost = 5
+
+// OpenRelease is the plan word of work for the release whose batch is open.
+const OpenRelease = "next"
+
+func (q *Queue) rank(e *Entry) int {
+	r := e.Priority + q.bonus(e)
+	if e.Release == OpenRelease {
+		r += OpenReleaseBoost
+	}
+	return r
+}
 
 // line is a resource's waiting entries in the order they will be granted: a person's pin first, then priority with its aging, then first come first served.
 func (q *Queue) line(key string) []*Entry {

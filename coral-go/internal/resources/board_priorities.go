@@ -41,3 +41,9 @@ func SessionName(ctx context.Context) string {
 	s, _ := ctx.Value(sessionKey{}).(string)
 	return s
 }
+
+// ReleaseOf implements ReleaseLookup: the release the task is planned for, its own or its goal's (task #28321).
+func (b BoardPriorities) ReleaseOf(ctx context.Context, project string, task int) string {
+	rel, _ := b.Store.TargetReleaseOf(ctx, project, int64(task))
+	return rel
+}

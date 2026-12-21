@@ -561,3 +561,15 @@ func TestOrphanLinesWarnAndStopNothing(t *testing.T) {
 		}
 	}
 }
+
+// Task #28321: the list says the release of each task, e.g. (task #7, next), and says nothing when there is none.
+func TestResourceListShowsTheReleaseOfATask(t *testing.T) {
+	s := &resStub{}
+	s.list = `{"resources":[{"name":"go-pool","slots":1,"machine":"mac","holders":[{"id":1,"agent":"A","task":7,"release":"v2.2.0","lease_until":"2999-01-01T00:00:00Z"}],"queue":[{"id":2,"agent":"B","task":8,"release":"next","place":1},{"id":3,"agent":"C","task":9,"place":2}]}],"ok":true}`
+	out, _ := runResource(t, s, "list")
+	for _, want := range []string{"#1 A (task #7, v2.2.0)", "#2 B (task #8, next)", "#3 C (task #9)\n"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in %q", want, out)
+		}
+	}
+}

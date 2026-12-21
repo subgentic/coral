@@ -181,3 +181,38 @@ func TestAClaimOnAPoolCarriesThePoolsNeeds(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, b.Granted, "epoch is full: b waits, the free Mac is not its to take")
 }
+
+// Task #28321: the claim carries the release of the agent's task (its own or its goal's), and the open release goes ahead of a later one at the same task priority.
+func TestTheBoardRanksByTheReleaseOfTheTaskAndShowsIt(t *testing.T) {
+	dir := t.TempDir()
+	s, err := board.NewStoreWithKey(filepath.Join(dir, "board.db"), "")
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close() })
+	ctx := context.Background()
+	later, err := s.CreateGoal(ctx, "alpha", board.GoalInput{Title: "Later", CreatedBy: "Operator"})
+	require.NoError(t, err)
+	open, err := s.CreateGoal(ctx, "alpha", board.GoalInput{Title: "Open", CreatedBy: "Operator"})
+	require.NoError(t, err)
+	require.NoError(t, s.SetGoalTargetRelease(ctx, "alpha", later.ID, "v2.3.0", "Orchestrator"))
+	require.NoError(t, s.SetGoalTargetRelease(ctx, "alpha", open.ID, board.NextRelease, "Orchestrator"))
+	for who, goal := range map[string]int64{"Later Agent": later.ID, "Open Agent": open.ID} {
+		_, err := s.Subscribe(ctx, "alpha", who, who, "", nil, "")
+		require.NoError(t, err)
+		task, err := s.CreateTask(ctx, "alpha", "work of "+who, "", "medium", who, who)
+		require.NoError(t, err)
+		require.NoError(t, s.SetTaskGoal(ctx, "alpha", task.ID, &goal))
+		_, err = s.ClaimTask(ctx, "alpha", who, task.ID)
+		require.NoError(t, err)
+	}
+	m, err := Open(Options{Priorities: BoardPriorities{Store: s}, AgeStep: -1})
+	require.NoError(t, err)
+	require.NoError(t, m.Queue().Define(resourcequeue.Resource{Key: "mini", Slots: 1}))
+	for _, a := range []string{"holder", "Later Agent", "Open Agent"} { // the later release asks first
+		_, err := m.Claim(ctx, "mini", a, "")
+		require.NoError(t, err)
+	}
+	assert.Equal(t, []string{"Open Agent", "Later Agent"}, order(t, m, "mini"))
+	st, err := m.Queue().Status("mini")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"next", "v2.3.0"}, []string{st.Queue[0].Release, st.Queue[1].Release}, "each waiter shows its task's effective release")
+}
