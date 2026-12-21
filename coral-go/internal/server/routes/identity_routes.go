@@ -463,7 +463,7 @@ var operatorOnlyRoutes = map[string]string{
 	// each other's terminals.
 	"POST /api/board/{project}/groups/{groupID}/members":               "add a member to a board group",
 	"DELETE /api/board/{project}/groups/{groupID}/members/{sessionID}": "remove a member from a board group",
-	"PUT /api/board/{project}/submit-review-hook":                      "change the command a team's submit-for-review runs first", // #28424
+	"POST /api/board/submit-review-hook":                               "change the command a team's submit-for-review runs first", // #28424
 	"PUT /api/board/{project}/settings":                                "change a board's settings",
 	"POST /api/sessions/live/{name}/send":                              "type into an agent's terminal",
 	"DELETE /api/sessions/live/{name}/held/{id}":                       "cancel a person's queued chat message",

@@ -457,6 +457,7 @@ POST /api/auth/password/set never
 POST /api/auth/sessions/sign-out-others never
 POST /api/auto-accept/disable-all interact
 POST /api/board/remotes never
+POST /api/board/submit-review-hook never
 POST /api/board/{project}/agents/{subscriber}/interrupt never
 POST /api/board/{project}/agents/{subscriber}/restart never
 POST /api/board/{project}/agents/{subscriber}/sleep never
@@ -772,7 +773,6 @@ PUT /api/board/{project}/health/settings never
 PUT /api/board/{project}/orchestrator-grant launch
 PUT /api/board/{project}/review-size never
 PUT /api/board/{project}/settings launch
-PUT /api/board/{project}/submit-review-hook never
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings never
 PUT /api/board/{project}/tasks/{taskID}/goal interact
 PUT /api/board/{project}/workers/{name} never

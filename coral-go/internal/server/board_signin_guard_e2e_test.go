@@ -27,7 +27,7 @@ var signInGuardedRoutes = []string{
 	"POST /api/board/remotes",
 	"POST /api/board/{project}/subscribe",
 	"PUT /api/board/{project}/settings",
-	"PUT /api/board/{project}/submit-review-hook",
+	"POST /api/board/submit-review-hook",
 	"PATCH /api/board/{project}",
 	"POST /api/board/{project}/groups/{groupID}/members",
 	"POST /api/board/{project}/waits",
