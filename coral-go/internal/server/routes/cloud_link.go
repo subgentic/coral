@@ -170,13 +170,13 @@ func (h *CloudHandler) Connect(w http.ResponseWriter, r *http.Request) {
 	save := context.WithoutCancel(r.Context()) // a page that goes away mid-call must not leave half of the answer saved
 	if ans.mode != nil {
 		if err := h.applyMaxMode(save, *ans.mode); err != nil {
-			errInternalServer(w, err.Error())
+			errInternalServer(w, "could not save max mode setting")
 			return
 		}
 	}
 	if ans.allowAutoAccept != nil {
 		if err := h.applyAllowAutoAccept(save, *ans.allowAutoAccept); err != nil {
-			errInternalServer(w, err.Error())
+			errInternalServer(w, "could not save auto-accept setting")
 			return
 		}
 	}
