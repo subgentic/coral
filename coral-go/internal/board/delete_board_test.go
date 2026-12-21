@@ -92,11 +92,6 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	_, err = s.db.ExecContext(ctx, `INSERT INTO board_rule_waivers (task_id, board_id, goal_id, intake_id, rule, reason, waived_by, created_at) VALUES (?, ?, 1, 1, 'reviewers', 'one is enough', 'Operator', ?)`, first.ID, project, nowUTC())
 	require.NoError(t, err)
 	require.NoError(t, s.RecordTaskWorktree(ctx, project, first.ID, "wt-1"))
-	pool, err := s.CreatePool(ctx, project, "reviewers")
-	require.NoError(t, err)
-	require.NoError(t, s.AddPoolMember(ctx, project, pool.ID, "Dev"))
-	_, err = s.db.ExecContext(ctx, `INSERT INTO board_task_pools (task_id, pool_id) VALUES (?, ?)`, first.ID, pool.ID)
-	require.NoError(t, err)
 	_, err = s.db.ExecContext(ctx, `INSERT INTO task_operator_asks (board_id, task_id, message_id, asked_at) VALUES (?, ?, 0, ?)`, project, first.ID, nowUTC())
 	require.NoError(t, err)
 	second, err := s.CreateTaskWithOpts(ctx, project, "second", "body", "high", "Boss", &CreateTaskOpts{BlockedBy: []TaskDep{{TaskID: first.ID, BoardID: project}}}, "Dev")
@@ -180,6 +175,12 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	_, err = s.CreateMemberGrant(ctx, signed(NewMemberGrant{LinkID: "lnk-aaaa1111", HubUser: "hub-user-bbbb2222", Level: MemberLevelView, ScopeKind: MemberScopeBoard, ScopeID: project, BoardID: project, Label: "Ada"})) // and a Hub person's access (#20387)
 	require.NoError(t, err)
 	_, err = s.PutAgentTemplate(ctx, project, "tpl-"+project, "tpl-"+project, "Orchestrator", solo()) // a team template an agent made for it (task #26535)
+	require.NoError(t, err)
+	// a pool with a member and a waiting task; added last because assigning a task takes it out of its pool
+	pool, err := s.CreatePool(ctx, project, "reviewers")
+	require.NoError(t, err)
+	require.NoError(t, s.AddPoolMember(ctx, project, pool.ID, "Dev"))
+	_, err = s.db.ExecContext(ctx, `INSERT INTO board_task_pools (task_id, pool_id) VALUES (?, ?)`, first.ID, pool.ID)
 	require.NoError(t, err)
 	return []int64{first.ID, second.ID}
 }
