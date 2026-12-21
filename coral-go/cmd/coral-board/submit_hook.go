@@ -18,7 +18,7 @@ import (
 	"github.com/subgentic/coral/internal/shellscript"
 )
 
-// The submit-review hook (task #28367): the team's one command, set by the Operator (PUT /api/board/{project}/submit-review-hook), run here, on the agent's computer, before submit-review sends anything. A non-zero exit or a timeout refuses
+// The submit-review hook (task #28367): the team's one command, set by the Operator (POST /api/board/submit-review-hook with the team in the body), run here, on the agent's computer, before submit-review sends anything. A non-zero exit or a timeout refuses
 // the submit. Security's rules: the command is the stored text and nothing else; the task, note, branch and folder go only in the environment and in the JSON on stdin; the child gets an environment built from
 // nothing (PATH, HOME, the five CORAL_ values), never this process's own, which holds the agent's token; its output is cleaned and capped.
 

@@ -230,6 +230,7 @@ POST /api/artifacts/{id}/reveal | token-session | operator-only
 POST /api/artifacts/{id}/review-drafts | token-session | operator-only
 POST /api/artifacts/{id}/review-drafts/send | token-session | operator-only
 POST /api/board/remotes | board-unchecked | operator-only
+POST /api/board/submit-review-hook | board-claims | operator-only
 POST /api/board/{project}/agents/{subscriber}/interrupt | board-claims +token-session
 POST /api/board/{project}/agents/{subscriber}/restart | board-claims +token-session
 POST /api/board/{project}/agents/{subscriber}/sleep | board-claims +token-session
@@ -398,7 +399,6 @@ PUT /api/board/{project}/health/settings | board-claims +token-session
 PUT /api/board/{project}/orchestrator-grant | board-claims | operator-only
 PUT /api/board/{project}/review-size | board-claims +token-session
 PUT /api/board/{project}/settings | board-claims +token-session | operator-only
-PUT /api/board/{project}/submit-review-hook | board-claims | operator-only
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings | board-claims | operator-only
 PUT /api/board/{project}/tasks/{taskID}/goal | board-claims
 PUT /api/board/{project}/workers/{name} | board-claims | operator-only

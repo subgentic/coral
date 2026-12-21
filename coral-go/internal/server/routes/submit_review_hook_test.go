@@ -33,11 +33,20 @@ func TestSubmitReviewHookIsPerTeamOperatorOnlyAndLocal(t *testing.T) {
 		})
 	})
 	r.Get("/api/board/{project}/submit-review-hook", h.SubmitReviewHook)
-	r.Put("/api/board/{project}/submit-review-hook", h.SetSubmitReviewHook)
+	r.Post("/api/board/submit-review-hook", h.SetSubmitReviewHook)
 
 	do := func(method, team string, a *Actor, via bool, body string) *httptest.ResponseRecorder {
 		actor = a
-		q := httptest.NewRequest(method, "http://127.0.0.1:8420/api/board/"+team+"/submit-review-hook", strings.NewReader(body))
+		path := "/api/board/" + team + "/submit-review-hook"
+		if method == "SET" { // the team travels in the body (#28431): POST /api/board/submit-review-hook
+			method, path = "POST", "/api/board/submit-review-hook"
+			if body == "{}" {
+				body = `{"team":"` + team + `"}`
+			} else {
+				body = `{"team":"` + team + `",` + strings.TrimPrefix(body, "{")
+			}
+		}
+		q := httptest.NewRequest(method, "http://127.0.0.1:8420"+path, strings.NewReader(body))
 		q.Header.Set("Content-Type", "application/json")
 		if via {
 			q.Header.Set(tunnel.ViaHeader, "x")
@@ -60,28 +69,43 @@ func TestSubmitReviewHookIsPerTeamOperatorOnlyAndLocal(t *testing.T) {
 		"the Operator through Coral Hub": {op, true},
 		"a Hub actor named the Operator": {&Actor{Kind: ActorHub, Name: "Operator"}, false},
 	} {
-		assert.Equal(t, http.StatusForbidden, do("PUT", "alpha", c.a, c.via, cmd).Code, name)
+		assert.Equal(t, http.StatusForbidden, do("SET", "alpha", c.a, c.via, cmd).Code, name)
 	}
 	got, err := h.bs.GetSubmitReviewHook(ctx, "alpha")
 	require.NoError(t, err)
 	assert.Empty(t, got, "a refused request writes nothing")
 
-	assert.Equal(t, http.StatusBadRequest, do("PUT", "alpha", op, false, `{}`).Code, "no command field")
-	assert.Equal(t, http.StatusBadRequest, do("PUT", "alpha", op, false, `{"command":"a\nb"}`).Code, "one line")
-	assert.Equal(t, http.StatusBadRequest, do("PUT", "alpha", op, false, `{"command":"`+strings.Repeat("x", 5000)+`"}`).Code, "too long")
-	assert.Equal(t, http.StatusNotFound, do("PUT", "nosuchteam", op, false, cmd).Code, "a team that does not exist")
+	assert.Equal(t, http.StatusBadRequest, do("SET", "alpha", op, false, `{}`).Code, "no command field")
+	assert.Equal(t, http.StatusBadRequest, do("SET", "alpha", op, false, `{"command":"a\nb"}`).Code, "one line")
+	assert.Equal(t, http.StatusBadRequest, do("SET", "alpha", op, false, `{"command":"`+strings.Repeat("x", 5000)+`"}`).Code, "too long")
+	assert.Equal(t, http.StatusNotFound, do("SET", "nosuchteam", op, false, cmd).Code, "a team that does not exist")
+	for name, body := range map[string]string{
+		"no team":    `{"command":"sh x.sh"}`,
+		"blank team": `{"team":"  ","command":"sh x.sh"}`,
+		"no body":    ``,
+	} {
+		actor = op
+		q := httptest.NewRequest("POST", "http://127.0.0.1:8420/api/board/submit-review-hook", strings.NewReader(body))
+		q.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, q)
+		assert.Equal(t, http.StatusBadRequest, rec.Code, name)
+	}
+	got, err = h.bs.GetSubmitReviewHook(ctx, "alpha")
+	require.NoError(t, err)
+	assert.Empty(t, got, "a refused request writes nothing")
 
-	require.Equal(t, http.StatusOK, do("PUT", "alpha", op, false, cmd).Code)
+	require.Equal(t, http.StatusOK, do("SET", "  alpha ", op, false, cmd).Code, "the team id is trimmed")
 	rec := do("GET", "alpha", nil, false, "")
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Contains(t, rec.Body.String(), "sh tools/submit-review-check.sh")
 	assert.Contains(t, do("GET", "beta", nil, false, "").Body.String(), `"set":false`, "another team has none: the hook is per team")
 	assert.Equal(t, http.StatusForbidden, do("GET", "alpha", nil, true, "").Code, "the command is not read through Coral Hub")
 
-	require.Equal(t, http.StatusOK, do("PUT", "beta", op, false, `{"command":"sh other.sh"}`).Code)
+	require.Equal(t, http.StatusOK, do("SET", "beta", op, false, `{"command":"sh other.sh"}`).Code)
 	assert.Contains(t, do("GET", "alpha", nil, false, "").Body.String(), "submit-review-check.sh", "setting beta's leaves alpha's")
 
-	require.Equal(t, http.StatusOK, do("PUT", "alpha", op, false, `{"command":""}`).Code)
+	require.Equal(t, http.StatusOK, do("SET", "alpha", op, false, `{"command":""}`).Code)
 	assert.Contains(t, do("GET", "alpha", nil, false, "").Body.String(), `"set":false`)
 	assert.Contains(t, do("GET", "beta", nil, false, "").Body.String(), "other.sh")
 }

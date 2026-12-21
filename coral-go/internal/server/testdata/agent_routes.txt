@@ -382,6 +382,7 @@ b POST /api/auth/password/set
 b POST /api/auth/sessions/sign-out-others
 b POST /api/auto-accept/disable-all
 b POST /api/board/remotes
+b POST /api/board/submit-review-hook
 a POST /api/board/{project}/agents/{subscriber}/restart
 a POST /api/board/{project}/agents/{subscriber}/sleep
 a POST /api/board/{project}/agents/{subscriber}/interrupt
@@ -632,7 +633,6 @@ a PUT /api/board/{project}/health/settings
 c PUT /api/board/{project}/review-size
 b PUT /api/board/{project}/orchestrator-grant
 b PUT /api/board/{project}/settings
-b PUT /api/board/{project}/submit-review-hook
 b PUT /api/board/{project}/subscribers/{subscriberID}/review-settings
 a PUT /api/board/{project}/tasks/{taskID}/goal
 b PUT /api/board/{project}/working-mode
