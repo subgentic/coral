@@ -108,7 +108,7 @@ func TestPoolListAddRemoveRenameMembers(t *testing.T) {
 		"GET /api/board/team-a/pools",
 		"POST /api/board/team-a/pools/4/members",
 		"POST /api/board/team-a/pools/4/members",
-		"DELETE /api/board/team-a/pools/4/members/Dev%20A",
+		"DELETE /api/board/team-a/pools/4/members/Dev A",
 		"GET /api/board/team-a/pools",
 	}, p.calls[before:])
 	assert.Equal(t, "Dev B", p.bodies[before+1]["member"])
