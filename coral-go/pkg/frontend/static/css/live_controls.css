@@ -98,10 +98,12 @@
 .coral-live-hubdot{width:10px;height:10px;border-radius:50%;background:var(--success);flex:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--success) 12%,var(--bg-secondary))}
 .coral-live-hubtxt{flex:1 1 280px;min-width:0}
 .coral-live-hubtxt strong{display:block}
-.coral-live-hubtxt span{color:var(--text-secondary);font-size:var(--fs-md)}
+.coral-live-hubtxt span{color:color-mix(in srgb,var(--text-primary) 35%,var(--text-secondary));font-size:var(--fs-md)}
 .coral-live-hubact{display:flex;gap:8px;flex-wrap:wrap}
-.coral-live-hubact button{min-height:44px}
-.coral-live-hubact button.coral-live-danger{border-color:var(--error);color:var(--error)}
+.coral-live-hubact button,.coral-live-hubx{font:inherit;color:inherit;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:9px 14px;min-height:44px;cursor:pointer}
+.coral-live-hubact button:disabled{opacity:.45;cursor:default}
+.coral-live-hubact button:focus-visible,.coral-live-hubx:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.coral-live-hubact button.coral-live-danger{border-color:var(--warning-text);color:var(--warning-text)}
 .coral-live-hubban .coral-live-muted:empty{display:none}
 .coral-live-hubnotice{display:flex;gap:10px;align-items:flex-start;margin:12px 0 14px}
 .coral-live-hubnotice p{margin:0}

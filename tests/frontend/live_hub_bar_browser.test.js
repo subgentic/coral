@@ -2,9 +2,9 @@
 // "Started from the Hub" pill and account line, and the notice for a switch the Hub turned off (dismissable). All transport is fake. Both themes, desktop and phone; the account text is inert.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { installAudit, setTheme } = require('./helpers/contrast');
+const { installAudit, setTheme, auditRegion } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, nextFrame } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
@@ -27,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
         const S = `(window.__coralStatic || '/static/')`;
         // The review pictures: only with SHOT_B64 (a remote run keeps about 100 KB of output): the top of the page, small jpegs, named as the mock's sections.
         const shot = () => async name => {
-            if (!process.env.SHOT_B64) return;
+            if (!process.env.SHOT_B64 || (process.env.SHOT_ONLY && !process.env.SHOT_ONLY.split(',').some(p => name.includes(p)))) return;
             const w = await ev('innerWidth'), h = Math.ceil(await ev(`Math.max(...[...document.querySelectorAll('#live-hub-bar > *, #live-needs-proof')].map(n => n.getBoundingClientRect().bottom), 60) + 24`));
             const png = (await Page.captureScreenshot({ format: 'jpeg', quality: 55, clip: { x: 0, y: 0, width: w, height: h, scale: w > 600 ? 0.6 : 1 } })).data;
             console.log(`B64START ${name}\n${png}\nB64END`);
@@ -66,30 +66,35 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(await ev(`window.__calls.filter(c => c.endsWith('/stop')).sort()`), ['POST /api/live/links/one/stop', 'POST /api/live/links/two/stop']);
         // a link started here has no banner
         await ev(`window.__links = [{ ...window.__mk('here', 'Atlas', 'you'), started_by: undefined }]; window.__needs.refreshLiveAttention(); true`);
-        await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))`); // the absence of a banner: let the repaint run
+        await nextFrame(ev); await nextFrame(ev); // the absence of a banner: let the repaint run
         assert.equal(await ev(`!!${bar('.coral-live-hubban')}`), false, 'links started here keep today\'s card, no banner');
-        // the Needs-you card says where the link came from
-        await ev(`window.__links = [window.__mk('one', 'Atlas', 'chris@acme.dev')]; window.__needs.refreshLiveAttention(); true`);
-        await waitFor(`!!${bar('.coral-live-hubban')}`, 'banner back');
-        await ev(`(() => { const h = document.createElement('div'); h.id = 'live-needs-proof'; document.body.append(h); window.__needs.mountLiveAttention(h); return true; })()`);
-        await waitFor(`!!document.querySelector('#live-needs-proof .coral-live-needs')`, 'the card');
-        assert.equal(await ev(`document.querySelector('#live-needs-proof .coral-live-needs h2').textContent`), 'Coral Live is on Started from the Hub');
-        assert.match(await ev(`document.querySelectorAll('#live-needs-proof .coral-live-needs p')[0].textContent`), /^Atlas · Started from the Hub by chris@acme\.dev · Live since /);
-        assert.match(await ev(`document.querySelectorAll('#live-needs-proof .coral-live-needs p')[1].textContent`), /^Until .+ · 3 viewers · Chat: Backend Dev\.$/);
-        await shot()('live-hub-needs-card-390-dark');
-        // the notice: a switch the Hub turned off, with the count, until dismissed
+        // the Needs-you card says where the link came from, and the notice for a switch the Hub turned off: both themes, desktop and phone
         const at = Math.floor(Date.now() / 1000) - 120;
-        await ev(`window.__notice = { switch: 'allow_public', by: 'chris@acme.dev', at: ${at}, stopped: 2 }; true`);
-        await load(1280, 'light');
-        await ev(`window.__notice = { switch: 'allow_public', by: 'chris@acme.dev', at: ${at}, stopped: 2 }; window.__links = []; true`);
-        await ev(`(async () => { document.getElementById('live-hub-bar')?.remove(); window.__needs.mountLiveHubBar(); return true; })()`);
-        await waitFor(`!!${bar('.coral-live-hubnotice')}`, 'the notice is shown');
-        assert.equal(await ev(`${bar('.coral-live-hubnotice strong')}.textContent`), 'Allow public links was turned off from the Hub');
-        assert.match(await ev(`${bar('.coral-live-hubnotice .coral-live-muted')}.textContent`), /^By chris@acme\.dev, 2 minutes ago\. 2 live links were stopped\. Turn it back on here when you want it\.$/);
-        assert.equal(await ev(`${bar('.coral-live-hubx')}.getBoundingClientRect().width >= 44`), true);
-        await shot()('live-hub-notice-1280-light');
-        await ev(`${bar('.coral-live-hubx')}.click(); true`);
-        assert.equal(await ev(`!!${bar('.coral-live-hubnotice')}`), false, 'dismissed');
+        const audit = async (roots, focus, what) => { const r = await auditRegion(ev, roots, { focus }); assert.equal(r.checked > 0, true, 'the audit looked at something: ' + what); assert.deepEqual(r.fails, [], 'contrast and focus ring: ' + what); };
+        for (const [w, theme] of [[1280, 'dark'], [1280, 'light'], [390, 'dark'], [390, 'light']]) {
+            await load(w, theme);
+            const tag = `${w} ${theme}`;
+            await audit(['#live-hub-bar'], ['#live-hub-bar .coral-live-hubact button'], 'the banner and its buttons (' + tag + ')');
+            await ev(`window.__links = [window.__mk('one', 'Atlas', 'chris@acme.dev')]; window.__needs.refreshLiveAttention(); true`);
+            await waitFor(`!!${bar('.coral-live-hubban')}`, 'banner back');
+            await ev(`(() => { document.getElementById('live-needs-proof')?.remove(); const h = document.createElement('div'); h.id = 'live-needs-proof'; document.body.append(h); window.__needs.mountLiveAttention(h); return true; })()`);
+            await waitFor(`!!document.querySelector('#live-needs-proof .coral-live-needs')`, 'the card');
+            assert.equal(await ev(`document.querySelector('#live-needs-proof .coral-live-needs h2').textContent`), 'Coral Live is on Started from the Hub');
+            assert.match(await ev(`document.querySelectorAll('#live-needs-proof .coral-live-needs p')[0].textContent`), /^Atlas · Started from the Hub by chris@acme\.dev · Live since /);
+            assert.match(await ev(`document.querySelectorAll('#live-needs-proof .coral-live-needs p')[1].textContent`), /^Until .+ · 3 viewers · Chat: Backend Dev\.$/);
+            await audit(['#live-needs-proof'], [], 'the Needs-you card (' + tag + ')');
+            await shot()(`live-hub-card-${w}-${theme}`);
+            await ev(`document.getElementById('live-needs-proof').remove(); window.__notice = { switch: 'allow_public', by: 'chris@acme.dev', at: ${at}, stopped: 2 }; window.__links = []; document.getElementById('live-hub-bar')?.remove(); window.__needs.mountLiveHubBar(); true`);
+            await waitFor(`!!${bar('.coral-live-hubnotice')}`, 'the notice is shown ' + tag);
+            assert.equal(await ev(`${bar('.coral-live-hubnotice strong')}.textContent`), 'Allow public links was turned off from the Hub');
+            assert.match(await ev(`${bar('.coral-live-hubnotice .coral-live-muted')}.textContent`), /^By chris@acme\.dev, 2 minutes ago\. 2 live links were stopped\. Turn it back on here when you want it\.$/);
+            assert.equal(await ev(`${bar('.coral-live-hubx')}.getBoundingClientRect().width >= 44`), true);
+            await audit(['#live-hub-bar'], ['#live-hub-bar .coral-live-hubx'], 'the notice (' + tag + ')');
+            await shot()(`live-hub-notice-${w}-${theme}`);
+            await ev(`${bar('.coral-live-hubx')}.click(); true`);
+            assert.equal(await ev(`!!${bar('.coral-live-hubnotice')}`), false, 'dismissed');
+            await ev(`Object.keys(localStorage).filter(k => k.includes('hub-notice-dismissed')).forEach(k => localStorage.removeItem(k)); true`); // the next pass starts undismissed
+        }
         console.log('PASS live from the Hub: banner (one, two, none for a link started here), Needs-you card pill and account, switch notice and its dismiss, both themes, desktop and phone');
         if (process.env.SHOT_B64) process.exitCode = 3; // the review shots: a failing exit keeps the run's output, which carries the pictures
     } finally { await client.close(); }
