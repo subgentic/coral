@@ -23,6 +23,7 @@ const BASE = require('./test_base').BASE;
                 'orch-old-id': 'OLD CODEX SESSION\\r\\n',
                 'orch-new-id': 'CODEX gpt-6.3-astra READY\\r\\n',
                 'orch-ext-id': 'CODEX EXT RESTART READY\\r\\n',
+                'orch-hidden-ext-id': 'CODEX HIDDEN RESTART READY\\r\\n',
             },
             sockets: [],
             restarts: 0,
@@ -230,7 +231,58 @@ const BASE = require('./test_base').BASE;
         assert.equal(afterExt.ownerSid, 'orch-ext-id');
         console.log('✓ 2. External restart over live feed reattaches Terminal to replacement session');
 
-        // 4. Defense-in-depth: if an active-generation WS closes after currentSession.session_id changed,
+        // 4. External restart while user is on another tab (#28434): adopt session_id in place
+        // without hijacking the active tab, then reattach Terminal + ownership when returning to Agents.
+        await ev(`(() => { window.switchNavTab('hub-inbox'); return true; })()`);
+        await waitFor(`document.getElementById('live-session-view')?.style.display === 'none'`, 'live-session-view hidden on Inbox tab', 5000);
+        await ev(`(() => {
+            window.__tw.liveIds.delete('orch-ext-id');
+            window.__tw.liveIds.add('orch-hidden-ext-id');
+            const m0 = window.__m;
+            delete m0.agents['orch-ext-id'];
+            const qa = window.__qaState; window.__qaState = null;
+            const hid = m0.add('coral-hub', 'O', 2, {
+                sleeping: false,
+                agent_type: 'codex',
+                session_id: 'orch-hidden-ext-id',
+                display_name: 'Orchestrator',
+            });
+            hid.tmux_session = 'codex-orch-hidden-ext-id';
+            hid.model = 'gpt-6.3-astra';
+            window.__qaState = qa;
+            T.state.currentSession.name = 'coral-hub';
+            T.ws.handleCoralMessage({ type: 'coral_diff', changed: [m0.entry(hid)], removed: ['orch-ext-id'] });
+            return true;
+        })()`);
+        const whileHidden = await ev(`({
+            navTab: document.body.getAttribute('data-nav-tab'),
+            viewDisplay: document.getElementById('live-session-view')?.style.display,
+            curSid: T.state.currentSession?.session_id,
+            curTmux: T.state.currentSession?.tmux_session,
+        })`);
+        assert.equal(whileHidden.navTab, 'hub-inbox', `external restart while hidden must not hijack active tab: ${JSON.stringify(whileHidden)}`);
+        assert.equal(whileHidden.viewDisplay, 'none', `live-session-view must stay hidden on Inbox tab: ${JSON.stringify(whileHidden)}`);
+        assert.equal(whileHidden.curSid, 'orch-hidden-ext-id', `currentSession must still adopt replacement id while hidden: ${JSON.stringify(whileHidden)}`);
+        assert.equal(whileHidden.curTmux, 'codex-orch-hidden-ext-id');
+
+        await ev(`(() => { window.switchNavTab('agents'); return true; })()`);
+        await waitFor(`(async () => {
+            const x = await import((window.__coralStatic || '/static/') + 'xterm_renderer.js');
+            const o = await import((window.__coralStatic || '/static/') + 'ownership.js');
+            return x.terminalScreenText().includes('CODEX HIDDEN RESTART READY') && o.ownershipSessionId() === 'orch-hidden-ext-id';
+        })()`, 'returning to Agents reattaches Terminal + ownership to hidden-adopted session', 8000);
+        const afterReturn = await ev(`(async () => {
+            const last = window.__tw.sockets[window.__tw.sockets.length - 1];
+            const o = await import((window.__coralStatic || '/static/') + 'ownership.js');
+            return { lastPath: last?.path, lastSid: last?.sid, lastClosed: last?.closed, ownerSid: o.ownershipSessionId() };
+        })()`);
+        assert.equal(afterReturn.lastSid, 'orch-hidden-ext-id');
+        assert.equal(afterReturn.lastPath, '/ws/terminal/codex-orch-hidden-ext-id');
+        assert.equal(afterReturn.lastClosed, false);
+        assert.equal(afterReturn.ownerSid, 'orch-hidden-ext-id');
+        console.log('✓ 3. External restart while on Inbox does not hijack tab; returning to Agents attaches Terminal + ownership');
+
+        // 5. Defense-in-depth: if an active-generation WS closes after currentSession.session_id changed,
         // status bar must NOT remain falsely stuck on "Terminal connected".
         await ev(`(() => {
             const last = window.__tw.sockets[window.__tw.sockets.length - 1];
@@ -239,7 +291,7 @@ const BASE = require('./test_base').BASE;
             return true;
         })()`);
         await waitFor(`(document.querySelector('#terminal-statusbar .terminal-statusbar-state-text')?.textContent || '') !== 'Terminal connected'`, 'status bar to leave connected state on mismatched-session close', 3000);
-        console.log('✓ 3. Mismatched-session socket close clears stale Terminal connected status');
+        console.log('✓ 4. Mismatched-session socket close clears stale Terminal connected status');
 
         console.log('\nAll restart-terminal-reattach checks passed');
     } finally {

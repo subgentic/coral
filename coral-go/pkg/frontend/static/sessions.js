@@ -225,6 +225,7 @@ function _startTerminalOrCapture(name, agentType, sessionId, srv, agentData, gen
             const targetSessionId = cur?.session_id || sessionId;
             const targetSrv = cur ? sessionServer(cur) : srv;
             dbg('terminal WS using tmux_session:', targetTmux, '(agent name:', cur?.name || name, ')');
+            if (targetSessionId) joinSessionOwnership(targetSessionId); // keep ownership aligned if currentSession adopted a new id while hidden (#28434)
             connectTerminalWs(targetTmux, targetType, targetSessionId, targetSrv);
             // Fit terminal after session switch — the container may already be
             // visible at the right size so ResizeObserver won't fire.
