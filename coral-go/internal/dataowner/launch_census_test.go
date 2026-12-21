@@ -56,6 +56,8 @@ var pinnedSites = map[string]string{
 	"reminders.go ChiefChecksHandler.deliverSolo":              background + ": a reminder for an agent with no team, from its schedule or the person-only Run now handler; it wakes a sleeping target only when the Operator-saved trigger AND the current check both have wake consent, and paces the wake (#19531)",
 	// the reconciler
 	"reconciler.go SessionReconciler.killOrphans": background + ": the reconciler kills the orphan sessions of agents the database lists as stopped",
+	// wake on task assignment (#28366)
+	"orchestrator_agents.go SessionsHandler.AutoWakeAssigneeForTask": person + ": task create, edit and reassign handlers via autoWakeOrWarning. A pending, unheld, non-quiet assignment from the verified Orchestrator seat requires a non-tunneled request, an unpaused board, the wake grant and auto_wake_on_assign. Only a non-terminal sleeper on that board with an empty, idle or Coral-stopped sleep reason can wake after lifecycle reservation",
 	// what the handlers launch with
 	"orchestrator_agents.go SessionsHandler.sleepNow":           person + ": the orchestrator's sleep handler",
 	"sessions_launch_session.go SessionsHandler.startOnBackend": person + ": the launch handlers",
