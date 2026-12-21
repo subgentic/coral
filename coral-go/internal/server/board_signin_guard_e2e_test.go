@@ -47,6 +47,7 @@ var signInGuardedRoutes = []string{
 	"PUT /api/board/{project}/review-size",
 	"POST /api/board/{project}/pools",
 	"PUT /api/board/{project}/pools/{poolID}",
+	"PUT /api/board/{project}/pools/{poolID}/launch",
 	"DELETE /api/board/{project}/pools/{poolID}",
 	"POST /api/board/{project}/pools/{poolID}/members",
 	"DELETE /api/board/{project}/pools/{poolID}/members/{member}",

@@ -776,6 +776,7 @@ PUT /api/board/{project}/health/checks/{name} never
 PUT /api/board/{project}/health/settings never
 PUT /api/board/{project}/orchestrator-grant launch
 PUT /api/board/{project}/pools/{poolID} never
+PUT /api/board/{project}/pools/{poolID}/launch never
 PUT /api/board/{project}/review-size never
 PUT /api/board/{project}/settings launch
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings never
