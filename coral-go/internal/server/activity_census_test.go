@@ -403,7 +403,7 @@ var activityNotAnInboxAction = map[string]string{
 	"POST /api/board/{project}/workers/{name}/launch":                      "an agent starting an agent: the launch route's own log records it (lifecycle log, recorded agent call), not an Inbox action",
 	"PUT /api/board/{project}/guide-roster":                                "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"PUT /api/board/{project}/orchestrator-grant":                          "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
-	"PUT /api/board/{project}/submit-review-hook":                          "a team's submit-review hook command: a settings change, recorded as one by the handler",
+	"POST /api/board/submit-review-hook":                                   "a team's submit-review hook command: a settings change, recorded as one by the handler",
 	"PUT /api/board/{project}/settings":                                    "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"PUT /api/board/{project}/subscribers/{subscriberID}/review-settings":  "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"PUT /api/board/{project}/working-mode":                                "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",

@@ -27,8 +27,8 @@ func (h *BoardHandler) SubmitReviewHook(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"command": cmd, "set": cmd != ""})
 }
 
-// SetSubmitReviewHook: PUT /api/board/{project}/submit-review-hook {"command": "..."}. The Operator's own hand on this computer: refused through Coral Hub or a sign-in link, for an agent's token, and for the
-// Orchestrator. A command line set remotely would be code on this computer. "" removes the team's hook.
+// SetSubmitReviewHook: POST /api/board/submit-review-hook {"team": "<board id>", "command": "..."}. The Operator's own hand on this computer: refused through Coral Hub or a sign-in link, for an agent's token, and
+// for the Orchestrator. A command line set remotely would be code on this computer. The team is named in the body (the Operator's ask, #28431), not the path. "" removes the team's hook.
 func (h *BoardHandler) SetSubmitReviewHook(w http.ResponseWriter, r *http.Request) {
 	if cloudTunneledRefusal(w, r) {
 		return
@@ -37,23 +37,32 @@ func (h *BoardHandler) SetSubmitReviewHook(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusForbidden, "operator_only", "only the Operator may set the submit-review hook")
 		return
 	}
-	project := urlParam(r, "project")
+	if !requireJSON(w, r) {
+		return
+	}
+	var body struct {
+		Team    string  `json:"team"`
+		Command *string `json:"command"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		errBadRequest(w, "the body must be JSON: {\"team\": \"<board id>\", \"command\": \"...\"}")
+		return
+	}
+	project := strings.TrimSpace(body.Team)
+	if project == "" {
+		errBadRequest(w, "team is required: the board id the hook is for")
+		return
+	}
+	if body.Command == nil {
+		errBadRequest(w, "command is required (\"\" removes the hook)")
+		return
+	}
 	if h.bs.StaysDeleted(r.Context(), project) {
 		writeError(w, http.StatusNotFound, "board_deleted", "this board was deleted")
 		return
 	}
 	if ok, err := h.bs.BoardExists(r.Context(), project); err != nil || !ok {
 		writeError(w, http.StatusNotFound, "not_found", "no such team")
-		return
-	}
-	if !requireJSON(w, r) {
-		return
-	}
-	var body struct {
-		Command *string `json:"command"`
-	}
-	if err := decodeJSON(r, &body); err != nil || body.Command == nil {
-		errBadRequest(w, "command is required (\"\" removes the hook)")
 		return
 	}
 	cmd := strings.TrimSpace(*body.Command)
