@@ -168,6 +168,15 @@ func (h *SessionsHandler) LaunchWorker(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "worker_other_team", "an agent starts only the workers of its own team")
 			return
 		}
+		g, err := h.bs.GetOrchGrant(r.Context(), project)
+		if err != nil || !g.Enabled {
+			writeError(w, http.StatusForbidden, "orchestrator_access_off", "the Operator has not allowed agents to start workers on team "+project)
+			return
+		}
+		if g.SeatSession == "" || owner.SessionID != g.SeatSession {
+			writeError(w, http.StatusForbidden, "not_the_seat", "only the orchestrator seat the Operator named may start workers on team "+project)
+			return
+		}
 	}
 	var in struct {
 		TaskID   int64 `json:"task_id"`
