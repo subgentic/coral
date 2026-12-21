@@ -12,9 +12,11 @@ import (
 	"sync"
 
 	"github.com/subgentic/coral/internal/auth"
+	"github.com/subgentic/coral/internal/cliauth"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/safefs"
+	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -35,6 +37,14 @@ func viaTunnel(r *http.Request) bool { return r.Header.Get(tunnel.ViaHeader) != 
 // no tunnel stamp and no Bearer credential. Every condition must hold.
 func localDashboard(r *http.Request) bool {
 	if viaTunnel(r) {
+		return false
+	}
+	// Never relax strictBounds for an agent session token, API key, CLI signature, or Bearer token,
+	// even if the client sends loopback Origin / Sec-Fetch-Site headers.
+	if _, isAgent := VerifiedSession(r.Context()); isAgent {
+		return false
+	}
+	if r.Header.Get(store.SessionTokenHeader) != "" || r.Header.Get("X-API-Key") != "" || r.Header.Get(cliauth.CLIAuthHeader) != "" {
 		return false
 	}
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Header.Get("Authorization"))), "bearer ") {
