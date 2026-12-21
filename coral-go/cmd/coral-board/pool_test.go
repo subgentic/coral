@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func runPoolCLI(t *testing.T, cmd string, fn func(), args ...string) (code int) {
@@ -124,13 +125,20 @@ func TestTaskAddAndReassignTakeAPool(t *testing.T) {
 	task := func(args ...string) { runPoolCLI(t, "task", cmdTask, args...) }
 
 	captureStdout(t, func() { task("add", "New one", "--pool", "Backend") })
-	assert.Equal(t, "Backend", p.bodies[len(p.bodies)-1]["pool"])
-	_, has := p.bodies[len(p.bodies)-1]["assigned_to"]
+	var created map[string]any
+	for _, b := range p.bodies {
+		if b["title"] == "New one" {
+			created = b
+		}
+	}
+	require.NotNil(t, created, "the task was created: %v", p.calls)
+	assert.Equal(t, "Backend", created["pool"])
+	_, has := created["assigned_to"]
 	assert.False(t, has)
 
 	// the refusal ends the process (clierr.Exit1), so it runs as a subprocess against a server that records what it is sent
 	rs := newRecordingServer(t)
-	r := runBoard(t, rs.URL, t.TempDir(), "task", "add", "Both", "--pool", "Backend", "--assignee", "Dev A")
+	r := runBoard(t, rs.URL, subscribedDataDir(t, rs.URL), "task", "add", "Both", "--pool", "Backend", "--assignee", "Dev A")
 	assert.Equal(t, 1, r.code, "a task goes to a pool or to an assignee, not both")
 	assert.Contains(t, r.stderr, "a pool or to an assignee, not both")
 
