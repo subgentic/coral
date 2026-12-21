@@ -27,6 +27,7 @@ var (
 	ErrNotAllowed  = errors.New("resourcequeue: this agent may not use this resource")
 	ErrQueueFull   = errors.New("resourcequeue: this agent has too many entries waiting")
 	ErrNotHolder   = errors.New("resourcequeue: this agent does not hold a slot of this resource")
+	ErrHoldTooLong = errors.New("resourcequeue: this hold has lasted too long while others wait: give it back, then claim again to take a turn in line")
 	ErrNoEntry     = errors.New("resourcequeue: no such entry")
 	ErrBadResource = errors.New("resourcequeue: a resource needs a name and at least one slot")
 	ErrInPool      = errors.New("resourcequeue: the resource is a member of a pool: remove the pool first")
@@ -684,6 +685,10 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		// with a run_id. Hand off Base to the run so ReleaseRun / dropDeadRuns frees the slot
 		// cleanly when the run finishes or dies (even if PostToolUse never arrives), while
 		// preserving Base=true for plain manual claims (Via=="") or a manual claim added later.
+		if who.RunID != "" && !e.Waiting() && !e.hasRun(who.RunID) && q.now().Sub(e.Granted) > PiggybackCap && q.othersWait(e) {
+			q.unlockEmit()
+			return Result{}, ErrHoldTooLong // #28473: a new run does not extend a long hold past a waiting agent
+		}
 		wasHookOnly := e.Via == "hook" && e.Base && len(e.Runs) == 0 && !e.Folded
 		e.join(who.RunID, who.RunPID)
 		if wasHookOnly && len(e.Runs) > 0 && !e.Folded {
@@ -733,6 +738,33 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 	err := q.save()
 	q.unlockEmit()
 	return res, err
+}
+
+// Fairness caps, applied only while another agent waits for the slot (task #28473: one agent's runs piggybacked on one hold and renewed its lease for 2h22m, past the 2h cap, while the next in line waited).
+const (
+	// PiggybackCap is how long a hold may stand before a NEW run id is refused a share of it. A run already on the entry keeps asking as before.
+	PiggybackCap = 60 * time.Minute
+	// HoldCap is the longest a hold is renewed while someone waits: past it the lease is left to run out.
+	HoldCap = 2 * time.Hour
+)
+
+// othersWait reports whether an agent that is present waits for a slot e's hold stands on.
+func (q *Queue) othersWait(e *Entry) bool {
+	for _, w := range q.entries {
+		if w != e && w.Waiting() && w.Away.IsZero() && q.sharesSlots(w.Resource, e.Resource) {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Entry) hasRun(id string) bool {
+	for _, r := range e.Runs {
+		if r == id {
+			return true
+		}
+	}
+	return false
 }
 
 // join records one more ask on the entry: a run (RunID) shares it, a plain claim is its base.
@@ -831,6 +863,9 @@ func (q *Queue) Renew(key, agent string) (Entry, error) {
 	if e == nil || e.Waiting() {
 		return Entry{}, ErrNotHolder
 	}
+	if q.now().Sub(e.Granted) >= HoldCap && q.othersWait(e) {
+		return *e, ErrHoldTooLong // #28473: the lease is left to run out so the next in line gets a turn
+	}
 	e.Lease = q.now().Add(q.leaseOf(e, q.res[e.Resource]))
 	e.Renews++ // counted on the hold, told in its end event: no row per renewal (#14222)
 	return *e, q.save()
@@ -847,6 +882,9 @@ func (q *Queue) RenewIfLow(key, agent string) (Entry, bool, error) {
 	e := q.entryFor(key, agent)
 	if e == nil || e.Waiting() {
 		return Entry{}, false, ErrNotHolder
+	}
+	if q.now().Sub(e.Granted) >= HoldCap && q.othersWait(e) {
+		return *e, false, nil // #28473: not extended past the cap while others wait; sweeps ask often and ignore this
 	}
 	if term := q.leaseOf(e, q.res[e.Resource]); !e.Lease.IsZero() && e.Lease.Sub(q.now()) > term/2 {
 		return *e, false, nil
