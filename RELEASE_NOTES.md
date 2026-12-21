@@ -1,5 +1,44 @@
 # Release Notes
 
+## v2.1.55 — A harness release: the resource queue protects RAM and tells the Orchestrator when a machine goes down, a sleeping assignee wakes on assign, the submit-review check is a per-team hook, and a restarted agent keeps its terminal
+
+Task numbers in brackets. Built on v2.1.54. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Agents and the board
+
+- **A sleeping assignee wakes when the Orchestrator assigns it a task** (#28366). The setting is per team (`auto_wake_on_assign`) and **defaults ON for teams that have the wake grant enabled**; turn it off in the team's settings if you want assignments to leave sleeping agents asleep.
+- **submit-review runs a hook the Operator sets per team** instead of hard-coded repo test rules (#28367, #28424, #28431, #28441). The Operator sets it with `POST /api/board/submit-review-hook` and `{"team": "<board-id>", "command": "..."}`; an empty command removes it. No hook is configured by default. Keep hook commands free of secrets: agents in the team can read their team's hook. The submit-review check also refuses a head that is not pushed, or a note that cites another head.
+- **Health checks and stale reminders recognise an agent that holds a resource, waits in the queue or has a scheduled wait**, so such an agent is not reported as stalled (#28383). A stalled alert now carries the last lines of the agent's terminal with secrets redacted, and an Antigravity network-error banner shows the agent as stopped (#28368).
+
+#### Resource queue
+
+- **Pools check RAM before a run**: cdp-pool needs 4 GB free, `--min-mem` sets a floor for a claim, and no run is steered to a drained machine (#28362).
+- **The Orchestrator is told when a machine goes down and when a drained one is back** (#28374).
+
+#### Terminal and builds
+
+- **After you restart an agent onto another model, its terminal reattaches to the live session** instead of staying blank (#28382, #28434).
+- **Local Mac builds are ad-hoc signed with stable identifiers**, and the build says why Coral asks for Desktop, Documents and Downloads (#28238).
+
+### Test and gate fixes in this release
+
+- The identity census lists `auto_wake_on_assign` as a setting, not a participant identity (#28432). The testguard and safefs censuses follow the moved submit-review code (#28441).
+- Start-bytes budget: app JS is accepted to 401929 for the terminal reattach (#28382, +100 gz, Orchestrator approved).
+- The browser gate caught a bug in the first #28382 (a restart re-selection opening the live view while the agent view was hidden); fixed in #28434 before it landed.
+- Gate: gofmt, go-tests, go-race and the browser gate (cdp-gate) are green on the gated commit.
+
+### Known issues
+
+- **Coral Live needs a compatible Coral Hub.** This release still sends the team name and each agent's display name in every Live frame (#28207, #28244). A Hub that does not accept those fields cannot read Live from this release. The minimum Hub version is not yet named; it will be named once coral-hub reports the tested revision (#28208). Do not promote this release to Latest until then.
+- Share to Google is experimental and off by default.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.55 or restore the data folder from before the upgrade.
+
+### Not in this release
+
+- Inbox read time parsing (#28161) moves to a later release.
+
 ## v2.1.54 — A bug-fix release: the phone shows Teams first, you can make a missing folder when you open it, a picture you send keeps its thumbnail, drag to reorder teams, and a quieter board
 
 Task numbers in brackets. Built on v2.1.53. A prerelease until the Operator promotes it.
