@@ -239,6 +239,9 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM task_workflows WHERE task_id IN " + mine, 1},
 		{"DELETE FROM task_dependency_rules WHERE task_id IN " + mine + " OR upstream_id IN " + mine, 2},
 		{"DELETE FROM task_ready_notifications WHERE task_id IN " + mine, 1},
+		{"DELETE FROM board_task_pools WHERE task_id IN " + mine, 1},                                           // the pool a waiting task was in (goal #474)
+		{"DELETE FROM board_pool_members WHERE pool_id IN (SELECT id FROM board_pools WHERE board_id = ?)", 1}, // the pools of the team and who is in them
+		{"DELETE FROM board_pools WHERE board_id = ?", 1},
 		{"DELETE FROM board_tasks WHERE board_id = ?", 1},
 		{"DELETE FROM board_goals WHERE board_id = ?", 1},
 		{"DELETE FROM board_proposals WHERE board_id = ?", 1},     // what agents asked to add goes with the team (#11389)
