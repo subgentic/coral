@@ -87,22 +87,31 @@ func (h *SessionsHandler) refuseAgentLaunchWhileAccessOff(w http.ResponseWriter,
 	if madeBoard || (boardServer != "" && boardServer != "local") {
 		boards = nil // a team this launch made has no switch yet, and a board on another computer is that Coral's to decide: the caller's own team, below, still holds the launch
 	}
-	if sess, err := h.ss.GetLiveSession(r.Context(), owner.SessionID); err == nil && sess != nil && sess.BoardName != nil {
+	if sess, err := h.ss.GetLiveSession(r.Context(), owner.SessionID); err == nil && sess != nil && sess.BoardName != nil && *sess.BoardName != "" {
 		boards = append(boards, *sess.BoardName)
 	}
+	checked := false
 	for _, b := range boards {
 		if b == "" {
 			continue
 		}
+		checked = true
 		g, err := h.bs.GetOrchGrant(r.Context(), b)
-		if err == nil && g.Enabled {
-			continue
+		if err != nil || !g.Enabled {
+			if err != nil {
+				slog.Warn("an agent's launch was refused: the team's Orchestrator access could not be read", "board", b, "error", err)
+			}
+			msg := "the Operator has not allowed agents to start agents on team " + b + ": ask the Operator to turn on Orchestrator access in the team's settings (Team settings > Orchestrator access: pick the seat and the caps)"
+			writeError(w, http.StatusForbidden, "orchestrator_access_off", msg)
+			return true
 		}
-		if err != nil {
-			slog.Warn("an agent's launch was refused: the team's Orchestrator access could not be read", "board", b, "error", err)
+		if g.SeatSession == "" || owner.SessionID != g.SeatSession {
+			writeError(w, http.StatusForbidden, "not_the_seat", "only the orchestrator seat the Operator named may start agents on team "+b)
+			return true
 		}
-		msg := "the Operator has not allowed agents to start agents on team " + b + ": ask the Operator to turn on Orchestrator access in the team's settings (Team settings > Orchestrator access: pick the seat and the caps)"
-		writeError(w, http.StatusForbidden, "orchestrator_access_off", msg)
+	}
+	if !checked {
+		writeError(w, http.StatusForbidden, "orchestrator_access_off", "only a team's named Orchestrator seat with Orchestrator access enabled may start agents")
 		return true
 	}
 	return false
