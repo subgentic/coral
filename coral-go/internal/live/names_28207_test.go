@@ -25,11 +25,11 @@ func TestAnAgentWhoseNameIsItsRoleKeepsItsRole(t *testing.T) {
 // A role that names ANOTHER agent is still blanked.
 func TestARoleThatNamesAnotherAgentIsStillBlanked(t *testing.T) {
 	agents := []AgentFacts{
-		{RealName: "Ada Lovelace", Role: "Ada Lovelace's helper", Status: StatusIdle, Shown: true},
+		{RealName: "Ada Lovelace", Role: "Ada Lovelace helper", Status: StatusIdle, Shown: true},
 		{RealName: "Bob Marley", Role: "tester", Status: StatusIdle, Shown: true},
 	}
 	f := Build(Input{Agents: agents}, Options{}, hubScan())
-	require.Equal(t, "Ada Lovelace's helper", f.Agents[0].Role, "it names Ada herself, which is her own: kept")
+	require.Equal(t, "Ada Lovelace helper", f.Agents[0].Role, "it names Ada herself, which is her own: kept")
 	agents[0].Role = "Bob Marley fan"
 	f = Build(Input{Agents: agents}, Options{}, hubScan())
 	require.Equal(t, "Agent 1", f.Agents[0].Role, "it names Bob, another agent")

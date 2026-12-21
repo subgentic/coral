@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/subgentic/coral/pkg/redact"
+	"golang.org/x/text/unicode/norm"
 )
 
 // AgentFacts is the input for one agent: the named facts the builder may read, filled by the caller from whatever store it has (LiveSource, a later
@@ -427,31 +428,74 @@ func itoa(n int) string {
 	return string(d)
 }
 
-// roleLabel is an agent's role as the frame carries it, or "" for Agent N (task #28487). The checks run on the whole role BEFORE any cut: a role longer than maxName is left out, never truncated, because a
-// cut display name is still that name. Two kinds of role arrive:
-//   - display-derived: a team launch takes the agent's display name as both its id and its job title, so the role IS the name (Role equals RealName). It must pass displayName, the same closed charset and
-//     length the Name field is held to; when it does not, or when the name itself is left out, the role is left out too and the failed text never comes out through "role".
-//   - independent: a title the agent chose when it joined (coral-board join --as ...), different from its id. It keeps today's rules (a scan, no path or id, no other agent's real name) and is kept when it
-//     is at most maxName long, so a valid job title such as "QA Reviewer 2" is shown.
-//
-// In both kinds a role that holds the agent's own RealName while that name fails displayName is left out: the name was withheld, so its text does not leave through the role.
+// roleLabel is an agent's role as the frame carries it, or "" for Agent N (task #28487, aligned with the Hub's own check of every role, which cannot tell where a title came from: v1 carries no provenance).
+// Every role, a display name a team launch copied into the job title and a title an agent chose when it joined alike, passes displayName on its RAW text, before any cleaning or cut: 1 to maxName characters
+// (counted in runes) of the closed charset, nothing a redaction rule changes, no path and no id. A role over 40 characters is left out, never truncated, and a control or format character is outside the charset,
+// so it is refused rather than stripped into something that passes. On top of that, as before: a role that holds another agent's real name is left out, and so is a role that holds the agent's OWN name while
+// that name fails displayName (it was withheld, so its text does not leave through the role). The names are compared as whole words after cleaning, NFKC and case folding (holdsAgentName), on top of the older
+// raw-text check. The label table gets the fallback
+// "Agent N", never the refused text, so a task or chat line that names the agent comes out as "Agent N" too.
 func roleLabel(red redact.Redactor, a AgentFacts, agents []AgentFacts) string {
-	l := strings.TrimSpace(clean(a.Role, 4*maxName)) // cleaned of control characters, not cut
-	if l == "" {
+	r := displayName(red, a.Role)
+	if r == "" {
 		return ""
 	}
-	real := strings.TrimSpace(a.RealName)
-	nameOK := displayName(red, real) != ""
-	if real != "" && !nameOK && strings.Contains(strings.ToLower(l), strings.ToLower(real)) {
+	if namesAnyoneBut(r, agents, a.RealName) {
+		return "" // the existing check, kept: another agent's real name anywhere in the text
+	}
+	own := strings.TrimSpace(a.RealName)
+	withheld := own != "" && displayName(red, own) == "" // the agent's own name is shown nowhere, so its text must not leave through the role
+	if holdsAgentName(r, agents, own, withheld) {
 		return ""
 	}
-	if real != "" && strings.EqualFold(l, real) && displayName(red, l) == "" {
-		return "" // display-derived and not a valid display name
+	return r
+}
+
+// canonWords is a text as a list of words for comparing names: control and format characters taken out (a zero-width space inside a name), canonically and compatibility equivalent forms made one (NFKC), case
+// folded, split on anything that is not a letter, digit, "_" or a combining mark.
+func canonWords(s string) []string {
+	s = strings.ToLower(norm.NFKC.String(clean(s, len(s))))
+	return strings.FieldsFunc(s, func(r rune) bool { return !isWord(r) && !unicode.IsMark(r) })
+}
+
+// holdsWords reports whether text holds name's words, whole and in order.
+func holdsWords(text, name []string) bool {
+	if len(name) == 0 {
+		return false
 	}
-	if utf8.RuneCountInString(l) > maxName || !scan(red, l) || !safeText(l) || namesAnyoneBut(l, agents, a.RealName) {
-		return ""
+	for i := 0; i+len(name) <= len(text); i++ {
+		ok := true
+		for j := range name {
+			if text[i+j] != name[j] {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
 	}
-	return l
+	return false
+}
+
+// holdsAgentName reports whether t holds, as whole words after cleaning, NFKC and case folding, the real name of any agent other than own, or own's when ownWithheld (task #28487). A name that is only part of a longer
+// word ("Alicetown" for "Alice") is not held.
+func holdsAgentName(t string, agents []AgentFacts, own string, ownWithheld bool) bool {
+	tw := canonWords(t)
+	ownw := canonWords(own)
+	for _, a := range agents {
+		nw := canonWords(a.RealName)
+		if len(nw) == 0 {
+			continue
+		}
+		if strings.Join(nw, " ") == strings.Join(ownw, " ") && !ownWithheld {
+			continue // a shown name of its own agent stays in its own role
+		}
+		if holdsWords(tw, nw) {
+			return true
+		}
+	}
+	return false
 }
 
 // displayName is a team's or an agent's name as the frame carries it (task #28207): 1 to maxName characters of letters, digits, spaces, "_", "." and "-", nothing a
@@ -467,8 +511,8 @@ func displayName(red redact.Redactor, s string) string {
 // teamName is the team's display name, left out when it holds the name of any agent of the team, a hidden one included: the owner hid that name (task #28244).
 func teamName(red redact.Redactor, in Input) string {
 	name := displayName(red, in.Team)
-	if name != "" && namesAnyoneBut(name, in.Agents, "") {
-		return ""
+	if name != "" && (namesAnyoneBut(name, in.Agents, "") || holdsAgentName(name, in.Agents, "", true)) {
+		return "" // a hidden agent's name included, whole-word and in any equivalent Unicode form or case (task #28487)
 	}
 	return name
 }

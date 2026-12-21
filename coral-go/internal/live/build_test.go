@@ -309,3 +309,101 @@ func TestRolesKeepTheStricterRefusals(t *testing.T) {
 		require.Equal(t, "Agent 1", roleOf(t, a, AgentFacts{RealName: "Ada Lovelace", Shown: true}), name)
 	}
 }
+
+// The Hub checks every role the same way (v1 carries no provenance), so a manual title outside the shape is Agent N, a valid one is kept, and what was refused never comes back through a label.
+func TestAManualTitleOutsideTheShapeIsAgentNAndAValidOneIsKept(t *testing.T) {
+	id := "agent-7f3a" // an independent title: it differs from the id
+	for name, role := range map[string]string{
+		"a slash":              "Frontend/Dev",
+		"a parenthesis":        "Frontend Dev (UI)",
+		"markup":               "<b>lead</b>",
+		"a control character":  "lead\x07dev",
+		"a leading symbol":     "-lead",
+		"over 40 characters":   strings.Repeat("a", 41),
+		"over 40 in the runes": strings.Repeat("é", 41),
+	} {
+		require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: id, Role: role}), name)
+	}
+	for _, role := range []string{"QA Reviewer 2", "Backend Dev", "Éva Ström 2", strings.Repeat("é", 40)} {
+		require.Equal(t, role, roleOf(t, AgentFacts{RealName: id, Role: role}), role)
+	}
+}
+
+func TestRefusedRoleTextDoesNotReappearThroughALabel(t *testing.T) {
+	refused := "Frontend/Dev"
+	in := Input{Agents: []AgentFacts{
+		{RealName: "agent-7f3a", Role: refused, Shown: true},
+		{RealName: "agent-9c1d", Role: "Backend Dev", Shown: true, TaskTitle: "ask agent-7f3a about the login page",
+			Chat: []ChatRow{{From: "agent-7f3a", Text: "did @agent-7f3a see it?"}}},
+	}, Posts: []PostFacts{post("agent-7f3a", "hello", 1)}}
+	f := Build(in, Options{}, hubScan())
+	require.Equal(t, "Agent 1", f.Agents[0].Role)
+	require.Contains(t, f.Agents[1].Task, "Agent 1", "the task names it by its fallback label")
+	for _, a := range f.Agents {
+		require.NotContains(t, a.Task, refused)
+		for _, c := range a.Chat {
+			require.NotContains(t, c.Text, refused)
+			require.NotContains(t, c.From, refused)
+		}
+	}
+	for _, p := range f.Posts {
+		require.NotContains(t, p.From, refused)
+	}
+}
+
+// The comparison set coral-hub and Backend Dev agreed on (Hub #28486, task #28487): the same raw labels, withheld names and team text, with the decision for each.
+func TestSharedComparisonSetLabelsAndContainment(t *testing.T) {
+	red := hubScan()
+	e := "\u00e9"
+	labels := []struct {
+		name, raw string
+		keep      bool
+	}{
+		{"decomposed e + U+0301", "Cafe\u0301", false}, // a combining mark is outside the closed charset: refused, never composed into something that passes
+		{"zero-width space inside", "Al\u200Bice", false},
+		{"a trailing symbol", "Lead#", false},
+		{"41 x é", strings.Repeat(e, 41), false},
+		{"40 x é", strings.Repeat(e, 40), true},
+		{"digits only", "123", true},
+		{"mixed case", "MiXeD", true},
+		{"composed é", "Caf" + e, true},
+		{"Agent 2", "Agent 2", true},
+	}
+	for _, c := range labels {
+		got := displayName(red, c.raw)
+		if c.keep {
+			require.Equal(t, c.raw, got, c.name+": kept as a display name")
+			require.Equal(t, c.raw, roleOf(t, AgentFacts{RealName: "agent-7f3a", Role: c.raw}), c.name+": kept as a manual role")
+		} else {
+			require.Equal(t, "", got, c.name+": refused as a display name")
+			require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: "agent-7f3a", Role: c.raw}), c.name+": Agent N as a manual role")
+		}
+	}
+	// a scanner refusal is a separate reason: a secret passes the charset and the scan says no
+	require.Equal(t, "", displayName(red, "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))
+
+	// withheld names (they fail displayName), compared as whole words after cleaning, NFKC and case folding
+	for name, c := range map[string]struct{ real, role string }{
+		"ALICE against a zero-width name": {"Al\u200Bice", "ALICE Backend"},
+		"CAFÉ against a decomposed name":  {"Cafe\u0301", "CAF" + strings.ToUpper(e) + " Lead"},
+		"the name in the other case":      {"Cafe\u0301", "café lead"},
+		"a fullwidth form of the name":    {"Al\u200Bice", "\uff21\uff2c\uff29\uff23\uff25 Lead"},
+	} {
+		require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: c.real, Role: c.role}), name+": the withheld name does not leave through the role")
+	}
+	require.Equal(t, "Alicetown Backend", roleOf(t, AgentFacts{RealName: "Al\u200Bice", Role: "Alicetown Backend"}), "negative control: part of a longer word is not the name")
+	// another agent's name, in any form, is left out of this agent's role
+	require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: "agent-7f3a", Role: "reviewer for ADA LOVELACE"}, AgentFacts{RealName: "Ada Lovelace", Shown: true}))
+	require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: "agent-7f3a", Role: "for Jos" + e + " Ramirez"}, AgentFacts{RealName: "Jose\u0301 Ramirez", Shown: true}))
+	// an agent's own SHOWN name stays in its own role
+	require.Equal(t, "Ada Lovelace", roleOf(t, AgentFacts{RealName: "Ada Lovelace", Role: "Ada Lovelace"}))
+
+	// the same for the team text
+	team := func(team, real string) string {
+		return Build(Input{Team: team, Agents: []AgentFacts{{RealName: real, Shown: false}}}, Options{}, red).Team
+	}
+	require.Equal(t, "", team("ALICE Backend", "Al\u200Bice"), "team text holding a hidden agent's name")
+	require.Equal(t, "", team("CAF"+strings.ToUpper(e)+" Lead", "Cafe\u0301"))
+	require.Equal(t, "Alicetown Backend", team("Alicetown Backend", "Al\u200Bice"), "negative control for the team")
+	require.Equal(t, "Platform Team", team("Platform Team", "Al\u200Bice"))
+}
