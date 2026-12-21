@@ -128,10 +128,14 @@ GET /api/board/{project}/workers | board-claims
 GET /api/board/{project}/workers/{name} | board-claims
 GET /api/board/{project}/working-mode | board-claims
 GET /api/board/{project}/working-mode/presets | board-claims
+GET /api/filesystem/is-git | token-session | operator-only
+GET /api/filesystem/list | token-session | operator-only
 GET /api/filesystem/trust-probe | token-session | operator-only
 GET /api/gdoc/status | token-session
 GET /api/goals | token-session | operator-only
 GET /api/launch-disclosure | token-session | operator-only
+GET /api/launch/check | token-session
+GET /api/launch/where | token-session
 GET /api/needs-you | token-session | operator-only
 GET /api/operator-asks | token-session | operator-only
 GET /api/reminders | token-session
@@ -161,15 +165,15 @@ GET /api/sessions/live/{name}/background-jobs/{id}/output | unbound
 GET /api/sessions/live/{name}/branches | token-session
 GET /api/sessions/live/{name}/branches/detail | token-session
 GET /api/sessions/live/{name}/capture | unbound
-GET /api/sessions/live/{name}/changes.diff | unbound
+GET /api/sessions/live/{name}/changes.diff | token-session
 GET /api/sessions/live/{name}/chat | token-session
-GET /api/sessions/live/{name}/diff | unbound
+GET /api/sessions/live/{name}/diff | token-session
 GET /api/sessions/live/{name}/events | unbound
 GET /api/sessions/live/{name}/events/counts | unbound
-GET /api/sessions/live/{name}/file-content | unbound
-GET /api/sessions/live/{name}/file-original | unbound
-GET /api/sessions/live/{name}/files | unbound
-GET /api/sessions/live/{name}/git | unbound
+GET /api/sessions/live/{name}/file-content | token-session
+GET /api/sessions/live/{name}/file-original | token-session
+GET /api/sessions/live/{name}/files | token-session
+GET /api/sessions/live/{name}/git | token-session
 GET /api/sessions/live/{name}/history/context | token-bound
 GET /api/sessions/live/{name}/history/search | token-bound
 GET /api/sessions/live/{name}/info | unbound
@@ -179,16 +183,16 @@ GET /api/sessions/live/{name}/memory | unbound | operator-only
 GET /api/sessions/live/{name}/memory/{id} | unbound | operator-only
 GET /api/sessions/live/{name}/notes | unbound
 GET /api/sessions/live/{name}/poll | unbound
-GET /api/sessions/live/{name}/resolve-path | unbound
-GET /api/sessions/live/{name}/search-files | unbound
+GET /api/sessions/live/{name}/resolve-path | token-session
+GET /api/sessions/live/{name}/search-files | token-session
 GET /api/sessions/live/{name}/subagents | unbound
 GET /api/sessions/live/{name}/subagents/{subagentID} | unbound
 GET /api/sessions/live/{name}/tasks | unbound
 GET /api/sessions/live/{name}/waiting | token-session | operator-only
 GET /api/sessions/live/{sessionID}/agent-candidate | unbound | operator-only
 GET /api/sessions/resolve | unbound
-GET /api/sessions/{sessionID}/changes | unbound
-GET /api/sessions/{sessionID}/changes.diff | unbound
+GET /api/sessions/{sessionID}/changes | token-session
+GET /api/sessions/{sessionID}/changes.diff | token-session
 GET /api/sessions/{sessionID}/resolve | token-session
 GET /api/sessions/{sessionID}/status | unbound
 GET /api/team-artifacts | token-session | operator-only
@@ -346,13 +350,13 @@ POST /api/sessions/live/team/{boardName}/wake | token-session | operator-only
 POST /api/sessions/live/wake-all | unbound | operator-only
 POST /api/sessions/live/{name}/answer-prompt | token-session | operator-only
 POST /api/sessions/live/{name}/attach | unbound | operator-only
-POST /api/sessions/live/{name}/auto-accept/disable | unbound | operator-only
-POST /api/sessions/live/{name}/auto-accept/enable | unbound | operator-only
+POST /api/sessions/live/{name}/auto-accept/disable | token-session | operator-only
+POST /api/sessions/live/{name}/auto-accept/enable | token-session | operator-only
 POST /api/sessions/live/{name}/auto-sleep | unbound | operator-only
 POST /api/sessions/live/{name}/context-window | token-bound
 POST /api/sessions/live/{name}/dismiss-wait | unbound | operator-only
 POST /api/sessions/live/{name}/events | token-session
-POST /api/sessions/live/{name}/files/refresh | unbound
+POST /api/sessions/live/{name}/files/refresh | token-session
 POST /api/sessions/live/{name}/goal | unbound | operator-only
 POST /api/sessions/live/{name}/keep-full-access | token-session | operator-only
 POST /api/sessions/live/{name}/keys | unbound | operator-only
@@ -361,15 +365,15 @@ POST /api/sessions/live/{name}/model | unbound | operator-only
 POST /api/sessions/live/{name}/notes | token-bound
 POST /api/sessions/live/{name}/notices/pause | unbound | operator-only
 POST /api/sessions/live/{name}/notices/resume | unbound | operator-only
-POST /api/sessions/live/{name}/open-in-browser | unbound | operator-only
-POST /api/sessions/live/{name}/open-in-editor | unbound | operator-only
+POST /api/sessions/live/{name}/open-in-browser | token-session | operator-only
+POST /api/sessions/live/{name}/open-in-editor | token-session | operator-only
 POST /api/sessions/live/{name}/pending-tool | token-session
 POST /api/sessions/live/{name}/resize | unbound | operator-only
 POST /api/sessions/live/{name}/restart | token-session | operator-only
 POST /api/sessions/live/{name}/resume | unbound | operator-only
-POST /api/sessions/live/{name}/reveal-file | unbound | operator-only
+POST /api/sessions/live/{name}/reveal-file | token-session | operator-only
 POST /api/sessions/live/{name}/send | unbound | operator-only
-POST /api/sessions/live/{name}/share-file | unbound | operator-only
+POST /api/sessions/live/{name}/share-file | token-session | operator-only
 POST /api/sessions/live/{name}/skills | unbound | operator-only
 POST /api/sessions/live/{name}/tasks | token-bound
 POST /api/sessions/live/{name}/tasks/reorder | token-bound
@@ -408,7 +412,7 @@ PUT /api/resources/{name} | token-session
 PUT /api/scheduled/jobs/{jobID} | token-session | operator-only
 PUT /api/sessions/history/{sessionID}/notes | unbound | operator-only
 PUT /api/sessions/live/{name}/display-name | unbound | operator-only
-PUT /api/sessions/live/{name}/file-content | unbound | operator-only
+PUT /api/sessions/live/{name}/file-content | token-session | operator-only
 PUT /api/sessions/live/{name}/icon | unbound | operator-only
 PUT /api/sessions/live/{name}/instructions | unbound | operator-only
 PUT /api/sessions/live/{name}/name-color | unbound | operator-only
