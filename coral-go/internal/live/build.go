@@ -114,20 +114,35 @@ func Build(in Input, opt Options, red redact.Redactor) Frame {
 			label[key] = l
 		}
 	}
+	// names no public text may carry in any equivalent form (task #28500): a hidden agent's, and a shown agent's whose display name is left out (the owner did not choose to show it)
+	names := make([]string, len(in.Agents)) // display name per agent, "" when left out
+	var protected [][]string
+	for i, a := range in.Agents {
+		nm := displayName(red, a.RealName)
+		if nm != "" && namesAnyoneBut(nm, in.Agents, a.RealName) {
+			nm = "" // a display name that holds another agent's name is left out
+		}
+		names[i] = nm
+		if !a.Shown || nm == "" {
+			if w := canonWords(a.RealName); len(w) > 0 {
+				protected = append(protected, w)
+			}
+		}
+	}
 	for i, a := range in.Agents {
 		if !a.Shown {
 			continue
 		}
-		own := strings.ToLower(strings.TrimSpace(a.RealName)) // the shown agent's own name stays in its task and chat (task #28207); every other agent's is still a label
+		name := names[i]
+		own := "" // only a name that is shown on purpose stays as it is in its agent's task and chat (task #28207); a left-out name is replaced by the agent's label like any other
+		if name != "" {
+			own = strings.ToLower(strings.TrimSpace(a.RealName))
+		}
 		task := ""
-		if t, ok := publicText(clean(a.TaskTitle, maxTask), label, own); ok && scan(red, t) && scan(red, a.TaskTitle) {
+		if t, ok := publicText(a.TaskTitle, label, own, maxTask, protected); ok && scan(red, t) && scan(red, a.TaskTitle) {
 			task = t
 		}
-		name := displayName(red, a.RealName)
-		if name != "" && namesAnyoneBut(name, in.Agents, a.RealName) {
-			name = "" // a display name that holds another agent's name is left out
-		}
-		f.Agents = append(f.Agents, Agent{Role: roles[i], Name: name, Status: statusWord(a.Status), Task: task, Chat: buildChat(a.Chat, label, own, red)})
+		f.Agents = append(f.Agents, Agent{Role: roles[i], Name: name, Status: statusWord(a.Status), Task: task, Chat: buildChat(a.Chat, label, own, red, protected)})
 	}
 	posts := in.Posts
 	if len(posts) > maxPosts {
@@ -137,7 +152,7 @@ func Build(in Input, opt Options, red redact.Redactor) Frame {
 	hit := make([]bool, len(posts))
 	for i, p := range posts {
 		author, ok := publicAuthor(p.Author, label)
-		text, ok2 := publicText(p.Text, label, "")
+		text, ok2 := publicText(p.Text, label, "", maxText, protected)
 		if !ok || !ok2 {
 			items[i] = Post{W: true}
 			continue
@@ -219,7 +234,7 @@ func spreadHits(red redact.Redactor, raws []string, hit []bool) []bool {
 
 // buildChat makes the chosen agent's chat: the last maxChat messages, each cut at maxText, a real name replaced by its label, scanned whole (cut and uncut), the joined neighbours scanned too, and a hit withholds
 // the messages around it (spreadHits). A message nobody can judge is {w:true}; a run of them is one marker.
-func buildChat(rows []ChatRow, label map[string]string, own string, red redact.Redactor) []Chat {
+func buildChat(rows []ChatRow, label map[string]string, own string, red redact.Redactor, protected [][]string) []Chat {
 	if len(rows) > maxChat {
 		rows = rows[len(rows)-maxChat:]
 	}
@@ -235,7 +250,7 @@ func buildChat(rows []ChatRow, label map[string]string, own string, red redact.R
 		if r.From == "person" {
 			from = "person"
 		}
-		text, ok := publicText(r.Text, label, own)
+		text, ok := publicText(r.Text, label, own, maxText, protected)
 		if !ok || text == "" {
 			items[i] = Chat{W: true}
 			continue
@@ -310,10 +325,11 @@ func publicAuthor(real string, label map[string]string) (string, bool) {
 	return l, l != ""
 }
 
-// publicText cleans a post (own: the lower-cased name of the shown agent whose task or chat this is, kept as it is; "" for a post), cuts a coral:// id, and replaces a real agent name or @mention with its public label. A post naming a hidden agent, an
-// unknown @mention or a path is withheld (the owner's label rule would be void otherwise).
-func publicText(text string, label map[string]string, own string) (string, bool) {
-	t := clean(text, 4*maxText) // names are replaced below, so cut after
+// publicText cleans a post (own: the lower-cased name of the shown agent whose task or chat this is, kept as it is, "" when that name is not shown on purpose or for a post), cuts a coral:// id, and replaces a real agent name or
+// @mention with its public label, then cuts to max characters (task #28500: names are replaced BEFORE any cut, and a name cut in two at the end is dropped, so no prefix of one is left). A post naming a hidden agent, an
+// unknown @mention or a path is withheld (the owner's label rule would be void otherwise), and so is one holding, as whole words in any equivalent Unicode form or case, a protected name (hidden, or not shown on purpose).
+func publicText(text string, label map[string]string, own string, max int, protected [][]string) (string, bool) {
+	t := cutAtName(clean(text, len(text)), 4*maxText, label, own) // names are replaced below, so cut after
 	t = idRE.ReplaceAllString(t, "")
 	if pathRE.MatchString(t) {
 		return "", false
@@ -337,7 +353,15 @@ func publicText(text string, label map[string]string, own string) (string, bool)
 		}
 		t = replaceSpans(t, spans, l)
 	}
-	t = clean(t, maxText)
+	if len(protected) > 0 {
+		tw := canonWords(t)
+		for _, w := range protected {
+			if holdsWords(tw, w) {
+				return "", false // a name no literal match found: cleaned, composed, folded or fullwidth
+			}
+		}
+	}
+	t = cutAtName(clean(t, len([]rune(t))), max, label, own)
 	// nothing a real name is left: a name the replacement missed withholds the post (the owner's label rule would be void otherwise)
 	for real := range label {
 		if real != "" && real != own && len(nameSpans(nameRE(real), real, t)) > 0 {
@@ -345,6 +369,37 @@ func publicText(text string, label map[string]string, own string) (string, bool)
 		}
 	}
 	return t, true
+}
+
+// cutAtName cuts t to max characters. When the cut falls inside a word and the part of that word before the cut begins a known real name (the agent's own, shown on purpose, excepted), that part is dropped too, so a
+// name cut in two never leaves its first half (task #28500).
+func cutAtName(t string, max int, label map[string]string, own string) string {
+	rs := []rune(t)
+	if len(rs) <= max {
+		return t
+	}
+	cut := rs[:max]
+	if !isWord(rs[max]) && !unicode.IsMark(rs[max]) {
+		return string(cut)
+	}
+	i := len(cut)
+	for i > 0 && (isWord(cut[i-1]) || unicode.IsMark(cut[i-1])) {
+		i--
+	}
+	tail := canonWords(string(cut[i:]))
+	if len(tail) == 1 {
+		for real := range label {
+			if real == "" || real == own {
+				continue
+			}
+			for _, w := range canonWords(real) {
+				if len(tail[0]) < len(w) && strings.HasPrefix(w, tail[0]) {
+					return string(cut[:i])
+				}
+			}
+		}
+	}
+	return string(cut)
 }
 
 // startsWithKnown reports whether s begins with a known real name (a mention may be followed by more words), ignoring case.

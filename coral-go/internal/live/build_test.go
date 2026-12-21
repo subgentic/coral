@@ -430,3 +430,85 @@ func TestWithheldNameMatchFoldsFinalSigmaAndSplitsOnUnderscore(t *testing.T) {
 	require.Equal(t, "Alicetown_Backend", roleOf(t, AgentFacts{RealName: "Al\u200Bice", Role: "Alicetown_Backend"}))
 	require.Equal(t, "Platform Team", team("Platform Team", sigma))
 }
+
+// Task #28500 (coral-hub, Hub #28486): a name that is not shown on purpose is replaced or withheld in its own agent's task and chat, and names are replaced before any cut.
+func TestAWithheldOwnNameIsNotKeptInItsOwnTaskOrChat(t *testing.T) {
+	zw := "Al\u200Bice" // fails displayName: not shown on purpose
+	build := func(task string, chat ...string) Agent {
+		rows := make([]ChatRow, len(chat))
+		for i, c := range chat {
+			rows[i] = ChatRow{From: "agent", Text: c}
+		}
+		f := Build(Input{Agents: []AgentFacts{{RealName: zw, Role: "tester", Shown: true, TaskTitle: task, Chat: rows}}}, Options{}, hubScan())
+		require.Len(t, f.Agents, 1)
+		return f.Agents[0]
+	}
+	// literal and cleaned/folded/composed forms: replaced by the label or withheld, never left as the name
+	for _, text := range []string{"Al\u200Bice is fixing it", "alice is fixing it", "ALICE is fixing it", "\uff21\uff2c\uff29\uff23\uff25 is fixing it"} {
+		a := build(text, text)
+		require.NotContains(t, strings.ToLower(a.Task), "alice", "task %q", text)
+		require.NotContains(t, a.Task, "\u200b")
+		for _, c := range a.Chat {
+			require.NotContains(t, strings.ToLower(c.Text), "alice", "chat %q", text)
+		}
+	}
+	// a negative lookalike stays
+	a := build("Alicetown deploy", "Alicetown deploy")
+	require.Equal(t, "Alicetown deploy", a.Task)
+	require.Equal(t, "Alicetown deploy", a.Chat[0].Text)
+	// a name shown on purpose stays in its own task and chat
+	f := Build(Input{Agents: []AgentFacts{{RealName: "Ada Lovelace", Role: "tester", Shown: true, TaskTitle: "Ada Lovelace fixes it", Chat: []ChatRow{{From: "agent", Text: "Ada Lovelace here"}}}}}, Options{}, hubScan())
+	require.Equal(t, "Ada Lovelace fixes it", f.Agents[0].Task)
+	require.Equal(t, "Ada Lovelace here", f.Agents[0].Chat[0].Text)
+}
+
+func TestANameStraddlingTheTaskOrChatCutDoesNotSurviveAsAPrefix(t *testing.T) {
+	pad := func(n int) string { return strings.Repeat("x ", n/2) }
+	agents := func(task string, chat string) []AgentFacts {
+		return []AgentFacts{
+			{RealName: "Ada Lovelace", Role: "lead", Shown: true, TaskTitle: task, Chat: []ChatRow{{From: "agent", Text: chat}}},
+			{RealName: "Bob Marley", Role: "tester", Shown: true},
+			{RealName: "Alice", Role: "hidden helper", Shown: false},
+		}
+	}
+	// another shown agent's name, whole, begins before the 120-character task cut: it is replaced first, so the label is what is cut
+	f := Build(Input{Agents: agents(pad(116)+"Bob Marley fixes it", "ok")}, Options{}, hubScan())
+	require.NotContains(t, f.Agents[0].Task, "Bob")
+	require.NotContains(t, f.Agents[0].Task, "Mar")
+	require.LessOrEqual(t, len([]rune(f.Agents[0].Task)), maxTask)
+	// a hidden agent's name that ends exactly at the cut is withheld whole; one cut in the middle loses its first half too
+	f = Build(Input{Agents: agents(pad(116)+"Alice", "ok")}, Options{}, hubScan())
+	require.NotContains(t, f.Agents[0].Task, "Alice")
+	f = Build(Input{Agents: agents(pad(116)+"Alicetown", "ok")}, Options{}, hubScan())
+	require.Equal(t, 0, strings.Count(f.Agents[0].Task, "Ali")-strings.Count(f.Agents[0].Task, "Alicetown"), "a lookalike is not mistaken for the name")
+	for _, tail := range []string{"Ali", "Alic", "Bo", "Bob Mar"} {
+		f = Build(Input{Agents: agents(strings.Repeat("y", 150), pad(maxText-len(tail))+tail+"ce is here")}, Options{}, hubScan())
+		for _, c := range f.Agents[0].Chat {
+			require.NotRegexp(t, `(?i)(ali|alic|bo|bob mar)$`, strings.TrimSpace(c.Text), "chat cut after %q", tail)
+		}
+	}
+	// the same name in the task text cut mid-word at the task cut
+	task := pad(maxTask-3) + "Alice rest of it"
+	f = Build(Input{Agents: agents(task, "ok")}, Options{}, hubScan())
+	require.NotRegexp(t, `(?i)\b(al|ali|alic|alice)$`, strings.TrimSpace(f.Agents[0].Task))
+	// the posts follow the same rule
+	f = Build(Input{Agents: agents("t", "c"), Posts: []PostFacts{{Author: "person", Text: pad(maxText-3) + "Alice runs it"}}}, Options{}, hubScan())
+	for _, p := range f.Posts {
+		require.NotRegexp(t, `(?i)\b(al|ali|alic|alice)$`, strings.TrimSpace(p.Text))
+	}
+}
+
+// Both keys absent: no name, no team, a valid independent role; the withheld own name (and its 120-character prefix) must not leave through Task.
+func TestNoNameNoTeamValidRoleDoesNotEmitTheWithheldOwnNameInTask(t *testing.T) {
+	long := "Al\u200Bice " + strings.Repeat("work ", 40) // over the 120-character task cut
+	f := Build(Input{Agents: []AgentFacts{{RealName: "Al\u200Bice", Role: "Backend", Shown: true, TaskTitle: long, Chat: []ChatRow{{From: "agent", Text: "Alice here"}}}}}, Options{}, hubScan())
+	a := f.Agents[0]
+	require.Equal(t, "", f.Team)
+	require.Equal(t, "", a.Name)
+	require.Equal(t, "Backend", a.Role)
+	require.NotContains(t, strings.ToLower(a.Task), "alice")
+	require.NotContains(t, strings.ToLower(a.Task), "ali ")
+	for _, c := range a.Chat {
+		require.NotContains(t, strings.ToLower(c.Text), "alice")
+	}
+}
