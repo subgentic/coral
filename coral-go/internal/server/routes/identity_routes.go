@@ -425,9 +425,9 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/teams/all":                              "list every team and its configuration",
 	"GET /api/teams/detail/{name}":                    "read a team's member configuration",
 	// Host filesystem directory browsing / git probing and Operator one-shot task runs: Operator-only.
-	"GET /api/filesystem/list":   "browse directories on this computer",
-	"GET /api/filesystem/is-git": "probe directories on this computer for git repositories",
-	"GET /api/tasks/runs":        "list the Operator's one-shot task runs",
+	"GET /api/filesystem/list":    "browse directories on this computer",
+	"GET /api/filesystem/is-git":  "probe directories on this computer for git repositories",
+	"GET /api/tasks/runs":         "list the Operator's one-shot task runs",
 	"GET /api/tasks/runs/{runID}": "read the status and output of a one-shot task run",
 	"GET /api/tasks/active":       "list active one-shot task runs",
 	// Cross-board team/sleep metadata aliases outside /api/board/, intake/ask reads, machine-wide analytics/cost, and system/prompt/launch info: Operator-only.
