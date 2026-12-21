@@ -326,10 +326,10 @@ func publicAuthor(real string, label map[string]string) (string, bool) {
 }
 
 // publicText cleans a post (own: the lower-cased name of the shown agent whose task or chat this is, kept as it is, "" when that name is not shown on purpose or for a post), cuts a coral:// id, and replaces a real agent name or
-// @mention with its public label, then cuts to max characters (task #28500: names are replaced BEFORE any cut, and a name cut in two at the end is dropped, so no prefix of one is left). A post naming a hidden agent, an
+// @mention with its public label, then cuts to max characters (task #28500: names are replaced BEFORE any cut, and a name cut in two at the end is dropped, so no prefix of one is left, the agent's own shown name too, task #28503). A post naming a hidden agent, an
 // unknown @mention or a path is withheld (the owner's label rule would be void otherwise), and so is one holding, as whole words in any equivalent Unicode form or case, a protected name (hidden, or not shown on purpose).
 func publicText(text string, label map[string]string, own string, max int, protected [][]string) (string, bool) {
-	t := cutAtName(clean(text, len(text)), 4*maxText, label, own) // names are replaced below, so cut after
+	t := cutAtName(clean(text, len(text)), 4*maxText, label) // names are replaced below, so cut after
 	t = idRE.ReplaceAllString(t, "")
 	if pathRE.MatchString(t) {
 		return "", false
@@ -361,7 +361,7 @@ func publicText(text string, label map[string]string, own string, max int, prote
 			}
 		}
 	}
-	t = cutAtName(clean(t, len([]rune(t))), max, label, own)
+	t = cutAtName(clean(t, len([]rune(t))), max, label)
 	// nothing a real name is left: a name the replacement missed withholds the post (the owner's label rule would be void otherwise)
 	for real := range label {
 		if real != "" && real != own && len(nameSpans(nameRE(real), real, t)) > 0 {
@@ -371,36 +371,71 @@ func publicText(text string, label map[string]string, own string, max int, prote
 	return t, true
 }
 
-// cutAtName cuts t to max characters. When the cut falls inside a word and the part of that word before the cut begins a known real name (the agent's own, shown on purpose, excepted), that part is dropped too, so a
-// name cut in two never leaves its first half (task #28500).
-func cutAtName(t string, max int, label map[string]string, own string) string {
+// cutAtName cuts t to max characters. A name cut in two at the cut, inside a word or between the words of a multi-word name, leaves nothing of it: the words of the name seen before the cut (every real name of the label
+// table, the agent's own shown one too, compared by canonWords) are dropped with the partial word, so no prefix of a name survives (tasks #28500, #28503). A whole name that ends at the cut is kept, and so are
+// unrelated words.
+func cutAtName(t string, max int, label map[string]string) string {
 	rs := []rune(t)
 	if len(rs) <= max {
 		return t
 	}
 	cut := rs[:max]
-	if !isWord(rs[max]) && !unicode.IsMark(rs[max]) {
-		return string(cut)
+	midWord := isTokRune(rs[max])
+	type tok struct {
+		start, end int
+		canon      string
 	}
-	i := len(cut)
-	for i > 0 && (isWord(cut[i-1]) || unicode.IsMark(cut[i-1])) {
-		i--
+	var toks []tok
+	for i := 0; i < len(cut); {
+		if !isTokRune(cut[i]) {
+			i++
+			continue
+		}
+		j := i
+		for j < len(cut) && isTokRune(cut[j]) {
+			j++
+		}
+		toks = append(toks, tok{i, j, strings.Join(canonWords(string(cut[i:j])), "")})
+		i = j
 	}
-	tail := canonWords(string(cut[i:]))
-	if len(tail) == 1 {
-		for real := range label {
-			if real == "" || real == own {
+	drop := len(cut)
+	for real := range label {
+		nw := canonWords(real)
+		m := len(nw)
+		if m == 0 {
+			continue
+		}
+		for k := 1; k <= m && k <= len(toks); k++ {
+			first := len(toks) - k
+			ok := true
+			for j := 0; j < k-1; j++ {
+				if toks[first+j].canon != nw[j] {
+					ok = false
+					break
+				}
+			}
+			if !ok {
 				continue
 			}
-			for _, w := range canonWords(real) {
-				if len(tail[0]) < len(w) && strings.HasPrefix(w, tail[0]) {
-					return string(cut[:i])
-				}
+			last := toks[len(toks)-1]
+			atEnd := last.end == len(cut)
+			incomplete := false
+			switch {
+			case atEnd && midWord:
+				incomplete = last.canon != "" && len(last.canon) < len(nw[k-1]) && strings.HasPrefix(nw[k-1], last.canon)
+			case last.canon == nw[k-1]:
+				incomplete = k < m // the words so far are the start of a longer name
+			}
+			if incomplete && toks[first].start < drop {
+				drop = toks[first].start
 			}
 		}
 	}
-	return string(cut)
+	return strings.TrimRightFunc(string(cut[:drop]), unicode.IsSpace)
 }
+
+// isTokRune is a letter, digit or combining mark: what a word of a name is made of (canonWords).
+func isTokRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
 
 // startsWithKnown reports whether s begins with a known real name (a mention may be followed by more words), ignoring case.
 func startsWithKnown(s string, label map[string]string) bool {

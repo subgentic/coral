@@ -512,3 +512,51 @@ func TestNoNameNoTeamValidRoleDoesNotEmitTheWithheldOwnNameInTask(t *testing.T) 
 		require.NotContains(t, strings.ToLower(c.Text), "alice")
 	}
 }
+
+// Task #28503 (coral-hub, Hub #28486): a multi-word name cut inside a word or between its words leaves nothing of it, the agent's own shown name too (a Hub may hide it later and cannot strip a truncated one),
+// and the 2000-character first cut does not leave a half name in the final text; an intact name and unrelated words are kept.
+func TestAMultiWordNameCutAtTheTaskOrChatLimitLeavesNothingOfIt(t *testing.T) {
+	pad := func(n int) string { return strings.Repeat("x ", n/2) }
+	own := "Ada Lovelace"
+	build := func(limit int, text string) string {
+		a := AgentFacts{RealName: own, Role: "lead", Shown: true}
+		if limit == maxTask {
+			a.TaskTitle = text
+		} else {
+			a.Chat = []ChatRow{{From: "agent", Text: text}}
+		}
+		f := Build(Input{Agents: []AgentFacts{a, {RealName: "Grace Hopper", Role: "G", Shown: true}}}, Options{}, hubScan())
+		if limit == maxTask {
+			return f.Agents[0].Task
+		}
+		require.NotEmpty(t, f.Agents[0].Chat)
+		return f.Agents[0].Chat[0].Text
+	}
+	for _, limit := range []int{maxTask, maxText} {
+		// the shown own name: inside its first word, between its words, inside its second word
+		for name, c := range map[string]struct {
+			pre  int
+			tail string
+		}{
+			"inside the first word":  {limit - 2, "Ada Lovelace rest"},
+			"between the words":      {limit - 4, "Ada Lovelace rest"},
+			"inside the second word": {limit - 8, "Ada Lovelace rest"},
+		} {
+			got := build(limit, pad(c.pre)+c.tail)
+			require.LessOrEqual(t, len([]rune(got)), limit, "%d %s", limit, name)
+			require.NotRegexp(t, `(?i)(ad|ada|ada\s+l|ada\s+love|ada\s+lovel)$`, strings.TrimSpace(got), "%d %s: no part of the name is left", limit, name)
+		}
+		// the whole name ends exactly at the cut, and unrelated words that only look like its start
+		require.True(t, strings.HasSuffix(strings.TrimSpace(build(limit, pad(limit-14)+" Ada Lovelace rest")), "Ada Lovelace"), "%d: an intact own name is kept", limit)
+		require.True(t, strings.HasSuffix(build(limit, pad(limit-4)+"Adam rest of it"), "Adam"), "%d: an unrelated word is kept", limit)
+		// another agent's name in a form no literal match finds (fullwidth), cut between its words
+		full := "\uff27\uff52\uff41\uff43\uff45 \uff28\uff4f\uff50\uff50\uff45\uff52" // Grace Hopper in fullwidth letters
+		got := build(limit, pad(limit-6)+full)
+		require.False(t, strings.HasSuffix(strings.TrimSpace(got), full[:strings.Index(full, " ")]), "%d: a first word of a fullwidth name is not left at the cut", limit)
+	}
+	// the 2000-character first cut: replacements shrink the text, so the half name it leaves would show in the final chat
+	text := strings.Repeat("Grace Hopper ", 153) + "Ada Lovelace rest" // the name starts at 1989: the 2000-character first cut falls inside it
+	got := build(maxText, text)
+	require.NotContains(t, got, "Lovel")
+	require.NotRegexp(t, `Ada\s*$`, got)
+}
