@@ -64,17 +64,19 @@ type entryView struct {
 	Lease     string                       `json:"lease_until,omitempty"`
 	Pinned    bool                         `json:"pinned,omitempty"`
 	Place     int                          `json:"place,omitempty"`
-	Stuck     string                       `json:"stuck,omitempty"`     // "prompt" or "idle" once the holder has been told of (#13705)
-	StuckMin  int                          `json:"stuck_min,omitempty"` // how long, in minutes
-	IdleMin   *int                         `json:"idle_min,omitempty"`  // #14079: minutes with nothing running under the claim (0 is shown too); absent: working, or not a claim Coral can look at
-	Member    string                       `json:"member,omitempty"`    // a pool's hold: the member it was granted (#13719)
-	Machine   string                       `json:"machine,omitempty"`   // and that member's machine, for people to read
-	Where     string                       `json:"where,omitempty"`     // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
-	Stage     string                       `json:"stage,omitempty"`     // #23727: a run sent to another machine that has not started its command yet: how far it got
-	StageMin  *int                         `json:"stage_min,omitempty"` // and for how many minutes
-	Skipped   string                       `json:"skipped,omitempty"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it)
-	Slot      int                          `json:"slot,omitempty"`      // task #24837: which slot of the box the hold is, the one its handouts are cut for
-	Handouts  []resourcequeue.HandoutValue `json:"handouts,omitempty"`  // and what it was handed: a port range, a folder, a name
+	Stuck     string                       `json:"stuck,omitempty"`      // "prompt" or "idle" once the holder has been told of (#13705)
+	StuckMin  int                          `json:"stuck_min,omitempty"`  // how long, in minutes
+	IdleMin   *int                         `json:"idle_min,omitempty"`   // #14079: minutes with nothing running under the claim (0 is shown too); absent: working, or not a claim Coral can look at
+	Member    string                       `json:"member,omitempty"`     // a pool's hold: the member it was granted (#13719)
+	Machine   string                       `json:"machine,omitempty"`    // and that member's machine, for people to read
+	Where     string                       `json:"where,omitempty"`      // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
+	Stage     string                       `json:"stage,omitempty"`      // #23727: a run sent to another machine that has not started its command yet: how far it got
+	StageMin  *int                         `json:"stage_min,omitempty"`  // and for how many minutes
+	Skipped   string                       `json:"skipped,omitempty"`    // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it)
+	Slot      int                          `json:"slot,omitempty"`       // task #24837: which slot of the box the hold is, the one its handouts are cut for
+	Handouts  []resourcequeue.HandoutValue `json:"handouts,omitempty"`   // and what it was handed: a port range, a folder, a name
+	RunsCount int                          `json:"runs_count,omitempty"` // task #28473: how many runs share the hold
+	Base      bool                         `json:"base,omitempty"`       // and whether a plain claim stands on it too
 }
 
 type dirtyView struct {
@@ -117,7 +119,7 @@ type resourceView struct {
 }
 
 func viewEntry(e resourcequeue.Entry, place int) entryView {
-	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts}
+	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts, RunsCount: len(e.Runs), Base: e.Base}
 	if !e.Granted.IsZero() {
 		v.Granted = e.Granted.UTC().Format(time.RFC3339)
 		v.Lease = e.Lease.UTC().Format(time.RFC3339)
@@ -160,6 +162,8 @@ func (h *ResourcesHandler) fail(w http.ResponseWriter, err error) {
 		routekit.WriteError(w, http.StatusConflict, "queue_full", err.Error())
 	case errors.Is(err, resourcequeue.ErrNotHolder):
 		routekit.WriteError(w, http.StatusConflict, "not_holder", err.Error())
+	case errors.Is(err, resourcequeue.ErrHoldTooLong):
+		routekit.WriteError(w, http.StatusConflict, "hold_too_long", err.Error())
 	case errors.Is(err, resourcequeue.ErrInPool):
 		routekit.WriteError(w, http.StatusConflict, "in_pool", err.Error())
 	case errors.Is(err, resourcequeue.ErrBadResource), errors.Is(err, resourcequeue.ErrBadMatch), errors.Is(err, resourcequeue.ErrBadHandout), errors.Is(err, resourcequeue.ErrBadCleanup), errors.Is(err, resourcequeue.ErrNoProposal), errors.Is(err, resourcequeue.ErrBadFacts), errors.Is(err, resourcequeue.ErrBadPrelude), errors.Is(err, resourcequeue.ErrBadNeeds), errors.Is(err, resourcequeue.ErrBadWeight):
