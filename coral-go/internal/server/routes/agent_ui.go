@@ -48,7 +48,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		panels, err := h.db.ListAgentUI(r.Context(), sid)
 		if err != nil {
-			errInternalServer(w, err.Error())
+			errInternalServer(w, "could not list agent UI panels")
 			return
 		}
 		writeJSON(w, 200, panels)
@@ -83,7 +83,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			errInternalServer(w, err.Error())
+			errInternalServer(w, "could not save agent UI panel")
 			return
 		}
 		writeJSON(w, 200, p)
@@ -91,7 +91,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := h.db.GetAgentUI(r.Context(), sid, id)
 	if err != nil {
-		errInternalServer(w, err.Error())
+		errInternalServer(w, "could not read agent UI panel")
 		return
 	}
 	if p == nil {
@@ -100,7 +100,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodDelete {
 		if err := h.db.DeleteAgentUI(r.Context(), sid, id); err != nil {
-			errInternalServer(w, err.Error())
+			errInternalServer(w, "could not delete agent UI panel")
 			return
 		}
 		writeJSON(w, 200, map[string]bool{"ok": true})
@@ -130,7 +130,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 		}
 		events, err := h.db.AgentUIEvents(r.Context(), sid, id, after)
 		if err != nil {
-			errInternalServer(w, err.Error())
+			errInternalServer(w, "could not read agent UI events")
 			return
 		}
 		writeJSON(w, 200, events)
@@ -159,7 +159,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		errInternalServer(w, err.Error())
+		errInternalServer(w, "could not record agent UI event")
 		return
 	}
 	// Persist before notifying: terminal failures must never lose or duplicate the event.

@@ -53,7 +53,7 @@ func (h *CloudHandler) SetMaxMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.applyMaxMode(r.Context(), mode); err != nil {
-		errInternalServer(w, err.Error())
+		errInternalServer(w, "could not save max mode setting")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.status())
@@ -225,7 +225,7 @@ func (h *CloudHandler) SetAllowHubAutoAccept(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err := h.applyAllowAutoAccept(r.Context(), *body.Allow); err != nil {
-		errInternalServer(w, err.Error())
+		errInternalServer(w, "could not save auto-accept setting")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.status())
@@ -369,7 +369,7 @@ func (h *CloudHandler) HubMode(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := h.ss.SetSetting(r.Context(), HubModeSetting, strconv.FormatBool(*body.Enabled)); err != nil {
-			errInternalServer(w, err.Error())
+			errInternalServer(w, "could not save hub mode setting")
 			return
 		}
 		slog.Info("[hub] 'Run as a hub' changed on this computer; it applies at the next start", "enabled", *body.Enabled)
@@ -402,7 +402,7 @@ func (h *CloudHandler) RestartServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.Restart(); err != nil {
-		errInternalServer(w, err.Error())
+		errInternalServer(w, "could not restart server")
 		return
 	}
 	slog.Info("[system] restarting at the dashboard's request")
