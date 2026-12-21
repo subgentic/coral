@@ -11,13 +11,13 @@ The new `submit_review_hook` moves that policy into a command the Operator choos
 Each team has its own `submit_review_hook`. A team can use a different command or have no hook. There is no Settings screen for it yet. From an authenticated local Operator session, send this API request:
 
 ```http
-PUT /api/board/example-team/submit-review-hook
+POST /api/board/submit-review-hook
 Content-Type: application/json
 
-{"command":"sh tools/submit-review-check.sh"}
+{"team":"example-team","command":"sh tools/submit-review-check.sh"}
 ```
 
-Replace `example-team` with an existing team’s board ID. Sending `{"command":""}` removes only that team’s hook. The CLI reads the hook for the team where it submits.
+Replace `example-team` with an existing team’s board ID. Sending `{"team":"example-team","command":""}` removes only that team’s hook. The CLI reads the hook for the team where it submits.
 
 This example uses the script in Coral's repository. It is not a checker bundled for every project. Copy its approach and write checks that fit your own repository.
 
@@ -74,4 +74,4 @@ For stronger enforcement, configure a pinned checker outside the submitter's wor
 
 The useful boundary is modest: Coral carries the submission and runs the chosen command. The repository defines what a reviewable handoff must contain. Review and the batch gate still establish whether the patch is ready to land.
 
-*Draft checked against the approved per-team implementation at `7e418db134`. Configuration requires a Coral build containing that implementation.*
+*Draft checked against the approved per-team implementation at `d9b64d829b`. Configuration requires a Coral build containing that implementation.*
