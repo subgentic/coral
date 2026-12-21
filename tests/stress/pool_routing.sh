@@ -52,6 +52,10 @@ for x in t:
     if x["status"] not in ("completed", "skipped", "cancelled"):
         print(x["id"], x["status"], x.get("assigned_to"), x.get("title"))
 PY
+    log "  DIAG server log (pool, route, warn, sleep, busy), last 25:"
+    grep -iE "pool|route|warn|asleep|sleep|busy|waiting" "$TMPDIR_AT/server.log" 2>/dev/null | tail -25 | cut -c1-220 | sed 's/^/    /'
+    log "  DIAG members and their sessions:"
+    pr_orch subscribers 2>&1 | head -14 | sed 's/^/    /'
     log "  DIAG recent notices:"
     pr_api GET "/messages/all?limit=15" | jget "'\n'.join('    ' + (m.get('content') or '')[:160] for m in (d if isinstance(d, list) else d.get('messages', [])))" 2>&1
 }
