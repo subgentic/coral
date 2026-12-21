@@ -2338,14 +2338,19 @@ function mountInbox() {
     saved.onSavedRender(() => { if (!$('inbox-local')?.hidden) renderInboxNav(true); });
     saved.mountInboxSavedBar($('inbox-saved-bar'));
 }
+const pageMatchesRoute = () => {
+    const r = currentRoute();
+    return !!(page && r && r.view?.startsWith('inbox-') && r.id && r.id === page.project && (!r.item || String(r.item) === String(page.id)));
+};
 /** Called by switchNavTab('hub-inbox') (where the dashboard builds its own Inbox): the lists are read again and the group last on screen opens as a table (a phone shows the list). */
-export async function showInbox({ folder = '', quiet = false } = {}) {
+export async function showInbox({ folder = '', quiet = false, isCurrent = null } = {}) {
+    if (isCurrent && !isCurrent()) return;
     if (folder !== keyOrNeeds(folder)) { if (currentRoute()?.item) quiet = true; folder = 'needs'; } // a task's own page (/inbox/tasks/<team>/<id>, from a goal or a pill) still opens over the Inbox; only the folder is gone (#22109)
     teamNeedsMount?.dispose();
     let auto = false; // Needs you was chosen for the person: it is not stored as the remembered folder
     mountInbox();
     $('inbox-local').hidden = false;
-    if (folder && groupMeta(folder)) { closePage(false); page = null; $('inbox-page') && ($('inbox-page').hidden = true); group = folder; } // a link to a folder: the folder, not the page that was open
+    if (folder && groupMeta(folder)) { if (!quiet || !pageMatchesRoute()) { closePage(false); page = null; $('inbox-page') && ($('inbox-page').hidden = true); } group = folder; } // a link to a folder: the folder, not the page that was open (quiet keeps an open item matching the current route, task #28448)
     else if (_asked) _autoFrom = ''; // the folder the person asked for stays
     else if (!_wasShown && !page && !nativeInbox()) { // a reopen: with something waiting for the person, Needs you first, not the folder last on screen (#10205); with nothing waiting again, the folder that was open before it
         if (countOf('needs') > 0) { if (group !== 'needs') { _autoFrom = group; group = 'needs'; auto = true; } else if (_autoFrom) auto = true; }
@@ -2393,7 +2398,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
         return;
     } // the tab returns to its open item
     $('inbox-view')?.removeAttribute('data-phone-item');
-    if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return; // the module arrived after the person had moved on (a notification's click, a chosen agent): its table must not cover that
+    if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox' || (isCurrent && !isCurrent())) return; // the module arrived after the person had moved on (a notification's click, a chosen agent, or an Inbox item route: task #28448): its table must not cover that
     noteFolder(group);
     openGroupTable('hub-inbox', group); // a phone too: the table has the folders' select on top
     putPlaceBack(`group:hub-inbox:${group}`, $('group-table-view')); // Back from a task opened in this folder: its place and the row's focus (task #26991)
@@ -2416,9 +2421,9 @@ function settleFirstCounts(reads) {
         else renderFolderCounts();
     });
 }
-/** Open a named folder, including callers that bypass showInbox. `ifShown`: the caller switched to the Inbox in the same tap, so a module that arrives after the person has moved on (Agents, an agent's conversation) opens nothing over that, as showInbox does (task #27581). */
+/** Open a named folder, including callers that bypass showInbox. `ifShown`: the caller switched to the Inbox in the same tap, so a module that arrives after the person has moved on (Agents, an agent's conversation, or a newer Inbox route) opens nothing over that, as showInbox does (tasks #27581, #28448). */
 export async function openInboxGroup(name, ifShown) {
-    if (ifShown && document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return;
+    if (ifShown && (document.body.getAttribute('data-nav-tab') !== 'hub-inbox' || (typeof ifShown === 'function' ? !ifShown() : state.inboxNavCurrent && !state.inboxNavCurrent()))) return false;
     name = keyOrNeeds(name);
     if (!groupMeta(name)) name = DEFAULT_GROUP;
     mountInbox(); // a caller that did not show the tab first still gets the live hooks (#14452)

@@ -54,7 +54,7 @@ function row(icon, label, count, run, current = false, countContext = {}) {
 }
 
 const slot = name => () => document.querySelector(`.phone-nav-slot[data-phone-nav=${name}]`)?.click(); // the bar's own handler: the same page, the same lit tab
-const inboxPage = (page, words) => () => { window.switchNavTab?.('hub-inbox', { folder: page }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab(page, true)).then(() => importOnce('./phone_bar.js')).then(p => p.setPhonePageName(words)); }; // Tasks and Chats have no bar slot: the Inbox's page, named in the pill (#11401, #11535)
+const inboxPage = (page, words) => () => { window.switchNavTab?.('hub-inbox', { folder: page }); const ok = state.inboxNavCurrent; importOnce('./inbox_tab.js').then(m => m.selectInboxTab(page, ok)).then(ran => ran !== false && importOnce('./phone_bar.js').then(p => (!ok || ok()) && p.setPhonePageName(words))); }; // Tasks and Chats have no bar slot: the Inbox's page, named in the pill (#11401, #11535)
 
 // The teams: on a hub every team of this computer and of each online computer (GET /api/board/projects, as analytics_spend.js), else this computer's; read when the drawer opens and at most every 30 s; until the read
 // answers the drawer shows the teams of the live agents (#11476).
@@ -106,13 +106,13 @@ export function drawerTop() {
                 for (const it of sec.items) {
                     const total = it.unread && it.count == null ? it.total : null;
                     const label = it.key === 'chats-group' ? 'Team chats' : it.label; // the Chats folder of team boards: "Teams" is the group of team pages below (task #25098, the v2.1.31 phone walk L2: Teams twice)
-                    out.push(row(/^[a-z0-9_:-]+$/.test(it.icon || '') ? it.icon : 'folder', label, total ?? it.count, () => { window.switchNavTab?.('hub-inbox', { folder: it.key }); importOnce('./inbox_tab.js').then(() => rows.pick(it.key)); }, it.key === rows.current, { unread: it.unread && total == null, known: true, noun: it.unread ? 'chat' : undefined, words: it.words }));
+                    out.push(row(/^[a-z0-9_:-]+$/.test(it.icon || '') ? it.icon : 'folder', label, total ?? it.count, () => { window.switchNavTab?.('hub-inbox', { folder: it.key }); const ok = state.inboxNavCurrent; importOnce('./inbox_tab.js').then(() => { if (!ok || ok()) rows.pick(it.key); }); }, it.key === rows.current, { unread: it.unread && total == null, known: true, noun: it.unread ? 'chat' : undefined, words: it.words }));
                 }
             }
         } else {
             const c = inboxCountsNow();
             out.push(row('email', 'Needs you', c.needs, slot('nav-inbox')), row('checklist', 'Tasks', c.tasks, inboxPage('tasks', 'Tasks')),
-                row('star', 'Saved', c.saved, () => { window.switchNavTab?.('hub-inbox', { folder: 'saved' }); importOnce('./inbox_tab.js').then(m => m.selectInboxTab('saved', true)); }), row('chat_bubble_outline', 'Chats', 0, inboxPage('chats', 'Chats')));
+                row('star', 'Saved', c.saved, () => { window.switchNavTab?.('hub-inbox', { folder: 'saved' }); const ok = state.inboxNavCurrent; importOnce('./inbox_tab.js').then(m => m.selectInboxTab('saved', ok)); }), row('chat_bubble_outline', 'Chats', 0, inboxPage('chats', 'Chats')));
         }
     } else {
         if (ctx === 'agents') out.push(row('smart_toy', 'All agents', (state.liveSessions || []).length, () => window.switchNavTab?.('agents')));

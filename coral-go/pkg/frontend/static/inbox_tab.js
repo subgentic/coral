@@ -131,24 +131,24 @@ export { askOf };
 /** Which group of the dashboard's own Inbox a caller wants on screen (the Saved folder is brought up the same way): the Inbox's sidebar opens it. */
 /** The group the Inbox opens on, named before the tab is switched to, so no frame shows the last group first (the bookmark opens the Inbox on Saved, #7431). */
 export function rememberInboxGroup(name) { return importOnce('./inbox_sidebar.js').then(m => m.rememberGroup(name)); }
-export function selectInboxTab(name, ifShown) { return importOnce('./inbox_sidebar.js').then(m => m.openInboxGroup(name, ifShown)); } // ifShown: see openInboxGroup
+export function selectInboxTab(name, ifShown) { const ok = typeof ifShown === 'function' ? ifShown : ifShown ? (state.inboxNavCurrent || true) : false; return importOnce('./inbox_sidebar.js').then(m => m.openInboxGroup(name, ok)); } // ifShown: see openInboxGroup
 /** Switches to the Inbox on a named folder: the switch itself opens that folder, so the folder the Inbox would reopen (Needs you: seconds on a busy Coral) is not built on the way (task #27143). */
-export function openInboxFolder(name) { window.switchNavTab?.('hub-inbox', { folder: name }); return selectInboxTab(name, true); }
+export function openInboxFolder(name) { window.switchNavTab?.('hub-inbox', { folder: name }); return selectInboxTab(name, state.inboxNavCurrent || true); }
 /** Words put in the open folder's search and run (the sidebar's Search all chats opens All chats this way, #10263). */
 export function searchInboxFolder(text) { return importOnce('./inbox_sidebar.js').then(m => m.setInboxSearch(text)); }
 
 /** Called by switchNavTab('hub-inbox'): where the hub serves the dashboard the page is loaded the first time the tab is shown, and kept after; elsewhere the dashboard's own Inbox is drawn. */
 /** `folder` names the folder to open on (a chat folder from an old Chats link); `quiet` draws the Inbox without opening a table (a chat is on screen over it). */
-export function showInboxTabContent({ folder = '', quiet = false } = {}) {
+export function showInboxTabContent({ folder = '', quiet = false, isCurrent = null } = {}) {
     const view = document.getElementById('inbox-view');
-    if (!view) return;
+    if (!view || (isCurrent && !isCurrent())) return;
     reportInboxOpened();
     if (!isCloud() || nativeInbox()) {
         const local = document.getElementById('inbox-local');
         if (local) local.hidden = false;
-        return importOnce('./inbox_sidebar.js').then(m => m.showInbox({ folder, quiet })).catch(() => {}); // the groups, their tables and a task's or a message's page
+        return importOnce('./inbox_sidebar.js').then(m => (!isCurrent || isCurrent()) && m.showInbox({ folder, quiet, isCurrent })).catch(() => {}); // the groups, their tables and a task's or a message's page
     }
-    return importOnce('./inbox_frame.js').then(m => m.showInboxFrame(view)); // the hub's page in a frame: lazy (task #24151: start bytes)
+    return importOnce('./inbox_frame.js').then(m => (!isCurrent || isCurrent()) && m.showInboxFrame(view)); // the hub's page in a frame: lazy (task #24151: start bytes)
 }
 
 updateInboxTab();
