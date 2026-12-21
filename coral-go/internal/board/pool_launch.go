@@ -69,6 +69,8 @@ func (s *Store) SetPoolLaunch(ctx context.Context, board string, id int64, templ
 	}
 	if autoLaunch != nil {
 		auto = *autoLaunch
+	} else if tpl != p.Template {
+		auto = false // another worker than the one the switch was turned on for: it is turned on again, by the Operator, for this one
 	}
 	if tpl == "" {
 		auto = false // nothing to start
