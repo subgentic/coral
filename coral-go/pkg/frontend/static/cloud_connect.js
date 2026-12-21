@@ -719,6 +719,7 @@ export function initCloudConnect() {
         settingsQRCloseBound = true;
     }
     if (root && !root._cloudPanel) { const p = new CloudPanel(root); p.commandsInRow = true; root._cloudPanel = p; p.bind(); }
+    if (root) importOnce('./live_switches.js').then(m => m.initLiveSwitches()).catch(() => {}); // Live: the two switches (task #28294)
 }
 
 export async function loadCloudStatus() {

@@ -154,9 +154,11 @@ function paintBar() {
     root.append(mk('span', 'coral-live-hubdot'), txt, act, feedback);
     bar.prepend(root);
 }
+/** This computer's Live switches: GET, or PUT with a body (Settings > Live uses it too). Local only, never tunneled. */
+export const liveSettings = body => fetch('/api/live/settings', body ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
 async function readNotice() {
     try {
-        const r = await fetch('/api/live/settings');
+        const r = await liveSettings();
         if (!r.ok) return;
         const n = (await r.json()).hub_notice || null;
         paintNotice(n);

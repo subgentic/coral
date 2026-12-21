@@ -916,6 +916,16 @@
                     <div class="settings-cloud-connect-row">
                         <button type="button" id="settings-cloud-connect" data-cloud="connect" class="btn btn-small btn-primary" hidden>Connect to Coral Hub</button>
                     </div>
+                    <div class="settings-live" id="settings-live" hidden>
+                        <h4 class="settings-live-head">Live</h4>
+                        <div id="settings-live-notice" class="notice notice-info coral-live-hubnotice settings-live-notice" role="status" hidden></div>
+                        {{ template "includes/cloud_switch_row" (cloudSwitch "settings-live-from-hub-row" "data-hinted=\"1\"" "settings-live-from-hub" "Allow Live from the Hub" "settings-live-from-hub-desc" "Lets the Hub's owner start, change and stop a live link for this computer. Only you can turn this on, here. The Hub can turn it off." "data-live-switch=\"allow_live_from_hub\" aria-describedby=\"settings-live-from-hub-desc\"") }}
+                        <div id="settings-live-from-hub-src" class="settings-hint settings-live-src" hidden></div>
+                        {{ template "includes/cloud_switch_row" (cloudSwitch "settings-live-public-row" "data-hinted=\"1\"" "settings-live-public" "Allow public links" "settings-live-public-desc" "Lets a live link be seen by anyone with its address. Only you can turn this on, here. The Hub can turn it off." "data-live-switch=\"allow_public\" aria-describedby=\"settings-live-public-desc\"") }}
+                        <div id="settings-live-public-src" class="settings-hint settings-live-src" hidden></div>
+                        <div class="settings-hint sv-help">Turning a switch off stops the links it covers at once. A switch never starts a link.</div>
+                        <div id="settings-live-msg" class="settings-hint settings-error sv-help" role="alert" hidden></div>
+                    </div>
                     <div class="settings-hint sv-help" data-info>The hub can read everything you view through it. This is the most Coral Hub can ever do here: its owner can limit it further for each computer but never raise it, and only you can change it, here. Interact lets a hub user type into running agents, which can run commands; Launch also lets them start, stop, sleep, wake and restart agents. Disconnect removes the token from this computer; revoke the computer on the hub's Computers page to cut it off from there.</div>
                 </div>
                 </section>
