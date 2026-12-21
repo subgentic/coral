@@ -21,12 +21,16 @@ const isPlace = r => !!r && ((r.view === 'agents' && !!r.id) || r.view === 'team
 const isHome = r => !!r && r.view === 'agents' && !r.id;
 let current = null;
 let started = false;
+let navSeq = 0;
 
 /** Register the function that shows a route of this view: fn(route, { fromHistory }). */
 export function onRoute(view, fn) { handlers.set(view, fn); }
 
 /** The route on screen. */
 export function currentRoute() { return current; }
+
+/** Monotonic navigation sequence incremented on go(), popstate, and startNav() (never note()). */
+export function routeSeq() { return navSeq; }
 
 // Each entry also records the URL of the entry it was pushed from (prev), so a "back" control
 // can go back in history when that is where it leads, instead of pushing a copy of it.
@@ -55,6 +59,7 @@ export function backIs(route) {
 /** Go to a route: write it to history (a push unless replace) and show it. An invalid route
  *  goes home. */
 export function go(route, { replace = false, from = '' } = {}) {
+    navSeq++;
     route = normalize(route) || { view: 'agents' };
     write(route, replace, from);
     return show(route, { fromHistory: false }).finally(routeChanged);
@@ -115,6 +120,7 @@ function markStartTab(r) {
 export function startNav() {
     if (started) return current;
     started = true;
+    navSeq++;
     setServedAddress(location.pathname + location.search + location.hash); // what the person opened, for a sign-in that must bring them back to it (#12406)
     let route = startRoute(), restored = false, keep = false;
     // The bare start (the address "/", no query; /agents typed on purpose is the list) reopens the place the person left (#10057); a link, a phone (its Home is the Agents list) or a place that is gone is shown as it is.
@@ -137,6 +143,7 @@ export function startNav() {
         // leaves them as they are (a fragment click) shows nothing new.
         const r = parse(location.pathname, location.search) || { view: 'agents' };
         if (current && build(r) === build(current)) return;
+        navSeq++;
         current = r;
         show(r, { fromHistory: true }).finally(routeChanged);
     });

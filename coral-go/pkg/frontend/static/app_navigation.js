@@ -6,7 +6,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { urlSearchFor } from './search_filters.js';
 import { showSidebarPane } from './sidebar.js';
-import { note, currentRoute } from './nav.js';
+import { note, currentRoute, routeSeq } from './nav.js';
 import { liveRoute, keyRoute } from './routes.js';
 import { showView, viewChanges } from './utils.js';
 import { syncMobileAgentList } from './mobile.js';
@@ -79,7 +79,9 @@ export function switchNavTab(tab, opts = {}) {
         // The hub's /inbox page in a frame where the hub serves the dashboard, the dashboard's own Inbox (Needs you, Saved for later) on every other Coral (#4811); the tab writes no address of its own.
         const chatOpen = chatsInInbox && state.currentSession && state.currentSession.type === 'history';
         showView(chatOpen ? 'history-session-view' : 'inbox-view');
-        state.inboxShowing = importOnce('./inbox_tab.js').then(m => m.showInboxTabContent({ folder: opts.folder || (chatsInInbox ? state.inboxFolder?.key || 'chats' : ''), quiet: chatOpen || opts.quiet })); // quiet: its folders only, no table and no address (a team page opens over it, #22446); the route waits for it
+        const seq = routeSeq(), isCurrent = () => generation === _navGeneration && seq === routeSeq();
+        state.inboxNavCurrent = isCurrent;
+        state.inboxShowing = importOnce('./inbox_tab.js').then(m => isCurrent() && m.showInboxTabContent({ folder: opts.folder || (chatsInInbox ? state.inboxFolder?.key || 'chats' : ''), quiet: chatOpen || opts.quiet, isCurrent })); // quiet: its folders only, no table and no address (a team page opens over it, #22446); the route waits for it
     } else if (tab === 'skills') {
         // The Skills Store: the Operator's list, the approval view and Import (skills_tab.js), local Coral only; it writes its own address.
         showView('skills-view');

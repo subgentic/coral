@@ -5,7 +5,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { deserializeFromUrl } from './search_filters.js';
 import { selectHistorySession } from './sessions.js';
-import { startNav, go, note, onRoute, currentRoute, forgetLastPlace } from './nav.js';
+import { startNav, go, note, onRoute, currentRoute, forgetLastPlace, routeSeq } from './nav.js';
 import { liveRoute, keyRoute, routeKey, AGENT_SUBTABS, parse as parseRoute, cloudRedirect, folderForSub, inboxRouteFor } from './routes.js';
 import { showTerminalView } from './live_chat.js';
 import { switchAgenticTab } from './agentic_state.js';
@@ -93,10 +93,13 @@ function registerRouteHandlers() {
     });
 
     for (const sub of ['goals', 'tasks', 'boards']) route('inbox-' + sub, async r => {
+        const seq = routeSeq();
         await liveListReady;
-        switchNavTab('hub-inbox', { fromHistory: true, folder: folderForSub(sub) }); // the folder is asked for by name, as /inbox/<folder> does: with something waiting the Inbox opens on Needs you first, and the address went back to /inbox/needs on a reload (#12408)
+        if (seq !== routeSeq() || currentRoute()?.view !== r.view || currentRoute()?.id !== r.id || currentRoute()?.item !== r.item) return;
+        switchNavTab('hub-inbox', { fromHistory: true, folder: folderForSub(sub), quiet: !!r.id }); // the folder is asked for by name, as /inbox/<folder> does: with something waiting the Inbox opens on Needs you first, and the address went back to /inbox/needs on a reload (#12408); quiet when an item page is about to mount over it (task #28448)
+        await state.inboxShowing;
         const m = await importOnce('./inbox_sidebar.js');
-        if (currentRoute()?.view !== r.view || currentRoute()?.id !== r.id || currentRoute()?.item !== r.item) return;
+        if (seq !== routeSeq() || currentRoute()?.view !== r.view || currentRoute()?.id !== r.id || currentRoute()?.item !== r.item) return;
         if (r.id && sub === 'goals') await m.openInboxGoal(r.id, r.item);
         else if (r.id) await m.openInboxItem(sub, r.id, r.item);
         else await m.openInboxGroup(folderForSub(sub));
@@ -109,8 +112,11 @@ function registerRouteHandlers() {
         await applyTeamRoute(routeKey(r), r.sub || 'goals', r.item || 0, r.query || '', !!r.inbox); // the team page (#7453), under the Inbox or Agents (team_page.js); /team/<name> is its Goals tab
     });
 
-    route('inbox-folder', async r => { // /inbox/<folder> (#8652): the Inbox on that folder; the address stays (the folder notes the same route)
+    // /inbox/<folder> (#8652): the Inbox on that folder; the address stays (the folder notes the same route)
+    route('inbox-folder', async r => {
+        const seq = routeSeq();
         await liveListReady;
+        if (seq !== routeSeq()) return;
         if (r.id) { // /inbox/chats/<folder>/[@<server>/]<id> (Goal #100, #9549): a chat on screen in the Inbox, under its folder; one that is not there says so and leaves the folder on screen
             if ((r.server || !isCloud()) && !setHistorySource(r.server || 'local')) { notFound('That computer was not found', { view: 'inbox-folder', folder: r.folder }); return; }
             switchNavTab('hub-inbox', { fromHistory: true, folder: r.folder });
@@ -122,7 +128,10 @@ function registerRouteHandlers() {
             return;
         }
         switchNavTab('hub-inbox', { fromHistory: true, folder: r.folder });
-        if (r.need) (await importOnce('./inbox_link.js')).openNeed(r.need); // a link to one item of Needs you (#11797): the Inbox is on Needs you, the item opens on its card
+        if (r.need) {
+            const m = await importOnce('./inbox_link.js');
+            if (seq === routeSeq()) m.openNeed(r.need); // a link to one item of Needs you (#11797): the Inbox is on Needs you, the item opens on its card
+        }
     });
 
     route('board', async r => { await liveListReady; await openBoardLink(routeKey(r)); }); // the old board page is gone (#8061): /board/<team> opens the team page's Messages tab, in its place in the history (team_page.js)
