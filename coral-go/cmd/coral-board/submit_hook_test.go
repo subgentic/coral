@@ -33,13 +33,10 @@ func TestSubmitHookRefusesWithItsOutput(t *testing.T) {
 
 func TestSubmitHookTimeoutRefusesAndKillsTheGroup(t *testing.T) {
 	dir := t.TempDir()
-	start := time.Now()
-	got := runSubmitHook("sleep 30 & sleep 30", hookIn(dir), 300*time.Millisecond)
+	// Both sleeps last an hour: if the timeout did not kill the whole process group, runSubmitHook would still be waiting on the child's pipe and this test would hang until the suite's own timeout. No clock is read.
+	got := runSubmitHook("sleep 3600 & sleep 3600", hookIn(dir), 300*time.Millisecond)
 	if !strings.Contains(got, "ran over") {
 		t.Fatalf("a hook past its limit is refused with that said, got %q", got)
-	}
-	if time.Since(start) > 10*time.Second {
-		t.Fatalf("the timeout did not stop the hook and its child: %s", time.Since(start))
 	}
 }
 
