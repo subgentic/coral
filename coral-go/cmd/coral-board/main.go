@@ -154,6 +154,8 @@ func main() {
 		cmdQueues()
 	case "glossary":
 		cmdGlossary()
+	case "pool":
+		cmdPool()
 	case "heavy":
 		cmdHeavy()
 	case "send":

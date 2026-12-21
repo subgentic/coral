@@ -320,6 +320,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 		Assignee     string `json:"assignee"`
 		Force        bool   `json:"force,omitempty"` // assign past the team's limit of waiting tasks (#14862)
 		Later        bool   `json:"later,omitempty"` // backlog (#21701): for later, no wake, no nudge, ignored by the health check until claimed or promoted
+		Pool         string `json:"pool,omitempty"`  // goal #474: give it to this pool (by name) instead of a person; it is routed to a free member
 	}
 	if !readJSON(w, r, &body) {
 		return
@@ -331,6 +332,19 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 	body.SubscriberID = attrWho
 	if !h.requireTaskPlanner(w, r, project, body.SubscriberID) {
 		return
+	}
+	var poolID int64
+	if body.Pool != "" {
+		if body.Assignee != "" {
+			errBadRequest(w, "a task goes to a pool or to an assignee, not both")
+			return
+		}
+		id, err := h.bs.PoolIDByName(r.Context(), project, body.Pool)
+		if err != nil {
+			poolFail(w, err)
+			return
+		}
+		poolID = id
 	}
 	if h.refuseArchivedAssignee(w, r.Context(), project, body.Assignee) {
 		return
@@ -364,10 +378,18 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 			task = backlog
 		}
 	}
-	if body.Assignee == "" && task.Workflow.ReviewOf == 0 { // unassigned: it waits in the Team pool for a free member (goal #474)
-		if id, err := h.bs.TeamPoolID(r.Context(), project); err == nil {
-			_ = h.bs.SetTaskPool(r.Context(), project, task.ID, &id)
-			h.routePoolsBG(project)
+	if body.Assignee == "" && task.Workflow.ReviewOf == 0 { // unassigned: it waits in the named pool, or the Team pool, for a free member (goal #474)
+		id := poolID
+		if id == 0 {
+			id, _ = h.bs.TeamPoolID(r.Context(), project)
+		}
+		if id != 0 {
+			if err := h.bs.SetTaskPool(r.Context(), project, task.ID, &id); err == nil {
+				if fresh, err := h.bs.GetTask(r.Context(), project, task.ID); err == nil && fresh != nil {
+					task = fresh // it now names its pool
+				}
+				h.routePoolsBG(project)
+			}
 		}
 	}
 	h.noteForcedAssignment(r, project, task.ID, body.Assignee, body.SubscriberID, forcedPast)

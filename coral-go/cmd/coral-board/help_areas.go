@@ -154,6 +154,23 @@ var boardAreas = []clihelp.Area{
 		More: []string{"glossary"},
 	},
 	{
+		Name: "pool", Summary: "Named groups of agents: give a task to a pool and a free member takes it.",
+		What:     "A task given to a pool goes to one free member of it (awake, not the Orchestrator, nothing in progress, not waiting on a person), longest idle first; with none free it waits quietly and goes to the first member that frees up. A task with no assignee waits in the built-in Team pool. Nobody is pinged for a waiting task.",
+		Commands: []string{"pool"},
+		Examples: []string{
+			`coral-board pool list                               # the pools and who is in them`,
+			`coral-board pool add Backend && coral-board pool members Backend --add "Dev A,Dev B"`,
+			`coral-board task add "Fix the build" --pool Backend   # a free member of Backend takes it`,
+			`coral-board task reassign 12 --pool Backend`,
+		},
+		Rules: []string{
+			"Only the team's Orchestrator or the Operator makes, renames or removes a pool, changes its members or gives a task to one; anyone lists them.",
+			"A task goes to a pool or to an assignee, not both. `task list` shows 'pool: <name>' for a task still waiting.",
+			"The Team pool is built in: it cannot be renamed or removed, and its members are the team's agents.",
+		},
+		More: []string{"task-workflows"},
+	},
+	{
 		Name: "search", Summary: "Find a message, task, goal or past chat; and what is in a release.",
 		What:     "One search over the board's messages, tasks, goals and your past chats. Narrow it by source, state, goal, person or time. Look it up before you ask or guess.",
 		Commands: []string{"search"},

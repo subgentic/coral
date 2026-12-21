@@ -42,6 +42,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 	priority := fs.String("priority", "medium", "Task priority (critical, high, medium, low)")
 	taskBody := fs.String("body", "", "Detailed description/instructions")
 	assignee := fs.String("assignee", "", "Assign task to a specific agent")
+	pool := fs.String("pool", "", "Give the task to a pool (coral-board pool list): a free member of it takes it; not together with --assignee")
 	var blockedBy listFlag
 	fs.Var(&blockedBy, "blocked-by", "Tasks it waits on (can be repeated): 2,3 or \"2 3\" or \"#2 #3\", or JSON: [1] or [{\"task_id\":1,\"condition\":\"success\",\"required_artifacts\":[\"build\"]}]")
 	var outputs, reviewers, notify listFlag
@@ -149,6 +150,10 @@ func cmdTaskAdd(st *boardState, args []string) {
 		}
 		*assignee = ""
 	}
+	if *pool != "" && *assignee != "" {
+		fmt.Fprintln(os.Stderr, "a task goes to a pool or to an assignee, not both: leave out --assignee (the pool routes it to a free member) or --pool")
+		clierr.Exit1()
+	}
 	reqBody := map[string]any{
 		"title":         title,
 		"priority":      *priority,
@@ -162,6 +167,9 @@ func cmdTaskAdd(st *boardState, args []string) {
 	}
 	if *assignee != "" {
 		reqBody["assigned_to"] = *assignee
+	}
+	if *pool != "" {
+		reqBody["pool"] = *pool
 	}
 	if *later {
 		reqBody["later"] = true

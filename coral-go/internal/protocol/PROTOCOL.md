@@ -16,6 +16,7 @@ coral-board task add "Task title" \
 ```
 
 - `--assignee` auto-assigns the task and sends an @mention notification to that agent.
+- `--pool "Name"` (instead of `--assignee`) gives the task to a pool: Coral routes it to one free member, longest idle first, with the normal notice and "routed from pool Name". A task with neither waits in the built-in Team pool. A waiting pool task pings nobody (no @notify-all, nothing typed into a terminal); it is routed when a member frees up. `coral-board pool list` shows the pools, `coral-board pool members <name> --add A,B` changes them.
 - `--priority` sets urgency: `critical`, `high`, `medium` (default), `low`.
 - `--body` provides detailed instructions the agent will see when they view the task.
 
