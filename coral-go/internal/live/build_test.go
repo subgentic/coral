@@ -262,3 +262,50 @@ func TestNestedNamesReplaceTheLongerFirst(t *testing.T) {
 		require.Equal(t, "one builder shipped it, thanks lead", f.Posts[0].Text)
 	}
 }
+
+// Task #28487: the role is checked whole before any cut. A team launch takes the display name as both id and job title (display-derived); a manual join keeps its own title (independent).
+func roleOf(t *testing.T, a AgentFacts, others ...AgentFacts) string {
+	t.Helper()
+	a.Shown = true
+	f := Build(Input{Agents: append([]AgentFacts{a}, others...)}, Options{}, hubScan())
+	require.NotEmpty(t, f.Agents)
+	return f.Agents[0].Role
+}
+
+func TestARoleIsCheckedWholeBeforeAnyCut(t *testing.T) {
+	long := strings.Repeat("Backend", 8) // 56 characters: over maxName
+	// display-derived: the id and the title are the same long name; Name leaves it out, and Role must not echo a cut of it
+	f := Build(Input{Agents: []AgentFacts{{RealName: long, Role: long, Shown: true}}}, Options{}, hubScan())
+	require.Equal(t, "", f.Agents[0].Name, "a display name over 40 characters is left out")
+	require.Equal(t, "Agent 1", f.Agents[0].Role, "and its role is Agent N, not the first 40 characters of it")
+	// the same for a name outside the closed charset
+	f = Build(Input{Agents: []AgentFacts{{RealName: "ops<b>@acme", Role: "ops<b>@acme", Shown: true}}}, Options{}, hubScan())
+	require.Equal(t, "", f.Agents[0].Name)
+	require.Equal(t, "Agent 1", f.Agents[0].Role, "display-derived and outside the charset: not echoed through role")
+	// a valid display-derived name is shown as role too
+	require.Equal(t, "Backend Dev", roleOf(t, AgentFacts{RealName: "Backend Dev", Role: "Backend Dev"}))
+	// independent titles: kept when valid and short, left out when over 40 (never cut)
+	require.Equal(t, "QA Reviewer 2", roleOf(t, AgentFacts{RealName: "agent-7f3a", Role: "QA Reviewer 2"}))
+	require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: "agent-7f3a", Role: long}), "an independent title over 40 is not truncated into the frame")
+	require.Equal(t, strings.Repeat("a", 40), roleOf(t, AgentFacts{RealName: "agent-7f3a", Role: strings.Repeat("a", 40)}), "exactly 40 is kept")
+}
+
+func TestARoleThatHoldsAWithheldOwnNameIsLeftOut(t *testing.T) {
+	// the name fails displayName (an email-like id), so a role that carries it must not carry it out
+	require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: "ops@acme.dev", Role: "lead for ops@acme.dev"}))
+	require.Equal(t, "Agent 1", roleOf(t, AgentFacts{RealName: "ops@acme.dev", Role: "OPS@ACME.DEV"}))
+}
+
+func TestRolesKeepTheStricterRefusals(t *testing.T) {
+	me := AgentFacts{RealName: "agent-7f3a"}
+	for name, role := range map[string]string{
+		"a path":             "/Users/someone/work",
+		"a coral id":         "coral://artifacts/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		"a secret":           "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+		"another agent name": "reviewer for Ada Lovelace",
+	} {
+		a := me
+		a.Role = role
+		require.Equal(t, "Agent 1", roleOf(t, a, AgentFacts{RealName: "Ada Lovelace", Shown: true}), name)
+	}
+}

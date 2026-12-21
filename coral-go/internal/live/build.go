@@ -104,10 +104,7 @@ func Build(in Input, opt Options, red redact.Redactor) Frame {
 			continue
 		}
 		n++
-		l := clean(a.Role, maxLabel)
-		if l != "" && (!scan(red, l) || !safeText(l) || namesAnyoneBut(l, in.Agents, a.RealName)) {
-			l = "" // a role no rule can judge, or that carries a real name, is not shown: Agent N instead
-		}
+		l := roleLabel(red, a, in.Agents) // "" when no rule lets it through: Agent N instead
 		if l == "" {
 			l = "Agent " + itoa(n)
 		}
@@ -428,6 +425,33 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(d)
+}
+
+// roleLabel is an agent's role as the frame carries it, or "" for Agent N (task #28487). The checks run on the whole role BEFORE any cut: a role longer than maxName is left out, never truncated, because a
+// cut display name is still that name. Two kinds of role arrive:
+//   - display-derived: a team launch takes the agent's display name as both its id and its job title, so the role IS the name (Role equals RealName). It must pass displayName, the same closed charset and
+//     length the Name field is held to; when it does not, or when the name itself is left out, the role is left out too and the failed text never comes out through "role".
+//   - independent: a title the agent chose when it joined (coral-board join --as ...), different from its id. It keeps today's rules (a scan, no path or id, no other agent's real name) and is kept when it
+//     is at most maxName long, so a valid job title such as "QA Reviewer 2" is shown.
+//
+// In both kinds a role that holds the agent's own RealName while that name fails displayName is left out: the name was withheld, so its text does not leave through the role.
+func roleLabel(red redact.Redactor, a AgentFacts, agents []AgentFacts) string {
+	l := strings.TrimSpace(clean(a.Role, 4*maxName)) // cleaned of control characters, not cut
+	if l == "" {
+		return ""
+	}
+	real := strings.TrimSpace(a.RealName)
+	nameOK := displayName(red, real) != ""
+	if real != "" && !nameOK && strings.Contains(strings.ToLower(l), strings.ToLower(real)) {
+		return ""
+	}
+	if real != "" && strings.EqualFold(l, real) && displayName(red, l) == "" {
+		return "" // display-derived and not a valid display name
+	}
+	if utf8.RuneCountInString(l) > maxName || !scan(red, l) || !safeText(l) || namesAnyoneBut(l, agents, a.RealName) {
+		return ""
+	}
+	return l
 }
 
 // displayName is a team's or an agent's name as the frame carries it (task #28207): 1 to maxName characters of letters, digits, spaces, "_", "." and "-", nothing a
