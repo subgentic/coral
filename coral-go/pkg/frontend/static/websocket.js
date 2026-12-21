@@ -33,6 +33,7 @@ import { syncAutoAcceptHeader, noteAutoAcceptPauses } from './auto_accept.js';
 import { pruneTerminalGone, syncTerminalGoneHeader } from './terminal_gone.js';
 import { setText } from './dom_write.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { agentViewVisible } from './agent_view.js';
 import { isRestarting } from './session_overlay.js';
 
 // Reconnect pacing for the live feed. A fixed 5 s retry made every open dashboard reconnect in the same second after
@@ -464,8 +465,8 @@ function _syncViewedSession(data) {
             // wake): select it again so the terminal attaches or the
             // history takes over. The popout follows its own lifecycle.
             if (!isPopout()) {
-                if (adoptedReplacement || !!s.sleeping !== !!state.currentSession.sleeping) {
-                    if (!isPhoneLayout() || document.body.classList.contains('live-session-active')) openLive(state.currentSession); // a phone re-selects only while the chat is the screen shown: a team Wake from its list does not open it (#17243)
+                if ((adoptedReplacement && agentViewVisible()) || !!s.sleeping !== !!state.currentSession.sleeping) {
+                    if (!isPhoneLayout() || document.body.classList.contains('live-session-active')) openLive(state.currentSession); // a phone re-selects only while the chat is the screen shown: a team Wake from its list does not open it (#17243); an external restart re-selects only while the agent view is on screen (#28434)
                 } else if (s.sleeping) {
                     // The placeholder above was the awake one; archived may have changed.
                     applySleepingView(true, { archived: !!s.archived });
