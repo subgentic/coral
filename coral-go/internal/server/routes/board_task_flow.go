@@ -191,6 +191,7 @@ func writeTaskVetted(w http.ResponseWriter, task any, v taskVet) {
 // Shared by a completion and by a review's last approval (#3725), which completes the task as its
 // orchestrator. how, when set, says how it was accepted ("approved by ...") and goes in the notice.
 func (h *BoardHandler) afterTaskCompleted(project, subscriberID string, completedTask *board.Task, completionMsg, how string) {
+	h.routePoolsBG(project) // the completer is free: a pool's waiting task goes to them or another member at once, not after the notices below, which type into terminals and can take many seconds (goal #474)
 	h.goBG(func() {
 		ctx := context.Background()
 		msg := completedTask.Title
@@ -226,7 +227,6 @@ func (h *BoardHandler) afterTaskCompleted(project, subscriberID string, complete
 			freed = *completedTask.AssignedTo
 		}
 		h.nudgeNextTask(ctx, project, freed)
-		h.routePools(ctx, project) // the completer is free: a pool's waiting task goes to them or another member (goal #474)
 	})
 }
 
@@ -292,6 +292,7 @@ func (h *BoardHandler) CancelTaskByID(w http.ResponseWriter, r *http.Request) {
 	if stallErr != nil {
 		slog.Warn("failed to reconcile downstream tasks after cancellation", "project", project, "task_id", task.ID, "error", stallErr)
 	}
+	h.routePoolsBG(project) // a cancelled task frees its owner: route at once, not after the notices below (goal #474)
 	h.goBG(func() {
 		ctx := context.Background()
 		notification := fmt.Sprintf("[Task #%d cancelled by %s] %s: %s", task.ID, h.noticeText(ctx, project, body.SubscriberID), h.noticeText(ctx, project, task.Title), h.noticeText(ctx, project, reason))
@@ -313,7 +314,6 @@ func (h *BoardHandler) CancelTaskByID(w http.ResponseWriter, r *http.Request) {
 
 		// Resolve active task waits
 		h.resolveTaskWaits(project, task.ID, task.Title, "cancelled")
-		h.routePools(ctx, project) // a cancelled task frees its owner (goal #474)
 	})
 	writeJSON(w, http.StatusOK, task)
 }
