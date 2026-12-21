@@ -253,13 +253,18 @@ var sensitiveNames = []string{".env", ".netrc", ".npmrc", ".pypirc", ".pgpass", 
 	// clients' password settings, and the agent-adjacent tools' own config (aider).
 	"_netrc", "ntuser.dat", ".vault-token", ".databrickscfg", ".boto", ".dockercfg", ".terraformrc", ".yarnrc", ".condarc",
 	".msmtprc", ".fetchmailrc", ".mbsyncrc", ".offlineimaprc", ".smbcredentials", ".authinfo", ".mylogin.cnf", ".pg_service.conf",
-	".hgrc", ".wgetrc", ".curlrc", ".cvspass", ".sentryclirc", ".aider.conf", ".aider.chat", "kaggle.json", ".pnpmrc", ".bowerrc"}
+	".hgrc", ".wgetrc", ".curlrc", ".cvspass", ".sentryclirc", ".aider.conf", ".aider.chat", "kaggle.json", ".pnpmrc", ".bowerrc",
+	// Credential files by name that the list missed: web-server password files, cloud service-account keys, a Kubernetes registry
+	// secret, OAuth client secrets, Ansible vault password files and sops/age keys.
+	".htpasswd", "htpasswd", "service-account", "serviceaccount", "service_account", "application_default_credentials", ".dockerconfigjson",
+	"client_secret", "firebase-adminsdk", ".vault_pass", ".vault-pass", "vault-password", "vault_password", "vault_pass", ".secrets", ".sops.yaml"}
 
 // sensitiveExact are base names matched exactly (shell startup files often export tokens).
 var sensitiveExact = map[string]bool{
 	".bashrc": true, ".zshrc": true, ".profile": true, ".bash_profile": true, ".zprofile": true, ".zshenv": true,
 	".bash_login": true, ".lesshst": true, ".viminfo": true, ".wget-hsts": true, "known_hosts": true,
 	"authorized_keys": true, "cookies.sqlite": true, "login data": true,
+	"token": true, ".token": true, ".tokens": true, "age-key.txt": true, "wp-config.php": true,
 	// The agent CLIs' credential files (#3672, path audit #3669 finding 3), anywhere: Claude's
 	// (.claude.json; .credentials.json on Linux and Windows), Codex's and Gemini's.
 	".claude.json": true, ".credentials.json": true, "auth.json": true, "oauth_creds.json": true,
@@ -323,7 +328,7 @@ func inAgentHomeDir(p string, lower []string) bool {
 var sensitiveSuffixes = []string{".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".kdbx", ".ppk", ".tfstate", "_history", ".history",
 	// #4531: macOS keychain files, PKCS#12 by its other name, VPN profiles (they embed keys), KeePass 1, Apple's auth keys, wallets
 	// and Terraform variable files (secrets are often kept in them).
-	".keychain", ".keychain-db", ".pkcs12", ".ovpn", ".kdb", ".p8", ".wallet", ".jceks", ".tfvars"}
+	".keychain", ".keychain-db", ".pkcs12", ".ovpn", ".kdb", ".p8", ".wallet", ".jceks", ".tfvars", ".tfstate.backup"}
 
 // Coral's own data folder holds the API key, the session tokens and the databases: nothing in it is served, wherever it is
 // (CORAL_DATA_DIR, --home, or ~/.coral). The handlers register the folder they run with; the default is always covered.
