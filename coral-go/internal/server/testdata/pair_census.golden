@@ -85,6 +85,11 @@ POST /api/dropbox/prepare recorded
 POST /api/dropbox/push recorded
 POST /api/dropbox/shared recorded
 POST /api/hub-auto-accept recorded
+POST /api/live/links recorded
+POST /api/live/links/{id}/go-live recorded
+POST /api/live/links/{id}/pause recorded
+POST /api/live/links/{id}/renew recorded
+POST /api/live/links/{id}/resume recorded
 POST /api/live/links/{id}/stop recorded
 POST /api/pinned-folders recorded
 POST /api/saved recorded
@@ -156,6 +161,7 @@ PUT /api/board/{project}/tasks/{taskID}/goal recorded
 PUT /api/board/{project}/working-mode recorded
 PUT /api/custom-models recorded
 PUT /api/custom-modes recorded
+PUT /api/live/links/{id}/views recorded
 PUT /api/live/settings recorded
 PUT /api/people/me/name recorded
 PUT /api/sessions/live/{name}/display-name recorded

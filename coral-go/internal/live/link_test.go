@@ -273,7 +273,7 @@ func TestPauseResumeStopAndTheHubOnlyTurnsThingsOff(t *testing.T) {
 }
 
 func TestOwnerPauseSendsTheOwnerReason(t *testing.T) {
-	m, _, _, _ := fixture(t)
+	m, _, clk, _ := fixture(t)
 	goLive(t, m)
 	m.Drain()
 	_, err := m.Pause("L1")
@@ -281,7 +281,10 @@ func TestOwnerPauseSendsTheOwnerReason(t *testing.T) {
 	require.Equal(t, []Message{{Kind: "paused", HubLink: hubA, Via: testVia, Reason: ReasonOwner}}, m.Drain())
 	_, err = m.Stop("L1")
 	require.NoError(t, err)
-	require.Empty(t, m.Drain(), "stop tells the Hub nothing")
+	require.Equal(t, []Message{{Kind: "stopped", HubLink: hubA, Via: testVia, Reason: ReasonOwner, At: clk.Now().Unix()}}, m.Drain(), "a stop queues one closed stopped message (v2.2.0)")
+	_, err = m.Stop("L1")
+	require.NoError(t, err)
+	require.Empty(t, m.Drain(), "a repeat stop says nothing more")
 }
 
 func TestChatNeedsAnAvailableAgentAndIsBoundToItsGeneration(t *testing.T) { // MUST B

@@ -16,6 +16,8 @@ const (
 	PathFrame   = "/live/v1/frame"
 	PathConfirm = "/live/v1/confirm"
 	PathPaused  = "/live/v1/paused"
+	// PathStopped tells the Hub this computer ended a link (v2.2.0): {"link","reason","at"}, nothing else. Its reply is decoded as a paused reply's: ok, not_live or rate_limited; nothing in it restarts or extends a link.
+	PathStopped = "/live/v1/stopped"
 )
 
 // MaxReply is the largest reply body.
@@ -42,7 +44,7 @@ var uintRE = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 
 // DecodeReply reads the Hub's answer to a request on path.
 func DecodeReply(path string, b []byte) (Reply, error) {
-	if len(b) == 0 || len(b) > MaxReply || (path != PathFrame && path != PathConfirm && path != PathPaused) {
+	if len(b) == 0 || len(b) > MaxReply || (path != PathFrame && path != PathConfirm && path != PathPaused && path != PathStopped) {
 		return Reply{}, ErrProtocol
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
@@ -86,7 +88,7 @@ func DecodeReply(path string, b []byte) (Reply, error) {
 			return Reply{NotLive: true}, nil
 		case string(fields["error"]) == `"rate_limited"`:
 			return Reply{RateLimited: true}, nil
-		case string(fields["error"]) == `"bad_frame"` && path != PathPaused:
+		case string(fields["error"]) == `"bad_frame"` && path != PathPaused && path != PathStopped:
 			return Reply{BadFrame: true}, nil
 		}
 	case 2:

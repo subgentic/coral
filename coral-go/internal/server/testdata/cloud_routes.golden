@@ -238,7 +238,7 @@ GET /api/launch/check launch
 GET /api/launch/where launch
 GET /api/live/links never
 GET /api/live/links/stop-targets view
-GET /api/live/links/{id}/preview never
+GET /api/live/links/{id}/preview view
 GET /api/live/links/{id}/viewers never
 GET /api/live/settings view
 GET /api/member-grants never
@@ -616,11 +616,12 @@ POST /api/intake never
 POST /api/intakes/{id}/callback/retry never
 POST /api/launch-disclosure/ack never
 POST /api/launch/permission-args never
-POST /api/live/links never
-POST /api/live/links/{id}/go-live never
-POST /api/live/links/{id}/pause never
+POST /api/live/links interact
+POST /api/live/links/{id}/go-live launch
+POST /api/live/links/{id}/pause interact
 POST /api/live/links/{id}/reconfirm never
-POST /api/live/links/{id}/resume never
+POST /api/live/links/{id}/renew launch
+POST /api/live/links/{id}/resume launch
 POST /api/live/links/{id}/stop interact
 POST /api/live/links/{id}/viewers never
 POST /api/live/links/{id}/viewers/forget never
@@ -799,7 +800,7 @@ PUT /api/dropbox/autosync never
 PUT /api/dropbox/filters never
 PUT /api/dropbox/offload never
 PUT /api/dropbox/retention never
-PUT /api/live/links/{id}/views never
+PUT /api/live/links/{id}/views interact
 PUT /api/live/settings interact
 PUT /api/people/me/name interact
 PUT /api/people/{key}/name never

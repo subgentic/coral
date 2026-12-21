@@ -37,6 +37,12 @@ const (
 	ReasonHub            = "hub"
 )
 
+// Stopped reasons, a closed set: why this computer ended a link. The "stopped" message to the Hub carries one of them and nothing free (v2.2.0, #28291). ReasonOwner and ReasonRestart are the paused words above.
+const (
+	StopSwitchOff = "switch_off" // a switch that covers the link was turned off
+	StopExpired   = "expired"    // its end came
+)
+
 // The re-confirm clock (design 14.1): one per link. With chat on the period is 7 days with 24 h of grace; without, the owner's period (1 to 90 days, 90 by default) with 14 days of grace.
 const (
 	ChatPeriod   = 7 * 24 * time.Hour
@@ -214,7 +220,7 @@ func (m *MemStore) Save(l []Link) error {
 
 // Message is one thing to tell the Hub, made here and sent by the pusher; each is a closed shape (design 14.2 and 14.3).
 type Message struct {
-	Kind         string // "confirm" | "paused"
+	Kind         string // "confirm" | "paused" | "stopped"
 	HubLink      string
 	Via          string // the Hub link of this computer it goes through (never the Hub link's uuid above)
 	Person       bool   // a confirm made by a person's act (go-live, re-confirm, resume); false for the one Tick sends when chat drops
@@ -222,6 +228,7 @@ type Message struct {
 	ChatSince    int64
 	ReconfirmDue int64
 	Reason       string
+	At           int64 // "stopped": when this computer ended the link, unix seconds
 }
 
 // Config is what the Manager needs from outside.
@@ -341,7 +348,7 @@ func (m *Manager) Create(hubLink, team, by, via string) (Link, error) {
 	if m.cfg.OneAgentOnly {
 		return Link{}, ErrNotAllowed // a team link is shut: only CreateScoped
 	}
-	return m.create(hubLink, team, by, via, "", false)
+	return m.create(hubLink, team, by, via, "", false, "")
 }
 
 // CreateScoped makes a draft scoped to ONE agent (task #23720). The agent must be one of the team's that can be shown now; the draft's chat is off and stays off.
@@ -352,7 +359,7 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 	if err := m.checkAgent(ctx, team, agentKey); err != nil {
 		return Link{}, err
 	}
-	return m.create(hubLink, team, by, via, agentKey, false)
+	return m.create(hubLink, team, by, via, agentKey, false, "")
 }
 
 // CreateScopedNew makes a draft scoped to ONE agent with a Hub link the Hub makes (task #26273): everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint asks the Hub to make
@@ -360,6 +367,19 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 // (via, team, agent): it is sent on the create call and nowhere else, reused only for the repeat of a create whose outcome is not known (a lost reply: ErrCreateUncertain), and dropped on any answer, a refusal or 15
 // minutes. A new click after an answer gets a new key.
 func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
+	return m.createScopedNew(ctx, team, by, via, agentKey, "", mint)
+}
+
+// CreateScopedNewFromHub is CreateScopedNew for a link the paired owner starts from the Hub (v2.2.0): the link is marked StartedBy label (the Hub account's cleaned label, never empty) from the start, so the
+// switch that covers it and a later restart can find it. via is the Hub link the call came through (the connector's own stamp), never a value the caller sent.
+func (m *Manager) CreateScopedNewFromHub(ctx context.Context, team, label, via, agentKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
+	if strings.TrimSpace(label) == "" {
+		return Link{}, ErrNotAllowed
+	}
+	return m.createScopedNew(ctx, team, "Hub", via, agentKey, label, mint)
+}
+
+func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, startedBy string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
 	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
 		return Link{}, ErrBadAgent
 	}
@@ -385,7 +405,7 @@ func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey s
 	if !hubIDRE.MatchString(id) { // the Hub's id must be a canonical v4 UUID; nothing is confirmed for any other
 		return Link{}, ErrHubDown
 	}
-	return m.create(id, team, by, via, agentKey, true)
+	return m.create(id, team, by, via, agentKey, true, startedBy)
 }
 
 // createKeyTTL is how long a request key is kept: the Hub's replay window.
@@ -446,7 +466,7 @@ func (m *Manager) checkAgent(ctx context.Context, team, key string) error {
 	return ErrBadAgent
 }
 
-func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool) (Link, error) {
+func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool, startedBy string) (Link, error) {
 	hubLink = strings.ToLower(strings.TrimSpace(hubLink))
 	if !hubLinkRE.MatchString(hubLink) {
 		return Link{}, ErrBadHubLink
@@ -466,7 +486,7 @@ func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool) (Li
 		}
 	}
 	now := m.cfg.Clock.Now()
-	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made,
+	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made, StartedBy: startedBy,
 		Views: Views{AgentKey: agentKey, PeriodDays: defaultPeriod(agentKey), ExpiresIn: "none", DelayS: 30, Audience: AudienceNamed}}
 	m.links[l.ID] = l
 	m.order = append(m.order, l.ID)
@@ -912,8 +932,18 @@ func (m *Manager) Stop(id string) (Link, error) {
 	if !ok {
 		return Link{}, ErrNotFound
 	}
-	l.State, l.PausedReason = StateStopped, ""
+	m.stopLocked(l, ReasonOwner)
 	return *l, m.saveLocked()
+}
+
+// stopLocked ends l here (m.mu held). When l was not stopped already and has a Hub link it queues one "stopped" message with the closed reason: the pusher sends it, with a bounded retry, so a Hub that was out of reach
+// when the stop was made learns of it when the stream is back. The message never undoes or delays the stop.
+func (m *Manager) stopLocked(l *Link, reason string) {
+	was := l.State
+	l.State, l.PausedReason = StateStopped, ""
+	if was != StateStopped && l.HubLink != "" {
+		m.out = append(m.out, Message{Kind: "stopped", HubLink: l.HubLink, Via: l.Via, Reason: reason, At: m.cfg.Clock.Now().Unix()})
+	}
 }
 
 // StopWhere stops, at once, every link that is not already stopped and that match says yes to, and returns them as they were stopped. It is how a switch turned off ends the links it covers (v2.2.0): it tells the
@@ -927,7 +957,7 @@ func (m *Manager) StopWhere(match func(Link) bool) ([]Link, error) {
 		if !ok || l.State == StateStopped || !match(*l) {
 			continue
 		}
-		l.State, l.PausedReason = StateStopped, ""
+		m.stopLocked(l, StopSwitchOff)
 		out = append(out, *l)
 	}
 	if len(out) == 0 {
@@ -991,7 +1021,7 @@ func (m *Manager) Tick(ctx context.Context) error {
 			_, pauseAt := Deadlines(*l)
 			switch {
 			case !l.ExpiresAt.IsZero() && !now.Before(l.ExpiresAt):
-				l.State, l.PausedReason = StateStopped, ""
+				m.stopLocked(l, StopExpired)
 			case !now.Before(pauseAt) || now.Before(l.ConfirmedAt):
 				m.pause(l, ReasonNotReconfirmed)
 			}

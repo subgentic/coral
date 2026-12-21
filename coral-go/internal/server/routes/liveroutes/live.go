@@ -444,6 +444,10 @@ func (lh *LiveHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 
 // CreateLink: POST /api/live/links {hub_link, team}. The draft shows every agent, chat off.
 func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
+	if cloud.Tunneled(r) { // through the Hub: the paired owner's own call, with its own rules (live_hub.go)
+		lh.createFromHub(w, r)
+		return
+	}
 	m, ok := lh.guard(w, r)
 	if !ok {
 		return
@@ -494,7 +498,7 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 
 // SetViews: PUT /api/live/links/{id}/views {chat_key, period_days, expires_in, delay_s}. There is no per-agent hide.
 func (lh *LiveHandler) SetViews(w http.ResponseWriter, r *http.Request) {
-	m, ok := lh.guard(w, r)
+	m, who, ok := lh.guardCall(w, r, callGuard{widen: true}, chi.URLParam(r, "id"))
 	if !ok {
 		return
 	}
@@ -503,17 +507,21 @@ func (lh *LiveHandler) SetViews(w http.ResponseWriter, r *http.Request) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
+	if who.hub && v.Audience == live.AudiencePublic && !who.sw.Public { // a public audience cannot even be drafted from the Hub while the switch is off
+		liveErr(w, http.StatusForbidden, "public_off")
+		return
+	}
 	l, err := m.SetViews(r.Context(), chi.URLParam(r, "id"), v)
 	if err != nil {
 		liveFail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	lh.answer(w, r, m, who, l, nil)
 }
 
 // Preview: GET /api/live/links/{id}/preview -> {hash, frame}: exactly what a viewer would see, with the withheld markers.
 func (lh *LiveHandler) Preview(w http.ResponseWriter, r *http.Request) {
-	m, ok := lh.guard(w, r)
+	m, _, ok := lh.guardCall(w, r, callGuard{widen: true}, chi.URLParam(r, "id"))
 	if !ok {
 		return
 	}
@@ -532,34 +540,36 @@ type liveHashBody struct {
 
 // GoLive: POST /api/live/links/{id}/go-live {hash, read:true}. The hash must be the one of the preview just read.
 func (lh *LiveHandler) GoLive(w http.ResponseWriter, r *http.Request) {
-	m, ok := lh.guard(w, r)
+	m, who, ok := lh.guardCall(w, r, callGuard{widen: true}, chi.URLParam(r, "id"))
 	if !ok {
 		return
 	}
 	var b liveHashBody
 	if err := routekit.DecodeJSONStrict(r, &b); err != nil {
 		liveErr(w, http.StatusBadRequest, "bad_views")
+		return
+	}
+	if who.hub && !lh.hubPublicOK(w, m, chi.URLParam(r, "id"), who) {
 		return
 	}
 	vc, ok := lh.readViewersBefore(w, r, m) // the Hub's list, fresh: a Hub that is down or refusing means this does not go live
 	if !ok {
 		return
 	}
-	l, err := m.GoLive(r.Context(), chi.URLParam(r, "id"), b.Hash, b.Read)
+	if !lh.recordFirst(w, r, who, "go live", chi.URLParam(r, "id")) {
+		return
+	}
+	l, err := m.GoLive(r.Context(), chi.URLParam(r, "id"), b.Hash, b.Read) // the hash of the preview just read is the person's confirm, here and through the Hub alike
 	if err != nil {
 		liveFail(w, err)
 		return
 	}
-	v := lh.view(r.Context(), m, l)
-	if vc != nil {
-		v.Viewers = vc
-	}
-	routekit.WriteJSON(w, http.StatusOK, v)
+	lh.answer(w, r, m, who, l, vc)
 }
 
 // Resume: POST /api/live/links/{id}/resume {hash}: a person's confirm after a pause.
 func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
-	m, ok := lh.guard(w, r)
+	m, who, ok := lh.guardCall(w, r, callGuard{widen: true}, chi.URLParam(r, "id"))
 	if !ok {
 		return
 	}
@@ -568,8 +578,14 @@ func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
+	if who.hub && !lh.hubPublicOK(w, m, chi.URLParam(r, "id"), who) {
+		return
+	}
 	vc, ok := lh.readViewersBefore(w, r, m)
 	if !ok {
+		return
+	}
+	if !lh.recordFirst(w, r, who, "resume", chi.URLParam(r, "id")) {
 		return
 	}
 	l, err := m.Resume(r.Context(), chi.URLParam(r, "id"), b.Hash)
@@ -577,11 +593,7 @@ func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err)
 		return
 	}
-	v := lh.view(r.Context(), m, l)
-	if vc != nil {
-		v.Viewers = vc
-	}
-	routekit.WriteJSON(w, http.StatusOK, v)
+	lh.answer(w, r, m, who, l, vc)
 }
 
 func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m *live.Manager, id string) (live.Link, error)) {
@@ -620,7 +632,22 @@ func (lh *LiveHandler) Reconfirm(w http.ResponseWriter, r *http.Request) {
 
 // Pause: POST /api/live/links/{id}/pause {}.
 func (lh *LiveHandler) Pause(w http.ResponseWriter, r *http.Request) {
-	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Pause(id) })
+	m, who, ok := lh.guardCall(w, r, callGuard{narrow: true}, chi.URLParam(r, "id"))
+	if !ok {
+		return
+	}
+	var empty struct{}
+	if err := routekit.DecodeJSONStrict(r, &empty); err != nil && !errors.Is(err, io.EOF) {
+		liveErr(w, http.StatusBadRequest, "bad_views")
+		return
+	}
+	l, err := m.Pause(chi.URLParam(r, "id"))
+	if err != nil {
+		liveFail(w, err)
+		return
+	}
+	lh.recordAfter(r, who, "pause", l.ID)
+	lh.answer(w, r, m, who, l, nil)
 }
 
 // Stop: POST /api/live/links/{id}/stop {}: at once, and it wins. The one Live action a phone may take (#25887): through Coral Hub only the account this computer is linked to (the table's owner row
@@ -663,6 +690,7 @@ func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lh.tellHubStopped(r.Context(), l)
+	lh.recordAfter(r, hubCall{settingsCaller: lh.stopCaller(r)}, "stop", l.ID)
 	routekit.WriteJSON(w, http.StatusOK, map[string]string{"outcome": "stopped"})
 }
 
@@ -738,6 +766,7 @@ func (lh *LiveHandler) Register(r chi.Router) {
 	r.Post("/api/live/links/{id}/reconfirm", lh.Reconfirm)
 	r.Post("/api/live/links/{id}/pause", lh.Pause)
 	r.Post("/api/live/links/{id}/resume", lh.Resume)
+	r.Post("/api/live/links/{id}/renew", lh.RenewLink)
 	r.Post("/api/live/links/{id}/stop", lh.Stop)
 	r.Get("/api/live/links/{id}/viewers", lh.ListViewers)
 	r.Post("/api/live/links/{id}/viewers", lh.AddViewer)

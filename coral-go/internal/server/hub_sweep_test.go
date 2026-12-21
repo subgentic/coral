@@ -162,6 +162,7 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		"/api/queues/templates": true, "/api/queues/{name}": true, "/api/spend-queues": true, "/api/spend-queues/{name}": true, "/api/merges/queues": true, "/api/merges/queues/{id}": true, // the queue detail reads are the owner's alone through the hub (task #25576)
 		"/api/resource-spread": true, "/api/merges": true, // the spread panel and the Merges view are the owner's alone through the hub (task #26297)
 		"/api/live/settings":           true, // the Live switches are the owner's alone through the hub (#28289)
+		"/api/live/links/{id}/preview": true, // a Hub-started link's preview: the owner's alone, and only with "Allow Live from the Hub" on (#28291)
 		"/api/live/links/stop-targets": true, // which one-agent Live links a phone can Stop: the owner's alone, four fields each (#25896)
 		"/api/resources":               true} // the resource queue's list is the owner's alone through the hub, notes redacted (#16140)
 
@@ -261,7 +262,9 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		batchAAbsent := (f[1] == "/api/resources/{name}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "no such resource")) || (f[1] == "/api/tasks/runs/{runID}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "run not found"))
 		// The queue detail reads (task #25576) name a queue the rig does not have, so the owner's answer is the route's own 404; the merge queue read answers the stamped owner (task #26297) and its own 404 for the rig's missing queue.
 		queueDetailAbsent := (f[1] == "/api/queues/{name}" || f[1] == "/api/spend-queues/{name}") && rec.Code == 404 || (f[1] == "/api/merges/queues/{id}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "no such merge queue")) // the owner now passes the read gate (task #26297), and the rig has no queue
-		if rec.Code == 200 || queueDetailAbsent || batchAAbsent || skillAbsent || attachmentAbsent || thumbnailAbsent || threadAbsent || versionsAbsent || editAbsent || resolveAnswered || updateOff || savedAbsent || (strings.HasPrefix(f[1], "/api/templates/") && rec.Code == 404 && strings.Contains(rec.Body.String(), "template_not_found")) {
+		// The Live preview of a Hub-started link (#28291) answers the owner only with "Allow Live from the Hub" on, on a link started from the Hub: the rig has neither, so the owner's answer is the route's own typed refusal (the plain hub caller was refused above).
+		livePreviewRefused := ownerOnly[f[1]] && f[1] == "/api/live/links/{id}/preview" && ((rec.Code == 403 && strings.Contains(rec.Body.String(), "live_from_hub_off")) || (rec.Code == 404 && (strings.Contains(rec.Body.String(), "live_closed") || strings.Contains(rec.Body.String(), "not_found"))))
+		if rec.Code == 200 || livePreviewRefused || queueDetailAbsent || batchAAbsent || skillAbsent || attachmentAbsent || thumbnailAbsent || threadAbsent || versionsAbsent || editAbsent || resolveAnswered || updateOff || savedAbsent || (strings.HasPrefix(f[1], "/api/templates/") && rec.Code == 404 && strings.Contains(rec.Body.String(), "template_not_found")) {
 			answered++
 		}
 		for _, home := range homes {

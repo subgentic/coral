@@ -51,6 +51,7 @@ func liveRoutes() []liveCall {
 		{"POST", "/api/live/links/L/reconfirm", `{}`, "L", func(l *LiveHandler) http.HandlerFunc { return l.Reconfirm }},
 		{"POST", "/api/live/links/L/pause", `{}`, "L", func(l *LiveHandler) http.HandlerFunc { return l.Pause }},
 		{"POST", "/api/live/links/L/resume", `{"hash":"x"}`, "L", func(l *LiveHandler) http.HandlerFunc { return l.Resume }},
+		{"POST", "/api/live/links/L/renew", `{"add":3600}`, "L", func(l *LiveHandler) http.HandlerFunc { return l.RenewLink }},
 		{"POST", "/api/live/links/L/stop", `{}`, "L", func(l *LiveHandler) http.HandlerFunc { return l.Stop }},
 	}
 }
@@ -114,12 +115,17 @@ func TestEveryLiveRouteRefusesAnAgentTheHubAndAScript(t *testing.T) {
 	assert.Nil(t, lh.mgr, "a refused caller reached nothing")
 }
 
-func TestLiveRoutesNeverGoThroughTheHub(t *testing.T) {
+// Through the Hub only the paired owner reaches a Live route, and only these (v2.2.0, #28291): the list and the reconfirm stay on this computer. The rest are the owner's alone (live_hub_test.go).
+func TestOnlyTheListAndTheReconfirmNeverGoThroughTheHub(t *testing.T) {
 	for _, c := range liveRoutes() {
-		if c.method == "POST" && strings.HasSuffix(c.path, "/stop") {
-			continue // the one Live action a phone may take (task #25887), tested in live_stop_phone_test.go
+		never := (c.method == "GET" && c.path == "/api/live/links") || strings.HasSuffix(c.path, "/reconfirm")
+		if never {
+			assert.Equal(t, tunnel.TierNever, tunnel.Classify(c.method, c.path, ""), c.method+" "+c.path)
+			continue
 		}
-		assert.Equal(t, tunnel.TierNever, tunnel.Classify(c.method, c.path, ""), c.method+" "+c.path)
+		assert.NotEqual(t, tunnel.TierNever, tunnel.Classify(c.method, c.path, ""), c.method+" "+c.path)
+		_, mode := tunnel.OwnerRoute(c.method, c.path)
+		assert.Equal(t, tunnel.OwnerRefuse, mode, c.method+" "+c.path+": the owner's alone")
 	}
 }
 

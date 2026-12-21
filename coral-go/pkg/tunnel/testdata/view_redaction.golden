@@ -72,6 +72,7 @@ GET /api/goals/metrics redact
 GET /api/health exempt: fixed fields (status, version): no free text
 GET /api/launch-disclosure exempt: the server's own fixed notice text, its id and a seen flag: no free text from a person or an agent
 GET /api/live/links/stop-targets redact
+GET /api/live/links/{id}/preview redact
 GET /api/live/settings redact
 GET /api/merges redact
 GET /api/merges/queues redact

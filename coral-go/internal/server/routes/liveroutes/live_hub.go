@@ -1,0 +1,242 @@
+package liveroutes
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/live"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
+)
+
+// Coral Live from the Hub, slice 4 (v2.2.0, #28291): the paired owner starts and runs a one-agent link through the Hub. Create, views, preview, go live, resume and renew go through the relay only while
+// "Allow Live from the Hub" is on, only for the owner this computer is linked to, and only on a link that was started from the Hub (a link made here is widened here). Pause and Stop narrow, so they work on any
+// link and Stop works with the switch off. The link a Hub-started create pushes through is the Hub link the call came through (the connector's own stamp), never a value in the body. Every Hub-started call
+// writes one row of the Operator's record. Nothing here logs a body, a frame or a line.
+
+// callGuard says what a route needs beyond being the owner.
+type callGuard struct {
+	widen  bool // the call makes more visible or lasts longer: the link must have been started from the Hub
+	narrow bool // pause and stop: never refused for the switch being off
+}
+
+// hubCall is who made a call: from this computer, or from the Hub and then who.
+type hubCall struct {
+	settingsCaller
+	via string        // the Hub link the call came through (stamped), "" here
+	sw  live.Switches // the switches as they were when the call was let in
+}
+
+// guardCall is the front of every Live call a Hub may make. From this computer it is guard. Through the Hub it asks, in this order: the gate, the connector's own stamped request, the owner of this computer's link
+// (twice: the table's row and the owner stamp here), a person's request (never an agent token), the switch, and for a call that widens a link, that the link was started from the Hub. It reports false after it has
+// answered. id is the link the route names, "" for a create.
+func (lh *LiveHandler) guardCall(w http.ResponseWriter, r *http.Request, g callGuard, id string) (*live.Manager, hubCall, bool) {
+	if !cloud.Tunneled(r) {
+		m, ok := lh.guard(w, r)
+		return m, hubCall{settingsCaller: settingsCaller{actor: "local"}}, ok
+	}
+	if !lh.open && !lh.oneAgent {
+		liveErr(w, http.StatusNotFound, "live_closed")
+		return nil, hubCall{}, false
+	}
+	if !cloud.TunneledAuthentic(r) {
+		liveErr(w, http.StatusForbidden, "operator_only")
+		return nil, hubCall{}, false
+	}
+	if routekit.RefuseNonOwner(w, r) {
+		return nil, hubCall{}, false
+	}
+	idn := routekit.HubOwnerRequest(r)
+	if !idn.Owner || !routekit.HumanInputCaller(r) { // fail closed: the owner stamp, checked by the same code as every owner route
+		liveErr(w, http.StatusForbidden, "not_paired_owner")
+		return nil, hubCall{}, false
+	}
+	who := hubCall{settingsCaller: settingsCaller{hub: true, label: hubLabelOf(idn), actor: hubActor(idn)}}
+	if v, ok := cloud.ViaFrom(r.Context()); ok {
+		who.via = v.LinkID
+	}
+	sw, err := lh.Switches(r.Context())
+	who.sw = sw
+	if !g.narrow && (err != nil || !sw.FromHub) { // a switch that cannot be read is off
+		liveErr(w, http.StatusForbidden, "live_from_hub_off")
+		return nil, hubCall{}, false
+	}
+	m, err := lh.manager()
+	if err != nil {
+		liveErr(w, http.StatusInternalServerError, "internal")
+		return nil, hubCall{}, false
+	}
+	if id != "" {
+		l, err := m.Get(id)
+		if err != nil {
+			liveFail(w, err)
+			return nil, hubCall{}, false
+		}
+		if g.widen && l.StartedBy == "" {
+			liveErr(w, http.StatusForbidden, "not_hub_started")
+			return nil, hubCall{}, false
+		}
+	}
+	return m, who, true
+}
+
+// hubLabelOf is the Hub account's label for the banner and the record: the stamped hub user, cleaned, and never empty.
+func hubLabelOf(id routekit.CallerIdentity) string {
+	if l := cleanHubLabel(id.Pseudo); l != "" {
+		return l
+	}
+	return "Hub account"
+}
+
+// recordCall writes the Operator's row for one Hub-started call: who, the call, the item and "from the Hub". A call from this computer writes none here.
+func (lh *LiveHandler) recordCall(r *http.Request, who hubCall, call, item string) error {
+	if !who.hub {
+		return nil
+	}
+	if lh.activity == nil {
+		return errNoRecorder
+	}
+	m := board.ActivityMeta{Actor: who.actor, Source: "hub", Title: call, Note: call + ", from the Hub"}
+	return lh.activity(context.WithoutCancel(r.Context()), m, board.ActLiveCall, "link", item, "", "")
+}
+
+// recordFirst writes the row BEFORE a call that widens a link and refuses the call when it cannot be written: nothing goes live from the Hub with no row (Security's rule for a Hub switch-on, kept here).
+func (lh *LiveHandler) recordFirst(w http.ResponseWriter, r *http.Request, who hubCall, call, item string) bool {
+	if err := lh.recordCall(r, who, call, item); err != nil {
+		slog.Warn("[live] could not record a call from the Hub", "call", call, "error", err)
+		liveErr(w, http.StatusInternalServerError, "internal")
+		return false
+	}
+	return true
+}
+
+// recordAfter writes the row after a call that narrows (pause, stop): a failed row is logged and never undoes or delays it.
+func (lh *LiveHandler) recordAfter(r *http.Request, who hubCall, call, item string) {
+	if err := lh.recordCall(r, who, call, item); err != nil {
+		slog.Warn("[live] could not record a call from the Hub", "call", call, "error", err)
+	}
+}
+
+// hubAnswer is what a call through the Hub gets back: the link, its state and its end. No views, agents, viewers, address or Hub link.
+type hubAnswer struct {
+	ID           string     `json:"id"`
+	State        live.State `json:"state"`
+	PausedReason string     `json:"paused_reason,omitempty"`
+	Audience     string     `json:"audience"`
+	ExpiresAt    int64      `json:"expires_at,omitempty"` // unix seconds, 0 when the link has no end
+}
+
+func answerOf(l live.Link) hubAnswer {
+	a := hubAnswer{ID: l.ID, State: l.State, PausedReason: l.PausedReason, Audience: audienceWord(l.Views.Audience)}
+	if !l.ExpiresAt.IsZero() {
+		a.ExpiresAt = l.ExpiresAt.Unix()
+	}
+	return a
+}
+
+// answer writes the reply of a call: the whole link view for a person here, the closed answer through the Hub.
+func (lh *LiveHandler) answer(w http.ResponseWriter, r *http.Request, m *live.Manager, who hubCall, l live.Link, vc *viewerCount) {
+	if who.hub {
+		routekit.WriteJSON(w, http.StatusOK, answerOf(l))
+		return
+	}
+	v := lh.view(r.Context(), m, l)
+	if vc != nil {
+		v.Viewers = vc
+	}
+	routekit.WriteJSON(w, http.StatusOK, v)
+}
+
+// createFromHub: POST /api/live/links through the Hub {team, agent_key}. It makes a link for ONE agent on a new Hub link, through the Hub link the call came through (the stamp), marked as started from the Hub by the
+// stamped account. The body has no hub_link and no via: a field that is not in it is refused.
+func (lh *LiveHandler) createFromHub(w http.ResponseWriter, r *http.Request) {
+	m, who, ok := lh.guardCall(w, r, callGuard{widen: true}, "")
+	if !ok {
+		return
+	}
+	var body struct {
+		Team     string `json:"team"`
+		AgentKey string `json:"agent_key"`
+	}
+	if err := routekit.DecodeJSONStrict(r, &body); err != nil || strings.TrimSpace(body.AgentKey) == "" {
+		liveErr(w, http.StatusBadRequest, "bad_views")
+		return
+	}
+	if subs, err := lh.bs.ListAllSubscribers(r.Context(), body.Team); err != nil || len(subs) == 0 {
+		liveErr(w, http.StatusBadRequest, "bad_views")
+		return
+	}
+	if who.via == "" || !lh.linkActive(who.via) {
+		liveErr(w, http.StatusBadRequest, "bad_via")
+		return
+	}
+	if lh.linkCreator == nil {
+		createFail(w, live.ErrCreateUnavailable)
+		return
+	}
+	if !lh.recordFirst(w, r, who, "create", body.AgentKey) {
+		return
+	}
+	l, err := m.CreateScopedNewFromHub(r.Context(), body.Team, who.label, who.via, body.AgentKey, func(ctx context.Context, request string) (string, error) {
+		ctx, cancel := context.WithTimeout(ctx, hubTimeout)
+		defer cancel()
+		return lh.linkCreator.CreateLink(ctx, who.via, body.Team, request)
+	})
+	if err != nil {
+		createFail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{"id": l.ID})
+}
+
+// RenewLink: POST /api/live/links/{id}/renew {"add":seconds}: move the end of a live link later (never past 30 days from now). Through the Hub it is the paired owner's, with the switch on, on a link started from
+// the Hub. It never lifts the chat re-confirm or the idle pause.
+func (lh *LiveHandler) RenewLink(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	m, who, ok := lh.guardCall(w, r, callGuard{widen: true}, id)
+	if !ok {
+		return
+	}
+	var body struct {
+		Add int `json:"add"`
+	}
+	if err := routekit.DecodeJSONStrict(r, &body); err != nil && !errors.Is(err, io.EOF) {
+		liveErr(w, http.StatusBadRequest, "bad_views")
+		return
+	}
+	if who.hub && !lh.hubPublicOK(w, m, id, who) {
+		return
+	}
+	if !lh.recordFirst(w, r, who, "renew", id) {
+		return
+	}
+	l, err := m.Renew(id, body.Add)
+	if err != nil {
+		liveFail(w, err)
+		return
+	}
+	lh.answer(w, r, m, who, l, nil)
+}
+
+// hubPublicOK refuses a call through the Hub on a public link while "Allow public links" is off. (The manager refuses a go live, resume or renew of one too; this gives the typed word before anything is recorded.)
+func (lh *LiveHandler) hubPublicOK(w http.ResponseWriter, m *live.Manager, id string, who hubCall) bool {
+	l, err := m.Get(id)
+	if err == nil && l.Public() && !who.sw.Public {
+		liveErr(w, http.StatusForbidden, "public_off")
+		return false
+	}
+	return true
+}
+
+// stopCaller is the Hub account behind a Stop that guardStop let through (the owner, checked there): for the row of the Operator's record.
+func (lh *LiveHandler) stopCaller(r *http.Request) settingsCaller {
+	idn := routekit.HubOwnerRequest(r)
+	return settingsCaller{hub: true, label: hubLabelOf(idn), actor: hubActor(idn)}
+}

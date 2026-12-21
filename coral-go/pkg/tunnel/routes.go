@@ -308,7 +308,7 @@ var routeTable = cat(
 	// handler runs) and Interact for the writes, as a comment is. Their send to an agent is its own, later route (Launch).
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/artifacts/{hex64}/review-drafts", "/api/review-drafts/counts")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/artifacts/{hex64}/review-drafts")),
-	// Coral Live (#25887): the one Live action a phone may take, Stop (Security's condition 2 on #25883). The owner's alone; go live, pause, confirm, resume, the views and the viewer names stay on this computer.
+	// Coral Live (#25887): Stop (Security's condition 2 on #25883). The owner's alone. Reconfirm and the viewer names stay on this computer; the other calls are the rows below (v2.2.0).
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/live/links/{id}/stop")),
 	// the phone's list of which one-agent links it can Stop (#25896): id, team, agent_key and state only; the full link list stays on this computer.
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/live/links/stop-targets")),
@@ -316,6 +316,12 @@ var routeTable = cat(
 	// starts no link, and the first public link waits after a Hub switch-on, here, on this computer's clock.
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/live/settings")),
 	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/live/settings")),
+	// Coral Live from the Hub (v2.2.0, #28291): the paired owner starts and runs a one-agent link. Create, views, pause at Interact; go live, resume and renew (they widen or lengthen) at Launch. The OWNER's alone, and the
+	// handler asks for the owner stamp again, for the switch (allow_live_from_hub) and, for the calls that widen, that the link was started from the Hub. Reconfirm and the viewer names stay on this computer.
+	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/live/links", "/api/live/links/{id}/pause")),
+	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/live/links/{id}/views")),
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/live/links/{id}/preview")),
+	owner(OwnerRefuse, rules(http.MethodPost, TierLaunch, "/api/live/links/{id}/go-live", "/api/live/links/{id}/resume", "/api/live/links/{id}/renew")),
 	owner(OwnerRefuse, rules(http.MethodPatch, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),
 	owner(OwnerRefuse, rules(http.MethodDelete, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),
 	// Send comments (#21194): hands the owner's own words (redacted, quoted as data) to an agent as ONE message, so it is agent input: Launch, as a comment's send is, and the OWNER's alone.

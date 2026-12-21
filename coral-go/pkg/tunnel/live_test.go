@@ -99,6 +99,7 @@ func TestTheLiveKindIsTheOnlyNewConnectorOpenedKindAndTheCapsAreClosed(t *testin
 	assert.Equal(t, 64<<10, k.pathCap(LiveFramePath))
 	assert.Equal(t, 256, k.pathCap(LivePausedPath))
 	assert.Equal(t, 256, k.pathCap(LiveConfirmPath))
+	assert.Equal(t, 256, k.pathCap(LiveStoppedPath), "the stopped message (v2.2.0): link, reason, at; 256 bytes at most")
 	assert.Equal(t, 0, k.pathCap("/live/v1/anything"))
 }
 
@@ -186,4 +187,28 @@ func TestALiveHeaderWithAHubStampedFieldIsClosedUnanswered(t *testing.T) {
 		assert.Error(t, send(hdr), "%s: closed without an answer", name)
 	}
 	assert.Equal(t, before, calls.Load(), "OnLive never ran for them")
+}
+
+// The stopped message (v2.2.0, #28291, Security's condition 6): its path is one of the closed set, its cap is 256 bytes and enforced before anything is sent, and no other stopped-shaped path is open.
+func TestTheStoppedPathIsClosedAndCapped(t *testing.T) {
+	assert.Equal(t, "/live/v1/stopped", LiveStoppedPath)
+	assert.Equal(t, 256, liveCap(LiveStoppedPath))
+	for _, p := range []string{"/live/v1/stopped/", "/live/v1/stopped/x", "/live/v1/Stopped", "/live/v1/stop", "/live/v1/links/stopped", "/live/v2/stopped"} {
+		assert.Equal(t, 0, liveCap(p), "no other path is open: "+p)
+	}
+	calls := 0
+	h := liveHub(t, []string{CapabilityLive}, func(context.Context, *Session, LiveRequest) RelayResponse {
+		calls++
+		return RelayResponse{Status: 200, Body: []byte(`{"ok":true}`)}
+	})
+	_, cs := connect(t, h, noopLocal(), nil)
+	_, err := cs.Live(context.Background(), LiveStoppedPath, make([]byte, LiveMaxStopped+1))
+	require.Error(t, err, "a body over the cap is refused on this side")
+	_, err = cs.Live(context.Background(), "/live/v1/stopped/x", []byte(`{}`))
+	require.Error(t, err, "an unknown path is refused on this side")
+	assert.Equal(t, 0, calls, "nothing was sent")
+	r, err := cs.Live(context.Background(), LiveStoppedPath, []byte(`{"link":"x","reason":"owner","at":1}`))
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, r.Status)
+	assert.Equal(t, 1, calls)
 }

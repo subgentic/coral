@@ -119,6 +119,7 @@ const (
 	ActWorktreeKept   = "worktree_kept" // an archive asked for the worker's own worktree to go and it was kept (#21468); the item is the agent, the note says why, the asker is the agent that archived it
 	ActLinkKeyMake    = "link_key_make" // a request key for a self-hosted Hub was made at this computer (#20959); the item is the key id, the title its name, the note who made it, never the key
 	ActLinkKeyRevoke  = "link_key_revoke"
+	ActLiveCall       = "live_call"      // a Coral Live link was created, taken live, resumed, renewed, paused or stopped from the Hub by the paired owner (v2.2.0, #28291); the item is the link (or the agent for a create), the note says which call
 	ActLiveSwitch     = "live_switch"    // a Coral Live switch (allow_live_from_hub, allow_public) was turned on or off, here or from the Hub (v2.2.0, #28289); the item is the switch, the note says old to new and who
 	ActSettingChange  = "setting_change" // the Operator saved settings (#16972); the note names the settings, never their values
 )

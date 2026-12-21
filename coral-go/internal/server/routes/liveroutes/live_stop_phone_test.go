@@ -30,15 +30,14 @@ func asHub(role, user string) func(*http.Request) {
 	}
 }
 
-func TestStopIsTheOneLiveActionAPhoneMayTake(t *testing.T) {
+func TestStopIsTheOneLiveActionAPhoneMayTakeWithTheSwitchOff(t *testing.T) {
 	assert.Equal(t, tunnel.TierInteract, tunnel.Classify("POST", "/api/live/links/L/stop", ""))
 	_, mode := tunnel.OwnerRoute("POST", "/api/live/links/L/stop")
 	assert.Equal(t, tunnel.OwnerRefuse, mode, "the owner's alone")
 	for _, c := range liveRoutes() {
-		if c.path == "/api/live/links/L/stop" {
-			continue
+		if (c.method == "GET" && c.path == "/api/live/links") || strings.HasSuffix(c.path, "/reconfirm") {
+			assert.Equal(t, tunnel.TierNever, tunnel.Classify(c.method, c.path, ""), "the list and the reconfirm stay on this computer: "+c.method+" "+c.path)
 		}
-		assert.Equal(t, tunnel.TierNever, tunnel.Classify(c.method, c.path, ""), "every other Live action stays on this computer: "+c.method+" "+c.path)
 	}
 }
 
@@ -85,15 +84,21 @@ func TestTheOwnersPhoneCanStopALinkAndNobodyElseCan(t *testing.T) {
 	assert.Equal(t, "stopped", out["outcome"])
 	assert.Len(t, out, 1, "the Hub gets only the outcome")
 
-	// every other Live action is still refused to the owner's phone
+	// the list and the reconfirm are still refused to the owner's phone; every Live call that widens a link is refused while "Allow Live from the Hub" is off (here nothing turned it on)
 	for _, c := range liveRoutes() {
-		if c.path == "/api/live/links/L/stop" {
-			continue
-		}
 		c.id = stop.id
+		want := ""
+		switch {
+		case c.path == "/api/live/links/L/stop" || c.path == "/api/live/links/L/pause":
+			continue // narrowing: allowed with the switch off
+		case (c.method == "GET" && c.path == "/api/live/links") || strings.HasSuffix(c.path, "/reconfirm"):
+			want = "operator_only"
+		default:
+			want = "live_from_hub_off"
+		}
 		code, out = c.do(lh, "", asHub("owner", phoneOwner))
 		assert.Equal(t, http.StatusForbidden, code, c.method+" "+c.path)
-		assert.Equal(t, "operator_only", out["error"], c.method+" "+c.path)
+		assert.Equal(t, want, out["error"], c.method+" "+c.path)
 	}
 	// on this computer Stop still works as before
 	code, _ = stop.do(lh, "", livePerson)

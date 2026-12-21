@@ -22,6 +22,8 @@ const (
 	LiveFramePath   = "/live/v1/frame"
 	LiveConfirmPath = "/live/v1/confirm"
 	LivePausedPath  = "/live/v1/paused"
+	// The computer tells the Hub it ended a link (v2.2.0, #28291): {"link","reason","at"}, reason one of owner, switch_off, expired, restart. One message per link; it says nothing else about the link.
+	LiveStoppedPath = "/live/v1/stopped"
 	// The named viewers of a one-agent link live on the Hub (task #25883): list them, add one, remove one. The Hub answers with a closed JSON shape (live.DecodeViewers); a request body is at most LiveMaxViewers.
 	LiveViewersPath       = "/live/v1/viewers"
 	LiveViewersAddPath    = "/live/v1/viewers/add"
@@ -34,6 +36,7 @@ const (
 	LiveMaxFrame   = 64 << 10
 	LiveMaxConfirm = 256
 	LiveMaxPaused  = 256
+	LiveMaxStopped = 256
 	LiveMaxReply   = 1 << 10
 	LiveMaxViewers = 512
 	LiveMaxCreate  = 1 << 10
@@ -49,6 +52,8 @@ func liveCap(path string) int {
 		return LiveMaxConfirm
 	case LivePausedPath:
 		return LiveMaxPaused
+	case LiveStoppedPath:
+		return LiveMaxStopped
 	case LiveViewersPath, LiveViewersAddPath, LiveViewersRemovePath:
 		return LiveMaxViewers
 	case LiveLinksCreatePath, LiveLinksStopPath:

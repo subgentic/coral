@@ -845,6 +845,7 @@ b POST /api/live/links/{id}/go-live
 b POST /api/live/links/{id}/reconfirm
 b POST /api/live/links/{id}/pause
 b POST /api/live/links/{id}/resume
+b POST /api/live/links/{id}/renew
 b POST /api/live/links/{id}/stop
 b GET /api/live/links/{id}/viewers
 b POST /api/live/links/{id}/viewers

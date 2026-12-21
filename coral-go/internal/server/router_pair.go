@@ -18,7 +18,13 @@ var pairRecordedRoutes = routes.PairRecorded{
 	"PUT /api/custom-models":            true,
 	"PUT /api/custom-modes":             true,
 	"PUT /api/live/settings":            true, // a Hub person turns a Live switch on or off (#28289); the row keeps the stamp, never the body
-	"POST /api/live/links/{id}/stop":    true, // a phone's Stop of a Live link (#25887); the row keeps the stamp, never the link id
+	"POST /api/live/links/{id}/stop":    true,
+	"POST /api/live/links":              true, // the paired owner starts a one-agent link from the Hub (#28291); the row keeps the stamp, never the body
+	"PUT /api/live/links/{id}/views":    true,
+	"POST /api/live/links/{id}/go-live": true,
+	"POST /api/live/links/{id}/pause":   true,
+	"POST /api/live/links/{id}/resume":  true,
+	"POST /api/live/links/{id}/renew":   true, // a phone's Stop of a Live link (#25887); the row keeps the stamp, never the link id
 
 	// Batch 2 (#20369): artifacts, Dropbox, the upload, saved messages and pinned folders.
 	"DELETE /api/artifacts/{id}":                      true,

@@ -49,6 +49,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/live/links/{id}/reconfirm":            "re-confirm a Coral Live link",
 	"POST /api/live/links/{id}/pause":                "pause a Coral Live link",
 	"POST /api/live/links/{id}/resume":               "resume a Coral Live link",
+	"POST /api/live/links/{id}/renew":                "move the end of a Coral Live link later",
 	"POST /api/live/links/{id}/stop":                 "stop a Coral Live link",
 	"GET /api/live/links/{id}/viewers":               "read who can watch a Coral Live link",
 	"POST /api/live/links/{id}/viewers":              "name a person who can watch a Coral Live link",

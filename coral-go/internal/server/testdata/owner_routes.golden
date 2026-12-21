@@ -62,6 +62,7 @@ GET /api/device-keys/list launch owner-only
 GET /api/goals view owner-sees
 GET /api/launch-disclosure view owner-only
 GET /api/live/links/stop-targets view owner-only
+GET /api/live/links/{id}/preview view owner-only
 GET /api/live/settings view owner-only
 GET /api/merges view owner-only
 GET /api/merges/queues view owner-only
@@ -160,6 +161,11 @@ POST /api/dropbox/prepare interact owner-only-hub
 POST /api/dropbox/push interact owner-only-hub
 POST /api/dropbox/shared interact owner-only-hub
 POST /api/hub-auto-accept launch owner-only-hub
+POST /api/live/links interact owner-only
+POST /api/live/links/{id}/go-live launch owner-only
+POST /api/live/links/{id}/pause interact owner-only
+POST /api/live/links/{id}/renew launch owner-only
+POST /api/live/links/{id}/resume launch owner-only
 POST /api/live/links/{id}/stop interact owner-only
 POST /api/saved interact owner-only
 POST /api/scheduled/runs/{runID}/seen interact owner-sees
@@ -193,6 +199,7 @@ PUT /api/board/{project}/tasks/{taskID}/goal interact owner-sees
 PUT /api/board/{project}/working-mode interact owner-sees
 PUT /api/custom-models launch owner-only
 PUT /api/custom-modes launch owner-only
+PUT /api/live/links/{id}/views interact owner-only
 PUT /api/live/settings interact owner-only
 PUT /api/teams/detail/{name}/daily-knowledge interact owner-only
 PUT /api/teams/detail/{name}/daily-knowledge/auto-apply interact owner-only

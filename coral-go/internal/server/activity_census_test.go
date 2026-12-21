@@ -184,6 +184,7 @@ var activityNotAnInboxAction = map[string]string{
 	"POST /api/live/links/{id}/go-live":                                    "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"POST /api/live/links/{id}/reconfirm":                                  "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"POST /api/live/links/{id}/pause":                                      "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
+	"POST /api/live/links/{id}/renew":                                      "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"POST /api/live/links/{id}/resume":                                     "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"POST /api/live/links/{id}/stop":                                       "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"POST /api/live/links/{id}/viewers":                                    "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",

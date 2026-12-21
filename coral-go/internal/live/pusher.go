@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 )
@@ -19,6 +20,8 @@ const (
 	minFrameGap    = 2 * time.Second  // the Hub's rate: at most one push per 2 s per link
 	keepAlive      = 60 * time.Second // an unchanged picture is sent again so the Hub does not read silence (7 days of it pauses a link)
 	messageRetry   = 10 * time.Minute // a confirm or paused message is retried with backoff for this long
+	stoppedRetry   = time.Hour        // a stopped message is retried for this long (a Hub out of reach when the stop was made learns of it when the stream is back), and at most maxTries times
+	maxTries       = 100
 	maxFrameBytes  = 64 << 10
 	maxSmallBytes  = 256
 	maxBackoff     = time.Minute
@@ -70,6 +73,7 @@ type outMsg struct {
 	next     time.Time
 	deadline time.Time
 	backoff  time.Duration
+	tries    int
 }
 
 // NewPusher makes a pusher for m that sends through send.
@@ -87,6 +91,12 @@ type confirmBody struct {
 type pausedBody struct {
 	Link   string `json:"link"`
 	Reason string `json:"reason"`
+}
+
+type stoppedBody struct {
+	Link   string `json:"link"`
+	Reason string `json:"reason"`
+	At     int64  `json:"at"`
 }
 
 type frameBody struct {
@@ -110,6 +120,12 @@ func encode(msg Message) (path string, body []byte, ok bool) {
 		}
 		path = PathPaused
 		body, err = json.Marshal(pausedBody{Link: msg.HubLink, Reason: msg.Reason})
+	case "stopped":
+		if (msg.Reason != ReasonOwner && msg.Reason != StopSwitchOff && msg.Reason != StopExpired && msg.Reason != ReasonRestart) || msg.At <= 0 {
+			return "", nil, false
+		}
+		path = PathStopped
+		body, err = json.Marshal(stoppedBody{Link: msg.HubLink, Reason: msg.Reason, At: msg.At})
 	default:
 		return "", nil, false
 	}
@@ -142,7 +158,11 @@ func (p *Pusher) queue(now time.Time, msgs []Message) {
 				kept = append(kept, o)
 			}
 		}
-		p.out = append(kept, &outMsg{hub: msg.HubLink, via: msg.Via, path: path, body: body, next: now, deadline: now.Add(messageRetry), backoff: time.Second})
+		retry := messageRetry
+		if path == PathStopped {
+			retry = stoppedRetry
+		}
+		p.out = append(kept, &outMsg{hub: msg.HubLink, via: msg.Via, path: path, body: body, next: now, deadline: now.Add(retry), backoff: time.Second})
 		if msg.Kind == "confirm" && msg.Person { // only a person's act lets a blocked link push again, not the confirm Tick sends when chat drops
 			*p.hubOf(msg.HubLink) = hubState{}
 		}
@@ -166,6 +186,8 @@ func (p *Pusher) Wipe() {
 	defer p.mu.Unlock()
 	p.st = map[string]*pushState{}
 }
+
+var errNotActive = errors.New("live: the Hub link is not active")
 
 func nextBackoff(b time.Duration) time.Duration {
 	if b *= 2; b > maxBackoff {
@@ -208,12 +230,18 @@ func (p *Pusher) flush(ctx context.Context, now time.Time) {
 			kept = append(kept, o)
 			continue
 		}
-		raw, err := p.send(ctx, o.via, o.path, o.body)
+		var raw []byte
+		var err error
+		if o.path == PathStopped && (p.m.cfg.LinkActive == nil || !p.m.cfg.LinkActive(o.via)) {
+			err = errNotActive // only through an active Hub link of this computer, the one the link was made on: kept for its retry window, never sent another way
+		} else {
+			raw, err = p.send(ctx, o.via, o.path, o.body)
+		}
 		if err != nil {
 			p.Counts.TransportErr++
 			o.backoff = nextBackoff(o.backoff)
 			o.next = now.Add(o.backoff)
-			if o.next.Before(o.deadline) {
+			if o.tries++; o.next.Before(o.deadline) && o.tries < maxTries {
 				kept = append(kept, o)
 			}
 			continue
@@ -223,7 +251,9 @@ func (p *Pusher) flush(ctx context.Context, now time.Time) {
 		switch {
 		case err != nil:
 			p.Counts.Protocol++
-			p.hubOf(o.hub).blocked = true
+			if o.path != PathStopped { // a stopped message that gets an odd answer is counted and dropped: it never blocks another link's frames
+				p.hubOf(o.hub).blocked = true
+			}
 		case r.NotLive:
 			p.hubOf(o.hub).notLive = true
 		case r.BadFrame:
