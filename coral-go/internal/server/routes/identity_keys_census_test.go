@@ -65,6 +65,8 @@ var notIdentityFields = map[string]string{
 	"job_type":           "what a scheduled job runs",
 	"by":                 "a counter label",
 	"target_release":     "a release name (#25154)",
+	// Per-team boolean toggle, not a participant identity (#28366).
+	"auto_wake_on_assign": "OrchestratorGrant (#28366): per-team boolean toggle for waking a sleeping assignee on task assign, never a participant identity",
 }
 
 func TestEveryDecodedIdentityFieldIsCanonicalised(t *testing.T) {
