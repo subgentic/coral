@@ -140,12 +140,14 @@ func (h *BoardHandler) WaitingOnAgent(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "could not read the boards")
 		return
 	}
+	activeProjects := make(map[string]bool, len(projects))
 	var cands []waitingCand
 	var answers []answeredCand
 	for _, p := range projects {
 		if p.Archived {
 			continue // a team that is put away is not waited on (#21850)
 		}
+		activeProjects[p.Project] = true
 		got, err := h.bs.AnsweredAsksOf(ctx, p.Project, board.OperatorName, now, waitingOnAgentMax)
 		if err != nil {
 			continue
@@ -162,6 +164,9 @@ func (h *BoardHandler) WaitingOnAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for i, c := range comments {
+			if c.Board != "" && !activeProjects[c.Board] {
+				continue // a team that was deleted or put away is not waited on (#21850, #28453)
+			}
 			cands = append(cands, waitingCand{at: c.Since, comment: i + 1})
 		}
 	}
