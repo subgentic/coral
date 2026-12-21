@@ -25,7 +25,7 @@ and goes to the first member that frees up. Every board has the built-in Team po
 
   pool set <name> [--template WORKER | --no-template] [--auto-launch on|off]
                                            the approved worker (coral-board worker list) Coral may start for a task that waits here with no free member,
-                                           and the switch for that (off until turned on; it needs a template). The order for a waiting task: a free member;
+                                           and the switch for that (off until the Operator turns it on; it needs a template; changing the template turns it off). The order for a waiting task: a free member;
                                            else a sleeping member of the pool is woken; else, with auto-launch on, a worker is started from the template and
                                            joins the pool. A pool may hold any number of agents. Waking and starting count toward the board's hourly limit and
                                            need the Operator's switch "the orchestrator may wake, sleep, stop and start agents"; with it off, or the limit

@@ -146,7 +146,7 @@ func (h *BoardHandler) sayPoolWaits(ctx context.Context, project string, w board
 	}
 }
 
-// SetPoolLaunch: PUT /api/board/{project}/pools/{poolID}/launch {"template": "...", "auto_launch": true}: the pool's template ("" takes it off) and its auto-launch switch (off unless turned on). Either may be left out.
+// SetPoolLaunch: PUT /api/board/{project}/pools/{poolID}/launch {"template": "...", "auto_launch": true}: the pool's template ("" takes it off) and its auto-launch switch (off unless turned on, and only the Operator turns it on). Either may be left out; a changed template turns the switch off unless the same request, a person's, turns it on.
 func (h *BoardHandler) SetPoolLaunch(w http.ResponseWriter, r *http.Request) {
 	project := urlParam(r, "project")
 	if !poolAdmin(h, w, r, project, "set what a pool launches") {
@@ -162,6 +162,11 @@ func (h *BoardHandler) SetPoolLaunch(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decodeJSONStrict(r, &in); err != nil {
 		errBadRequest(w, `invalid JSON: {"template": "...", "auto_launch": true}`)
+		return
+	}
+	// Turning launching ON is a person's alone (Security's MUST on Pools 4): a launch from a pool is made by Coral with the template's full setup, not capped by any agent's rights as an agent's own worker launch is, so the
+	// Orchestrator may set the template and turn launching OFF, but only the Operator decides that Coral starts agents by itself.
+	if in.AutoLaunch != nil && *in.AutoLaunch && refuseNonOperator(w, r, "turn on auto-launch for a pool") {
 		return
 	}
 	if in.Template != nil {

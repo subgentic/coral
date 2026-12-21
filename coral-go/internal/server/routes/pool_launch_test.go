@@ -275,9 +275,29 @@ func TestOnlyTheOrchestratorOrOperatorSetsWhatAPoolLaunches(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, p.AutoLaunch, "the refused calls changed nothing")
 
-	assert.Equal(t, http.StatusOK, call(on, as("claude-orch")))
+	// Security's MUST: turning launching ON is a person's alone; the Orchestrator may set the template and turn it off
+	assert.Equal(t, http.StatusForbidden, call(on, as("claude-orch")), "the Orchestrator cannot turn launching on")
+	p, _ = h.bs.GetPool(t.Context(), "myproject", r.pool.ID)
+	assert.False(t, p.AutoLaunch)
+	person := func(r *http.Request) {
+		dashboardRequest(r)
+		*r = *r.WithContext(context.WithValue(r.Context(), callerKindKey{}, callerDashCookie)) // a person at the dashboard
+	}
+	assert.Equal(t, http.StatusOK, call(on, person), "the Operator turns it on")
 	p, _ = h.bs.GetPool(t.Context(), "myproject", r.pool.ID)
 	assert.True(t, p.AutoLaunch)
+
+	_, err = h.bs.SaveWorker(t.Context(), "myproject", "", board.Worker{Name: "Other", AgentType: "claude"}, false)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, call(`{"template":"Other"}`, as("claude-orch")), "the Orchestrator may pick another approved worker")
+	p, _ = h.bs.GetPool(t.Context(), "myproject", r.pool.ID)
+	assert.Equal(t, "Other", p.Template)
+	assert.False(t, p.AutoLaunch, "a changed template turns launching off: the Operator turned it on for the other worker")
+	assert.Equal(t, http.StatusOK, call(`{"template":"Helper","auto_launch":true}`, person), "the Operator sets both")
+	assert.Equal(t, http.StatusOK, call(`{"auto_launch":false}`, as("claude-orch")), "the Orchestrator may turn it off")
+	p, _ = h.bs.GetPool(t.Context(), "myproject", r.pool.ID)
+	assert.False(t, p.AutoLaunch)
+
 	assert.Equal(t, http.StatusBadRequest, call(`{"template":"Nobody"}`, as("claude-orch")), "a template is one of the team's workers")
 	assert.Equal(t, http.StatusOK, call(`{"template":""}`, as("claude-orch")))
 	p, _ = h.bs.GetPool(t.Context(), "myproject", r.pool.ID)
