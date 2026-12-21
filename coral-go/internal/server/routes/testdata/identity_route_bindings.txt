@@ -131,11 +131,11 @@ GET /api/board/{project}/working-mode/presets | board-claims
 GET /api/filesystem/is-git | token-session | operator-only
 GET /api/filesystem/list | token-session | operator-only
 GET /api/filesystem/trust-probe | token-session | operator-only
-GET /api/gdoc/status | token-session
+GET /api/gdoc/status | token-session | operator-only
 GET /api/goals | token-session | operator-only
 GET /api/launch-disclosure | token-session | operator-only
-GET /api/launch/check | token-session
-GET /api/launch/where | token-session
+GET /api/launch/check | token-session | operator-only
+GET /api/launch/where | token-session | operator-only
 GET /api/needs-you | token-session | operator-only
 GET /api/operator-asks | token-session | operator-only
 GET /api/reminders | token-session
@@ -157,7 +157,7 @@ GET /api/sessions/history/{sessionID}/resume-info | unbound
 GET /api/sessions/history/{sessionID}/tags | unbound
 GET /api/sessions/history/{sessionID}/tasks | unbound
 GET /api/sessions/live | token-session
-GET /api/sessions/live/team/{boardName}/sleep-status | unbound
+GET /api/sessions/live/team/{boardName}/sleep-status | unbound | operator-only
 GET /api/sessions/live/{name} | unbound
 GET /api/sessions/live/{name}/attachment/{ref} | unbound
 GET /api/sessions/live/{name}/background-jobs | unbound
@@ -197,8 +197,8 @@ GET /api/sessions/{sessionID}/resolve | token-session
 GET /api/sessions/{sessionID}/status | unbound
 GET /api/team-artifacts | token-session | operator-only
 GET /api/teams/detail/{name}/daily-knowledge | token-session | operator-only
-GET /api/token-usage/summary | token-session
-GET /api/token-usage/timeseries | token-session
+GET /api/token-usage/summary | token-session | operator-only
+GET /api/token-usage/timeseries | token-session | operator-only
 GET /api/token-usage/turns | token-session | operator-only
 GET /api/waiting-on-agent | token-session | operator-only
 PATCH /api/agent/tasks/{taskID} | token-bound
