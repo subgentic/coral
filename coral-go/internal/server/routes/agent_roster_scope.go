@@ -3,6 +3,8 @@ package routes
 import (
 	"encoding/json"
 	"reflect"
+
+	"github.com/subgentic/coral/internal/board"
 )
 
 // An agent's token sees the live roster: who is running, on which board, in what state. It does not see what other boards' agents are working
@@ -117,18 +119,18 @@ func scopeRowsForAgent(rows []map[string]any, ownerSessionID string) []map[strin
 // scopeTickForAgent is the shared /ws/coral tick as the agent's socket may see it: the same rows reduced as scopeRowsForAgent does, with the
 // serialized forms the connection diffs on recomputed for the reduced rows (the others keep theirs). The shared tick is never changed.
 func scopeTickForAgent(tick *wsTick, ownerSessionID string) *wsTick {
-	board := agentBoardOf(tick.sessions, ownerSessionID)
+	ownBoard := agentBoardOf(tick.sessions, ownerSessionID)
 	t := *tick
 	t.artifactsRev = map[string]uint64{}
-	if n, ok := tick.artifactsRev[board]; ok && board != "" {
-		t.artifactsRev[board] = n
+	if n, ok := tick.artifactsRev[ownBoard]; ok && ownBoard != "" {
+		t.artifactsRev[ownBoard] = n
 	}
 	b, _ := json.Marshal(t.artifactsRev)
 	t.artifactsJSON = string(b)
 	t.inboxRev, t.inboxJSON = nil, "" // the Operator's Needs you lists are not an agent's to watch (task #24634)
 	t.msgsRev = map[string]uint64{}   // its own board's message counter only (task #25540)
-	if n, ok := tick.msgsRev[board]; ok && board != "" {
-		t.msgsRev[board] = n
+	if n, ok := tick.msgsRev[ownBoard]; ok && ownBoard != "" {
+		t.msgsRev[ownBoard] = n
 	}
 	mb, _ := json.Marshal(t.msgsRev)
 	t.msgsJSON = string(mb)
@@ -140,7 +142,7 @@ func scopeTickForAgent(tick *wsTick, ownerSessionID string) *wsTick {
 			dropped[reflect.ValueOf(row).Pointer()] = true
 			continue
 		}
-		if agentMayReadRow(row, ownerSessionID, board) {
+		if agentMayReadRow(row, ownerSessionID, ownBoard) {
 			if cp := withoutPersonText(row); reflect.ValueOf(cp).Pointer() != reflect.ValueOf(row).Pointer() {
 				copies[reflect.ValueOf(row).Pointer()] = cp // its serialized form is recomputed below: the words are in the shared one
 				t.sessions = append(t.sessions, cp)
@@ -154,8 +156,25 @@ func scopeTickForAgent(tick *wsTick, ownerSessionID string) *wsTick {
 		t.sessions = append(t.sessions, cp)
 	}
 	t.servers, t.hasRemotes, t.serversJSON = nil, false, "" // nor the list of the remote servers
-	t.goalScope = ownBoardGoalScope(board)
-	t.goalEvents = ownBoardGoalEvents(tick.goalEvents, board) // the goal events of its own board only (#7355); the brief it gets is the ids-and-counts one every connection has
+	// Operator one-shot task runs are never sent on an agent's socket.
+	t.activeRuns = []map[string]any{}
+	t.runsJSON = "[]"
+	// Goals brief is scoped to the agent's own board only (never leak other boards' goal counts/seqs).
+	t.goals = nil
+	t.goalsJSON = ""
+	t.goalsOpen = 0
+	t.goalsSeq = 0
+	if ownBoard != "" {
+		if g, ok := tick.goals[ownBoard]; ok {
+			t.goals = map[string]board.GoalsBrief{ownBoard: g}
+			gb, _ := json.Marshal(t.goals)
+			t.goalsJSON = string(gb)
+			t.goalsOpen = g.Open
+			t.goalsSeq = g.Seq
+		}
+	}
+	t.goalScope = ownBoardGoalScope(ownBoard)
+	t.goalEvents = ownBoardGoalEvents(tick.goalEvents, ownBoard) // the goal events of its own board only (#7355)
 	t.current = make(map[string]string, len(tick.current))
 	t.byKey = make(map[string]map[string]any, len(tick.byKey))
 	for key, s := range tick.byKey {
