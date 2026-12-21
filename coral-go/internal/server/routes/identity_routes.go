@@ -418,6 +418,12 @@ var operatorOnlyRoutes = map[string]string{
 	"PUT /api/auth/hub-origins":         "change the Coral Hub sign-in addresses",
 	"DELETE /api/board/{project}":       "delete a board",
 	"PATCH /api/board/{project}":        "rename a board",
+	// Cross-team knowledge distillation spawns an agent CLI per member and reads other teams' metadata/knowledge: Operator-only.
+	"POST /api/teams/detail/{name}/distill-knowledge": "distill a team's knowledge",
+	"GET /api/teams/detail/{name}/distill-knowledge":  "read a team's knowledge distillation status",
+	"GET /api/teams/detail/{name}/daily-knowledge":    "read a team's daily knowledge state",
+	"GET /api/teams/all":                              "list every team and its configuration",
+	"GET /api/teams/detail/{name}":                    "read a team's member configuration",
 	// #3583 (Security's sweep item 4): a team import reads files from a folder the request names.
 	"POST /api/teams/import": "import a team from a folder",
 	// #3685 (Security's #3670 follow-up): the hub's server registry (each entry holds a remote

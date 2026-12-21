@@ -293,11 +293,11 @@ c GET /api/tasks/active
 c GET /api/tasks/runs
 c GET /api/tasks/runs/{runID}
 b GET /api/team-artifacts
-c GET /api/teams/all
-c GET /api/teams/detail/{name}
+b GET /api/teams/all
+b GET /api/teams/detail/{name}
 c GET /api/teams/detail/{name}/availability
-c GET /api/teams/detail/{name}/daily-knowledge
-c GET /api/teams/detail/{name}/distill-knowledge
+b GET /api/teams/detail/{name}/daily-knowledge
+b GET /api/teams/detail/{name}/distill-knowledge
 b GET /api/teams/detail/{name}/knowledge
 b GET /api/teams/detail/{name}/knowledge/{agentName}
 c GET /api/teams/generate/{jobId}
@@ -581,7 +581,7 @@ b POST /api/tasks/run
 b POST /api/tasks/runs/{runID}/kill
 b POST /api/teams/detail/{name}/daily-knowledge/accept
 b POST /api/teams/detail/{name}/daily-knowledge/revert
-c POST /api/teams/detail/{name}/distill-knowledge
+b POST /api/teams/detail/{name}/distill-knowledge
 b POST /api/teams/detail/{name}/knowledge
 b POST /api/teams/detail/{name}/resurrect
 b POST /api/teams/generate
