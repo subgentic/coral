@@ -242,3 +242,32 @@ func TestWaitingOnAgentSaysTheVersionTheCommentWasMadeOn(t *testing.T) {
 	require.NotNil(t, art, "the file is named: %v", items[0])
 	assert.EqualValues(t, 2, art["version"])
 }
+
+// #28453: comments sent on a deleted or archived board must not linger in Waiting on an agent;
+// standalone comments (empty Board) and active-board comments remain listed.
+func TestWaitingOnAgentSkipsCommentsFromDeletedOrArchivedBoards(t *testing.T) {
+	h, bs := operatorAsksRig(t)
+	ctx := context.Background()
+	for _, proj := range []string{"active-team", "archived-team", "deleted-team"} {
+		_, err := bs.Subscribe(ctx, proj, "Dev", "Backend Dev", "", nil, "all")
+		require.NoError(t, err)
+	}
+	require.NoError(t, bs.SetBoardArchived(ctx, "archived-team", true))
+	require.NoError(t, bs.DeleteProject(ctx, "deleted-team"))
+
+	now := time.Now().UTC()
+	h.SetWaitingComments(func(context.Context) ([]store.WaitingComment, error) {
+		return []store.WaitingComment{
+			{CommentID: 1, RootID: 1, ArtifactID: strings.Repeat("1", 64), Board: "active-team", AgentName: "Dev", Body: "active", Since: now.Add(-4 * time.Hour)},
+			{CommentID: 2, RootID: 2, ArtifactID: strings.Repeat("2", 64), Board: "archived-team", AgentName: "Dev", Body: "archived", Since: now.Add(-3 * time.Hour)},
+			{CommentID: 3, RootID: 3, ArtifactID: strings.Repeat("3", 64), Board: "deleted-team", AgentName: "Dev", Body: "deleted", Since: now.Add(-2 * time.Hour)},
+			{CommentID: 4, RootID: 4, ArtifactID: strings.Repeat("4", 64), Board: "", AgentName: "Dev", Body: "standalone", Since: now.Add(-1 * time.Hour)},
+		}, nil
+	})
+
+	code, items := readWaiting(t, h, true)
+	require.Equal(t, http.StatusOK, code)
+	require.Len(t, items, 2, "deleted and archived board comments are excluded while active and standalone comments stay")
+	assert.Equal(t, "cmt-1", items[0]["id"])
+	assert.Equal(t, "cmt-4", items[1]["id"])
+}
