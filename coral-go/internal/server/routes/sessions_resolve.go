@@ -315,6 +315,11 @@ func (h *SessionsHandler) ResolveByPIDs(w http.ResponseWriter, r *http.Request) 
 	if err == nil {
 		ls = h.verifiedSessionForPIDs(r.Context(), pids, rows)
 	}
+	if ls != nil {
+		if owner, isAgent := VerifiedSession(r.Context()); isAgent && ls.SessionID != owner.SessionID {
+			ls = nil
+		}
+	}
 	if ls == nil {
 		errNotFound(w, "no matching session")
 		return

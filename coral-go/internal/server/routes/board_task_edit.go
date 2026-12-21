@@ -138,7 +138,7 @@ func (h *BoardHandler) allowTaskEdit(w http.ResponseWriter, r *http.Request, pro
 		errBadRequest(w, "use either remove_blocker (positive task ID) or clear_blockers, without other edits")
 		return false
 	}
-	if (e.AssignedTo != nil || removing) && !h.requireTaskPlanner(w, r, project, e.SubscriberID) {
+	if (e.AssignedTo != nil || removing || len(e.BlockedBy) > 0) && !h.requireTaskPlanner(w, r, project, e.SubscriberID) {
 		return false
 	}
 	// Task text is versioned; only a planner may change the requirements (#8951).
