@@ -66,10 +66,14 @@ func TestAnAgentCannotStartATypeThatNeverAsks(t *testing.T) {
 	assert.Equal(t, before, len(term.sentCommands()), "nothing started")
 
 	// the types that ask are unchanged for an agent
-	for _, typ := range []string{"claude", "codex", "agy"} {
+	for _, typ := range []string{"claude", "agy"} {
 		rec := launch(typ, asAgent)
 		assert.Equal(t, http.StatusOK, rec.Code, "%s: %s", typ, rec.Body.String())
 	}
+	// an agent is always on a team's board now, where a Codex with no mode is refused: it asks first and cannot reach Coral (#7552)
+	rec = launch("codex", asAgent)
+	assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), agentLaunchNeedsModeCode)
 	// the Operator can launch Pi
 	assert.Equal(t, http.StatusOK, launch("pi", same).Code, "the dashboard, command line or API key")
 
