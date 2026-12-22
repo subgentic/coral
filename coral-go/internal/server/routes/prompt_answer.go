@@ -1120,7 +1120,7 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "text is required for this option")
 		return
 	}
-	if screen.Multi && navigatesByArrows(body.AgentType) && body.N <= screen.boxes && isWriteIn(opt.Label) {
+	if screen.Multi && navigatesByArrows(body.AgentType) && isWriteIn(opt.Label) { // agy 1.6.2's Write-in has no box (n is past the boxes): without this it fell to the single-select path and pressed Enter on it (task #28649)
 		writeError(w, http.StatusConflict, "write_in_in_terminal", // its Write-in opens a field of the terminal's own: nothing is typed from here
 			"Write-in is typed in the terminal. Open the agent to answer it.")
 		return
