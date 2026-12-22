@@ -87,6 +87,7 @@ var allowedSenders = map[string]sender{
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.toggleMulti\tSendRawInput":                 {guardScreen, "human: ticks a box of a multi-select question (#5232)", "TestAnswerPrompt_MultiSelectToggleAndSubmit"},
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.submitMulti\tSendArrow":                    {guardScreen, "human: takes Submit of a multi-select question (#5232)", "TestAnswerPrompt_MultiSelectSubmitRefusals"},
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.submitMulti\tSendEnter":                    {guardScreen, "human: takes Submit of a multi-select question (once the arrows have selected it)", "TestAnswerPrompt_MultiSelectSubmitRefusals"},
+	"internal/server/routes/prompt_answer.go\tSessionsHandler.submitMultiByEnter\tSendEnter":             {guardScreen, "human: submits an agy multi-select question (Enter on a box row; it has no Submit row, #28649)", "TestAgyMultiSelectSubmitIsOneEnterOnABoxRow"},
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.confirmAnswer\tSendEnter":                  {guardScreen, "human: picks an option (the Enter a Codex menu needs once the digit has selected it, #4543)", "TestAnswerPrompt_CodexHookTrust"},
 	"internal/server/routes/sessions_input.go\tSessionsHandler.Send\tSendInput":                          {guardHuman, "human, else gated", ""},
 	"internal/server/routes/human_send.go\tSessionsHandler.deliverHumanSend\tSendInput":                  {guardHuman, "human: a person's message from Chat (#4587)", ""},
