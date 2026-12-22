@@ -74,7 +74,7 @@ const { framesJs } = require('./helpers/wait');
         await tap(DORCH);
         await waitFor(`!!T.state.currentSession && T.state.currentSession.name === 'Orchestrator'`, '1280: the first click opens the Orchestrator', 8000);
         await tap(DORCH); // the Operator's case: a click on the row that is already selected
-        await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`);
+        await ev(`(async () => { await ${framesJs(2)}; return true; })()`);
         d = await look(D, DORCH); await shot('orch-click-1280-task-2-second-click');
         check('1280 by task: the second click keeps the Orchestrator open', d.current === 'Orchestrator', JSON.stringify(d));
         heads('1280 by task, after a click on the selected row', d, ['On a task', 'No task', 'Sleeping']); plain('1280 by task, after a click on the selected row', d);
@@ -88,7 +88,7 @@ const { framesJs } = require('./helpers/wait');
         await tap(DORCH);
         await waitFor(`!!T.state.currentSession && T.state.currentSession.name === 'Orchestrator'`, '1280: the first click opens the Orchestrator', 8000);
         await tap(DORCH);
-        await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`);
+        await ev(`(async () => { await ${framesJs(2)}; return true; })()`);
         d = await look(D, DORCH); await shot('orch-click-1280-2-second-click');
         check('1280: a click on the selected row keeps it open and the workers listed', d.current === 'Orchestrator' && d.awake === 5, JSON.stringify(d)); plain('1280 after a click on the selected row', d);
         heads('1280 after a click on the selected row', d, ['Sleeping']);
