@@ -121,7 +121,7 @@ func TestAgentChatIsOffByDefaultAndOnlyAOneAgentLinkHasIt(t *testing.T) {
 	// a team link has none
 	m2, _, _ := agentChatMgr(t, nil)
 	m2.cfg.OneAgentOnly = false
-	tl, err := m2.CreateScoped(context.Background(), hubN(9), "team", "Operator", testVia, "")
+	tl, err := m2.CreateScoped(context.Background(), hubIDs(9), "team", "Operator", testVia, "")
 	require.NoError(t, err)
 	_, err = m2.SetViews(context.Background(), tl.ID, Views{AgentChat: true, PeriodDays: 7})
 	assert.ErrorIs(t, err, ErrBadViews, "a team link has no agent_chat")
@@ -300,4 +300,11 @@ func TestAPublicAgentChatNeedsNoCooldown(t *testing.T) {
 	sw.Public = true
 	_, err = m.GoLive(context.Background(), id, p.Hash, true)
 	assert.NoError(t, err, "and with it on, there is no wait")
+}
+
+func TestDebugSplitScan28595(t *testing.T) {
+	h := len(splitTok) / 2
+	for _, v := range []string{splitTok, "my key is " + splitTok + " noted", "token: " + splitTok + " and ends here", "my key is " + splitTok[:h] + splitTok[h:] + " noted"} {
+		t.Logf("DBG scan ok=%v for %q", scan(hubScan(), v), v)
+	}
 }
