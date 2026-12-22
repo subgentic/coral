@@ -80,10 +80,18 @@ function chipTitle(s) {
     return `Auto-accept is on${d ? ` (${d})` : ''}: Coral approves this agent’s permission prompts`;
 }
 
-/** The AUTO chip for an agent's sidebar row ('' when auto-accept is off). */
-export function autoAcceptChip(s) {
+/** "45m", "1h 20m": the time left on a limited auto-accept ('' without a limit or once it ran out). */
+function timeLeft(until, now = Date.now() / 1000) {
+    const m = Math.ceil((Number(until) - now) / 60);
+    if (!(m > 0)) return '';
+    return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+}
+
+/** The quiet "auto" / "auto 45m" text for an agent's sidebar row meta line ('' when auto-accept is off; task #28592, Option A). */
+export function autoAcceptMeta(s) {
     if (!s || !s.auto_accept) return '';
-    return `<span class="chip auto-accept-chip" title="${escapeAttr(chipTitle(s))}">AUTO</span>`;
+    const left = s.auto_accept_until ? timeLeft(s.auto_accept_until) : '';
+    return `<span class="session-meta-auto" title="${escapeAttr(chipTitle(s))}">auto${left ? ` ${left}` : ''}</span>`;
 }
 
 /** The "Auto-accept prompts" switch for an agent's menu. */

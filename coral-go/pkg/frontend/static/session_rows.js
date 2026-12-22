@@ -3,7 +3,7 @@ import { loadedModule, importOnce } from './import_once.js';
 import { getDotClass, resolveSessionIdentity, sessionGoalText, sessionStateInfo, sessionUnreadCount } from './session_state.js';
 import { MORE_DOTS_SVG, escapeHtml, escapeAttr, agentNameColor } from './utils.js';
 import { keepMenuItem } from './codex_mode.js';
-import { autoAcceptChip, autoAcceptMenuItem } from './auto_accept.js';
+import { autoAcceptMeta, autoAcceptMenuItem } from './auto_accept.js';
 import { getCachedAgentAvailability } from './team_availability.js';
 import { isGoneAsleep, isExitedAsleep } from './terminal_gone.js';
 import { isStaleSession, staleReason, serversShown } from './server_status.js';
@@ -307,7 +307,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
         <div class="session-info">${phoneCards()?.cardHtml(s, identity, groupName) || ''}
             <div class="session-name-row">
                 <span class="session-dot ${dotClass} ${markClass}${ctxHigh ? ' ctx-high' : ''}" role="img" aria-label="${escapeAttr(markWord)}" title="${escapeAttr(markWord)}"></span>
-                <span class="session-label list-row-title${nameTail ? ' session-label-split' : ''}"><span class="session-label-name${s.agent_type === 'terminal' ? ' is-terminal' : ''}"${_nameTitles ? ` title="${escapeAttr(displayLabel)}"` : ''}${agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''}>${nameTail ? `<span class="sln-head">${escapeHtml(nameHead)}</span><span class="sln-tail">${escapeHtml(nameTail)}</span>` : escapeHtml(displayLabel)}</span>${nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typeTag}${dirChip}`}</span>${autoAcceptChip(s)}${terminalGoneChip(s)}${hooksMissingChip(s)}${piHooksChip(s)}
+                <span class="session-label list-row-title${nameTail ? ' session-label-split' : ''}"><span class="session-label-name${s.agent_type === 'terminal' ? ' is-terminal' : ''}"${_nameTitles ? ` title="${escapeAttr(displayLabel)}"` : ''}${agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''}>${nameTail ? `<span class="sln-head">${escapeHtml(nameHead)}</span><span class="sln-tail">${escapeHtml(nameTail)}</span>` : escapeHtml(displayLabel)}</span>${nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typeTag}${dirChip}`}</span>${terminalGoneChip(s)}${hooksMissingChip(s)}${piHooksChip(s)}
                 <span class="session-name-spacer"></span>
                 <span class="session-time" aria-hidden="true">${escapeHtml(_shortAgo(s.staleness_seconds))}</span>
                 ${stale ? '' : heldChip + restartBtn + wakeBtn + sleepBtn + removeBtn}
@@ -316,6 +316,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
             ${stateInfo.key === 'usage_limit' ? `<div class="usage-limit-line">${stale ? '' : waitingBadge}<span class="usage-limit-detail">${escapeHtml(loadedModule('./usage_limit.js')?.usageLimitDetail(s) || '')}</span></div>` : ''}
             <span class="session-status-line">${escapeHtml(stateInfo.short || stateInfo.label)}</span>
             ${rowLinesHtml(s)}
+            ${rowMetaHtml(s, markWord)}
         </div>
         <div class="session-tooltip"></div>
     </li>`;
@@ -416,6 +417,15 @@ function modelWithLevel(s) {
     const level = sessionLevel(s);
     return level ? `${name} · ${level.name}` : name;
 }
+/** The quiet meta line under the task line (task #28592, Option A): amber "Needs you" and muted "auto" / "auto 45m", joined by a dot; no line at all when there is nothing to say. */
+function rowMetaHtml(s, markWord) {
+    const parts = [];
+    if (markWord === 'Needs you' && !s.sleeping) parts.push('<span class="session-meta-need">Needs you</span>');
+    const auto = autoAcceptMeta(s);
+    if (auto) parts.push(auto);
+    return parts.length ? `<div class="session-meta-line">${parts.join('<span class="session-meta-sep" aria-hidden="true">·</span>')}</div>` : '';
+}
+
 function rowLinesHtml(s) {
     const line = (cls, text, tip) => text ? `<div class="${cls}"${tip ? ` title="${escapeAttr(tip)}"` : ''}>${escapeHtml(text)}</div>` : '';
     return line('session-line2', isRowLineShown('summary') && sessionGoalText(s)) + line('session-model', isRowLineShown('model') && s.agent_type !== 'terminal' && (modelWithLevel(s) || typeName(s.agent_type)), sessionLevel(s)?.tip); // no model on record yet (a mock agent, a new one): its provider (task #22337)
