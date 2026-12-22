@@ -166,7 +166,8 @@ func optionAction(label string) string {
 	case strings.HasPrefix(lower, "type something"),
 		strings.HasPrefix(lower, "tell claude what to change"),
 		strings.HasPrefix(lower, "tell agent what to change"),
-		strings.HasPrefix(lower, "tell antigravity what to change"):
+		strings.HasPrefix(lower, "tell antigravity what to change"),
+		lower == "write-in...", lower == "write-in…", lower == "write-in": // agy 1.6.2's own last row of every question: Enter on it opens "Your answer:" (task #28638)
 		return "text"
 	case strings.HasPrefix(lower, "chat about this"):
 		return "chat"
@@ -1241,6 +1242,22 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 				"The prompt's selection didn't move to that option. Answer it in the terminal.")
 			return
 		}
+		if opt.Action == "text" {
+			// Enter on the row opened a field under it ("Your answer:", agy 1.6.2's Write-in): the text is typed only once the screen shows that field, then Enter. A row whose field is not seen gets no text,
+			// as before: text typed at a screen that is not the field would land wherever the agent's cursor is.
+			opened, err := h.awaitWriteInField(r.Context(), name, body.AgentType, body.SessionID)
+			if err != nil {
+				writeTerminalError(w, err)
+				return
+			}
+			if opened {
+				// The text a person typed into the prompt's field: logged by its length (#5715).
+				if err := h.terminal.SendInput(r.Context(), terminalinput.Person, name, text, body.AgentType, body.SessionID); err != nil {
+					writeTerminalError(w, err)
+					return
+				}
+			}
+		}
 	} else if err := h.terminal.SendRawInput(r.Context(), terminalinput.Unclassified, name, []string{strconv.Itoa(body.N)}, body.AgentType, body.SessionID); err != nil {
 		writeTerminalError(w, err)
 		return
@@ -1422,6 +1439,42 @@ func (h *SessionsHandler) selectUnnumbered(ctx context.Context, name, agentType,
 			return true, es.SendEnter(ctx, name, agentType, sessionID)
 		}
 		if err == nil && (!ok || !samePrompt(before, now)) || time.Now().After(deadline) {
+			return false, nil
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(promptPollEvery):
+		}
+	}
+}
+
+// writeInFieldOpen says whether the screen shows the text field a write-in row opens: agy 1.6.2 draws "Your answer:" under the selected row, over "enter Submit · esc Back" (Antigravity Tester's
+// s3_writein_single_after capture, task #28643). Looked for in the last lines with text only, where the open dialog is.
+func writeInFieldOpen(text string) bool {
+	lines := strings.Split(strings.ReplaceAll(text, "\r", ""), "\n")
+	seen := 0
+	for i := len(lines) - 1; i >= 0 && seen < menuTailLines; i-- {
+		t := strings.TrimSpace(lines[i])
+		if t == "" {
+			continue
+		}
+		seen++
+		if strings.HasPrefix(t, "Your answer:") {
+			return true
+		}
+	}
+	return false
+}
+
+// awaitWriteInField waits, a bounded time, for the write-in field to show after Enter on its row.
+func (h *SessionsHandler) awaitWriteInField(ctx context.Context, name, agentType, sessionID string) (bool, error) {
+	deadline := time.Now().Add(promptClearTimeout)
+	for {
+		if _, _, text, err := h.readPromptScreenText(ctx, name, agentType, sessionID); err == nil && writeInFieldOpen(text) {
+			return true, nil
+		}
+		if time.Now().After(deadline) {
 			return false, nil
 		}
 		select {
