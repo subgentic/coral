@@ -58,7 +58,7 @@ func agentChatMgr(t *testing.T, chat []ChatRow) (*Manager, *agentChatSrc, *Switc
 // hubLinkOf makes a Hub-started one-agent draft for the agent (so it is bound to that session instance) with the views, and returns its id.
 func hubLinkOf(t *testing.T, m *Manager, n int, agent string, v Views) string {
 	t.Helper()
-	l, err := m.CreateScopedNewFromHub(context.Background(), "team", "Alice", testVia, agent, "", func(context.Context, string) (string, error) { return hubN(n), nil })
+	l, err := m.CreateScopedNewFromHub(context.Background(), "team", "Alice", testVia, agent, "", func(context.Context, string) (string, error) { return hubIDs(n), nil })
 	require.NoError(t, err)
 	v.AgentKey = agent
 	if v.Audience == AudiencePublic {
