@@ -71,14 +71,6 @@ const pulse = t => loadedModule('./team_activity.js')?.teamActivityText(t, t.nee
 const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
 const leadFirst = (t, list) => [...list.filter(s => isLead(t, s)), ...list.filter(s => !isLead(t, s))];
-// The team's Needs you group first (task #27984, team_needs.js): its number is the row's count, each agent behind it once with what it needs; they leave the groups below.
-const NO_NEEDS = {n: 0, by: new Map(), loose: 0}, teamNeeds = t => { const m = loadedModule('./team_needs.js'); if (!m) needsLoad ||= importOnce('./team_needs.js').then(() => syncPhoneTeams(), () => { needsLoad = null; }); return m?.teamNeeds(t) || NO_NEEDS; }; // loaded with importOnce, so a failed load is retried (import_hygiene); the list redraws when it arrives (task #27984)
-let needsLoad = null; // task #28211: team_needs.js is asked for by the first team drawn (teamNeeds), not when this module loads: it sits in the Inbox's lazy file, which a list with no team never needs
-function needsGroup(t, needs) {
-    if (!needs.n) return '';
-    const more = needs.loose ? `<button type="button" class="btn btn-quiet phone-team-needs-more" data-on-click="phone-team-needs-page" ${attrs(t)}>${needs.loose === needs.n ? 'Open Needs you' : esc(`${needs.loose} more in Needs you`)}</button>` : '';
-    return `<div class="phone-teams-section phone-team-needs-section"><strong>NEEDS YOU · ${Number(needs.n)}</strong></div>${[...needs.by].map(([s, words]) => sheetAgentRow(s, words)).join('')}${more}`;
-}
 // An agent's state on the phone's cards says what the desktop row says (session_state.js), not only Working or Ready: an agent asking a question says Needs input (task #26782), a failed last turn says so (task #26727).
 // Ready stays the word for a turn that ended and an idle agent; a state that needs you wears '!', a calm one '○'. text is the card's words; short is the team sheet's pill word.
 function agentState(s) {
@@ -140,21 +132,21 @@ export function syncPhoneTeamHeader(s) {
     const input=document.getElementById('command-input');if(input)input.placeholder=`Message ${t.name}...`;
 }
 function closeSheet() { document.querySelector('.phone-team-sheet')?.close(); document.querySelector('.phone-team-sheet')?.remove(); }
-function sheetAgentRow(s, needs = null) {
-    const [mark, word] = agentRowMark(s), line = needs ? needs.join(' · ') : (s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s) || 'No messages yet');
+function sheetAgentRow(s) {
+    const [mark, word] = agentRowMark(s), line = (s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s) || 'No messages yet');
     const lead = isLead(teams.get(sessionTeamKey(s)), s);
     return `<button class="phone-team-sheet-agent${escapeAttr(isCurrent(s) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}<span class="phone-agent-mark ${escapeAttr(mark)}" role="img" aria-label="${escapeAttr(word)}" title="${escapeAttr(word)}"></span></span><span><strong>${esc(label(s))}</strong><small${needs ? ' class="phone-team-need-line"' : ''}>${esc(line)}</small></span><span class="phone-team-agent-state">${esc(lead?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
 }
 function showSheet() {
     const t=currentTeam;if(!t)return;closeSheet();
-    const needs = teamNeeds(t), all = t.agents.filter(s => s.agent_type !== 'terminal'), agents = all.filter(s => !needs.by.has(s)), terms = t.agents.filter(s => s.agent_type === 'terminal'); // terminals are their own group, last (task #27669)
+    const all = t.agents.filter(s => s.agent_type !== 'terminal'), agents = all, terms = t.agents.filter(s => s.agent_type === 'terminal'); // terminals are their own group, last (task #27669); no Needs you group in the sheet, each agent stays in its group (task #28567, the Operator: the Inbox has it)
     const visible = leadFirst(t, agents.filter(s => inView(s) || isCurrent(s)));
     const asleep = leadFirst(t, agents.filter(s => !inView(s) && !isCurrent(s)));
     const termsHtml = terms.length ? `<div class="phone-teams-section"><strong>TERMINALS · ${terms.length}</strong></div>${terms.map(s => sheetAgentRow(s)).join('')}` : '';
     const expanded = browserLocal.get(`coral-sleeping-expanded:${t.key}`) === 'true';
     const asleepHtml = asleep.length ? `<button type="button" class="btn btn-quiet" style="min-height:44px;width:100%;justify-content:flex-start;text-align:left" data-on-click="phone-team-sheet-asleep" aria-expanded="${escapeAttr(expanded ? 'true' : 'false')}" aria-label="${escapeAttr(asleep.length + ' asleep in ' + t.name)}">${esc(`${asleep.length} asleep`)}</button>${expanded ? asleep.map(s => sheetAgentRow(s)).join('') : ''}` : '';
     const d=document.createElement('dialog');d.className='phone-team-sheet' + (t.items ? ' has-needs' : '');d.setAttribute('aria-label',`${t.name} team`);
-    d.innerHTML=`<div class="phone-team-sheet-head">${avatar(t.name)}<span><strong>${esc(t.name)}</strong><small>${all.length} agents · ${t.working} working · ${t.needs} needs you</small></span><button type="button" data-on-click="phone-team-sheet-close" aria-label="Close team sheet">×</button></div><div class="phone-team-sheet-tiles">${[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','Needs','error_outline']].map(([tab,name,icon])=>`<button type="button" data-on-click="phone-team-page" data-tab="${escapeAttr(tab)}"><span class="material-icons" aria-hidden="true">${esc(icon)}</span>${esc(name)}${tab==='needs'&&t.items?' '+t.items:''}</button>`).join('')}</div>${needsGroup(t, needs)}<div class="phone-teams-section"><strong>TEAM AGENTS · ${all.length}</strong><button type="button" data-on-click="phone-team-add"><span aria-hidden="true">+</span> Add agent</button></div>${visible.map(s => sheetAgentRow(s)).join('')}${asleepHtml}${termsHtml}<button class="phone-team-full-page" type="button" data-on-click="phone-team-page" data-tab="artifacts">Open full Team page (Artifacts, Knowledge, Settings) ›</button>`;
+    d.innerHTML=`<div class="phone-team-sheet-head">${avatar(t.name)}<span><strong>${esc(t.name)}</strong><small>${all.length} agents · ${t.working} working · ${t.needs} needs you</small></span><button type="button" data-on-click="phone-team-sheet-close" aria-label="Close team sheet">×</button></div><div class="phone-team-sheet-tiles">${[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','Needs','error_outline']].map(([tab,name,icon])=>`<button type="button" data-on-click="phone-team-page" data-tab="${escapeAttr(tab)}"><span class="material-icons" aria-hidden="true">${esc(icon)}</span>${esc(name)}${tab==='needs'&&t.items?' '+t.items:''}</button>`).join('')}</div><div class="phone-teams-section"><strong>TEAM AGENTS · ${all.length}</strong><button type="button" data-on-click="phone-team-add"><span aria-hidden="true">+</span> Add agent</button></div>${visible.map(s => sheetAgentRow(s)).join('')}${asleepHtml}${termsHtml}<button class="phone-team-full-page" type="button" data-on-click="phone-team-page" data-tab="artifacts">Open full Team page (Artifacts, Knowledge, Settings) ›</button>`;
     document.body.append(d);d.showModal();
 }
 registerActions({
@@ -170,7 +162,6 @@ registerActions({
         document.querySelector('.phone-team-sheet[open] [data-on-click="phone-team-sheet-asleep"]')?.focus();
     },
     'phone-team-needs': () => currentTeam && openPage(currentTeam,'needs'),
-    'phone-team-needs-page': el => { const t = teams.get(el.dataset.teamKey) || currentTeam; closeSheet(); if (t) return openPage(t, 'needs'); },
     'phone-team-sheet-close': closeSheet,
     'phone-team-page': el => currentTeam && openPage(currentTeam,el.dataset.tab),
     'phone-team-add': () => {const t=currentTeam;closeSheet();if(t)window.showAddAgentToBoard?.(t.key,t.agents.find(s=>s.working_directory)?.working_directory||'');},

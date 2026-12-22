@@ -1,6 +1,8 @@
 // Task #27984 (the Operator, with a shot of the coral-hub team: "Agents are stuck on needs me, but its not showing in the UI"). The team said "2 needs you", and no agent row said so: the one at a
 // sign-in prompt sat under On a task with its task line, and the asleep one whose question waits was folded under Sleeping. Every item the count holds is now listed at the top of the team, under one
-// Needs you heading whose number is the count, each agent once with what it needs, and those agents leave the groups below. Desktop Teams list at 1440, the phone's team list at 390.
+// Needs you heading whose number is the count, each agent once with what it needs, and those agents leave the groups below.
+// Task #28567 (the Operator, 2026-12-22): the Teams list (1440, and the phone's at 390) has no Needs you group inside a team any more ("we already get it in the inbox and it is cluttering things"): each agent
+// stays in its own group, a sleeping one under Sleeping, and the team line keeps its "2 needs you".
 const assert = require('node:assert/strict');
 const {connect} = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -83,21 +85,16 @@ const BASE = require('./test_base').BASE;
             })()`);
             await shot('team-needs-group-' + width);
             const heads = read.map((x, i) => x.head ? [i, x.head] : null).filter(Boolean);
-            const needsAt = heads.find(([, h]) => /needs you/i.test(h));
-            assert.ok(needsAt, `a Needs you heading in the team at ${width}: ${JSON.stringify(read)}`);
-            assert.match(needsAt[1], /2/, `the heading's number is the row's count (2) at ${width}: ${needsAt[1]}`);
-            assert.ok(read.slice(0, needsAt[0]).every(x => !x.head), `Needs you is the team's first heading at ${width}: ${JSON.stringify(read)}`);
-            const next = heads.find(([i]) => i > needsAt[0]), group = read.slice(needsAt[0] + 1, next ? next[0] : undefined).filter(x => x.name);
-            const byName = Object.fromEntries(group.map(x => [x.name.replace(/\s+/g, ' '), x.need]));
-            assert.deepEqual(Object.keys(byName).sort(), ['Lead Dev', 'Sleeper'], `the two agents behind the count, and only they, are in the group at ${width}: ${JSON.stringify(read)}`);
-            assert.match(byName['Lead Dev'], /Sign in/, `Lead Dev's line says it waits on a sign-in at ${width}`);
-            assert.match(byName['Lead Dev'], /another account/, `Lead Dev's line carries the prompt's words at ${width}`);
-            assert.match(byName['Sleeper'], /Merge the Hub branch\?/, `Sleeper's line is its question at ${width}`);
-            assert.equal(read.filter(x => x.name === 'Lead Dev').length, 1, `Lead Dev is listed once (not again under On a task) at ${width}`);
-            assert.ok(read.some(x => x.name === 'QA' && !x.need), `QA stays in the groups below, with no need line, at ${width}`);
-            { // a row in Needs you keeps its task line, as it has under On a task (task #27984, Frontend Dev: task #412's link went when it moved to Needs you)
-                assert.equal(read.find(x => x.name === 'QA')?.task, '102', `QA's row below shows its task link (Show task is on) at ${width}: ${JSON.stringify(read)}`);
-                assert.equal(group.find(x => x.name.replace(/\s+/g, ' ') === 'Lead Dev')?.task, '101', `Lead Dev's row in Needs you keeps its task link, #101 at ${width}: ${JSON.stringify(read)}`);
+            { // task #28567: no Needs you or Others heading in the team; Lead Dev under On a task with its task, Sleeper folded under Sleeping
+                assert.ok(!heads.some(([, h]) => /needs you|^others/i.test(h)), `no Needs you or Others heading inside the team at ${width}: ${JSON.stringify(read)}`);
+                assert.equal(await ev(`document.querySelectorAll('${agents} .desktop-team-needs-head, ${agents} .desktop-team-rest-head, ${agents} .desktop-team-needs-more, ${agents} .session-need-line').length`), 0, `none of the old group's parts at ${width}`);
+                const onTask = heads.find(([, h]) => /^on a task/i.test(h)), after = heads.find(([i]) => i > onTask[0]);
+                const underTask = read.slice(onTask[0] + 1, after ? after[0] : undefined).filter(x => x.name).map(x => x.name.replace(/\s+/g, ' '));
+                assert.ok(underTask.includes('Lead Dev') && underTask.includes('QA'), `Lead Dev, who waits on a sign-in, stays under On a task with QA at ${width}: ${JSON.stringify(read)}`);
+                assert.equal(read.filter(x => x.name === 'Lead Dev').length, 1, `Lead Dev is listed once at ${width}`);
+                assert.equal(read.find(x => x.name === 'Lead Dev')?.task, '101', `Lead Dev keeps its task link at ${width}: ${JSON.stringify(read)}`);
+                assert.ok(heads.some(([, h]) => /^sleeping\s*1$/i.test(h)), `Sleeper, asleep with a question, stays in Sleeping 1 at ${width}: ${JSON.stringify(read)}`);
+                assert.ok(!read.some(x => x.name === 'Sleeper'), `Sleeper is not pulled out of the folded Sleeping group at ${width}: ${JSON.stringify(read)}`);
             }
             if (!phone) { // (b) the same two are in the Inbox's Needs you, and the sign-in's row says to answer it in the agent's terminal (Coral never answers one)
                 await ev(`window.switchNavTab('hub-inbox'); true`);
@@ -107,7 +104,7 @@ const BASE = require('./test_base').BASE;
                 assert.match(lead, /in its terminal/, `the Inbox row says to answer in the agent's terminal: ${lead}`);
             }
         }
-        console.log('PASS: a team lists every agent behind its "N needs you" at its top, with what each needs (1440 and 390)');
+        console.log('PASS: a team says "2 needs you" on its line and keeps each agent in its own group, with no Needs you group inside (1440 and 390, task #28567); the Inbox lists both');
     } finally {
         await client.close();
     }

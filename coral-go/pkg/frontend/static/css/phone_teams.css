@@ -19,8 +19,6 @@
     body.agent-home-active .phone-fab-menu:not([hidden]) { top: var(--phone-team-menu-top, 54px); bottom: auto; max-height: calc(100dvh - 130px); overflow-y: auto; }
     .phone-teams-section { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); padding: 12px 16px 7px; border-bottom: 1px solid var(--border); }
     .phone-teams-section strong { letter-spacing: var(--ls-caps); }
-    .phone-team-needs-section strong { color: var(--warning-text); } /* the team's Needs you group (task #27984): its heading in the amber of the row's "N needs you" */
-    .phone-team-needs-more { min-height: 44px; width: 100%; justify-content: flex-start; text-align: left; padding-inline: 16px; }
     .phone-solo-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text-muted) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team sheet's agent rows keep their initial tile */
     .phone-team-avatar { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: color-mix(in srgb, var(--success) 25%, rgb(var(--black-rgb))); color: white; font-size: var(--fs-xl); font-weight: var(--fw-strong); } /* the team chat header's tile (the Teams list drops it) */
     .phone-team-chat #terminal-header-identity, .phone-team-chat #terminal-status-dot { display: none; }
@@ -137,7 +135,6 @@
     #mobile-session-list .desktop-team-agents .status-head-toggle { min-height: 44px; align-items: center; }
     #mobile-session-list .desktop-team-agents .status-sub .status-caret { display: block; width: 8px; height: 8px; margin: 0 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
     #mobile-session-list .desktop-team-agents [aria-expanded="true"] .status-caret { transform: rotate(45deg); }
-    #mobile-session-list .desktop-team-agents .session-need-line { color: var(--warning-text); overflow-wrap: anywhere; }
     #mobile-session-list.desktop-teams-list .desktop-team-agents .session-group-item.list-row .session-dot.mk-idle,
     #mobile-session-list.desktop-teams-list > .session-group-item.list-row .session-dot.mk-idle { background: var(--phone-idle-dot); border: 3px solid var(--bg-secondary); }
     #mobile-session-list .desktop-team-agents .session-group-item.list-row .session-task-line { overflow-wrap: anywhere; white-space: normal; }
