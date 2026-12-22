@@ -553,6 +553,12 @@
       "type": "index"
     },
     {
+      "name": "sqlite_autoindex_board_pool_notes_1",
+      "sql": null,
+      "tbl_name": "board_pool_notes",
+      "type": "index"
+    },
+    {
       "name": "sqlite_autoindex_board_rekeys_1",
       "sql": null,
       "tbl_name": "board_rekeys",
@@ -1045,14 +1051,26 @@
       "type": "table"
     },
     {
+      "name": "board_pool_launches",
+      "sql": "CREATE TABLE board_pool_launches (\n\t\t\ttask_id INTEGER PRIMARY KEY,\n\t\t\tboard_id TEXT NOT NULL,\n\t\t\tpool_id INTEGER NOT NULL,\n\t\t\tagent TEXT NOT NULL DEFAULT '',\n\t\t\tat TEXT NOT NULL\n\t\t)",
+      "tbl_name": "board_pool_launches",
+      "type": "table"
+    },
+    {
       "name": "board_pool_members",
       "sql": "CREATE TABLE board_pool_members (\n\t\t\tpool_id INTEGER NOT NULL,\n\t\t\tsubscriber_id TEXT NOT NULL,\n\t\t\tPRIMARY KEY (pool_id, subscriber_id)\n\t\t)",
       "tbl_name": "board_pool_members",
       "type": "table"
     },
     {
+      "name": "board_pool_notes",
+      "sql": "CREATE TABLE board_pool_notes (\n\t\t\ttask_id INTEGER NOT NULL,\n\t\t\treason TEXT NOT NULL,\n\t\t\tat TEXT NOT NULL DEFAULT '',\n\t\t\tPRIMARY KEY (task_id, reason)\n\t\t)",
+      "tbl_name": "board_pool_notes",
+      "type": "table"
+    },
+    {
       "name": "board_pools",
-      "sql": "CREATE TABLE board_pools (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tboard_id TEXT NOT NULL,\n\t\t\tname TEXT NOT NULL,\n\t\t\tbuiltin INTEGER NOT NULL DEFAULT 0,\n\t\t\tcreated_at TEXT NOT NULL\n\t\t)",
+      "sql": "CREATE TABLE board_pools (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tboard_id TEXT NOT NULL,\n\t\t\tname TEXT NOT NULL,\n\t\t\tbuiltin INTEGER NOT NULL DEFAULT 0,\n\t\t\tcreated_at TEXT NOT NULL\n\t\t, template TEXT NOT NULL DEFAULT '', auto_launch INTEGER NOT NULL DEFAULT 0)",
       "tbl_name": "board_pools",
       "type": "table"
     },
@@ -5846,6 +5864,56 @@
         }
       ]
     },
+    "board_pool_launches": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "pool_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "agent",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": []
+    },
     "board_pool_members": {
       "columns": [
         {
@@ -5903,6 +5971,72 @@
         }
       ]
     },
+    "board_pool_notes": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "reason",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "reason",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_board_pool_notes_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
     "board_pools": {
       "columns": [
         {
@@ -5949,6 +6083,24 @@
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "template",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "auto_launch",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
         }
       ],
       "indexes": [

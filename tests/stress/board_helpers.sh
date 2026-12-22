@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Board helpers shared by the stress suites (sourced by agent_task_workflows.sh and pool_routing.sh): as_board, the role shortcuts, task_id, operator_seat.
+export CORAL_TELEMETRY_DISABLED=1 # our own runs send no usage events (#4936)
 
 as_board() {
     local session="$1" role="$2"; shift 2

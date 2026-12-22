@@ -110,7 +110,6 @@ var notAStarter = map[string]string{
 	"tests/release/windows_build_census_test.py": "reads windows-tests.yml and release.yml as text (their build lines name coral-tray); no Coral starts",
 	// Sourced by run_agent_tasks.sh / run.sh (the parent exports the opt-out); not a top-level runner.
 	"tests/stress/agent_task_assignment.sh":   "sourced by run_agent_tasks.sh",
-	"tests/stress/agent_task_workflows.sh":    "sourced by run_agent_tasks.sh",
 	"tests/stress/personal_task_workflows.sh": "sourced by run_agent_tasks.sh",
 	// Load generators and node helpers that reference run_cdp_suites/coral in strings but do not start one.
 	"tests/perf/load.py":                               "drives an already-running server; does not start Coral",
