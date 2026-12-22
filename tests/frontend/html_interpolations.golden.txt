@@ -451,7 +451,7 @@
 1	session_rows.js	piHooksChip(s)
 1	session_rows.js	reminderTag
 1	session_rows.js	rowLinesHtml(s)
-1	session_rows.js	rowMetaHtml(s, markWord)
+1	session_rows.js	rowMetaHtml(s, markWord, stateInfo)
 1	session_rows.js	s.agent_type === 'terminal' ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-auto-sle
 1	session_rows.js	s.agent_type === 'terminal' ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-sleep" d
 1	session_rows.js	sleepingClass
