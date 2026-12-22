@@ -1,9 +1,9 @@
 /* Subscription quota card (task #28570, the approved mock of #28563). Lazy: loaded by quota_card.js with the first card, never at start. */
 .quota-mount { margin-top: var(--space-md); }
-.quota { display: flex; flex-direction: column; gap: 6px; color: var(--text-primary); }
+.quota { display: flex; flex-direction: column; gap: 6px; color: var(--text-primary); line-height: var(--lh-body); }
 .quota-qh { display: flex; align-items: center; gap: 8px; }
 .quota-t { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-regular); text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--text-muted); }
-.quota-qh::after { content: ""; flex: 1; height: 1px; background: var(--border); order: 1; }
+.quota-qh::after { content: ""; flex: 1; min-width: 8px; height: 1px; background: var(--border); order: 1; }
 /* the .btn family supplies the look; here only the slot */
 .quota-refresh { order: 2; min-height: var(--control-touch-height); min-width: 44px; }
 .quota-prov { padding: 6px 0; }
@@ -34,7 +34,5 @@
 @media (max-width: 760px) { .quota-grid { grid-template-columns: 1fr; } }
 .quota-where { flex-basis: 100%; order: 3; color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .quota-refresh[aria-disabled="true"] { opacity: .7; cursor: default; }
-.quota { line-height: 1.5; }
 .quota-qh .quota-refresh { flex: none; margin: 0; }
-.quota-qh::after { min-width: 8px; }
 .quota-prov > .quota-refresh { margin-top: 6px; }
