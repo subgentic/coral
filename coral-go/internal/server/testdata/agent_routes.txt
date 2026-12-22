@@ -872,3 +872,5 @@ a GET /api/board/{project}/team-templates
 a DELETE /api/board/{project}/team-templates/{slug}
 b GET /api/team-templates
 b POST /api/team-templates/{slug}/approve
+b GET /api/quota
+b POST /api/quota/refresh

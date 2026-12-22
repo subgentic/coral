@@ -544,8 +544,16 @@ func buildMergedSettings(agentHooks map[string]interface{}) map[string]interface
 	}
 
 	merged["hooks"] = mergedHooks
+	// The quota capture (task #28569): Coral's statusLine command keeps Claude Code's rate_limits numbers for the Operator's quota view. It is added only when the person has no statusLine of their own;
+	// theirs is never replaced, wrapped or edited (and the settings file is never written: this map is the per-launch settings), and the capture is then off.
+	if _, has := merged["statusLine"]; !has {
+		merged["statusLine"] = map[string]interface{}{"type": "command", "command": ResolveHookCommand(quotaStatusLineCommand)}
+	}
 	return merged
 }
+
+// quotaStatusLineCommand is Coral's statusLine command: it prints nothing and writes only the validated rate_limits numbers to a private file (internal/quota).
+const quotaStatusLineCommand = "coral-hook-agentic-state --quota-statusline"
 
 // maxSettingsFile caps how much of a settings file Coral reads.
 const maxSettingsFile = 1 << 20
