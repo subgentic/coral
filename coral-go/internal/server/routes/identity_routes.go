@@ -40,6 +40,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/intakes/{id}/callback/retry":          "send an ask's failed callback again",
 	"GET /api/live/links":                            "read the Coral Live links",
 	"GET /api/live/links/stop-targets":               "list the Coral Live links a phone can stop",
+	"GET /api/live/links/requests/{request_id}":      "ask what became of a Coral Live create",
 	"GET /api/live/settings":                         "read the Coral Live switches",
 	"PUT /api/live/settings":                         "turn a Coral Live switch on or off",
 	"POST /api/live/links":                           "create a Coral Live link",

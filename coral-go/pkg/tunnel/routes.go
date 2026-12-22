@@ -321,6 +321,9 @@ var routeTable = cat(
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/live/links", "/api/live/links/{id}/pause")),
 	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/live/links/{id}/views")),
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/live/links/{id}/preview")),
+	// Coral Live from the Hub, recovery (live_recovery/1, #28616): what became of a create the Hub sent under an Idempotency-Key, after a lost reply. Read-only, the OWNER's alone, closed fields (no views, chat, viewers or
+	// address); it never replays a create. Interact, as the create it asks about is.
+	owner(OwnerRefuse, rules(http.MethodGet, TierInteract, "/api/live/links/requests/{request_id}")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierLaunch, "/api/live/links/{id}/go-live", "/api/live/links/{id}/resume", "/api/live/links/{id}/renew")),
 	owner(OwnerRefuse, rules(http.MethodPatch, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),
 	owner(OwnerRefuse, rules(http.MethodDelete, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),

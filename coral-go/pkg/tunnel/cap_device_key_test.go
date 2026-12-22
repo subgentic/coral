@@ -26,5 +26,6 @@ func TestTheHelloSaysDeviceKeyOnlyWhenTheConnectorOffersIt(t *testing.T) {
 		assert.Equal(t, offer != nil && offer(), sess.HasPeerCapability(CapDeviceKey), name)
 		assert.True(t, sess.HasPeerCapability(CapGuideRole), name+": the others are unchanged")
 		assert.True(t, sess.HasPeerCapability(CapLiveTarget), name+": live_target/1 is always said (#28594)")
+		assert.True(t, sess.HasPeerCapability(CapLiveRecovery), name+": live_recovery/1 is always said (#28616)")
 	}
 }

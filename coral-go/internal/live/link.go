@@ -189,6 +189,9 @@ type Link struct {
 	// IdemKey is the Hub's Idempotency-Key of the create that made this link (a canonical v4 UUID, also the request key sent to the Hub). It is kept with the link, in the store, so a retry of that create after the
 	// Hub's replay window or a restart finds the link and never makes a second one, whatever state the link is in.
 	IdemKey string `json:"idem_key,omitempty"`
+	// RunID is the opaque id of the agent instance the create was bound to (live_recovery/1, #28616): 24 lower-case hex digits from crypto/rand, never a name, a process or a session id. Kept with the link so a lookup after a
+	// restart still says which run it was made for.
+	RunID string `json:"run_id,omitempty"`
 }
 
 // Clock is this computer's wall clock; tests set it.
@@ -273,6 +276,9 @@ type Manager struct {
 	pending map[string]pendingCreate
 	// idemBusy holds the Hub Idempotency-Keys whose create is in flight (pmu guards it): a second create with the same key waits for the first, then finds its link.
 	idemBusy map[string]chan struct{}
+	// runs and reqs are in memory only (pmu guards them): the run id of each agent's current instance, and the creates that hold a Hub Idempotency-Key but made no link (live_recovery/1, #28616).
+	runs map[string]runEntry
+	reqs map[string]reqRecord
 }
 
 var hubLinkRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -366,7 +372,7 @@ func (m *Manager) Create(hubLink, team, by, via string) (Link, error) {
 	if m.cfg.OneAgentOnly {
 		return Link{}, ErrNotAllowed // a team link is shut: only CreateScoped
 	}
-	return m.create(hubLink, team, by, via, "", false, "", "", false, "")
+	return m.create(hubLink, team, by, via, "", false, "", "", false, "", "")
 }
 
 // CreateScoped makes a draft scoped to ONE agent (task #23720). The agent must be one of the team's that can be shown now; the draft's chat is off and stays off.
@@ -377,7 +383,7 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 	if _, err := m.resolveAgent(ctx, team, agentKey); err != nil {
 		return Link{}, err
 	}
-	return m.create(hubLink, team, by, via, agentKey, false, "", "", false, "")
+	return m.create(hubLink, team, by, via, agentKey, false, "", "", false, "", "")
 }
 
 // CreateScopedNew makes a draft scoped to ONE agent with a Hub link the Hub makes (task #26273): everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint asks the Hub to make
@@ -403,19 +409,26 @@ func (m *Manager) CreateScopedNewFromHub(ctx context.Context, team, label, via, 
 	return m.createScopedNew(ctx, team, "Hub", via, agentKey, label, idemKey, mint)
 }
 
-func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, startedBy, idemKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
+func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, startedBy, idemKey string, mint func(ctx context.Context, request string) (string, error)) (out Link, err error) {
 	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
 		return Link{}, ErrBadAgent
 	}
 	if idemKey != "" {
-		existing, release, err := m.claimIdem(ctx, idemKey, team, agentKey)
-		if err != nil || existing != nil {
-			if err != nil {
-				return Link{}, err
+		existing, release, cerr := m.claimIdem(ctx, idemKey, team, agentKey, via)
+		if cerr != nil || existing != nil {
+			if cerr != nil {
+				return Link{}, cerr
 			}
 			return *existing, nil
 		}
 		defer release()
+		// From here the key is ours: a create that ends with no link is remembered as never allocated (a lost reply, ErrCreateUncertain, stays pending), so a lookup can tell the Hub which it was.
+		m.reserve(idemKey, team, agentKey, via, "")
+		defer func() {
+			if err != nil && !errors.Is(err, ErrCreateUncertain) {
+				m.settleNever(idemKey)
+			}
+		}()
 	}
 	row, err := m.resolveAgent(ctx, team, agentKey)
 	if err != nil {
@@ -423,6 +436,11 @@ func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, 
 	}
 	if m.cfg.LinkActive == nil || !m.cfg.LinkActive(via) {
 		return Link{}, ErrBadVia
+	}
+	runID := ""
+	if idemKey != "" {
+		runID = m.runFor(team, agentKey, row.Generation) // bound before the Hub is asked for anything
+		m.reserve(idemKey, team, agentKey, via, runID)
 	}
 	scope := via + "\x00" + team + "\x00" + agentKey
 	key := idemKey // the Hub's own key goes on unchanged, on the first call and on every retry
@@ -444,20 +462,24 @@ func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, 
 	if !hubIDRE.MatchString(id) { // the Hub's id must be a canonical v4 UUID; nothing is confirmed for any other
 		return Link{}, ErrHubDown
 	}
-	return m.create(id, team, by, via, agentKey, true, startedBy, idemKey, startedBy != "", row.Generation)
+	l, err := m.create(id, team, by, via, agentKey, true, startedBy, idemKey, startedBy != "", row.Generation, runID)
+	if err == nil && idemKey != "" {
+		m.dropReq(idemKey) // the link is kept in the store now: it answers a lookup from there
+	}
+	return l, err
 }
 
 // claimIdem is the front of a create that carries the Hub's Idempotency-Key. It returns the link already made for the key (the retry's answer: nothing is asked of the Hub), ErrIdemConflict when the key made a link
 // for another team or agent, or, when the key is new, a release that the caller defers: while it is held another create with the same key waits, so two at once make one link. The key is looked for in every link,
 // stopped ones too, and links are kept in the store: a retry after the Hub's replay window, a restart, an expiry or a stop finds the link and never makes a second.
-func (m *Manager) claimIdem(ctx context.Context, key, team, agentKey string) (*Link, func(), error) {
+func (m *Manager) claimIdem(ctx context.Context, key, team, agentKey, via string) (*Link, func(), error) {
 	for {
 		m.mu.Lock()
 		for _, l := range m.links {
 			if l.IdemKey == key {
 				cp := *l
 				m.mu.Unlock()
-				if cp.Team != team || cp.Views.AgentKey != agentKey {
+				if cp.Team != team || cp.Views.AgentKey != agentKey || cp.Via != via { // the key made a link for another computer link too: not this caller's (Security's SHOULD on #28594)
 					return nil, nil, ErrIdemConflict
 				}
 				return &cp, nil, nil
@@ -581,7 +603,7 @@ func targetStale(l *Link, rows []AgentRow) error {
 	return nil
 }
 
-func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool, startedBy, idemKey string, bound bool, targetGen string) (Link, error) {
+func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool, startedBy, idemKey string, bound bool, targetGen, runID string) (Link, error) {
 	hubLink = strings.ToLower(strings.TrimSpace(hubLink))
 	if !hubLinkRE.MatchString(hubLink) {
 		return Link{}, ErrBadHubLink
@@ -601,7 +623,7 @@ func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool, sta
 		}
 	}
 	now := m.cfg.Clock.Now()
-	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made, StartedBy: startedBy, IdemKey: idemKey, TargetBound: bound, TargetGen: targetGen,
+	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made, StartedBy: startedBy, IdemKey: idemKey, TargetBound: bound, TargetGen: targetGen, RunID: runID,
 		Views: Views{AgentKey: agentKey, PeriodDays: defaultPeriod(agentKey), ExpiresIn: "none", DelayS: 30, Audience: AudienceNamed}}
 	m.links[l.ID] = l
 	m.order = append(m.order, l.ID)

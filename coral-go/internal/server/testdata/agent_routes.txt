@@ -838,6 +838,7 @@ b POST /api/relayed-grant-notices/{id}/revoke
 b GET /api/cloud/devices/{kid}/signed-grants
 b GET /api/live/links
 b GET /api/live/links/stop-targets
+b GET /api/live/links/requests/{request_id}
 b POST /api/live/links
 b PUT /api/live/links/{id}/views
 b GET /api/live/links/{id}/preview

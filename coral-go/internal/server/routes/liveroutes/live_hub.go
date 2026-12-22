@@ -133,10 +133,11 @@ type hubAnswer struct {
 	PausedReason string     `json:"paused_reason,omitempty"`
 	Audience     string     `json:"audience"`
 	ExpiresAt    int64      `json:"expires_at,omitempty"` // unix seconds, 0 when the link has no end
+	RunID        string     `json:"run_id,omitempty"`     // the opaque id of the agent instance the link was bound to at create (live_recovery/1): 24 hex digits, never a name, a process or a session
 }
 
 func answerOf(l live.Link) hubAnswer {
-	a := hubAnswer{ID: l.ID, HubLink: l.HubLink, State: l.State, PausedReason: l.PausedReason, Audience: audienceWord(l.Views.Audience)}
+	a := hubAnswer{ID: l.ID, HubLink: l.HubLink, RunID: l.RunID, State: l.State, PausedReason: l.PausedReason, Audience: audienceWord(l.Views.Audience)}
 	if !l.ExpiresAt.IsZero() {
 		a.ExpiresAt = l.ExpiresAt.Unix()
 	}
@@ -206,7 +207,57 @@ func (lh *LiveHandler) createFromHub(w http.ResponseWriter, r *http.Request) {
 		createFail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, map[string]string{"id": l.ID, "hub_link": l.HubLink})
+	routekit.WriteJSON(w, http.StatusOK, createAnswer{ID: l.ID, HubLink: l.HubLink, RunID: l.RunID})
+}
+
+// createAnswer is the create's reply: the same two fields as before, and run_id when the create carried an Idempotency-Key (live_recovery/1; a create without one has no run to name).
+type createAnswer struct {
+	ID      string `json:"id"`
+	HubLink string `json:"hub_link"`
+	RunID   string `json:"run_id,omitempty"`
+}
+
+// requestAnswer is what a lookup of a create answers (live_recovery/1): closed fields, every number explicit. expires_in_s is the length the person agreed to, never what is left of it; approved_at is left out for a
+// link never approved. No views, agents, chat, viewers, address or token.
+type requestAnswer struct {
+	Request    string     `json:"request"`
+	Outcome    string     `json:"outcome"`
+	Team       string     `json:"team"`
+	AgentKey   string     `json:"agent_key"`
+	RunID      string     `json:"run_id"`
+	RunMatches bool       `json:"run_matches"`
+	ID         string     `json:"id"`
+	HubLink    string     `json:"hub_link"`
+	State      live.State `json:"state"`
+	Audience   string     `json:"audience"`
+	ExpiresInS int        `json:"expires_in_s"`
+	ExpiresAt  int64      `json:"expires_at"`
+	ApprovedAt int64      `json:"approved_at,omitempty"`
+}
+
+// RequestStatus: GET /api/live/links/requests/{request_id}, through the Hub only, the paired owner's. It says what became of a create the Hub sent under that Idempotency-Key, so the Hub can recover from a lost reply. It
+// reads and changes nothing, and replays nothing; a key made through another Hub link of this computer, or not known here, is unknown_after_restart.
+func (lh *LiveHandler) RequestStatus(w http.ResponseWriter, r *http.Request) {
+	if !cloud.Tunneled(r) { // no browser, dashboard or agent route
+		liveErr(w, http.StatusForbidden, "operator_only")
+		return
+	}
+	m, who, ok := lh.guardCall(w, r, callGuard{narrow: true}, "")
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "request_id")
+	if !live.ValidHubID(id) {
+		liveErr(w, http.StatusBadRequest, "bad_request_id")
+		return
+	}
+	if who.via == "" || !lh.linkActive(who.via) {
+		liveErr(w, http.StatusBadRequest, "bad_via")
+		return
+	}
+	st := m.LookupRequest(r.Context(), id, who.via)
+	routekit.WriteJSON(w, http.StatusOK, requestAnswer{Request: st.Request, Outcome: st.Outcome, Team: st.Team, AgentKey: st.AgentKey, RunID: st.RunID, RunMatches: st.RunMatches, ID: st.ID, HubLink: st.HubLink,
+		State: st.State, Audience: st.Audience, ExpiresInS: st.ExpiresInS, ExpiresAt: st.ExpiresAt, ApprovedAt: st.ApprovedAt})
 }
 
 // idempotencyKeyOf reads the Hub's Idempotency-Key: "" when there is none; a key given more than once, or one that is not a canonical lower-case v4 UUID, is answered 400 bad_idempotency_key.

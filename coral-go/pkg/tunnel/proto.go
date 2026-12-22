@@ -113,6 +113,10 @@ const CapCrossTeamLinks = "cross_team_links/1"
 // answers hub_link next to id. A Hub offers the create only to a Coral that says so.
 const CapLiveTarget = "live_target/1"
 
+// CapLiveRecovery is "live_recovery/1" (#28616): a create from the Hub carries back an opaque run_id (the agent instance it was bound to), and the Hub can look up, read-only, what became of a create it sent under an
+// Idempotency-Key (GET /api/live/links/requests/{request_id}). The Hub asks for it only of a Coral that advertises this and CapLiveTarget both.
+const CapLiveRecovery = "live_recovery/1"
+
 // capabilityShape is a well-formed capability string: a lower-case name, a slash and a whole version.
 var capabilityShape = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}/[0-9]{1,4}$`)
 

@@ -765,6 +765,7 @@ func (lh *LiveHandler) Register(r chi.Router) {
 	r.Get("/api/live/links", lh.ListLinks)
 	r.Post("/api/live/links", lh.CreateLink)
 	r.Get("/api/live/links/stop-targets", lh.StopTargets)
+	r.Get("/api/live/links/requests/{request_id}", lh.RequestStatus)
 	r.Get("/api/live/settings", lh.GetSettings)
 	r.Put("/api/live/settings", lh.PutSettings)
 	r.Put("/api/live/links/{id}/views", lh.SetViews)
