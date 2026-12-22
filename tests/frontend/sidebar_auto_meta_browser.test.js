@@ -27,6 +27,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         await Page.enable();
         await Emulation.setFocusEmulationEnabled({ enabled: true });
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/team_grouping').SOURCE });
+        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'true'); localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {}` }); // the rows as a person who shows the model and the task, grouped by team, sees them
         await Emulation.setDeviceMetricsOverride({ width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
         const loaded = Page.loadEventFired();
         await Page.navigate({ url: BASE + '/' });
@@ -38,7 +39,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             const { state } = await import(${MOD}+'state.js');
             const render = await import(${MOD}+'render.js');
             await (await import(${MOD}+'import_once.js')).importOnce('./status_groups.js');
-            const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Wire the agent Go Live button', context_pct: 10, working: false, waiting_for_input: false, not_started: false, stuck: false, sleeping: false, awaiting_user: false, working_directory: '/tmp/a', auto_accept: false, auto_accept_supported: true }, o);
+            const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Wire the agent Go Live button', context_pct: 10, working: false, waiting_for_input: false, not_started: false, stuck: false, sleeping: false, awaiting_user: false, working_directory: '/tmp/a', board_project: 'team-x', auto_accept: false, auto_accept_supported: true }, o);
             state.liveSessions = [
                 base({ session_id: 'm-auto', name: 'm-auto', display_name: 'Live UI Engineer', working: true, board_task: { id: 28586, title: 'Wire the agent Go Live button', status: 'in_progress' }, auto_accept: true, auto_accept_until: Math.floor(Date.now() / 1000) + 44 * 60 + 30 }),
                 base({ session_id: 'm-none', name: 'm-none', display_name: 'Backend Dev', working: true }),
