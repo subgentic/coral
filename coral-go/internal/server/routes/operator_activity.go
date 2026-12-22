@@ -49,6 +49,8 @@ func activityActor(id callerIdentity) string {
 	switch {
 	case id.Local:
 		return "local"
+	case id.Collab && id.HubUserID != "":
+		return "collab:" + id.HubUserID // a server collaborator: their own id, never the owner's hash and never hub:unknown (#28585)
 	case id.Owner && id.HubUserID != "":
 		return "hub:" + id.HubUserID
 	case id.Owner && id.Pseudo != "":

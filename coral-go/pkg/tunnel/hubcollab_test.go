@@ -131,6 +131,9 @@ func TestParseCollabSync(t *testing.T) {
 		"unknown field":      `{"floors":{},"extra":1}`,
 		"duplicate floors":   `{"floors":{},"floors":{}}`,
 		"duplicate key":      `{"floors":{"` + collabA + `":"1","` + collabA + `":"2"}}`,
+		"escaped floors key": `{"\u0066loors":{}}`,
+		"escaped id":         `{"floors":{"hub-uid-0123456789abcdef0123456789abcde\u0066":"1"}}`,
+		"escaped decimal":    `{"floors":{"` + collabA + `":"\u0031"}}`,
 		"escaped duplicate":  `{"floors":{"` + collabA + `":"1","hub-uid-0123456789abcdef0123456789abcde\u0066":"2"}}`,
 		"bare hex key":       `{"floors":{"` + bareHex40 + `":"1"}}`,
 		"upper key":          `{"floors":{"` + strings.ToUpper(collabA) + `":"1"}}`,
@@ -183,14 +186,17 @@ func TestParseCollabRevoke(t *testing.T) {
 	assert.Equal(t, collabA, id)
 	assert.EqualValues(t, 5, min)
 	for name, body := range map[string]string{
-		"bare hex": `{"hub_server_collab":"` + bareHex40 + `","min_epoch":"5"}`,
-		"no epoch": `{"hub_server_collab":"` + collabA + `"}`,
-		"no id":    `{"min_epoch":"5"}`,
-		"extra":    `{"hub_server_collab":"` + collabA + `","min_epoch":"5","x":"1"}`,
-		"dup":      `{"hub_server_collab":"` + collabA + `","hub_server_collab":"` + collabA + `","min_epoch":"5"}`,
-		"number":   `{"hub_server_collab":"` + collabA + `","min_epoch":5}`,
-		"zero":     `{"hub_server_collab":"` + collabA + `","min_epoch":"0"}`,
-		"trailing": `{"hub_server_collab":"` + collabA + `","min_epoch":"5"}x`,
+		"bare hex":        `{"hub_server_collab":"` + bareHex40 + `","min_epoch":"5"}`,
+		"no epoch":        `{"hub_server_collab":"` + collabA + `"}`,
+		"no id":           `{"min_epoch":"5"}`,
+		"extra":           `{"hub_server_collab":"` + collabA + `","min_epoch":"5","x":"1"}`,
+		"dup":             `{"hub_server_collab":"` + collabA + `","hub_server_collab":"` + collabA + `","min_epoch":"5"}`,
+		"number":          `{"hub_server_collab":"` + collabA + `","min_epoch":5}`,
+		"zero":            `{"hub_server_collab":"` + collabA + `","min_epoch":"0"}`,
+		"trailing":        `{"hub_server_collab":"` + collabA + `","min_epoch":"5"}x`,
+		"escaped key":     `{"hub_server_\u0063ollab":"` + collabA + `","min_epoch":"5"}`,
+		"escaped id":      `{"hub_server_collab":"hub-uid-0123456789abcdef0123456789abcde\u0066","min_epoch":"5"}`,
+		"escaped decimal": `{"hub_server_collab":"` + collabA + `","min_epoch":"\u0035"}`,
 	} {
 		_, _, ok := parseCollabRevoke([]byte(body))
 		assert.False(t, ok, name)
@@ -270,9 +276,14 @@ func rt(ctx context.Context, sess *Session, method, path, body string) (int, err
 	if err != nil {
 		return 0, err
 	}
+	b, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
+	lastBody = string(b)
 	return resp.StatusCode, nil
 }
+
+// lastBody is the body of the answer rt last returned (tests in this file do not run in parallel).
+var lastBody string
 
 func TestCollabStreamsOverTheTunnel(t *testing.T) {
 	sess, _, got, mu := collabHub(t, true)
@@ -281,7 +292,7 @@ func TestCollabStreamsOverTheTunnel(t *testing.T) {
 	collab := func(id, epoch string) context.Context {
 		return WithHubUser(WithHubCollab(WithHubTier(ctx, "launch"), HubCollab{ID: id, Epoch: epoch}), "hub-user-1234abcd")
 	}
-	svc := WithHubService(ctx, HubAsker{Board: "b"})
+	svc := WithHubService(ctx, HubAsker{Board: "hub-collab"})
 
 	// Before the sync: refused, and the local server never sees it.
 	_, err := rt(collab(collabA, "3"), sess, http.MethodGet, "/api/artifacts", "")
@@ -302,10 +313,11 @@ func TestCollabStreamsOverTheTunnel(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusBadRequest, st)
 
-	// The good sync: floor 3 for A.
+	// The good sync: floor 3 for A. The answer is exactly the 11 bytes {"ok":true}.
 	st, err = rt(svc, sess, http.MethodPost, CollabSyncPath, `{"floors":{"`+collabA+`":"3"}}`)
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, st)
+	assert.Equal(t, `{"ok":true}`, lastBody)
 	_, err = rt(collab(collabA, "2"), sess, http.MethodGet, "/api/artifacts", "")
 	require.ErrorAs(t, err, &se, "below the floor")
 	st, err = rt(collab(collabA, "3"), sess, http.MethodGet, "/api/artifacts", "")
@@ -343,6 +355,7 @@ func TestCollabStreamsOverTheTunnel(t *testing.T) {
 	st, err = rt(svc, sess, http.MethodPost, CollabRevokePath, `{"hub_server_collab":"`+collabA+`","min_epoch":"4"}`)
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, st)
+	assert.Equal(t, `{"ok":true}`, lastBody)
 	select {
 	case <-open:
 	case <-time.After(10 * time.Second):
@@ -360,7 +373,7 @@ func TestCollabStreamRefusedWithoutTheCapability(t *testing.T) {
 	sess, _, got, mu := collabHub(t, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	svc := WithHubService(ctx, HubAsker{Board: "b"})
+	svc := WithHubService(ctx, HubAsker{Board: "hub-collab"})
 	_, err := rt(svc, sess, http.MethodPost, CollabSyncPath, `{"floors":{}}`)
 	_ = err // the sync may be answered; it must not make collaborator streams work without the capability
 	c := WithHubCollab(WithHubTier(ctx, "launch"), HubCollab{ID: collabA, Epoch: "1"})
@@ -375,4 +388,38 @@ func TestCollabStreamRefusedWithoutTheCapability(t *testing.T) {
 	s2 := &Session{cfg: SessionConfig{Limits: Limits{}.withDefaults()}}
 	_, err = s2.OpenStream(ctx, h)
 	assert.ErrorIs(t, err, ErrCollabUnsupported)
+}
+
+// A rejected sync leaves the connection unsynced (no collaborator traffic is admitted) and a malformed revoke changes nothing.
+func TestARejectedSyncAndAMalformedRevokeChangeNothing(t *testing.T) {
+	sess, _, got, mu := collabHub(t, true)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	collab := func(epoch string) context.Context {
+		return WithHubUser(WithHubCollab(WithHubTier(ctx, "launch"), HubCollab{ID: collabA, Epoch: epoch}), "hub-user-1234abcd")
+	}
+	svc := WithHubService(ctx, HubAsker{Board: "hub-collab"})
+	var se *StreamError
+	for _, bad := range []string{`{"floors":[]}`, `{"\u0066loors":{}}`, `{"floors":{"` + collabA + `":"01"}}`, `{"floors":{},"floors":{}}`} {
+		st, err := rt(svc, sess, http.MethodPost, CollabSyncPath, bad)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusBadRequest, st, bad)
+		_, err = rt(collab("1"), sess, http.MethodGet, "/api/artifacts", "")
+		require.ErrorAs(t, err, &se, "still unsynced after: "+bad)
+	}
+	mu.Lock()
+	assert.Empty(t, *got, "no collaborator request reached the local server")
+	mu.Unlock()
+
+	st, err := rt(svc, sess, http.MethodPost, CollabSyncPath, `{"floors":{"`+collabA+`":"3"}}`)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, st)
+	for _, bad := range []string{`{"hub_server_collab":"` + collabA + `","min_epoch":"9","x":"1"}`, `{"hub_server_collab":"` + collabA + `","min_epoch":"\u0039"}`, `{"hub_server_collab":"` + collabA + `"}`} {
+		st, err = rt(svc, sess, http.MethodPost, CollabRevokePath, bad)
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusBadRequest, st, bad)
+	}
+	st, err = rt(collab("3"), sess, http.MethodGet, "/api/artifacts", "")
+	require.NoError(t, err, "the floor is still 3")
+	assert.Equal(t, 200, st)
 }

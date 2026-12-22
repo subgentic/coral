@@ -55,6 +55,9 @@ func operatorDecisionProvenance(r *http.Request) string {
 			return ""
 		}
 		id := hubOwnerRequest(r)
+		if id.Collab {
+			return "hub_collaborator:" + id.HubUserID // a server collaborator is not the Operator: verified_operator stays false (#28585)
+		}
 		if id.Owner && !id.Team && !routekit.MachineIsTeam(r.Context(), routekit.HubOwnerRecord) {
 			return "hub_owner"
 		}

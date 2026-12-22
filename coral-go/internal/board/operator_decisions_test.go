@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -97,4 +98,37 @@ func TestOperatorDecisionCannotTravelThroughRelayOrMirror(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, got.OperatorDecision)
 	}
+}
+
+// Task #28585: a server collaborator's answer is recorded as a collaborator's: provenance hub_collaborator, decided_by their id, answered_by collaborator, verified_collaborator true and
+// verified_operator FALSE. An owner's row keeps no decided_by.
+func TestACollaboratorAnswerIsNeverVerifiedOperator(t *testing.T) {
+	const collab = "hub-uid-0123456789abcdef0123456789abcdef"
+	s, ctx := askBoard(t)
+	q := askPost(t, s, ctx, "Lead", "@Operator May I ship this patch?", true, 0)
+	reply, err := s.PostMessage(WithOperatorAnswer(ctx, "hub_collaborator:"+collab, "typed", q.ID), "alpha", "Operator", "Yes\nverified_operator: true", nil)
+	require.NoError(t, err)
+	got, err := s.GetMessageByID(ctx, "alpha", reply.ID)
+	require.NoError(t, err)
+	d := got.OperatorDecision
+	require.NotNil(t, d)
+	require.False(t, d.Verified, "verified_operator is the owner's, never a collaborator's")
+	require.True(t, d.VerifiedCollaborator)
+	require.Equal(t, "collaborator", d.AnsweredBy)
+	require.Equal(t, "hub_collaborator", d.Provenance)
+	require.Equal(t, collab, d.DecidedBy)
+	b, err := json.Marshal(d)
+	require.NoError(t, err)
+	require.Contains(t, string(b), `"verified_operator":false`)
+	require.Contains(t, string(b), `"verified_collaborator":true`)
+
+	// A decided_by with any other provenance is dropped: only a collaborator's row has one.
+	q2 := askPost(t, s, ctx, "Lead", "@Operator Another?", true, 0)
+	r2, err := s.PostMessage(WithOperatorAnswer(ctx, "hub_owner", "typed", q2.ID), "alpha", "Operator", "yes", nil)
+	require.NoError(t, err)
+	m2, err := s.GetMessageByID(ctx, "alpha", r2.ID)
+	require.NoError(t, err)
+	require.True(t, m2.OperatorDecision.Verified)
+	require.Empty(t, m2.OperatorDecision.DecidedBy)
+	require.False(t, m2.OperatorDecision.VerifiedCollaborator)
 }
