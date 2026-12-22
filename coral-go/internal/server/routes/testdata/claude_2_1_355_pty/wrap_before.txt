@@ -1,0 +1,50 @@
+⏺ You chose Topbar, with navigation across the top and content below.
+
+  The first attempt failed because the question tool doesn't accept preview fields. I showed the two diagrams in my message above and asked again with labels and descriptions only.
+
+✻ Worked for 4s · done 10:23 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Pick, question 'Favorite fruit?', options Apple, Banana, Cherry. Do not list the options in your own message
+  text. Then wait.
+
+⏺ Answered Claude's questions:
+  ⎿  · Favorite fruit? → 3 apples, "fresh" & ripe
+
+⏺ You answered "3 apples, 'fresh' & ripe", which is a custom answer rather than one of the three options. I haven't changed any files or run any commands.
+
+✻ Cogitated for 2s · done 10:24 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Pick, question 'Favorite color?', options Red, Green, Blue. Do not list the options in your own message. Then
+  wait.
+
+⏺ Answered Claude's questions:
+  ⎿  · Favorite color? → long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long
+     answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer end
+
+⏺ Your answer to "Favorite color?" was a long free-text reply ending in "end", not one of Red, Green or Blue. I haven't changed any files or run any commands.
+
+✻ Cogitated for 1s · done 10:24 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Deploy, question 'Which rollout strategy should we use for the new billing service?', 5 options. Make each label
+  90+ characters long and each description 200+ characters so they wrap on a narrow terminal; the first two labels must start with the same 40 characters. Do not repeat the options in your message.
+  Then wait.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Deploy
+
+  Which rollout strategy should we use for the new billing service?
+  ❯ 1. Staged rollout of the billing services: move 5 percent of traffic first, then widen the share in fixed steps while error rates stay low
+       Route 5 percent of billing requests to the new service and watch error rate, latency and invoice totals for a full billing cycle. Widen the share in fixed steps only when every check stays
+       inside its threshold, so a fault touches few customers.
+    2. Staged rollout of the billing services: shift whole regions one at a time, starting with the smallest region and checking each before the next
+       Move one region at a time, starting with the smallest, and hold each region for two days of reconciliation before the next. Regional failures stay contained, but the old and new services must
+       run together for the whole migration period.
+    3. Big-bang cutover: switch every billing customer to the new service in one maintenance window with a tested rollback script ready to run
+       Switch all customers to the new billing service in a single window, with a tested rollback script ready to restore the old service. Simplest to run and fastest to finish, but any defect hits
+       every customer at once and recovery depends on the rollback working.
+    4. Blue-green deployment: run the old and new billing stacks side by side and flip the router once the smoke suite passes on the new stack
+       Keep the old and new billing stacks running side by side and move traffic with a router flip after the smoke suite passes on the new stack. Rollback is one router change, but it doubles
+       infrastructure cost while both stacks are live.
+    5. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

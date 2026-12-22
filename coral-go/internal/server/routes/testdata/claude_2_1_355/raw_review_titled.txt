@@ -1,0 +1,24 @@
+⏺ I created /private/tmp/qa37/work/hello.txt with the single line hello, and
+  reading it back confirmed the contents.
+
+✻ Baked for 5s · done 10:25 AM
+
+❯ Use ONE AskUserQuestion call with TWO questions: Q1 multiSelect true header
+  "Sides" (invent 3 options); Q2 multiSelect false header "Drink" (invent 3
+  options). Wait.
+
+────────────────────────────────────────────────────────────────────────────────
+  Ask  Sides ✔   Drink ✔   Submit
+
+  Sides:  Mac and cheese, Corn on the cob
+  Drink:  Green tea
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+
+
+
+
+─────────────────────────────────────────────────────── create-hello-text-file ─

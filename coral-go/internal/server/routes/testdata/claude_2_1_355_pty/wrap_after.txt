@@ -1,0 +1,50 @@
+
+⏺ Answered Claude's questions:
+  ⎿  · Which layout? → Topbar
+
+⏺ You chose Topbar, with navigation across the top and content below.
+
+  The first attempt failed because the question tool doesn't accept preview fields. I showed the two diagrams in my message above and asked again with labels and descriptions only.
+
+✻ Worked for 4s · done 10:23 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Pick, question 'Favorite fruit?', options Apple, Banana, Cherry. Do not list the options in your own message
+  text. Then wait.
+
+⏺ Answered Claude's questions:
+  ⎿  · Favorite fruit? → 3 apples, "fresh" & ripe
+
+⏺ You answered "3 apples, 'fresh' & ripe", which is a custom answer rather than one of the three options. I haven't changed any files or run any commands.
+
+✻ Cogitated for 2s · done 10:24 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Pick, question 'Favorite color?', options Red, Green, Blue. Do not list the options in your own message. Then
+  wait.
+
+⏺ Answered Claude's questions:
+  ⎿  · Favorite color? → long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long
+     answer long answer long answer long answer long answer long answer long answer long answer long answer long answer long answer end
+
+⏺ Your answer to "Favorite color?" was a long free-text reply ending in "end", not one of Red, Green or Blue. I haven't changed any files or run any commands.
+
+✻ Cogitated for 1s · done 10:24 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Deploy, question 'Which rollout strategy should we use for the new billing service?', 5 options. Make each label
+  90+ characters long and each description 200+ characters so they wrap on a narrow terminal; the first two labels must start with the same 40 characters. Do not repeat the options in your message.
+  Then wait.
+
+⏺ Answered Claude's questions:
+  ⎿  · Which rollout strategy should we use for the new billing service? → Staged rollout of the billing services: shift whole regions one at a time, starting with the smallest region and checking
+     each before the next
+
+⏺ You picked the staged rollout that shifts whole regions one at a time, starting with the smallest.
+
+  The question tool allows at most four options, so I sent four instead of five. Each label is over 90 characters, each description is over 200, and the first two labels share the same first 40
+  characters.
+
+✻ Brewed for 12s · done 10:25 AM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

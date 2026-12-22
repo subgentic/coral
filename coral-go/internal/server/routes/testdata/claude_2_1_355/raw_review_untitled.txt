@@ -1,0 +1,24 @@
+  3. gamma
+
+  Which one?
+
+✻ Sautéed for 0s · done 10:22 AM
+
+❯ Use ONE AskUserQuestion call with TWO questions: Q1 multiSelect true header
+  "Sides" (invent 3 options); Q2 multiSelect false header "Drink" (invent 3
+  options). Wait.
+
+────────────────────────────────────────────────────────────────────────────────
+  Ask  Sides ✔   Drink ✔   Submit
+
+  Sides:  Fries, Salad
+  Drink:  Iced tea
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+
+
+
+

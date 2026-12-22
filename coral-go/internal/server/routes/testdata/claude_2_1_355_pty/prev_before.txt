@@ -1,0 +1,50 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Team
+ ▝▝   ▝▝   ~/Software/coral/coral-go
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ Do not edit any files or run commands. Call the AskUserQuestion tool once with ONE multi-select question (multiSelect true), header Toppings, question 'Which toppings?', 4 options: Cheese
+  (description: melted), Olives, Mushrooms, Peppers. Then wait for my answer.
+
+⏺ Answered Claude's questions:
+  ⎿  · Which toppings? → Cheese, Peppers
+
+⏺ You picked Cheese and Peppers.
+
+✻ Cogitated for 2s · done 10:23 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once with ONE single-select question, header Layout, question 'Which layout?', two options each with a multi-line markdown preview field (a
+  small ASCII box diagram of 5 lines): 'Sidebar' and 'Topbar'. Then wait.
+  ⎿  Invalid tool parameters
+
+⏺ The question tool doesn't accept preview fields, so I'll show the two layouts here and ask again with labels and descriptions only.
+
+  Sidebar                         Topbar
+  +----------+-----------+        +-----------------------+
+  | NAV      | CONTENT   |        | NAV  NAV  NAV  NAV    |
+  | item     |           |        +-----------------------+
+  | item     |           |        |       CONTENT         |
+  +----------+-----------+        |                       |
+                                  +-----------------------+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Layout
+
+  Which layout?
+  ❯ 1. Sidebar
+       Navigation runs down the left edge; content fills the right side
+    2. Topbar
+       Navigation runs across the top edge; content fills the area below
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

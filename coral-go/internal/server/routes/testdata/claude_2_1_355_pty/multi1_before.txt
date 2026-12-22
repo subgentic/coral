@@ -1,0 +1,50 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Team
+ ▝▝   ▝▝   ~/Software/coral/coral-go
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ Do not edit any files or run commands. Call the AskUserQuestion tool once with ONE multi-select question (multiSelect true), header Toppings, question 'Which toppings?', 4 options: Cheese
+  (description: melted), Olives, Mushrooms, Peppers. Then wait for my answer.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Toppings
+
+  Which toppings?
+  ❯ 1. [ ] Cheese
+           melted
+    2. [ ] Olives
+           Sliced black or green olives
+    3. [ ] Mushrooms
+           Sliced button mushrooms
+    4. [ ] Peppers
+           Sliced green or red peppers
+    5. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel
