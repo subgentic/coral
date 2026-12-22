@@ -172,7 +172,7 @@ func TestTheOrchestratorOfANewTeamStartsFiveHelpersAndTheSixthIsRefused(t *testi
 func TestAnAgentsLaunchStaysInTheTeamsFolder(t *testing.T) {
 	r := newOrchRig(t)
 	r.usualBoard()
-	code, _ := r.operatorGrant("Orchestrator", nil) // the rule is for a board whose grant is on
+	code, _ := r.operatorGrant("Dev2", nil) // the rule is for a board whose grant is on; an agent starts agents only as its seat
 	require.Equal(t, http.StatusOK, code)
 	outside := t.TempDir()
 	inside := filepath.Join(r.work, "sub")
@@ -243,7 +243,7 @@ func TestASiblingWorktreeOfTheTeamsRepoIsTheTeamsFolder(t *testing.T) {
 	require.NoError(t, r.ss.UpdateWorktreeInfo(ctx, sid, wt, repo))
 	_, err := r.h.db.ExecContext(ctx, `UPDATE live_sessions SET working_dir = ? WHERE session_id = ?`, wt, sid)
 	require.NoError(t, err)
-	code, _ := r.operatorGrant("Orchestrator", nil)
+	code, _ := r.operatorGrant("Dev3", nil) // Dev3 is the seat: only the seat starts agents
 	require.Equal(t, http.StatusOK, code)
 	launch := func(dir string) (int, map[string]any) {
 		b, _ := json.Marshal(map[string]any{"working_dir": dir, "agent_type": "claude", "board_id": orchBoard, "display_name": nextHelperName()})

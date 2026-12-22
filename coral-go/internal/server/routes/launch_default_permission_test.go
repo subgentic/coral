@@ -268,6 +268,7 @@ func TestAnAgentsLaunchIsNotStartedInAutoByDefault(t *testing.T) {
 	parentDir := t.TempDir() // an agent starts agents in its team's folder (#13891)
 	const parent = "11111111-2222-4333-8444-555555555555"
 	require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: parent, AgentType: "claude", AgentName: "parent", WorkingDir: parentDir}))
+	ownTeam(t, ss, h.bs, parent, "default-seat")     // the seat of its own team
 	asAgent := func(r *http.Request) *http.Request { // a request with an agent's verified session token
 		return r.WithContext(context.WithValue(r.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: parent, SessionName: "claude-" + parent}))
 	}

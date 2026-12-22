@@ -161,9 +161,7 @@ func TestAgentSocketIsToldAGapOnlyForItsOwnBoard(t *testing.T) {
 	}
 	send(mk(5, 5, nil))
 	msg := send(mk(5, 6, map[string][]board.GoalEvent{"team-b": evRun("team-b", 2, "goal_updated", 6, 6)}))
-	require.NotNil(t, msg, "the brief it gets still moves")
-	assert.NotContains(t, msg, "goal_events_gap", "another board moved: no gap for this agent")
-	assert.NotContains(t, msg, "goal_events")
+	assert.Nil(t, msg, "another board moved: nothing changes for this agent, whose brief is its own board's alone (no gap, no events, no moving counter)")
 	msg = send(mk(6, 6, map[string][]board.GoalEvent{"team-a": evRun("team-a", 1, "goal_updated", 6, 6), "team-b": evRun("team-b", 2, "goal_updated", 6, 6)}))
 	require.NotNil(t, msg)
 	assert.Equal(t, []board.GoalEvent{{Board: "team-a", Goal: 1, Kind: "goal_updated", Seq: 6}}, func() []board.GoalEvent {

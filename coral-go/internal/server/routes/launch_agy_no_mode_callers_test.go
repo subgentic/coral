@@ -67,6 +67,7 @@ func TestWhatEachCallerGetsLaunchingAgyWithNoMode(t *testing.T) {
 				require.NoError(t, os.MkdirAll(dir, 0o755))
 				if c.name == "an agent" {
 					require.NoError(t, r.h.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: "11111111-2222-4333-8444-555555555555", AgentType: "claude", AgentName: "parent", WorkingDir: dir}))
+					ownTeam(t, r.h.ss, r.h.bs, "11111111-2222-4333-8444-555555555555", "nm-seat") // the seat of its own team
 				}
 				body := map[string]any{"agent_type": typ, "working_dir": dir}
 				path, handle := "/api/sessions/launch", r.h.Launch

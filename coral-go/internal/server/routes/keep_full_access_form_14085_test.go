@@ -61,6 +61,7 @@ func TestALaunchWithTheFormsChoiceStartsFullAccessAndStoresIt(t *testing.T) {
 	// an agent's token cannot ask, and nothing is started
 	const parent = "11111111-2222-4333-8444-555555555555"
 	require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: parent, AgentType: "claude", AgentName: "parent", WorkingDir: dir}))
+	ownTeam(t, ss, h.bs, parent, "seat") // the seat of its own team: the refusal below is the setting's, not the seat's
 	asAgent := func(r *http.Request) *http.Request {
 		return r.WithContext(context.WithValue(r.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: parent, SessionName: "claude-" + parent}))
 	}
