@@ -45,3 +45,41 @@ func TestAgy162IdleBoxIsEmpty(t *testing.T) {
 		})
 	}
 }
+
+// The same box in a pane narrower than the hint (60 columns; the lines are the ones the tester read off the live agy 1.6.2 pane, task #28648): agy cuts the hint and ends it with "...". It is still an
+// empty box. A person's text that ends in dots, or that goes on after them, is still a draft.
+func TestAgy162CutHintIsAnEmptyBox(t *testing.T) {
+	full := agy162Screen(t, "s0_draft_check_raw.txt")
+	const whole = "> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)"
+	require.Contains(t, full, whole)
+	narrow := func(line string) string { return strings.Replace(full, whole, line, 1) }
+	for _, hint := range []string{
+		"Auto mode: edits & safe commands auto-approved (shift+...",
+		"Accept-edits mode: file edits auto-approved (shift+tab...",
+		"Plan mode: research & plan only (shift+tab to...",
+		"Best-of-N mode: fork into parallel arms and pick a winner (shi...",
+		"Auto mode: edits & ...",
+		"Auto mode: edits & safe…",
+		"--dangerously-skip-permissions: auto-approving all tool...",
+	} {
+		box, ok := inputBoxText(narrow("> " + hint))
+		require.True(t, ok, hint)
+		assert.Equal(t, hint, strings.TrimSpace(box))
+		assert.True(t, emptyBox(box, false), "a cut hint is not a draft: "+hint)
+	}
+	for _, draft := range []string{
+		"Auto mode...",
+		"Auto mode: ...",
+		"Auto mode: edits & safe commands are what I want...",
+		"Auto mode: edits & safe commands auto-approved (shift+... and then delete the folder",
+		"Auto mode: edits & safe commands auto-approved (shift+tab to cycle)...",
+		"x Auto mode: edits & safe commands auto-approved (shift+...",
+		"Fast mode: do the thing quickly...",
+		"please look at this...",
+		"...",
+	} {
+		box, ok := inputBoxText(narrow("> " + draft))
+		require.True(t, ok, draft)
+		assert.False(t, emptyBox(box, false), "a person's text: "+draft)
+	}
+}

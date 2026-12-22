@@ -309,7 +309,39 @@ const agyBypassHint = "--dangerously-skip-permissions: auto-approving all tool p
 // agyModeHint reports whether t, the text of an input box, is only agy's mode hint. Without it every agy box looked like a person's draft and nothing automated was typed into an agy agent
 // (no board nudge, no /send, no /compact: found in a real run, #16875). A person's text that merely starts like a hint, or has more after it, is not matched.
 func agyModeHint(t string) bool {
-	return t == agyBypassHint || agyModeHintRe.MatchString(t)
+	return t == agyBypassHint || agyModeHintRe.MatchString(t) || agyCutModeHint(t)
+}
+
+// agyKnownModeHints are the hints agy is known to draw, whole. A cut hint is matched against these and not by its shape: with its end gone, the shape alone ("X mode: some words...") is what a
+// person's own text can look like.
+var agyKnownModeHints = []string{
+	"Auto mode: edits & safe commands auto-approved (shift+tab to cycle)",
+	"Accept-edits mode: file edits auto-approved (shift+tab to cycle)",
+	"Plan mode: research & plan only (shift+tab to cycle)",
+	"Best-of-N mode: fork into parallel arms and pick a winner (shift+tab to cycle)",
+	agyBypassHint,
+}
+
+// agyCutHintMin is how much of a hint must be left before its "..." for it to be known: its mode and the first words after it.
+const agyCutHintMin = 16
+
+// agyCutModeHint reports whether t is one of agy's hints cut short. In a pane narrower than its hint, agy (1.6.2) does not wrap the hint: it cuts it and ends it with "..."
+// ("Auto mode: edits & safe commands auto-approved (shift+..."). Read as a draft, that refused every automated message to an agy agent in a narrow pane, for as long as the pane stayed narrow
+// (202 "you have a draft in the box" on a 60-column pane, task #28648). Only the start of a known hint followed by the dots and nothing else is matched.
+func agyCutModeHint(t string) bool {
+	head, cut := strings.CutSuffix(t, "...")
+	if !cut {
+		head, cut = strings.CutSuffix(t, "…")
+	}
+	if !cut || len(head) < agyCutHintMin {
+		return false
+	}
+	for _, hint := range agyKnownModeHints {
+		if len(head) < len(hint) && strings.HasPrefix(hint, head) {
+			return true
+		}
+	}
+	return false
 }
 
 // hermesHints are the hints Hermes v0.22.5 rotates through in its empty input box: all eleven of the English ones, from Hermes's own locales/en.yaml (key placeholder, p01 to p11; the tester's run on a build with five
