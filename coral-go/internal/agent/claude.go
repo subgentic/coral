@@ -189,6 +189,7 @@ func claudeSystemText(params LaunchParams) string {
 func claudeSettingsFile(files *launchFiles, params LaunchParams, effectiveID string, interactive bool) string {
 	// Build merged settings with hooks and system prompt
 	merged := buildMergedSettings(params.Hooks)
+	dropQuotaStatusLineForProject(merged, params.WorkingDir)
 
 	// Kept in the settings too (harmless), but Claude Code does not read systemPrompt from a settings file: the
 	// text reaches it through --append-system-prompt (#18098).
@@ -550,6 +551,21 @@ func buildMergedSettings(agentHooks map[string]interface{}) map[string]interface
 		merged["statusLine"] = map[string]interface{}{"type": "command", "command": ResolveHookCommand(quotaStatusLineCommand)}
 	}
 	return merged
+}
+
+// dropQuotaStatusLineForProject takes Coral's quota statusLine back out when the launch folder's own .claude/settings.json or settings.local.json has a statusLine: these settings go to Claude Code as
+// --settings, which ranks above both files, so leaving Coral's in would replace the person's. Presence only: the files are never merged or written. An unknown folder leaves it as it was.
+func dropQuotaStatusLineForProject(merged map[string]interface{}, dir string) {
+	sl, ok := merged["statusLine"].(map[string]interface{})
+	if !ok || dir == "" || sl["command"] != ResolveHookCommand(quotaStatusLineCommand) {
+		return // not Coral's (the person's own, from their global file), or nowhere to look
+	}
+	for _, name := range []string{"settings.json", "settings.local.json"} {
+		if _, has := readSettingsFile(filepath.Join(dir, ".claude", name))["statusLine"]; has {
+			delete(merged, "statusLine")
+			return
+		}
+	}
 }
 
 // quotaStatusLineCommand is Coral's statusLine command: it prints nothing and writes only the validated rate_limits numbers to a private file (internal/quota).
