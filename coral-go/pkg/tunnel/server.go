@@ -531,6 +531,9 @@ func (s *Session) OpenStream(ctx context.Context, hdr Header) (*HubStream, error
 	if err := hdr.validate(s.cfg.Limits); err != nil {
 		return nil, err
 	}
+	if hdr.ServerCollabID != "" && !s.HasPeerCapability(CapServerCollab) {
+		return nil, ErrCollabUnsupported // checked on every stream, not only when the connection opened
+	}
 	if int(s.active.Add(1)) > s.cfg.MaxStreams {
 		s.active.Add(-1)
 		return nil, ErrTooManyStreams
@@ -599,6 +602,9 @@ func (s *Session) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if t := hubTeamFrom(ctx); t != (HubTeam{}) {
 		hdr.HubOrg, hdr.HubTeamRole, hdr.HubUserID = t.Org, t.Role, t.UserID
+	}
+	if c := hubCollabFrom(ctx); c != (HubCollab{}) {
+		hdr.ServerCollabID, hdr.CollabEpoch = c.ID, c.Epoch
 	}
 	if g, ok := hubGuideFrom(ctx); ok {
 		hdr.HubRole, hdr.GuideBoard, hdr.GuideLabel, hdr.GuideSince = HubRoleGuide, g.Board, g.Label, g.Since // one role: a guide stream never also says owner

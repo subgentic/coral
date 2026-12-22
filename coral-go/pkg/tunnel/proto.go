@@ -290,6 +290,10 @@ type Header struct {
 	HubService bool   `json:"hub_service,omitempty"`
 	AskServer  string `json:"ask_server,omitempty"`
 	AskBoard   string `json:"ask_board,omitempty"`
+	// ServerCollabID and CollabEpoch say a server collaborator is behind the stream (hubcollab.go, #28585): their id (hub-uid-<32 hex>) and epoch (canonical decimal above zero), both or neither, never beside another identity.
+	// Fields of the stream like HubRole, set from the hub's context only.
+	ServerCollabID string `json:"hub_server_collab,omitempty"`
+	CollabEpoch    string `json:"hub_collab_epoch,omitempty"`
 }
 
 // ResponseHeader answers a Header (connector to hub).
@@ -402,6 +406,12 @@ func (h *Header) validate(l Limits) error {
 	}
 	if h.HubUserID != "" && !ValidHubUserID(h.HubUserID) {
 		return fmt.Errorf("%w: hub user id", ErrBadHeader)
+	}
+	if !h.collabStreamOK() {
+		return fmt.Errorf("%w: hub server collaborator", ErrBadHeader) // a half-stamp is no stamp, and a collaborator is only a collaborator
+	}
+	if h.HubService && (h.ServerCollabID != "" || h.CollabEpoch != "") {
+		return fmt.Errorf("%w: hub service with a collaborator", ErrBadHeader)
 	}
 	if h.HubTeamRole != "" && h.HubOrg == "" {
 		return fmt.Errorf("%w: hub team role without an org", ErrBadHeader)

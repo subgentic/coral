@@ -235,6 +235,10 @@ func (l *LocalHandler) target(h Header, dec string) *url.URL {
 
 func (l *LocalHandler) serveHTTP(ctx context.Context, s *Stream) {
 	h := s.Header
+	if isCollabControl(h) {
+		l.serveCollabControl(s) // the connector's own: never forwarded to the local server
+		return
+	}
 	dec, ok := l.checkRequest(h)
 	if !ok {
 		l.reject(s)
@@ -244,6 +248,13 @@ func (l *LocalHandler) serveHTTP(ctx context.Context, s *Stream) {
 		s.Reject(CodeBadRequest, "method not allowed", 0)
 		return
 	}
+	ctx, endCollab := context.WithCancel(ctx) // a revoke ends this request
+	defer endCollab()
+	releaseCollab, ok := collabGate(s, h, endCollab)
+	if !ok {
+		return
+	}
+	defer releaseCollab()
 	lm := l.lim.get(l.HubLimits)
 	class := classify(h.Kind, dec, h.Query)
 	release, perUser, ok := lm.acquire(class, h.HubUser, l.limits())
@@ -287,6 +298,7 @@ func (l *LocalHandler) serveHTTP(ctx context.Context, s *Stream) {
 	stampRole(req.Header, h, h.Method, dec)
 	stampGuide(req.Header, h, h.Method, dec)
 	stampTeam(req.Header, h, h.Method, dec)
+	stampCollab(req.Header, h, h.Method, dec)
 	stampService(req.Header, h, h.Method, dec)
 	stampUploader(req.Header, h, h.Method, dec)
 	stampLinks(req.Header, s, h.Method, dec)
