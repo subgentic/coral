@@ -1078,7 +1078,10 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		errConflict(w, "The prompt changed. Answer it in the terminal.")
 		return
 	}
-	if body.From == "needs_you" && body.SessionID != "" && h.deriveSingleSessionState(r.Context(), body.SessionID, 0).WaitingKind == "permission" { // only a hooked permission wait: a screen-only dialog's press goes the #19864 way (Orchestrator, #21256). Checked on the label the screen shows NOW, after the re-read: a menu that changed under the button types nothing (#21256, Security)
+	// A press from a Needs you item is held to a one-time choice at a permission prompt: one the hooks marked, or one the screen itself shows as an approval (Kind). The screen counts too since task #28638: for a
+	// second or two after an agy approval opens, the screen already reads as one while the row's waiting flag has not come, and in that window "always allow" went through (Antigravity Tester, s6c; Security's
+	// SHOULD). A screen-only dialog that is no approval (a question) still goes the #19864 way. Checked on the label the screen shows NOW, after the re-read: a menu that changed under the button types nothing (#21256, Security)
+	if body.From == "needs_you" && body.SessionID != "" && (screen.Kind == promptKindApproval || h.deriveSingleSessionState(r.Context(), body.SessionID, 0).WaitingKind == "permission") {
 		if status, code, why := needsYouPress(r, opt.Label); status != 0 {
 			writeError(w, status, code, why)
 			return
