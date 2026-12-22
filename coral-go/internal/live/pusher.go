@@ -68,6 +68,8 @@ type hubState struct{ notLive, blocked bool }
 type outMsg struct {
 	hub      string
 	via      string
+	link     string // a confirm: the link and the approval it was made under (see Manager.ConfirmCurrent)
+	gen      int64
 	path     string
 	body     []byte
 	next     time.Time
@@ -162,7 +164,7 @@ func (p *Pusher) queue(now time.Time, msgs []Message) {
 		if path == PathStopped {
 			retry = stoppedRetry
 		}
-		p.out = append(kept, &outMsg{hub: msg.HubLink, via: msg.Via, path: path, body: body, next: now, deadline: now.Add(retry), backoff: time.Second})
+		p.out = append(kept, &outMsg{hub: msg.HubLink, via: msg.Via, link: msg.LinkID, gen: msg.Gen, path: path, body: body, next: now, deadline: now.Add(retry), backoff: time.Second})
 		if msg.Kind == "confirm" && msg.Person { // only a person's act lets a blocked link push again, not the confirm Tick sends when chat drops
 			*p.hubOf(msg.HubLink) = hubState{}
 		}
@@ -170,6 +172,17 @@ func (p *Pusher) queue(now time.Time, msgs []Message) {
 			p.wipeHub(msg.HubLink)
 		}
 	}
+}
+
+// dropConfirm forgets the confirm queued or retrying for a Hub link: the Hub has just answered a frame with a pause or a stop, so a confirm made before that is stale.
+func (p *Pusher) dropConfirm(hub string) {
+	kept := p.out[:0]
+	for _, o := range p.out {
+		if o.hub != hub || o.path != PathConfirm {
+			kept = append(kept, o)
+		}
+	}
+	p.out = kept
 }
 
 func (p *Pusher) wipeHub(hub string) {
@@ -226,6 +239,9 @@ func (p *Pusher) Step(ctx context.Context) {
 func (p *Pusher) flush(ctx context.Context, now time.Time) {
 	kept := p.out[:0]
 	for _, o := range p.out {
+		if o.path == PathConfirm && !p.m.ConfirmCurrent(o.link, o.gen) {
+			continue // paused, stopped or re-approved since it was made: dropped, never sent or retried late
+		}
 		if now.Before(o.next) {
 			kept = append(kept, o)
 			continue
@@ -350,9 +366,11 @@ func (p *Pusher) frame(ctx context.Context, now time.Time, l Link) {
 	case r.Stop:
 		p.m.HubReply(l.ID, true, false, nil)
 		delete(p.st, l.ID)
+		p.dropConfirm(l.HubLink)
 	case r.Pause:
 		p.m.HubReply(l.ID, false, true, nil)
 		delete(p.st, l.ID)
+		p.dropConfirm(l.HubLink)
 	case r.NotLive:
 		h.notLive = true
 		delete(p.st, l.ID)

@@ -233,6 +233,8 @@ type Message struct {
 	Kind         string // "confirm" | "paused" | "stopped"
 	HubLink      string
 	Via          string // the Hub link of this computer it goes through (never the Hub link's uuid above)
+	LinkID       string // the link a confirm is for (the pusher asks the Manager whether it is still current before every send)
+	Gen          int64  // the approval a confirm was made under: Approved.At in unix nanoseconds
 	Person       bool   // a confirm made by a person's act (go-live, re-confirm, resume); false for the one Tick sends when chat drops
 	Chat         bool
 	ChatSince    int64
@@ -813,11 +815,28 @@ func NoticeAt(l Link) time.Time {
 func (m *Manager) confirmMsg(l *Link, person bool) Message {
 	_, pauseAt := Deadlines(*l)
 	chat := l.Approved != nil && l.Approved.ChatKey != "" && !l.ChatSince.IsZero()
-	msg := Message{Kind: "confirm", HubLink: l.HubLink, Via: l.Via, Person: person, Chat: chat, ReconfirmDue: pauseAt.Unix()}
+	msg := Message{Kind: "confirm", HubLink: l.HubLink, Via: l.Via, LinkID: l.ID, Gen: approvalGen(l), Person: person, Chat: chat, ReconfirmDue: pauseAt.Unix()}
 	if chat {
 		msg.ChatSince = l.ChatSince.Unix()
 	}
 	return msg
+}
+
+// approvalGen names the approval a link is live under: the same for a re-confirm, new for every go-live and resume.
+func approvalGen(l *Link) int64 {
+	if l.Approved == nil {
+		return 0
+	}
+	return l.Approved.At.UnixNano()
+}
+
+// ConfirmCurrent says whether a confirm made for link id under approval gen may still be sent: the link is live and still under that approval. A confirm is a statement that the link is live now, so one
+// made before a pause, a stop or a new approval is stale and is dropped, never sent late (it could reopen a pause the Hub has since recorded).
+func (m *Manager) ConfirmCurrent(id string, gen int64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.links[id]
+	return ok && l.State == StateLive && l.Approved != nil && approvalGen(l) == gen
 }
 
 // GoLive turns a draft live. The request names the hash of the preview the person read; anything changed since refuses it (MUST A). The snapshot of what was approved is taken here.
