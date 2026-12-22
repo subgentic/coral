@@ -3,6 +3,7 @@ package routes
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -66,7 +67,9 @@ func TestParsePromptScreen_Claude355Raw(t *testing.T) {
 		{"raw_review_titled.txt", []string{"Submit answers", "Cancel"}},
 		{"raw_review_untitled.txt", []string{"Submit answers", "Cancel"}},
 		{"raw_plan_approval.txt", []string{"Yes, and use auto mode", "Yes, manually approve edits", "Tell Claude what to change"}},
-		{"raw_write_permission_titled.txt", []string{"Yes", "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)", "No"}},
+		{"raw_plan_approval_2.txt", []string{"Yes, and use auto mode", "Yes, manually approve edits", "Tell Claude what to change"}},
+		// Option 2 wraps onto a second line; a wrapped label is given by its first line and marked (the card says so), as on every other menu.
+		{"raw_write_permission_titled.txt", []string{"Yes", "Yes, and switch to accept edits (auto-approve file edits and common file", "No"}},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			text := claude355(t, tc.file)
@@ -75,8 +78,28 @@ func TestParsePromptScreen_Claude355Raw(t *testing.T) {
 			assert.Equal(t, tc.labels, labels(s.Options))
 			assert.True(t, s.Options[0].Selected)
 			assert.False(t, s.Unreadable, "the card can answer it")
+			assert.False(t, s.OnlyReject, "and not with Reject alone")
+			if strings.Contains(tc.file, "plan") {
+				assert.Contains(t, s.Target, "Verify by reading the file back.", "the plan between the rules is what the card shows")
+				assert.NotContains(t, s.Target, "╌")
+			}
 			assert.True(t, menuStillDrawn(text, s), "an open menu counts as drawn")
 			t.Logf("question=%q title=%q only_reject=%v note=%q target=%q command=%q review=%+v", s.Question, s.Title, s.OnlyReject, s.Note, s.Target, s.command, s.Review)
 		})
+	}
+}
+
+// A plan's header is taken only where Claude draws it: text that merely has dashed rules and a question keeps Reject only (#14173).
+func TestPlanDialogHeader(t *testing.T) {
+	plan := claude355(t, "raw_plan_approval.txt")
+	for name, text := range map[string]string{
+		"no header":             strings.Replace(plan, "   Ready to code?\n", "   Some other words\n", 1),
+		"header without a rule": strings.Replace(plan, strings.Repeat("▔", 80)+"\n", "the agent's own text\n", 1),
+	} {
+		require.NotEqual(t, plan, text, name)
+		s, ok := parseAgentScreen("claude", text)
+		require.True(t, ok, name)
+		assert.True(t, s.OnlyReject, name)
+		assert.True(t, s.Unreadable, name)
 	}
 }
