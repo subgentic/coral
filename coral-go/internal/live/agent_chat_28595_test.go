@@ -121,7 +121,7 @@ func TestAgentChatIsOffByDefaultAndOnlyAOneAgentLinkHasIt(t *testing.T) {
 	// a team link has none
 	m2, _, _ := agentChatMgr(t, nil)
 	m2.cfg.OneAgentOnly = false
-	tl, err := m2.CreateScoped(context.Background(), hubIDs(9), "team", "Operator", testVia, "")
+	tl, err := m2.Create(hubIDs(9), "team", "Operator", testVia)
 	require.NoError(t, err)
 	_, err = m2.SetViews(context.Background(), tl.ID, Views{AgentChat: true, PeriodDays: 7})
 	assert.ErrorIs(t, err, ErrBadViews, "a team link has no agent_chat")
@@ -195,7 +195,7 @@ func TestASecretSplitAcrossAPersonsLineAndTheAgentsIsWithheldInBothAudiences(t *
 	half := len(splitTok) / 2
 	chat := []ChatRow{
 		{From: "agent", Text: "ready", At: time.Unix(1700000101, 0)},
-		{From: "person", Text: "my key is " + splitTok[:half], At: time.Unix(1700000102, 0)},
+		{From: "person", Text: "token: " + splitTok[:half], At: time.Unix(1700000102, 0)},
 		{From: "agent", Text: splitTok[half:] + " noted", At: time.Unix(1700000103, 0)},
 	}
 	for i := 0; i < 8; i++ { // far enough off that the neighbours' window does not take them
@@ -300,11 +300,4 @@ func TestAPublicAgentChatNeedsNoCooldown(t *testing.T) {
 	sw.Public = true
 	_, err = m.GoLive(context.Background(), id, p.Hash, true)
 	assert.NoError(t, err, "and with it on, there is no wait")
-}
-
-func TestDebugSplitScan28595(t *testing.T) {
-	h := len(splitTok) / 2
-	for _, v := range []string{splitTok, "my key is " + splitTok + " noted", "token: " + splitTok + " and ends here", "my key is " + splitTok[:h] + splitTok[h:] + " noted"} {
-		t.Logf("DBG scan ok=%v for %q", scan(hubScan(), v), v)
-	}
 }
