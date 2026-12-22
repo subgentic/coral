@@ -49,6 +49,15 @@ func TestAgy162IdleBoxIsEmpty(t *testing.T) {
 // The same box in a pane narrower than the hint (60 columns; the lines are the ones the tester read off the live agy 1.6.2 pane, task #28648): agy cuts the hint and ends it with "...". It is still an
 // empty box. A person's text that ends in dots, or that goes on after them, is still a draft.
 func TestAgy162CutHintIsAnEmptyBox(t *testing.T) {
+	// The real 60-column idle pane (tmux capture-pane -p; Antigravity Tester, task #28648), as captured but for the account's address.
+	real := agy162Screen(t, "s0_idle_60col_raw.txt")
+	open, why := PromptOnScreen(real)
+	assert.False(t, open, "no prompt is open: %s", why)
+	realBox, found := inputBoxText(real)
+	require.True(t, found, "the input box is found")
+	assert.Equal(t, "Auto mode: edits & safe commands auto-approved (shift+...", strings.TrimSpace(realBox))
+	assert.True(t, emptyBox(realBox, false), "the cut hint of the real pane is not a draft")
+
 	full := agy162Screen(t, "s0_draft_check_raw.txt")
 	const whole = "> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)"
 	require.Contains(t, full, whole)
