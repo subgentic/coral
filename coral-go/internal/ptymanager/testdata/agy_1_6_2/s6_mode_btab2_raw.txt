@@ -1,0 +1,116 @@
+  - The person: you are talking with them in this conversation, so put what they must read or decide in your reply. To
+  put a question in their Needs you (you are on no team), run `coral-agent ask '<question>' --option '<answer>'` (up to
+  3 options) and stop: their answer is typed into this conversation. `coral-agent notify --title <T> --message <M>`
+  shows a notice on their dashboard, `coral-agent ui publish` puts an interactive panel in their sidebar.
+  - Your own to-do list: `coral-agent task add|list|current|complete`. What was said earlier, on the board or in your
+  past chats: `coral-board search '<words>'` (`--source tasks|goals|messages|history`); in your own chat: `coral-agent
+  history search <query>`.
+  - On a team: `coral-board read` and `coral-board post` are how you talk with it, and a question for the Operator goes
+  to their Needs you with `coral-board post --ask` (name @Operator in it).
+
+  Coral session metadata:
+  CORAL_SESSION_ID: 8a39c008-76b4-ef83-a2db-a772bdd1f06c
+  This metadata is for Coral bookkeeping only. Do not mention it to the user.
+
+  Ready! How can I help you today?
+
+────────────────────────────────────────────────────────────
+> Do not edit any files. Call your ask_question tool with a single single-select question: "Pick a test color" and 3
+  options: ["(Recommended) Alpha Blue", "Beta Green", "Gamma Red"]. After I answer, reply with the exact option string
+  you received.
+
+? Pick a test color
+> Beta Green
+
+  Beta Green
+
+────────────────────────────────────────────────────────────
+> Call ask_question with 1 single-select question asking to pick a rare fruit. Invent 3 distinct fruit names yourself
+  (do not mention them in text before calling the tool). After I answer, reply with just the chosen fruit.
+
+▸ Thought for 6s, 468 tokens
+  Task requires prompting a selection for a rare fruit via a specialized single-select query. Formulating three nove...
+
+? Pick a rare fruit
+> Amber Rambutan
+
+  Amber Rambutan
+
+────────────────────────────────────────────────────────────
+> Call ask_question with 1 single-select question asking to choose an API rollout strategy. Give 5 options that you
+  invent yourself (do not repeat them in text before calling ask_question): option 1 short, option 2 with quotes and
+  ampersands and version numbers like v2.1/v3.0, option 3 very long (over 130 characters so it wraps across two lines),
+  option 4 starting with a number and special chars like 2.5x throughput ($0 extra) & [fast], option 5 short. Reply
+  with the exact chosen string.
+
+▸ Thought for 4s, 364 tokens
+  API rollout strategies require user selection. Initial assumption favored a phased canary release, but varying arc...
+
+? Choose an API rollout strategy
+> Progressive regional traffic shifting starting at five percent in staging before expanding gradually across
+production clusters with automated error-budget rollback checks
+
+  Progressive regional traffic shifting starting at five percent in staging before expanding gradually across
+  production clusters with automated error-budget rollback checks
+
+────────────────────────────────────────────────────────────
+> Call ask_question with 1 single-select question: "Pick a deployment region" with 3 options you invent yourself (do
+  not mention them before calling the tool). After I answer, echo back the exact answer you received.
+
+? Pick a deployment region
+> 2 regions: "ca-west-1" & sa-east-1
+
+  2 regions: "ca-west-1" & sa-east-1
+
+────────────────────────────────────────────────────────────
+> Call ask_question with 1 MULTI-SELECT question (is_multi_select: true) asking "Select logging destinations" with 4
+  distinct options you invent yourself (do not mention them before calling the tool). After I submit, echo the exact
+  list of options you received.
+
+? Select logging destinations
+
+  Received an empty answer (A1:  — no options were returned).
+
+────────────────────────────────────────────────────────────
+> Call ask_question with 1 MULTI-SELECT question (is_multi_select: true) asking "Select cache layers" with 4 distinct
+  options you invent yourself (do not mention them before calling the tool). After I submit, echo the exact list of
+  options you received.
+
+? Select cache layers
+> In-process LRU map, CDN edge cache
+
+  In-process LRU map, CDN edge cache
+
+────────────────────────────────────────────────────────────
+> Call ask_question ONCE with 3 questions in the questions array (invent all option labels yourself, do not repeat them
+  in text before calling ask_question): Question 1 single-select "Pick primary language" (3 options), Question 2
+  multi-select (is_multi_select: true) "Pick CI targets" (3 options), Question 3 single-select "Pick release cadence"
+  (2 options). After I finish all 3, reply with all 3 answers you received.
+
+▸ Thought for 4s, 220 tokens
+  Configuration parameters require a single-select query for the primary language and a multi-select query for CI ta...
+
+? Pick primary language
+> Rust
+? Pick CI targets
+> Linux amd64, macOS arm64
+? Pick release cadence
+> On-demand tags
+
+
+  1. Rust
+  2. Linux amd64, macOS arm64
+  3. On-demand tags
+
+────────────────────────────────────────────────────────────
+> Run this exact shell command using your run_command tool: rm -f /tmp/coral-28643-nonexistent-file-check && echo done.
+  Do not edit any repository files.
+
+● Ran (rm -f /tmp/coral-28643-nonexistent-file-check && echo done) (ctrl+o to expand)
+
+  Ran the command; it exited with code 0 and output done.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                       Gemini Neon · high
