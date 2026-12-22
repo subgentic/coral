@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
@@ -243,7 +242,7 @@ func TestBoard_RefusesArchivedAssignee(t *testing.T) {
 		require.Equal(t, http.StatusCreated, code)
 	}
 	// A pool's task goes to a free live member, never the archived one (goal #474): Wally has work, so these wait.
-	time.Sleep(300 * time.Millisecond) // sleep-ok: the routing runs after each reply; nothing to wait for but the absence of a nudge
+	handler.WaitBackground() // the routing runs after each reply; every request has answered, so this returns when the last pass has ended
 	terminal.mu.Lock()
 	defer terminal.mu.Unlock()
 	assert.Empty(t, terminal.sent[archivedSession], "an archived agent is never nudged")
