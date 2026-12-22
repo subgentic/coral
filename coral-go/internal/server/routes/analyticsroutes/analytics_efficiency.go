@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/efficiency"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
@@ -200,7 +201,15 @@ func (h *EfficiencyHandler) efficiency(w http.ResponseWriter, r *http.Request) {
 }
 
 // measuredProviders are the CLIs whose usage Coral reads (the same set as the Spend read): Gemini writes no usage rows.
-var measuredProviders = map[string]bool{"claude": true, "codex": true, "pi": true, "agy": true}
+var measuredProviders = map[string]bool{"claude": true, "codex": true, "pi": true, "agy": true} // "antigravity" is normalised to "agy" (normProvider)
+
+// normProvider is the provider a session counts under: Antigravity is "agy" in the usage rows and "antigravity" as an agent type, and both are the one CLI.
+func normProvider(p string) string {
+	if p == agenttypes.Antigravity {
+		return agenttypes.Agy
+	}
+	return p
+}
 
 // efficiencyShared is what both windows of one read share.
 type efficiencyShared struct {
@@ -281,6 +290,7 @@ func (h *EfficiencyHandler) input(ctx context.Context, from, to time.Time, team 
 		if s.Team == "" {
 			s.Team = boardName
 		}
+		s.Provider = normProvider(s.Provider)
 		s.Branch = sh.branches[id]
 		in.Sessions[id] = s
 	}
@@ -289,7 +299,7 @@ func (h *EfficiencyHandler) input(ctx context.Context, from, to time.Time, team 
 			continue
 		}
 		addSession(u.SessionID, u.AgentName, u.AgentType, u.Team)
-		in.Usage = append(in.Usage, efficiency.UsageRow{Session: u.SessionID, Provider: u.AgentType, Team: u.Team, Model: u.Model, Thinking: u.Thinking, Tokens: u.Tokens, CostUSD: u.CostUSD})
+		in.Usage = append(in.Usage, efficiency.UsageRow{Session: u.SessionID, Provider: normProvider(u.AgentType), Team: u.Team, Model: u.Model, Thinking: u.Thinking, Tokens: u.Tokens, CostUSD: u.CostUSD})
 	}
 	dominantModel := efficiency.DominantModels(in.Usage)
 

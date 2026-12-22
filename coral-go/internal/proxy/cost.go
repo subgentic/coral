@@ -137,6 +137,40 @@ var modelAliases = map[string]string{
 	"gemini-3.1-pro-high":     "gemini-2.5-pro",
 }
 
+// familyAlias prices the model generations whose exact IDs keep changing (Codex lists a new gpt-6.N-<tier> and
+// Antigravity a new gemini-4-<name>-<level> every few weeks) by their tier, so a new ID never falls to $0.00:
+//
+//	gpt-6.N-sol|astra -> gpt-5.6-sol   gpt-6.N-terra -> gpt-5.6-terra   gpt-6.N-luna -> gpt-5.6-luna
+//	gemini-4-<name>-high -> gemini-2.5-pro   gemini-4-<name>-medium|low -> gemini-2.5-flash
+//
+// Like the aliases above these are the closest published rate card, not the provider's own price (task #28590).
+// The gemini-4 names (neon, argon, carbon, helium, hydrogen) say nothing about the tier, so the level in the ID decides.
+func familyAlias(model string) (string, bool) {
+	if rest, ok := strings.CutPrefix(model, "gpt-6."); ok {
+		if _, tier, ok := strings.Cut(rest, "-"); ok {
+			tier, _, _ = strings.Cut(tier, "-")
+			switch tier {
+			case "sol", "astra":
+				return "gpt-5.6-sol", true
+			case "terra":
+				return "gpt-5.6-terra", true
+			case "luna":
+				return "gpt-5.6-luna", true
+			}
+		}
+		return "", false
+	}
+	if strings.HasPrefix(model, "gemini-4-") {
+		switch {
+		case strings.HasSuffix(model, "-high"):
+			return "gemini-2.5-pro", true
+		case strings.HasSuffix(model, "-medium"), strings.HasSuffix(model, "-low"):
+			return "gemini-2.5-flash", true
+		}
+	}
+	return "", false
+}
+
 // modelContextWindows records authoritative context sizes even when Coral has
 // no verified pricing row for a model (and therefore must not invent costs).
 var modelContextWindows = map[string]int{
@@ -207,6 +241,10 @@ func lookupPricing(model string) (ModelPricing, bool) {
 		return p, true
 	}
 	if canonical, ok := modelAliases[model]; ok {
+		p, found := Pricing[canonical]
+		return p, found
+	}
+	if canonical, ok := familyAlias(model); ok {
 		p, found := Pricing[canonical]
 		return p, found
 	}
