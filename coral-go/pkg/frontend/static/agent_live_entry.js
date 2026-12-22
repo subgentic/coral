@@ -72,12 +72,32 @@ export function stoppedText(count) {
 
 export function showStopped(count) { say(stoppedText(count), 'ok'); }
 
+/* Live from Coral Hub (task #28589, coral-hub #28586): through Coral Hub the page may install window.coralHubLive.select, and a sibling slot (#hub-live-slot, beside #agent-live-slot in every header, desktop and phone)
+ * that it fills. Coral calls select(null) at once on every selection change, and select({ server, team, key }) only for an agent that is eligible (an agent on a board) and neither live nor paused, once its
+ * link read has answered for THIS selection. With no handler installed, or not through Coral Hub, the slot stays empty and hidden and nothing here runs: this computer's own header is untouched. */
+function hubSlot() {
+    const own = document.getElementById('agent-live-slot');
+    if (!own) return null;
+    let n = document.getElementById('hub-live-slot');
+    if (!n) { n = el('span', 'agent-live-slot hub-live-slot'); n.id = 'hub-live-slot'; n.hidden = true; own.after(n); }
+    return n;
+}
+function hubSelect(target) {
+    if (!isCloud()) return;
+    const select = globalThis.coralHubLive?.select;
+    if (typeof select !== 'function') return; // no handler: no slot is made, nothing runs
+    if (target === null) { const n = document.getElementById('hub-live-slot'); if (n) hideSlot(n); }
+    else hubSlot();
+    try { select.call(globalThis.coralHubLive, target); } catch (e) { console.error('[hub-live] select', e); }
+}
+
 /** Paint the header for session s (called on every selection, and after the page changes a link). */
 export async function syncLiveEntry(s, { stopped = null } = {}) {
     const slot = document.getElementById('agent-live-slot');
     if (!slot) return;
     const t = liveTarget(s);
     const mine = ++generation; shown = s || null;
+    hubSelect(null); // a new selection: whatever the Hub showed for the last one goes first, before any read
     if (note && stopped === null && !note.hidden) note.hidden = true;
     if (!t) { hideSlot(slot); return; }
     if (!t.local) { // an agent on another computer, through the self-hosted hub or Coral Hub: a link that is live there shows Live and Stop only (task #25887); otherwise nothing of Go live, not even a
@@ -87,6 +107,7 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
         const link = rows === MISSING || rows === null ? null : linkFor(rows, t);
         if (link && (link.state === 'live' || link.state === 'paused')) { await paint(slot, t, link, { off: true, remote: true }); return; }
         hideSlot(slot);
+        hubSelect({ server: t.server, team: t.team, key: t.key }); // eligible, and neither live nor paused: the Hub may offer its own entry
         if (stopped !== null) showStopped(stopped);
         return;
     }
