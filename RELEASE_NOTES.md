@@ -1,5 +1,50 @@
 # Release Notes
 
+## v2.1.56 — A hardening release: agents and the Operator get tighter permissions, task pools route work to free agents, and two Inbox bugs are fixed
+
+Task numbers in brackets. Built on v2.1.55. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Security hardening (#28534, #28535)
+
+- **Agent and Operator permissions are tighter.** Actions that only the Operator should take, such as browsing the host's folders, running one-shot tasks, and reading team and system information, are now refused to agents. Agents are limited to their own session and team where they used to see more. Agent clients can no longer bypass the local-dashboard bounds.
+- **Internal errors are redacted.** A failed request no longer returns the raw internal error text to an agent or a cloud client.
+- **The file viewer's sensitive-file list is longer** (htpasswd, service-account keys, client secrets, vault passwords, token files, Terraform state backups). **It matches by prefix**, so a file such as `service_account.go` or `serviceaccount.yaml` is refused in the file viewer too.
+- **The Orchestrator's launch access now binds to the grant's seat session.** After a restart, re-point the seat in Team settings if a launch returns `not_the_seat`.
+- An agent's live socket carries only its own board's brief, and a task's `blocked_by` can be edited only by a planner.
+
+#### Task pools (goal #474)
+
+- **A pool is a named group of agents; a task assigned to the pool goes to one free member.** `coral-board pool` commands, `task add --pool` and `task reassign --pool`, and the pool shown in the task list. A pool can name a template so a sleeping member wakes, or a worker launches, when none is free. **Only the Operator turns pool auto-launch on**, and changing the template turns it off. A freed member's waiting task is routed at once.
+- Deleting a board deletes its pools.
+
+#### Resource queue
+
+- **A long hold stops taking new runs and renewals while another agent waits** (#28473).
+- **A machine that has read OK never falls back to "no stats" after one failed probe** (#28469).
+
+#### Inbox
+
+- **Same-tab navigation no longer resets an open task or chat back to the Needs you tab** (#28448).
+- **Waiting-on-agent no longer shows comments from a deleted or archived board** (#28453).
+
+### Test and gate fixes in this release
+
+- Start-bytes budget: app JS is accepted to 402140 for the Inbox route fix (#28448, +212 gz, Orchestrator approved).
+- The launch census lists the pool wake path (reviewed by Security), the pool tests wait for the routing pass instead of sleeping, the pool stress helpers disable telemetry, and the board schema goldens include the pool tables (#28572).
+- Gate: gofmt, go-tests, go-race and the browser gate (cdp-gate) are green on the gated commit.
+
+### Known issues
+
+- **Coral Live needs a compatible Coral Hub.** This release still sends the team name and each agent's display name in every Live frame (#28207, #28244). A Hub that does not accept those fields cannot read Live from this release. The minimum Hub version is not yet named; it will be named once coral-hub reports the tested revision (#28208). Do not promote this release to Latest until then.
+- Share to Google is experimental and off by default.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.56 or restore the data folder from before the upgrade.
+
+### Not in this release
+
+- The Live cutoff and privacy alignment changes wait for coral-hub's compatibility confirmation (#28208).
+
 ## v2.1.55 — A harness release: the resource queue protects RAM and tells the Orchestrator when a machine goes down, a sleeping assignee wakes on assign, the submit-review check is a per-team hook, and a restarted agent keeps its terminal
 
 Task numbers in brackets. Built on v2.1.54. A prerelease until the Operator promotes it.
