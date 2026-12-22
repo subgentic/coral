@@ -1364,7 +1364,7 @@
     },
     {
       "name": "operator_decisions",
-      "sql": "CREATE TABLE operator_decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, board_id TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, round TEXT NOT NULL, asked_by TEXT NOT NULL, provenance TEXT NOT NULL, channel TEXT NOT NULL, value TEXT NOT NULL, answer TEXT NOT NULL, at TEXT NOT NULL)",
+      "sql": "CREATE TABLE operator_decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, board_id TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, round TEXT NOT NULL, asked_by TEXT NOT NULL, provenance TEXT NOT NULL, channel TEXT NOT NULL, value TEXT NOT NULL, answer TEXT NOT NULL, at TEXT NOT NULL, decided_by TEXT NOT NULL DEFAULT '')",
       "tbl_name": "operator_decisions",
       "type": "table"
     },
@@ -11902,6 +11902,15 @@
           "dflt_value": null,
           "hidden": 0,
           "name": "at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 11,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "decided_by",
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"

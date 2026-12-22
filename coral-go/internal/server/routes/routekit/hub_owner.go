@@ -27,6 +27,11 @@ type CallerIdentity struct {
 	Org       string
 	HubUserID string
 	TeamOwner bool // the stamp's organisation role is "owner" (an admin is not): the person the organisation's machine is the Operator's own (task #23688)
+	// Collab is true for a server collaborator (#28585): the Hub owner invited them to this server, so they hold the owner's rights on the owner routes (Owner is true) but are NOT the owner. HubUserID is then their
+	// ServerCollabID and CollabEpoch their epoch; Pseudo is the label they are shown by. Anything that needs the owner's own word, or is the owner's alone (enrolment, tokens, link, unlink, relink, people), asks
+	// IsActualOwner, never Owner alone. Collab is never true with Team.
+	Collab      bool
+	CollabEpoch string
 	// Local is the owner at this computer's own dashboard or command line (a request that did not come through the Hub's tunnel): no Hub gate applies to it, its pseudonym is "local".
 	Local bool
 }
@@ -77,7 +82,7 @@ func OwnerIdentityWith(r *http.Request, label func(context.Context) (string, err
 	}
 	id := IdentifyOwner(r, label, record, noLabelLogged)
 	// A team's machine has no owner label to require: its record is the organisation, which the check has just matched.
-	if id.Owner && !id.Team && (RouteNeedsOwnerLabel(r) || ViaAddedLink(r.Context())) && !OwnerLabelRecordedWith(r, label) {
+	if id.Owner && !id.Team && !id.Collab && (RouteNeedsOwnerLabel(r) || ViaAddedLink(r.Context())) && !OwnerLabelRecordedWith(r, label) {
 		id.Owner = false
 	}
 	return id
@@ -463,6 +468,9 @@ func IdentifyOwner(r *http.Request, ownerUser func(context.Context) (string, err
 	case tunnel.OwnerKindTeam:
 		return IdentifyTeamOwner(r, id, org)
 	case tunnel.OwnerKindPersonal:
+		if collab, ok := identifyCollab(r, id); ok {
+			return collab // a collaborator is not the owner: no owner-presence note, no label check
+		}
 	default:
 		return id // a kind this code does not know is no owner, never personal
 	}
@@ -522,4 +530,28 @@ func IdentifyTeamOwner(r *http.Request, id CallerIdentity, recorded string) Call
 func SelfHostedDocumentOwner(r *http.Request) bool {
 	kind, _ := r.Context().Value(CallerKindKey{}).(string)
 	return kind == CallerHubOwner && hubowner.DocumentRoute(r.Method, r.URL.Path)
+}
+
+// IsActualOwner reports whether the caller is the owner themselves: the owner's checks passed and they are not a server collaborator. Every check that needs the owner's own word, and every route that
+// is the owner's alone, uses this and not Owner.
+func (id CallerIdentity) IsActualOwner() bool { return id.Owner && !id.Collab }
+
+// identifyCollab reads a collaborator stamp on a personal machine: the connector's two headers, each exactly once and exactly in its form, the label they are shown by in its form, and none of the
+// owner marker or the team, guide or service stamps beside them. The second result is false when the request carries no collaborator header at all (so the owner checks go on as before); a
+// request with a collaborator header that is not a complete clean stamp answers (id, true) with no rights, never falling through to the owner checks.
+func identifyCollab(r *http.Request, id CallerIdentity) (CallerIdentity, bool) {
+	ids, epochs := r.Header.Values(tunnel.HubServerCollabHeader), r.Header.Values(tunnel.HubCollabEpochHeader)
+	if len(ids) == 0 && len(epochs) == 0 {
+		return id, false
+	}
+	if len(ids) != 1 || len(epochs) != 1 || !tunnel.ValidHubUserID(ids[0]) || !tunnel.ValidCollabEpoch(epochs[0]) || id.Pseudo == "" {
+		return id, true
+	}
+	for _, n := range []string{tunnel.HubRoleHeader, tunnel.HubOrgHeader, tunnel.HubTeamRoleHeader, tunnel.HubUserIDHeader, tunnel.HubServiceHeader} {
+		if len(r.Header.Values(n)) != 0 {
+			return id, true // a collaborator is never also an owner, a team member or the service
+		}
+	}
+	id.Owner, id.Collab, id.HubUserID, id.CollabEpoch = true, true, ids[0], epochs[0]
+	return id, true
 }

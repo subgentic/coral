@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -26,10 +27,16 @@ type OperatorDecision struct {
 	At         string `db:"at" json:"at"`
 	Verified   bool   `db:"-" json:"verified_operator"`
 	AnsweredBy string `db:"-" json:"answered_by"`
+	// DecidedBy is the ServerCollabID of a server collaborator who made the decision (#28585), empty for every other provenance. VerifiedCollaborator says so: a collaborator is NOT the Operator, so
+	// Verified (verified_operator) stays false and no agent may take the answer as the Operator's own word.
+	DecidedBy            string `db:"decided_by" json:"decided_by,omitempty"`
+	VerifiedCollaborator bool   `db:"-" json:"verified_collaborator,omitempty"`
 }
+
 type operatorDecisionKey struct{}
 type operatorDecisionInput struct {
 	Provenance, Channel string
+	DecidedBy           string // the collaborator behind a "hub_collaborator" provenance
 	Value               string
 	ReviewAsker         string
 	Ask                 int64
@@ -38,16 +45,28 @@ type operatorDecisionInput struct {
 
 // WithOperatorAnswer is only used after the HTTP identity middleware has classified
 // the real input. No wire field can create this private context key.
+// splitProvenance reads "hub_collaborator:<ServerCollabID>" (the HTTP layer's spelling for a collaborator's decision, so the caller's id travels with the provenance and nothing on the wire sets either) into
+// the provenance and the id; every other provenance is returned as it is with no id.
+func splitProvenance(p string) (prov, by string) {
+	if rest, ok := strings.CutPrefix(p, "hub_collaborator:"); ok && rest != "" {
+		return "hub_collaborator", rest
+	}
+	return p, ""
+}
+
 func WithOperatorAnswer(ctx context.Context, provenance, channel string, ask int64) context.Context {
-	return context.WithValue(ctx, operatorDecisionKey{}, operatorDecisionInput{Provenance: provenance, Channel: channel, Ask: ask})
+	prov, by := splitProvenance(provenance)
+	return context.WithValue(ctx, operatorDecisionKey{}, operatorDecisionInput{Provenance: prov, DecidedBy: by, Channel: channel, Ask: ask})
 }
 
 // WithOperatorButton records the stored option the person actually selected.
 func WithOperatorButton(ctx context.Context, provenance string, ask int64, value string) context.Context {
-	return context.WithValue(ctx, operatorDecisionKey{}, operatorDecisionInput{Provenance: provenance, Channel: "button", Ask: ask, Value: value})
+	prov, by := splitProvenance(provenance)
+	return context.WithValue(ctx, operatorDecisionKey{}, operatorDecisionInput{Provenance: prov, DecidedBy: by, Channel: "button", Ask: ask, Value: value})
 }
 func WithOperatorReview(ctx context.Context, provenance, uploader string) context.Context {
-	return context.WithValue(ctx, operatorDecisionKey{}, operatorDecisionInput{Provenance: provenance, Channel: "review", ReviewAsker: uploader})
+	prov, by := splitProvenance(provenance)
+	return context.WithValue(ctx, operatorDecisionKey{}, operatorDecisionInput{Provenance: prov, DecidedBy: by, Channel: "review", ReviewAsker: uploader})
 }
 func WithOperatorReviewNotice(ctx context.Context, d *OperatorDecision) context.Context {
 	return context.WithValue(ctx, operatorDecisionKey{}, operatorDecisionInput{Notice: d})
@@ -57,20 +76,26 @@ func (d *OperatorDecision) classify() {
 	if d.Verified {
 		d.AnsweredBy = "operator"
 	}
+	if d.Provenance == "hub_collaborator" && d.DecidedBy != "" { // a server collaborator: never verified_operator
+		d.AnsweredBy, d.VerifiedCollaborator = "collaborator", true
+	}
 }
 func (s *Store) ensureOperatorDecisionsSchema(ctx context.Context) error {
 	for _, q := range []string{
-		`CREATE TABLE IF NOT EXISTS operator_decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, board_id TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, round TEXT NOT NULL, asked_by TEXT NOT NULL, provenance TEXT NOT NULL, channel TEXT NOT NULL, value TEXT NOT NULL, answer TEXT NOT NULL, at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS operator_decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, board_id TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, round TEXT NOT NULL, asked_by TEXT NOT NULL, provenance TEXT NOT NULL, channel TEXT NOT NULL, value TEXT NOT NULL, answer TEXT NOT NULL, at TEXT NOT NULL, decided_by TEXT NOT NULL DEFAULT '')`,
 		`CREATE INDEX IF NOT EXISTS operator_decisions_subject ON operator_decisions(board_id,kind,subject,id)`,
 		`CREATE TABLE IF NOT EXISTS operator_decision_messages (message_id INTEGER PRIMARY KEY, decision_id INTEGER NOT NULL)`} {
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return err
 		}
 	}
-	return nil
+	return s.addOperatorDecisionsDecidedBy(ctx)
 }
 func insertOperatorDecision(ctx context.Context, tx *sqlx.Tx, d *OperatorDecision) error {
-	res, err := tx.ExecContext(ctx, `INSERT INTO operator_decisions(board_id,kind,subject,round,asked_by,provenance,channel,value,answer,at) VALUES(?,?,?,?,?,?,?,?,?,?)`, d.Board, d.Kind, d.Subject, d.Round, d.AskedBy, d.Provenance, d.Channel, d.Value, d.Answer, d.At)
+	if d.Provenance != "hub_collaborator" {
+		d.DecidedBy = "" // only a collaborator's row has one
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO operator_decisions(board_id,kind,subject,round,asked_by,provenance,channel,value,answer,at,decided_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, d.Board, d.Kind, d.Subject, d.Round, d.AskedBy, d.Provenance, d.Channel, d.Value, d.Answer, d.At, d.DecidedBy)
 	if err != nil {
 		return err
 	}
@@ -128,7 +153,7 @@ func noteOperatorMessage(ctx context.Context, tx *sqlx.Tx, project string, messa
 		if err := tx.GetContext(ctx, &floor, `SELECT COALESCE(MAX(after_id),0) FROM board_ask_reopened WHERE project=? AND message_id=?`, project, in.Ask); err != nil {
 			return err
 		}
-		d = &OperatorDecision{Board: project, Kind: "ask", Subject: strconv.FormatInt(in.Ask, 10), Round: fmt.Sprintf("%d:%d", in.Ask, floor), AskedBy: ask.Asker, Provenance: in.Provenance, Channel: in.Channel, Value: in.Value, Answer: text, At: at}
+		d = &OperatorDecision{Board: project, Kind: "ask", Subject: strconv.FormatInt(in.Ask, 10), Round: fmt.Sprintf("%d:%d", in.Ask, floor), AskedBy: ask.Asker, Provenance: in.Provenance, DecidedBy: in.DecidedBy, Channel: in.Channel, Value: in.Value, Answer: text, At: at}
 		if err := insertOperatorDecision(ctx, tx, d); err != nil {
 			return err
 		}
@@ -246,5 +271,15 @@ func noteOperatorReview(ctx context.Context, tx *sqlx.Tx, project, digest, state
 			asker = name
 		}
 	}
-	return insertOperatorDecision(ctx, tx, &OperatorDecision{Board: project, Kind: "artifact", Subject: digest, Round: round, AskedBy: asker, Provenance: in.Provenance, Channel: "review", Value: state, At: at})
+	return insertOperatorDecision(ctx, tx, &OperatorDecision{Board: project, Kind: "artifact", Subject: digest, Round: round, AskedBy: asker, Provenance: in.Provenance, DecidedBy: in.DecidedBy, Channel: "review", Value: state, At: at})
+}
+
+// addOperatorDecisionsDecidedBy adds the decided_by column to a table made before #28585 (the column the collaborator's id is kept in); a table that has it is left alone.
+func (s *Store) addOperatorDecisionsDecidedBy(ctx context.Context) error {
+	var n int
+	if err := s.db.GetContext(ctx, &n, `SELECT count(*) FROM pragma_table_info('operator_decisions') WHERE name='decided_by'`); err != nil || n > 0 {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `ALTER TABLE operator_decisions ADD COLUMN decided_by TEXT NOT NULL DEFAULT ''`)
+	return err
 }
