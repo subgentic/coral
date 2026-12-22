@@ -304,6 +304,7 @@ type liveAgentView struct {
 type liveDraftView struct {
 	AgentKey   string `json:"agent_key"`
 	ChatKey    string `json:"chat_key"`
+	AgentChat  bool   `json:"agent_chat"`
 	PeriodDays int    `json:"period_days"`
 	ExpiresIn  string `json:"expires_in"`
 	ExpiresInS int    `json:"expires_in_s"`
@@ -369,11 +370,15 @@ func tp(t time.Time) *time.Time {
 func (lh *LiveHandler) view(ctx context.Context, m *live.Manager, l live.Link) liveLinkView {
 	v := liveLinkView{ID: l.ID, Team: l.Team, Hub: l.HubLink, State: l.State, PausedReason: l.PausedReason, CreatedBy: l.CreatedBy, StartedBy: cleanHubLabel(l.StartedBy),
 		ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, Audience: audienceWord(l.Views.Audience), ExpiresAt: tp(l.ExpiresAt), DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, LastViewedS: l.LastViewedS, HubStops: l.HubStops, ChatOffWhy: l.ChatOffWhy, Agents: []liveAgentView{},
-		Draft: liveDraftView{AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, PeriodDays: l.Views.PeriodDays, ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, DelayS: l.Views.DelayS, Audience: audienceWord(l.Views.Audience)}}
+		Draft: liveDraftView{AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, AgentChat: l.Views.AgentChat, PeriodDays: l.Views.PeriodDays, ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, DelayS: l.Views.DelayS, Audience: audienceWord(l.Views.Audience)}}
 	v.Via = lh.viaOf(ctx, l.Via)
 	approvedKeys := map[string]bool{}
 	isLive := l.Approved != nil && l.State == live.StateLive
-	chatKey := l.Views.ChatKey
+	draftChat := l.Views.ChatKey
+	if l.Views.AgentChat {
+		draftChat = l.Views.AgentKey
+	}
+	chatKey := draftChat
 	if isLive {
 		for _, k := range l.Approved.AgentKeys {
 			approvedKeys[k] = true
@@ -387,7 +392,7 @@ func (lh *LiveHandler) view(ctx context.Context, m *live.Manager, l live.Link) l
 			if r.Key == "" || r.Archived {
 				continue
 			}
-			v.Agents = append(v.Agents, liveAgentView{Key: r.Key, Role: r.Role, Status: string(live.StatusFrom(r)), Chat: r.Key == chatKey && chatKey != "", InView: !isLive || approvedKeys[r.Key], DraftChat: r.Key == l.Views.ChatKey && l.Views.ChatKey != ""})
+			v.Agents = append(v.Agents, liveAgentView{Key: r.Key, Role: r.Role, Status: string(live.StatusFrom(r)), Chat: r.Key == chatKey && chatKey != "", InView: !isLive || approvedKeys[r.Key], DraftChat: r.Key == draftChat && draftChat != ""})
 		}
 	}
 	if l.State == live.StateLive || l.State == live.StatePaused {

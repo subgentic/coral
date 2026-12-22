@@ -113,6 +113,10 @@ const CapCrossTeamLinks = "cross_team_links/1"
 // answers hub_link next to id. A Hub offers the create only to a Coral that says so.
 const CapLiveTarget = "live_target/1"
 
+// CapLiveAgentChat is "live_agent_chat/1" (#28595): a one-agent Coral Live link can show that agent's own filtered chat (Views.AgentChat), not a team's. The Hub asks for it only of a Coral that advertises
+// this and CapLiveTarget both.
+const CapLiveAgentChat = "live_agent_chat/1"
+
 // capabilityShape is a well-formed capability string: a lower-case name, a slash and a whole version.
 var capabilityShape = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}/[0-9]{1,4}$`)
 

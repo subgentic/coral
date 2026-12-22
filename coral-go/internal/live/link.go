@@ -131,9 +131,12 @@ func defaultPeriod(agentKey string) int {
 // Views is the draft the owner edits. It changes nothing that is pushed (MUST A) until a new go-live names the hash of what was previewed.
 type Views struct {
 	// AgentKey scopes the link to ONE agent (task #23720): the frame is a roster of that agent alone, with its status, role and current task title, no board posts, no chat, no other agent. "" is the whole team.
-	AgentKey   string `json:"agent_key"`
-	ChatKey    string `json:"chat_key"` // the agent whose chat is shown, "" for none
-	PeriodDays int    `json:"period_days"`
+	AgentKey string `json:"agent_key"`
+	ChatKey  string `json:"chat_key"` // the agent whose chat is shown, "" for none; always "" on a one-agent link (its chat is AgentChat)
+	// AgentChat shows the chat of the ONE agent a one-agent link is scoped to (task #28595, Hub #28276): the agent's filtered words and fixed step lines, and for a named audience what a person typed to it, filtered. It is part of the
+	// preview hash, so it is bound to the exact team, agent instance and audience that were previewed. False is the default and the only value of a team link.
+	AgentChat  bool `json:"agent_chat"`
+	PeriodDays int  `json:"period_days"`
 	// ExpiresIn is a label (none | 24h | 7d | custom) kept for the dashboard; ExpiresInS is the length in seconds (0 is none). A request may give either: seconds win. A saved draft always carries both.
 	ExpiresIn  string `json:"expires_in"`
 	ExpiresInS int    `json:"expires_in_s"`
@@ -142,12 +145,21 @@ type Views struct {
 	Audience string `json:"audience"`
 }
 
+// chatKey is the agent whose chat is shown: the one agent of a one-agent link with AgentChat on, else the team link's pick.
+func (v Views) chatKey() string {
+	if v.AgentChat {
+		return v.AgentKey
+	}
+	return v.ChatKey
+}
+
 // Approved is the snapshot taken at go-live: the only thing a frame is built from (MUST A).
 type Approved struct {
 	Hash       string    `json:"hash"`
 	AgentKeys  []string  `json:"agent_keys"` // the agents shown, as they were at go-live: one that joins later is not in it
 	AgentKey   string    `json:"agent_key"`  // the one agent of a one-agent link, "" for a team link: such a frame has no posts and no chat (task #23720)
-	ChatKey    string    `json:"chat_key"`
+	ChatKey    string    `json:"chat_key"`   // the agent whose chat is shown: a team link's pick, or the one agent of a one-agent link with AgentChat
+	AgentChat  bool      `json:"agent_chat"`
 	ChatGen    string    `json:"chat_gen"` // the session generation the chat pick is bound to (MUST B)
 	ExpiresIn  string    `json:"expires_in"`
 	ExpiresInS int       `json:"expires_in_s"`
@@ -653,21 +665,24 @@ func (m *Manager) SetViews(ctx context.Context, id string, v Views) (Link, error
 	}
 	if v.AgentKey != "" {
 		if v.ChatKey != "" {
-			return Link{}, ErrBadViews // a one-agent link has no chat
+			return Link{}, ErrBadViews // a one-agent link has no chat_key: its chat is agent_chat, which is the agent itself
 		}
 		if _, err := m.resolveAgent(ctx, l.Team, v.AgentKey); err != nil {
 			return Link{}, err
 		}
 	}
+	if v.AgentChat && v.AgentKey == "" {
+		return Link{}, ErrBadViews // a team link has no agent_chat
+	}
 	gen := ""
-	if v.ChatKey != "" {
+	if ck := v.chatKey(); ck != "" {
 		rows, err := m.cfg.Source(l.Team).Agents(ctx)
 		if err != nil {
 			return Link{}, err
 		}
 		found := false
 		for _, r := range rows {
-			if r.Key == v.ChatKey && r.Key != "" && !r.Archived && r.Generation != "" && m.cfg.ChatAvailable != nil && m.cfg.ChatAvailable(r) {
+			if r.Key == ck && r.Key != "" && !r.Archived && r.Generation != "" && m.cfg.ChatAvailable != nil && m.cfg.ChatAvailable(r) {
 				found, gen = true, r.Generation
 			}
 		}
@@ -765,13 +780,13 @@ func (m *Manager) Preview(ctx context.Context, id string) (Preview, error) {
 	if err != nil {
 		return Preview{}, err
 	}
-	choice := withChat(shownSet(keys), cp.Views.ChatKey, cp.ChatGen)
+	choice := withChat(shownSet(keys), cp.Views.chatKey(), cp.ChatGen)
 	choice.NoPosts = cp.Views.AgentKey != "" // a one-agent frame has no posts: they are not read, let alone sent
 	in, err := Gather(ctx, src, choice)
 	if err != nil {
 		return Preview{}, err
 	}
-	return Preview{Hash: hashOf(keys, cp.Views, cp.ChatGen), Frame: Build(in, Options{}, m.cfg.Redactor)}, nil
+	return Preview{Hash: hashOf(keys, cp.Views, cp.ChatGen), Frame: Build(in, Options{Public: cp.Views.Audience == AudiencePublic}, m.cfg.Redactor)}, nil
 }
 
 // Deadlines gives a link's re-confirm times: due (the owner should re-confirm by), and pauseAt (the end of grace, the instant it pauses and what the Hub is told).
@@ -864,12 +879,12 @@ func (m *Manager) GoLive(ctx context.Context, id, hash string, read bool) (Link,
 
 func (m *Manager) approve(l *Link, keys []string, hash string) {
 	now := m.cfg.Clock.Now()
-	l.Approved = &Approved{Hash: hash, AgentKeys: keys, AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, ChatGen: l.ChatGen, ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, Audience: l.Views.Audience, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, At: now}
+	l.Approved = &Approved{Hash: hash, AgentKeys: keys, AgentKey: l.Views.AgentKey, ChatKey: l.Views.chatKey(), AgentChat: l.Views.AgentChat, ChatGen: l.ChatGen, ExpiresIn: l.Views.ExpiresIn, ExpiresInS: l.Views.ExpiresInS, Audience: l.Views.Audience, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, At: now}
 	l.State, l.PausedReason, l.ChatOffWhy = StateLive, "", ""
 	l.Computer = m.cfg.Computer
 	l.ConfirmedAt, l.LiveSince = now, now
 	l.ChatSince = time.Time{}
-	if l.Views.ChatKey != "" {
+	if l.Views.chatKey() != "" {
 		l.ChatSince = now
 	}
 	l.ExpiresAt = time.Time{}
@@ -1133,7 +1148,7 @@ func (m *Manager) Tick(ctx context.Context) error {
 		now := m.cfg.Clock.Now()
 		if l.State == StateLive && l.Approved != nil && l.Approved.ChatKey != "" && !chatStillBound(l, rows) {
 			l.Approved.ChatKey, l.Approved.ChatGen = "", ""
-			l.Views.ChatKey, l.ChatGen, l.ChatSince = "", "", time.Time{}
+			l.Views.ChatKey, l.Views.AgentChat, l.Approved.AgentChat, l.ChatGen, l.ChatSince = "", false, false, "", time.Time{}
 			l.ChatOffWhy = "the agent restarted"
 			m.out = append(m.out, m.confirmMsg(l, false)) // the Hub is told chat is off (it would otherwise keep the old copy)
 		}
@@ -1217,7 +1232,7 @@ func (m *Manager) Frame(ctx context.Context, id string, seq uint64) (Frame, erro
 	if err != nil {
 		return Frame{}, err
 	}
-	return Build(in, Options{Seq: seq}, m.cfg.Redactor), nil
+	return Build(in, Options{Seq: seq, Public: cp.Approved.Audience == AudiencePublic}, m.cfg.Redactor), nil
 }
 
 var _ = ErrNotAllowed

@@ -37,7 +37,12 @@ type Input struct {
 }
 
 // Options are the builder's settings. Seq is the frame's sequence, held by the caller.
-type Options struct{ Seq uint64 }
+type Options struct {
+	Seq uint64
+	// Public: the audience is anyone with the Hub link. A chat then carries the agent's filtered words and its fixed step lines ONLY: no line a person typed, not even an ordinary one, and no marker for one (#28595, Hub #28276).
+	// The windows are still scanned with those lines in them, before they are left out: a secret split across a person's line and the agent's is found either way.
+	Public bool
+}
 
 const (
 	windowPosts     = 3
@@ -121,7 +126,7 @@ func Build(in Input, opt Options, red redact.Redactor) Frame {
 		if t, ok := publicText(clean(a.TaskTitle, maxTask), label); ok && scan(red, t) && scan(red, a.TaskTitle) {
 			task = t
 		}
-		f.Agents = append(f.Agents, Agent{Role: roles[i], Status: statusWord(a.Status), Task: task, Chat: buildChat(a.Chat, label, red)})
+		f.Agents = append(f.Agents, Agent{Role: roles[i], Status: statusWord(a.Status), Task: task, Chat: buildChat(a.Chat, label, red, opt.Public)})
 	}
 	posts := in.Posts
 	if len(posts) > maxPosts {
@@ -213,7 +218,7 @@ func spreadHits(red redact.Redactor, raws []string, hit []bool) []bool {
 
 // buildChat makes the chosen agent's chat: the last maxChat messages, each cut at maxText, a real name replaced by its label, scanned whole (cut and uncut), the joined neighbours scanned too, and a hit withholds
 // the messages around it (spreadHits). A message nobody can judge is {w:true}; a run of them is one marker.
-func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []Chat {
+func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor, public bool) []Chat {
 	if len(rows) > maxChat {
 		rows = rows[len(rows)-maxChat:]
 	}
@@ -223,8 +228,12 @@ func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []C
 	items := make([]Chat, len(rows))
 	hit := make([]bool, len(rows))
 	raws := make([]string, len(rows))
-	stepGone := make([]bool, len(rows)) // a bad step is left out, not shown as withheld
+	stepGone := make([]bool, len(rows)) // a bad step, or a row of no known author, is left out, not shown as withheld
 	for i, r := range rows {
+		if !r.Step && r.From != "person" && r.From != "agent" { // a closed pair: a message from anyone else is dropped whole, and its text is read by nobody
+			stepGone[i] = true
+			continue
+		}
 		if r.Step { // a step is a constant from the closed list: nothing of it is free text, so nothing is scanned or cut; any other text is no step
 			if isStepLine(r.Text) {
 				items[i] = Chat{Kind: "step", From: "agent", Text: r.Text, At: unixOrZero(r.At)}
@@ -256,7 +265,7 @@ func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []C
 	var textRaws []string
 	var textHit []bool
 	for i, r := range rows {
-		if !r.Step {
+		if !r.Step && !stepGone[i] {
 			at = append(at, i)
 			textRaws = append(textRaws, raws[i])
 			textHit = append(textHit, hit[i])
@@ -271,6 +280,9 @@ func buildChat(rows []ChatRow, label map[string]string, red redact.Redactor) []C
 	for i, it := range items {
 		if stepGone[i] {
 			continue
+		}
+		if public && !rows[i].Step && rows[i].From == "person" {
+			continue // after the scan: a public chat has no line a person typed, nor a marker that one was withheld
 		}
 		if it.W && len(out) > 0 && out[len(out)-1].W {
 			continue
@@ -443,7 +455,7 @@ func itoa(n int) string {
 }
 
 // StepLines is the closed list of step lines a chat may carry (Live from the Hub, MUST 8): chosen from the tool's name, never from its input or output.
-var StepLines = []string{"Ran a command", "Edited a file", "Read files", "Searched", "Waited for input"}
+var StepLines = []string{"Ran a command", "Edited a file", "Read files", "Searched", "Waited for input", "Finished"}
 
 func isStepLine(s string) bool {
 	for _, l := range StepLines {
