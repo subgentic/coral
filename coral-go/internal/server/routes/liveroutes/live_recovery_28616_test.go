@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/live"
 	"github.com/subgentic/coral/internal/settings"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
@@ -67,6 +68,8 @@ func TestTheLookupAnswersTheClosedShapeWithEveryNumberExplicit(t *testing.T) {
 	assert.Equal(t, "Backend Dev", out["agent_key"])
 	assert.Equal(t, made["run_id"], out["run_id"])
 	assert.Equal(t, true, out["run_matches"])
+	assert.Equal(t, "matched", out["run_status"])
+	assert.EqualValues(t, g.clock.Now().Unix(), out["checked_at"])
 	assert.Equal(t, made["id"], out["id"])
 	assert.Equal(t, made["hub_link"], out["hub_link"])
 	assert.Equal(t, "draft", out["state"])
@@ -75,7 +78,7 @@ func TestTheLookupAnswersTheClosedShapeWithEveryNumberExplicit(t *testing.T) {
 	assert.Contains(t, out, "expires_at", "explicit, not left out")
 	assert.EqualValues(t, 0, out["expires_at"])
 	assert.NotContains(t, out, "approved_at", "a draft was never approved")
-	want := []string{"request", "outcome", "team", "agent_key", "run_id", "run_matches", "id", "hub_link", "state", "audience", "expires_in_s", "expires_at"}
+	want := []string{"request", "outcome", "team", "agent_key", "run_id", "run_matches", "run_status", "checked_at", "id", "hub_link", "state", "audience", "expires_in_s", "expires_at"}
 	got := []string{}
 	for k := range out {
 		got = append(got, k)
@@ -94,10 +97,7 @@ func TestAKeyNotKnownHereAnswersUnknownAfterRestartAndABadOneIsRefused(t *testin
 	code, out := g.lookup(t, lookupKey2, pairedOwner)
 	require.Equal(t, http.StatusOK, code, "%v", out)
 	assert.Equal(t, "unknown_after_restart", out["outcome"])
-	assert.Equal(t, "", out["id"])
-	assert.Equal(t, "", out["run_id"])
-	assert.Equal(t, false, out["run_matches"])
-	assert.EqualValues(t, 0, out["expires_in_s"])
+	assert.Equal(t, map[string]any{"request": lookupKey2, "outcome": "unknown_after_restart"}, out, "only request and outcome")
 	for _, bad := range []string{"not-a-uuid", strings.ToUpper(hubIdemKey), "7d5a0e3c-1f4b-1c8d-ae9f-3a4b5c6d7e8f", hubIdemKey + "0", "L1"} {
 		code, out = g.lookup(t, bad, pairedOwner)
 		assert.Equal(t, http.StatusBadRequest, code, bad)
@@ -148,4 +148,47 @@ func TestALookupChangesNothingAndWritesNoRowEvenWithTheSwitchOff(t *testing.T) {
 	assert.Equal(t, before, g.link(t, id))
 	assert.Len(t, g.fc.requests, calls)
 	assert.Empty(t, g.acts)
+}
+
+// The agreed shapes (Hub #366464, #366535), serialized as the route writes them. The Hub's side reads exactly these field sets.
+func TestTheFiveShapesAreExactlyTheAgreedFieldSets(t *testing.T) {
+	run := []string{"request", "outcome", "team", "agent_key", "run_id", "run_matches", "run_status", "checked_at"}
+	full := append(append([]string{}, run...), "id", "hub_link", "state", "audience", "expires_in_s", "expires_at")
+	base := live.RequestStatus{Request: lookupKey2, Team: "team", AgentKey: "backend", RunID: "0123456789abcdef01234567", RunStatus: live.RunReplaced, CheckedAt: 1700000000}
+	for name, c := range map[string]struct {
+		st   live.RequestStatus
+		keys []string
+	}{
+		"unknown":   {live.RequestStatus{Request: lookupKey2, Outcome: live.OutcomeUnknownAfterRestart, Team: "leak", RunID: "leak", RunStatus: live.RunMatched, ExpiresAt: 5}, []string{"request", "outcome"}},
+		"pending":   {withOutcome(base, live.OutcomePending, 7), run},
+		"never":     {withOutcome(base, live.OutcomeNeverAllocated, 7), run},
+		"allocated": {withOutcome(base, live.OutcomeAllocated, 0), full},
+		"stopped":   {withOutcome(base, live.OutcomeStopped, 0), full},
+	} {
+		raw, err := json.Marshal(requestBody(c.st))
+		require.NoError(t, err, name)
+		var out map[string]any
+		require.NoError(t, json.Unmarshal(raw, &out), name)
+		got := []string{}
+		for k := range out {
+			got = append(got, k)
+		}
+		assert.ElementsMatch(t, c.keys, got, name+" "+string(raw))
+		t.Logf("SHAPE-JSON %s %s", name, raw)
+	}
+	for _, rs := range []string{live.RunMatched, live.RunReplaced, live.RunAmbiguous, live.RunAbsent} {
+		st := withOutcome(base, live.OutcomePending, 0)
+		st.RunStatus = rs
+		raw, _ := json.Marshal(requestBody(st))
+		assert.Contains(t, string(raw), `"run_status":"`+rs+`"`)
+		assert.Contains(t, string(raw), `"run_matches":`+map[bool]string{true: "true", false: "false"}[rs == live.RunMatched])
+	}
+}
+
+// withOutcome fills the allocation fields too, to show that a pending or never_allocated answer leaves them out.
+func withOutcome(st live.RequestStatus, outcome string, approvedAt int64) live.RequestStatus {
+	st.Outcome = outcome
+	st.ID, st.HubLink, st.State, st.Audience = "id", "hub", live.StateLive, "named"
+	st.ExpiresInS, st.ExpiresAt, st.ApprovedAt = 0, 0, approvedAt
+	return st
 }

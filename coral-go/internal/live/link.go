@@ -413,6 +413,7 @@ func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, 
 	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
 		return Link{}, ErrBadAgent
 	}
+	minted := false // the Hub answered the create with an id: it may hold a link whatever happens next
 	if idemKey != "" {
 		existing, release, cerr := m.claimIdem(ctx, idemKey, team, agentKey, via)
 		if cerr != nil || existing != nil {
@@ -422,10 +423,11 @@ func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, 
 			return *existing, nil
 		}
 		defer release()
-		// From here the key is ours: a create that ends with no link is remembered as never allocated (a lost reply, ErrCreateUncertain, stays pending), so a lookup can tell the Hub which it was.
+		// From here the key is ours: a create that ends with no link before the Hub made one is remembered as never allocated. A lost reply (ErrCreateUncertain) and any failure after the Hub made a link stay pending:
+		// the Hub may hold the link, so a lookup must not call it never allocated (Security's SHOULD on #28616).
 		m.reserve(idemKey, team, agentKey, via, "")
 		defer func() {
-			if err != nil && !errors.Is(err, ErrCreateUncertain) {
+			if err != nil && !minted && !errors.Is(err, ErrCreateUncertain) {
 				m.settleNever(idemKey)
 			}
 		}()
@@ -456,6 +458,7 @@ func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, 
 		}
 		return Link{}, err
 	}
+	minted = true
 	if idemKey == "" {
 		m.dropRequestKey(scope)
 	}

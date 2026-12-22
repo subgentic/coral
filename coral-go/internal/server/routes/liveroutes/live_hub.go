@@ -217,15 +217,30 @@ type createAnswer struct {
 	RunID   string `json:"run_id,omitempty"`
 }
 
-// requestAnswer is what a lookup of a create answers (live_recovery/1): closed fields, every number explicit. expires_in_s is the length the person agreed to, never what is left of it; approved_at is left out for a
-// link never approved. No views, agents, chat, viewers, address or token.
-type requestAnswer struct {
-	Request    string     `json:"request"`
-	Outcome    string     `json:"outcome"`
-	Team       string     `json:"team"`
-	AgentKey   string     `json:"agent_key"`
-	RunID      string     `json:"run_id"`
-	RunMatches bool       `json:"run_matches"`
+// The three shapes of a lookup's answer (live_recovery/1, agreed with the Hub in #366464 and #366535). Closed fields only, no views, agents, chat, viewers, address or token.
+//   - unknown_after_restart: request and outcome, nothing else.
+//   - pending and never_allocated: request, outcome, team, agent_key, run_id, run_matches, run_status, checked_at; nothing of an allocation.
+//   - allocated and stopped: those, and id, hub_link, state, audience, expires_in_s and expires_at (explicit integers; expires_in_s is the length the person agreed to, never what is left of it), and approved_at
+//     only once the link was approved.
+//
+// run_status is read live on every lookup (matched, replaced, ambiguous or absent); checked_at is that moment in unix seconds.
+type unknownAnswer struct {
+	Request string `json:"request"`
+	Outcome string `json:"outcome"`
+}
+
+type runAnswer struct {
+	unknownAnswer
+	Team       string `json:"team"`
+	AgentKey   string `json:"agent_key"`
+	RunID      string `json:"run_id"`
+	RunMatches bool   `json:"run_matches"`
+	RunStatus  string `json:"run_status"`
+	CheckedAt  int64  `json:"checked_at"`
+}
+
+type linkAnswer struct {
+	runAnswer
 	ID         string     `json:"id"`
 	HubLink    string     `json:"hub_link"`
 	State      live.State `json:"state"`
@@ -233,6 +248,19 @@ type requestAnswer struct {
 	ExpiresInS int        `json:"expires_in_s"`
 	ExpiresAt  int64      `json:"expires_at"`
 	ApprovedAt int64      `json:"approved_at,omitempty"`
+}
+
+// requestBody picks the shape of the answer by its outcome.
+func requestBody(st live.RequestStatus) any {
+	head := unknownAnswer{Request: st.Request, Outcome: st.Outcome}
+	if st.Outcome == live.OutcomeUnknownAfterRestart {
+		return head
+	}
+	run := runAnswer{unknownAnswer: head, Team: st.Team, AgentKey: st.AgentKey, RunID: st.RunID, RunMatches: st.RunStatus == live.RunMatched, RunStatus: st.RunStatus, CheckedAt: st.CheckedAt}
+	if st.Outcome == live.OutcomePending || st.Outcome == live.OutcomeNeverAllocated {
+		return run
+	}
+	return linkAnswer{runAnswer: run, ID: st.ID, HubLink: st.HubLink, State: st.State, Audience: st.Audience, ExpiresInS: st.ExpiresInS, ExpiresAt: st.ExpiresAt, ApprovedAt: st.ApprovedAt}
 }
 
 // RequestStatus: GET /api/live/links/requests/{request_id}, through the Hub only, the paired owner's. It says what became of a create the Hub sent under that Idempotency-Key, so the Hub can recover from a lost reply. It
@@ -256,8 +284,7 @@ func (lh *LiveHandler) RequestStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st := m.LookupRequest(r.Context(), id, who.via)
-	routekit.WriteJSON(w, http.StatusOK, requestAnswer{Request: st.Request, Outcome: st.Outcome, Team: st.Team, AgentKey: st.AgentKey, RunID: st.RunID, RunMatches: st.RunMatches, ID: st.ID, HubLink: st.HubLink,
-		State: st.State, Audience: st.Audience, ExpiresInS: st.ExpiresInS, ExpiresAt: st.ExpiresAt, ApprovedAt: st.ApprovedAt})
+	routekit.WriteJSON(w, http.StatusOK, requestBody(st))
 }
 
 // idempotencyKeyOf reads the Hub's Idempotency-Key: "" when there is none; a key given more than once, or one that is not a canonical lower-case v4 UUID, is answered 400 bad_idempotency_key.

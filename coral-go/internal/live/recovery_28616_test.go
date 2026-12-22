@@ -33,7 +33,8 @@ func TestACreateWithAKeyIsBoundToAnOpaqueRunAndTheLookupSaysSo(t *testing.T) {
 	assert.Equal(t, "alpha", st.Team)
 	assert.Equal(t, "backend", st.AgentKey)
 	assert.Equal(t, l.RunID, st.RunID)
-	assert.True(t, st.RunMatches)
+	assert.Equal(t, RunMatched, st.RunStatus)
+	assert.Equal(t, r.clk.Now().Unix(), st.CheckedAt)
 	assert.Equal(t, l.ID, st.ID)
 	assert.Equal(t, l.HubLink, st.HubLink)
 	assert.Equal(t, StateDraft, st.State)
@@ -62,13 +63,13 @@ func TestTheRunIsStableForAnInstanceAndNewForAnotherOne(t *testing.T) {
 	assert.Equal(t, a.RunID, b.RunID)
 
 	r.srcs["alpha"].rows[0].Generation = "alpha-b2" // the agent was replaced
-	assert.False(t, r.look(idemK1).RunMatches)
+	assert.Equal(t, RunReplaced, r.look(idemK1).RunStatus)
 	k3 := hubIDs(77)
 	c, err := r.fromHub("alpha", "backend", k3)
 	require.NoError(t, err)
 	assert.NotEqual(t, a.RunID, c.RunID, "another instance, another run")
-	assert.True(t, r.look(k3).RunMatches)
-	assert.False(t, r.look(idemK1).RunMatches, "the first is still bound to the old one")
+	assert.Equal(t, RunMatched, r.look(k3).RunStatus)
+	assert.Equal(t, RunReplaced, r.look(idemK1).RunStatus, "the first is still bound to the old one")
 	assert.Equal(t, a.RunID, r.look(idemK1).RunID)
 }
 
@@ -76,15 +77,15 @@ func TestRunMatchesNeedsOneActiveAgentOfThatKey(t *testing.T) {
 	r := newTargetRig(t)
 	_, err := r.fromHub("alpha", "backend", idemK1)
 	require.NoError(t, err)
-	require.True(t, r.look(idemK1).RunMatches)
+	require.Equal(t, RunMatched, r.look(idemK1).RunStatus)
 	r.srcs["alpha"].rows = append(r.srcs["alpha"].rows, AgentRow{Key: "backend", Generation: "alpha-b1", Name: "Twin"})
-	assert.False(t, r.look(idemK1).RunMatches, "two agents with the key: ambiguous")
+	assert.Equal(t, RunAmbiguous, r.look(idemK1).RunStatus, "two agents with the key")
 	r.srcs["alpha"].rows[2].Archived = true
-	assert.True(t, r.look(idemK1).RunMatches, "an archived twin is no second subscriber")
+	assert.Equal(t, RunMatched, r.look(idemK1).RunStatus, "an archived twin is no second subscriber")
 	r.srcs["alpha"].rows[0].Archived = true
-	assert.False(t, r.look(idemK1).RunMatches, "archived")
+	assert.Equal(t, RunAbsent, r.look(idemK1).RunStatus, "archived")
 	r.srcs["alpha"].rows = nil
-	assert.False(t, r.look(idemK1).RunMatches, "gone")
+	assert.Equal(t, RunAbsent, r.look(idemK1).RunStatus, "gone")
 }
 
 func TestALostCreateReplyIsPendingAndThenAllocatedWithTheSameRun(t *testing.T) {
@@ -97,7 +98,7 @@ func TestALostCreateReplyIsPendingAndThenAllocatedWithTheSameRun(t *testing.T) {
 	assert.Equal(t, "alpha", st.Team)
 	assert.Equal(t, "backend", st.AgentKey)
 	assert.Regexp(t, runIDRE, st.RunID)
-	assert.True(t, st.RunMatches)
+	assert.Equal(t, RunMatched, st.RunStatus)
 	assert.Empty(t, st.ID)
 	assert.Empty(t, st.HubLink)
 	assert.Empty(t, string(st.State))
@@ -126,7 +127,22 @@ func TestACreateThatEndedWithNoLinkIsNeverAllocated(t *testing.T) {
 	st = r.look(idemK2)
 	assert.Equal(t, OutcomeNeverAllocated, st.Outcome)
 	assert.Empty(t, st.RunID)
-	assert.False(t, st.RunMatches)
+	assert.Equal(t, RunAbsent, st.RunStatus, "no run was bound")
+}
+
+// Security's SHOULD on #28616: once the Hub has answered the create with an id it may hold a link, so any failure after that stays pending, never never_allocated.
+func TestAFailureAfterTheHubMadeALinkStaysPending(t *testing.T) {
+	r := newTargetRig(t)
+	badID := func(_ context.Context, request string) (string, error) {
+		r.requests = append(r.requests, request)
+		return "not-a-uuid", nil
+	}
+	_, err := r.m.CreateScopedNewFromHub(context.Background(), "alpha", "Alice", testVia, "backend", idemK1, badID)
+	require.Error(t, err)
+	st := r.look(idemK1)
+	assert.Equal(t, OutcomePending, st.Outcome, "the Hub may hold a link: not never_allocated")
+	assert.Equal(t, RunMatched, st.RunStatus)
+	assert.Empty(t, r.m.List())
 }
 
 func TestAKeyNeverSeenIsUnknownAfterRestartAndSoIsAPendingOneAfterARestart(t *testing.T) {
@@ -158,7 +174,7 @@ func TestAnAllocatedAndAStoppedLinkSurviveARestartAndKeepTheirRun(t *testing.T) 
 	assert.Equal(t, OutcomeAllocated, a.Outcome)
 	assert.Equal(t, l.RunID, a.RunID)
 	assert.Equal(t, l.ID, a.ID)
-	assert.False(t, a.RunMatches, "the run is kept in memory: after a restart it is another run")
+	assert.Equal(t, RunReplaced, a.RunStatus, "the run is kept in memory: after a restart it is another run")
 	s := r.look(idemK2)
 	assert.Equal(t, OutcomeStopped, s.Outcome)
 	assert.Equal(t, StateStopped, s.State)

@@ -37,7 +37,8 @@ type RequestStatus struct {
 	Team       string
 	AgentKey   string
 	RunID      string
-	RunMatches bool
+	RunStatus  string // matched | replaced | ambiguous | absent, read live on every lookup
+	CheckedAt  int64  // unix seconds of that read
 	ID         string
 	HubLink    string
 	State      State
@@ -134,14 +135,25 @@ func (m *Manager) pruneReqsLocked(now time.Time) {
 	}
 }
 
-// runMatches is true only when exactly one active (not archived) agent has the key in the team and the run id kept for its instance is the one asked about.
-func (m *Manager) runMatches(ctx context.Context, team, agentKey, runID string) bool {
-	if runID == "" || m.cfg.Source == nil {
-		return false
+// Run statuses, a closed set, read live on every lookup and never kept.
+const (
+	RunMatched   = "matched"   // exactly one active agent has the key and its current run is the one asked about
+	RunReplaced  = "replaced"  // exactly one active agent has the key, but another run (a new instance, or a restart) is current
+	RunAmbiguous = "ambiguous" // more than one active agent has the key, or the roster cannot be read
+	RunAbsent    = "absent"    // no active agent has the key, or no run was bound to it
+)
+
+// runStatus says how the run id bound at create stands now. A boolean cannot tell replaced, absent and ambiguous apart.
+func (m *Manager) runStatus(ctx context.Context, team, agentKey, runID string) string {
+	if runID == "" || agentKey == "" {
+		return RunAbsent
+	}
+	if m.cfg.Source == nil {
+		return RunAmbiguous
 	}
 	rows, err := m.cfg.Source(team).Agents(ctx)
 	if err != nil {
-		return false
+		return RunAmbiguous
 	}
 	n := 0
 	gen := ""
@@ -151,7 +163,15 @@ func (m *Manager) runMatches(ctx context.Context, team, agentKey, runID string) 
 			gen = r.Generation
 		}
 	}
-	return n == 1 && m.currentRun(team, agentKey, gen) == runID
+	switch {
+	case n == 0:
+		return RunAbsent
+	case n > 1:
+		return RunAmbiguous
+	case m.currentRun(team, agentKey, gen) == runID:
+		return RunMatched
+	}
+	return RunReplaced
 }
 
 // LookupRequest says what became of the create sent under request, for the Hub link via it came through. It reads and changes nothing (the clock is not applied to a link here), and a key this computer has no record
@@ -182,7 +202,8 @@ func (m *Manager) LookupRequest(ctx context.Context, request, via string) Reques
 		if !l.ExpiresAt.IsZero() {
 			st.ExpiresAt = l.ExpiresAt.Unix()
 		}
-		st.RunMatches = m.runMatches(ctx, l.Team, l.Views.AgentKey, l.RunID)
+		st.RunStatus = m.runStatus(ctx, l.Team, l.Views.AgentKey, l.RunID)
+		st.CheckedAt = m.cfg.Clock.Now().Unix()
 		return st
 	}
 	now := m.cfg.Clock.Now()
@@ -199,6 +220,7 @@ func (m *Manager) LookupRequest(ctx context.Context, request, via string) Reques
 	if r.never {
 		st.Outcome = OutcomeNeverAllocated
 	}
-	st.RunMatches = m.runMatches(ctx, r.team, r.agentKey, r.runID)
+	st.RunStatus = m.runStatus(ctx, r.team, r.agentKey, r.runID)
+	st.CheckedAt = m.cfg.Clock.Now().Unix()
 	return st
 }
