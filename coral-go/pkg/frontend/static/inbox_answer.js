@@ -12,7 +12,8 @@ const { recognizedArrowApproval } = await importOnce('./inbox_approval_menu.js')
 import { showToast } from './utils.js';
 import { blockedReason, hubBlocked } from './hub_access.js';
 import { resolveSessionIdentity } from './session_state.js';
-import { waitIgnored } from './asked_before_restart.js';
+import { waitIgnored, markAnswered, answeredHere } from './asked_before_restart.js';
+import { updateInboxTab } from './inbox_tab.js';
 import { openAgent } from './agent_live.js';
 import { importOnce } from './import_once.js';
 const { numbered } = await importOnce('./goal_task_words.js');
@@ -47,11 +48,7 @@ const plainLabel = label => PLAIN_LABELS.get(String(label || '').trim().toLowerC
 const wholeLabel = label => label.trim().replace(KEY_HINT, '').replace(/[.!\s]+$/, '');
 const plainlyOneTime = (label, permission) => permission ? ONE_TIME.test(wholeLabel(label)) : !LASTING.test(label) && !SCOPE.test(label); // a question card's own choices (Red, Blue) pass the words that mark a lasting or wide one
 const answering = new Set(), answered = new Set(), changedWarnings = new Set();
-// A wait answered here leaves Needs you as the answer is taken, not at the next read of the agents (2 to 4 s, task #27951, the Inbox walk): the server said 200 only once the prompt left the agent's screen. The wait itself is
-// what is kept (its computer, agent and waiting_since), so a new question from the same agent is listed at once; one the agents' read still shows after 30 s is listed again.
-const answeredWaits = new Map();
-const waitKey = s => `${sessionServer(s)}:${s.session_id}:${s.waiting_since || ''}`;
-export const answeredHere = s => { const at = answeredWaits.get(waitKey(s)); return !!at && Date.now() - at < 30000; };
+export { answeredHere }; // the answered wait is kept with needsYou (asked_before_restart.js), so every Needs you count drops it at once (task #28607)
 const changedQuestion = () => { for (const old of changedWarnings) old.remove(); changedWarnings.clear(); const toast = showToast('That question changed; look at it again.', true, 4000); changedWarnings.add(toast); };
 const read = new Map(); // server:session:waiting_since -> the choices, read once per ask
 // A read that found no choices is read again a few times (task #25087): an agent's hook says "Wants to know: Pick a color" a moment before its terminal draws the menu, and a row that read in
@@ -228,7 +225,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
         for (const toast of changedWarnings) toast.remove(); changedWarnings.clear();
         read.delete(askKey(s));
         feedback.done(); // restore the row's Open before moving keyboard focus to it
-        answeredWaits.set(waitKey(s), Date.now()); if (answeredWaits.size > 100) answeredWaits.delete(answeredWaits.keys().next().value);
+        markAnswered(s); updateInboxTab(); // out of Needs you and its badge in this frame, not at the next read of the agents (task #28607)
         cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Answered: ${plainLabel(o.label)}` }));
         if (had) (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); // the choices are gone: the keyboard stays in the row, on its Open
         showToast(`Answered: ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}`, false, 4000); // said once by the page's live region: nothing else says it

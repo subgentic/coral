@@ -3,6 +3,7 @@
  * answer it: Needs you lists the agent with the words "Asked before Coral restarted: <what>", and the chat says the same with Restart and Dismiss. Dismissing is this browser's: it is kept per agent and request. */
 import { needsInputAttention } from './display_activity_hint.js';
 import { browserLocal } from './safe_storage.js';
+import { sessionServer } from './server_base.js';
 import { dialogOf, dialogDue, DIALOG_WORDS } from './at_dialog.js';
 
 const KEY = 'coral-asked-dismissed';
@@ -26,8 +27,12 @@ export function dismissAsked(s) {
 /** Whether the Operator hid this agent's open request from Needs you (#11946): the machine keeps it, per agent and request (the row says wait_ignored), so the page, the tab's number and the phone push agree; the agent's next request is not hidden by it. */
 export const waitIgnored = s => !!(s && s.wait_ignored);
 
+/* A wait answered here leaves Needs you and every count of it as the server takes the answer (task #27951, #28607); kept 30 s, per wait, so a new question counts at once. */
+const answeredWaits = new Map(), waitKey = s => `${sessionServer(s)}:${s.session_id}:${s.waiting_since || ''}`;
+export const markAnswered = s => { answeredWaits.set(waitKey(s), Date.now()); if (answeredWaits.size > 100) answeredWaits.delete(answeredWaits.keys().next().value); };
+export const answeredHere = s => { const at = answeredWaits.get(waitKey(s)); return !!at && Date.now() - at < 30000; };
 /* Dismiss never answers a live terminal: retain the active wait until the agent clears it (#14152). */
-export const needsYou = s => (!!s && !s.sleeping && !s.archived && !s.wait_removed && needsInputAttention(s)) || !!askedBefore(s);
+export const needsYou = s => (!!s && !s.sleeping && !s.archived && !s.wait_removed && needsInputAttention(s) && !answeredHere(s)) || !!askedBefore(s);
 
 /** The words that open what it asked: "before Coral restarted" when Coral's stop put it to sleep, else "before it went to sleep" (an operator's Sleep, an ended CLI). */
 export const askedWords = a => `Asked ${a && a.after_restart ? 'before Coral restarted' : 'before it went to sleep'}: ${a ? a.text : ''}`;

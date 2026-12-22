@@ -3,6 +3,8 @@
 // Each kind at 1280 and 390: a file from its window and from its row's menu, a Yes / No question opened from its row's Answer and from its dialog (task #27128: a question is one row
 // as tall as a file's, its Approve and Deny are in the question it opens, not on the row). Then: a refusal brings the row back with a red toast, and a read begun before the answer
 // cannot bring an answered question back. The lists and writes are stubbed in the page; the clock is the page's own.
+// Task #28607 (the Operator: "a bit slow in clearing out the Needs you after I've made a selection"): the Inbox badge drops with the question's row, and Dismiss from a file's row menu leaves at once too
+// (it waited for the server's 1.5 s), back with its reason when refused.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -21,6 +23,7 @@ const LIMIT = 300;
         const look = () => { const now = Math.round(performance.now() - t); for (const [k, f] of Object.entries({ ${Object.entries(left).map(([k, v]) => `${k}: () => !(${v})`).join(', ')} })) if (out[k] === undefined && f()) out[k] = now;
             if (Object.keys(out).length === ${Object.keys(left).length} || now > 4000) return done(out); ${framesJs(1)}.then(look); }; look(); })`);
     const within = (got, keys, what) => { for (const k of keys) check(got && got[k] <= LIMIT, `${what}: the ${k} leaves within ${LIMIT} ms of Approve (${JSON.stringify(got)})`); console.log(`${what}: ${JSON.stringify(got)}`); };
+    const BADGE = `document.getElementById('nav-tab-hub-inbox-badge')`, badgeNow = () => ev(`${BADGE}?.textContent || ''`); // "leaves": the badge no longer says the number it said before the click
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 800, true]]) {
@@ -71,12 +74,21 @@ const LIMIT = 300;
             await scene(); await rest(askRow);
             check(await ev(`!!(${rowAnswer}) && ![...(${askRow}).querySelectorAll('button')].some(b => b.textContent.trim() === 'Approve')`), `${w}: the question's row has its Answer, and Approve only in the question it opens (task #27128)`);
             await openFromRow();
-            within(await timed(dialogYes, { window: D, row: askRow }), ['window', 'row'], `${w} question row`);
+            let badge = await badgeNow(); check(badge !== '', `${w}: the badge counts the questions (${JSON.stringify(badge)})`);
+            within(await timed(dialogYes, { window: D, row: askRow, badge: `(${BADGE}?.textContent || '') === ${JSON.stringify(badge)}` }), ['window', 'row', 'badge'], `${w} question row`);
             await waitFor(`window.__at.asks.length === 0`, 'its duplicate is closed too', 10000); await ev(framesJs(10));
             check(!(await ev(`!!(${askRow})`)), `${w}: the question is not back as its duplicate`);
 
             await scene(); await openAsk();
-            within(await timed(dialogYes, { window: D, row: askRow }), ['window', 'row'], `${w} question window`);
+            badge = await badgeNow();
+            within(await timed(dialogYes, { window: D, row: askRow, badge: `(${BADGE}?.textContent || '') === ${JSON.stringify(badge)}` }), ['window', 'row', 'badge'], `${w} question window`);
+
+            // Dismiss from the file's row menu leaves as it is sent (task #28607), not after the server's 1.5 s
+            const menuItem = word => `[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === '${word}' && b.getClientRects().length)`;
+            await scene(); await rest(fileRow); await fileMenu();
+            within(await timed(menuItem('Dismiss'), { row: fileRow }), ['row'], `${w} file row Dismiss`);
+            await waitFor(`window.__at.files.some(a => a.tags.includes('approved'))`, 'the server has answered the Dismiss', 8000); await ev(framesJs(10));
+            check(!(await ev(`!!(${fileRow})`)), `${w}: a dismissed file is not back once the server has answered`);
 
             // a list read that began before the answer lands after it: the question stays away
             await scene();
@@ -93,6 +105,11 @@ const LIMIT = 300;
             check(await ev(`[...document.querySelectorAll('.toast.error button')].some(b => b.textContent.trim() === 'Open')`), `${w}: the refusal offers Open`);
             check(await ev(`document.querySelectorAll('.toast.error').length`) === 1, `${w}: the refusal is said once`);
             await shot(`approve-refused-${w}`);
+            await scene({ refuse: true }); await rest(fileRow); await fileMenu();
+            await ev(`(${menuItem('Dismiss')}).click(); true`);
+            await waitFor(`window.__at.calls.length > 0`, 'the refused Dismiss was sent', 8000);
+            await waitFor(`!!(${fileRow})`, 'a refused Dismiss puts the file back', 8000); await ev(framesJs(10));
+            check(await ev(`!!(${fileRow})`), `${w}: a refused Dismiss is a row again`);
             await scene({ refuse: true }); await openAsk();
             await ev(`(() => { const t = ${D}.querySelector('textarea'); t.value = 'my words'; return true; })()`);
             await ev(`${D}.querySelector('.inbox-ask-send').click(); true`);

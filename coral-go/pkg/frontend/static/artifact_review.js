@@ -195,18 +195,20 @@ async function onEarlier(row, run, decision) {
     return { done, failed };
 }
 
-export async function denyRow(team, row, reason, pictures = {}) { const h = begin(), feedback = reviewInboxAction(row, `Denying: ${row.name}…`);
-    let out; try { out = await decide(team, row, 'deny', reason, undefined, false, '', false, pictures); } catch (error) { feedback.fail(error); throw error; }
+/** Deny, Dismiss and Save leave the list as they are sent, as Approve does (task #26937): the row and its count go at once, and a refusal puts them back (task #28607, the Operator: "a bit slow in clearing out the Needs you"). */
+const leaveNow = row => Promise.all([importOnce('./inbox_reviews.js'), importOnce('./leave_at_once.js')]).then(([m, { asOwn }]) => { let back; asOwn(() => { back = m.hideReview(row); }); return () => asOwn(back); }, () => () => {});
+export async function denyRow(team, row, reason, pictures = {}) { const h = begin(), feedback = reviewInboxAction(row, `Denying: ${row.name}…`), back = await leaveNow(row);
+    let out; try { out = await decide(team, row, 'deny', reason, undefined, false, '', false, pictures); } catch (error) { back(); feedback.fail(error); throw error; }
     const m = await importOnce('./inbox_reviews.js').catch(() => null);
     if (m) out.earlier = await settleEarlierVersions(m, row).catch(e => ({ settled: 0, failed: 1, ...(e?.message ? { reason: e.message } : {}) })); // the older versions leave Needs you with it, quietly: the agent is told once, about the newest
-    await settled(row, h); feedback.done(); return out;
+    await settled(row, h); back(); feedback.done(); return out;
 }
 /** Dismiss a review row: out of Needs you with no verdict and nobody told; the file stays where it is. Unignore puts it back as it was. */
-export async function ignoreRow(team, row) { const h = begin(), feedback = reviewInboxAction(row, `Dismissing: ${row.name}…`); try { const out = await decide(team, row, 'ignore'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'ignore', undefined, undefined, false, '', true), 'ignore'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'ignore')); finish(h); feedback.done(); return out; } catch (error) { feedback.fail(error); throw error; } }
+export async function ignoreRow(team, row) { const h = begin(), feedback = reviewInboxAction(row, `Dismissing: ${row.name}…`), back = await leaveNow(row); try { const out = await decide(team, row, 'ignore'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'ignore', undefined, undefined, false, '', true), 'ignore'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'ignore')); back(); finish(h); feedback.done(); return out; } catch (error) { back(); feedback.fail(error); throw error; } }
 export async function unignoreRow(team, row) { const h = begin(); const out = await decide(team, row, 'unignore'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'unignore')); finish(h); return out; }
 
 /** Save for later (#11641): out of Needs you and its counts, kept in Saved with its decisions; nobody is told. Move to Needs you (unsave) puts it back as it was. */
-export async function saveRow(team, row) { const h = begin(), feedback = reviewInboxAction(row, `Saving for later: ${row.name}…`); try { const out = await decide(team, row, 'save'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'save', undefined, undefined, false, '', true), 'save'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'save')); finish(h); feedback.done(); return out; } catch (error) { feedback.fail(error); throw error; } }
+export async function saveRow(team, row) { const h = begin(), feedback = reviewInboxAction(row, `Saving for later: ${row.name}…`), back = await leaveNow(row); try { const out = await decide(team, row, 'save'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'save', undefined, undefined, false, '', true), 'save'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'save')); back(); finish(h); feedback.done(); return out; } catch (error) { back(); feedback.fail(error); throw error; } }
 export async function unsaveRow(team, row) { const h = begin(); const out = await decide(team, row, 'unsave'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'unsave', undefined, undefined, false, '', true), 'unsave'); await importOnce('./inbox_reviews.js').then(m => m.applyReviewDecision(row, 'unsave')); finish(h); return out; }
 /** A Needs you row's notice, one at a time (#22175): the next takes the place of the one before it (needs_toast.js, lazy). */
 const sayOne = (words, opts) => importOnce('./needs_toast.js').then(m => m.needsToast(words, false, undefined, opts), () => showToast(words, false, undefined, opts));
