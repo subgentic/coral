@@ -22,6 +22,13 @@ func (l *LocalHandler) serveWS(ctx context.Context, s *Stream) {
 		l.reject(s)
 		return
 	}
+	ctx, endCollab := context.WithCancel(ctx) // a revoke ends this stream
+	defer endCollab()
+	releaseCollab, ok := collabGate(s, h, endCollab)
+	if !ok {
+		return
+	}
+	defer releaseCollab()
 	lm := l.lim.get(l.HubLimits)
 	release, perUser, ok := lm.acquire(classLong, h.HubUser, l.limits())
 	if !ok {
@@ -34,6 +41,7 @@ func (l *LocalHandler) serveWS(ctx context.Context, s *Stream) {
 	stampRole(hdr, h, http.MethodGet, dec)
 	stampGuide(hdr, h, http.MethodGet, dec) // a guide's WebSocket never gets here (checkRequest); this removes any client copy of the headers
 	stampTeam(hdr, h, http.MethodGet, dec)
+	stampCollab(hdr, h, http.MethodGet, dec)
 	stampLink(hdr, l.LinkID)
 	stampActorWS(hdr, h) // an upgrade is a GET, but its stream can carry input: the person is stamped so the computer records the pair (#20405)
 	if l.Authorize != nil {

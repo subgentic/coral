@@ -82,7 +82,7 @@ func (c SessionConfig) advertisedHooks(chosen []string) ([]string, map[Kind]inbo
 	var caps []string
 	hooks := map[Kind]inboundHook{}
 	for _, name := range chosen {
-		if name == CapCrossTeamLinks { // not a stream kind: the hub sends the link list as an ordinary request, and tells the connector it does (#5572)
+		if name == CapCrossTeamLinks || name == CapServerCollab { // not stream kinds: the hub sends the link list (#5572) and its collaborators' streams (#28585) as ordinary requests, and tells the connector it does
 			if !contains(caps, name) {
 				caps = append(caps, name)
 			}
@@ -115,7 +115,7 @@ func inboundKindFor(kind Kind) *inboundKind {
 func validInboundHeader(k *inboundKind, h Header) bool {
 	max := k.pathCap(h.Path)
 	return h.Kind == k.kind && h.Method == http.MethodPost && max > 0 &&
-		h.Query == "" && len(h.Headers) == 0 && len(h.Protocols) == 0 && h.HubUser == "" && h.HubTier == "" && h.HubRole == "" && h.GuideBoard == "" && h.GuideLabel == "" && h.GuideSince == "" && h.HubOrg == "" && h.HubTeamRole == "" && h.HubUserID == "" &&
+		h.Query == "" && len(h.Headers) == 0 && len(h.Protocols) == 0 && h.HubUser == "" && h.HubTier == "" && h.HubRole == "" && h.GuideBoard == "" && h.GuideLabel == "" && h.GuideSince == "" && h.HubOrg == "" && h.HubTeamRole == "" && h.HubUserID == "" && h.ServerCollabID == "" && h.CollabEpoch == "" &&
 		h.ContentLength >= 0 && h.ContentLength <= int64(max)
 }
 
