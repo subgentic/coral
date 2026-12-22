@@ -5,8 +5,7 @@
 .quota-t { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-regular); text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--text-muted); }
 .quota-qh::after { content: ""; flex: 1; height: 1px; background: var(--border); order: 1; }
 /* the .btn family supplies the look; here only the slot */
-.quota-btn { order: 2; min-height: var(--control-touch-height); min-width: 44px; }
-.quota-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.quota-refresh { order: 2; min-height: var(--control-touch-height); min-width: 44px; }
 .quota-prov { padding: 6px 0; }
 .quota-ph { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .quota-ph b { font-size: var(--fs-md); font-weight: var(--fw-strong); }
