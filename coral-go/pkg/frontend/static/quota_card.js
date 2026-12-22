@@ -50,8 +50,8 @@ function el(tag, cls, text) {
     return n;
 }
 
-function limitRow(w, label) {
-    const pct = usedPercent(w), lvl = pct == null ? '' : levelOf(pct), name = label || LIMITS[w.window] || String(w.window || '');
+function limitRow(w, label, who = '') {
+    const pct = usedPercent(w), lvl = pct == null ? '' : levelOf(pct), name = label || LIMITS[w.window] || String(w.window || ''), aria = who ? `${who} ${name}` : name;
     const row = el('div', 'quota-lim'), head = el('div', 'quota-lh'), right = el('span', 'quota-r');
     head.append(el('span', 'quota-n', name));
     const reset = resetWords(w.resets_at);
@@ -62,7 +62,7 @@ function limitRow(w, label) {
     row.append(head);
     if (pct != null) {
         const track = el('div', 'quota-track'), fill = el('div', `quota-fill ${lvl}`.trim());
-        track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', name);
+        track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', aria);
         track.setAttribute('aria-valuenow', String(pct)); track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', '100');
         track.setAttribute('aria-valuetext', `${pct}% used${reset ? `, ${reset.toLowerCase()}` : ''}`);
         fill.style.width = `${pct}%`;
@@ -83,15 +83,15 @@ function providerBlock(p, full) {
     if (src) head.append(el('small', p.stale ? 'quota-stale' : '', src));
     box.append(head);
     const ws = Array.isArray(p.windows) ? p.windows : [], plain = ws.filter(w => !w.group), grouped = ws.filter(w => w.group);
-    if (full || plain.length) for (const w of sorted(plain)) box.append(limitRow(w));
+    if (full || plain.length) for (const w of sorted(plain)) box.append(limitRow(w, '', name));
     if (full) {
         const names = [...new Set(grouped.map(w => w.group))];
         for (const g of names) {
             const grp = el('div', 'quota-grp'); grp.append(el('div', 'quota-gn', g));
-            for (const w of sorted(grouped.filter(x => x.group === g))) grp.append(limitRow(w));
+            for (const w of sorted(grouped.filter(x => x.group === g))) grp.append(limitRow(w, '', `${name} ${g}`));
             box.append(grp);
         }
-    } else if (!plain.length) for (const w of sorted(grouped)) box.append(limitRow(w, `${w.group} · ${LIMITS[w.window] || w.window}`));
+    } else if (!plain.length) for (const w of sorted(grouped)) box.append(limitRow(w, `${w.group} · ${LIMITS[w.window] || w.window}`, name));
     if (full) {
         const b = el('button', 'btn quota-refresh', 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', `Refresh ${name} quota`); b.dataset.quotaRefresh = '1'; if (busy) b.textContent = 'Refreshing…';
         box.append(b);
@@ -112,7 +112,7 @@ function paint() {
         title.id = id; head.append(title);
         if (!full) {
             const b = el('button', 'btn btn-quiet quota-refresh', busy ? 'Refreshing…' : 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', 'Refresh quota'); b.dataset.quotaRefresh = '1';
-            if (busy) b.disabled = true;
+            if (busy) b.setAttribute('aria-disabled', 'true');
             head.append(b);
         }
         sec.append(head);
@@ -122,8 +122,10 @@ function paint() {
         sec.append(list);
         if (failed) { const e = el('div', 'quota-err'); e.append(el('span', '', 'Could not refresh quota.')); sec.append(e); }
         const live = el('p', 'sr-only', note); live.setAttribute('role', 'status'); sec.append(live);
-        if (busy) for (const b of sec.querySelectorAll('button')) b.disabled = true;
+        if (busy) for (const b of sec.querySelectorAll('button')) b.setAttribute('aria-disabled', 'true'); // still focusable: a pressed button keeps the keyboard's place
+        const had = host.contains(document.activeElement) ? [...host.querySelectorAll('[data-quota-refresh]')].indexOf(document.activeElement) : -1;
         host.replaceChildren(sec);
+        if (had >= 0) sec.querySelectorAll('[data-quota-refresh]')[had]?.focus({ preventScroll: true }); // the redraw replaced the button that was pressed: the new one takes the focus
     }
 }
 

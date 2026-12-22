@@ -33,3 +33,4 @@
 .quota-grid .quota-prov { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; background: var(--bg-primary); }
 @media (max-width: 760px) { .quota-grid { grid-template-columns: 1fr; } }
 .quota-where { flex-basis: 100%; order: 3; color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.quota-refresh[aria-disabled="true"] { opacity: .7; cursor: default; }
