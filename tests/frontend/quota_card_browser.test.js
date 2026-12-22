@@ -106,6 +106,7 @@ const doc = (over = {}) => ({
         // ── Refresh: one POST a press, its answer drawn ────────────────────
         const after = doc(); after.providers[0].windows[0].used_fraction = 0.12;
         await setQuota({ get: { status: 200, body: stale }, post: { status: 200, body: after } });
+        await ev(`switchNavTab('hub-inbox'); true`); await until(`document.getElementById('inbox-quota').getClientRects().length > 0`, 'the Inbox card shown');
         const gets0 = await ev(`window.__quotaMock.gets`);
         await ev(`document.querySelector('#inbox-quota [data-quota-refresh]').focus(); document.querySelector('#inbox-quota [data-quota-refresh]').click(); true`);
         await until(`window.__quotaMock.posts === 1 && document.querySelector('#inbox-quota [role=progressbar]').getAttribute('aria-valuenow') === '12'`, 'the refreshed figures');
@@ -159,11 +160,11 @@ const doc = (over = {}) => ({
                 small: [...h.querySelectorAll('button')].filter(b => b.getBoundingClientRect().height < 43.5).length }; })()`);
             check(`Inbox card at ${w}px: inside the screen, buttons 44px`, !c.over && c.right <= c.vw && c.small === 0, JSON.stringify(c));
         }
-        if (process.env.QUOTA_SHOTS) { // review evidence only (not a check): each card clipped in the app and in the approved mock, printed as SHOT <name> <base64 png>
+        if (process.env.QUOTA_SHOTS) { // review evidence only (not a check): each card clipped in the app and in the approved mock, written to QUOTA_SHOTS/<name>.png
             const emit = async (name, clipExpr) => {
                 const c = await ev(clipExpr); if (!c) { console.log(`SHOT-MISSING ${name}`); return; }
                 const d = await Page.captureScreenshot({ format: 'png', clip: { x: c.x, y: c.y, width: c.width, height: c.height, scale: 1 }, captureBeyondViewport: true });
-                console.log(`SHOT ${name} ${d.data}`);
+                require('node:fs').writeFileSync(`${process.env.QUOTA_SHOTS}/${name}.png`, Buffer.from(d.data, 'base64'));
             };
             const box = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left + scrollX - 8), y: Math.max(0, r.top + scrollY - 8), width: r.width + 16, height: r.height + 16 }; })()`;
             const hi = doc(); hi.providers[0].windows[0].used_fraction = 0.97; hi.providers[0].windows[1].used_fraction = 0.83; hi.providers[1].windows[0].used_fraction = 0.83; hi.providers[1].windows[3].used_fraction = 0.83; hi.providers[1].windows[5].used_fraction = 0.96;
