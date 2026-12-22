@@ -52,7 +52,7 @@ func agyMultiScreen(t *testing.T, checked [4]bool, cursor int) string {
 
 // The rig draws what agy draws, so the tests below are only as good as it: it must reproduce the captures byte for byte.
 func TestTheAgyMultiRigDrawsTheCapturedScreens(t *testing.T) {
-	body := func(s string) string { return s[:strings.LastIndex(s, "\n")] } // all but agy's status bar, which differs between captures (a needs-you count, tabs)
+	body := func(s string) string { return s[:strings.Index(s, "esc to cancel")] } // all but agy's status bar, which differs between captures (a needs-you count, tabs)
 	assert.Equal(t, body(agyMultiFixture(t, "one_none_checked.txt")), body(agyMultiScreen(t, [4]bool{}, 1)))
 	assert.Equal(t, body(agyMultiFixture(t, "one_first_checked.txt")), body(agyMultiScreen(t, [4]bool{true}, 1)))
 	assert.Equal(t, body(agyMultiFixture(t, "one_cursor3_two_checked.txt")), body(agyMultiScreen(t, [4]bool{true, false, true}, 3)))
