@@ -338,14 +338,10 @@
 1	people_settings.js	PENCIL
 1	people_settings.js	markHtml(p)
 1	people_settings.js	rows
-1	phone_teams.js	[...needs.by].map(([s, words]) => sheetAgentRow(s, words)).join('')
 1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
 1	phone_teams.js	asleepHtml
-1	phone_teams.js	attrs(t)
 2	phone_teams.js	avatar(t.name)
 1	phone_teams.js	expanded ? asleep.map(s => sheetAgentRow(s)).join('') : ''
-1	phone_teams.js	more
-1	phone_teams.js	needsGroup(t, needs)
 1	phone_teams.js	pulse(t)
 1	phone_teams.js	t.needs
 1	phone_teams.js	t.working
