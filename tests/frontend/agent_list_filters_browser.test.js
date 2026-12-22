@@ -138,7 +138,7 @@ const stateOf = s => s.waiting_for_input ? 'needs_input' : s.sleeping ? 'asleep'
         const parts = async team => {
             const groups = await ev(`(() => { const row=[...document.querySelectorAll('#mobile-session-list .desktop-team-row')].find(r=>r.querySelector('.desktop-team-fold')?.dataset.team===${JSON.stringify(team)}); const groups=[];let current=[];
                 for(const e of row?.querySelector('.desktop-team-agents')?.children||[]) {
-                    if(e.matches('.status-sub,.sleeping-summary-row,.status-workers-sum')) {if(current.length)groups.push(current);current=[];}
+                    if(e.matches('.status-sub,.sleeping-summary-row')) {if(current.length)groups.push(current);current=[];}
                     if(e.matches('.session-group-item'))current.push(e.dataset.sessionId);
                 }if(current.length)groups.push(current);return groups;})()`);
             assert.ok(groups.length > 0, `rendered sort sections exist for ${team}`);
