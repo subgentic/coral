@@ -27,7 +27,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         await Page.enable();
         await Emulation.setFocusEmulationEnabled({ enabled: true });
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/team_grouping').SOURCE });
-        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'true'); localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {}` }); // the rows as a person who shows the model and the task, grouped by team, sees them
+        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'true'); localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {}` }); // the rows as a person who shows the model and the task, grouped by team, sees them
         await Emulation.setDeviceMetricsOverride({ width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
         const loaded = Page.loadEventFired();
         await Page.navigate({ url: BASE + '/' });
@@ -56,6 +56,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         for (const [name, w, mobile] of [['sidebar', 1400, false], ['phone', 390, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile });
             await ev(`import(${MOD}+'state.js').then(m => window.__render.renderLiveSessions(m.state.liveSessions)).then(() => true)`);
+            await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await until(`!!${row('m-auto')}`, `${name}: rows drawn`);
             if (!(await ev(`!!${row('m-auto')}`))) console.log('DIAG', name, await ev(`JSON.stringify([document.querySelector('#live-sessions-list')?.innerHTML.slice(0, 700), [...document.querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId)])`));
             check(`${name}: line 1 has no AUTO box`, await ev(`!${row('m-auto')}.querySelector('.auto-accept-chip') && !/AUTO/.test(${row('m-auto')}.querySelector('.session-name-row').textContent)`));
