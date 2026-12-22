@@ -15,6 +15,5 @@
 /* The mock shows the time at the right of every row ("6 min", "now"); the computer's row hides it elsewhere, so a row here shows it. */
 .session-list .session-group-item[data-group="__status__"] .session-time { display: inline; }
 .session-list .session-group-item[data-need][data-state]:not([data-state="usage_limit"]) .session-name-row .chip-caps { display: none; }
-.status-workers-done { list-style: none; }
-.status-workers-done { padding-inline-start: var(--space-md); }
+.status-workers-done { list-style: none; padding-inline-start: var(--space-md); }
 .status-workers-done .status-head-toggle { color: var(--text-muted); font-weight: var(--fw-regular); }

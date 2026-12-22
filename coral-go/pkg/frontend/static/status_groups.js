@@ -3,7 +3,7 @@
  * choice is remembered per viewer. On a phone the list is short: every agent that needs you, two that are working, and one line that counts the rest ("2 more working · 3 idle · 6 done today").
  * Loaded when the list draws (render.js asks for it), so the first paint carries none of these bytes; its rules are in the start sheet (css/status_groups.css, last before forced-colors), paid for by the theme editor's sheet going lazy. */
 import { browserLocal } from './safe_storage.js';
-import { registerActions, tokenOf, textOf } from './actions.js';
+import { registerActions, textOf } from './actions.js';
 import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { sessionTeamKey, sessionServer, normServer } from './server_base.js';
