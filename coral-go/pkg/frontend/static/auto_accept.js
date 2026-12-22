@@ -91,7 +91,7 @@ function timeLeft(until, now = Date.now() / 1000) {
 export function autoAcceptMeta(s) {
     if (!s || !s.auto_accept) return '';
     const left = s.auto_accept_until ? timeLeft(s.auto_accept_until) : '';
-    return `<span class="session-meta-auto" title="${escapeAttr(chipTitle(s))}">auto${left ? ` ${left}` : ''}</span>`;
+    return `<span class="session-meta-auto" title="${escapeAttr(chipTitle(s))}">auto${left ? escapeAttr(` ${left}`) : ''}</span>`;
 }
 
 /** The "Auto-accept prompts" switch for an agent's menu. */
