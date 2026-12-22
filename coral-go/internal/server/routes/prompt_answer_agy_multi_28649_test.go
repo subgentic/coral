@@ -63,7 +63,10 @@ func TestTheCapturedAgyMultiScreensParseAsABoxQuestionWithNoSubmitRow(t *testing
 		s, ok := parsePromptScreenFor("agy", agyMultiFixture(t, name))
 		require.True(t, ok, name)
 		assert.True(t, s.Multi, name)
-		assert.Nil(t, s.Submit, name+": agy 1.6.2 has no Submit row")
+		require.NotNil(t, s.Submit, name+": the card gets a Submit button, though agy 1.6.2 draws no Submit row")
+		assert.Equal(t, "Submit", s.Submit.Label)
+		assert.True(t, s.Submit.byEnter, name)
+		assert.False(t, s.Submit.Focused, name)
 		assert.Equal(t, len(s.Options)-1, s.boxes, name+": every row but Write-in is a box")
 	}
 	s, _ := parsePromptScreenFor("agy", agyMultiFixture(t, "one_cursor3_two_checked.txt"))
@@ -215,4 +218,16 @@ func TestAgyMultiSelectWriteInIsStillRefusedWithNoKey(t *testing.T) {
 	assert.Empty(t, term.arrows["multi"])
 	assert.Empty(t, term.raw["multi"])
 	assert.Equal(t, 0, term.enters["multi"])
+}
+
+// The card shows a Submit button only where the answer carries a submit: agy's 1.6.2 screen has none, and the dashboard was left with boxes and no way to send them.
+func TestAgyMultiSelectAnswerCarriesASubmitForTheCard(t *testing.T) {
+	s, ok := parsePromptScreenFor("agy", agyMultiFixture(t, "one_none_checked.txt"))
+	require.True(t, ok)
+	b, err := json.Marshal(s)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"submit":{"label":"Submit","focused":false}`)
+	g, ok := parsePromptScreenFor("gemini", agyMultiFixture(t, "one_none_checked.txt"))
+	require.True(t, ok)
+	assert.Nil(t, g.Submit, "only the agents that toggle by Space: gemini's own screens are unchanged")
 }
