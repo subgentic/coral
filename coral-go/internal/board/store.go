@@ -105,6 +105,16 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.db.GetContext(ctx, &one, "SELECT 1")
 }
 
+// PingReader runs SELECT 1 through the read pool, which Ping (the writer) never touches: it waits while every reader connection is held, the wedge of 2026-12-22 that no probe saw (#28631).
+func (s *Store) PingReader(ctx context.Context) error {
+	var one int
+	db := s.readDB // not reader(): that marks the board as read, and the index check waits for a quiet moment (#13310)
+	if db == nil {
+		db = s.db
+	}
+	return db.GetContext(ctx, &one, "SELECT 1")
+}
+
 func (s *Store) SetSessionsDB(db *sqlx.DB) {
 	s.sessionsDB = db
 }

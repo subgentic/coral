@@ -26,6 +26,7 @@ import (
 	"github.com/subgentic/coral/internal/secrets"
 	"github.com/subgentic/coral/internal/server"
 	"github.com/subgentic/coral/internal/server/routes"
+	"github.com/subgentic/coral/internal/stallwatch"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/tracking"
 )
@@ -376,12 +377,14 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*RunningServe
 	if tlsConfig != nil {
 		handler = requireTLSFromNetwork(handler)
 	}
+	inflight := stallwatch.NewInflight()
+	handler = inflight.Wrap(handler)
 	httpServer := newHTTPServer(handler)
 
 	// Start all background services
 	workflows, scheduler := startBackgroundServices(ctx, db, cfg, srv, agentRT)
 	startPprof(ctx)
-	wd := startStallWatch(ctx, cfg.CoralDir(), srv.Router(), db, srv.BoardStore())
+	wd := startStallWatch(ctx, cfg.CoralDir(), srv.Router(), db, srv.BoardStore(), inflight)
 	srv.StartMachineHealth(ctx, wd)
 
 	serveListeners(httpServer, lns, cfg, tlsConfig != nil, opts.OnServerError)

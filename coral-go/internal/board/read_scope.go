@@ -24,15 +24,16 @@ type readScopeKey struct{}
 // ReadScope is one request's grouped reads; End it when the request is done.
 type ReadScope struct {
 	mu      sync.Mutex
-	txs     map[*Store]*sqlx.Tx // nil: this store reads without a transaction in this scope (no slot, or the begin failed)
-	retired []retiredTx         // transactions a write in the scope made stale (scopeWrote), rolled back at End
+	txs     map[*Store]*sqlx.Tx     // nil: this store reads without a transaction in this scope (no slot, or the begin failed)
+	retired []retiredTx             // transactions a write in the scope made stale (scopeWrote), rolled back at End
+	conns   map[*sqlx.Tx]*sqlx.Conn // the pool connection each transaction runs on: given back to the pool when the transaction ends
 	ended   bool
 	begun   atomic.Int32
 }
 
 // WithReadScope returns ctx carrying a new read scope, and the scope.
 func WithReadScope(ctx context.Context) (context.Context, *ReadScope) {
-	rs := &ReadScope{txs: map[*Store]*sqlx.Tx{}}
+	rs := &ReadScope{txs: map[*Store]*sqlx.Tx{}, conns: map[*sqlx.Tx]*sqlx.Conn{}}
 	return context.WithValue(ctx, readScopeKey{}, rs), rs
 }
 
@@ -48,8 +49,8 @@ func (rs *ReadScope) Transactions() int { return int(rs.begun.Load()) }
 func (rs *ReadScope) End() {
 	rs.mu.Lock()
 	rs.ended = true
-	txs, retired := rs.txs, rs.retired
-	rs.txs, rs.retired = nil, nil
+	txs, retired, conns := rs.txs, rs.retired, rs.conns
+	rs.txs, rs.retired, rs.conns = nil, nil, nil
 	rs.mu.Unlock()
 	for s, tx := range txs {
 		if tx != nil {
@@ -58,6 +59,9 @@ func (rs *ReadScope) End() {
 	}
 	for _, r := range retired {
 		_ = r.tx.Rollback()
+		if c := conns[r.tx]; c != nil {
+			_ = c.Close() // the connection goes back to the pool
+		}
 		<-r.s.scopeSlots
 	}
 }
@@ -109,13 +113,22 @@ func (s *Store) scopeTx(ctx context.Context) *sqlx.Tx {
 		rs.txs[s] = nil
 		return nil
 	}
-	// Not cancelled with ctx: a handler that reads under a shorter deadline (a sub-context) must not roll back the scope's transaction for the reads after it; End does.
-	tx, err := s.readDB.BeginTxx(context.WithoutCancel(ctx), &sql.TxOptions{ReadOnly: true})
+	// The wait for a reader connection is bounded by the request's own deadline (a full pool used to hang the request forever, holding this slot: the 7 h 54 min wedge of 2026-12-22 #28631); the transaction
+	// itself is not cancelled with ctx: a handler that reads under a shorter deadline (a sub-context) must not roll back the scope's transaction for the reads after it; End does.
+	conn, err := s.readDB.Connx(ctx)
 	if err != nil {
 		<-s.scopeSlots
 		rs.txs[s] = nil
 		return nil
 	}
+	tx, err := conn.BeginTxx(context.WithoutCancel(ctx), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		_ = conn.Close()
+		<-s.scopeSlots
+		rs.txs[s] = nil
+		return nil
+	}
+	rs.conns[tx] = conn
 	rs.txs[s] = tx
 	rs.begun.Add(1)
 	return tx

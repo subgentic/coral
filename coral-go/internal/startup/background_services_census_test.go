@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -87,4 +88,13 @@ func lit(t *testing.T, e ast.Expr) string {
 	s, err := strconv.Unquote(bl.Value)
 	require.NoError(t, err)
 	return s
+}
+
+// #28631: time_rewrite does one pass per start. safego.Loop restarts a service that returns, so its function waits for shutdown after the pass; without that it logged "returned unexpectedly" and ran again every 5 minutes.
+func TestTimeRewriteWaitsForShutdownAfterItsOnePass(t *testing.T) {
+	src, err := os.ReadFile("startup_services.go")
+	require.NoError(t, err)
+	i := strings.Index(string(src), `safeGo(ctx, "time_rewrite"`)
+	require.Positive(t, i)
+	assert.Contains(t, string(src)[i:i+400], "<-ctx.Done()")
 }

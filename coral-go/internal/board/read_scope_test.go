@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -120,4 +121,55 @@ func TestReadScopeOffForAStoreWithoutAReaderPool(t *testing.T) {
 	_, err = s.ListOpenTaskStates(ctx, "team")
 	require.NoError(t, err)
 	require.Equal(t, 0, rs.Transactions())
+}
+
+// #28631: with every reader connection busy, a scope's first read waits only as long as its request allows. It used to begin its transaction with a context that never ends, so the request hung with its slot until the
+// pool was closed (the 7 h 54 min wedge of 2026-12-22). The slot goes back, and ending a scope gives its connection back to the pool.
+func TestReadScopeWaitForAConnectionEndsWithTheRequest(t *testing.T) {
+	s := scopeTestStore(t)
+	var held []*sql.Conn
+	for i := 0; i < 4; i++ { // the reader pool's whole size (newStore)
+		c, err := s.readDB.Conn(context.Background())
+		require.NoError(t, err)
+		held = append(held, c)
+	}
+	reqCtx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	ctx, rs := WithReadScope(reqCtx)
+	var n int
+	err := s.reader().GetContext(ctx, &n, `SELECT COUNT(*) FROM board_tasks WHERE board_id = 'team'`)
+	require.ErrorIs(t, err, context.DeadlineExceeded, "the read ends with the request, it does not wait forever")
+	require.Equal(t, 0, rs.Transactions())
+	rs.End()
+	require.Len(t, s.scopeSlots, 0, "the slot went back")
+	for _, c := range held {
+		require.NoError(t, c.Close())
+	}
+	ctx, again := WithReadScope(context.Background())
+	require.Equal(t, 1, countTasks(t, ctx, s))
+	require.Equal(t, 1, again.Transactions(), "the next scope reads in a transaction")
+	require.Equal(t, 1, s.readDB.Stats().InUse, "the scope's connection is in use while it lasts")
+	again.End()
+	require.Equal(t, 0, s.readDB.Stats().InUse, "End gave the connection back")
+}
+
+// #28631: the stall watchdog's board probe (Ping) uses the writer and never saw the read pool full; PingReader does, and does not mark the board as read.
+func TestPingReaderSeesAFullReadPoolThatPingDoesNot(t *testing.T) {
+	s := scopeTestStore(t)
+	require.NoError(t, s.PingReader(context.Background()))
+	var held []*sql.Conn
+	for i := 0; i < 4; i++ {
+		c, err := s.readDB.Conn(context.Background())
+		require.NoError(t, err)
+		held = append(held, c)
+	}
+	require.NoError(t, s.Ping(context.Background()), "the writer is free: the old probe passes while every read waits")
+	before := s.lastRead.Load()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, s.PingReader(ctx), context.DeadlineExceeded, "the reader probe waits while the pool is full: past the threshold it is a stall")
+	require.Equal(t, before, s.lastRead.Load(), "a probe is not a read of the board")
+	for _, c := range held {
+		require.NoError(t, c.Close())
+	}
 }

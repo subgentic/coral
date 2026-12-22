@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/stallwatch"
@@ -13,11 +14,11 @@ import (
 )
 
 // startStallWatch runs the stall watchdog (#3262): every 10 s it checks the HTTP router,
-// the logger and both databases, and when one hasn't answered for 30 s it writes a full
+// the logger and both databases (the board's writer and its read pool), and when one hasn't answered for 30 s it writes a full
 // goroutine dump to <data>/stall-<time>.txt (direct file writes, at most one per stall
 // and per 10 minutes, the newest 5 kept). CORAL_STALL_WATCHDOG=off turns it off.
 // It returns the watchdog (nil when off), whose Stats feed the hub's machine health (#3444).
-func startStallWatch(ctx context.Context, dataDir string, router http.Handler, db *store.DB, bs *board.Store) *stallwatch.Watchdog {
+func startStallWatch(ctx context.Context, dataDir string, router http.Handler, db *store.DB, bs *board.Store, inflight *stallwatch.Inflight) *stallwatch.Watchdog {
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("CORAL_STALL_WATCHDOG"))); v == "off" || v == "0" || v == "false" {
 		log.Printf("[stallwatch] off (CORAL_STALL_WATCHDOG=%s)", v)
 		return nil
@@ -30,7 +31,10 @@ func startStallWatch(ctx context.Context, dataDir string, router http.Handler, d
 		}))
 	}
 	if bs != nil {
-		probes = append(probes, stallwatch.DBProbe("board_db", bs.Ping))
+		probes = append(probes, stallwatch.DBProbe("board_db", bs.Ping), stallwatch.DBProbe("board_db_read", bs.PingReader)) // the writer and the read pool are separate: one wedged without the other (#28631)
+	}
+	if inflight != nil {
+		probes = append(probes, inflight.Probe(3*time.Minute)) // a request that never starts to answer, whatever it waits on (#28631)
 	}
 	return stallwatch.Start(ctx, stallwatch.Config{Dir: dataDir, Probes: probes})
 }
