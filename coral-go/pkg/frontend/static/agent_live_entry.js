@@ -157,13 +157,13 @@ async function paint(slot, t, link, { off, remote = false }, mine) {
     await loadStyles('agent_live_page.css');
     if (!isCurrent(t, mine)) return; // the selection moved on while the style sheet loaded (#28621)
     paintedFor = idOf(t);
-    const open = () => { if (isCurrent(t, generation)) importOnce('./agent_live_page.js').then(m => m.openLivePage(t, shown)); };
+    const open = e => { if (e?.currentTarget?.isConnected && isCurrent(t, generation)) importOnce('./agent_live_page.js').then(m => m.openLivePage(t, shown)); };
     slot.replaceChildren();
     if (remote && link) { // from a phone or another computer: the state, and Stop; nothing else of Live works from there
         const chip = liveMark(link.state === 'paused' ? 'paused' : 'live', { label: link.state === 'paused' ? 'Live paused' : 'Live' });
         const stop = el('button', 'btn btn-xs terminal-header-btn agent-live-stop', 'Stop sharing'); stop.type = 'button'; stop.setAttribute('aria-label', 'Stop sharing');
         stop.onclick = async () => {
-            if (!isCurrent(t, generation)) return; // a stale button never sends a Stop for the computer it was drawn for once another is selected
+            if (!stop.isConnected || !isCurrent(t, generation)) return; // a stale button, or one taken out of the slot and kept, never sends a Stop for the computer it was drawn for once another is selected
             stop.disabled = true;
             try { await stopLive(link, t.server); if (idOf(liveTarget(shown)) === idOf(t)) syncLiveEntry(shown, { stopped: 0 }); }
             catch (e) { stop.disabled = false; say(e?.status === 404 ? NO_HUB_STOP : 'Sharing could not be stopped. Try again.'); }
@@ -174,7 +174,7 @@ async function paint(slot, t, link, { off, remote = false }, mine) {
         const chip = liveMark('live', { button: true, label: 'Live: open the page' }); chip.onclick = open;
         const stop = el('button', 'btn btn-xs terminal-header-btn agent-live-stop', 'Stop sharing'); stop.type = 'button'; stop.setAttribute('aria-label', 'Stop sharing');
         stop.onclick = async () => {
-            if (!isCurrent(t, generation)) return;
+            if (!stop.isConnected || !isCurrent(t, generation)) return;
             stop.disabled = true;
             const count = link.viewers?.read ? link.viewers.count : null;
             try { await stopLive(link); await importOnce('./live_links.js').then(m => m.localLiveLinks('')); if (idOf(liveTarget(shown)) === idOf(t)) syncLiveEntry(shown, { stopped: count }); importOnce('./live_needs.js').then(m => m.refreshLiveAttention()).catch(() => {}); }

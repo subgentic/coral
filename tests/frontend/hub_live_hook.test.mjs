@@ -126,6 +126,23 @@ test('#28621: a Stop pressed on the selected computer still stops that computer'
     assert.deepEqual(stops, [{ server: 'laptop', id: 'lv-laptop' }]);
 });
 
+test('#28653: a Stop button kept after Laptop -> Desktop -> Laptop (no link now) sends nothing; a Stop on a still-live same-target refresh still works', async () => {
+    install(); stops.length = 0; links = { laptop: [{ id: 'lv-laptop', team: 'dev', agent_key: 'Ana', state: 'live' }], desktop: [] };
+    await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    const kept = own().querySelector('.agent-live-stop');
+    await syncLiveEntry(agent('desktop', 'dev', 'Ana'));
+    links = { laptop: [], desktop: [] }; // Laptop has no live link any more
+    await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    assert.ok(!kept.isConnected && own().hidden, 'the kept button is out of the slot and nothing is drawn');
+    kept.click(); await tick(); await tick();
+    assert.deepEqual(stops, [], 'a kept, disconnected Stop sends nothing');
+    links = { laptop: [{ id: 'lv-laptop', team: 'dev', agent_key: 'Ana', state: 'live' }] }; // the same target refreshes with a live link: its controls work
+    await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    own().querySelector('.agent-live-stop').click(); await tick(); await tick();
+    assert.deepEqual(stops, [{ server: 'laptop', id: 'lv-laptop' }]);
+});
+
 test('#28621: re-reading the same agent keeps its buttons up (no flicker); another agent clears them', async () => {
     install(); links = { laptop: [{ id: 'lv-laptop', team: 'dev', agent_key: 'Ana', state: 'live' }] };
     await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
