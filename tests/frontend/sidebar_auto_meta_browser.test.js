@@ -78,6 +78,18 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             }
             await setTheme(ev, 'dark');
         }
+        if (process.env.AUTOMETA_SHOTS && process.env.AUTOMETA_MOCK_B64) { // review evidence only: Option A's column of the approved mock, clipped at the sidebar's and the phone's width, both themes, to AUTOMETA_SHOTS/mock-<width>-<theme>.png
+            await Emulation.setDeviceMetricsOverride({ width: 700, height: 900, deviceScaleFactor: 1, mobile: false });
+            await Page.setDocumentContent({ frameId: (await Page.getFrameTree()).frameTree.frame.id, html: Buffer.from(process.env.AUTOMETA_MOCK_B64, 'base64').toString('utf8') });
+            for (const theme of ['dark', 'light']) {
+                await ev(`(() => { document.querySelector('[name=th][value=${theme}]').click(); document.querySelector('.ctl').style.position = 'static'; return true; })()`);
+                for (const [id, name] of [['g280', 'sidebar'], ['g390', 'phone']]) {
+                    const c = await ev(`(() => { const col = document.querySelector('#${id} > div:nth-child(2)'); const b = col.getBoundingClientRect(); return { x: b.x, y: b.y + scrollY, width: b.width, height: b.height }; })()`);
+                    const d = await Page.captureScreenshot({ format: 'png', clip: { ...c, scale: 1 }, captureBeyondViewport: true });
+                    require('node:fs').writeFileSync(`${process.env.AUTOMETA_SHOTS}/mock-${name}-${theme}.png`, Buffer.from(d.data, 'base64'));
+                }
+            }
+        }
     } catch (e) {
         check('the suite ran to its end', false, e && e.stack || String(e));
     } finally {
