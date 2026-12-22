@@ -4,6 +4,7 @@
 //  - high use: amber from 80 percent, red from 95, the colour never the only signal;
 //  - stale: the provider's age says "last read ..."; a window with no used_fraction draws no bar;
 //  - none listed, a 403 and a 404: the card is hidden and nothing is shown;
+//  - a team or computer label on a provider is shown as plain text;
 //  - Refresh asks POST /api/quota/refresh once per press and draws its answer; a redraw asks nothing;
 //  - at 1280 and 390 px nothing overflows sideways and each button is 44 px or more.
 'use strict';
@@ -95,6 +96,11 @@ const doc = (over = {}) => ({
             bars: p[2].querySelectorAll('[role=progressbar]').length, text: p[2].textContent }; })()`);
         check('a stale provider says when it was last read', /last read 47m ago/.test(st.age) && /quota-stale/.test(st.cls), JSON.stringify(st));
         check('a window with no reading draws no bar and says so', st.bars === 1 && /Waiting for a new reading/.test(st.text) && !/null|NaN/.test(st.text), JSON.stringify(st));
+
+        // ── A team or computer label is plain text ─────────────────────────
+        const lab = doc(); lab.providers[0].team = '<b id="qx">Team A</b>'; lab.providers[0].computer = 'mini';
+        await setQuota({ get: { status: 200, body: lab } }); await read();
+        check('a team and computer label shows as text, never markup', await ev(`(() => { const w = document.querySelector('#inbox-quota .quota-where'); return !!w && w.textContent === 'mini · <b id="qx">Team A</b>' && !document.getElementById('qx'); })()`));
 
         // ── Refresh: one POST a press, its answer drawn ────────────────────
         const after = doc(); after.providers[0].windows[0].used_fraction = 0.12;

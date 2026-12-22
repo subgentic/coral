@@ -1,10 +1,11 @@
 /* Subscription quota card (task #28570, goal #479, the approved mock of task #28563).
  *
  * Two placements share one read: a compact card at the bottom of the Inbox's sidebar and an expanded card at the top of the Usage page. Only providers signed in with a subscription are
- * listed (the server decides: GET /api/quota); none listed, a refusal (403, 404) or a Hub page hides the card without a word. The module and quota.css load only when a placement mounts
+ * listed (the server decides: GET /api/quota); none listed or a refusal (403, 404) hides the card without a word; through a Hub each online computer of the owner is asked and its providers are labelled with it. The module and quota.css load only when a placement mounts
  * (importOnce / loadStyles), so the start path carries nothing for it. One read serves every mounted card; it repeats every 5 minutes while a card is on screen and the tab is visible,
  * and the Refresh button (POST /api/quota/refresh, a re-read of every provider) is the only other ask: never a redraw's. */
-import { serverFetch, LOCAL_SERVER, isCloud } from './server_base.js';
+import { serverFetch, LOCAL_SERVER, isCloud, personalInboxSources } from './server_base.js';
+import { serverLabel } from './server_status.js';
 import { loadStyles } from './lazy_styles.js';
 
 await loadStyles('quota.css');
@@ -76,6 +77,8 @@ function providerBlock(p, full) {
     const box = el('div', 'quota-prov'), head = el('div', 'quota-ph');
     const name = provName(p.provider);
     head.append(el('b', '', name));
+    const where = [p.computer, p.team].filter(x => typeof x === 'string' && x).join(' · '); // untrusted text: textContent only
+    if (where) head.append(el('span', 'quota-where', where));
     const age = freshness(p.as_of), src = [p.source, p.stale ? (age ? `last read ${age}` : 'out of date') : age].filter(Boolean).join(' · ');
     if (src) head.append(el('small', p.stale ? 'quota-stale' : '', src));
     box.append(head);
@@ -90,7 +93,7 @@ function providerBlock(p, full) {
         }
     } else if (!plain.length) for (const w of sorted(grouped)) box.append(limitRow(w, `${w.group} · ${LIMITS[w.window] || w.window}`));
     if (full) {
-        const b = el('button', 'quota-btn', 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', `Refresh ${name} quota`); b.dataset.quotaRefresh = '1';
+        const b = el('button', 'quota-btn', 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', `Refresh ${name} quota`); b.dataset.quotaRefresh = '1'; if (busy) b.textContent = 'Refreshing…';
         box.append(b);
     }
     return box;
@@ -124,12 +127,24 @@ function paint() {
     }
 }
 
-async function read(path, init) {
-    if (isCloud()) return null; // quota is this computer's, for its Operator: through a Hub the card stays out
-    const r = await serverFetch(LOCAL_SERVER, path, init).catch(() => null);
+/** The computers asked: this one; through a Hub, each online computer of the owner (a computer that refuses or is down adds nothing). */
+const sources = () => (isCloud() ? personalInboxSources().filter(c => c.owner === true && c.status === 'online') : [{ id: LOCAL_SERVER }]);
+async function readOne(server, path, init) {
+    const r = await serverFetch(server, path, init).catch(() => null);
     if (!r || !r.ok) return r ? { refused: true } : { down: true };
     const j = await r.json().catch(() => null);
     return j && j.v === 1 && Array.isArray(j.providers) ? j : { refused: true };
+}
+/** One answer from every computer: their providers together, each labelled with its computer when more than one answers. null with no computer to ask. */
+async function read(path, init) {
+    const cs = sources();
+    if (!cs.length) return null;
+    const got = await Promise.all(cs.map(async c => [c, await readOne(c.id, path, init)]));
+    const ok = got.filter(([, j]) => j.providers);
+    if (!ok.length) return got.some(([, j]) => j.down) ? { down: true } : { refused: true };
+    const many = ok.length > 1, providers = [];
+    for (const [c, j] of ok) for (const p of j.providers) providers.push(many && !p.computer ? { ...p, computer: serverLabel(c.id) || c.label || c.id } : p);
+    return { ...ok[0][1], providers };
 }
 
 /** One read for every mounted card. A refusal or a failed first read leaves the card hidden. */
@@ -166,7 +181,7 @@ document.addEventListener('click', e => {
 
 /** Draw the quota into `host` (hidden until a subscription provider is listed). full: the Usage page's expanded card. Safe to call again for the same host. */
 export function mountQuota(host, { full = false } = {}) {
-    if (!host || isCloud()) return;
+    if (!host) return;
     hosts.set(host, { full });
     host.hidden = true;
     if (data) paint();
