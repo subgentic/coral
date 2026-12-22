@@ -60,7 +60,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             await ev(`import(${MOD}+'state.js').then(m => window.__render.renderLiveSessions(m.state.liveSessions)).then(() => true)`);
             await require('./helpers/desktop_teams_fixture').openDesktopTeams(ev); await require('./helpers/phone_teams_fixture').openPhoneTeams(ev);
             await until(`!!${row('m-auto')}`, `${name}: rows drawn`);
-            if (!(await ev(`!!${row('m-auto')}`))) console.log('DIAG', name, await ev(`JSON.stringify([document.querySelector('#live-sessions-list')?.innerHTML.slice(0, 700), [...document.querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId)])`));
+            { const ids = await ev(`[...document.querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId)`); const want = ['m-auto', 'm-none', 'm-need', 'm-both', 'm-ask', 'm-askauto', 'm-plain']; const miss = want.filter(w => !ids.includes(w)); if (miss.length) console.log('DIAG missing', name, JSON.stringify(miss), JSON.stringify(ids)); }
             check(`${name}: line 1 has no AUTO box`, await ev(`!${row('m-auto')}.querySelector('.auto-accept-chip') && !/AUTO/.test(${row('m-auto')}.querySelector('.session-name-row').textContent)`));
             check(`${name}: auto on a 45 minute limit reads "auto 45m"`, (await meta('m-auto')) === 'auto 45m', JSON.stringify(await meta('m-auto')));
             check(`${name}: a row that needs you says "Needs you"`, (await meta('m-need')) === 'Needs you', JSON.stringify(await meta('m-need')));
