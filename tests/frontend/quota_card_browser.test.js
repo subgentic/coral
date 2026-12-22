@@ -167,7 +167,7 @@ const doc = (over = {}) => ({
                 require('node:fs').writeFileSync(`${process.env.QUOTA_SHOTS}/${name}.png`, Buffer.from(d.data, 'base64'));
             };
             const box = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left + scrollX - 8), y: Math.max(0, r.top + scrollY - 8), width: r.width + 16, height: r.height + 16 }; })()`;
-            const hi = doc(); hi.providers[0].windows[0].used_fraction = 0.97; hi.providers[0].windows[1].used_fraction = 0.83; hi.providers[1].windows[0].used_fraction = 0.83; hi.providers[1].windows[3].used_fraction = 0.83; hi.providers[1].windows[5].used_fraction = 0.96;
+            const hi = doc(); hi.providers[0].windows[0].used_fraction = 0.97; hi.providers[0].windows[1].used_fraction = 0.83; hi.providers[1].windows[0].used_fraction = 0.83; hi.providers[1].windows[2].used_fraction = 0.83; hi.providers[1].windows[5].used_fraction = 0.96;
             for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
                 for (const theme of ['dark', 'light']) {
