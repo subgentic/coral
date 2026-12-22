@@ -173,6 +173,12 @@ func optionAction(label string) string {
 	return "select"
 }
 
+// isWriteIn: the option that opens a field of the agent's own for a typed answer ("Type something", agy's "Write-in...").
+func isWriteIn(label string) bool {
+	lower := strings.ToLower(strings.TrimSpace(label))
+	return optionAction(label) == "text" || strings.HasPrefix(lower, "write-in") || strings.HasPrefix(lower, "write in")
+}
+
 func indentOf(s string) int {
 	return len(s) - len(strings.TrimLeft(s, " "))
 }
@@ -1114,9 +1120,9 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "text is required for this option")
 		return
 	}
-	if screen.Multi && navigatesByArrows(body.AgentType) {
-		errConflict( // Its menus take only arrows and Enter, and an Enter on a box toggles it: no key is sent (#5232)
-			w, "Answer this question in the terminal.")
+	if screen.Multi && navigatesByArrows(body.AgentType) && body.N <= screen.boxes && isWriteIn(opt.Label) {
+		writeError(w, http.StatusConflict, "write_in_in_terminal", // its Write-in opens a field of the terminal's own: nothing is typed from here
+			"Write-in is typed in the terminal. Open the agent to answer it.")
 		return
 	}
 	if screen.Multi && body.N <= screen.boxes {
@@ -1262,10 +1268,23 @@ func navigatesByArrows(agentType string) bool {
 // is sent only once the screen shows the same menu with option n selected.
 // It reports false, having sent no Enter, when that isn't seen in time (the menu changed or went).
 func (h *SessionsHandler) selectUnnumbered(ctx context.Context, name, agentType, sessionID string, before promptScreen, n int) (bool, error) {
-	as, isArrow := h.terminal.(ptymanager.ArrowSender)
+	_, moved, err := h.moveSelection(ctx, name, agentType, sessionID, before, n)
+	if err != nil || !moved {
+		return false, err
+	}
 	es, isEnter := h.terminal.(ptymanager.EnterSender)
-	if !isArrow || !isEnter {
+	if !isEnter {
 		return false, nil
+	}
+	return true, es.SendEnter(ctx, name, agentType, sessionID)
+}
+
+// moveSelection moves the selection of a menu answered with the arrow keys to option n: the arrows go from the option selected now, and it reports
+// true, with the screen read, only once the same menu shows option n selected. It sends no Enter. False when that isn't seen in time (the menu changed or went).
+func (h *SessionsHandler) moveSelection(ctx context.Context, name, agentType, sessionID string, before promptScreen, n int) (promptScreen, bool, error) {
+	as, isArrow := h.terminal.(ptymanager.ArrowSender)
+	if _, isEnter := h.terminal.(ptymanager.EnterSender); !isArrow || !isEnter {
+		return promptScreen{}, false, nil
 	}
 	from := 0
 	for i, o := range before.Options {
@@ -1273,8 +1292,8 @@ func (h *SessionsHandler) selectUnnumbered(ctx context.Context, name, agentType,
 			from = i + 1
 		}
 	}
-	if from == 0 {
-		return false, nil
+	if from == 0 || n < 1 || n > len(before.Options) {
+		return promptScreen{}, false, nil
 	}
 	steps, up := n-from, n < from
 	if up {
@@ -1282,21 +1301,21 @@ func (h *SessionsHandler) selectUnnumbered(ctx context.Context, name, agentType,
 	}
 	for i := 0; i < steps; i++ {
 		if err := as.SendArrow(ctx, name, agentType, sessionID, up); err != nil {
-			return false, err
+			return promptScreen{}, false, err
 		}
 	}
 	deadline := time.Now().Add(promptClearTimeout)
 	for {
 		now, ok, err := h.readPromptScreen(ctx, name, agentType, sessionID)
 		if err == nil && ok && samePrompt(before, now) && now.Options[n-1].Selected {
-			return true, es.SendEnter(ctx, name, agentType, sessionID)
+			return now, true, nil
 		}
 		if err == nil && (!ok || !samePrompt(before, now)) || time.Now().After(deadline) {
-			return false, nil
+			return promptScreen{}, false, nil
 		}
 		select {
 		case <-ctx.Done():
-			return false, ctx.Err()
+			return promptScreen{}, false, ctx.Err()
 		case <-time.After(promptPollEvery):
 		}
 	}
@@ -1355,7 +1374,25 @@ func (h *SessionsHandler) confirmAnswer(ctx context.Context, name, agentType, se
 // The box is confirmed from the screen (it must have flipped, on the same prompt) and the screen read is the
 // reply, so the card shows what the terminal shows (#5232).
 func (h *SessionsHandler) toggleMulti(w http.ResponseWriter, r *http.Request, name, agentType, sessionID string, before promptScreen, n int) {
-	if err := h.terminal.SendRawInput(r.Context(), terminalinput.Unclassified, name, []string{strconv.Itoa(n)}, agentType, sessionID); err != nil {
+	if navigatesByArrows(agentType) {
+		// Its menus ignore a digit: the arrows move to the box and an Enter on it toggles it, sent only once the screen shows the box selected
+		moved, ok, err := h.moveSelection(r.Context(), name, agentType, sessionID, before, n)
+		if err != nil {
+			writeTerminalError(w, err)
+			return
+		}
+		if !ok {
+			writeError(w, http.StatusConflict, "prompt_still_open",
+				"The selection didn't move to that option. Answer it in the terminal.")
+			return
+		}
+		es, _ := h.terminal.(ptymanager.EnterSender)
+		if err := es.SendEnter(r.Context(), name, agentType, sessionID); err != nil {
+			writeTerminalError(w, err)
+			return
+		}
+		before = moved // the box is judged from the screen it was on when the Enter went
+	} else if err := h.terminal.SendRawInput(r.Context(), terminalinput.Unclassified, name, []string{strconv.Itoa(n)}, agentType, sessionID); err != nil {
 		writeTerminalError(w, err)
 		return
 	}
@@ -1389,7 +1426,7 @@ func (h *SessionsHandler) submitMulti(w http.ResponseWriter, r *http.Request, na
 	}
 	as, isArrow := h.terminal.(ptymanager.ArrowSender)
 	es, isEnter := h.terminal.(ptymanager.EnterSender)
-	if !isArrow || !isEnter || navigatesByArrows(agentType) {
+	if !isArrow || !isEnter {
 		errConflict(w, "Submit it in the terminal.")
 		return
 	}
