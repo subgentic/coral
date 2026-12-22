@@ -171,8 +171,8 @@ func TestANamedFrameCarriesWhatAPersonTypedAndAPublicFrameNeverDoes(t *testing.T
 	}
 	if os.Getenv("LIVE_28595_FIXTURES") != "" { // a run on another computer prints them between markers
 		for name, f := range map[string]Frame{"named": np.Frame, "public": pp.Frame} {
-			b, _ := json.MarshalIndent(f, "", "  ")
-			fmt.Printf("FIXTURE-BEGIN %s\n%s\nFIXTURE-END\n", name, b)
+			b, _ := json.Marshal(f)
+			fmt.Printf("FIXTURE-JSON %s %s\n", name, b)
 		}
 	}
 	// the same after go-live: the pushed frame is built the same way
