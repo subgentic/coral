@@ -158,6 +158,9 @@ func endOfBody(dec *json.Decoder) bool { _, err := dec.Token(); return err == io
 // parseCollabSync is the floors of a body that is exactly {"floors":{id:"epoch",...}}: at most CollabSyncMaxEntries, each key a ValidHubUserID, each value a canonical epoch string. The size is the
 // caller's to check first.
 func parseCollabSync(b []byte) (map[string]uint64, bool) {
+	if bytes.IndexByte(b, '\\') >= 0 { // no valid key, id or decimal has a backslash: an escaped spelling is refused, not decoded
+		return nil, false
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	var floors map[string]uint64
 	ok := strictObject(dec, func(k string) bool {
@@ -181,8 +184,11 @@ func parseCollabSync(b []byte) (map[string]uint64, bool) {
 	return floors, true
 }
 
-// parseCollabRevoke is the id and min epoch of a body that is exactly {"collab_id":"hub-uid-...","min_epoch":"<epoch>"}.
+// parseCollabRevoke is the id and min epoch of a body that is exactly {"hub_server_collab":"hub-uid-...","min_epoch":"<epoch>"}.
 func parseCollabRevoke(b []byte) (string, uint64, bool) {
+	if bytes.IndexByte(b, '\\') >= 0 {
+		return "", 0, false
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	var id string
 	var min uint64
