@@ -3,6 +3,7 @@ package routes
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -53,4 +54,13 @@ func TestParsePromptScreen_Claude355(t *testing.T) {
 	old, ok := parseAgentScreen("claude", screenPlan)
 	require.True(t, ok)
 	assert.False(t, old.Unreadable, "the older plan layout too")
+
+	// The review step as the terminal draws it: the evidence's panes had their blank rows removed (the tester's helper), and Claude keeps the dialog at the height of its questions, so blank rows sit
+	// between the two options and the footer. Rebuilt from the capture with those rows put back; a byte-exact capture replaces it when the tester has one.
+	padded := strings.Replace(claude355(t, "wizard_review.txt"), "    2. Cancel\n", "    2. Cancel\n\n\n\n\n\n\n", 1)
+	require.NotEqual(t, claude355(t, "wizard_review.txt"), padded)
+	review, ok := parseAgentScreen("claude", padded)
+	require.True(t, ok, "the review step is read with blank rows under its options")
+	assert.Equal(t, []string{"Submit answers", "Cancel"}, labels(review.Options))
+	assert.True(t, menuStillDrawn(padded, review))
 }

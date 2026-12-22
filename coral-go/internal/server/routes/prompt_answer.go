@@ -287,15 +287,8 @@ func parsePromptScreenRaw(capture string) (promptScreen, bool) {
 		lines = lines[:len(lines)-1]
 	}
 	steadyClaudeTimer(lines) // Claude's own countdown line is steady text here (#14581)
-	// The option list ends within a few lines of the bottom (a footer such
-	// as "Enter to select · Esc to cancel" may follow it).
-	end := -1
-	for i := len(lines) - 1; i >= 0 && i >= len(lines)-6; i-- {
-		if promptOptionRe.MatchString(lines[i]) {
-			end = i
-			break
-		}
-	}
+	// The option list ends within a few lines of the bottom (lastOptionLine).
+	end := lastOptionLine(lines)
 	if end < 0 {
 		return parseUnnumberedMenu(lines)
 	}
@@ -993,13 +986,7 @@ func menuStillDrawn(text string, before promptScreen) bool {
 	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 		lines = lines[:len(lines)-1]
 	}
-	end := -1
-	for i := len(lines) - 1; i >= 0 && i >= len(lines)-menuTailLines; i-- {
-		if promptOptionRe.MatchString(lines[i]) {
-			end = i
-			break
-		}
-	}
+	end := lastOptionLine(lines)
 	if end < 0 {
 		return false
 	}
@@ -1027,11 +1014,30 @@ func menuStillDrawn(text string, before promptScreen) bool {
 	return found >= 2
 }
 
-// menuTailLines: a menu's last option is within this many lines of the bottom (parsePromptScreenRaw's own window). menuBlockLines: how far above that option the rest of its options are looked for (nine options, their descriptions and wrapped lines).
+// menuTailLines: a menu's last option is within this many lines with text of the bottom (a footer such as "Enter to select · Esc to cancel" and Claude's rule with the session's name may follow it). menuTailReach: how many
+// lines, blank ones included, that may be. menuBlockLines: how far above that option the rest of its options are looked for (nine options, their descriptions and wrapped lines).
 const (
 	menuTailLines  = 6
+	menuTailReach  = 24
 	menuBlockLines = 60
 )
+
+// lastOptionLine is the index of the last numbered option line of a menu at the bottom of lines (trailing blank lines already dropped), or -1. The window is counted in lines with text: Claude Code keeps a
+// multi-question dialog at one height, so its short last step ("1. Submit answers / 2. Cancel") has blank rows between the options and the footer, and a window of six rows of any kind ended above them: the
+// menu was on the screen and Coral read none (no buttons, "The prompt is no longer open", task #28638).
+func lastOptionLine(lines []string) int {
+	seen := 0
+	for i := len(lines) - 1; i >= 0 && i >= len(lines)-menuTailReach && seen < menuTailLines; i-- {
+		if strings.TrimSpace(lines[i]) == "" {
+			continue
+		}
+		seen++
+		if promptOptionRe.MatchString(lines[i]) {
+			return i
+		}
+	}
+	return -1
+}
 
 // sameLabels: the two screens list the same options in the same order.
 func sameLabels(a, b promptScreen) bool {
