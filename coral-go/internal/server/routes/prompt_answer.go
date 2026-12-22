@@ -1511,6 +1511,17 @@ func (h *SessionsHandler) submitMulti(w http.ResponseWriter, r *http.Request, na
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "answered": before.Submit.Label})
 }
 
+// selectedRow is the 1-based row the cursor is on, 0 when none.
+func selectedRow(s promptScreen) int {
+	on := 0
+	for i, o := range s.Options {
+		if o.Selected {
+			on = i + 1
+		}
+	}
+	return on
+}
+
 // submitMultiByEnter submits an agy multi-select question, which has no Submit row: Enter on a box row submits it (the next question
 // opens, or the dialog goes). Enter on its Write-in row would open a field instead, so the selection is first moved up to the first box.
 func (h *SessionsHandler) submitMultiByEnter(w http.ResponseWriter, r *http.Request, name, agentType, sessionID string, before promptScreen) {
@@ -1540,6 +1551,16 @@ func (h *SessionsHandler) submitMultiByEnter(w http.ResponseWriter, r *http.Requ
 			return
 		}
 		before = moved
+	}
+	// A fresh read just before the Enter (Security's SHOULD): the same prompt, the cursor still on a box. An Enter on another dialog opened since would approve it.
+	if now, ok, err := h.readPromptScreen(r.Context(), name, agentType, sessionID); err != nil {
+		writeTerminalError(w, err)
+		return
+	} else if !ok || !samePrompt(before, now) || !now.Multi || selectedRow(now) < 1 || selectedRow(now) > now.boxes {
+		writeError(w, http.StatusConflict, "prompt_still_open", "The prompt changed. Check the terminal.")
+		return
+	} else {
+		before = now
 	}
 	h.hints.forget(sessionID)
 	if err := es.SendEnter(r.Context(), name, agentType, sessionID); err != nil {
